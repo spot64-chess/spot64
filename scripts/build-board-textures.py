@@ -38,9 +38,8 @@ CONFIG = ROOT / "scripts" / "board-textures.toml"
 CSS_OUTPUT = ROOT / "apps" / "spot64-web" / "src" / "components" / "boardMaterials.generated.css"
 NOTICES = ROOT / "THIRD_PARTY_NOTICES.md"
 PUBLIC_URL_PREFIX = "/boards"
-# The Welcome picture and the Settings previews come from the boards; no script builds them.
+# The Settings previews come from the boards; no script builds them.
 DERIVED_URL_PREFIX = "/textures"
-WELCOME_BOARD = "walnut-maple"
 USER_AGENT = "spot64-board-texture-build"
 SQUARES = 8
 
@@ -252,9 +251,6 @@ def notice_for(source_specs: dict[str, dict[str, object]], boards: list[dict[str
             "",
         ]
     lines += [
-        f"{DERIVED_URL_PREFIX}/welcome-board.webp is a small copy of the "
-        f"{labels[WELCOME_BOARD]} board, made from the files above (CC0-1.0).",
-        "",
         "The board previews in Settings are small crops of the boards, "
         "made from the files above (CC0-1.0):",
         *(

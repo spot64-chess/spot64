@@ -131,7 +131,7 @@
   .today-actions button { padding: var(--space-4); }
   .today-actions strong { font-size: 24px; margin-bottom: 0; }
 }
-/* The first screen a new player sees. Its picture uses a small copy of the board, not the full texture. */
-.identity-screen .board-picture__squares { background-image: url('/textures/welcome-board.webp'); background-size: 100% 100% !important; }
+/* The Welcome picture always shows the default flat palette, even if a previous player chose a texture. */
+.identity-screen .board-picture__squares { --board-texture: none; }
 /* Text under a button does not touch it. */
 main .ui-panel button + p:not(.visually-hidden) { margin-top: var(--space-2); }

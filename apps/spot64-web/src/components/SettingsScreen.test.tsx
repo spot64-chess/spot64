@@ -223,26 +223,58 @@ describe('Independent board preferences', () => {
     expect(screen.getByRole('radio', { name: 'Light' })).toBeChecked();
   });
 
-  it('keeps both formerly default choices when they were saved', () => {
-    localStorage.setItem('spot64-piece-set', 'wood');
-    localStorage.setItem('spot64-board-theme', 'walnut-maple');
-    expect(initializeBoardAppearance()).toEqual({ pieceSet: 'wood', boardTheme: 'walnut-maple' });
+  it.each([
+    [null, null, 'sophia', 'green', 'Sophia (GNOME Chess)', 'Green and buff'],
+    ['untrusted', 'untrusted', 'sophia', 'green', 'Sophia (GNOME Chess)', 'Green and buff'],
+    ['firi', null, 'firi', 'walnut-maple', 'Firi', 'Walnut and maple'],
+    [null, 'graphite', 'wood', 'graphite', 'Wooden Staunton', 'Graphite'],
+    ['wood', 'walnut-maple', 'wood', 'walnut-maple', 'Wooden Staunton', 'Walnut and maple'],
+  ] as const)('preserves the board appearance with saved pieces %s and palette %s', (savedPiece, savedBoard, pieceSet, boardTheme, pieceLabel, boardLabel) => {
+    if (savedPiece !== null) localStorage.setItem('spot64-piece-set', savedPiece);
+    if (savedBoard !== null) localStorage.setItem('spot64-board-theme', savedBoard);
+    expect(initializeBoardAppearance()).toEqual({ pieceSet, boardTheme });
     render(<SettingsScreen />);
-    expect(screen.getByRole('radio', { name: 'Wooden Staunton' })).toBeChecked();
-    expect(screen.getByRole('radio', { name: 'Walnut and maple' })).toBeChecked();
-    expect(localStorage.getItem('spot64-piece-set')).toBe('wood');
-    expect(localStorage.getItem('spot64-board-theme')).toBe('walnut-maple');
+    expect(screen.getByRole('radio', { name: pieceLabel })).toBeChecked();
+    expect(screen.getByRole('radio', { name: boardLabel })).toBeChecked();
+    expect(localStorage.getItem('spot64-piece-set')).toBe(savedPiece);
+    expect(localStorage.getItem('spot64-board-theme')).toBe(savedBoard);
+  });
+
+  it.each([
+    ['Firi', 'firi', 'green'],
+    ['Graphite', 'sophia', 'graphite'],
+  ])('keeps a new player’s other default after saving %s', (label, pieceSet, boardTheme) => {
+    const view = render(<SettingsScreen />);
+    fireEvent.click(screen.getByRole('radio', { name: label }));
+    view.unmount();
+    expect(initializeBoardAppearance()).toEqual({ pieceSet, boardTheme });
+  });
+
+  it('does not leave a half-saved default if a new player’s first choice fails to save', () => {
+    const original = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === 'spot64-piece-set') throw new Error('Storage full');
+      original.call(this, key, value);
+    });
+    const view = render(<SettingsScreen />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Firi' }));
+    expect(screen.getByRole('radio', { name: 'Firi' })).toBeChecked();
+    expect(screen.getByRole('alert')).toHaveTextContent('Piece set changed for this session');
+    expect(localStorage.getItem('spot64-piece-set')).toBeNull();
+    expect(localStorage.getItem('spot64-board-theme')).toBeNull();
+    view.unmount();
+    expect(initializeBoardAppearance()).toEqual({ pieceSet: 'sophia', boardTheme: 'green' });
   });
 
   it('validates each saved choice independently at startup', () => {
     localStorage.setItem('spot64-piece-set', 'untrusted');
     localStorage.setItem('spot64-board-theme', 'walnut');
-    expect(initializeBoardAppearance()).toEqual({ pieceSet: 'sophia', boardTheme: 'walnut' });
-    expect(document.documentElement.dataset.pieceSet).toBe('sophia');
+    expect(initializeBoardAppearance()).toEqual({ pieceSet: 'wood', boardTheme: 'walnut' });
+    expect(document.documentElement.dataset.pieceSet).toBe('wood');
     expect(document.documentElement.dataset.boardTheme).toBe('walnut');
     localStorage.setItem('spot64-piece-set', 'firi');
     localStorage.setItem('spot64-board-theme', 'untrusted');
-    expect(initializeBoardAppearance()).toEqual({ pieceSet: 'firi', boardTheme: 'green' });
+    expect(initializeBoardAppearance()).toEqual({ pieceSet: 'firi', boardTheme: 'walnut-maple' });
     for (const kept of ['slate', 'sage', 'graphite'] as const) {
       localStorage.setItem('spot64-board-theme', kept);
       expect(initializeBoardAppearance()).toEqual({ pieceSet: 'firi', boardTheme: kept });

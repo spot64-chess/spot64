@@ -15,6 +15,7 @@ import { BoardChromeContext, type BoardChrome } from './boardChrome';
 import { BoardIcon } from './components/BoardIcon';
 import './components/WorkingScreens.css';
 import { initializeAppearance } from './appearance';
+import { DEFAULT_BOARD_APPEARANCE } from './boardAppearance';
 
 const PlayScreen = lazy(() => import('./components/PlayScreen').then(module => ({ default: module.PlayScreen })));
 const PgnImportScreen = lazy(() => import('./components/PgnImportScreen').then(module => ({ default: module.PgnImportScreen })));
@@ -494,7 +495,7 @@ function App() {
             </form>
             <p className="muted">Your player identity stays in this browser. No account or email needed.</p>
             </div>
-            <BoardPicture ranks="1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5" />
+            <BoardPicture pieceSet={DEFAULT_BOARD_APPEARANCE.pieceSet} ranks="1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5" />
             <ul className="welcome-paths">
               <li><FeltMark piece="wP" /><div><strong>Play</strong><p>Take on a bot at your level, with a coach beside the board.</p></div></li>
               <li><FeltMark piece="wB" /><div><strong>Review</strong><p>Go back through your games and see why each mistake happened.</p></div></li>

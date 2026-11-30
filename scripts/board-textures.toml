@@ -15,7 +15,7 @@ avif_quality = 56
 budget_bytes_per_board = 700_000
 # FIDE Handbook C.02 names light (white, cream, ivory, buff) and dark (brown, walnut) squares but no
 # number. This repository measures the mean WCAG relative-luminance ratio of light to dark squares
-# and requires at least the default Brown and cream palette (#f0d9b5 / #9e7150 = 3.10:1).
+# and requires at least the Brown and cream palette (#f0d9b5 / #9e7150 = 3.10:1).
 min_luminance_ratio = 3.1
 # Each square receives its own random crop and rotation; the seed keeps builds reproducible.
 seed = 363

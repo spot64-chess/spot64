@@ -238,7 +238,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 - **License**: CC0-1.0 (public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/. Compatible with GPL-3.0-or-later.
 - **Usage**: Wood and stone boards under **Settings → Chessboard**. Only albedo (colour) maps are used; no roughness, normal, specular or gloss maps, so the boards stay matte.
 - **Build**: `uv run scripts/build-board-textures.py` downloads each source listed in `scripts/board-textures.toml`, verifies its SHA-256, and writes `apps/spot64-web/public/boards/{id}.avif` and `{id}.webp`. Each square is a separate crop, rotated and scaled to the board's colours; the source pixels are otherwise unmodified.
-- **Derived pictures**: `apps/spot64-web/public/textures/welcome-board.webp` is a small copy of one board, and `apps/spot64-web/public/textures/board-{ebony-boxwood,granite,mahogany-maple,marble,rosewood-boxwood,walnut-maple}.webp` are small crops of the boards, used as previews in Settings. They are CC0-1.0 too.
+- **Derived pictures**: `apps/spot64-web/public/textures/board-{ebony-boxwood,granite,mahogany-maple,marble,rosewood-boxwood,walnut-maple}.webp` are small crops of the boards, used as previews in Settings. They are CC0-1.0 too.
 - **Bundled notice**: `apps/spot64-web/public/boards/NOTICE.txt`, linked from `licenses.html`.
 - **Sources**:
   - Granite 002 A (ambientCG (Lennart Demes)), CC0-1.0: https://ambientcg.com/view?id=Granite002A (file https://ambientcg.com/get?file=Granite002A_2K-JPG.zip, colour map SHA-256 `20830cc40b04ef173e5ff176204711aa31d20f9503d9c04bed8758e9a1c90018`). Used in: Grey and blue granite.

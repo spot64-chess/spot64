@@ -44,22 +44,27 @@ export type BoardTheme = typeof BOARD_THEME_OPTIONS[number]['value'];
 export type BoardMaterial = typeof BOARD_THEME_OPTIONS[number]['material'];
 export interface BoardAppearance { pieceSet: PieceSet; boardTheme: BoardTheme }
 
-function readChoice<T extends string>(key: string, options: readonly { value: T }[], fallback: T, sessionValue?: string): T {
+export const DEFAULT_BOARD_APPEARANCE = { pieceSet: 'sophia', boardTheme: 'green' } as const satisfies BoardAppearance;
+const LEGACY_BOARD_APPEARANCE = { pieceSet: 'wood', boardTheme: 'walnut-maple' } as const satisfies BoardAppearance;
+const PIECE_SET_KEY = 'spot64-piece-set';
+const BOARD_THEME_KEY = 'spot64-board-theme';
+
+function readChoice<T extends string>(key: string, options: readonly { value: T }[], sessionValue?: string): T | undefined {
   const sessionChoice = options.find((option) => option.value === sessionValue);
   if (sessionChoice) return sessionChoice.value;
   try {
     const stored = window.localStorage.getItem(key);
-    return options.find((option) => option.value === stored)?.value ?? fallback;
+    return options.find((option) => option.value === stored)?.value;
   } catch {
-    return fallback;
+    return undefined;
   }
 }
 
 function readBoardChoices(session?: DOMStringMap): BoardAppearance {
-  return {
-    pieceSet: readChoice('spot64-piece-set', PIECE_SET_OPTIONS, 'sophia', session?.pieceSet),
-    boardTheme: readChoice('spot64-board-theme', BOARD_THEME_OPTIONS, 'green', session?.boardTheme),
-  };
+  const pieceSet = readChoice(PIECE_SET_KEY, PIECE_SET_OPTIONS, session?.pieceSet);
+  const boardTheme = readChoice(BOARD_THEME_KEY, BOARD_THEME_OPTIONS, session?.boardTheme);
+  const fallback = pieceSet || boardTheme ? LEGACY_BOARD_APPEARANCE : DEFAULT_BOARD_APPEARANCE;
+  return { pieceSet: pieceSet ?? fallback.pieceSet, boardTheme: boardTheme ?? fallback.boardTheme };
 }
 
 /** The applied document choices remain authoritative until the page reloads. */
@@ -84,10 +89,23 @@ export function initializeBoardAppearance(): BoardAppearance {
 export function saveBoardChoice(key: 'pieceSet', value: PieceSet): boolean;
 export function saveBoardChoice(key: 'boardTheme', value: BoardTheme): boolean;
 export function saveBoardChoice(key: 'pieceSet' | 'boardTheme', value: PieceSet | BoardTheme): boolean {
+  let initializedCompanion: string | undefined;
   try {
-    window.localStorage.setItem(key === 'pieceSet' ? 'spot64-piece-set' : 'spot64-board-theme', value);
+    // On the first saved change, retain the other half of the new default on reload.
+    // Earlier installations that stored only one preference keep their legacy fallback.
+    if (!readChoice(PIECE_SET_KEY, PIECE_SET_OPTIONS) && !readChoice(BOARD_THEME_KEY, BOARD_THEME_OPTIONS)) {
+      const companionKey = key === 'pieceSet' ? BOARD_THEME_KEY : PIECE_SET_KEY;
+      const companion = key === 'pieceSet' ? DEFAULT_BOARD_APPEARANCE.boardTheme : DEFAULT_BOARD_APPEARANCE.pieceSet;
+      window.localStorage.setItem(companionKey, companion);
+      initializedCompanion = companionKey;
+    }
+    window.localStorage.setItem(key === 'pieceSet' ? PIECE_SET_KEY : BOARD_THEME_KEY, value);
     return true;
   } catch {
+    // A failed first save should not leave behind a half-saved default.
+    if (initializedCompanion) {
+      try { window.localStorage.removeItem(initializedCompanion); } catch { /* Storage denied cleanup. */ }
+    }
     return false;
   }
 }
@@ -104,7 +122,7 @@ const GLIDE_KEY = 'spot64-board-glide';
 let sessionGlide: Glide | undefined;
 
 export function readGlide(): Glide {
-  return readChoice(GLIDE_KEY, GLIDE_OPTIONS, 'normal', sessionGlide);
+  return readChoice(GLIDE_KEY, GLIDE_OPTIONS, sessionGlide) ?? 'normal';
 }
 
 export function saveGlide(glide: Glide): boolean {

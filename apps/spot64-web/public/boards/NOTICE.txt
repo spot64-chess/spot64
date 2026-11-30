@@ -54,8 +54,6 @@ White Maple Veneer (Jenelle van Heerden), CC0-1.0
   File: https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/white_maple_veneer/white_maple_veneer_diff_4k.jpg
   SHA-256 of the colour map: f5c5788ed517c5801999c62d4e5397765eaec04360155793694292dd1aa9af7c
 
-/textures/welcome-board.webp is a small copy of the Walnut and maple board, made from the files above (CC0-1.0).
-
 The board previews in Settings are small crops of the boards, made from the files above (CC0-1.0):
   /textures/board-ebony-boxwood.webp: Ebony and boxwood
   /textures/board-granite.webp: Grey and blue granite
