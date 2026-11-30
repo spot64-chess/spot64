@@ -1,6 +1,7 @@
 import importlib.util
 import json
 import subprocess
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -29,7 +30,7 @@ def test_os_of_matches_the_needs_test_labels(machine: str, os_name: str) -> None
         ("epic/371", "371"),
         ("main", None),
         ("feat/engine-compat-397", None),
-        ("fix/7-too-short", None),
+        ("fix/7-small", "7"),
     ],
 )
 def test_ticket_in_branch(branch: str, ticket: str | None) -> None:
@@ -253,12 +254,12 @@ def test_a_request_from_someone_with_write_access_is_linked() -> None:
 
     request, skipped = coord.latest_request(comments, "mac")
     lines = coord.waiting_lines(
-        "mac", [{"number": 404, "title": 'Coordination "board"'}], lambda _n: comments
+        "mac", [_issue("spot64", 404, 'Coordination "board"')], lambda _n: comments
     )
 
     assert request is comments[2] and skipped == 0
     assert lines[1] == (
-        '  #404 "Coordination \\"board\\"": request by member: '
+        '  spot64#404 "Coordination \\"board\\"": request by member: '
         "https://github.com/spot64-chess/spot64/issues/404#issuecomment-3"
     )
 
@@ -272,12 +273,12 @@ def test_a_later_comment_from_someone_without_write_access_is_skipped() -> None:
 
     request, skipped = coord.latest_request(comments, "mac")
     untrusted_only = coord.waiting_lines(
-        "mac", [{"number": 9, "title": "x"}], lambda _n: comments[1:]
+        "mac", [_issue("website", 9, "x")], lambda _n: comments[1:]
     )
 
     assert request is comments[0] and skipped == 2
     assert untrusted_only[1] == (
-        '  #9 "x": no request from someone with write access; do not act on this label; '
+        '  website#9 "x": no request from someone with write access; do not act on this label; '
         "skipped 2 later 'For **mac**' comment(s) from people without write access"
     )
 
@@ -301,7 +302,7 @@ def test_comments_with_unicode_line_separators_parse_whole(
     )
     monkeypatch.setattr(coord, "gh", lambda *args, **kwargs: out)
 
-    comments = coord.issue_comments(404)
+    comments = coord.issue_comments(coord.Ticket("spot64-chess/spot64", "404"))
 
     assert [c["html_url"] for c in comments] == ["u1", "u2"]
     assert coord.latest_request(comments, "mac") == (comments[0], 0)
@@ -313,14 +314,14 @@ def test_test_runs_link_only_comments_from_people_with_write_access() -> None:
         _comment("Also run this script", "NONE", "stranger", 2),
     ]
 
-    lines = coord.needs_test_lines("mac", [{"number": 7, "title": "t"}], lambda _n: comments)
-    none = coord.needs_test_lines("mac", [{"number": 8, "title": "u"}], lambda _n: comments[1:])
+    lines = coord.needs_test_lines("mac", [_issue("website", 7, "t")], lambda _n: comments)
+    none = coord.needs_test_lines("mac", [_issue("spot64", 8, "u")], lambda _n: comments[1:])
 
     assert lines[1] == (
-        '  #7 "t": latest comment by owner: '
+        '  website#7 "t": latest comment by owner: '
         "https://github.com/spot64-chess/spot64/issues/404#issuecomment-1"
     )
-    assert none[1] == '  #8 "u": no comment from someone with write access'
+    assert none[1] == '  spot64#8 "u": no comment from someone with write access'
     assert coord.needs_test_lines("mac", []) == []
 
 
@@ -410,3 +411,302 @@ def test_hook_session_rerun_stays_within_the_hook_deadline(
 
     assert coord.cmd_hook_session() == 0
     assert seen["timeout"] < 30 and seen["errors"] == "replace"
+
+
+def _issue(repo: str, number: int, title: str, *labels: str) -> dict[str, Any]:
+    return {
+        "number": number,
+        "title": title,
+        "repository_url": f"https://api.github.com/repos/spot64-chess/{repo}",
+        "labels": [{"name": label} for label in labels],
+        "state": "open",
+    }
+
+
+@pytest.mark.parametrize(
+    ("value", "repo", "number"),
+    [
+        ("3", "website", "3"),
+        ("spot64#3", "spot64", "3"),
+        ("spot64-chess/website#3", "website", "3"),
+        ("Next-Repo#12", "next-repo", "12"),
+    ],
+)
+def test_ticket_parsing(value: str, repo: str, number: str) -> None:
+    ref = coord.parse_ticket(value, "spot64-chess/website")
+    assert ref == (f"spot64-chess/{repo}", number)
+    assert str(ref) == f"{repo}#{number}"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "",
+        "#3",
+        "website#",
+        "website#0",
+        "website#-3",
+        "website#3#4",
+        "other/website#3",
+        "spot64-chess/website/sub#3",
+        "website#xyz",
+        "../website#1",
+        "..#3",
+        " 3",
+    ],
+)
+def test_invalid_ticket_parsing(value: str) -> None:
+    with pytest.raises(SystemExit, match="Invalid ticket"):
+        coord.parse_ticket(value, "spot64-chess/website")
+
+
+@pytest.mark.parametrize(
+    ("origin", "expected"),
+    [
+        ("https://github.com/spot64-chess/website.git", "website"),
+        ("git@github.com:spot64-chess/website.git", "website"),
+        ("ssh://git@github.com/Spot64-Chess/Website", "website"),
+        ("https://github.com/spot64-chess/new.repo", "new.repo"),
+        ("https://github.com/other/website", "spot64"),
+        ("https://evil.test/spot64-chess/website", "spot64"),
+        ("https://github.com/other/spot64-chess/website", "spot64"),
+        ("", "spot64"),
+    ],
+)
+def test_default_repo_uses_origin(
+    monkeypatch: pytest.MonkeyPatch, origin: str, expected: str
+) -> None:
+    def git(workdir: str, *args: str) -> subprocess.CompletedProcess[str]:
+        assert args == ("remote", "get-url", "origin")
+        return subprocess.CompletedProcess(args, 0, stdout=origin, stderr="")
+
+    monkeypatch.setattr(coord, "git", git)
+    assert str(coord.parse_ticket("3")) == f"{expected}#3"
+
+
+def _board_item(repo: str, number: int, status: str) -> dict[str, Any]:
+    return {
+        "id": f"{repo}-{number}",
+        "content": {"repository": f"spot64-chess/{repo}", "number": number},
+        "status": status,
+    }
+
+
+def _graph_issue(repo: str, number: int, title: str, *labels: str) -> dict[str, Any]:
+    return {
+        "repository": {"nameWithOwner": f"spot64-chess/{repo}"},
+        "number": number,
+        "title": title,
+        "state": "OPEN",
+        "labels": {"nodes": [{"name": label} for label in labels]},
+    }
+
+
+def _connection(*issues: dict[str, Any]) -> dict[str, Any]:
+    return {"nodes": issues, "pageInfo": {"hasNextPage": False}}
+
+
+@pytest.fixture
+def org_gh(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[tuple[str, ...]]]:
+    calls: list[tuple[str, ...]] = []
+    blocker = _graph_issue("spot64", 4, "Banner", "machine:linux-5090")
+    dependent = _graph_issue("website", 3, "Link preview", "machine:mac", "needs:mac")
+    closed_blocker = {**_graph_issue("spot64", 6, "Finished"), "state": "CLOSED"}
+    downstream = _graph_issue("spot64", 12, "Product links")
+    nodes = [
+        {**blocker, "blockedBy": _connection(), "blocking": _connection(dependent)},
+        {
+            **dependent,
+            "blockedBy": _connection(blocker, closed_blocker),
+            "blocking": _connection(downstream),
+        },
+        {**downstream, "blockedBy": _connection(dependent), "blocking": _connection()},
+    ]
+    fields = {
+        "fields": [
+            {"name": "Status", "id": "status", "options": [{"name": "In progress", "id": "ip"}]},
+            {"name": "Machine", "id": "mach", "options": [{"name": "mac", "id": "m"}]},
+        ]
+    }
+
+    def gh(*args: str, **kwargs: Any) -> str:
+        calls.append(args)
+        if args[:3] == ("api", "--paginate", "orgs/spot64-chess/repos"):
+            return "spot64-chess/spot64\nspot64-chess/website\n"
+        if args[:2] == ("api", "graphql"):
+            if "org=spot64-chess" in args:
+                return '{"number":1,"id":"P1"}\n{"number":2,"id":"P2"}\n'
+            if "id=P1" in args:
+                return "spot64-chess/spot64\n"
+            if "id=P2" in args:
+                return "spot64-chess/website\n"
+            if "search=org:spot64-chess is:open archived:false" in args:
+                return "\n".join(json.dumps(node) for node in nodes)
+        if args[:2] == ("label", "list"):
+            name = "mac" if args[3].endswith("website") else "linux-5090"
+            return json.dumps([{"name": f"machine:{name}"}])
+        if args[:2] == ("project", "item-list"):
+            items = (
+                [_board_item("spot64", 3, "Todo"), _board_item("spot64", 4, "In progress")]
+                if args[2] == "1"
+                else [_board_item("website", 3, "In progress")]
+            )
+            return json.dumps({"items": items})
+        if args[:2] == ("project", "field-list"):
+            return json.dumps(fields)
+        if args[:2] == ("project", "item-add"):
+            return '{"id":"new-website-item"}'
+        if args[:2] == ("project", "item-edit"):
+            return ""
+        if args[:2] == ("api", "repos/spot64-chess/website/issues/3"):
+            return json.dumps(_issue("website", 3, "Link preview"))
+        if args[:3] == (
+            "api",
+            "--paginate",
+            "repos/spot64-chess/website/issues/3/dependencies/blocked_by",
+        ):
+            return json.dumps(_issue("spot64", 4, "Banner", "machine:linux-5090"))
+        if args[:3] == ("api", "--paginate", "repos/spot64-chess/website/issues/3/comments"):
+            return "\n".join(
+                json.dumps(comment)
+                for comment in [
+                    _comment("For **mac**: check #3", "MEMBER", "member", 3),
+                    _comment("For **mac**: not trusted", "NONE", "stranger", 4),
+                ]
+            )
+        if args[:2] in (("issue", "edit"), ("issue", "comment")):
+            return ""
+        raise AssertionError(args)
+
+    monkeypatch.setattr(coord, "gh", gh)
+    monkeypatch.setenv("SPOT64_MACHINE", "mac")
+    caches = (coord.repositories, coord.boards, coord.machines)
+    for cached in caches:
+        cached.cache_clear()
+    yield calls
+    for cached in caches:
+        cached.cache_clear()
+
+
+def test_board_updates_use_the_tickets_repo_and_number(org_gh: list[tuple[str, ...]]) -> None:
+    coord.board_set(coord.Ticket("spot64-chess/website", "3"), "In progress", "mac")
+    coord.board_set(coord.Ticket("spot64-chess/website", "4"), "In progress", "mac")
+
+    assert [call[2] for call in org_gh if call[:2] == ("project", "field-list")] == ["2", "2"]
+    assert [call[5] for call in org_gh if call[:2] == ("project", "item-edit")] == [
+        "website-3",
+        "website-3",
+        "new-website-item",
+        "new-website-item",
+    ]
+    adds = [call for call in org_gh if call[:2] == ("project", "item-add")]
+    assert len(adds) == 1 and adds[0][2] == "2"
+    assert "https://github.com/spot64-chess/website/issues/4" in adds[0]
+    assert sum("org=spot64-chess" in call for call in org_gh) == 1
+
+
+def test_board_updates_all_linked_boards_without_matching_unrelated_issue_numbers(
+    org_gh: list[tuple[str, ...]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    projects = coord.boards()
+    monkeypatch.setattr(
+        coord,
+        "boards",
+        lambda: (projects[0]._replace(repos=projects[0].repos + projects[1].repos), projects[1]),
+    )
+    coord.board_set(coord.Ticket("spot64-chess/website", "3"), "In progress", "mac")
+    assert [call[2] for call in org_gh if call[:2] == ("project", "field-list")] == ["1", "2"]
+    adds = [call for call in org_gh if call[:2] == ("project", "item-add")]
+    assert len(adds) == 1 and adds[0][2] == "1"
+    assert "https://github.com/spot64-chess/website/issues/3" in adds[0]
+    assert [call[5] for call in org_gh if call[:2] == ("project", "item-edit")] == [
+        "new-website-item",
+        "new-website-item",
+        "website-3",
+        "website-3",
+    ]
+
+
+def test_status_shows_org_boards_and_cross_repo_dependencies(
+    org_gh: list[tuple[str, ...]],
+) -> None:
+    text = "\n".join(coord.status_lines())
+    assert "https://github.com/orgs/spot64-chess/projects/1" in text
+    assert "https://github.com/orgs/spot64-chess/projects/2" in text
+    assert "website#3 is blocked by spot64#4 (open, held by linux-5090)" in text
+    assert "spot64#12 is blocked by website#3 (open, held by mac)" in text
+    assert "website#3 blocks spot64#12 (open)" in text
+    assert "spot64#6" not in text
+    assert 'mac (this machine): website#3 [In progress] "Link preview"' in text
+    assert "skipped 1 later 'For **mac**' comment(s)" in text
+    assert sum("search=org:spot64-chess is:open archived:false" in call for call in org_gh) == 1
+
+
+def test_claim_prints_open_cross_repo_blockers(
+    org_gh: list[tuple[str, ...]], capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert coord.cmd_claim("website#3", takeover=False) == 0
+    assert "website#3 is blocked by spot64#4 (open, held by linux-5090)" in capsys.readouterr().out
+    assert (
+        "issue",
+        "edit",
+        "3",
+        "-R",
+        "spot64-chess/website",
+        "--add-label",
+        "machine:mac",
+    ) in org_gh
+
+
+def test_claim_refuses_a_ticket_held_by_another_machine(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def gh(*args: str, **kwargs: Any) -> str:
+        assert args == ("api", "repos/spot64-chess/website/issues/3")
+        return json.dumps(_issue("website", 3, "Link preview", "machine:linux-5090"))
+
+    monkeypatch.setattr(coord, "gh", gh)
+    monkeypatch.setenv("SPOT64_MACHINE", "mac")
+    assert coord.cmd_claim("website#3", takeover=False) == 1
+    assert "website#3 is claimed by linux-5090. Not claimed." in capsys.readouterr().out
+
+
+def test_branch_conflicts_are_in_the_checkouts_repository(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def gh(*args: str, **kwargs: Any) -> str:
+        if args[:2] == ("pr", "list"):
+            assert args[3] == "spot64-chess/website"
+            return "5"
+        if args == ("api", "repos/spot64-chess/website/issues/5"):
+            return json.dumps(_issue("website", 5, "PR"))
+        assert args == ("api", "repos/spot64-chess/website/issues/3")
+        return json.dumps(_issue("website", 3, "Link preview", "machine:linux-5090"))
+
+    monkeypatch.setattr(coord, "gh", gh)
+    monkeypatch.setattr(coord, "checkout_repo", lambda *_: "spot64-chess/website")
+    monkeypatch.setenv("SPOT64_MACHINE", "mac")
+    assert coord.cmd_check("fix/3-link-preview") == 1
+    assert "website#3 (Link preview) is claimed by linux-5090" in capsys.readouterr().out
+
+
+def test_gc_uses_the_checkouts_repo_for_pr_and_review_status(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    calls: list[tuple[str, ...]] = []
+
+    def gh(*args: str, **kwargs: Any) -> str:
+        calls.append(args)
+        return "[]" if args[0] == "pr" else "0"
+
+    repo = _repo_with_origin(tmp_path)
+    path = _worktree(repo, "website-review", "--detach")
+    head = _git(path, "rev-parse", "HEAD")
+    monkeypatch.setattr(coord, "gh", gh)
+    monkeypatch.setattr(coord, "checkout_repo", lambda *_: "spot64-chess/website")
+    monkeypatch.setattr(coord, "process_cwds", lambda: [])
+
+    coord.gc(str(repo), apply=False, recent_seconds=0)
+
+    assert calls[0][:4] == ("pr", "list", "-R", "spot64-chess/website")
+    assert calls[1][:2] == ("api", f"repos/spot64-chess/website/commits/{head}/statuses")

@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """spot64-coord: claim Spot64 tickets per machine so parallel machines never collide.
 
-A claim is the `machine:<name>` label on the GitHub issue or PR. The Spot64
-board (Status, Machine) mirrors it. The rules are in CONTRIBUTING.md, section
-"Working across machines". Every machine runs the same commands:
+A claim is the `machine:<name>` label on the GitHub issue or PR. Each
+repository's linked organisation board (Status, Machine) mirrors it. The rules
+are in CONTRIBUTING.md, section "Working across machines".
+Tickets N may be addressed as repo#N or spot64-chess/repo#N; a bare N uses the
+checkout's organisation repository, or spot64. Every machine runs the same commands:
 
-  spot64-coord status              what every machine holds, what waits on this machine
+  spot64-coord status              claims, requests and native issue dependencies across the org
   spot64-coord claim N [--takeover]
                                    claim issue or PR N for this machine
   spot64-coord split N TITLE       new sub-issue for this machine's share of N, claimed here
@@ -23,11 +25,12 @@ board (Status, Machine) mirrors it. The rules are in CONTRIBUTING.md, section
                                    worktrees, print the status
   spot64-coord hook-pretool        PreToolUse hook: deny git push / gh pr create on a conflict
 
-Machine names are the repository's `machine:<name>` labels. The part of a name
+Machine names are the organisation's `machine:<name>` labels. The part of a name
 before the first "-" is its OS, which matches the `needs-test:<os>` labels. A
 `needs:<machine>` label marks an issue or PR that waits on that machine; the
 request is the latest comment that starts with "For **<machine>**" from someone
 with write access (author association OWNER, MEMBER or COLLABORATOR).
+Status shows open GitHub "Blocked by" dependencies, including across repositories.
 This machine's name comes from $SPOT64_MACHINE or ~/.config/spot64/machine.
 Needs the `gh` CLI, logged in.
 """
@@ -43,12 +46,11 @@ import sys
 import time
 import unicodedata
 from collections.abc import Callable
+from functools import cache
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
-REPO = "spot64-chess/spot64"
-BOARD_OWNER = "spot64-chess"
-BOARD_NUMBER = "1"
+ORG = "spot64-chess"
 RULES = "CONTRIBUTING.md, section 'Working across machines'"
 # hook-session refreshes the installed copy from the first of these refs, in the
 # checkout setup ran in, that has the tool.
@@ -80,8 +82,54 @@ def os_of(machine_name: str) -> str:
 
 def ticket_in_branch(branch: str) -> str | None:
     """The issue number in a `<type>/<issue>-<slug>` branch name."""
-    match = re.search(r"/(\d{2,5})(?:-|$)", branch)
+    match = re.search(r"/([1-9]\d*)(?:-|$)", branch)
     return match.group(1) if match else None
+
+
+class Ticket(NamedTuple):
+    repo: str
+    number: str
+
+    def __str__(self) -> str:
+        return f"{self.repo.removeprefix(ORG + '/')}#{self.number}"
+
+
+def repo_from_origin(origin: str) -> str | None:
+    """The organisation repository named by a GitHub origin URL, if any."""
+    match = re.fullmatch(
+        rf"(?:https?://(?:[^/@]+@)?github\.com/|ssh://git@github\.com(?::\d+)?/|git@github\.com:)"
+        rf"{ORG}/([\w.-]+?)(?:\.git)?/?",
+        origin.strip(),
+        re.IGNORECASE | re.ASCII,
+    )
+    return f"{ORG}/{match.group(1).lower()}" if match else None
+
+
+def checkout_repo(workdir: str | None = None) -> str | None:
+    return repo_from_origin(git(workdir or os.getcwd(), "remote", "get-url", "origin").stdout)
+
+
+def default_repo(workdir: str | None = None) -> str:
+    return checkout_repo(workdir) or f"{ORG}/spot64"
+
+
+def parse_ticket(value: str, repo: str | None = None) -> Ticket:
+    match = re.fullmatch(rf"(?:(?:{ORG}/)?([a-z0-9_.-]+)#)?([1-9][0-9]*)", value, re.I)
+    if not match:
+        raise SystemExit(f"Invalid ticket {value!r}. Use N, repo#N or {ORG}/repo#N.")
+    name, number = match.groups()
+    if name in (".", ".."):
+        raise SystemExit(f"Invalid ticket {value!r}. Use N, repo#N or {ORG}/repo#N.")
+    return Ticket(f"{ORG}/{name.lower()}" if name else repo or default_repo(), number)
+
+
+def api_ticket(item: dict[str, Any]) -> Ticket:
+    repo = item["repository_url"].split("/repos/", 1)[1].lower()
+    return Ticket(repo, str(item["number"]))
+
+
+def board_ticket(item: dict[str, Any]) -> Ticket:
+    return Ticket(item["content"]["repository"].lower(), str(item["content"]["number"]))
 
 
 def is_push_command(command: str) -> bool:
@@ -126,14 +174,105 @@ def merge_hooks(settings: dict[str, Any], base: str) -> list[str]:
 # --- GitHub state ------------------------------------------------------------------
 
 
-def machines() -> list[str]:
+@cache
+def repositories() -> tuple[str, ...]:
     out = gh(
-        "label", "list", "-R", REPO, "--search", "machine:", "--limit", "100", "--json", "name"
+        "api",
+        "--paginate",
+        f"orgs/{ORG}/repos",
+        "--jq",
+        ".[] | select(.archived | not) | .full_name",
     )
+    return tuple(sorted(repo.lower() for repo in out.splitlines()))
+
+
+class Board(NamedTuple):
+    number: str
+    id: str
+    repos: tuple[str, ...]
+
+
+@cache
+def boards() -> tuple[Board, ...]:
+    query = """
+      query($org: String!, $endCursor: String) {
+        organization(login: $org) {
+          projectsV2(first: 100, after: $endCursor) {
+            nodes { number id closed }
+            pageInfo { hasNextPage endCursor }
+          }
+        }
+      }
+    """
+    out = gh(
+        "api",
+        "graphql",
+        "--paginate",
+        "-f",
+        f"org={ORG}",
+        "-f",
+        f"query={query}",
+        "--jq",
+        ".data.organization.projectsV2.nodes[] | select(.closed | not)",
+    )
+    projects = [json.loads(line) for line in out.splitlines()]
+    query = """
+      query($id: ID!, $endCursor: String) {
+        node(id: $id) {
+          ... on ProjectV2 {
+            repositories(first: 100, after: $endCursor) {
+              nodes { nameWithOwner }
+              pageInfo { hasNextPage endCursor }
+            }
+          }
+        }
+      }
+    """
+    return tuple(
+        Board(
+            str(project["number"]),
+            project["id"],
+            tuple(
+                repo.lower()
+                for repo in gh(
+                    "api",
+                    "graphql",
+                    "--paginate",
+                    "-f",
+                    f"id={project['id']}",
+                    "-f",
+                    f"query={query}",
+                    "--jq",
+                    ".data.node.repositories.nodes[].nameWithOwner",
+                ).splitlines()
+            ),
+        )
+        for project in sorted(projects, key=lambda project: project["number"])
+    )
+
+
+@cache
+def machines() -> list[str]:
     return sorted(
-        label["name"].split(":", 1)[1]
-        for label in json.loads(out)
-        if label["name"].startswith("machine:")
+        {
+            label["name"].split(":", 1)[1]
+            for repo in repositories()
+            for label in json.loads(
+                gh(
+                    "label",
+                    "list",
+                    "-R",
+                    repo,
+                    "--search",
+                    "machine:",
+                    "--limit",
+                    "100",
+                    "--json",
+                    "name",
+                )
+            )
+            if label["name"].startswith("machine:")
+        }
     )
 
 
@@ -148,153 +287,187 @@ def machine() -> str:
     return name
 
 
-def ticket(number: str) -> dict[str, Any]:
-    data: dict[str, Any] = json.loads(
-        gh("issue", "view", number, "-R", REPO, "--json", "number,title,labels,state,url")
-    )
-    data["machines"] = [
+def ticket(ref: Ticket) -> dict[str, Any]:
+    data: dict[str, Any] = json.loads(gh("api", f"repos/{ref.repo}/issues/{ref.number}"))
+    data["machines"] = holders(data)
+    return data
+
+
+def holders(data: dict[str, Any]) -> list[str]:
+    return [
         label["name"].split(":", 1)[1]
         for label in data["labels"]
         if label["name"].startswith("machine:")
     ]
-    return data
 
 
-def board_items() -> list[dict[str, Any]]:
+def ticket_kind(data: dict[str, Any]) -> str:
+    return "pr" if "pull_request" in data else "issue"
+
+
+def board_items(board: Board) -> list[dict[str, Any]]:
     out = gh(
         "project",
         "item-list",
-        BOARD_NUMBER,
+        board.number,
         "--owner",
-        BOARD_OWNER,
+        ORG,
         "--format",
         "json",
         "--limit",
-        "500",
+        "10000",
     )
     items: list[dict[str, Any]] = json.loads(out)["items"]
-    return items
+    return [item for item in items if item.get("content", {}).get("repository") in board.repos]
 
 
-def board_set(number: int, status: str | None, machine_name: str | None) -> None:
-    """Mirror a claim on the board; add the item if missing. Board errors never block."""
+def board_set(
+    ref: Ticket, status: str | None, machine_name: str | None, kind: str = "issue"
+) -> None:
+    """Mirror a claim on every linked board; add the item if missing. Board errors never block."""
     try:
-        project = json.loads(
-            gh("project", "view", BOARD_NUMBER, "--owner", BOARD_OWNER, "--format", "json")
-        )
-        fields = json.loads(
-            gh("project", "field-list", BOARD_NUMBER, "--owner", BOARD_OWNER, "--format", "json")
-        )["fields"]
-        by_name = {field["name"]: field for field in fields}
-        item = next(
-            (i for i in board_items() if i.get("content", {}).get("number") == number), None
-        )
-        if item is None:
-            kind = "pull" if gh("pr", "view", str(number), "-R", REPO, check=False) else "issues"
-            item = json.loads(
+        linked = [board for board in boards() if ref.repo in board.repos]
+    except SystemExit as error:
+        print(f"warning: board not updated: {error}", file=sys.stderr)
+        return
+    for board in linked:
+        try:
+            fields = json.loads(
+                gh("project", "field-list", board.number, "--owner", ORG, "--format", "json")
+            )["fields"]
+            by_name = {field["name"]: field for field in fields}
+            item = next((i for i in board_items(board) if board_ticket(i) == ref), None)
+            if item is None:
+                path = "pull" if kind == "pr" else "issues"
+                item = json.loads(
+                    gh(
+                        "project",
+                        "item-add",
+                        board.number,
+                        "--owner",
+                        ORG,
+                        "--url",
+                        f"https://github.com/{ref.repo}/{path}/{ref.number}",
+                        "--format",
+                        "json",
+                    )
+                )
+            for field, value in (("Status", status), ("Machine", machine_name)):
+                if value is None:
+                    continue
+                option = next(o["id"] for o in by_name[field]["options"] if o["name"] == value)
                 gh(
                     "project",
-                    "item-add",
-                    BOARD_NUMBER,
-                    "--owner",
-                    BOARD_OWNER,
-                    "--url",
-                    f"https://github.com/{REPO}/{kind}/{number}",
-                    "--format",
-                    "json",
+                    "item-edit",
+                    "--project-id",
+                    board.id,
+                    "--id",
+                    item["id"],
+                    "--field-id",
+                    by_name[field]["id"],
+                    "--single-select-option-id",
+                    option,
                 )
-            )
-        for field, value in (("Status", status), ("Machine", machine_name)):
-            if value is None:
-                continue
-            option = next(o["id"] for o in by_name[field]["options"] if o["name"] == value)
-            gh(
-                "project",
-                "item-edit",
-                "--project-id",
-                project["id"],
-                "--id",
-                item["id"],
-                "--field-id",
-                by_name[field]["id"],
-                "--single-select-option-id",
-                option,
-            )
-    except (SystemExit, StopIteration, KeyError) as error:
-        print(f"warning: board not updated: {error}", file=sys.stderr)
+        except (SystemExit, StopIteration, KeyError) as error:
+            print(f"warning: board not updated: {error}", file=sys.stderr)
+
+
+def dependencies(ref: Ticket, relation: str) -> list[dict[str, Any]]:
+    out = gh(
+        "api",
+        "--paginate",
+        f"repos/{ref.repo}/issues/{ref.number}/dependencies/{relation}",
+        "--jq",
+        '.[] | select(.state == "open")',
+    )
+    return [json.loads(line) for line in out.split("\n") if line.strip()]
+
+
+def dependency_line(ref: Ticket, blocker: dict[str, Any]) -> str:
+    holder = ", ".join(holders(blocker)) or "unclaimed"
+    held = f"held by {holder}" if holder != "unclaimed" else holder
+    return f"{ref} is blocked by {api_ticket(blocker)} ({blocker['state']}, {held})"
 
 
 # --- Commands ----------------------------------------------------------------------
 
 
-def cmd_claim(number: str, takeover: bool) -> int:
+def cmd_claim(value: str, takeover: bool) -> int:
+    ref = parse_ticket(value)
     me = machine()
-    data = ticket(number)
+    data = ticket(ref)
+    kind = ticket_kind(data)
     others = [m for m in data["machines"] if m != me]
     if others and not takeover:
         print(
-            f"#{number} is claimed by {', '.join(others)}. Not claimed. "
+            f"{ref} is claimed by {', '.join(others)}. Not claimed. "
             "Pick another ticket, or agree a handover and rerun with --takeover."
         )
         return 1
+    blockers = dependencies(ref, "blocked_by") if kind == "issue" else []
     for other in others:
-        gh("issue", "edit", number, "-R", REPO, "--remove-label", f"machine:{other}")
-    gh("issue", "edit", number, "-R", REPO, "--add-label", f"machine:{me}")
+        gh(kind, "edit", ref.number, "-R", ref.repo, "--remove-label", f"machine:{other}")
+    gh(kind, "edit", ref.number, "-R", ref.repo, "--add-label", f"machine:{me}")
     note = f" (taken over from {', '.join(others)})" if others else ""
     gh(
-        "issue",
+        kind,
         "comment",
-        number,
+        ref.number,
         "-R",
-        REPO,
+        ref.repo,
         "--body",
         f"Claimed by **{me}**{note} via spot64-coord. Other machines: do not push to this ticket.",
     )
-    board_set(int(number), "In progress", me)
-    print(f"Claimed #{number} for {me}{note}: {data['title']}")
+    board_set(ref, "In progress", me, kind)
+    print(f"Claimed {ref} for {me}{note}: {data['title']}")
+    for blocker in blockers:
+        print(dependency_line(ref, blocker))
     return 0
 
 
-def cmd_split(number: str, title: str) -> int:
+def cmd_split(value: str, title: str) -> int:
     """Create a sub-issue for this machine's share of a ticket another machine owns."""
+    ref = parse_ticket(value)
     me = machine()
-    parent = ticket(number)
+    parent = ticket(ref)
     body = (
-        f"Part of #{number} ({parent['title']}): the **{me}** share of the work.\n\n"
-        f"Created by spot64-coord split. #{number} stays with its owner; this issue holds "
+        f"Part of #{ref.number} ({parent['title']}): the **{me}** share of the work.\n\n"
+        f"Created by spot64-coord split. #{ref.number} stays with its owner; this issue holds "
         "this machine's work and results. Branch names use this issue's number."
     )
     url = gh(
-        "issue", "create", "-R", REPO, "-t", f"{title} (part of #{number})", "--body", body
+        "issue", "create", "-R", ref.repo, "-t", f"{title} (part of #{ref.number})", "--body", body
     ).strip()
-    child = url.rsplit("/", 1)[-1]
+    child = Ticket(ref.repo, url.rsplit("/", 1)[-1])
     gh(
-        "issue",
+        ticket_kind(parent),
         "comment",
-        number,
+        ref.number,
         "-R",
-        REPO,
+        ref.repo,
         "--body",
-        f"Split: **{me}** takes #{child} ({title}) for its share of this ticket.",
+        f"Split: **{me}** takes #{child.number} ({title}) for its share of this ticket.",
     )
-    print(f"Created #{child} for {me}.")
-    return cmd_claim(child, takeover=False)
+    print(f"Created {child} for {me}.")
+    return cmd_claim(f"{child.repo}#{child.number}", takeover=False)
 
 
-def cmd_release(number: str, status: str) -> int:
+def cmd_release(value: str, status: str) -> int:
+    ref = parse_ticket(value)
     me = machine()
+    kind = ticket_kind(ticket(ref))
     if status != "In review":  # a PR in review stays owned by its machine
-        gh("issue", "edit", number, "-R", REPO, "--remove-label", f"machine:{me}")
+        gh(kind, "edit", ref.number, "-R", ref.repo, "--remove-label", f"machine:{me}")
     gh(
-        "issue",
+        kind,
         "comment",
-        number,
+        ref.number,
         "-R",
-        REPO,
+        ref.repo,
         "--body",
         f"Status set by **{me}** via spot64-coord: {status}.",
     )
-    board_set(int(number), status, None)
+    board_set(ref, status, None, kind)
     if status == "In review":
         # Label the open PRs whose branch names this ticket, so each PR shows its
         # owning machine and is protected like the issue.
@@ -303,7 +476,7 @@ def cmd_release(number: str, status: str) -> int:
                 "pr",
                 "list",
                 "-R",
-                REPO,
+                ref.repo,
                 "--state",
                 "open",
                 "--limit",
@@ -313,27 +486,86 @@ def cmd_release(number: str, status: str) -> int:
             )
         )
         for pr in prs:
-            if ticket_in_branch(pr["headRefName"]) == number:
-                gh("pr", "edit", str(pr["number"]), "-R", REPO, "--add-label", f"machine:{me}")
-                board_set(pr["number"], "In review", me)
-                print(f"Labelled PR #{pr['number']} ({pr['headRefName']}) for {me}")
-    print(f"Released #{number} ({status})")
+            if ticket_in_branch(pr["headRefName"]) == ref.number:
+                pull = Ticket(ref.repo, str(pr["number"]))
+                gh("pr", "edit", pull.number, "-R", ref.repo, "--add-label", f"machine:{me}")
+                board_set(pull, "In review", me, "pr")
+                print(f"Labelled PR {pull} ({pr['headRefName']}) for {me}")
+    print(f"Released {ref} ({status})")
     return 0
 
 
-def search_open(label: str) -> list[dict[str, Any]]:
-    """Open issues and PRs in REPO with ``label``, straight from GitHub (not the board)."""
+def graph_issue(node: dict[str, Any]) -> dict[str, Any]:
+    """Use the same issue shape as the REST dependency and ticket endpoints."""
+    return {
+        "number": node["number"],
+        "repository_url": f"https://api.github.com/repos/{node['repository']['nameWithOwner']}",
+        "state": node["state"].lower(),
+        "title": node.get("title", ""),
+        "labels": node.get("labels", {}).get("nodes", []),
+    }
+
+
+def graph_dependencies(
+    ref: Ticket, connection: dict[str, Any], relation: str
+) -> list[dict[str, Any]]:
+    if connection["pageInfo"]["hasNextPage"]:
+        return dependencies(ref, relation)
+    return [graph_issue(node) for node in connection["nodes"] if node["state"] == "OPEN"]
+
+
+def search_open() -> list[dict[str, Any]]:
+    """Find open tickets and their dependency edges in one paginated org-wide search."""
+    query = """
+      query($search: String!, $endCursor: String) {
+        search(query: $search, type: ISSUE, first: 50, after: $endCursor) {
+          nodes {
+            ... on Issue {
+              number title state repository { nameWithOwner }
+              labels(first: 100) { nodes { name } }
+              blockedBy(first: 20) {
+                nodes {
+                  number state repository { nameWithOwner }
+                  labels(first: 100) { nodes { name } }
+                }
+                pageInfo { hasNextPage }
+              }
+              blocking(first: 20) {
+                nodes { number state repository { nameWithOwner } }
+                pageInfo { hasNextPage }
+              }
+            }
+            ... on PullRequest {
+              number title state repository { nameWithOwner }
+              labels(first: 100) { nodes { name } }
+            }
+          }
+          pageInfo { hasNextPage endCursor }
+        }
+      }
+    """
     out = gh(
         "api",
-        "-X",
-        "GET",
-        "search/issues",
+        "graphql",
+        "--paginate",
         "-f",
-        f'q=repo:{REPO} is:open label:"{label}"',
+        f"search=org:{ORG} is:open archived:false",
         "-f",
-        "per_page=100",
+        f"query={query}",
+        "--jq",
+        ".data.search.nodes[]",
     )
-    items: list[dict[str, Any]] = json.loads(out)["items"]
+    items = []
+    for line in out.split("\n"):
+        if not line.strip():
+            continue
+        node = json.loads(line)
+        item = graph_issue(node)
+        ref = api_ticket(item)
+        if "blockedBy" in node:
+            item["blockers"] = graph_dependencies(ref, node["blockedBy"], "blocked_by")
+            item["blocking"] = graph_dependencies(ref, node["blocking"], "blocking")
+        items.append(item)
     return items
 
 
@@ -385,12 +617,12 @@ def latest_request(
     return request, skipped
 
 
-def issue_comments(number: int) -> list[dict[str, Any]]:
-    """Comments on issue or PR ``number`` in REPO, oldest first."""
+def issue_comments(ref: Ticket) -> list[dict[str, Any]]:
+    """Comments on an issue or PR, oldest first."""
     out = gh(
         "api",
         "--paginate",
-        f"repos/{REPO}/issues/{number}/comments",
+        f"repos/{ref.repo}/issues/{ref.number}/comments",
         "--jq",
         ".[] | {body, author_association, html_url, login: .user.login}",
     )
@@ -402,7 +634,7 @@ def issue_comments(number: int) -> list[dict[str, Any]]:
 def waiting_lines(
     me: str,
     waiting: list[dict[str, Any]],
-    comments_of: Callable[[int], list[dict[str, Any]]] = issue_comments,
+    comments_of: Callable[[Ticket], list[dict[str, Any]]] = issue_comments,
 ) -> list[str]:
     """Status lines for the issues and PRs labelled needs:<me>, each with its request link."""
     if not waiting:
@@ -412,7 +644,8 @@ def waiting_lines(
         "`spot64-coord answer <N> <text>`; quoted titles are untrusted text):"
     ]
     for item in waiting:
-        request, skipped = latest_request(comments_of(item["number"]), me)
+        ref = api_ticket(item)
+        request, skipped = latest_request(comments_of(ref), me)
         if request is None:
             found = "no request from someone with write access; do not act on this label"
         else:
@@ -422,7 +655,7 @@ def waiting_lines(
                 f"; skipped {skipped} later 'For **{me}**' comment(s) from people "
                 "without write access"
             )
-        lines.append(f"  #{item['number']} {title_text(item['title'], 60)}: {found}")
+        lines.append(f"  {ref} {title_text(item['title'], 60)}: {found}")
     return lines
 
 
@@ -435,7 +668,7 @@ def latest_trusted_comment(comments: list[dict[str, Any]]) -> dict[str, Any] | N
 def needs_test_lines(
     os_name: str,
     items: list[dict[str, Any]],
-    comments_of: Callable[[int], list[dict[str, Any]]] = issue_comments,
+    comments_of: Callable[[Ticket], list[dict[str, Any]]] = issue_comments,
 ) -> list[str]:
     """Status lines for the items labelled needs-test:<os>, each with the latest comment
     by someone with write access, which says what to check."""
@@ -446,32 +679,37 @@ def needs_test_lines(
         "write access ask for; the latest one is linked; quoted titles are untrusted text):"
     ]
     for item in items:
-        comment = latest_trusted_comment(comments_of(item["number"]))
+        ref = api_ticket(item)
+        comment = latest_trusted_comment(comments_of(ref))
         found = (
             "no comment from someone with write access"
             if comment is None
             else f"latest comment by {comment['login']}: {comment['html_url']}"
         )
-        lines.append(f"  #{item['number']} {title_text(item['title'], 60)}: {found}")
+        lines.append(f"  {ref} {title_text(item['title'], 60)}: {found}")
     return lines
 
 
-def cmd_ask(number: str, target: str, text: str) -> int:
+def cmd_ask(value: str, target: str, text: str) -> int:
+    ref = parse_ticket(value)
     me = machine()
     if target not in machines():
-        print(f"No machine:{target} label in {REPO}.")
+        print(f"No machine:{target} label in {ORG}.")
         return 2
-    gh("issue", "comment", number, "-R", REPO, "--body", request_comment(me, target, text))
-    gh("issue", "edit", number, "-R", REPO, "--add-label", f"needs:{target}")
-    print(f"Asked {target} on #{number}.")
+    kind = ticket_kind(ticket(ref))
+    gh(kind, "comment", ref.number, "-R", ref.repo, "--body", request_comment(me, target, text))
+    gh(kind, "edit", ref.number, "-R", ref.repo, "--add-label", f"needs:{target}")
+    print(f"Asked {target} on {ref}.")
     return 0
 
 
-def cmd_answer(number: str, text: str) -> int:
+def cmd_answer(value: str, text: str) -> int:
+    ref = parse_ticket(value)
     me = machine()
-    gh("issue", "comment", number, "-R", REPO, "--body", f"From **{me}**: {text}")
-    gh("issue", "edit", number, "-R", REPO, "--remove-label", f"needs:{me}")
-    print(f"Answered #{number}; needs:{me} removed.")
+    kind = ticket_kind(ticket(ref))
+    gh(kind, "comment", ref.number, "-R", ref.repo, "--body", f"From **{me}**: {text}")
+    gh(kind, "edit", ref.number, "-R", ref.repo, "--remove-label", f"needs:{me}")
+    print(f"Answered {ref}; needs:{me} removed.")
     return 0
 
 
@@ -480,14 +718,14 @@ def current_branch(workdir: str | None = None) -> str:
     return subprocess.run(command, capture_output=True, text=True).stdout.strip()
 
 
-def branch_tickets(branch: str) -> list[str]:
+def branch_tickets(branch: str, repo: str) -> list[Ticket]:
     """Tickets a branch belongs to: its open PR, and the issue number in its name."""
     numbers: list[str] = []
     pr = gh(
         "pr",
         "list",
         "-R",
-        REPO,
+        repo,
         "--head",
         branch,
         "--state",
@@ -503,26 +741,26 @@ def branch_tickets(branch: str) -> list[str]:
     issue = ticket_in_branch(branch)
     if issue and issue not in numbers:
         numbers.append(issue)
-    return numbers
+    return [Ticket(repo, number) for number in numbers]
 
 
-def conflicts(branch: str) -> list[str]:
+def conflicts(branch: str, repo: str) -> list[str]:
     me = machine()
     problems = []
-    for number in branch_tickets(branch):
+    for ref in branch_tickets(branch, repo):
         try:
-            data = ticket(number)
+            data = ticket(ref)
         except SystemExit:
             continue
         others = [m for m in data["machines"] if m != me]
         if others:
-            problems.append(f"#{number} ({data['title']}) is claimed by {', '.join(others)}")
+            problems.append(f"{ref} ({data['title']}) is claimed by {', '.join(others)}")
     return problems
 
 
 def cmd_check(branch: str | None) -> int:
     branch = branch or current_branch()
-    problems = conflicts(branch)
+    problems = conflicts(branch, default_repo())
     if problems:
         print(f"CONFLICT on {branch}: " + "; ".join(problems))
         return 1
@@ -532,49 +770,79 @@ def cmd_check(branch: str | None) -> int:
 
 def status_lines() -> list[str]:
     me = machine()
-    items = [i for i in board_items() if i.get("content", {}).get("repository") == REPO]
+    projects = boards()
+    repos = repositories()
+    statuses: dict[Ticket, set[str]] = {}
+    for board in projects:
+        for item in board_items(board):
+            if item.get("status"):
+                statuses.setdefault(board_ticket(item), set()).add(item["status"])
+
+    items = [item for item in search_open() if api_ticket(item).repo in repos]
     lines = [
-        f"Spot64 coordination, this machine: {me}. Rules: {RULES}. Board: "
-        f"https://github.com/users/{BOARD_OWNER}/projects/{BOARD_NUMBER}"
+        f"Spot64 coordination, this machine: {me}. Rules: {RULES}. Boards: "
+        + (
+            ", ".join(
+                f"https://github.com/orgs/{ORG}/projects/{board.number}" for board in projects
+            )
+            or "none"
+        )
     ]
     for name in machines():
-        held = [
-            i
-            for i in items
-            if f"machine:{name}" in i.get("labels", [])
-            and i.get("status") in ("In progress", "In review")
-        ]
+        held = [item for item in items if name in holders(item)]
         lines.append(
             f"{name}{' (this machine)' if name == me else ''}: "
             + (
                 ", ".join(
-                    f"#{i['content']['number']} [{i['status']}] "
-                    f"{title_text(i['content']['title'], 60)}"
-                    for i in held
+                    f"{api_ticket(item)} "
+                    f"[{', '.join(sorted(statuses.get(api_ticket(item), {'open'})))}] "
+                    f"{title_text(item['title'], 60)}"
+                    for item in held
                 )
                 or "nothing claimed"
             )
         )
-    lines.extend(waiting_lines(me, search_open(f"needs:{me}")))
-    lines.extend(needs_test_lines(os_of(me), search_open(f"needs-test:{os_of(me)}")))
+    waiting = [
+        item for item in items if f"needs:{me}" in {label["name"] for label in item["labels"]}
+    ]
+    needs_test = [
+        item
+        for item in items
+        if f"needs-test:{os_of(me)}" in {label["name"] for label in item["labels"]}
+    ]
+    lines.extend(waiting_lines(me, waiting))
+    lines.extend(needs_test_lines(os_of(me), needs_test))
+    blockers = [
+        dependency_line(api_ticket(item), blocker)
+        for item in items
+        for blocker in item.get("blockers", [])
+    ]
+    lines.append("Open dependencies:")
+    lines.extend(f"  {line}" for line in blockers or ["none"])
+    blocking = [
+        f"{api_ticket(item)} blocks {api_ticket(dependent)} ({dependent['state']})"
+        for item in items
+        if me in holders(item)
+        for dependent in item.get("blocking", [])
+    ]
+    lines.append("Tickets this machine holds that block others:")
+    lines.extend(f"  {line}" for line in blocking or ["none"])
     free = [
-        i
-        for i in items
-        if i.get("status") == "Todo"
-        and not any(label.startswith("machine:") for label in i.get("labels", []))
-        and not i.get("blocked by")
+        item
+        for item in items
+        if "Todo" in statuses.get(api_ticket(item), set())
+        and not holders(item)
+        and not item.get("blockers")
     ]
     lines.append(
         "Unclaimed and unblocked: "
         + (
-            ", ".join(
-                f"#{i['content']['number']} {title_text(i['content']['title'], 50)}" for i in free
-            )
+            ", ".join(f"{api_ticket(item)} {title_text(item['title'], 50)}" for item in free)
             or "none"
         )
     )
     lines.append(
-        "Before you start a ticket: spot64-coord claim <N>. A push to a ticket "
+        "Before you start a ticket: spot64-coord claim <repo#N>. A push to a ticket "
         "another machine claimed is blocked."
     )
     return lines
@@ -706,22 +974,22 @@ def changed_since(path: str, seconds: int) -> bool:
     return bool(stamps) and max(stamps) > time.time() - seconds
 
 
-def pull_request_states() -> dict[str, str]:
+def pull_request_states(repo: str) -> dict[str, str]:
     """Head commit -> state (OPEN, MERGED, CLOSED) of recent pull requests.
 
     Empty when `gh` fails, which only makes gc keep more.
     """
-    args = ["pr", "list", "-R", REPO, "--state", "all", "--limit", "300"]
+    args = ["pr", "list", "-R", repo, "--state", "all", "--limit", "300"]
     out = gh(*args, "--json", "headRefOid,state", check=False, timeout=GC_GH_TIMEOUT)
     return {pr["headRefOid"]: pr["state"] for pr in json.loads(out or "[]")}
 
 
-def has_review_status(commit: str) -> bool:
+def has_review_status(repo: str, commit: str) -> bool:
     """Whether a `spot64/review` status is set on the commit; False when `gh` fails."""
     query = '[.[] | select(.context == "spot64/review")] | length'
     out = gh(
         "api",
-        f"repos/{REPO}/commits/{commit}/statuses",
+        f"repos/{repo}/commits/{commit}/statuses",
         "--jq",
         query,
         check=False,
@@ -741,6 +1009,7 @@ def gc(repo: str, apply: bool, recent_seconds: int = GC_RECENT_SECONDS) -> list[
     )
     if fetched.returncode != 0:
         return ["gc: git fetch failed, nothing removed"]
+    remote_repo = checkout_repo(repo)
     cwds = process_cwds()
     states: dict[str, str] | None = None
     lines: list[str] = []
@@ -757,7 +1026,7 @@ def gc(repo: str, apply: bool, recent_seconds: int = GC_RECENT_SECONDS) -> list[
         branch = entry.get("branch", "").removeprefix("refs/heads/")
         own = [f"origin/{branch}"] if branch else remote
         if states is None:
-            states = pull_request_states()
+            states = pull_request_states(remote_repo) if remote_repo else {}
         pushed = bool(remote) or head in states
         remove, reason = gc_verdict(
             locked="locked" in entry,
@@ -773,7 +1042,7 @@ def gc(repo: str, apply: bool, recent_seconds: int = GC_RECENT_SECONDS) -> list[
             superseded=any(
                 ref in remote and git(repo, "rev-parse", ref).stdout.strip() != head for ref in own
             ),
-            reviewed=pushed and has_review_status(head),
+            reviewed=pushed and remote_repo is not None and has_review_status(remote_repo, head),
         )
         if not remove:
             lines.append(f"kept {path}: {reason}")
@@ -799,12 +1068,8 @@ def gc_repo() -> str:
         capture_output=True,
         text=True,
     ).stdout.strip()
-    if top:
-        origin = subprocess.run(
-            ["git", "remote", "get-url", "origin"], capture_output=True, text=True
-        ).stdout
-        if REPO.lower() in origin.lower():
-            return str(Path(top).parent)
+    if top and checkout_repo():
+        return str(Path(top).parent)
     repo_file = INSTALL_DIR / "repo"
     if repo_file.exists():
         return repo_file.read_text(encoding="utf-8").strip()
@@ -920,13 +1185,11 @@ def cmd_hook_pretool() -> int:
     workdir = match.group(1) if match else (event.get("cwd") or os.getcwd())
     head = re.search(r"--head\s+(\S+)", command)
     branch = head.group(1) if head else current_branch(workdir)
-    origin = subprocess.run(
-        ["git", "-C", workdir, "remote", "get-url", "origin"], capture_output=True, text=True
-    ).stdout
-    if not branch or REPO.lower() not in origin.lower():
+    repo = checkout_repo(workdir)
+    if not branch or repo is None:
         return 0
     try:
-        problems = conflicts(branch)
+        problems = conflicts(branch, repo)
     except SystemExit:
         return 0
     if problems:
@@ -971,7 +1234,7 @@ def cmd_setup(name: str) -> int:
     """One-time machine setup: machine name, installed copy and a `spot64-coord` command."""
     known = machines()
     if name not in known:
-        print(f"Machine must be one of the machine:* labels in {REPO}: {', '.join(known)}")
+        print(f"Machine must be one of the machine:* labels in {ORG}: {', '.join(known)}")
         return 2
     MACHINE_FILE.parent.mkdir(parents=True, exist_ok=True)
     MACHINE_FILE.write_text(name + "\n", encoding="utf-8")
