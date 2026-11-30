@@ -30,6 +30,6 @@
 
 - [Documentation](https://spot64-chess.github.io/website/docs/): what Spot64 does and does not claim, installation, the user guide, engines and design.
 - [Spot64 website](https://spot64-chess.github.io/website/).
-- [Contributing](CONTRIBUTING.md), [Governance](GOVERNANCE.md), [Security Policy](SECURITY.md) and [Change Log](CHANGELOG.md).
+- [Contributing](CONTRIBUTING.md), [Governance](https://github.com/spot64-chess/.github/blob/main/GOVERNANCE.md), [Security Policy](SECURITY.md) and [Change Log](CHANGELOG.md).
 
 Spot64 is licensed under the [GNU General Public License v3.0](LICENSE). It builds on [Stockfish](https://stockfishchess.org/), [python-chess](https://github.com/niklasf/python-chess) and [Chessground](https://github.com/lichess-org/chessground), and imports the [Lichess puzzle database](https://database.lichess.org/#puzzles) (CC0); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

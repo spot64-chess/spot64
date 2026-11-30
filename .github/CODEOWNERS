@@ -28,6 +28,3 @@
 /.github/                           @Mathews-Tom
 /scripts/check.sh                   @Mathews-Tom
 /scripts/ci_areas.py                @Mathews-Tom
-
-# Governance: every maintainer approves (GOVERNANCE.md, "Changing this document").
-/GOVERNANCE.md                      @Mathews-Tom @sydches

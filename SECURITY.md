@@ -62,7 +62,7 @@ The production endpoints are the HTTPS GitHub Releases `latest.json` files for
 the manifest and download. This signing is separate from Apple notarization and
 Windows code signing: installers remain unsigned by those platform authorities.
 
-The maintainer who looks after releases ([Governance](GOVERNANCE.md)) generates and retains the production private key **offline**, with an
+The maintainer who looks after releases ([Governance](https://github.com/spot64-chess/.github/blob/main/GOVERNANCE.md)) generates and retains the production private key **offline**, with an
 offline backup, and supplies the key and password only through the Actions secret
 store (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`). Neither
 belongs in source, artifacts or logs. Losing the signing key requires users to

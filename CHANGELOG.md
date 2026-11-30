@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- The project's governance now lives in the organisation repository, [`spot64-chess/.github`](https://github.com/spot64-chess/.github/blob/main/GOVERNANCE.md), and the contribution guide, README and security policy link there.
 - `main` now carries version 0.2.0, the next Stable release, so nightly Preview builds are numbered `0.2.0-preview.YYYYMMDD.N`.
 - Spot64 explains start-up and other errors in plain words, suggests how to recover, and keeps technical details available on request; the desktop start-up screen also lets you find the log or report a problem.
 - **Settings → Updates** lets desktop players choose automatic update checks and opt in to Preview builds; switching back to Stable never offers an older version.
