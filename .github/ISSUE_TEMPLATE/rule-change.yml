@@ -1,5 +1,5 @@
 name: Rule change proposal
-description: Propose a change to a rule, the review procedure, CI or the merge settings. The owner decides and makes the change.
+description: Propose a change to a rule, the review procedure, CI or the merge settings. Tom, who looks after the rules, decides and makes the change.
 title: "Rule change: "
 labels: ["rule-change"]
 body:

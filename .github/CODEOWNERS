@@ -23,10 +23,13 @@
 /uv.lock                            @spot64-chess/maintainers
 /pnpm-lock.yaml                     @spot64-chess/maintainers
 
-# The rules: only the owner approves (CONTRIBUTING.md, "Changing the rules").
+# The rules: only Tom, who looks after them, approves (CONTRIBUTING.md, "Changing the rules").
 /CONTRIBUTING.md                    @Mathews-Tom
 /docs/review-procedure.md           @Mathews-Tom
 /.github/                           @Mathews-Tom
 /scripts/check.sh                   @Mathews-Tom
 /scripts/ci_areas.py                @Mathews-Tom
 /scripts/spot64_coord.py            @Mathews-Tom
+
+# Governance: every maintainer approves (GOVERNANCE.md, "Changing this document").
+/GOVERNANCE.md                      @Mathews-Tom @sydches

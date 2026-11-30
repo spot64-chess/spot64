@@ -25,7 +25,7 @@ When a commit contains work by more than one person, add a `Co-authored-by` trai
 Co-authored-by: Sydney Lewis <6592118+sydches@users.noreply.github.com>
 ```
 
-[`AUTHORS`](AUTHORS) lists Spot64's authors, and `pyproject.toml` lists the same people.
+[`AUTHORS`](AUTHORS) lists Spot64's authors, and `pyproject.toml` lists the same people. [GOVERNANCE.md](GOVERNANCE.md) describes how the maintainers make decisions and look after the project.
 
 ## Making Changes
 - Follow the existing code style.
@@ -118,13 +118,13 @@ Each rule below comes from a real failure, review finding or repair round in Spo
 | 29 | When a round of fixes ends with new review findings, take the approach back to the issue instead of starting another open-ended round. | Unbounded fix-and-review cycles |
 | 30 | Feature pull requests never edit `CHANGELOG.md` or version files. A release is prepared once, after its changes merge. | Changelog conflicts and half-released trains |
 | 31 | Release versions never use semver prereleases such as `1.0.0-rc.1`. Tauri writes the version verbatim into the `.deb` control file, where dpkg orders `1.0.0-rc.1` above `1.0.0`. | A final release that installs as a downgrade |
-| 32 | Only the owner (Tom) prepares and publishes releases, in this order. **Pre-release:** publish `vX.Y.Z` as a GitHub pre-release; the Release workflow builds and signs it, and the in-app updater ignores pre-releases. **Test:** Tom and Sydney test it by hand on their machines, and Tom runs the complete integration test. **Fix:** every defect becomes an issue and is fixed through normal pull requests; the fixed build is the next patch version, published as a new pre-release and tested again, and the failed pre-release keeps its version. **Release:** promote the last clean pre-release to the release without rebuilding it. | Releasing a build nobody tested, and testers left on a build that cannot upgrade |
+| 32 | Only Tom, who looks after releases ([governance](GOVERNANCE.md#areas-of-responsibility)), prepares and publishes releases, in this order. **Pre-release:** publish `vX.Y.Z` as a GitHub pre-release; the Release workflow builds and signs it, and the in-app updater ignores pre-releases. **Test:** Tom and Sydney test it by hand on their machines, and Tom runs the complete integration test. **Fix:** every defect becomes an issue and is fixed through normal pull requests; the fixed build is the next patch version, published as a new pre-release and tested again, and the failed pre-release keeps its version. **Release:** promote the last clean pre-release to the release without rebuilding it. | Releasing a build nobody tested, and testers left on a build that cannot upgrade |
 
 Propose a new rule, or a change to one, in a rule-change issue that links the failure it comes from ([Changing the rules](#changing-the-rules)).
 
 ## Changing the rules
 
-Only the owner (Tom, `Mathews-Tom`) changes Spot64's rules. They are:
+Tom (`Mathews-Tom`) looks after Spot64's rules ([governance](GOVERNANCE.md#areas-of-responsibility)) and is the only person who changes them. They are:
 
 - this file, `CONTRIBUTING.md`
 - the [review procedure](docs/review-procedure.md)
@@ -132,7 +132,7 @@ Only the owner (Tom, `Mathews-Tom`) changes Spot64's rules. They are:
 - `scripts/check.sh`, `scripts/ci_areas.py` and `scripts/spot64_coord.py`
 - the repository rulesets and settings
 
-`CODEOWNERS` makes every change to these files need the owner's approval, and only repository admins can change rulesets. Contributors and agents don't edit them, not even to fix a typo. To propose a change, open a [rule-change issue](https://github.com/spot64-chess/spot64/issues/new?template=rule-change.yml) that gives the failure it comes from, the exact change, what it prevents and what it costs. The owner decides on the issue and makes the change.
+`CODEOWNERS` makes every change to these files need Tom's approval, and only repository admins can change rulesets. Contributors and agents don't edit them, not even to fix a typo. To propose a change, open a [rule-change issue](https://github.com/spot64-chess/spot64/issues/new?template=rule-change.yml) that gives the failure it comes from, the exact change, what it prevents and what it costs. Tom decides on the issue and makes the change.
 
 ## Local desktop builds
 
@@ -167,7 +167,7 @@ installations use manual replacement rather than the in-app updater.
 Changes to `.github/workflows/release.yml` or `scripts/release/**` trigger a
 same-repository pull-request dry run. After the workflow is on the default
 branch, `workflow_dispatch` also builds and verifies without publishing. Both
-use the owner's Actions signing secrets and the committed production public
+use the project's Actions signing secrets and the committed production public
 key, not the update end-to-end test overlay. The release build guard is not
 bypassed. Before release preparation, dry runs use the current Tauri version
 (`0.0.0` initially), even if the Python version differs; their generated download

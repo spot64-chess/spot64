@@ -14,7 +14,7 @@ Any machine can run the review, the author's own included, under these condition
 - **A different model where one is available.** Record the authoring and reviewing models in the review.
 - **The reviewer never pushes to the pull request.** Fixes belong to the author.
 
-The owner's reviews follow the same procedure.
+Tom's reviews follow the same procedure.
 
 ## Steps
 
@@ -82,8 +82,8 @@ Reviewer: <machine>, <reviewing model>; author model: <model>; fresh session: ye
 
 ## Audit
 
-The owner reviews the first five pull requests reviewed under this procedure independently and compares the findings. After that, the owner reviews about one in four, and every pull request that touches a CODEOWNERS path needs the owner's approval anyway. When the owner finds a blocking defect that a procedure review missed, it goes into a rule-change issue. Until the owner decides that issue, the owner can make the affected paths need an approval by adding them to CODEOWNERS.
+Tom, who looks after the rules, reviews the first five pull requests reviewed under this procedure independently and compares the findings. After that, he reviews about one in four, and every pull request that touches a CODEOWNERS path needs a code owner's approval anyway. When he finds a blocking defect that a procedure review missed, it goes into a rule-change issue. Until that issue is decided, he can make the affected paths need an approval by adding them to CODEOWNERS.
 
 ## Changing this procedure
 
-Only the owner changes this document. To propose a change, open a [rule-change issue](https://github.com/spot64-chess/spot64/issues/new?template=rule-change.yml) ([CONTRIBUTING.md, "Changing the rules"](../CONTRIBUTING.md#changing-the-rules)).
+Only Tom changes this document. To propose a change, open a [rule-change issue](https://github.com/spot64-chess/spot64/issues/new?template=rule-change.yml) ([CONTRIBUTING.md, "Changing the rules"](../CONTRIBUTING.md#changing-the-rules)).
