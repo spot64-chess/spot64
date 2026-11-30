@@ -340,6 +340,7 @@ pub async fn download_update(app: AppHandle) -> Result<UpdateStatus, String> {
 }
 
 async fn download(app: AppHandle, automatic_only: bool) -> Result<UpdateStatus, String> {
+    crate::allow_update()?;
     let shared = controller(&app);
     let update = {
         let mut state = shared.lock().map_err(|_| "Update state unavailable")?;
@@ -392,6 +393,7 @@ async fn download(app: AppHandle, automatic_only: bool) -> Result<UpdateStatus, 
 
 #[tauri::command]
 pub async fn set_automatic_updates(app: AppHandle, enabled: bool) -> Result<UpdateStatus, String> {
+    crate::allow_update()?;
     let shared = controller(&app);
     let automatic = {
         let mut state = shared.lock().map_err(|_| "Update state unavailable")?;
@@ -409,6 +411,7 @@ pub async fn set_automatic_updates(app: AppHandle, enabled: bool) -> Result<Upda
 
 #[tauri::command]
 pub async fn restart_to_update(app: AppHandle) -> Result<UpdateStatus, String> {
+    crate::allow_update()?;
     let shared = controller(&app);
     let (update, bytes) = {
         let mut state = shared.lock().map_err(|_| "Update state unavailable")?;

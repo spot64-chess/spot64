@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(debug_assertions)]
+mod control;
 mod feedback;
 mod release_links;
 mod server;
@@ -242,12 +244,44 @@ fn valid_smoke(origin: &str, path: &str, status: u16) -> bool {
     origin == expected && path.starts_with("/v1/") && (200..300).contains(&status)
 }
 
+/// No update while a helper controls the window of a debug build.
+pub(crate) fn allow_update() -> Result<(), String> {
+    #[cfg(debug_assertions)]
+    if control::on() {
+        return Err("Updates are off while control is on".to_owned());
+    }
+    Ok(())
+}
+
+/// A debug build is another app to the OS: its own data, page storage and single instance.
+fn context() -> tauri::Context {
+    #[allow(unused_mut)]
+    let mut context = tauri::generate_context!();
+    #[cfg(debug_assertions)]
+    {
+        context.config_mut().identifier += ".debug";
+    }
+    context
+}
+
 fn stop_on_exit(state: &Mutex<Server>) {
     // Startup/restart may hold this lock for the readiness deadline. Never block
     // the GUI's exit on that worker: process exit closes stdin, and the server's
     // independent EOF watchdog bounds shutdown even while startup is stuck.
     if let Ok(mut server) = state.try_lock() {
         server.stop();
+    }
+}
+
+#[cfg(debug_assertions)]
+struct ControlDir(std::path::PathBuf);
+
+#[cfg(debug_assertions)]
+fn toggle_control(app: &tauri::AppHandle) {
+    if control::on() {
+        control::turn_off(app);
+    } else if let Err(error) = control::turn_on(app, &app.state::<ControlDir>().0) {
+        eprintln!("{error}");
     }
 }
 
@@ -273,6 +307,10 @@ fn main() {
     let builder = builder.on_page_load(updater::observe_page_load);
     let app = builder
         .on_menu_event(|app, event| {
+            #[cfg(debug_assertions)]
+            if event.id().as_ref() == "control" {
+                toggle_control(app);
+            }
             if event.id().as_ref() == "check-for-updates" {
                 let app = app.clone();
                 tauri::async_runtime::spawn(async move {
@@ -312,6 +350,8 @@ fn main() {
             }
             .unwrap_or(app.path().app_data_dir()?);
             server::private_directory(&data_dir)?;
+            #[cfg(debug_assertions)]
+            let control_dir = data_dir.clone();
             let updates = updater::Controller::new(app.handle(), &data_dir);
             app.manage(Arc::new(Mutex::new(
                 Server::new(data_dir, app.path().resource_dir()?)
@@ -339,6 +379,19 @@ fn main() {
                 let help = Submenu::with_items(app, "Help", true, &[&check])?;
                 Menu::with_items(app, &[&application, &help])?
             };
+            #[cfg(debug_assertions)]
+            menu.append(&Submenu::with_items(
+                app,
+                "Developer",
+                true,
+                &[&MenuItem::with_id(
+                    app,
+                    "control",
+                    "Turn control on or off",
+                    true,
+                    None::<&str>,
+                )?],
+            )?)?;
             app.set_menu(menu)?;
             // The window-state plugin restores physical sizes before setup.
             // Clamp old saved sizes against the current logical-pixel minimum.
@@ -364,6 +417,14 @@ fn main() {
                     size.height.max(min_height),
                 ))?;
             }
+            #[cfg(debug_assertions)]
+            {
+                app.manage(ControlDir(control_dir.clone()));
+                control::title(app.handle());
+                if env::var_os("SPOT64_CONTROL").is_some_and(|value| value == "1") {
+                    control::turn_on(app.handle(), &control_dir)?;
+                }
+            }
             updater::start(app.handle().clone());
             if server::smoke_file().is_some() {
                 let handle = app.handle().clone();
@@ -377,10 +438,12 @@ fn main() {
             }
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context())
         .expect("Cannot initialize Spot64 desktop");
     app.run(|app, event| {
         if matches!(event, tauri::RunEvent::Exit) {
+            #[cfg(debug_assertions)]
+            control::turn_off(app);
             if let Some(state) = app.try_state::<SharedServer>() {
                 stop_on_exit(state.inner());
             }
