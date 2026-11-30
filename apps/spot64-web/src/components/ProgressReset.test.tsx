@@ -21,6 +21,7 @@ describe('Learning progress reset', () => {
     expect(screen.getByText(/Kept:/).parentElement).toHaveTextContent(/account.*saved games and analyses.*imported libraries.*settings/);
     expect(screen.getByText(/Cleared:/).parentElement).toHaveTextContent(/puzzle and lesson results.*ratings.*streaks.*mastery.*achievements.*review schedules/);
     confirmReset();
+    expect(screen.getByRole('checkbox', { name: 'Also delete all saved games and analyses' })).not.toBeChecked();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(reset).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Reset learning progress…' }));
@@ -56,7 +57,7 @@ describe('Learning progress reset', () => {
     const submit = screen.getByRole('button', { name: 'Permanently reset learning progress' });
     fireEvent.click(submit);
     fireEvent.click(screen.getByRole('button', { name: 'Resetting learning progress…' }));
-    expect(reset).toHaveBeenCalledExactlyOnceWith('RESET PROGRESS');
+    expect(reset).toHaveBeenCalledExactlyOnceWith('RESET PROGRESS', false);
     expect(screen.getByRole('textbox')).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Resetting learning progress…' })).toBeDisabled();
@@ -69,6 +70,29 @@ describe('Learning progress reset', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue and reload' }));
     expect(reload).toHaveBeenCalledOnce();
     expect(reset).toHaveBeenCalledOnce();
+  });
+
+  it('requires explicit opt-in and a fresh confirmation to delete all games', async () => {
+    const reset = vi.spyOn(ApiClient, 'resetProgress').mockResolvedValue({
+      player_id: 'fixture-player', reset_at: '2026-11-16T00:00:00Z', cleared: { games: 3 }, deleted_session_ids: [],
+    });
+    render(<ProgressReset />);
+    confirmReset();
+    const choice = screen.getByRole('checkbox', { name: 'Also delete all saved games and analyses' });
+    expect(choice).not.toBeChecked();
+    fireEvent.click(choice);
+    const submit = screen.getByRole('button', { name: 'Permanently reset learning progress and delete all games' });
+    expect(submit).toBeDisabled();
+    expect(screen.getByRole('textbox')).toHaveValue('');
+    expect(screen.getByText(/All saved games and their analyses will also be deleted/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    confirmReset();
+    expect(screen.getByRole('checkbox', { name: 'Also delete all saved games and analyses' })).not.toBeChecked();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Also delete all saved games and analyses' }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'RESET PROGRESS' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Permanently reset learning progress and delete all games' }));
+    expect(reset).toHaveBeenCalledExactlyOnceWith('RESET PROGRESS', true);
+    expect(await screen.findByText(/All saved games and their analyses were deleted/)).toBeInTheDocument();
   });
 
   it('shows server failure without claiming completion, reloading or automatically retrying', async () => {

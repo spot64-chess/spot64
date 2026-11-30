@@ -260,6 +260,15 @@ function App() {
     window.history.pushState({}, '', nextPathname);
     setPathname(window.location.pathname);
   }, [dismissDrawer]);
+  const clearDeletedGames = (ids: string[]) => {
+    const deleted = new Set(ids);
+    setActiveAnalysisGameId(current => current && deleted.has(current) ? undefined : current);
+    setActivePlaySession(current => current?.session.game_id && deleted.has(current.session.game_id) ? null : current);
+  };
+  const returnToGamesAfterDeletion = (ids: string[]) => {
+    clearDeletedGames(ids);
+    if (window.location.pathname === pathname) navigate('/games');
+  };
   const openSettingsPanel = (id: 'puzzle-library' | 'app-updates') => {
     focusSettingsPanel.current = id;
     if (pathname === '/settings' && !drawerVisible) focusRequestedSettingsPanel();
@@ -280,6 +289,7 @@ function App() {
         key={gameAnalysisId}
         gameId={gameAnalysisId}
         initialPly={Number(new URLSearchParams(window.location.search).get('ply'))}
+        onGameDeleted={returnToGamesAfterDeletion}
         onPlayFromHere={(session, fen) => {
           setActivePlaySession({ session, fen });
           navigate('/play');
@@ -326,6 +336,7 @@ function App() {
         <AnalysisScreen
           key={activeAnalysisGameId ?? 'analysis'}
           gameId={activeAnalysisGameId}
+          onGameDeleted={returnToGamesAfterDeletion}
           onPlayFromHere={(session, fen) => {
             setActivePlaySession({ session, fen });
             navigate('/play');
@@ -334,7 +345,7 @@ function App() {
       );
       break;
     case '/games':
-      screen = <GamesListScreen onOpenGame={(gameId) => navigate(`/games/${encodeURIComponent(gameId)}/analysis`)} onImportGames={() => navigate('/import')} />;
+      screen = <GamesListScreen onOpenGame={(gameId) => navigate(`/games/${encodeURIComponent(gameId)}/analysis`)} onImportGames={() => navigate('/import')} onGamesDeleted={clearDeletedGames} />;
       break;
     case '/explorer':
       screen = <OpeningExplorerScreen />;

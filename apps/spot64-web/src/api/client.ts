@@ -1,5 +1,6 @@
 import { apiBase, apiFetch } from '../platform';
 import { readProgress } from './progress';
+import { discardDeletedSessionState } from './playSessionStorage';
 import type {
   AnalysisJobRead,
   HealthHintRead,
@@ -13,6 +14,7 @@ import type {
   GameCreate,
   GameAnalysisStatusRead,
   GameRead,
+  GameDeletionRead,
   OnlineGameImportRequest,
   OnlineGameImportResponse,
   GameLearningSessionRead,
@@ -337,19 +339,21 @@ export class ApiClient {
     return this.puzzleRequest(`/runs/${encodeURIComponent(runId)}/explanations`, 'POST', body);
   }
 
-  static async resetProgress(confirmation: string): Promise<ProgressResetRead> {
+  static async resetProgress(confirmation: string, deleteAllGames = false): Promise<ProgressResetRead> {
     const playerId = getActivePlayerId();
     const response = await apiFetch(`${apiBase()}/players/${encodeURIComponent(playerId)}/progress/reset`, {
       method: 'POST',
       headers: { ...getPlayerAuthorizationHeader(playerId), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ confirmation }),
+      body: JSON.stringify({ confirmation, delete_all_games: deleteAllGames }),
     });
     const body: unknown = await response.json();
     if (!response.ok) {
       const detail = body !== null && typeof body === 'object' && 'detail' in body ? body.detail : null;
       throw new ApiRequestError(typeof detail === 'string' ? detail : `Progress reset failed (${response.status}).`, response.status);
     }
-    return body as ProgressResetRead;
+    const result = body as ProgressResetRead;
+    await this.discardDeletedPlayState(result.deleted_session_ids ?? []);
+    return result;
   }
 
   static async getPositionInsight(data: PositionInsightRequest): Promise<PositionInsight> {
@@ -472,6 +476,39 @@ export class ApiClient {
       throw new ApiRequestError(`Failed to get game: ${response.statusText}`, response.status);
     }
     return await response.json() as GameRead;
+  }
+
+  static deleteGame(gameId: string): Promise<GameDeletionRead> {
+    return this.deleteGameRequest(`/games/${encodeURIComponent(gameId)}`, 'DELETE');
+  }
+
+  static deleteGames(gameIds: string[]): Promise<GameDeletionRead> {
+    return this.deleteGameRequest('/games/delete', 'POST', { game_ids: gameIds });
+  }
+
+  private static async deleteGameRequest(path: string, method: 'DELETE' | 'POST', data?: object): Promise<GameDeletionRead> {
+    const response = await apiFetch(`${apiBase()}${path}`, {
+      method,
+      headers: { ...getActivePlayerAuthorizationHeader(), ...(data ? { 'Content-Type': 'application/json' } : {}) },
+      ...(data ? { body: JSON.stringify(data) } : {}),
+    });
+    const body: unknown = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new ApiRequestError(`Failed to delete games: ${errorDetailText(body, response.statusText)}`, response.status);
+    }
+    const result = body as GameDeletionRead;
+    await this.discardDeletedPlayState(result.deleted_session_ids ?? []);
+    return result;
+  }
+
+  private static async discardDeletedPlayState(sessionIds: string[]): Promise<void> {
+    if (sessionIds.length === 0) return;
+    try {
+      await discardDeletedSessionState(sessionIds);
+    } catch (error) {
+      // The server has already committed; a local storage failure cannot undo it.
+      console.warn('Failed to clear deleted play session state.', error);
+    }
   }
 
   static async getPlayerGames(playerId: string, cursor?: string): Promise<PlayerGamesPage> {

@@ -25,6 +25,7 @@ interface AnalysisScreenProps {
   gameId?: string;
   initialPly?: number;
   onPlayFromHere?: (session: PlaySessionRead, fen: string) => void;
+  onGameDeleted?: (gameIds: string[]) => void;
 }
 
 async function startPlayFromPosition(fen: string): Promise<PlaySessionRead> {
@@ -41,9 +42,9 @@ async function startPlayFromPosition(fen: string): Promise<PlaySessionRead> {
   });
 }
 
-export function AnalysisScreen({ gameId, initialPly, onPlayFromHere }: AnalysisScreenProps) {
+export function AnalysisScreen({ gameId, initialPly, onPlayFromHere, onGameDeleted }: AnalysisScreenProps) {
   return gameId
-    ? <OwnedGameReview key={gameId} gameId={gameId} initialPly={initialPly} onPlayFromHere={onPlayFromHere} startPlayFromPosition={startPlayFromPosition} />
+    ? <OwnedGameReview key={gameId} gameId={gameId} initialPly={initialPly} onPlayFromHere={onPlayFromHere} onGameDeleted={onGameDeleted} startPlayFromPosition={startPlayFromPosition} />
     : <FreeAnalysis onPlayFromHere={onPlayFromHere} />;
 }
 

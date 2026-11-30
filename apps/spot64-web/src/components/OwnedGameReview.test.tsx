@@ -35,6 +35,54 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); localStorage.clear(); });
 
 describe('owned move-by-move review', () => {
+  it('confirms the actual game title and deletes exactly once before returning to history', async () => {
+    const { promise, resolve } = Promise.withResolvers<{ deleted_game_ids: string[]; deleted_session_ids: string[] }>();
+    vi.spyOn(ApiClient, 'getGame').mockResolvedValue({
+      id: 'game-1', white: 'player-1', black: 'Ada', result: '1-0', variant: 'chess', pgn: '',
+    });
+    const deleteGame = vi.spyOn(ApiClient, 'deleteGame').mockReturnValue(promise);
+    const onGameDeleted = vi.fn();
+    render(<AnalysisScreen gameId="game-1" onGameDeleted={onGameDeleted} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete game…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete game?' });
+    expect(dialog).toHaveAccessibleDescription('You (White) vs Ada');
+    expect(deleteGame).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(deleteGame).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete game…' }));
+    const confirmation = await screen.findByRole('dialog');
+    fireEvent.click(within(confirmation).getByRole('button', { name: 'Permanently delete' }));
+    expect(within(confirmation).getByRole('button', { name: 'Deleting…' })).toBeDisabled();
+    expect(within(confirmation).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(within(confirmation).getByRole('button', { name: 'Close dialog' })).toBeDisabled();
+    fireEvent(confirmation, new Event('cancel', { cancelable: true }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(onGameDeleted).not.toHaveBeenCalled();
+    expect(deleteGame).toHaveBeenCalledExactlyOnceWith('game-1');
+    await act(async () => resolve({ deleted_game_ids: ['game-1'], deleted_session_ids: [] }));
+    expect(onGameDeleted).toHaveBeenCalledExactlyOnceWith(['game-1']);
+    expect(screen.getByText('Game deleted.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete game…' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the owned game review visible when deletion is refused', async () => {
+    vi.spyOn(ApiClient, 'getGame').mockResolvedValue({
+      id: 'game-1', white: 'Alice', black: 'Bob', result: '1-0', variant: 'chess', pgn: '',
+    });
+    const deletion = vi.spyOn(ApiClient, 'deleteGame').mockRejectedValue(new Error('Game deletion was refused.'));
+    const onGameDeleted = vi.fn();
+    render(<AnalysisScreen gameId="game-1" onGameDeleted={onGameDeleted} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete game…' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Permanently delete' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Game deletion was refused.');
+    expect(onGameDeleted).not.toHaveBeenCalled();
+    expect(deletion).toHaveBeenCalledOnce();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Refresh review' })).toBeEnabled();
+  });
+
   it.each([0, 3])('starts conversion at selected ply %s without supplying FEN or the selected mover colour', async ply => {
     const review = makeGameReview({ owner_color: 'black', initial_sparring_eligible: true });
     review.moves[2].sparring_eligible = true;

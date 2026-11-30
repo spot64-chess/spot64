@@ -266,6 +266,12 @@ export interface ProgressResetRead {
   player_id: string;
   reset_at: string;
   cleared: Record<string, number>;
+  deleted_session_ids?: string[];
+}
+
+export interface GameDeletionRead {
+  deleted_game_ids: string[];
+  deleted_session_ids: string[];
 }
 
 export interface PuzzleStartRead {

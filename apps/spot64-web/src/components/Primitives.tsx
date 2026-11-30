@@ -130,9 +130,10 @@ export type DialogProps = Omit<ComponentPropsWithoutRef<'dialog'>, 'open' | 'onC
   onClose: () => void;
   title: string;
   description?: string;
+  closeDisabled?: boolean;
 };
 
-export function Dialog({ open, onClose, title, description, children, className = '', ...props }: DialogProps) {
+export function Dialog({ open, onClose, title, description, closeDisabled = false, children, className = '', ...props }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -152,12 +153,12 @@ export function Dialog({ open, onClose, title, description, children, className 
       onClose={() => { if (open) onClose(); }}
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        if (!closeDisabled) onClose();
       }}
     >
       <header className="ui-dialog__header">
         <h2 id={titleId}>{title}</h2>
-        <Button onClick={onClose} aria-label="Close dialog">Close dialog</Button>
+        <Button onClick={onClose} aria-label="Close dialog" disabled={closeDisabled}>Close dialog</Button>
       </header>
       {description ? <p id={descriptionId}>{description}</p> : null}
       {children}

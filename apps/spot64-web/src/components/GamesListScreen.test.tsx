@@ -1,10 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient, ensurePlayerAuthorization, getOrCreatePlayerId } from '../api/client';
 import { GamesListScreen } from './GamesListScreen';
 
 vi.mock('../api/client', () => ({
-  ApiClient: { getPlayerGames: vi.fn() },
+  ApiClient: { getPlayerGames: vi.fn(), deleteGames: vi.fn() },
   ensurePlayerAuthorization: vi.fn(),
   getOrCreatePlayerId: vi.fn(),
 }));
@@ -107,6 +107,66 @@ describe('GamesListScreen', () => {
     expect(names()).toEqual(['You (White) vs José']);
     fireEvent.change(screen.getByRole('combobox', { name: 'Lessons' }), { target: { value: 'without' } });
     expect(screen.getByText('No game matches these filters.')).toBeInTheDocument();
+  });
+
+  it('selects all filtered games across pages, confirms the count and dates, and reloads survivors', async () => {
+    const a = game('1', 'Alice', 'Bo', '1-0', '2026.01.01');
+    const b = game('2', 'Cy', 'Alice', '0-1', '2025.02.03');
+    const c = game('3', 'Di', 'Ed', '*', '2025.01.01');
+    vi.mocked(ApiClient.getPlayerGames)
+      .mockResolvedValueOnce({ next_cursor: 'page-2', items: [a] })
+      .mockResolvedValueOnce({ next_cursor: null, items: [b, c] })
+      .mockResolvedValue({ next_cursor: null, items: [c] });
+    vi.mocked(ApiClient.deleteGames).mockResolvedValue({ deleted_game_ids: ['1', '2'], deleted_session_ids: [] });
+    const onGamesDeleted = vi.fn();
+    render(<GamesListScreen onOpenGame={vi.fn()} onImportGames={vi.fn()} onGamesDeleted={onGamesDeleted} />);
+    fireEvent.change(await screen.findByRole('searchbox'), { target: { value: 'Alice' } });
+    const all = screen.getByRole('button', { name: 'Select all filtered games' });
+    await waitFor(() => expect(all).toBeEnabled());
+    fireEvent.click(all);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+    expect(screen.getAllByRole('checkbox').every(box => (box as HTMLInputElement).checked)).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Deselect all filtered games' }));
+    expect(screen.getAllByRole('checkbox').some(box => (box as HTMLInputElement).checked)).toBe(false);
+    fireEvent.click(all);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete selected games (2)…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete 2 games?' });
+    expect(dialog).toHaveAccessibleDescription(/2 games selected.*3 Feb 2025 to 1 Jan 2026/);
+    expect(ApiClient.deleteGames).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(ApiClient.deleteGames).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete selected games (2)…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Permanently delete' }));
+    await waitFor(() => expect(onGamesDeleted).toHaveBeenCalledWith(['1', '2']));
+    expect(ApiClient.deleteGames).toHaveBeenCalledExactlyOnceWith(['1', '2']);
+    expect(await screen.findByText('2 games deleted.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(await screen.findByRole('button', { name: 'Di vs Ed' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Alice vs Bo/ })).not.toBeInTheDocument();
+  });
+
+  it('selects shown games, clears selection on filter change, and keeps games after a refused deletion', async () => {
+    vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({ next_cursor: null, items: [
+      game('1', 'Al', 'Bo', '1-0', '2026.01.01'),
+      game('2', 'Cy', 'Di', '1-0', '2026.01.02'),
+    ] });
+    vi.mocked(ApiClient.deleteGames).mockRejectedValue(new Error('No games were deleted'));
+    render(<GamesListScreen onOpenGame={vi.fn()} onImportGames={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Select all shown games' }));
+    expect(screen.getByRole('button', { name: 'Delete selected games (2)…' })).toBeEnabled();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Al' } });
+    expect(screen.getByRole('button', { name: 'Delete selected games…' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Select game 1: Al vs Bo/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete selected games (1)…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete game?' });
+    expect(dialog).toHaveAccessibleDescription(/Al vs Bo/);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Permanently delete' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('No games were deleted');
+    expect(ApiClient.deleteGames).toHaveBeenCalledExactlyOnceWith(['1']);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Al vs Bo' })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /Select game 1/ })).toBeChecked();
   });
 
   it('keeps the loaded games when a later page fails, and retries it', async () => {

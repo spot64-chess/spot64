@@ -15,6 +15,8 @@ import { CoachBoard } from './CoachBoard';
 import { CriticalMomentReview } from './CriticalMomentReview';
 import { ReviewProbabilityGraph } from './ReviewProbabilityGraph';
 import { diagnosisName } from './diagnosisName';
+import { gamePlayers } from './gameLabel';
+import { GameDeletionDialog } from './GameDeletionDialog';
 import './OwnedGameReview.css';
 import { Panel } from './Primitives';
 import './WorkingScreens.css';
@@ -24,6 +26,7 @@ interface Props {
   gameId: string;
   initialPly?: number;
   onPlayFromHere?: (session: PlaySessionRead, fen: string) => void;
+  onGameDeleted?: (gameIds: string[]) => void;
   startPlayFromPosition: (fen: string) => Promise<PlaySessionRead>;
 }
 
@@ -78,7 +81,7 @@ async function readReviewState(gameId: string) {
   };
 }
 
-export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, startPlayFromPosition }: Props) {
+export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGameDeleted, startPlayFromPosition }: Props) {
   const [review, setReview] = useState<GameReviewRead | null>(null);
   const [status, setStatus] = useState<GameAnalysisStatusRead | null>(null);
   const [selectedId, setSelectedPly] = useState(0);
@@ -86,10 +89,12 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, startP
   const [preview, setPreview] = useState<{ id: number; moves: string[] } | null>(null);
   const [retryLessonId, setRetryLessonId] = useState<string | null>(null);
   const [openedRetries, setOpenedRetries] = useState<string[]>([]);
-  const [busy, setBusy] = useState<'load' | 'refresh' | 'analysis' | 'backfill' | 'play' | 'sparring' | null>('load');
+  const [busy, setBusy] = useState<'load' | 'refresh' | 'analysis' | 'backfill' | 'play' | 'sparring' | 'delete-title' | null>('load');
   const [bots, setBots] = useState<BotRead[]>([]);
   const [botLevel, setBotLevel] = useState(DEFAULT_BOT_LEVEL);
   const [error, setError] = useState<string | null>(null);
+  const [deleteTitle, setDeleteTitle] = useState<string | null>(null);
+  const [deleted, setDeleted] = useState(false);
   const retryPanel = useRef<HTMLDivElement>(null);
   const retryButton = useRef<HTMLButtonElement | null>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
@@ -217,6 +222,26 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, startP
     finally { setBusy(null); }
   };
 
+  const requestDeletion = async () => {
+    if (busy !== null) return;
+    setBusy('delete-title');
+    setError(null);
+    try {
+      const game = await ApiClient.getGame(gameId);
+      setDeleteTitle(gamePlayers(game, getActivePlayerId()).players);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Failed to load the game before deletion.');
+    } finally { setBusy(null); }
+  };
+
+  const finishDeletion = (ids: string[]) => {
+    setDeleteTitle(null);
+    setReview(null);
+    setStatus(null);
+    setDeleted(true);
+    onGameDeleted?.(ids);
+  };
+
   const momentMove = (ply: number) => {
     const move = review?.moves.find(item => item.ply === ply);
     return move && `${move.source_fen.split(' ')[5]}${move.mover === 'white' ? '.' : '...'} ${move.san}`;
@@ -227,8 +252,14 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, startP
         <h2 ref={reviewHeading} tabIndex={-1}>Game review</h2>
         {review?.owner_color && <p className="meta">You played {review.owner_color === 'white' ? 'White' : 'Black'}.<span className="visually-hidden"> Bands and accuracy include only your moves.</span></p>}
       </div>
-      {busy !== 'load' && <button type="button" onClick={refresh} disabled={busy !== null}>Refresh review</button>}
+      {!deleted && busy !== 'load' && <button type="button" onClick={refresh} disabled={busy !== null}>Refresh review</button>}
+      {!deleted && (review || status) && <button type="button" disabled={busy !== null} onClick={() => void requestDeletion()}>
+        {busy === 'delete-title' ? 'Loading game…' : 'Delete game…'}
+      </button>}
     </header>
+    {deleted ? <p role="status">Game deleted.</p> : null}
+    {deleteTitle ? <GameDeletionDialog title="Delete game?" description={deleteTitle} onClose={() => setDeleteTitle(null)}
+      onDelete={() => ApiClient.deleteGame(gameId)} onDeleted={result => finishDeletion(result.deleted_game_ids)} /> : null}
     {error && <p role="alert">{error}</p>}
     {busy === 'load' && <p role="status">Loading...</p>}
     {status?.status === 'not_analysed' && <>

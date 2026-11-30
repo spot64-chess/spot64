@@ -9,6 +9,7 @@ import {
   type QueuedMove,
   type QueuedMoveSyncSuccess,
 } from '../api/offlineQueue';
+import { ACTIVE_PLAY_SESSION_STORAGE_KEY } from '../api/playSessionStorage';
 
 import { useBoardChrome } from '../boardChrome';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -26,7 +27,6 @@ import { Panel } from './Primitives';
 import { gameMoves, KeyboardHelp, MoveSheet, MoveSteps, OpponentCard, PlayerStrips, PlayIcon, ResultBoard, SetupBoard } from './PlayTable';
 import { playMoveSound } from '../boardSounds';
 
-const ACTIVE_PLAY_SESSION_STORAGE_KEY = 'spot64_active_play_session_id';
 const SINGLE_KEYS_STORAGE_KEY = 'spot64_play_single_keys';
 const TIME_CONTROLS: { label: string; control: TimeControl | null }[] = [
   { label: 'Untimed', control: null },

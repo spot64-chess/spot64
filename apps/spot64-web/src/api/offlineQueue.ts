@@ -1,10 +1,9 @@
 import { ApiClient, BotPlayUnavailableError } from './client';
 import type { PlayMoveResponse } from './types';
+import { QUEUED_MOVES_KEY } from './playSessionStorage';
 
 import { get, set, update } from 'idb-keyval';
 import { Chess } from 'chess.js';
-
-const QUEUED_MOVES_KEY = 'spot64_offline_moves';
 
 export const QUEUED_MOVE_SYNC_SUCCEEDED = 'spot64-queued-move-sync-succeeded';
 export const QUEUED_MOVE_SYNC_FAILED = 'spot64-queued-move-sync-failed';
