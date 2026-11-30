@@ -1,10 +1,14 @@
 # Change Log
 
-All notable changes to Spot64 are documented in this file.
+All notable changes to Spot64 are documented in this file, newest first.
 
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The package version in `pyproject.toml` is authoritative. Versioned sections are prepared in release pull requests; publication requires a separately authorized annotated tag and GitHub Release. The first release is 0.1.0.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Every pull request adds one line for its change at the top of `[Unreleased]`, under the heading for its type: Added, Changed, Deprecated, Removed, Fixed or Security ([rule 30](CONTRIBUTING.md#pull-requests-ci-and-releases)). A release turns `[Unreleased]` into the version's section and starts a new one above it. The package version in `pyproject.toml` is authoritative; publication requires a separately authorized annotated tag and GitHub Release.
 
 ## [Unreleased]
+
+### Changed
+
+- Every pull request now adds its own line to this change log, so `[Unreleased]` always lists what the next release contains.
 
 ## [0.1.0] - 2026-11-30
 

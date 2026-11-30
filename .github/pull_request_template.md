@@ -6,6 +6,10 @@ Closes #
 
 Who sees a difference, and what they see before and after this change. Write "None" for internal changes.
 
+## Change log
+
+The line this pull request adds under `[Unreleased]` in `CHANGELOG.md`, and its heading (Added, Changed, Deprecated, Removed, Fixed or Security; CONTRIBUTING.md rule 30):
+
 ## Checks
 
 - Run locally (CONTRIBUTING.md rule 9):
