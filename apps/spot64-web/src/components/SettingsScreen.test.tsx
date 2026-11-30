@@ -90,13 +90,18 @@ describe('Settings', () => {
     render(<SettingsScreen />);
     const panel = within(screen.getByRole('region', { name: 'Display name' }));
     const input = await panel.findByRole('textbox', { name: 'Display name' });
+    expect(input).toHaveAttribute('maxlength', '128');
+    expect(input).toHaveAccessibleDescription(/Choose a name of 1–128 characters/);
     const button = panel.getByRole('button', { name: 'Save' });
     fireEvent.change(input, { target: { value: '  ' } });
     expect(button).toBeDisabled();
+    expect(panel.getByRole('alert')).toHaveTextContent('Enter a name.');
     fireEvent.change(input, { target: { value: 'x'.repeat(129) } });
     expect(panel.getByRole('alert')).toHaveTextContent('Enter at most 128 characters.');
     expect(button).toBeDisabled();
     expect(save).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: 'x'.repeat(128) } });
+    expect(button).toBeEnabled();
     fireEvent.change(input, { target: { value: 'Al' } });
     fireEvent.click(button);
     expect(await panel.findByRole('alert')).toHaveTextContent('Could not confirm your display name was saved.');

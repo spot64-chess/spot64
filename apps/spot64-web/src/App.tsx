@@ -9,7 +9,7 @@ import { NavigationIcon } from './components/NavigationIcon';
 import { PieceMark } from './components/PieceMark';
 import './components/Study.css';
 import { BoardPicture } from './components/BoardPicture';
-import { Button, EmptyState, FeltMark, LoadingLine } from './components/Primitives';
+import { Button, EmptyState, FeltMark, Field, LoadingLine } from './components/Primitives';
 import { isDesktop } from './platform';
 import { BoardChromeContext, type BoardChrome } from './boardChrome';
 import { BoardIcon } from './components/BoardIcon';
@@ -93,6 +93,10 @@ function App() {
   const [displayName, setDisplayName] = useState('');
   const [creatingPlayer, setCreatingPlayer] = useState(false);
   const [identityError, setIdentityError] = useState<string | null>(null);
+  const trimmedDisplayName = displayName.trim();
+  const nameTooLong = Array.from(trimmedDisplayName).length > 128;
+  const nameError = nameTooLong ? 'Enter at most 128 characters.'
+    : displayName !== '' && trimmedDisplayName === '' ? 'Enter a name.' : undefined;
   const mainRef = useRef<HTMLElement>(null);
   const previousScreen = useRef({ pathname, hasIdentity });
   const [viewport, setViewport] = useState(sidebarViewport);
@@ -478,7 +482,7 @@ function App() {
                 setHasIdentity(true);
                 return;
               }
-              if (creatingPlayer || !displayName.trim()) return;
+              if (creatingPlayer || !trimmedDisplayName || nameTooLong) return;
               setCreatingPlayer(true);
               setIdentityError(null);
               void createActivePlayer(displayName)
@@ -486,9 +490,10 @@ function App() {
                 .catch((error: unknown) => setIdentityError(error instanceof Error ? error.message : 'Player creation failed'))
                 .finally(() => setCreatingPlayer(false));
             }}>
-              <label htmlFor="display-name">Display name</label>
-              <input id="display-name" autoComplete="nickname" required value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
-              <Button variant="primary" type="submit" disabled={creatingPlayer || !displayName.trim()}>
+              <Field id="display-name" label="Display name" autoComplete="nickname" required maxLength={128}
+                hint="Choose a name of 1–128 characters." error={nameError}
+                value={displayName} onChange={(event) => { setDisplayName(event.target.value); setIdentityError(null); }} />
+              <Button variant="primary" type="submit" disabled={creatingPlayer || !trimmedDisplayName || nameTooLong}>
                 {creatingPlayer ? 'Creating player…' : 'Start learning'}
               </Button>
               {identityError ? <p role="alert">{identityError}. Please try again.</p> : null}

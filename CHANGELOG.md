@@ -8,7 +8,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
-- **Settings → Display name** lets you change your name without losing your saved games or learning progress.
 - Delete individual or multiple selected games, including their exclusive learning evidence, or opt to delete all games when resetting learning progress.
 
 ### Changed
@@ -18,7 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
-- **Play** no longer asks for **Display name (optional)** and shows whether the game review has started, is running, is ready or failed, beside **Review game**.
+- **Play** no longer asks for **Display name (optional)** (change it in **Settings → Display name**) and shows whether the game review has started, is running, is ready or failed, beside **Review game**.
 - Pieces now sit centred in their squares in every **Settings → Chessboard** piece set.
 - **Today** now puts **Your starting point** first for new players and **Your next step** first for returning players, hides empty progress panels, aligns the remaining panels, and says **Start puzzles** until a puzzle can be resumed.
 - **Settings → Reset progress**: **Continue and reload** is readable again after a reset; it had red text on the gold button.
