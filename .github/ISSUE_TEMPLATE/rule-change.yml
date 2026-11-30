@@ -6,14 +6,15 @@ body:
   - type: markdown
     attributes:
       value: >-
-        The rules are CONTRIBUTING.md, docs/review-procedure.md, everything under .github/,
-        scripts/check.sh, scripts/ci_areas.py, scripts/spot64_coord.py and the repository rulesets.
+        The rules here are CONTRIBUTING.md, everything under .github/, scripts/check.sh,
+        scripts/ci_areas.py and the repository rulesets. Organisation-wide rules (working across
+        machines, merging, the review procedure and spot64-coord) are proposed in spot64-chess/.github.
         Don't open a pull request that changes them; describe the change here instead.
   - type: input
     id: rule
     attributes:
       label: Rule or file
-      description: For example "CONTRIBUTING.md guardrail 9", "docs/review-procedure.md step 4", or "scripts/ci_areas.py rule for docs/".
+      description: For example "CONTRIBUTING.md guardrail 9", "CONTRIBUTING.md rule 32", or "scripts/ci_areas.py rule for docs/".
     validations:
       required: true
   - type: textarea
