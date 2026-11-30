@@ -839,6 +839,18 @@ export class ApiClient {
     return this.getPlayerResource<PlayerProfileRead>(playerId, 'profile');
   }
 
+  static async updatePlayerDisplayName(playerId: string, displayName: string): Promise<PlayerProfileRead> {
+    const response = await apiFetch(`${apiBase()}/players/${encodeURIComponent(playerId)}/profile`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...getPlayerAuthorizationHeader(playerId) },
+      body: JSON.stringify({ display_name: displayName }),
+    });
+    if (!response.ok) {
+      throw new ApiRequestError(`Failed to save display name: ${response.statusText}`, response.status);
+    }
+    return await response.json() as PlayerProfileRead;
+  }
+
   static getPlayerOnboarding(playerId: string): Promise<PlayerOnboardingRead> {
     return this.getPlayerResource<PlayerOnboardingRead>(playerId, 'onboarding');
   }

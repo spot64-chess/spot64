@@ -3,6 +3,7 @@ import { PuzzleLibraryPanel } from './PuzzleImport';
 import { UpdatesPanel } from './Updates';
 import { ProgressReset } from './ProgressReset';
 import { LocalExplanationSettings } from './LocalExplanationSettings';
+import { PlayerNameSettings } from './PlayerNameSettings';
 import { useEffect, useId, useState } from 'react';
 import { BoardPicture, pieceImage } from './BoardPicture';
 import './SettingsScreen.css';
@@ -42,7 +43,7 @@ const STONE_BOARDS = BOARD_THEMES.filter((option) => option.material === 'stone'
 const SECTIONS: [group: string, links: [label: string, id: string][]][] = [
   ['Your table', [['Appearance', 'settings-appearance'], ['Chessboard', 'settings-chessboard'], ['Moves and notation', 'settings-moves'], ['Sound and health', 'settings-play']]],
   ['The app', [['Puzzle library', 'puzzle-library'], ['Updates', 'app-updates'], ['Explanations', 'settings-explanations']]],
-  ['Your record', [['Reset progress', 'settings-reset'], ['Feedback', 'settings-feedback'], ['About and licences', 'settings-about']]],
+  ['Your record', [['Display name', 'settings-name'], ['Reset progress', 'settings-reset'], ['Feedback', 'settings-feedback'], ['About and licences', 'settings-about']]],
 ];
 
 export function SettingsScreen() {
@@ -172,6 +173,7 @@ export function SettingsScreen() {
       <PuzzleLibraryPanel />
       <UpdatesPanel />
       <LocalExplanationSettings />
+      <PlayerNameSettings />
       <ProgressReset />
       <FeedbackPanel />
       <Panel id="settings-about" tabIndex={-1} title="About and licences">

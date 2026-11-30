@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- **Settings → Display name** lets you change your name without losing your saved games or learning progress.
 - Delete individual or multiple selected games, including their exclusive learning evidence, or opt to delete all games when resetting learning progress.
 
 ### Changed

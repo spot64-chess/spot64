@@ -6,6 +6,7 @@ import { initializeAppearance } from '../appearance';
 import { Button, Dialog, EmptyState, Field, ListRow, Panel, ProgressBar, SegmentedControl, StatusLine } from './Primitives';
 import { BOARD_THEME_OPTIONS, initializeBoardAppearance, PIECE_SET_OPTIONS } from '../boardAppearance';
 import { saveBoardSounds } from '../boardSounds';
+import { ApiClient } from '../api/client';
 
 beforeEach(() => {
   localStorage.clear();
@@ -55,6 +56,54 @@ describe('Settings', () => {
     expect(screen.getByRole('heading', { name: 'About and licences' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Host Grotesk licence' })).toHaveAttribute('href', '/fonts/host-grotesk-OFL.txt');
     expect(screen.getByRole('link', { name: 'JetBrains Mono licence' })).toHaveAttribute('href', '/fonts/jetbrains-mono-OFL.txt');
+    expect(within(screen.getByRole('region', { name: 'Display name' })).queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('loads and saves the existing player name, including the confirmed value on reopen', async () => {
+    localStorage.setItem('spot64_player_id', 'player-1');
+    const read = vi.spyOn(ApiClient, 'getPlayerProfile').mockResolvedValue({ player_id: 'player-1', rating: 1500, display_name: 'Alice' });
+    const save = vi.spyOn(ApiClient, 'updatePlayerDisplayName').mockResolvedValue({ player_id: 'player-1', rating: 1500, display_name: 'Alicia' });
+    const view = render(<SettingsScreen />);
+    expect(screen.getByRole('link', { name: 'Display name' })).toHaveAttribute('href', '#settings-name');
+    const panel = within(screen.getByRole('region', { name: 'Display name' }));
+    const input = await panel.findByRole('textbox', { name: 'Display name' });
+    expect(input).toHaveValue('Alice');
+    const button = panel.getByRole('button', { name: 'Save' });
+    expect(button).toBeDisabled();
+    fireEvent.change(input, { target: { value: '  Alicia  ' } });
+    fireEvent.click(button);
+    expect(await panel.findByText('Display name saved.')).toBeInTheDocument();
+    expect(save).toHaveBeenCalledExactlyOnceWith('player-1', 'Alicia');
+    expect(input).toHaveValue('Alicia');
+    expect(button).toBeDisabled();
+    read.mockResolvedValue({ player_id: 'player-1', rating: 1500, display_name: 'Alicia' });
+    view.unmount();
+    render(<SettingsScreen />);
+    expect(await within(screen.getByRole('region', { name: 'Display name' })).findByRole('textbox')).toHaveValue('Alicia');
+  });
+
+  it('rejects a blank name and keeps the proposed edit on a failed save', async () => {
+    localStorage.setItem('spot64_player_id', 'player-1');
+    vi.spyOn(ApiClient, 'getPlayerProfile').mockResolvedValue({ player_id: 'player-1', rating: 1500, display_name: 'Alice' });
+    const save = vi.spyOn(ApiClient, 'updatePlayerDisplayName').mockRejectedValueOnce(new Error('Connection lost'))
+      .mockResolvedValueOnce({ player_id: 'player-1', rating: 1500, display_name: 'Al' });
+    render(<SettingsScreen />);
+    const panel = within(screen.getByRole('region', { name: 'Display name' }));
+    const input = await panel.findByRole('textbox', { name: 'Display name' });
+    const button = panel.getByRole('button', { name: 'Save' });
+    fireEvent.change(input, { target: { value: '  ' } });
+    expect(button).toBeDisabled();
+    fireEvent.change(input, { target: { value: 'x'.repeat(129) } });
+    expect(panel.getByRole('alert')).toHaveTextContent('Enter at most 128 characters.');
+    expect(button).toBeDisabled();
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: 'Al' } });
+    fireEvent.click(button);
+    expect(await panel.findByRole('alert')).toHaveTextContent('Could not confirm your display name was saved.');
+    expect(input).toHaveValue('Al');
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    expect(await panel.findByText('Display name saved.')).toBeInTheDocument();
   });
 
   it.each(['system', 'light', 'dark'] as const)('initializes the saved %s appearance before a screen opens', (appearance) => {

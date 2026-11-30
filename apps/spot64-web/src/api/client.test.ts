@@ -43,6 +43,20 @@ describe('ApiClient', () => {
     expect(localStorage.getItem('spot64_player_id')).toBe('other-player');
   });
 
+  it('renames the explicit player using their token and keeps the returned profile', async () => {
+    localStorage.setItem('spot64_player_id', 'other-player');
+    localStorage.setItem('spot64_player_token:other-player', 'other-token');
+    localStorage.setItem('spot64_player_token:owner', 'owner-token');
+    const profile = { player_id: 'owner', rating: 1500, display_name: 'New name' };
+    mockFetch.mockResolvedValueOnce({ ok: true, json: async () => profile });
+    expect(await ApiClient.updatePlayerDisplayName('owner', 'New name')).toEqual(profile);
+    expect(mockFetch).toHaveBeenCalledExactlyOnceWith('/v1/players/owner/profile', {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer owner-token' },
+      body: JSON.stringify({ display_name: 'New name' }),
+    });
+    expect(localStorage.getItem('spot64_player_id')).toBe('other-player');
+  });
+
   it('refuses assistance when the requested actor has no stored token', async () => {
     localStorage.setItem('spot64_player_id', 'other-player');
     localStorage.setItem('spot64_player_token:other-player', 'other-token');

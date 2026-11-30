@@ -1,15 +1,15 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
 from sqlalchemy import func
 from sqlmodel import Session, col, select
 
-from spot64.api.auth import require_player_token
+from spot64.api.auth import require_authenticated_player, require_player_token
 from spot64.api.models import (
     Player,
     PlayerCredential,
@@ -21,15 +21,18 @@ from spot64.api.pagination import PaginatedResponse, decode_timestamp_uuid_curso
 from spot64.chess.analysis.models import PersistedLessonOpportunity
 from spot64.chess.games.models import Game
 from spot64.chess.variants import stored_variant
+from spot64.content.puzzle_practice import lock_puzzle_player
 from spot64.learning.habit_models import HabitPolicy
 from spot64.persistence.database import get_session
 
 router = APIRouter(tags=["players"])
 
+DisplayName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
+
 
 class PlayerCreate(BaseModel):
     id: str
-    display_name: str | None = None
+    display_name: DisplayName | None = None
     preferences: dict[str, Any] = {}
 
     @field_validator("preferences")
@@ -54,6 +57,12 @@ class PlayerProfileRead(BaseModel):
     player_id: str
     rating: int
     display_name: str | None
+
+
+class PlayerProfileUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    display_name: DisplayName
 
 
 @router.post("/v1/players", response_model=PlayerCreateResponse)
@@ -97,6 +106,31 @@ def get_player_profile(
 ) -> PlayerProfileRead:
     require_player_token(request, player_id, session)
     return read_player_profile(player_id, session)
+
+
+@router.patch("/v1/players/{player_id}/profile", response_model=PlayerProfileRead)
+def update_player_profile(
+    player_id: str,
+    update: PlayerProfileUpdate,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> PlayerProfileRead:
+    if require_authenticated_player(request, session) != player_id:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    # Re-authorize after taking the same fence used by account deletion/import.
+    session.rollback()
+    lock_puzzle_player(player_id, session)
+    session.expire_all()
+    if require_authenticated_player(request, session) != player_id:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    profile = session.get(PlayerProfile, player_id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    profile.display_name = update.display_name
+    response = PlayerProfileRead.model_validate(profile.model_dump())
+    session.add(profile)
+    session.commit()
+    return response
 
 
 class PlayerGameRead(BaseModel):
