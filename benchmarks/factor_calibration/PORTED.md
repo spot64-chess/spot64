@@ -1,6 +1,6 @@
 # Ported records
 
-These records were made before the project moved to this repository. The commits, file digests and branches they name belong to the earlier repository, so they are not in this history and may differ from the files here. No measurement changed. A changed digest below means edits of these kinds only: the project's name, paths, ticket references, and a credit line for the Stockfish Evaluation Guide in `sf11_comparison.md`.
+These records were made before the project moved to this repository. The commits, file digests, branches and paths they name belong to the earlier repository, so they are not in this history and may differ from the files here. No measurement changed. A changed digest below means edits of these kinds only: the project's name, paths, ticket references, and a credit line for the Stockfish Evaluation Guide in `sf11_comparison.md`.
 
 | File | SHA-256 before | SHA-256 here |
 | --- | --- | --- |
@@ -10,5 +10,9 @@ These records were made before the project moved to this repository. The commits
 | `tests/fixtures/factors/sf11_comparison.json` | `a9b92a7e0af0a3647b2dd03a865dc31b09a33626412bebaf2fb82e8e8d31379d` | the same |
 | `tests/fixtures/factors/sf11_comparison.md` | `4d5195fe16a52fabdb5f867b27c3ae187ff4b5aca05a480fb87662cf9f267f93` | `e7de38696ea07ceef4fdce55b08e075b23a21d5cf83974acdcac6d68a2af8083` |
 | `tests/fixtures/factors/sf11_trace.json` | `56a6a5465464808c95cadb45cdecbdb3bb7583162cb27bb28101488ebb271f28` | the same |
+
+`tests/fixtures/factors/sf11_trace.json` records the name of the engine, but no commit, date, binary digest or positions digest. The Stockfish 11 binary in `tests/fixtures/engine_traces/README.md` (SHA-256 `4d3ae69a83fe356e9a20e33bbbebbec839e7f122e9048d4a182c0a21f1049474`) writes the same bytes again.
+
+The narrator positions sets that the fit reads were rebuilt here after the measurement. The report tables come out the same from them.
 
 The calibration positions do not name the commit of their run: `provenance` in the file says what was added later.

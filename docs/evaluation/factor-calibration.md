@@ -2,7 +2,7 @@
 
 Status: measured on 2026-11-27, linux-5090. No LLM call was made. This report measures factor facts, not teaching quality.
 
-These results were recorded before the project moved to this repository. The commits, branches and file digests they name belong to the earlier repository and are not in this history (see [PORTED.md](../../benchmarks/factor_calibration/PORTED.md)).
+These results were recorded before the project moved to this repository. The commits, branches, paths and file digests they name belong to the earlier repository and are not in this history (see [PORTED.md](../../benchmarks/factor_calibration/PORTED.md)).
 
 The factors are those of the [Stockfish Evaluation Guide](https://github.com/hxim/Stockfish-Evaluation-Guide) by hxim (with one commit by Martin Bennedik; GPL-3.0), called "the guide" below. `src/spot64/explanations/factors/` is a Python port of it. The notice is in [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md#stockfish-evaluation-guide). The games come from [Lichess](https://lichess.org/) (CC0).
 
@@ -37,7 +37,7 @@ The factor facts (`docs/narrator-pipeline.md` section 16) state a change in the 
 
 `benchmarks/factor_calibration/select_games.py` read 3297 games, of which 700 have the Lichess server analysis. A game is "lost slowly" when it is decisive, has at least 50 plies, and the loser's Lichess eval falls from -60 cp or better to -300 cp or worse over at least 16 plies with no loser move losing more than 200 cp. 20 games match (15 classical, 5 rapid; ratings 1215 to 2476). Their URLs, ratings, moves and evals are in `benchmarks/factor_calibration/games.json` (no user names). Lichess game data is CC0.
 
-Candidates are the loser's moves in the decline that lose at least 40 cp by the Lichess evals (at most 3 per game). Null candidates are moves of either side that lose at most 10 cp while the eval is within ±200 cp (12 per game, seeded shuffle). `record_positions.py` searches each candidate before and after the move with Stockfish 18, then runs Spot64's pipeline as the analysis job does: `compose_candidate_evidence`, every registered detector and `arbitrate_diagnoses`. A slow candidate is kept when the Stockfish swing is at least 40 cp. A null candidate is kept when the swing is within ±25 cp and the played move is not Stockfish's best move. No slow position gets a trusted diagnosis: the detectors are tactical. These positions form the class `slow_loss (no tactical diagnosis)`. A rerun writes the same bytes.
+Candidates are the loser's moves in the decline that lose at least 40 cp by the Lichess evals (at most 3 per game). Null candidates are moves of either side that lose at most 10 cp while the eval is within ±200 cp (12 per game, seeded shuffle). `record_positions.py` searches each candidate before and after the move with Stockfish 18, then runs Spot64's pipeline as the analysis job does: `compose_candidate_evidence`, every registered detector and `arbitrate_diagnoses`. A slow candidate is kept when the Stockfish swing is at least 40 cp. A null candidate is kept when the swing is within ±25 cp and the played move is not Stockfish's best move. No slow position gets a trusted diagnosis: the detectors are tactical. These positions form the class `slow_loss (no tactical diagnosis)`. In the earlier repository, a rerun wrote the same bytes. A rerun here has the same positions, scores, lines and moves, but four rule labels have other names (`fast-local-v1`, `back-rank-v2`, `skewer-v2`, `discovered-attack-v2`).
 
 Measured points per set (`build_narrator_facts` picks the lines and the quiet points, as in production):
 
@@ -225,6 +225,8 @@ Reading the table:
 | `e1dRPYZ5:33` | slow loss | -87 | minor piece threats (best, -0.47) | cause: Ba3 attacks the rook on c1 |
 | `gxeABQRi:39` | slow loss | -198 | threats (best, -0.65); knight on the queen (before -0.15, best -0.15) | cause ×3: Qf6 puts the queen where the knight on g5 gains tempo |
 | `hFKp2oGC:40` | slow loss | -63 | piece placement (before -0.79, best -0.67); pawn shelter (-0.37, -0.37); king protectors (before, -0.24); pawns on the bishop's colour (best, -0.21) | cause ×5: Bxf1 Kxf1 loses castling, shuts in the rook on h1 and moves the king off its shelter; secondary ×1 |
+
+For `1ronesu1:56`, `hand_check` now prints a swing of -99087: a mate counts as 100,000 minus its distance, and the table keeps the swing stored with the position (9042). No verdict depends on it.
 
 Totals: benchmark 39 facts (10 cause, 19 secondary, 10 noise); slow 26 facts (18 cause, 6 secondary, 2 noise). Every fact is a measured change of the stated size at the stated point; the verdicts judge whether it is the reason.
 

@@ -12,7 +12,7 @@ fields.
 
 The committed set (324 positions) was built before the project moved to this
 repository, by a builder that also read the narrator positions. It is kept as it
-is, because the Stockfish 11 comparison and the trace cross-check cite it. A run
+is, because the Stockfish 11 comparison and the trace cross-check (docs/engines.md) use it. A run
 of this script writes another set.
 """
 
