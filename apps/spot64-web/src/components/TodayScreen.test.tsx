@@ -96,6 +96,46 @@ describe('Today', () => {
     expect(navigate).toHaveBeenCalledWith('/training');
   });
 
+  it.each([
+    [0, /^Review/, '/games/game-1/analysis'],
+    [1, /^Train/, '/training'],
+  ] as const)('suggests the next step for a pending player whose latest game has %s lessons', async (diagnosis_count, label, path) => {
+    vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({ items: [{ ...game, diagnosis_count }], next_cursor: null });
+    const navigate = await showToday();
+    expect(panelHeadings()).toEqual(['Your starting point', 'Your next step', 'Your latest game']);
+    expect(screen.queryByText('Play your first game against Spot64')).not.toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('region', { name: 'Your next step' })).getByRole('button', { name: label }));
+    expect(navigate).toHaveBeenCalledWith(path);
+  });
+
+  it('keeps Play, Train and Review available when reports fail to load', async () => {
+    vi.mocked(ApiClient.getWeeklyReport).mockRejectedValueOnce(new Error('Offline'));
+    const navigate = vi.fn();
+    render(<TodayScreen onNavigate={navigate} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Today’s reports could not load: Offline');
+    const actions = within(screen.getByRole('group', { name: 'Choose your next step' }));
+    for (const [label, path] of [[/^Play/, '/play'], [/^Train/, '/training'], [/^Review/, '/games']] as const) {
+      fireEvent.click(actions.getByRole('button', { name: label }));
+      expect(navigate).toHaveBeenLastCalledWith(path);
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('heading', { name: 'Your starting point' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('shows games and progress despite an unavailable introduction and can retry the introduction', async () => {
+    vi.mocked(ApiClient.getPlayerOnboarding).mockRejectedValueOnce(new Error('Unavailable'));
+    vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({ items: [game], next_cursor: null });
+    vi.mocked(ApiClient.getWeeklyReport).mockResolvedValue({ ...weekly, games_played: 1 });
+    await showToday();
+    expect(panelHeadings()).toEqual(['Your next step', 'Your latest game']);
+    expect(screen.getByLabelText('Today in figures')).toHaveTextContent('Games this week1');
+    expect(screen.getByRole('alert')).toHaveTextContent('Introduction could not load: Unavailable');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry introduction' }));
+    expect(await screen.findByRole('heading', { name: 'Your starting point' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('suggests continuing only a real active puzzle and keeps unrelated panels hidden', async () => {
     vi.mocked(ApiClient.getPlayerOnboarding).mockResolvedValue({ ...onboardingFixture, status: 'not_offered' });
     const run: PuzzleRunRead = { run_id: 'run-1', puzzle_id: 'puzzle-1', fen: '', setup: '', played_moves: [],

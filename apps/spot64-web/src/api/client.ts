@@ -49,7 +49,6 @@ import type {
   PositionAnalysisRequest,
   VariantPositionRead,
   VariantPositionRequest,
-  PuzzleDailyRead,
   PuzzleRunRead,
   PuzzleStartRead,
   PuzzleRunCreate,
@@ -289,10 +288,6 @@ export class ApiClient {
       throw new ApiRequestError(typeof detail === 'string' ? detail : `Puzzle request failed: ${response.statusText}`, response.status);
     }
     return body as T;
-  }
-
-  static getPuzzleDaily(): Promise<PuzzleDailyRead> {
-    return this.puzzleRequest('/daily', 'GET');
   }
 
   static getActivePuzzleRun(): Promise<PuzzleStartRead> {

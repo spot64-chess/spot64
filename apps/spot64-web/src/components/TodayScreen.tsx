@@ -13,7 +13,8 @@ interface TodayData {
   weekly: WeeklyReport;
   patterns: PatternsReport;
   puzzles: PuzzleStartRead;
-  onboarding: PlayerOnboardingRead;
+  onboarding: PlayerOnboardingRead | null;
+  onboardingError: string | null;
 }
 
 export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void }) {
@@ -32,9 +33,11 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
           ApiClient.getWeeklyReport(playerId),
           ApiClient.getPlayerPatterns(playerId),
           ApiClient.getActivePuzzleRun(),
-          ApiClient.getPlayerOnboarding(playerId),
+          ApiClient.getPlayerOnboarding(playerId)
+            .then(record => ({ record, error: null }))
+            .catch((cause: unknown) => ({ record: null, error: cause instanceof Error ? cause.message : 'Introduction unavailable' })),
         ]);
-        if (!cancelled) setData({ games, weekly, patterns, puzzles, onboarding });
+        if (!cancelled) setData({ games, weekly, patterns, puzzles, onboarding: onboarding.record, onboardingError: onboarding.error });
       })
       .catch((cause: unknown) => {
         if (!cancelled) setError(cause instanceof Error ? cause.message : 'Reports unavailable');
@@ -49,7 +52,6 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
   const latestAnalysedGame = data?.games.items.find(game => game.diagnosis_count > 0);
   const recentGames = latestGame ? [latestGame, ...(latestAnalysedGame && latestAnalysedGame !== latestGame ? [latestAnalysedGame] : [])] : [];
   const weakestSkills = [...(data?.weekly.active_mastery ?? [])].sort((a, b) => a.mastery - b.mastery).slice(0, 3);
-  const showAssessment = data?.onboarding.status === 'pending' || data?.onboarding.status === 'in_progress';
   const figures: Figure[] = [];
   if (daily && hasPuzzlePractice) {
     figures.push(
@@ -62,8 +64,8 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
 
   const puzzleLabel = activePuzzle ? 'Continue puzzles' : 'Start puzzles';
   const nextStep = activePuzzle ? { label: puzzleLabel, path: '/puzzles', piece: 'knight' as const, description: 'Resume your active puzzle' }
-    : data?.onboarding.status === 'pending' ? { label: 'Play', path: '/play', piece: 'king' as const, description: 'Play your first game against Spot64' }
-    : latestGame && latestGame.diagnosis_count === 0 ? { label: 'Review', path: '/games', piece: 'bishop' as const, description: 'Review your latest game' }
+    : data?.onboarding?.status === 'pending' && !latestGame ? { label: 'Play', path: '/play', piece: 'king' as const, description: 'Play your first game against Spot64' }
+    : latestGame && latestGame.diagnosis_count === 0 ? { label: 'Review', path: `/games/${encodeURIComponent(latestGame.id)}/analysis`, piece: 'bishop' as const, description: 'Review your latest game' }
     : latestGame && latestGame.diagnosis_count > 0 ? { label: 'Train', path: '/training', piece: 'knight' as const, description: 'Practise a lesson from your games' }
     : data?.puzzles.status === 'idle' ? { label: puzzleLabel, path: '/puzzles', piece: 'knight' as const, description: 'Choose a puzzle to practise' }
     : { label: 'Play', path: '/play', piece: 'king' as const, description: 'Put your ideas on the board' };
@@ -84,18 +86,30 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
         <p>A game to play. A moment to understand. A skill to practise.</p>
       </header>
       {error ? (
-        <div role="alert" className="report-error">
-          <p>Today’s reports could not load: {error}</p>
-          <button onClick={() => { setError(null); setRequest(request + 1); }}>Try again</button>
-        </div>
+        <>
+          <div className="study-cards" role="group" aria-label="Choose your next step">
+            <Button className="study-card" variant="primary" onClick={() => onNavigate('/play')}><PieceMark piece="king" /><strong>Play</strong><span>Put your ideas on the board</span></Button>
+            <Button className="study-card" onClick={() => onNavigate('/training')}><PieceMark piece="knight" /><strong>Train</strong><span>Practise with a daily lesson</span></Button>
+            <Button className="study-card" onClick={() => onNavigate('/games')}><PieceMark piece="bishop" /><strong>Review</strong><span>Learn from your own games</span></Button>
+          </div>
+          <div role="alert" className="report-error">
+            <p>Today’s reports could not load: {error}</p>
+            <button onClick={() => { setError(null); setRequest(value => value + 1); }}>Try again</button>
+          </div>
+        </>
       ) : !data ? <p className="ui-loading" role="status">Loading your study table…</p> : (
         <div className="today-panels" data-paired-progress={Boolean(latestGame && figures.length)} data-paired-practice={hasPuzzlePractice && weakestSkills.length > 0}>
-          {showAssessment ? <OnboardingCard initialRecord={data.onboarding} onNavigate={onNavigate} onChange={updateOnboarding} /> : null}
+          {data.onboarding && (data.onboarding.status === 'pending' || data.onboarding.status === 'in_progress')
+            ? <OnboardingCard initialRecord={data.onboarding} onNavigate={onNavigate} onChange={updateOnboarding} /> : null}
           <Panel title="Your next step" className="today-next">
             {onboardingNotice ? <p role="status">{onboardingNotice}</p> : null}
             <Button ref={nextStepButton} className="study-card" variant="primary" onClick={() => onNavigate(nextStep.path)}>
               <PieceMark piece={nextStep.piece} /><strong>{nextStep.label}</strong><span>{nextStep.description}</span>
             </Button>
+            {data.onboardingError ? <div role="alert">
+              <p>Introduction could not load: {data.onboardingError}</p>
+              <button onClick={() => setRequest(value => value + 1)}>Retry introduction</button>
+            </div> : null}
           </Panel>
           {latestGame ? (
             <Panel className="today-recent" title="Your latest game">
