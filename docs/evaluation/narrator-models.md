@@ -6,7 +6,7 @@ Decision (2026-11-27, factor pipeline): use **`gemma4-e4b-q3km`**, gemma-4-E4B-i
 
 These results were recorded before the project moved to this repository. The commits, branches and file digests they name belong to the earlier repository and are not in this history (see [PORTED.md](../../benchmarks/narrator/PORTED.md)).
 
-All numbers below are measured. Raw records and summaries are in `benchmarks/narrator/results/`, except for three that have no stored record: the Analysis Board prompt size (1,608 tokens), the Analysis Board GPU smoke run and the discarded playful run. `runs_20261126_211804` (9 models, `num_ctx` 8192) is stored, but this page does not use it.
+All numbers below are measured. Raw records and summaries are in `benchmarks/narrator/results/`, except for some that have no stored record. These are the Analysis Board prompt size (1,608 tokens), the GPU smoke run (Analysis Board and game moves), the discarded playful run and the Ollama digest `74b9b3a8...`. `runs_20261126_211804` (9 models, `num_ctx` 8192) is stored, but this page does not use it.
 
 ## Shortlist (9 models and 2 quantizations)
 

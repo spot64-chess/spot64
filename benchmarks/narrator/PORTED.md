@@ -4,7 +4,7 @@ These records were made before the project moved to this repository. The commits
 
 The positions in these records come from Lichess games (the January 2013 rated standard archive of the [Lichess open database](https://database.lichess.org/), CC0). Each `evidence_ref` and `position_id` names its game. A model wrote some other links itself, and they name no source.
 
-Seven runs files name a positions set with digest `a515d7fd...`. That set is not in this repository, and the replay skips these files. The summaries of the three first-pipeline runs (`145813`, `162415` and `cpu/`) cannot be rebuilt with the runner here: it stops with an `AttributeError`, because the grounding function takes other arguments now.
+Eight runs files name a positions set with digest `a515d7fd...`, which is not in this repository. The replay skips seven of them and does not read the eighth, which is in `cpu/`. The summaries of the first-pipeline runs (`145813`, `162415`, `211804` and `cpu/`) cannot be rebuilt with `narrator_v1.toml` and the runner here: it stops with an `AttributeError`, because the grounding function takes other arguments now. With `narrator.toml` the first two and the `cpu/` summary differ from the stored ones.
 
 | File | SHA-256 before | SHA-256 here |
 | --- | --- | --- |
