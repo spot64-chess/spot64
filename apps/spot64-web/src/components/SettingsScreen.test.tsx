@@ -82,33 +82,33 @@ describe('Settings', () => {
     expect(await within(screen.getByRole('region', { name: 'Display name' })).findByRole('textbox')).toHaveValue('Alicia');
   });
 
-  it('rejects a blank name and keeps the proposed edit on a failed save', async () => {
+  it.each([['x', 128], ['😀', 100]] as const)('validates display names by code point and retains the edit on failure: %s', async (character, validLength) => {
     localStorage.setItem('spot64_player_id', 'player-1');
     vi.spyOn(ApiClient, 'getPlayerProfile').mockResolvedValue({ player_id: 'player-1', rating: 1500, display_name: 'Alice' });
     const save = vi.spyOn(ApiClient, 'updatePlayerDisplayName').mockRejectedValueOnce(new Error('Connection lost'))
-      .mockResolvedValueOnce({ player_id: 'player-1', rating: 1500, display_name: 'Al' });
+      .mockResolvedValueOnce({ player_id: 'player-1', rating: 1500, display_name: character.repeat(validLength) });
     render(<SettingsScreen />);
     const panel = within(screen.getByRole('region', { name: 'Display name' }));
     const input = await panel.findByRole('textbox', { name: 'Display name' });
-    expect(input).toHaveAttribute('maxlength', '128');
+    expect(input).not.toHaveAttribute('maxlength');
     expect(input).toHaveAccessibleDescription(/Choose a name of 1–128 characters/);
     const button = panel.getByRole('button', { name: 'Save' });
     fireEvent.change(input, { target: { value: '  ' } });
     expect(button).toBeDisabled();
     expect(panel.getByRole('alert')).toHaveTextContent('Enter a name.');
-    fireEvent.change(input, { target: { value: 'x'.repeat(129) } });
+    fireEvent.change(input, { target: { value: character.repeat(129) } });
     expect(panel.getByRole('alert')).toHaveTextContent('Enter at most 128 characters.');
     expect(button).toBeDisabled();
     expect(save).not.toHaveBeenCalled();
-    fireEvent.change(input, { target: { value: 'x'.repeat(128) } });
+    fireEvent.change(input, { target: { value: character.repeat(validLength) } });
     expect(button).toBeEnabled();
-    fireEvent.change(input, { target: { value: 'Al' } });
     fireEvent.click(button);
     expect(await panel.findByRole('alert')).toHaveTextContent('Could not confirm your display name was saved.');
-    expect(input).toHaveValue('Al');
+    expect(input).toHaveValue(character.repeat(validLength));
     expect(button).toBeEnabled();
     fireEvent.click(button);
     expect(await panel.findByText('Display name saved.')).toBeInTheDocument();
+    expect(save).toHaveBeenLastCalledWith('player-1', character.repeat(validLength));
   });
 
   it.each(['system', 'light', 'dark'] as const)('initializes the saved %s appearance before a screen opens', (appearance) => {

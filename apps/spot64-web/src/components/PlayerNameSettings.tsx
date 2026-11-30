@@ -79,7 +79,7 @@ function OwnerNameSettings({ playerId }: { playerId: string }) {
   if (savedName === null) return <StatusLine>Loading display name…</StatusLine>;
 
   return <form className="settings-stack" onSubmit={event => { event.preventDefault(); void save(); }}>
-    <Field label="Display name" type="text" autoComplete="nickname" required maxLength={128} value={name} disabled={saving}
+    <Field label="Display name" type="text" autoComplete="nickname" required value={name} disabled={saving}
       hint="Choose a name of 1–128 characters. Your games and learning progress stay with your player."
       error={tooLong ? 'Enter at most 128 characters.' : name !== '' && trimmed === '' ? 'Enter a name.' : undefined}
       onChange={event => { setName(event.target.value); setSaveStatus(null); }} />

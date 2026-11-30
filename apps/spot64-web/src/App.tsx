@@ -490,7 +490,7 @@ function App() {
                 .catch((error: unknown) => setIdentityError(error instanceof Error ? error.message : 'Player creation failed'))
                 .finally(() => setCreatingPlayer(false));
             }}>
-              <Field id="display-name" label="Display name" autoComplete="nickname" required maxLength={128}
+              <Field id="display-name" label="Display name" autoComplete="nickname" required
                 hint="Choose a name of 1–128 characters." error={nameError}
                 value={displayName} onChange={(event) => { setDisplayName(event.target.value); setIdentityError(null); }} />
               <Button variant="primary" type="submit" disabled={creatingPlayer || !trimmedDisplayName || nameTooLong}>
