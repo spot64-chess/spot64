@@ -436,12 +436,12 @@ Measured on 2026-11-25 (`benchmarks/engines/results/results_20261125_224843.json
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Stockfish 18 | GPL-3.0 | yes | yes | with `UCI_ShowWDL` | Skill Level, UCI_LimitStrength, UCI_Elo | 21-16-18 / 25-1-16 / 19-26-17 / 18-13-14 / 1-23-23 | 18 | 19 / 33 |
 | Ethereal 14.40 (classical) | GPL-3.0 | yes | yes | no | none | 16-18-17 / 17-14-16 / 17-18-17 / 29-32-29 / 1-15-19 | 17 | 15 / 29 |
-| Berserk 20261114 | GPL-3.0 | yes | yes | yes (default on) | none | 18-19-21 / 15-18-17 / 13-21-24 / 22-22-32 / 1-21-20 | 20 | 18 / 24 |
+| Berserk 20261114 | GPL-3.0 | yes | yes | with `UCI_ShowWDL` | none | 18-19-21 / 15-18-17 / 13-21-24 / 22-22-32 / 1-21-20 | 20 | 18 / 24 |
 | Obsidian dev-16.15 | GPL-3.0 | yes | yes | no | none | 2-18-4 / 1-4-20 / 2-5-3 / 25-25-1 / 1-22-18 | 4 | 17 / not reported |
 | Koivisto 9.2 | GPL-3.0 | yes | **no** | no | none | 17 / 17 / 27 / 33 / 1 | 17 | 19 / 27 |
 
 Re-run: `uv run python -m benchmarks.engines.compare_engines benchmarks/engines/engines.toml`
-(`--resume <results.jsonl>` continues an interrupted run). Engines whose binary
+(`--resume <results.jsonl>` continues an interrupted run of your own and appends to that file. Never give it a stored record from this repository.) Engines whose binary
 is missing are recorded as "not installed".
 
 ## Engine compatibility set
@@ -515,7 +515,7 @@ the comparison above, and the XBoard test engine
 
 1. "The bot ladder requires UCI option(s) Skill Level, UCI_LimitStrength,
    which Ethereal 14.40 (PEXT) does not declare". The table was recorded before
-   5732be7, when the reset also required `UCI_Elo`.
+   5732be7, when the reset also required `UCI_Elo`; the message quoted here is the later one.
 2. "Skill Level opponent play requires UCI option(s) Skill Level, which … does
    not declare".
 3. "4 analysis lines need MultiPV, which FakeXBoard 1 cannot provide over
@@ -700,7 +700,7 @@ others).
 | Vajolet2 3.2 | 280 | 202 | 392 |
 | Laser 1.8 beta | 281 | 204 | 472 |
 
-RubiChess, Vajolet2 and Laser print no table for some end games, where a
+[RubiChess](https://github.com/Matthies/RubiChess), [Vajolet2](https://github.com/elcabesa/vajolet) and [Laser](https://github.com/jeffreyan11/laser-chess-engine) print no table for some end games, where a
 shortcut gives the evaluation (for example a known draw or a clear win).
 The report lists those positions as skipped: 1 for RubiChess, 10 for
 Vajolet2 and 9 for Laser.
@@ -835,7 +835,7 @@ not playing strength.
 
 - The forced-capture antichess position has one legal move, so it returns one
   line.
-- Mates end the line: black-two-checks (`...Bb4+`, the third check) and
+- Mates end the line: black-two-checks (`...Bb4#`, the third check) and
   knight-threat (`Nxf7`, whose explosion takes the e8 king) are `mate 1` with a
   one-ply first line, and pinned-knight is `mate 2`. Knight-threat finished in
   0.037 s.
