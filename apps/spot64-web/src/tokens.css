@@ -114,8 +114,8 @@
   --shadow-lg: 0 24px 64px rgba(42, 20, 7, .34);
 
   /* Board. */
-  --board-light: #f0d9b5;
-  --board-dark: #9e7150;
+  --board-light: #eeeed2;
+  --board-dark: #6b8f4e;
   --board-selection: #a1ffcb;
   --board-frame: 34px;
   --frame-light: rgba(255, 226, 170, .03);

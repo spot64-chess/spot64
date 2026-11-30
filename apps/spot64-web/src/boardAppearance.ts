@@ -57,8 +57,8 @@ function readChoice<T extends string>(key: string, options: readonly { value: T 
 
 function readBoardChoices(session?: DOMStringMap): BoardAppearance {
   return {
-    pieceSet: readChoice('spot64-piece-set', PIECE_SET_OPTIONS, 'wood', session?.pieceSet),
-    boardTheme: readChoice('spot64-board-theme', BOARD_THEME_OPTIONS, 'walnut-maple', session?.boardTheme),
+    pieceSet: readChoice('spot64-piece-set', PIECE_SET_OPTIONS, 'sophia', session?.pieceSet),
+    boardTheme: readChoice('spot64-board-theme', BOARD_THEME_OPTIONS, 'green', session?.boardTheme),
   };
 }
 

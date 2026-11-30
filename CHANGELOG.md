@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- **Settings → Chessboard** defaults to **Sophia (GNOME Chess)** pieces on the **Green and buff** board for better contrast; saved choices stay unchanged.
 - Every pull request now adds its own line to this change log, so `[Unreleased]` always lists what the next release contains.
 
 ### Fixed

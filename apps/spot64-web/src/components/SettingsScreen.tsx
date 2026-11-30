@@ -135,7 +135,7 @@ export function SettingsScreen() {
         </fieldset>
         {boardSaveError ? <StatusLine kind="error">Board palette changed for this session. Your browser did not allow saving the preference.</StatusLine> : null}
         <details className="settings-notes"><summary>Standards and licences of these sets</summary>
-          <p>Staunton-pattern sets follow the piece form that the FIDE equipment standard requires for tournament play (FIDE Handbook C.02: Staunton style, light and dark sets, matte finish). Wooden Staunton is the default.</p>
+          <p>Staunton-pattern sets follow the piece form that the FIDE equipment standard requires for tournament play (FIDE Handbook C.02: Staunton style, light and dark sets, matte finish). Sophia (GNOME Chess) pieces on the Green and buff board are the default.</p>
           <p>California, Maestro and Staunty are licensed for non-commercial use only (CC BY-NC-SA 4.0). Other artwork has separate licences; see the artwork notices below.</p>
           <p>Brown and cream and Classic brown use the square colours named in the FIDE equipment standard for tournament boards (FIDE Handbook C.02: cream or buff light squares, brown dark squares). Green and buff and Classic green follow earlier editions of that standard, which also named green.</p>
           <p>Wood and stone boards use photographed veneer and stone with a matte finish: no gloss or glare. Every square has its own grain or veining, and light and dark squares keep at least the contrast of Brown and cream. Textures are public-domain (CC0) and load when a board first shows.</p>

@@ -105,7 +105,7 @@ const lastBoardTheme = BOARD_THEME_OPTIONS[BOARD_THEME_OPTIONS.length - 1];
 const MATERIAL_BOARDS = BOARD_THEME_OPTIONS.filter((option) => option.material !== 'flat');
 
 describe('Staunton piece sets', () => {
-  it('groups Staunton-pattern sets apart from other designs and defaults to Wooden Staunton', () => {
+  it('groups Staunton-pattern sets apart from other designs and defaults to Sophia', () => {
     initializeBoardAppearance();
     render(<SettingsScreen />);
     const pieceSets = screen.getByRole('group', { name: 'Piece set' });
@@ -115,8 +115,8 @@ describe('Staunton piece sets', () => {
       'wood', 'cburnett', 'merida', 'chessnut', 'california', 'maestro', 'staunty', 'mpchess', 'sophia',
     ]);
     expect(within(other).getAllByRole('radio').map((radio) => (radio as HTMLInputElement).value)).toEqual(['spatial', 'firi']);
-    expect(within(staunton).getByRole('radio', { name: 'Wooden Staunton' })).toBeChecked();
-    expect(document.documentElement.dataset.pieceSet).toBe('wood');
+    expect(within(staunton).getByRole('radio', { name: 'Sophia (GNOME Chess)' })).toBeChecked();
+    expect(document.documentElement.dataset.pieceSet).toBe('sophia');
     const names = new Set(within(pieceSets).getAllByRole('radio').map((radio) => (radio as HTMLInputElement).name));
     expect(names.size).toBe(1);
   });
@@ -140,7 +140,7 @@ describe('Staunton piece sets', () => {
 });
 
 describe('Material boards', () => {
-  it('groups flat palettes, wood and stone boards and makes Walnut and maple the default', () => {
+  it('groups flat palettes, wood and stone boards and makes Green and buff the default', () => {
     initializeBoardAppearance();
     render(<SettingsScreen />);
     const boards = screen.getByRole('group', { name: 'Board palette' });
@@ -149,9 +149,9 @@ describe('Material boards', () => {
     expect(radios['Flat colours']).toEqual(['Brown and cream', 'Green and buff', 'Classic brown', 'Classic green', 'Walnut', 'Sand', 'Slate', 'Sage', 'Graphite']);
     expect(radios.Wood).toEqual(['Walnut and maple', 'Rosewood and boxwood', 'Mahogany and maple', 'Ebony and boxwood']);
     expect(radios.Stone).toEqual(['White and black marble', 'Grey and blue granite']);
-    expect(within(boards).getByRole('radio', { name: 'Walnut and maple' })).toBeChecked();
+    expect(within(boards).getByRole('radio', { name: 'Green and buff' })).toBeChecked();
     expect(within(boards).getAllByRole('radio').filter((radio) => (radio as HTMLInputElement).checked)).toHaveLength(1);
-    expect(document.documentElement.dataset.boardTheme).toBe('walnut-maple');
+    expect(document.documentElement.dataset.boardTheme).toBe('green');
   });
 
   it('moves one selection across the flat, wood and stone groups', () => {
@@ -166,13 +166,12 @@ describe('Material boards', () => {
 
   it.each(MATERIAL_BOARDS.map(({ value, label }) => [value, label] as const))('saves %s and restores it at startup', (value, label) => {
     const view = render(<SettingsScreen />);
-    fireEvent.click(screen.getByRole('radio', { name: 'Sage' })); // The default board is already chosen.
     fireEvent.click(screen.getByRole('radio', { name: label }));
     expect(localStorage.getItem('spot64-board-theme')).toBe(value);
     expect(document.documentElement.dataset.boardTheme).toBe(value);
     view.unmount();
     delete document.documentElement.dataset.boardTheme;
-    expect(initializeBoardAppearance()).toEqual({ pieceSet: 'wood', boardTheme: value });
+    expect(initializeBoardAppearance()).toEqual({ pieceSet: 'sophia', boardTheme: value });
     render(<SettingsScreen />);
     expect(screen.getByRole('radio', { name: label })).toBeChecked();
   });
@@ -198,12 +197,12 @@ describe('Independent board preferences', () => {
     const radio = (group: string, value: string) =>
       view.container.querySelector<HTMLInputElement>(`.${group} input[type="radio"][value="${value}"]`)!;
     fireEvent.click(screen.getByRole('radio', { name: 'Firi' }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Green and buff' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Classic green' }));
     for (const { value: pieceSet } of PIECE_SET_OPTIONS) {
       fireEvent.click(radio('settings-piece-sets', pieceSet));
       expect(localStorage.getItem('spot64-piece-set')).toBe(pieceSet);
       expect(document.documentElement.dataset.pieceSet).toBe(pieceSet);
-      expect(document.documentElement.dataset.boardTheme).toBe('green');
+      expect(document.documentElement.dataset.boardTheme).toBe('green-classic');
       expect(document.documentElement.dataset.appearance).toBe('dark');
     }
     for (const { value: boardTheme } of BOARD_THEME_OPTIONS) {
@@ -224,15 +223,26 @@ describe('Independent board preferences', () => {
     expect(screen.getByRole('radio', { name: 'Light' })).toBeChecked();
   });
 
+  it('keeps both formerly default choices when they were saved', () => {
+    localStorage.setItem('spot64-piece-set', 'wood');
+    localStorage.setItem('spot64-board-theme', 'walnut-maple');
+    expect(initializeBoardAppearance()).toEqual({ pieceSet: 'wood', boardTheme: 'walnut-maple' });
+    render(<SettingsScreen />);
+    expect(screen.getByRole('radio', { name: 'Wooden Staunton' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Walnut and maple' })).toBeChecked();
+    expect(localStorage.getItem('spot64-piece-set')).toBe('wood');
+    expect(localStorage.getItem('spot64-board-theme')).toBe('walnut-maple');
+  });
+
   it('validates each saved choice independently at startup', () => {
     localStorage.setItem('spot64-piece-set', 'untrusted');
     localStorage.setItem('spot64-board-theme', 'walnut');
-    expect(initializeBoardAppearance()).toEqual({ pieceSet: 'wood', boardTheme: 'walnut' });
-    expect(document.documentElement.dataset.pieceSet).toBe('wood');
+    expect(initializeBoardAppearance()).toEqual({ pieceSet: 'sophia', boardTheme: 'walnut' });
+    expect(document.documentElement.dataset.pieceSet).toBe('sophia');
     expect(document.documentElement.dataset.boardTheme).toBe('walnut');
     localStorage.setItem('spot64-piece-set', 'firi');
     localStorage.setItem('spot64-board-theme', 'untrusted');
-    expect(initializeBoardAppearance()).toEqual({ pieceSet: 'firi', boardTheme: 'walnut-maple' });
+    expect(initializeBoardAppearance()).toEqual({ pieceSet: 'firi', boardTheme: 'green' });
     for (const kept of ['slate', 'sage', 'graphite'] as const) {
       localStorage.setItem('spot64-board-theme', kept);
       expect(initializeBoardAppearance()).toEqual({ pieceSet: 'firi', boardTheme: kept });
@@ -241,9 +251,9 @@ describe('Independent board preferences', () => {
 
   it.each([
     ['piece set', 'Firi', 'firi', 'pieceSet', 'spot64-piece-set', 'spatial', 'Spatial'],
-    ['piece set', 'Firi', 'firi', 'pieceSet', 'spot64-piece-set', null, 'Wooden Staunton'],
-    ['board palette', 'Green and buff', 'green', 'boardTheme', 'spot64-board-theme', 'walnut', 'Walnut'],
-    ['board palette', 'Green and buff', 'green', 'boardTheme', 'spot64-board-theme', null, 'Walnut and maple'],
+    ['piece set', 'Firi', 'firi', 'pieceSet', 'spot64-piece-set', null, 'Sophia (GNOME Chess)'],
+    ['board palette', 'Classic green', 'green-classic', 'boardTheme', 'spot64-board-theme', 'walnut', 'Walnut'],
+    ['board palette', 'Classic green', 'green-classic', 'boardTheme', 'spot64-board-theme', null, 'Green and buff'],
   ] as const)('keeps %s %s across remounts when saving fails (case %#)', (preference, choice, value, datasetKey, storageKey, savedValue, savedChoice) => {
     if (savedValue !== null) localStorage.setItem(storageKey, savedValue);
     initializeBoardAppearance();
@@ -266,23 +276,23 @@ describe('Independent board preferences', () => {
     initializeBoardAppearance();
     render(<SettingsScreen />);
     expect(screen.getByRole('radio', { name: savedChoice })).toBeChecked();
-    expect(document.documentElement.dataset[datasetKey]).toBe(savedValue ?? (datasetKey === 'pieceSet' ? 'wood' : 'walnut-maple'));
+    expect(document.documentElement.dataset[datasetKey]).toBe(savedValue ?? (datasetKey === 'pieceSet' ? 'sophia' : 'green'));
   });
 
   it('keeps session choices and separate error states when persistence is blocked', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('Storage blocked'); });
     const save = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Storage blocked'); });
-    expect(initializeBoardAppearance()).toEqual({ pieceSet: 'wood', boardTheme: 'walnut-maple' });
+    expect(initializeBoardAppearance()).toEqual({ pieceSet: 'sophia', boardTheme: 'green' });
     render(<SettingsScreen />);
     fireEvent.click(screen.getByRole('radio', { name: 'Firi' }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Green and buff' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Classic green' }));
     expect(document.documentElement.dataset.pieceSet).toBe('firi');
-    expect(document.documentElement.dataset.boardTheme).toBe('green');
+    expect(document.documentElement.dataset.boardTheme).toBe('green-classic');
     expect(screen.getAllByRole('alert')).toHaveLength(2);
     save.mockImplementation(() => undefined);
     fireEvent.click(screen.getByRole('radio', { name: 'Spatial' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Board palette changed for this session');
-    fireEvent.click(screen.getByRole('radio', { name: 'Classic green' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Green and buff' }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

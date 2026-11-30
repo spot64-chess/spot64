@@ -78,7 +78,7 @@ describe('Material boards', () => {
     }
   });
 
-  it('keeps at least the light/dark luminance ratio of the default Brown and cream palette', () => {
+  it('keeps at least the light/dark luminance ratio of the Brown and cream palette', () => {
     const brown = (relativeLuminance('#f0d9b5') + 0.05) / (relativeLuminance('#9e7150') + 0.05);
     expect(manifest.min_luminance_ratio).toBeGreaterThanOrEqual(Math.floor(brown * 100) / 100);
     for (const board of manifest.boards) {
