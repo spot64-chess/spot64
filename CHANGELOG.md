@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - Every pull request now adds its own line to this change log, so `[Unreleased]` always lists what the next release contains.
 
+### Fixed
+
+- **Settings → Reset progress**: **Continue and reload** is readable again after a reset; it had red text on the gold button.
+
 ## [0.1.0] - 2026-11-30
 
 The first Spot64 release. [Compatibility](docs/about.md#compatibility) states what later releases keep working.

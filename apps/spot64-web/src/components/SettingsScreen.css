@@ -45,7 +45,8 @@
 .settings-reset__scope > p { margin: 0; padding: var(--space-4); background: var(--surface-2); border: 1px solid var(--line); border-top: 3px solid var(--danger); border-radius: var(--radius-sm); }
 .settings-reset__scope > p + p { border-top-color: var(--success); }
 .settings-reset__scope strong { display: block; font-family: var(--heading); font-size: var(--type-h4); }
-.settings-reset > button { color: var(--danger); border-color: var(--danger); }
+/* The outlined button that opens the confirmation; primary buttons keep their own ink. */
+.settings-reset > button:not(.btn--primary) { color: var(--danger); border-color: var(--danger); }
 .settings-feedback { justify-items: start; }
 .settings-panels .settings-feedback { gap: var(--space-3); }
 .settings-feedback > h2, .settings-feedback textarea { width: 100%; }
