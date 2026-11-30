@@ -1700,20 +1700,30 @@ describe('PlayScreen', () => {
     vi.mocked(ApiClient.takebackPlaySession).mockResolvedValue(assistanceSession);
     vi.mocked(ApiClient.getGame).mockResolvedValue({ variant: 'chess', id: 'game-123', pgn: '*', white: 'human', black: 'bot', result: '*' });
     render(<PlayScreen initialSession={assistanceSession} />);
-    await act(async () => getRegisteredMoveHandler()('e2', 'e4'));
     const repeated = new Chess();
     repeated.move('e4'); repeated.move('e5');
+    // The board hands the move off without awaiting it, so wait for the reply to reach the board.
+    const showsRepeated = () => expect(chessgroundMock.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen: repeated.fen() }));
+    await act(async () => getRegisteredMoveHandler()('e2', 'e4'));
+    await waitFor(showsRepeated);
     fireEvent.change(screen.getByRole('combobox', { name: 'Add candidate move' }), { target: { value: 'g1f3' } });
     fireEvent.click(screen.getByRole('button', { name: 'Grade candidates' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel checking' }));
     fireEvent.click(screen.getByTestId('takeback-btn'));
-    await waitFor(() => expect(screen.getByTestId('chessground-board-san-move-list')).toBeEmptyDOMElement());
+    await waitFor(() => {
+      expect(screen.getByTestId('chessground-board-san-move-list')).toBeEmptyDOMElement();
+      expect(screen.getByTestId('takeback-btn')).toHaveTextContent('Take back');
+    });
     await act(async () => getRegisteredMoveHandler()('e2', 'e4'));
+    await waitFor(() => {
+      expect(ApiClient.makePlaySessionMove).toHaveBeenCalledTimes(2);
+      showsRepeated();
+    });
     await act(async () => oldGrades.resolve({
       fen: repeated.fen(), generation: 1, mode: 'candidates', assistance_modes: ['candidates'],
       grades: [{ move: 'g1f3', san: 'Nf3', band: 'sound', win_probability_loss: 0 }],
     }));
-    expect(chessgroundMock.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen: repeated.fen() }));
+    showsRepeated();
     expect(screen.queryByRole('button', { name: 'Play Nf3' })).not.toBeInTheDocument();
     expect(ApiClient.makePlaySessionMove).toHaveBeenCalledTimes(2);
   });

@@ -17,10 +17,11 @@ describe('critical-moment lifetime attempts', () => {
       initialAttemptsUsed={2} initialAttemptsRemaining={1} onAttemptRecorded={onRecorded} />);
     expect(screen.getByTestId('hint-1')).toHaveTextContent('Consider your knight.');
     fireEvent.click(screen.getByTestId('retry-move'));
-    await waitFor(() => expect(screen.getByTestId('retry-move')).toBeDisabled());
+    // The board is also disabled while the attempt is in flight, so wait for the recorded result itself.
+    expect(await screen.findByTestId('explanation')).toHaveTextContent('Accepted moves: Nf3');
+    expect(screen.getByTestId('retry-move')).toBeDisabled();
     expect(record).toHaveBeenCalledWith(expect.objectContaining({ hints_used: 2, submitted_move: 'g1f3', source_kind: 'persisted_opportunity' }));
     expect(onRecorded).toHaveBeenCalledWith(3);
-    expect(screen.getByTestId('explanation')).toHaveTextContent('Accepted moves: Nf3');
     fireEvent.click(screen.getByTestId('retry-move'));
     expect(record).toHaveBeenCalledTimes(1);
   });

@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- Two web tests that failed now and then on a busy machine (the critical-moment attempt limit and Play's takeback) now wait for the result they check.
 - **Play** no longer asks for **Display name (optional)** (change it in **Settings → Display name**) and shows whether the game review has started, is running, is ready or failed, beside **Review game**.
 - Pieces now sit centred in their squares in every **Settings → Chessboard** piece set.
 - **Today** now puts **Your starting point** first for new players and **Your next step** first for returning players, hides empty progress panels, aligns the remaining panels, and says **Start puzzles** until a puzzle can be resumed.
