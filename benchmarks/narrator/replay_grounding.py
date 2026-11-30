@@ -96,9 +96,10 @@ def replay(results: Path = RESULTS, root: Path = ROOT) -> Replay:
         records = _records(path)
         header = next(records)
         positions_file = root / header["positions_file"]
+        wanted = header["positions_sha256"]
         if not positions_file.exists() or hashlib.sha256(
             positions_file.read_bytes()
-        ).hexdigest() != PORTED_SETS.get(header["positions_sha256"], header["positions_sha256"]):
+        ).hexdigest() not in (wanted, PORTED_SETS.get(wanted)):
             out.skipped_files.append(path.name)
             continue
         builder = cast(ContextBuilder, _resolve(header["pipeline"]["grounding_context"]))

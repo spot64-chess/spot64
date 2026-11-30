@@ -167,7 +167,7 @@ The factor pipeline recovers most of the loss of the interim slot run. `gemma4-1
 
 ### Caissa against Stockfish evidence
 
-Same pipeline, commit and settings; `positions-caissa.json` (Caissa 2.0, 32 positions) against `positions.json` (recorded Stockfish 19 searches, 50 positions).
+Same pipeline code and settings (the commits `29f0424` and `937353f` differ only in result files); `positions-caissa.json` (Caissa 2.0, 32 positions) against `positions.json` (recorded Stockfish 19 searches, 50 positions).
 
 | Model | Evidence | Positions | Grounding pass | Delivered coverage | Full coverage | Names a factor (accepted / where available) | False chess statements / expl. | Latency p95 (s) |
 |---|---|---|---|---|---|---|---|---|
@@ -182,7 +182,7 @@ Same pipeline, commit and settings; `positions-caissa.json` (Caissa 2.0, 32 posi
 
 - The table compares different position sets (32 and 50). On the same 32 positions, delivered coverage on Caissa and on Stockfish evidence is: `gemma4-12b` 62.2% and 66.0%, `gemma4-e4b` 52.8% and 56.9%, `gemma4-e4b-q3km` 58.3% and 61.8%, `praxis-4b` 34.4% and 28.1%.
 - On the same positions, the gemma models are 3.5–4.2 points lower on Caissa evidence. Caissa diagnoses 32 of the 50 positions, with fewer missed_check and missed_direct_threat positions.
-- Prompts are shorter on Stockfish evidence (max 1,476 against 1,561 tokens).
+- Prompts are shorter on Stockfish evidence (max 1,476 against 1,565 tokens).
 - On Stockfish evidence `gemma4-e4b-q3km` passes the bar: 66.4% delivered coverage, 96.7% grounding pass, p95 0.82 s.
 
 ### Voices, Caissa evidence
@@ -204,7 +204,7 @@ Same pipeline, commit and settings; `positions-caissa.json` (Caissa 2.0, 32 posi
 | praxis-4b | terse | 53.1% | 35.4% | 18.8% | 88.2% | 0.63 | 0.63 / 7.04 | 439 | 0 |
 | praxis-4b | playful | 56.2% | 34.4% | 12.5% | 77.8% | 0.59 | 0.62 / 6.89 | 437 | 0 |
 
-Mean delivered coverage over the three voices: `gemma4-e4b-q3km` 59.5%, `gemma4-12b` 58.5%, `gemma4-e4b` 51.8%, `praxis-4b` 34.7%. `gemma4-e4b-q3km` varies least between voices (58.3–61.8%) and passes the coverage bar in `terse`. `playful` costs `gemma4-12b` 13 points and `gemma4-e4b` 11 points.
+Mean delivered coverage over the three voices: `gemma4-e4b-q3km` 59.5%, `gemma4-12b` 58.4%, `gemma4-e4b` 51.7%, `praxis-4b` 34.7%. Of the gemma models, `gemma4-e4b-q3km` varies least between voices (58.3–61.8%); it passes the coverage bar in `terse`. `playful` costs `gemma4-12b` 13 points and `gemma4-e4b` 11 points.
 
 ### Why factor-pipeline answers fall back
 
@@ -236,7 +236,7 @@ No model meets the full bar, so the choice is the smallest model nearest to it:
 | Calls that thought (0) | 0: passes | 0: passes |
 | Latency p95 on the 5090 (≤ 3 s) | 1.31 s: passes | 3.10 s: **misses by 0.10 s** |
 | GPU memory at `num_ctx` 4096 (≤ 4 GiB) | 2.96–3.13 GiB: passes | 8.91 GiB: **fails** |
-| Delivered coverage, voice mean | 59.5% | 58.5% |
+| Delivered coverage, voice mean | 59.5% | 58.4% |
 | Delivered coverage, Stockfish evidence | 66.4% | 62.4% |
 | False chess statements / expl., coach | 0.06 | 0.19 |
 

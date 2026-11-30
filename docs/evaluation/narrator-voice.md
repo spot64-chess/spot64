@@ -52,7 +52,7 @@ A fresh model session judges the comments. It gets a folder that holds only the 
 - the facts with their roles;
 - the comment.
 
-The items are shuffled. They carry no run, model, style or cell label. The key that unblinds them is written to a separate path outside that folder (`blind --key-out`), so the judge cannot open it.
+The items are shuffled. They carry no run, model, style or cell label. The key that unblinds them is written to a separate path outside that folder (`blind --key-out`). Give the judge a new, empty folder: the tool does not remove an older key from it.
 
 The judge gives each comment:
 
@@ -66,7 +66,7 @@ The judge gives each comment:
 
 "Faithful and lively" counts the comments that are faithful and score 2 or more on `lively`.
 
-A comparison uses **one judge for all its arms**. Two judges can differ by up to 28 points on the same model (run 8, 12 models). When a comparison is too large for one judge, split it into two halves. Each arm must have the same number of comments in both halves, and each half gets its own judge. `blind --halves` makes this split and refuses an arm with an odd number of comments.
+A comparison uses **one judge for all its arms**. In run 8, the two halves of one model, each with its own judge and other comments, differ by up to 28 points (12 models). When a comparison is too large for one judge, split it into two halves. Each arm must have the same number of comments in both halves, and each half gets its own judge. `blind --halves` makes this split and refuses an arm with an odd number of comments.
 
 The judge brief of run 9, word for word (only the folder path is removed):
 

@@ -6,8 +6,14 @@ grounding context (``benchmarks/narrator/replay_grounding.py``).
 
 from __future__ import annotations
 
+import hashlib
+import json
 from collections import Counter
+from pathlib import Path
 
+import pytest
+
+from benchmarks.narrator import replay_grounding
 from benchmarks.narrator.replay_grounding import ISSUE_EXAMPLE, WRONG_SIDE, replay
 
 
@@ -34,6 +40,19 @@ def test_the_replay_rejects_only_the_classified_true_rejections() -> None:
     # Every newly accepted claim is the unit after an evaluation slot: "{eval_diff} pawns".
     assert set(result.newly_accepted) == {"chess_token_outside_slot"}
     assert all(" pawn" in text for *_, text in result.accepted_examples)
+
+
+def test_a_ported_digest_does_not_hide_an_exact_match(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = replay_grounding.RESULTS / "runs_20261127_213350.jsonl"
+    header, *rest = run.read_text(encoding="utf-8").splitlines()
+    fields = json.loads(header)
+    actual = hashlib.sha256((replay_grounding.ROOT / fields["positions_file"]).read_bytes())
+    fields["positions_sha256"] = actual.hexdigest()
+    (tmp_path / run.name).write_text("\n".join([json.dumps(fields), *rest]), encoding="utf-8")
+    monkeypatch.setitem(replay_grounding.PORTED_SETS, actual.hexdigest(), "0" * 64)
+    assert replay(tmp_path).runs_files == [run.name]
 
 
 def test_the_issue_example_and_its_wrong_side_follow_the_material() -> None:
