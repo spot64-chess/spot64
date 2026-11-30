@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import sqlite3
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from typing import Any
@@ -10,7 +11,7 @@ from zipfile import ZipFile
 import chess
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import event
+from sqlalchemy import event, func, insert
 from sqlmodel import Session, select
 
 from spot64.api.game_deletion import delete_owned_games
@@ -80,6 +81,75 @@ def delete_games(client: TestClient, auth: dict[str, str], ids: list[str]) -> li
     assert set(deleted) == set(ids)
     assert len(deleted) == len(set(ids))
     return response.json()["deleted_session_ids"]
+
+
+@pytest.mark.parametrize("reset_all", [False, True], ids=["bulk-delete", "reset-all"])
+def test_deletes_large_analysed_library(
+    client: TestClient, db_session: Session, reset_all: bool
+) -> None:
+    auth = register(client, OWNER)
+    other_auth = register(client, OTHER)
+    other_game = import_game(client, other_auth, OTHER)
+    game_ids_to_delete = [uuid4() for _ in range(520)]
+    db_session.execute(
+        insert(Game),
+        [
+            {"id": game_id, "owner_player_id": OWNER, "owner_color": "white", "pgn": PGN}
+            for game_id in game_ids_to_delete
+        ],
+    )
+    board = chess.Board()
+    fen, canonical = board.fen(), board.epd()
+    position_ids = []
+    for game_id in game_ids_to_delete:
+        ids = [uuid4() for _ in range(70)]
+        position_ids.extend(ids)
+        db_session.execute(
+            insert(Position),
+            [
+                {
+                    "id": position_id,
+                    "game_id": game_id,
+                    "fen": fen,
+                    "side_to_move": "w",
+                    "canonical_id": canonical,
+                }
+                for position_id in ids
+            ],
+        )
+    db_session.execute(
+        insert(EngineAnalysis), [{"position_id": position_id} for position_id in position_ids]
+    )
+    db_session.execute(
+        insert(AnalysisJob),
+        [{"game_id": game_id, "status": "completed"} for game_id in game_ids_to_delete],
+    )
+    db_session.commit()
+    assert db_session.exec(select(func.count()).select_from(Position)).one() == 36_400
+
+    # Test the game's and positions' bind budgets even on SQLite builds that
+    # ship a much higher default limit than the production desktop version.
+    connection = db_session.connection().connection.driver_connection
+    assert isinstance(connection, sqlite3.Connection)
+    previous = connection.setlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER, 510)
+    try:
+        if reset_all:
+            response = client.post(
+                f"/v1/players/{OWNER}/progress/reset",
+                headers=auth,
+                json={"confirmation": "RESET PROGRESS", "delete_all_games": True},
+            )
+            assert response.status_code == 200, response.text
+            assert response.json()["cleared"]["games"] == len(game_ids_to_delete)
+        else:
+            delete_games(client, auth, [str(game_id) for game_id in game_ids_to_delete])
+    finally:
+        connection.setlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER, previous)
+
+    assert game_ids(client, auth) == set()
+    assert game_ids(client, other_auth, OTHER) == {other_game}
+    for model in (Position, EngineAnalysis, AnalysisJob):
+        assert db_session.exec(select(func.count()).select_from(model)).one() == 0
 
 
 def test_delete_game_is_owner_only_and_hides_missing_and_foreign_games(
@@ -231,12 +301,14 @@ def test_inflight_review_backfill_cannot_restore_deleted_sources(
 
 
 def test_bulk_delete_rolls_back_all_game_rows_on_failure(
-    client: TestClient, db_session: Session
+    client: TestClient, db_session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     auth = register(client, OWNER)
     records = [create_game_records(db_session, OWNER) for _ in range(2)]
     ids = [str(record["game"]) for record in records]
     engine = db_session.get_bind()
+    monkeypatch.setattr("spot64.api.game_deletion._DELETE_BATCH_SIZE", 1)
+    game_deletes = 0
 
     def fail_after_game_delete(
         _conn: Any,
@@ -246,8 +318,11 @@ def test_bulk_delete_rolls_back_all_game_rows_on_failure(
         _context: Any,
         _many: bool,
     ) -> None:
+        nonlocal game_deletes
         if statement.lstrip().lower().startswith("delete from game "):
-            raise RuntimeError("injected game deletion failure")
+            game_deletes += 1
+            if game_deletes == 2:
+                raise RuntimeError("injected game deletion failure")
 
     event.listen(engine, "after_cursor_execute", fail_after_game_delete)
     try:
@@ -255,6 +330,8 @@ def test_bulk_delete_rolls_back_all_game_rows_on_failure(
             client.post("/v1/games/delete", headers=auth, json={"game_ids": ids})
     finally:
         event.remove(engine, "after_cursor_execute", fail_after_game_delete)
+
+    assert game_deletes == 2
 
     db_session.expire_all()
     assert game_ids(client, auth) == set(ids)

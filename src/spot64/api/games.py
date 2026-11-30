@@ -357,7 +357,6 @@ def list_learning_opportunities(
     limit: int = Query(50, ge=1, le=100),
     session: Session = Depends(get_session),
 ) -> GameLearningSessionRead:
-    require_player_token(request, player_id, session)
     lock_puzzle_player(player_id, session)
     session.expire_all()
     require_player_token(request, player_id, session)
