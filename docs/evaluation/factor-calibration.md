@@ -41,7 +41,7 @@ Candidates are the loser's moves in the decline that lose at least 40 cp by the 
 
 Measured points per set (`build_narrator_facts` picks the lines and the quiet points, as in production):
 
-| Set | Measured | Played point quiet | Best point quiet | Swing known |
+| Set | Measured | Played point quiet | Best point quiet | Swing known and not 0 |
 |---|---|---|---|---|
 | benchmark | 49 | 38 | 43 | 49 |
 | slow | 51 | 50 | 49 | 51 |
@@ -197,7 +197,7 @@ Reading the table:
 
 ## Hand check
 
-20 positions: every tenth position with a fact, in position-id order, from the benchmark set (10) and the slow set (10); `uv run python -m benchmarks.factor_calibration.hand_check` prints them. For each fact, the engine lines, the board at the measured points and the per-side term values were read. A Stockfish 18 search (2M nodes) checked two positions where the line was unclear. Verdicts:
+20 positions: ten evenly spaced positions with a fact per set, in position-id order, from the benchmark set (10) and the slow set (10); `uv run python -m benchmarks.factor_calibration.hand_check` prints them. For each fact, the engine lines, the board at the measured points and the per-side term values were read. A Stockfish 18 search (2M nodes) checked two positions where the line was unclear. Verdicts:
 
 - **cause**: the fact names the reason the engine's line shows;
 - **secondary**: the change is true on the board, but the engine's reason is another one (mostly material);
@@ -245,7 +245,7 @@ Totals: benchmark 39 facts (10 cause, 19 secondary, 10 noise); slow 26 facts (18
 
 ## Limits
 
-- The null set is 40 moves from 20 games (79 samples per factor). The 90% exceedance threshold of a factor that moves in few null moves rests on a handful of nonzero samples.
+- The null set is 40 moves from 17 games (79 samples per factor). The 90% exceedance threshold of a factor that moves in few null moves rests on a handful of nonzero samples.
 - The slow set has one engine (Stockfish 18) and no trusted diagnosis; its class is the selection rule, not a detector.
 - The class map (`EXPECTED` in `calibrate.py`) is a stated expectation, not a measurement.
 - The hand check has one reviewer and 20 positions.
@@ -266,7 +266,7 @@ The position health panel shows one meter per factor group at one position. The 
 | trouble | `slow` set, the `played` point of each mistake, the loser's view | 50 |
 | trouble | slow-loss games, quiet positions where that side's Lichess eval is -300 cp or less | 402 |
 
-A game position is quiet by the rule of `quiet_ply`, with the game's next move as the line: no check, and the next move is not a capture or a check. The pipeline measures the `before` point (the root) without a quiet test; a `null` root enters only when it passes the same rule with the played move as the next move. 7 of the 40 do not (6 played moves are captures, one also a check; at `lichess:XCyhM64M:70` the mover is in check) and are left out. The `played` and `best` points are quiet by `quiet_ply` itself. The Lichess eval of a position is the eval after the previous ply. The positions before a slow mistake are not used: they lie inside the decline (the loser at -60 to -300 cp), so they are neither level nor lost.
+A game position is quiet by the rule of `quiet_ply`, with the game's next move as the line: no check, and the next move is not a capture or a check. The pipeline measures the `before` point (the root) without a quiet test; a `null` root enters only when it passes the same rule with the played move as the next move. 7 of the 40 do not (6 played moves are captures, one also a check; at `lichess:XCyhM64M:70` the mover is in check) and are left out. The `played` and `best` points are quiet by `quiet_ply` itself. The Lichess eval of a position is the eval after the previous ply. The `before` points of the `slow` set are not used. 20 of those positions still enter as `game` samples, because they are quiet and within ±100 cp.
 
 **Fit.** `full` is the 80th percentile of the healthy values, `empty` the 20th percentile of the values in trouble, each rounded outward to 0.05 and at least 0.10 from 0 (so a group that is mostly zero, passed pawns and space, still has a range). Leaving out the 7 non-quiet roots and computing `Overall` before the fifty-move scaling leave all nine fitted endpoints unchanged; the percentiles and shares below moved by at most 0.01 and 1 point.
 
@@ -284,7 +284,7 @@ A game position is quiet by the rule of `quiet_ply`, with the game's next move a
 | Space | +0.00 | +0.12 | -0.00 | +0.00 | +0.15 | -0.10 | 0.40 | 27% | 12% | 0.54 |
 | Overall | +0.00 | +0.84 | -2.80 | -5.64 | +0.85 | -5.65 | 0.87 | 92% | 42% | 0.93 |
 
-Pawns, side's view. "Start reads": the meter at the starting position (value 0). "AUC": the chance that a healthy value is above a value in trouble (0.5: no separation).
+Pawns, side's view. "Start reads": the meter at the starting position (value 0). "AUC": the chance that a healthy value is above a value in trouble; ties count half (0.5: no separation).
 
 **Reading the table.**
 
@@ -330,6 +330,6 @@ uv run python -m benchmarks.factor_calibration.calibrate --check  # FACTOR_CONFI
 uv run python -m benchmarks.factor_calibration.hand_check         # the 20 hand-check positions
 ```
 
-The tournament exports change while a tournament runs; the committed `games.json` is the snapshot of 2026-11-27. `record_positions` and `calibrate` read only committed files.
+The tournament exports change while a tournament runs; the committed `games.json` is the snapshot of 2026-11-27. `record_positions` and `calibrate` read their inputs from files in the working tree.
 
 `record_positions` writes the provenance into `positions.json`: `provenance` holds the commit, the dirty flag (`src` and `benchmarks`, the output excluded) and the sha256 of the script, of `games.json` and of the search and selection settings; `engine` holds the binary sha256 and each network's name and file sha256, or `embedded` for a network built into the binary. The committed file predates this: its `provenance.commit` is the commit that added it to the earlier repository (`8ebea06`), and its dirty flag was not recorded at the time (`null`). Its engine digest is that of the Stockfish 18 binary `record_positions` uses on the recording machine. A rerun with that binary on 2026-11-28 reproduced the file's positions byte for byte, and both networks are embedded in it (`provenance.recorded` says so).

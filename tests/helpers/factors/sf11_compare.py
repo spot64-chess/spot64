@@ -24,6 +24,7 @@ import json
 import re
 import subprocess
 from pathlib import Path
+from statistics import median
 from typing import Any
 
 import chess
@@ -273,8 +274,8 @@ def _status(trace: dict[str, Any]) -> str:
 STATUS_TEXT = {
     "in_check": "Stockfish 11 does not evaluate a position in check (trace: 'none (in check)').",
     "lazy": (
-        "Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, "
-        "so the trace stays empty."
+        "Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation "
+        "or a specialized endgame function."
     ),
     "specialized": (
         "Stockfish 11 uses a specialized endgame function for this material, "
@@ -421,8 +422,8 @@ def _summary(data: dict[str, Any]) -> list[dict[str, Any]]:
                 "group": group,
                 "rows": len(rows),
                 "over": len(over),
-                "median_mg": mg[len(mg) // 2],
-                "median_eg": eg[len(eg) // 2],
+                "median_mg": median(mg),
+                "median_eg": median(eg),
                 "max_mg": mg[-1],
                 "max_eg": eg[-1],
             }
@@ -452,7 +453,7 @@ def render(data: dict[str, Any]) -> str:
     ]
     for s in _summary(data):
         lines.append(
-            f"| {s['group']} | {s['rows']} | {s['over']} | {s['median_mg']} | {s['median_eg']} "
+            f"| {s['group']} | {s['rows']} | {s['over']} | {s['median_mg']:g} | {s['median_eg']:g} "
             f"| {s['max_mg']} | {s['max_eg']} |"
         )
     lines += ["", "## Causes", "", "| Code | Cause |", "|---|---|"]

@@ -5,7 +5,23 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from tests.helpers.factors.sf11_compare import CAUSES, COMPARISON, REPORT, TOLERANCE, build, render
+from tests.helpers.factors.sf11_compare import (
+    CAUSES,
+    COMPARISON,
+    POSITIONS,
+    REPORT,
+    TOLERANCE,
+    TRACE,
+    build,
+    render,
+)
+
+
+def test_the_trace_covers_the_committed_positions() -> None:
+    def keyed(path: Path, field: str) -> list[tuple[str, str]]:
+        return [(p["id"], p["fen"]) for p in json.loads(path.read_text())[field]]
+
+    assert keyed(TRACE, "traces") == keyed(POSITIONS, "positions")
 
 
 def test_comparison_fixture_is_current() -> None:

@@ -15,11 +15,11 @@ Positions compared: 232; skipped: 92.
 
 | Group | Rows | Over tolerance | Median MG | Median EG | Max MG | Max EG |
 |---|---|---|---|---|---|---|
-| Material | 232 | 0 | 1 | 4 | 19 | 36 |
+| Material | 232 | 0 | 1 | 3 | 19 | 36 |
 | Imbalance | 232 | 0 | 0 | 0 | 1 | 1 |
 | Pawns | 232 | 0 | 1 | 1 | 34 | 42 |
-| Pieces | 232 | 4 | 6 | 6 | 32 | 59 |
-| Mobility | 232 | 0 | 5 | 8 | 28 | 45 |
+| Pieces | 232 | 4 | 6 | 5.5 | 32 | 59 |
+| Mobility | 232 | 0 | 5 | 7.5 | 28 | 45 |
 | Threats | 232 | 4 | 1 | 1 | 189 | 57 |
 | Passed pawns | 232 | 0 | 0 | 0 | 15 | 47 |
 | Space | 232 | 2 | 0 | 0 | 165 | 0 |
@@ -56,54 +56,54 @@ Positions compared: 232; skipped: 92.
 | curated-kpk | Stockfish 11 uses a specialized endgame function for this material, so the trace stays empty. |
 | curated-passers_edges_rooks | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
 | curated-queens_battery | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
-| curated-trapped_rook_no_castling | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| curated-weak_queen | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| curated-many_queens | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
+| curated-trapped_rook_no_castling | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| curated-weak_queen | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| curated-many_queens | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
 | curated-connected_passers | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
-| bench-00-before | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| bench-00-after | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| bench-01-before | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| bench-01-after | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
+| bench-00-before | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| bench-00-after | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| bench-01-before | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| bench-01-after | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
 | bench-09-after | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
-| bench-19-before | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| bench-19-after | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
+| bench-19-before | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| bench-19-after | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
 | bench-29-after | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
-| bench-32-before | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| bench-32-after | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
+| bench-32-before | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| bench-32-after | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
 | bench-36-after | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
-| bench-37-before | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
+| bench-37-before | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
 | bench-37-after | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
-| bench-38-before | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| bench-38-after | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| bench-40-before | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| bench-40-after | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
+| bench-38-before | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| bench-38-after | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| bench-40-before | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| bench-40-after | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
 | bench-46-before | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
 | bench-47-after | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
 | fixture-allowed_mate-00 | Stockfish 11 uses a specialized endgame function for this material, so the trace stays empty. |
-| fixture-allowed_mate-01 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| fixture-allowed_mate-02 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| fixture-allowed_mate-03 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| fixture-allowed_mate-04 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| fixture-analysis_board_lines-06 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
+| fixture-allowed_mate-01 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| fixture-allowed_mate-02 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| fixture-allowed_mate-03 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| fixture-allowed_mate-04 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| fixture-analysis_board_lines-06 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
 | fixture-analysis_board_lines-07 | Stockfish 11 uses a specialized endgame function for this material, so the trace stays empty. |
-| fixture-analysis_board_lines-10 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| fixture-live_detector_corpus-00 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| fixture-live_detector_corpus-02 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
+| fixture-analysis_board_lines-10 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| fixture-live_detector_corpus-00 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| fixture-live_detector_corpus-02 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
 | fixture-live_detector_corpus-04 | Stockfish 11 uses a specialized endgame function for this material, so the trace stays empty. |
-| fixture-live_detector_corpus-05 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
+| fixture-live_detector_corpus-05 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
 | fixture-live_detector_corpus-06 | Stockfish 11 uses a specialized endgame function for this material, so the trace stays empty. |
-| fixture-live_detector_corpus-07 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| fixture-m61_credit_cap_game-04 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
+| fixture-live_detector_corpus-07 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| fixture-m61_credit_cap_game-04 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
 | fixture-m61_credit_cap_game-05 | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
 | fixture-m61_credit_cap_game-06 | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
 | fixture-m61_credit_cap_game-08 | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
-| fixture-m61_credit_cap_game-09 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
+| fixture-m61_credit_cap_game-09 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
 | fixture-m61_credit_cap_game-10 | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
-| fixture-m61_positive_proofs-00 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| fixture-m61_positive_proofs-02 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| fixture-m61_positive_proofs-04 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| fixture-m61_positive_proofs-07 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| fixture-m61_positive_proofs-08 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
+| fixture-m61_positive_proofs-00 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| fixture-m61_positive_proofs-02 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| fixture-m61_positive_proofs-04 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| fixture-m61_positive_proofs-07 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| fixture-m61_positive_proofs-08 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
 | fixture-m61_positive_proofs-11 | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
 | fixture-puzzles-03 | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
 | fixture-puzzles-06 | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
@@ -113,35 +113,35 @@ Positions compared: 232; skipped: 92.
 | fixture-recorded-source-v3-03 | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
 | fixture-recorded-source-v3-05 | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
 | fixture-recorded-source-v3-10 | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
-| fixture-synthetic_cases-00 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| fixture-synthetic_cases-02 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
+| fixture-synthetic_cases-00 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| fixture-synthetic_cases-02 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
 | fixture-synthetic_cases-04 | Stockfish 11 uses a specialized endgame function for this material, so the trace stays empty. |
-| fixture-expected-00 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
+| fixture-expected-00 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
 | fixture-expected-01 | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
 | fixture-expected-02 | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
-| fixture-expected-04 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| fixture-expected-11 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| pgn-endgame-01 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
+| fixture-expected-04 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| fixture-expected-11 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| pgn-endgame-01 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
 | pgn-endgame-02 | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
 | pgn-middlegame-04 | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
-| pgn-middlegame-14 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| pgn-opening-19 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| pgn-middlegame-21 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| pgn-endgame-07 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
+| pgn-middlegame-14 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| pgn-opening-19 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| pgn-middlegame-21 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| pgn-endgame-07 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
 | pgn-middlegame-26 | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
-| pgn-middlegame-28 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| pgn-endgame-12 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| pgn-endgame-15 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
+| pgn-middlegame-28 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| pgn-endgame-12 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| pgn-endgame-15 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
 | pgn-endgame-17 | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
-| pgn-endgame-18 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| pgn-endgame-19 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
-| pgn-endgame-21 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
+| pgn-endgame-18 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| pgn-endgame-19 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
+| pgn-endgame-21 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
 | pgn-endgame-22 | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
-| pgn-endgame-24 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
+| pgn-endgame-24 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
 | pgn-endgame-25 | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
 | pgn-endgame-26 | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
 | pgn-endgame-28 | Stockfish 11 does not evaluate a position in check (trace: 'none (in check)'). |
-| pgn-endgame-29 | Stockfish 11 lazy evaluation: material + imbalance + pawns exceed 1400 + npm/64, so the trace stays empty. |
+| pgn-endgame-29 | Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation or a specialized endgame function. |
 
 ## Every difference above the tolerance
 
