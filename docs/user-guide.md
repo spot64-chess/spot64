@@ -10,6 +10,7 @@ Spot64 is a local-first chess practice and learning application. It records game
 - [Keyboard, touch and screen readers](#keyboard-touch-and-screen-readers)
 - [Play a game](#play-a-game) and [use hints](#hints-during-play)
 - [Import and analyse a PGN](#import-and-analyse-a-pgn) and [review every move](#move-by-move-game-review)
+- [Delete games](#delete-games)
 - [Practise a repertoire](#practise-a-repertoire) and [save a coach packet](#progress-beforeafter-pattern-recurrence)
 - [Train from diagnosed positions](#train-from-diagnosed-positions) and [inspect patterns](#the-pattern-with-its-evidence)
 - [Daily goals and tracked pattern evidence](#daily-goals-and-tracked-pattern-evidence)
@@ -90,11 +91,11 @@ Settings lists the piece sets in two groups: **Staunton pattern** and **Other de
 
 ### Reset learning progress
 
-Open **Settings → Reset learning progress** to start fresh without deleting your account, saved games and analyses, imported libraries or settings. Reset clears puzzle and lesson results, learning ratings and strength estimates, streaks, mastery, achievements and review schedules, including active learning sessions. Configured goals are kept. The confirmation screen lists the boundary and requires the exact phrase **RESET PROGRESS** before **Permanently reset learning progress** becomes available.
+Open **Settings → Reset learning progress** to start fresh without deleting your account, imported libraries or settings. Reset clears puzzle and lesson results, learning ratings and strength estimates, streaks, mastery, achievements and review schedules, including active learning sessions. Configured goals are kept. By default, saved games and analyses are also kept. To remove them as part of the reset, tick **Also delete all games** (off by default). The confirmation screen explicitly lists whether games will be deleted and requires the exact phrase **RESET PROGRESS** before **Permanently reset learning progress** becomes available.
 
 Reset cannot be undone. After success, choose **Continue and reload** to load fresh state; reload other open Spot64 tabs too.
 
-Historical games remain reviewable. Reanalysing or finishing a game created before the reset does not restore its old strength, mastery or review schedules. New learning attempts can still use preserved content.
+When games are kept, historical games remain reviewable. Reanalysing or finishing a game created before the reset does not restore its old strength, mastery or review schedules. New learning attempts can still use preserved content. When games are included, they are permanently removed using the same boundary as [Delete games](#delete-games), including active play sessions.
 
 ### Updates
 
@@ -220,7 +221,7 @@ The server owns balances, increments and flag-fall. A clock reaching zero on scr
 
 At zero, the single deadline refresh waits for the server's clock transaction to commit; it does not poll for clock status. If that wait exceeds 15 seconds, the board shows a refresh error and offers a retry. Time continues to run while waiting.
 
-Supported archives preserve and validate clock state; importing an active game retains its original deadline, so time spent outside the app still counts. Timed exports declare their timed session IDs alongside the clock rows; an incomplete declared clock set is rejected, while historical static clock settings remain untimed. Resetting learning progress preserves the game's clock without restarting it; deleting the player removes the clock. Before downgrading a database with retained timed games, use the reviewed pre-migration backup: the downgrade refuses to discard clock state. The desktop backup policy above still applies; source/CLI operators must retain their own pre-migration copy.
+Supported archives preserve and validate clock state; importing an active game retains its original deadline, so time spent outside the app still counts. Timed exports declare their timed session IDs alongside the clock rows; an incomplete declared clock set is rejected, while historical static clock settings remain untimed. Resetting learning progress without deleting games preserves the game's clock without restarting it; deleting the game or player removes the clock. Before downgrading a database with retained timed games, use the reviewed pre-migration backup: the downgrade refuses to discard clock state. The desktop backup policy above still applies; source/CLI operators must retain their own pre-migration copy.
 
 **API compatibility:** new `clock_config` requests use numeric integer `initial_seconds` (1–86,400) and `increment_seconds` (0–60), not string values or the old static `time_remaining_ms` key. Timed move and opponent-resume commands carry `expected_clock_version` matching the returned `clock.version`; protected moves also retain their assistance-generation check. Move and opponent-resume commands return their own committed move/status/clock transition; retrieve the full current session with `GET /v1/play-sessions/{id}`. Optional `after_clock_version` waits once, up to five seconds, for an active timed clock version to change; it returns the authoritative snapshot without driving the opponent or changing clock state. Historical archives without an authoritative clock row remain untimed.
 
@@ -353,8 +354,9 @@ On **Profile**, the **Progress: before/after patterns** section compares saved o
 games around your first completed, server-verified lesson or mapped puzzle attempt
 for each currently trusted pattern. Incorrect completed attempts count as training;
 starts, abandoned puzzles and client-reported success do not. Resetting learning
-removes earlier training anchors, not saved games. New training can compare those
-saved games again. This report does not change habit awards, ratings or mastery.
+removes earlier training anchors and keeps saved games unless you opt to delete
+them. New training can compare retained games again. This report does not change
+habit awards, ratings or mastery.
 
 Games need a validated, game-specific Lichess or Chess.com Site/Link, a matching
 stored PGN mainline and precise **UTCDate + UTCTime** headers. Date-only or local
@@ -441,7 +443,7 @@ ends. Stored day goals, qualifying source keys and point-in-time trust-at-award
 snapshots make
 historical met days immutable. Later source withdrawal or retirement is annotated
 in the day history, but does not un-meet a day or break its historical streak.
-Ownership deletion is the exception: it removes that player's snapshots.
+Game and player deletion are exceptions: evidence removed by deletion no longer contributes to the player's history.
 Later review backfills do not rewrite a snapshot's original grading loss or create
 new historical credit.
 
@@ -804,13 +806,21 @@ credit-cap change is made.
 
 A confirmed move allowing mate is never relabelled as a hanging piece, missed direct material threat or missed capture. If **Allowed checkmate** has not cleared its measured trust gate, that move remains scored but the trusted diagnosis pipeline abstains. If it is trusted and selected, its explanation shows the legally replayed engine mating line and its lesson starts before the mistake. Ignoring an avoidable existing mate threat qualifies; playing on when mate was already forced does not.
 
+### Delete games
+
+To remove one saved game, open it in **Review** and choose **Delete game**. To remove several, open **Review → Your games**, select the games individually or select all games shown by the current filter, then choose **Delete selected**. The confirmation identifies the game by title or shows the selected count and date range. Cancel if you want to keep any of them.
+
+Deletion is permanent and all selected games are removed together or none are. Spot64 removes their analyses and analysis jobs, diagnoses, lesson opportunities, game-specific attempts and review schedules, profile observations and pattern evidence. Content also used by remaining games or puzzles is kept. Profile, pattern and strength figures are recalculated without the removed games; deleted games and their lessons no longer appear in Review, Today, Train, Profile or new coach packets.
+
+You can also delete an unfinished game: its active play session and clock end, and Play no longer resumes it. Your account and unrelated games, libraries and puzzle content remain. To remove every saved game along with your learning progress, see [Reset learning progress](#reset-learning-progress).
+
 ### Convert the win
 
 Select a winning position in an owned game's review, choose a conversion bot level and select **Convert the win**. Eligibility uses that exact position's stored analysis: at least +300 centipawns from your colour's perspective or a winning mate score, with a legal principal-variation move. A good-moment highlight alone does not qualify. Terminal, unscored and foreign positions cannot start conversion practice. Your original game stays unchanged; the new game preserves the selected FEN, side to move and your owner colour.
 
 Completion displays the server-recorded win, draw or loss and the next FSRS review date. A verified win records **Good**; a draw, loss or resignation records **Again**. Sparring does not collect solve time or hints, so those inputs remain unknown and cannot earn Easy. Retry the same source against the selected bot until converted. Each attempt records a fresh bot seed, although forced replies can remain identical. Restored attempts and observations remain historical and do not replay a review; a new verified completion schedules its own result. These custom-position games do not earn ordinary full-game strength credit.
 
-The review retains the latest result and review date after restart and can resume an unfinished attempt. Imported attempts are explicitly historical, including unfinished attempts that are played to completion after restoration: they never become verified outcomes, create review observations or change the review schedule. Start a new conversion from the source for a verified result. Ordinary continuation from an active conversion creates a separate game, leaving that conversion's board, side and player colour unchanged. Resetting progress clears conversion attempts and schedules while retaining the saved source games, reviews and play sessions; finishing a pre-reset session does not recreate deleted learning.
+The review retains the latest result and review date after restart and can resume an unfinished attempt. Imported attempts are explicitly historical, including unfinished attempts that are played to completion after restoration: they never become verified outcomes, create review observations or change the review schedule. Start a new conversion from the source for a verified result. Ordinary continuation from an active conversion creates a separate game, leaving that conversion's board, side and player colour unchanged. Resetting progress clears conversion attempts and schedules while retaining saved source games, reviews and play sessions unless you opt to delete all games; finishing a retained pre-reset session does not recreate deleted learning.
 
 ### Profile game insights
 
@@ -858,7 +868,7 @@ The desktop app does not use system proxies or custom certificate authorities; i
 
 All player-reachable game, play-session, position, analysis-job, and lesson-attempt paths are bearer-token owner-authorized. Missing, malformed, ownerless, and non-owned resources use the same not-found response.
 
-The API supports player-scoped export, import, and deletion. Treat deletion as destructive. Use a disposable player and database before testing it.
+The API supports player-scoped export, import, account deletion and [game deletion](#delete-games). Treat deletion as destructive; existing exports, downloaded coach packets and database backups are separate files and do not change when you delete a game. Use a disposable player and database before testing deletion.
 
 The generated API reference at `http://127.0.0.1:8001/docs` documents browser/source request and response schemas; `/openapi.json` is the machine-readable contract. Substitute your chosen browser-server port. The desktop server additionally requires its private per-launch shell token, which must not be copied into logs or shared.
 

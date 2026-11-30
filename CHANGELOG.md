@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Delete individual or multiple selected games, including their exclusive learning evidence, or opt to delete all games when resetting learning progress.
+
 ### Changed
 
 - Every pull request now adds its own line to this change log, so `[Unreleased]` always lists what the next release contains.
