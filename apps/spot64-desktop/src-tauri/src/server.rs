@@ -418,7 +418,7 @@ fn free_port() -> std::io::Result<u16> {
         .port())
 }
 
-fn new_token() -> Result<String, getrandom::Error> {
+pub(crate) fn new_token() -> Result<String, getrandom::Error> {
     let mut bytes = [0_u8; 32];
     getrandom::fill(&mut bytes)?;
     const HEX: &[u8; 16] = b"0123456789abcdef";

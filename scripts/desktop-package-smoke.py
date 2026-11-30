@@ -60,6 +60,14 @@ def check_windowless(binary: Path) -> None:
     print(f"Windowless PE subsystem PASS: {binary.name}", flush=True)
 
 
+def check_no_control(binary: Path) -> None:
+    """Only debug builds hold the control code (apps/spot64-desktop/src-tauri/src/control.rs)."""
+    assert b"spot64-debug-control-v1" not in binary.read_bytes(), (
+        f"Control code in a release build: {binary.name}"
+    )
+    print(f"No control code PASS: {binary.name}", flush=True)
+
+
 def check_contents(resources: Path) -> list[str]:
     executable = ".exe" if os.name == "nt" else ""
     binaries = [f"spot64-server/spot64-server{executable}"] + [
@@ -280,6 +288,7 @@ def verify(binary: Path, resources: Path, label: str, *, screenshot: bool = Fals
         directory = Path(temporary)
         contents = check_contents(resources)
         engines = check_engines(resources, directory)
+        check_no_control(binary)
         if os.name == "nt":
             check_windowless(binary)
         server = frozen_smoke(
