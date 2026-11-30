@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- Pieces now sit centred in their squares in every **Settings → Chessboard** piece set.
 - **Today** now puts **Your starting point** first for new players and **Your next step** first for returning players, hides empty progress panels, aligns the remaining panels, and says **Start puzzles** until a puzzle can be resumed.
 - **Settings → Reset progress**: **Continue and reload** is readable again after a reset; it had red text on the gold button.
 

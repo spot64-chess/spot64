@@ -6,13 +6,18 @@ non-commercial sets means the complete bundled artwork is NOT offered for
 unrestricted commercial use. Selecting another set does not remove these
 restrictions from redistribution of the bundled non-commercial artwork.
 
-The 108 SVGs in every directory except sophia/, wood/ and figurines/ are distributed unmodified from
+The 108 SVGs in every directory except sophia/, wood/ and figurines/ originate from
 lichess-org/lila/public/piece. The cburnett, merida and mpchess SVGs were taken
 at lila commit 47948db658a1678d14e97d41c1bcf82958e70ded. The 12 sophia/ SVGs
-are distributed unmodified from GNOME Chess (see sophia/ below).
+originate from GNOME Chess (see sophia/ below).
 Source and attribution authority:
 https://github.com/lichess-org/lila/blob/master/COPYING.md
 A snapshot of that authority is included in UPSTREAM-COPYING.txt.
+
+Changes (2026-12-01): Spot64 translated the SVG viewBox origins where needed
+to centre the board pieces without changing their scale or drawing. This applies
+across all eleven board piece sets; each changed file contains a dated notice.
+The artwork and these adaptations retain the original licence of each set.
 
 wood/ — Wooden Staunton, adapted by Spot64 from cburnett/ by Colin M.L. Burnett
 GNU General Public License, version 2 or (at your option) any later version.
@@ -85,12 +90,10 @@ Copyright (c) 1994-2002 World Wide Web Consortium, (Massachusetts Institute of
 Technology, Institut National de Recherche en Informatique et en Automatique,
 Keio University). All Rights Reserved. http://www.w3.org/Consortium/Legal/
 Full notice: sophia/COPYING.html (copied from GNOME Chess).
-Changes: none to the SVG content. Files were renamed on 2026-11-25 from
-GNOME Chess names (whiteKing.svg ... blackPawn.svg) to wK.svg ... bP.svg.
+Files were renamed on 2026-11-25 from GNOME Chess names (whiteKing.svg ...
+blackPawn.svg) to wK.svg ... bP.svg. ViewBox changes are described above.
 
-Only the wood/ and figurines/ artwork is modified by Spot64. Directory naming for Firi is
-lowercased locally and Sophia files are renamed as listed above; the SVG
-content is unchanged. Licence summaries here are
+Directory naming for Firi is lowercased locally. Licence summaries here are
 not substitutes for the full licence texts.
 
 figurines/ — piece icons for figurine notation, modified by Spot64 on 2026-11-29

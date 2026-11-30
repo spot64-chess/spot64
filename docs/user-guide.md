@@ -84,6 +84,8 @@ Settings lists the piece sets in two groups: **Staunton pattern** and **Other de
 | Spatial | No | MIT |
 | Firi | No | CC BY 4.0 |
 
+In all eleven sets, each piece's visible outline sits centred in its square, while keeping its original proportions.
+
 ### Board controls
 
 - **Premove (Play only):** while the bot thinks, drag your next move. It is queued locally, then checked against the bot's reply and submitted only if legal. An illegal premove is discarded. Use **Cancel premove**, Escape inside the board controls, or right-click the board to cancel. Promotion choices appear when the premove becomes legal. Premoves are disabled during coach interruptions, hint previews, offline play or queued-move synchronization, and in puzzles and lessons.

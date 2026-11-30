@@ -210,6 +210,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ## Chess piece artwork
 - **Usage**: Board piece graphics in the web client, selected under **Settings → Chessboard**. The artwork is separately licensed and is not relicensed under Spot64's GPL.
 - **Full attribution and licence texts**: `apps/spot64-web/public/pieces/NOTICE.txt`, served locally and linked from `licenses.html`. It covers every bundled set: Wooden Staunton (adapted from cburnett), Classic black and white (cburnett), Merida, Chessnut, Spatial, Firi, California, Maestro, Staunty, mpchess and Sophia.
+- **Changes (2026-12-01)**: Spot64 translated the viewBox origins of board piece SVGs where needed to centre them in their squares without rescaling or changing the drawing. Each changed file carries a dated notice and retains its set's original licence.
 
 ### Wooden Staunton and the notation figurines
 - **Author of the original**: Colin M.L. Burnett (https://en.wikipedia.org/wiki/User:Cburnett).
@@ -221,13 +222,13 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 - **Author**: Maxime Chupin.
 - **License**: GPL-3.0-or-later. Full text: `apps/spot64-web/public/pieces/mpchess/LICENSE.txt`.
 - **Source**: https://github.com/lichess-org/lila/tree/47948db658a1678d14e97d41c1bcf82958e70ded/public/piece/mpchess (licence listed in lila `COPYING.md`); upstream https://github.com/chupinmaxime/mpchess-pieces at `720f6e050b4ee9b6e68f1ef5d89330a44850d54e`.
-- **Bundled files**: `apps/spot64-web/public/pieces/mpchess/{w,b}{K,Q,R,B,N,P}.svg`, unmodified.
+- **Bundled files**: `apps/spot64-web/public/pieces/mpchess/{w,b}{K,Q,R,B,N,P}.svg`.
 
 ### Sophia (GNOME Chess "simple" pieces)
 - **Authors**: the GNOME Chess authors, based on original work by Max Froumentin (`ChessSophia.svg`, W3C).
 - **License**: W3C Software Notice and License (GPL-compatible). Copyright (c) 1994-2002 World Wide Web Consortium, (Massachusetts Institute of Technology, Institut National de Recherche en Informatique et en Automatique, Keio University). All Rights Reserved. http://www.w3.org/Consortium/Legal/. Full notice: `apps/spot64-web/public/pieces/sophia/COPYING.html`.
 - **Source**: https://gitlab.gnome.org/GNOME/gnome-chess/-/tree/de63bdec5cf9f0770890086262e6a127d5c4a619/data/pieces/simple.
-- **Bundled files**: `apps/spot64-web/public/pieces/sophia/{w,b}{K,Q,R,B,N,P}.svg`. SVG content unmodified; files renamed on 2026-11-25 from `whiteKing.svg` … `blackPawn.svg`.
+- **Bundled files**: `apps/spot64-web/public/pieces/sophia/{w,b}{K,Q,R,B,N,P}.svg`. Files renamed on 2026-11-25 from `whiteKing.svg` … `blackPawn.svg`.
 
 ## Interface wood textures and piece marks
 - **Author**: Sydney Lewis, who drew them for karchess.in.
