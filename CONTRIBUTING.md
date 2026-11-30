@@ -46,7 +46,7 @@ CI runs the jobs that a pull request's changed files can affect, as chosen by `s
 scripts/check.sh python-tests python-static   # sections: python-tests, python-static, web, desktop; none runs all
 ```
 
-It covers backend tests excluding `real_model` (in four pytest-xdist workers), Ruff, strict typing, recorded diagnosis precision, dependency licences, the production web build, frontend lint/unit tests and Playwright, and the desktop shell's cargo format, Clippy and tests. The checkpoint-dependent [Maia operator gate](docs/maia.md#verify) and the web client's Lighthouse report are separate.
+It covers backend tests excluding `real_model` (in four pytest-xdist workers), Ruff, strict typing, package layers, recorded diagnosis precision, dependency licences, the production web build, frontend lint/unit tests and Playwright, and the desktop shell's cargo format, Clippy and tests. The checkpoint-dependent [Maia operator gate](docs/maia.md#verify) and the web client's Lighthouse report are separate.
 
 Keep board coverage based on real pointer interaction, alongside keyboard UCI/SAN, readable-position, promotion, focus and responsive controls; do not replace it with test-only move hooks. Human macOS Safari/VoiceOver acceptance is still pending owner observation, not an automated pass. Record actual versions and observations when completing that acceptance.
 

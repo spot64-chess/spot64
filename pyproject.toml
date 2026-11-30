@@ -59,12 +59,102 @@ strict = true
 warn_return_any = true
 warn_unused_configs = true
 
+[tool.importlinter]
+root_package = "spot64"
+
+# Each layer may import only the layers below it. Modules joined by ":" share a
+# layer and may import each other. docs/system-design.md#package-layers explains
+# the layers; scripts/check.sh python-static enforces them.
+[[tool.importlinter.contracts]]
+name = "spot64 package layers"
+type = "layers"
+containers = ["spot64"]
+exhaustive = true
+layers = [
+    "api : cli : benchmarks : desktop_server : desktop_backups : desktop_import : puzzle_import_job",
+    "persistence",
+    "learning : explanations : content : lesson_packs : coach",
+    "chess",
+    "providers",
+    "(core)",
+]
+# Imports that break the layers today. Each entry is debt: a change that removes
+# the import also deletes its entry, because an entry that matches nothing fails
+# the check. Never add an entry to make a new import pass.
+ignore_imports = [
+    # Account and idempotency tables live in the web layer; they move to core.
+    "spot64.chess.analysis.coach_interruption -> spot64.api.models",
+    "spot64.chess.analysis.jobs -> spot64.api.models",
+    "spot64.content.puzzle_practice -> spot64.api.models",
+    "spot64.explanations.settings -> spot64.api.models",
+    "spot64.learning.habit -> spot64.api.models",
+    "spot64.learning.progress -> spot64.api.models",
+    "spot64.persistence.models -> spot64.api.middleware",
+    "spot64.persistence.models -> spot64.api.models",
+    # Player pattern reads live in the web layer.
+    "spot64.learning.habit -> spot64.api.reports",
+    # Engine and LLM adapters use types owned by chess and explanations; the
+    # types move to core.
+    "spot64.providers.engine.config -> spot64.chess.opponents.bots",
+    "spot64.providers.llm.config -> spot64.explanations.voice",
+    "spot64.providers.maia.adapter -> spot64.chess.opponents.protocols",
+    "spot64.providers.stockfish.adapter -> spot64.chess.analysis.models",
+    "spot64.providers.stockfish.identity -> spot64.chess.analysis.models",
+    "spot64.providers.stockfish.pool -> spot64.chess.analysis.models",
+    "spot64.providers.stockfish.pool -> spot64.chess.opponents.bot_policy",
+    "spot64.providers.stockfish.pool -> spot64.chess.opponents.protocols",
+    # Analysis jobs coordinate learning, explanations, content and storage from
+    # inside chess; that coordination moves to a layer above them.
+    "spot64.chess.analysis.coach_interruption -> spot64.content.models",
+    "spot64.chess.analysis.coach_interruption -> spot64.content.puzzle_practice",
+    "spot64.chess.analysis.coach_interruption -> spot64.explanations.assembly",
+    "spot64.chess.analysis.coach_interruption -> spot64.explanations.settings",
+    "spot64.chess.analysis.coach_interruption -> spot64.explanations.templates.provider",
+    "spot64.chess.analysis.coach_interruption -> spot64.learning.evidence.composer",
+    "spot64.chess.analysis.coach_interruption -> spot64.learning.evidence.models",
+    "spot64.chess.analysis.coach_interruption -> spot64.learning.exercises.exact_replay",
+    "spot64.chess.analysis.coach_interruption -> spot64.learning.exercises.hints",
+    "spot64.chess.analysis.coach_interruption -> spot64.learning.exercises.sound_moves",
+    "spot64.chess.analysis.coach_interruption -> spot64.learning.profiling.profile_update",
+    "spot64.chess.analysis.coach_interruption -> spot64.learning.progress",
+    "spot64.chess.analysis.coach_interruption -> spot64.learning.scheduling.spaced_repetition",
+    "spot64.chess.analysis.coach_interruption -> spot64.learning.verification.verifier",
+    "spot64.chess.analysis.credit -> spot64.content.models",
+    "spot64.chess.analysis.credit -> spot64.learning.evidence.composer",
+    "spot64.chess.analysis.credit -> spot64.learning.profiling.models",
+    "spot64.chess.analysis.credit -> spot64.learning.profiling.priors",
+    "spot64.chess.analysis.credit -> spot64.learning.tolerance",
+    "spot64.chess.analysis.jobs -> spot64.content.puzzle_practice",
+    "spot64.chess.analysis.jobs -> spot64.explanations.assembly",
+    "spot64.chess.analysis.jobs -> spot64.explanations.settings",
+    "spot64.chess.analysis.jobs -> spot64.learning.evidence.composer",
+    "spot64.chess.analysis.jobs -> spot64.learning.evidence.models",
+    "spot64.chess.analysis.jobs -> spot64.learning.exercises.exact_replay",
+    "spot64.chess.analysis.jobs -> spot64.learning.exercises.hints",
+    "spot64.chess.analysis.jobs -> spot64.learning.exercises.sound_moves",
+    "spot64.chess.analysis.jobs -> spot64.learning.habit",
+    "spot64.chess.analysis.jobs -> spot64.learning.plugins.host_registry",
+    "spot64.chess.analysis.jobs -> spot64.learning.plugins.interfaces",
+    "spot64.chess.analysis.jobs -> spot64.learning.plugins.registry",
+    "spot64.chess.analysis.jobs -> spot64.learning.profiling.profile_update",
+    "spot64.chess.analysis.jobs -> spot64.learning.progress",
+    "spot64.chess.analysis.jobs -> spot64.learning.scheduling.spaced_repetition",
+    "spot64.chess.analysis.jobs -> spot64.learning.tolerance",
+    "spot64.chess.analysis.jobs -> spot64.learning.verification.verifier",
+    "spot64.chess.analysis.jobs -> spot64.persistence.database",
+    "spot64.chess.analysis.line_scoring -> spot64.explanations.facts",
+    "spot64.chess.analysis.line_scoring -> spot64.learning.evidence.models",
+    "spot64.chess.analysis.recovery -> spot64.persistence.database",
+    "spot64.chess.analysis.review -> spot64.learning.tolerance",
+]
+
 [dependency-groups]
 build = [
     "pyinstaller>=6.20,<7",
 ]
 dev = [
     "hypothesis>=6.156.6",
+    "import-linter>=2.17",
     "mypy>=2.2.0",
     "pytest>=9.1.1",
     "pytest-asyncio>=1.4.0",

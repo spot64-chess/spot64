@@ -27,6 +27,9 @@ python_static() {
   echo "== python: mypy --strict =="
   uv run mypy --strict src/
 
+  echo "== python: package layers =="
+  uv run lint-imports
+
   echo "== python: recorded real-game diagnosis precision =="
   uv run python -m spot64.learning.evaluation.real_games --check
 

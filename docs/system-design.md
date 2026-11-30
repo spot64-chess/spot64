@@ -38,6 +38,21 @@ The API exposes `GET /health`, generated interactive documentation at `/docs`, a
 | `packages/chess-lesson-spec` | Versioned, renderer-independent Pydantic models for `LessonSpec`. |
 | SQLite | Default local persistence for players, games, analysis artifacts, evidence, lessons, schedules, study sessions, attempts, transfer measurements, puzzle runs/ratings/daily sets, onboarding, habit evidence, and lifecycle records. |
 
+### Package layers
+
+`src/spot64` is split into layers. A module may import only the layers below its own; modules in the same row share a layer and may import each other.
+
+| Layer | Modules |
+| --- | --- |
+| Entry points | `api`, `cli`, `benchmarks`, `desktop_server`, `desktop_backups`, `desktop_import`, `puzzle_import_job` |
+| Storage | `persistence` |
+| Learning domain | `learning`, `explanations`, `content`, `lesson_packs`, `coach` |
+| Chess | `chess` |
+| Engines and models | `providers` |
+| Core | `core` (planned: shared models and interfaces) |
+
+`scripts/check.sh python-static` runs import-linter against the contract in `pyproject.toml`. Its `ignore_imports` list records the imports that break the layers today; a change that removes one of them deletes its entry, and a new top-level module must be placed in a layer before the check passes.
+
 ## Owned learning loop
 
 ```mermaid
