@@ -1,4 +1,4 @@
-"""Tests for the factor thresholds and health scale."""
+"""The factor thresholds and health scale are the fit on the committed calibration data."""
 
 from __future__ import annotations
 
@@ -7,15 +7,57 @@ import pytest
 
 from benchmarks.factor_calibration.calibrate import (
     HealthSample,
+    _game_quiet,
+    choose_quantile,
     fit_health,
+    fitted_config,
+    health_samples,
+    measure_all,
+    separation,
 )
 from spot64.explanations.factor_facts import (
+    FACTOR_CONFIG,
     HEALTH_SCALE,
     HealthScale,
     evaluation_without_tempo,
     health_values,
 )
 from spot64.explanations.factors import evaluate_factors
+
+
+def test_factor_config_is_the_committed_fit() -> None:
+    measured = measure_all()
+    assert {m.set for m in measured} == {"benchmark", "caissa", "slow", "null"}
+    assert sum(m.set == "slow" for m in measured) >= 30
+    fit = choose_quantile(measured)
+    config = fitted_config(fit)
+    assert dict(config.thresholds) == dict(FACTOR_CONFIG.thresholds)
+    assert dict(config.overrides) == dict(FACTOR_CONFIG.overrides)
+    # Mistakes get a fact more often than null moves.
+    assert separation(measured, FACTOR_CONFIG) > 0.2
+
+
+def test_health_scale_is_the_committed_fit() -> None:
+    measured = measure_all(("slow", "null"))
+    samples = health_samples(measured)
+    labels = {s.label for s in samples}
+    assert labels == {"healthy", "trouble"}
+    assert {s.source for s in samples} >= {"game", "null played", "slow played"}
+    assert fit_health(samples) == dict(HEALTH_SCALE)
+
+
+def test_health_samples_keep_only_quiet_null_roots() -> None:
+    measured = measure_all(("null",))
+    quiet_roots = [
+        m
+        for m in measured
+        if _game_quiet(chess.Board(m.fen), chess.Move.from_uci(m.points["played"][0]))
+    ]
+    # 7 of the 40 roots: the played move captures or the mover is in check.
+    assert (len(measured), len(quiet_roots)) == (40, 33)
+    samples = health_samples(measured)
+    assert sum(s.source == "null before" for s in samples) == len(quiet_roots)
+
 
 # curated-rule50_high (tests/fixtures/factors/positions.json), each side to move.
 RULE50_HIGH = "8/8/4k3/8/2R5/8/4K3/2r5 {} - - 87 120"

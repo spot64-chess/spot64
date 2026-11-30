@@ -49,7 +49,9 @@ FACTOR_SOURCE = f"spot64-factors/1, Stockfish Evaluation Guide {GUIDE_COMMIT[:7]
 
 @dataclass(frozen=True)
 class FactorConfig:
-    """Every tunable of the factor facts, in one table (calibrated ).
+    """Every tunable of the factor facts, in one table, calibrated from data.
+
+    The fit is in docs/evaluation/factor-calibration.md.
 
     ``thresholds`` are the smallest change, in pawns, that becomes a fact:
     ``group`` for an evaluation group (King, Mobility, ...), ``term`` for one
@@ -67,7 +69,7 @@ class FactorConfig:
     max_changes: int
     max_board_changes: int
     # Per-name thresholds (guide group or part name) that replace the kind's
-    # value in ``thresholds``; fitted .
+    # value in ``thresholds``; fitted (docs/evaluation/factor-calibration.md).
     overrides: Mapping[str, float] = field(default_factory=dict)
 
     def threshold(self, kind: Literal["group", "term"], guide_name: str) -> float:
@@ -113,7 +115,7 @@ FACTOR_CONFIG = FactorConfig(
 
 @dataclass(frozen=True)
 class HealthScale:
-    """The scale of one position health meter, fitted .
+    """The scale of one position health meter, fitted (docs/evaluation/factor-calibration.md).
 
     A meter reads one value at one position: the group's tapered value of the
     side minus the opponent's, in pawns, from that side's view

@@ -9,6 +9,11 @@ sources are repository fixtures and a fixed list of hand-made positions, and
 the samples use a seeded generator. Every FEN is normalised by python-chess, so
 the Node harness and the Python port read the same castling and en-passant
 fields.
+
+The committed set (324 positions) was built before the project moved to this
+repository, by a builder that also read the narrator positions. It is kept as it
+is, because the Stockfish 11 comparison and the trace cross-check cite it. A run
+of this script writes another set.
 """
 
 from __future__ import annotations
