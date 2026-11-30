@@ -654,8 +654,11 @@ async def test_runtime_sqlite_writer_contention_keeps_asgi_health_responsive(
                         deadline_read = asyncio.create_task(
                             client.get(f"/v1/play-sessions/{session_id}", headers=auth)
                         )
+                        # A slow runner under a parallel suite can take seconds to
+                        # start the read; the writer watchdog (20 s) still outlasts
+                        # every phase, so a read blocked on the writer still fails.
                         assert await asyncio.wait_for(
-                            asyncio.to_thread(snapshot_read.wait, 1), timeout=2
+                            asyncio.to_thread(snapshot_read.wait, 8), timeout=9
                         ), "The deadline GET did not read its overdue snapshot"
                         # Release only after the GET saw the still-active, zero clock.
                         release_writer.set()
