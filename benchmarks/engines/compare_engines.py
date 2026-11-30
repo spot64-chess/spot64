@@ -29,6 +29,7 @@ from typing import Any
 import chess
 import chess.engine
 
+from benchmarks.stored import refuse_stored
 from spot64.providers.engine.uci import lines_from_result
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -216,6 +217,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("config", type=Path)
     parser.add_argument("--resume", type=Path, help="Existing results JSONL to continue")
     args = parser.parse_args(argv)
+    if args.resume is not None:
+        refuse_stored(args.resume, args.resume.with_suffix(".md"))
     config = load_config(args.config)
     config.results_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")

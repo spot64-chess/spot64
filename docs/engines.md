@@ -441,7 +441,7 @@ Measured on 2026-11-25 (`benchmarks/engines/results/results_20261125_224843.json
 | Koivisto 9.2 | GPL-3.0 | yes | **no** | no | none | 17 / 17 / 27 / 33 / 1 | 17 | 19 / 27 |
 
 Re-run: `uv run python -m benchmarks.engines.compare_engines benchmarks/engines/engines.toml`
-(`--resume <results.jsonl>` continues an interrupted run of your own and appends to that file. Never give it a stored record from this repository.) Engines whose binary
+(`--resume <results.jsonl>` continues an interrupted run and appends to that file. The benchmark tools refuse a file that git tracks; work on a copy.) Engines whose binary
 is missing are recorded as "not installed".
 
 ## Engine compatibility set
