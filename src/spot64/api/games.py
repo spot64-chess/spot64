@@ -12,11 +12,20 @@ from sqlmodel import Session, col, select
 from starlette.types import Receive, Scope, Send
 
 from spot64.api.auth import require_authenticated_player, require_player_token
+from spot64.api.game_deletion import (
+    delete_owned_games,
+    invalidate_deleted_game_cache,
+    publish_game_deletion,
+)
 from spot64.api.game_review import GameReviewRead, build_game_review
 from spot64.api.learning import _reverify_persisted_lesson
 from spot64.api.pagination import PaginatedResponse, decode_timestamp_uuid_cursor, encode_cursor
 from spot64.api.variant_games import is_standard, require_standard
-from spot64.chess.analysis.jobs import backfill_game_review, submit_analysis_job
+from spot64.chess.analysis.jobs import (
+    GameReviewSourceNotFound,
+    backfill_game_review,
+    submit_analysis_job,
+)
 from spot64.chess.analysis.models import (
     AnalysisJob,
     EngineAnalysis,
@@ -40,6 +49,7 @@ from spot64.chess.variants import (
     variant_of,
 )
 from spot64.content.models import StudySession
+from spot64.content.puzzle_practice import lock_puzzle_player
 from spot64.learning.diagnosis.visibility import visible_game_lesson
 from spot64.learning.scheduling.spaced_repetition import ReviewSchedule
 from spot64.persistence.database import get_session
@@ -72,6 +82,49 @@ class GameRead(BaseModel):
             result=game.result,
             variant=stored_variant(game.headers),
         )
+
+
+class GameDeleteCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    game_ids: list[UUID] = Field(min_length=1)
+
+
+class GameDeleteRead(BaseModel):
+    deleted_game_ids: list[UUID]
+    deleted_session_ids: list[UUID]
+
+
+def _delete_games(game_ids: set[UUID], request: Request, session: Session) -> GameDeleteRead:
+    player_id = require_authenticated_player(request, session)
+    try:
+        lock_puzzle_player(player_id, session)
+        session.expire_all()
+        require_player_token(request, player_id, session)
+        deleted = delete_owned_games(session, player_id, game_ids)
+        invalidate_deleted_game_cache(session, request, player_id, deleted)
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    publish_game_deletion(session, request, deleted)
+    return GameDeleteRead(
+        deleted_game_ids=deleted.game_ids, deleted_session_ids=deleted.session_ids
+    )
+
+
+@router.delete("/v1/games/{game_id}", response_model=GameDeleteRead)
+def delete_game(
+    game_id: UUID, request: Request, session: Session = Depends(get_session)
+) -> GameDeleteRead:
+    return _delete_games({game_id}, request, session)
+
+
+@router.post("/v1/games/delete", response_model=GameDeleteRead)
+def delete_games(
+    selection: GameDeleteCreate, request: Request, session: Session = Depends(get_session)
+) -> GameDeleteRead:
+    return _delete_games(set(selection.game_ids), request, session)
 
 
 class AnalysisJobRead(BaseModel):
@@ -305,6 +358,9 @@ def list_learning_opportunities(
     session: Session = Depends(get_session),
 ) -> GameLearningSessionRead:
     require_player_token(request, player_id, session)
+    lock_puzzle_player(player_id, session)
+    session.expire_all()
+    require_player_token(request, player_id, session)
     game = session.get(Game, game_id)
     if game is None or game.owner_player_id != player_id:
         raise HTTPException(status_code=404, detail="Owned game not found")
@@ -372,7 +428,6 @@ def list_learning_opportunities(
         # The opportunity UUID is the client-submittable handle for its persisted lesson.
         spec.lesson_id = str(opportunity.id)
         specs.append(spec)
-    session.commit()
     session_domain = f"game_analysis:{game_id}"
     study_session = session.exec(
         select(StudySession)
@@ -380,22 +435,16 @@ def list_learning_opportunities(
         .where(StudySession.domain == session_domain)
         .order_by(col(StudySession.started_at).desc())
     ).first()
-    if not specs:
-        return GameLearningSessionRead(
-            session_id=study_session.id if study_session is not None else None,
-            lessons=[],
-            next_cursor=next_cursor,
-        )
-    if study_session is None:
+    if specs and study_session is None:
         study_session = StudySession(player_id=player_id, domain=session_domain)
         session.add(study_session)
-        session.commit()
-        session.refresh(study_session)
-    return GameLearningSessionRead(
-        session_id=study_session.id,
+    response = GameLearningSessionRead(
+        session_id=study_session.id if study_session is not None else None,
         lessons=specs,
         next_cursor=next_cursor,
     )
+    session.commit()
+    return response
 
 
 @router.post("/v1/games/{game_id}/analysis-jobs", response_model=AnalysisJobRead)
@@ -405,6 +454,9 @@ def create_analysis_job(
     request: Request,
     session: Session = Depends(get_session),
 ) -> AnalysisJob:
+    player_id = require_authenticated_player(request, session)
+    lock_puzzle_player(player_id, session)
+    session.expire_all()
     game = _get_owned_game(game_id, request, session)
     owner_player_id = game.owner_player_id
     if owner_player_id is None:
@@ -632,9 +684,16 @@ async def backfill_review(
     ).first()
     if completed is None:
         raise HTTPException(status_code=409, detail="Complete game analysis before review backfill")
-    await backfill_game_review(
-        game, session, pool_manager=getattr(request.app.state, "engine_pool_manager", None)
-    )
+    try:
+        await backfill_game_review(
+            game, session, pool_manager=getattr(request.app.state, "engine_pool_manager", None)
+        )
+    except GameReviewSourceNotFound as error:
+        raise HTTPException(status_code=404, detail="Game not found") from error
+    # Backfill releases its write transaction; reauthorize before building
+    # the review in case deletion committed while its engine was running.
+    session.expire_all()
+    game = _get_owned_game(game_id, request, session)
     # A backfill is strictly review/provenance-only. GET separately verifies
     # eligible lessons and creates a retry session.
     return build_game_review(game, session, include_key_moments=False)

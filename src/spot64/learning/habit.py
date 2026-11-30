@@ -287,6 +287,90 @@ def _record_credit(
         session.add(day)
 
 
+def remove_game_habit_evidence(
+    session: Session, player_id: str, game_ids: set[str], attempt_ids: set[str]
+) -> bool:
+    """Remove dependent history; retain independent puzzle and lesson evidence.
+
+    Return whether surviving targets need their observation windows recomputed
+    once the selected game and analysis rows have also been removed.
+    """
+    affected_days: set[str] = set()
+    for credit in session.exec(select(HabitCredit).where(HabitCredit.player_id == player_id)).all():
+        if credit.source_kind == "lesson" and (
+            credit.source_id in attempt_ids or credit.trust_snapshot.get("game_id") in game_ids
+        ):
+            affected_days.add(credit.utc_day)
+            session.delete(credit)
+    session.flush()
+    for utc_day in affected_days:
+        day = session.get(HabitDay, (player_id, utc_day))
+        if day is None:
+            continue
+        remaining = session.exec(
+            select(HabitCredit.completed_at)
+            .where(HabitCredit.player_id == player_id, HabitCredit.utc_day == utc_day)
+            .order_by(col(HabitCredit.completed_at))
+        ).all()
+        if not remaining:
+            session.delete(day)
+        else:
+            day.met_at = remaining[day.goal - 1] if len(remaining) >= day.goal else None
+            session.add(day)
+
+    targets_to_remove: set[str] = set()
+    targets_to_rebuild: set[str] = set()
+    for target in _targets(player_id, session):
+        if game_ids.intersection(target.pattern_snapshot.get("game_ids", ())):
+            targets_to_remove.add(target.id)
+            continue
+        practice = [entry for entry in target.practice if entry.get("game_id") not in game_ids]
+        if len(practice) != len(target.practice):
+            target.practice = practice
+            target.practice_completed_at = (
+                datetime.fromisoformat(practice[-1]["completed_at"])
+                if len(practice) >= PRACTICE_SOLVES
+                and len({entry["game_id"] for entry in practice}) >= PRACTICE_GAMES
+                else None
+            )
+            targets_to_rebuild.add(target.id)
+        if game_ids.intersection(target.window_game_ids):
+            targets_to_rebuild.add(target.id)
+        if target.id in targets_to_rebuild:
+            target.window_game_ids = []
+            session.add(target)
+
+    for award in session.exec(
+        select(PatternAward).where(PatternAward.player_id == player_id)
+    ).all():
+        if (
+            award.target_id in targets_to_remove
+            or award.target_id in targets_to_rebuild
+            or game_ids.intersection(award.game_ids)
+            or str(award.barrier_game_id) in game_ids
+        ):
+            targets_to_rebuild.add(award.target_id)
+            for evidence in session.exec(
+                select(PatternAwardEvidence).where(PatternAwardEvidence.award_id == award.id)
+            ).all():
+                session.delete(evidence)
+            session.flush()
+            award_target = session.get(PatternTarget, award.target_id)
+            if award_target is not None and award_target.id not in targets_to_remove:
+                award_target.window_game_ids = []
+                session.add(award_target)
+            session.delete(award)
+    session.flush()
+    for target_id in targets_to_remove:
+        removed_target = session.get(PatternTarget, target_id)
+        if removed_target is not None:
+            session.delete(removed_target)
+    session.flush()
+    # A deleted unfinished game or recurrence can have blocked an otherwise
+    # complete window without itself appearing in any stored target snapshot.
+    return any(target.practice_completed_at is not None for target in _targets(player_id, session))
+
+
 def target_invalidity(target: PatternTarget, session: Session) -> str | None:
     """Project current source withdrawal without re-ranking or changing history."""
     with session.no_autoflush:

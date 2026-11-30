@@ -31,6 +31,7 @@ def _uncached_owner_route(path: str) -> bool:
         or path == "/v1/lesson-packs"
         or path.startswith("/v1/lesson-packs/")
         or path in {"/v1/exports", "/v1/imports"}
+        or path == "/v1/games/delete"
         or re.fullmatch(r"/v1/players/[^/]+/(?:data|progress/reset)", path) is not None
     )
 
@@ -125,7 +126,9 @@ class IdempotencyMiddleware(BaseHTTPMiddleware):
         # These routes require live authorization and their own transactional
         # identity/cleanup semantics on every call. Never look up OR publish a
         # generic cached response, including after deletion/reset races.
-        if _uncached_owner_route(route_path):
+        if _uncached_owner_route(route_path) or (
+            request.method == "DELETE" and re.fullmatch(r"/v1/games/[^/]+/?", route_path)
+        ):
             return await call_next(request)
         if request.method not in ["POST", "PUT", "PATCH", "DELETE"]:
             return await call_next(request)

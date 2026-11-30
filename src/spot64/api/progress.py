@@ -1,17 +1,23 @@
-"""Owner-confirmed learning reset; saved content and account data are untouched."""
+"""Owner-confirmed learning reset; saved games may also be explicitly removed."""
 
 from __future__ import annotations
 
 import hashlib
 from datetime import UTC, datetime
 from typing import Literal
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func
 from sqlmodel import Session, SQLModel, col, delete, select
 
+from spot64.api.game_deletion import (
+    DeletedGames,
+    delete_owned_games,
+    invalidate_deleted_game_cache,
+    publish_game_deletion,
+)
 from spot64.api.middleware import LEARNING_CACHE_PREFIXES, IdempotencyRecord
 from spot64.api.models import PlayerProfile
 from spot64.api.onboarding import owned_player
@@ -77,12 +83,14 @@ class ProgressResetCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     confirmation: Literal["RESET PROGRESS"]
+    delete_all_games: bool = False
 
 
 class ProgressResetRead(BaseModel):
     player_id: str
     reset_at: datetime
     cleared: dict[str, int]
+    deleted_session_ids: list[UUID] = Field(default_factory=list)
 
 
 @router.post("/v1/players/{player_id}/progress/reset", response_model=ProgressResetRead)
@@ -106,6 +114,11 @@ def reset_progress(
                 select(func.count()).select_from(model).where(player_column == player_id)
             ).one()
             session.exec(delete(model).where(player_column == player_id))
+        deleted = DeletedGames()
+        if confirmation.delete_all_games:
+            deleted = delete_owned_games(session, player_id, None, rebuild_profile=False)
+            cleared["games"] = len(deleted.game_ids)
+            invalidate_deleted_game_cache(session, request, player_id, deleted)
 
         profile = session.get(PlayerProfile, player_id)
         cleared["profile_rating"] = int(profile is not None)
@@ -139,5 +152,10 @@ def reset_progress(
     except Exception:
         session.rollback()
         raise
-    request.state.skip_idempotency_cache = True
-    return ProgressResetRead(player_id=player_id, reset_at=reset_at, cleared=cleared)
+    publish_game_deletion(session, request, deleted)
+    return ProgressResetRead(
+        player_id=player_id,
+        reset_at=reset_at,
+        cleared=cleared,
+        deleted_session_ids=deleted.session_ids,
+    )

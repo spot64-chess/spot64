@@ -468,6 +468,10 @@ _job_slots: WeakValueDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = 
 )
 
 
+class GameReviewSourceNotFound(LookupError):
+    """The game's owner removed it while a backfill was running."""
+
+
 async def backfill_game_review(
     game: Game, session: Session, pool_manager: EnginePoolManager | None = None
 ) -> None:
@@ -504,6 +508,16 @@ async def backfill_game_review(
         rows = stage_game_review(game, fast_pass.evaluations, positions, analyses, existing_plies)
         for fen, analysis in adapter.completed:
             stage_position_analysis(game, fen, analysis, positions, analyses)
+        if game.owner_player_id is not None:
+            lock_puzzle_player(game.owner_player_id, session)
+            still_owned = session.exec(
+                select(Game.id).where(
+                    Game.id == game.id, Game.owner_player_id == game.owner_player_id
+                )
+            ).first()
+            if still_owned is None:
+                session.rollback()
+                raise GameReviewSourceNotFound("Game not found")
         session.add_all(positions.values())
         session.add_all(analyses.values())
         session.add_all(rows)
