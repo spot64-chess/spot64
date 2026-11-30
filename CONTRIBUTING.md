@@ -20,6 +20,13 @@ You can automatically add this sign-off to your commits by using the `-s` or `--
 git commit -s -m "feat: your feature"
 ```
 
+When a commit contains work by more than one person, add a `Co-authored-by` trailer for each other author, after the `Signed-off-by` line, so GitHub credits everyone:
+```
+Co-authored-by: Sydney Lewis <6592118+sydches@users.noreply.github.com>
+```
+
+[`AUTHORS`](AUTHORS) lists Spot64's authors, and `pyproject.toml` lists the same people.
+
 ## Making Changes
 - Follow the existing code style.
 - Ensure all tests pass.
