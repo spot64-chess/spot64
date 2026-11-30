@@ -1,4 +1,4 @@
-# Changelog
+# Change Log
 
 All notable changes to Spot64 are documented in this file.
 

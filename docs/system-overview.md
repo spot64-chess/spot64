@@ -6,7 +6,7 @@ Spot64 is a local-first chess practice and learning application. It gives a play
 play or import -> analyse -> persist evidence -> diagnose -> serve lesson -> verify answer -> update mastery and review
 ```
 
-The first release is `0.1.0`; [Compatibility](about.md#compatibility) states its commitments. See the [changelog](../CHANGELOG.md), [published releases](https://github.com/spot64-chess/spot64/releases) and [latest stable release](https://github.com/spot64-chess/spot64/releases/latest).
+The first release is `0.1.0`; [Compatibility](about.md#compatibility) states its commitments. See the [Change Log](../CHANGELOG.md), [published releases](https://github.com/spot64-chess/spot64/releases) and [latest stable release](https://github.com/spot64-chess/spot64/releases/latest).
 
 ## What works today
 
@@ -72,7 +72,7 @@ The generated API documentation at `/docs` on the running application's origin i
 
 ## Evidence and limits
 
-The local quality gate covers backend tests excluding operator-provisioned real-model tests, strict typing, linting, recorded diagnosis precision, license checks, the production frontend build, browser unit tests and Playwright tests. See [contributing](../CONTRIBUTING.md) for the command and the separate Maia gate.
+The local quality gate covers backend tests excluding operator-provisioned real-model tests, strict typing, linting, recorded diagnosis precision, license checks, the production frontend build, browser unit tests and Playwright tests. See [Contributing](../CONTRIBUTING.md) for the command and the separate Maia gate.
 
 Passing those checks does not prove that Spot64 improves chess performance. The following are outside the current delivered capability:
 
@@ -86,4 +86,4 @@ Passing those checks does not prove that Spot64 improves chess performance. The 
 - [User guide](user-guide.md)
 - [System design](system-design.md)
 - [Maia operator provisioning](maia.md)
-- [Changelog](../CHANGELOG.md)
+- [Change Log](../CHANGELOG.md)

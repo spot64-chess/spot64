@@ -72,7 +72,7 @@ The pages of this site cover using Spot64, its engines and models, and how it wo
 
 - [Opening families](content/opening-families.md) and the [project brief](pitch.md).
 - The [LessonSpec package](../packages/chess-lesson-spec/README.md) and the [web client guide](../apps/spot64-web/README.md).
-- The [changelog](../CHANGELOG.md) and the [security policy](../SECURITY.md).
+- The [Change Log](../CHANGELOG.md) and the [Security Policy](../SECURITY.md).
 - The local API reference, at `http://127.0.0.1:8001/docs` while Spot64 runs.
 
 ## License and credits
