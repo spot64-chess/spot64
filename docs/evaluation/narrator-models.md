@@ -24,7 +24,7 @@ All numbers below are measured. Raw records and summaries are in `benchmarks/nar
 | `granite4.2-8b` | baseline | Apache-2.0 | 8.79 | Ollama `granite4.2:8b` | ibm-granite/granite-4.2-8b | 6.08 |
 | `gemma4-12b` | baseline | Apache-2.0 | 11.95 | Ollama `gemma4:12b` | google/gemma-4-12b-it | 8.91 |
 
-Every GGUF is pinned by repository revision and sha256 in `benchmarks/narrator/narrator.toml`. Library models are pinned by the `ollama_digest` in each runs file. GPU memory is the measured rise in `nvidia-smi` memory when the model loads (weights, KV cache and buffers), from `runs_20261127_213350`. Ollama's `size_vram` under-reports the gemma4 models.
+Every GGUF is pinned by repository revision and sha256 in `benchmarks/narrator/narrator.toml`. Library models are pinned by the `ollama_digest` in the runs files from 2026-11-27 on; the files of 2026-11-26 do not hold it. GPU memory is the measured rise in `nvidia-smi` memory when the model loads (weights, KV cache and buffers), from `runs_20261127_213350`. Ollama's `size_vram` under-reports the gemma4 models.
 
 The two quantizations use the chat format and sampling of the library model `gemma4:e4b` (`RENDERER gemma4`, `PARSER gemma4`, temperature 1, top_k 64, top_p 0.95). They load no vision projector and no MTP draft model.
 
@@ -180,8 +180,8 @@ Same pipeline, commit and settings; `positions-caissa.json` (Caissa 2.0, 32 posi
 | praxis-4b | Caissa 2.0 | 32 | 50.0% | 34.4% | 18.8% | 100.0% / 100.0% | 0.50 | 7.06 |
 | praxis-4b | Stockfish 19 (recorded) | 50 | 38.0% | 26.0% | 14.0% | 94.7% / 100.0% | 0.76 | 7.04 |
 
-- The narrator words Caissa evidence about as well as Stockfish evidence for `gemma4-12b` (62.2% against 62.4%).
-- The gemma4-e4b variants lose 8–10 points of delivered coverage on Caissa evidence. The position sets differ: Caissa diagnoses 32 of 50 positions, with fewer missed_check and missed_direct_threat positions. A same-position comparison needs Caissa diagnoses for the same 32 positions on both sides.
+- The table compares different position sets (32 and 50). On the same 32 positions, delivered coverage on Caissa and on Stockfish evidence is: `gemma4-12b` 62.2% and 66.0%, `gemma4-e4b` 52.8% and 56.9%, `gemma4-e4b-q3km` 58.3% and 61.8%, `praxis-4b` 34.4% and 28.1%.
+- On the same positions, the gemma models are 3.5–4.2 points lower on Caissa evidence. Caissa diagnoses 32 of the 50 positions, with fewer missed_check and missed_direct_threat positions.
 - Prompts are shorter on Stockfish evidence (max 1,476 against 1,561 tokens).
 - On Stockfish evidence `gemma4-e4b-q3km` passes the bar: 66.4% delivered coverage, 96.7% grounding pass, p95 0.82 s.
 
@@ -252,7 +252,6 @@ The rule for a later change stays: rerun this benchmark when the prompt builder,
 - Coverage bar: answers miss the key move most often (the opponent's capture for a hanging piece). A prompt line or example that asks for the key-move slot can close the 2.5-point gap.
 - ~~`num_ctx` default: 4096 fits every lesson and Analysis Board prompt (above). Lower `DEFAULT_OLLAMA_CONTEXT_TOKENS` to 4096.~~ Done.
 - ~~Bundling: the chosen model is a GGUF with a Modelfile, not a library tag. The app needs a setup step that downloads the pinned file and runs `ollama create`, or a published Ollama tag.~~ Done: `spot64-cli narrator install`.
-- Engine comparison on the same positions: Caissa diagnoses 32 of 50 positions. A comparison on the same 32 positions on both engines removes the position-set difference.
 - ~~`think = false` in production: the app adapters send no `think` field. The benchmark numbers assume it.~~ Done: both Ollama paths send `think: false`.
 - `praxis-4b` loops to the output cap in 18 of 96 calls (p95 7.06 s) and writes malformed line moves in 27.
 
@@ -284,7 +283,7 @@ context_tokens = 4096
 ## Limits
 
 - Sample size: 96 calls per model on the 32 Caissa positions (192 for the four gemma variants). Run-to-run spread is up to 7.6 points of delivered coverage, larger than the 2.0 points seen at 150 calls in the interim run.
-- Position sets: the Caissa set has 32 positions, the Stockfish set 50, so the engine columns compare different positions.
+- Position sets: the Caissa set has 32 positions, the Stockfish set 50, so the engine table compares different positions; the text below it gives the same 32.
 - Coverage counts slots: a fact counts only when the answer uses a slot that states it. Free-prose coverage counts claim text. The two are close but not the same measure.
 - Timeout: the app's local-Ollama timeout defaults to 180 s (`SPOT64_LOCAL_LLM_TIMEOUT_SECONDS`, up to 600 s). The benchmark client allowed 120 s; the largest p95 was 7.06 s.
 - Thinking: every benchmark call sent `think = false`. Earlier, the app adapters sent no `think` field, so production calls of a thinking-capable model could differ from these numbers; now both Ollama paths send `think: false`.
@@ -332,7 +331,7 @@ Calls that thought: 0 for every model.
 | second-2b | 34.0% → 0.0% | 22.2% → 0.0% | 7.3% → 0.0% | 0.33 → 1.53 | 0.56 → 0.61 | 0.0% → 0.0% |
 | praxis-2b | 0.0% → 0.0% | 0.0% → 0.0% | 0.0% → 0.0% | 0.50 → 3.12 | 4.47 → 0.98 | 80.0% → 20.0% |
 
-The slot pipeline lowers delivered coverage for 8 of 9 models. Only `praxis-4b` gains: on free prose it hit the output cap in 56% of calls; with slots it writes short answers. The false-statement counts of the two pipelines measure different things: on the slot path a chess word in the prose is a false statement even when the fact is true.
+The slot pipeline lowers delivered coverage for 7 of 9 models. `praxis-2b` stays at 0. Only `praxis-4b` gains: on free prose it hit the output cap in 56% of calls; with slots it writes short answers. The false-statement counts of the two pipelines measure different things: on the slot path a chess word in the prose is a false statement even when the fact is true.
 
 ### Why slot answers fall back
 

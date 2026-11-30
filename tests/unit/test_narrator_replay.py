@@ -13,7 +13,14 @@ from benchmarks.narrator.replay_grounding import ISSUE_EXAMPLE, WRONG_SIDE, repl
 
 def test_the_replay_rejects_only_the_classified_true_rejections() -> None:
     result = replay()
-    assert result.accepted_before >= 5000
+    assert result.accepted_before == 5966
+    assert result.runs_files == [
+        "runs_20261127_213350.jsonl",
+        "runs_20261127_220133.jsonl",
+        "runs_20261127_221105.jsonl",
+        "runs_20261127_222432.jsonl",
+        "runs_20261127_223247.jsonl",
+    ]
     # Each one classified by hand as a true rejection:
     # - "you lost {material_gain} pawns": the slot is points of material, not pawns;
     # - "your opponent's position was much better after your move": still +0.61;

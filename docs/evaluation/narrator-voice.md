@@ -12,9 +12,9 @@ These results were recorded before the project moved to this repository. The com
 
 The narrator pipeline of runs 6–10:
 
-1. **Code renders the position in plain words.** The application reads the FEN. The model sees "White: king on g1; rook on d1; ..." and never a FEN or a PGN.
+1. **Code renders the position in plain words.** The application reads the FEN. The judge sees "White: king on g1; rook on d1; ...". The prompts of runs 6–10 do not hold the position (those of runs 2–5 do). No model sees a FEN or a PGN.
 2. **Code writes the facts.** Each fact has a role: "The move", "What it misses", "What follows" or "What White could have played". Judgements are facts too, for example "7.Be2 was not the only way to block the check". python-chess checks every fact (`verify.py`).
-3. **The model rewrites one fact per call.** The prompt holds the style name, a short card on how the style writes, one example sentence for each example fact, and the fact to rewrite. The model never sees the other facts, so it cannot move a piece or a role from one fact to another.
+3. **The model rewrites one fact per call.** The prompt holds the style name, a short card on how the style writes, one example sentence for each example fact, and the fact to rewrite. The model never sees the other facts of the position (run 7 also sends the sentences so far), so it cannot move a piece or a role from one fact to another.
 4. **Code checks the sentence.** The sentence fails when it:
    - names a move, a square, a piece or a chess term that its fact does not contain;
    - keeps none of the fact's moves or squares;
@@ -394,7 +394,7 @@ The tables below are the output of `summarise`. A test checks that this section 
 - **The prompt text is synthetic.** An AI model (Claude) wrote the style cards, the examples and the fact sentences. They are original to this project and come under its licence (GPL-3.0). No annotator's published text was used as a source. A style name marks a manner of writing, not a quotation.
 - **The stored keys sat beside their items.** The judges were told not to open them, and nothing stopped them. New sets write the key outside the judge's folder.
 - **One judge per set, and it is a model.** The judges of runs 2–8 were one session, so its later sets were judged with the rule decisions it made on the earlier ones.
-- **The p95 column of run 9 differs from an earlier, unpublished table for two cells.** This page uses the nearest rank (the value at index int(0.95 × n)), as the 12-model table did. The earlier table used the value one place lower: 0.59 s for cell C (0.60 s here) and 0.84 s for cell D (0.92 s here).
+- **The p95 column of run 9 differs from an earlier, unpublished table for two cells.** This page uses the value at index int(0.95 × n) of the sorted values, counted from 0. For 100 comments, that is one place above the nearest rank. The 12-model table uses the same rule, as the 12-model table did. The earlier table used the value one place lower: 0.59 s for cell C (0.60 s here) and 0.84 s for cell D (0.92 s here).
 - **The records of runs 1–8 do not name their model.** `summarise.py` names it. Run 9 records name the model and the options; records from run 10 on carry the full `meta`.
 - **GPU memory here is not measured as in [narrator-models.md](narrator-models.md).** This page uses Ollama's `size_vram` (from `/api/ps`) after each run, for example 2.43 GiB for Q3_K_M. That page measures the GPU's used memory before and after the model loads, and gives 2.96–3.13 GiB for the same model.
 - **One stored example breaks the sentence check.** The run 7 Chernev example "Notice that the e-file lies wide open, waiting for a rook!" names a rook that its fact does not name. Run 7 ran Tal only, so the example never reached a stored prompt.
