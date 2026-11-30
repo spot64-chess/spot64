@@ -13,6 +13,7 @@ The first release is `0.1.0`; [Compatibility](about.md#compatibility) states its
 ### Play, import, and review
 
 - Play the bot at eight relative bot levels, choose White, Black or Random, promote, resign, and resume an active session after reload or navigation. Untimed games allow pair takebacks; timed games use server-owned clocks and keep separate strength cohorts. Bot levels are not human Elo estimates; fresh desktop and Docker installations use Arasan for the ladder.
+- Completed Play games display the current analysis job state (started, running, ready or failed) and link to the game review, where a failed analysis can be retried.
 - Reveal a three-step hint ladder: a question and square, an idea and piece, then sound candidate moves. Tactical explanations use engine lines; positional principles describe local board facts.
 - In unrated Play, grade up to three candidate moves or turn on the blunder guard. Assisted results and conversion practice do not count as independent full-game strength results.
 - Import a player-owned PGN with your playing colour or public standard-chess games by Lichess/Chess.com username. Replay every move with accuracy, coverage, a White-perspective probability graph, up to three trusted key moments, separate display-only good moments and shared-budget lesson retries.

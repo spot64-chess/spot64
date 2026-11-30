@@ -36,6 +36,67 @@ const TIME_CONTROLS: { label: string; control: TimeControl | null }[] = [
   { label: '10+5', control: { initial_seconds: 600, increment_seconds: 5 } },
 ];
 
+const REVIEW_POLL_INTERVAL_MS = 2_000;
+const REVIEW_POLL_WINDOW_MS = 5 * 60_000;
+
+function PlayReviewStatus({ gameId }: { gameId: string }) {
+  const [status, setStatus] = useState<string | null>(null);
+  const [paused, setPaused] = useState(false);
+  const [request, setRequest] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer: number | undefined;
+    const deadline = window.setTimeout(() => {
+      controller.abort();
+      clearTimeout(timer);
+      setPaused(true);
+    }, REVIEW_POLL_WINDOW_MS);
+    const poll = async () => {
+      try {
+        const result = await ApiClient.getGameAnalysisStatus(gameId, controller.signal);
+        if (controller.signal.aborted) return;
+        setStatus(result.status);
+        if (result.status === 'pending' || result.status === 'running') {
+          timer = window.setTimeout(() => { void poll(); }, REVIEW_POLL_INTERVAL_MS);
+        } else {
+          clearTimeout(deadline);
+          if (!['completed', 'failed', 'not_analysed'].includes(result.status)) {
+            setStatus(null);
+            setPaused(true);
+          }
+        }
+      } catch {
+        if (controller.signal.aborted) return;
+        setStatus(null);
+        setPaused(true);
+        clearTimeout(deadline);
+      }
+    };
+    void poll();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+      clearTimeout(deadline);
+    };
+  }, [gameId, request]);
+
+  const message = status === 'pending' ? 'Review started — waiting for analysis.'
+    : status === 'running' ? 'Review running…'
+    : status === 'completed' ? 'Review ready.'
+    : status === 'failed' ? 'Review failed. Open Review game and select Retry analysis.'
+    : status === 'not_analysed' ? 'Review has not started. Open Review game and select Analyse game.'
+    : paused ? 'Review status unavailable.' : 'Checking review status…';
+
+  return <>
+    <p role="status">{message}{paused && status !== null ? ' Automatic updates paused.' : ''}</p>
+    {paused && <button type="button" onClick={() => {
+      setPaused(false);
+      setRequest(value => value + 1);
+    }}>Refresh review status</button>}
+  </>;
+}
+
 interface AssistanceSource {
   sessionId: string;
   playerId: string;
@@ -143,7 +204,6 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
   const timedInterruptionRef = useRef<{
     sessionId: string; playerId: string; clockVersion: number; interruption: CriticalInterruptionRead;
   } | null>(null);
-  const [playerName, setPlayerName] = useState('');
   const [error, setError] = useState<string | null>(null);
   // Survives board refreshes, which clear `error`; a new game clears it.
   const [botPlayNotice, setBotPlayNotice] = useState<string | null>(null);
@@ -421,12 +481,8 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
     try {
       setError(null);
       setBotPlayNotice(null);
-      let pid = playerId;
-      if (!pid) {
-        pid = 'player-' + Date.now();
-        setPlayerId(pid);
-      }
-      await ApiClient.createPlayer({ id: pid, display_name: playerName || 'Anonymous' });
+      const pid = await ensurePlayerAuthorization(playerId || crypto.randomUUID());
+      setPlayerId(pid);
       setActivePlayerId(pid);
       
       const control = TIME_CONTROLS[Number(timeControlChoice)].control;
@@ -1449,14 +1505,6 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
             onChange={e => setPlayerId(e.target.value)} 
             data-testid="player-id-input"
           /></>}
-          <label htmlFor="play-display-name">Display name (optional)</label>
-          <input 
-            type="text" 
-            id="play-display-name"
-            placeholder="Display Name" 
-            value={playerName} 
-            onChange={e => setPlayerName(e.target.value)} 
-          />
           <label>
             <input 
               type="checkbox" 
@@ -1578,6 +1626,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
           : chessRef.current.isStalemate() ? 'Draw by stalemate.'
           : chessRef.current.isDraw() ? 'Draw.' : 'Game ended.'}
         </div>
+        {session.game_id && <PlayReviewStatus key={session.game_id} gameId={session.game_id} />}
         <div className="play-result__actions">
         {session.game_id && <a className="play-result__review" href={`/games/${encodeURIComponent(session.game_id)}/analysis`}
           onClick={event => {

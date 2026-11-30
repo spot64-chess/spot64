@@ -4,7 +4,7 @@ import { StrictMode } from 'react';
 import { PlayScreen } from './PlayScreen';
 import { savePlayHealth, savePlayHealthCounts } from '../healthPanel';
 import { ApiClient, ApiRequestError, ensurePlayerAuthorization, setActivePlayerId } from '../api/client';
-import type { GameRead, LessonSpec, PlayAssistanceRead, PlayClockRead, PlayMoveResponse, PlaySessionRead, PlayerRead } from '../api/types';
+import type { GameRead, LessonSpec, PlayAssistanceRead, PlayClockRead, PlayMoveResponse, PlaySessionRead } from '../api/types';
 import { Chess } from 'chess.js';
 import { onboardingFixture } from './strength.test-fixtures';
 import {
@@ -149,6 +149,7 @@ vi.mock('../api/client', () => ({
     resumePlaySessionOpponentMove: vi.fn(),
     getGame: vi.fn(),
     getPlaySession: vi.fn(),
+    getGameAnalysisStatus: vi.fn(),
     getTrainingSession: vi.fn().mockResolvedValue({ session_id: 'study-1', lessons: [], move_choices: {}, attempts_used: {} }),
     recordLessonAttempt: vi.fn(),
   },
@@ -193,6 +194,7 @@ describe('PlayScreen', () => {
     vi.mocked(ApiClient.positionHealth).mockRejectedValue(new Error('Position health unavailable'));
     vi.mocked(ensurePlayerAuthorization).mockImplementation(async playerId => playerId);
     vi.mocked(ApiClient.getPlayerOnboarding).mockResolvedValue(onboardingFixture);
+    vi.mocked(ApiClient.getGameAnalysisStatus).mockResolvedValue({ status: 'completed' });
     vi.mocked(ApiClient.setPlayerBotChoice).mockImplementation(async (_playerId, botLevel) => ({
       ...onboardingFixture, manual_bot_level: botLevel, preferred_bot_level: botLevel,
     }));
@@ -276,7 +278,6 @@ describe('PlayScreen', () => {
   it('offers only supported clock presets and posts a numeric control', async () => {
     localStorage.setItem('spot64_player_id', 'test-player');
     localStorage.setItem('spot64_player_id', 'test-player');
-    vi.mocked(ApiClient.createPlayer).mockResolvedValue({ id: 'test-player', preferences: {} });
     vi.mocked(ApiClient.createPlaySession).mockResolvedValue(timedSession);
     vi.mocked(ApiClient.getPlaySession).mockResolvedValue(timedSession);
     vi.mocked(ApiClient.getGame).mockResolvedValue(timedGame);
@@ -295,11 +296,25 @@ describe('PlayScreen', () => {
     expect(screen.getByText('Takebacks are unavailable in timed games.')).toBeInTheDocument();
   });
 
-  it('guards repeated starts synchronously and disables Start Game throughout player and game creation', async () => {
+  it('does not ask an existing player for a name or register them again when starting a game', async () => {
     localStorage.setItem('spot64_player_id', 'test-player');
-    const player = Promise.withResolvers<PlayerRead>();
+    vi.mocked(ApiClient.createPlaySession).mockResolvedValue(timedSession);
+    vi.mocked(ApiClient.getPlaySession).mockResolvedValue(timedSession);
+    render(<PlayScreen />);
+    await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
+    expect(screen.queryByRole('textbox', { name: /display name/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /player id/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('start-btn'));
+    expect(await screen.findByTestId('session-info')).toHaveTextContent('active');
+    expect(ApiClient.createPlayer).not.toHaveBeenCalled();
+    expect(ApiClient.createPlaySession).toHaveBeenCalledWith(expect.objectContaining({ player_id: 'test-player' }));
+  });
+
+  it('guards repeated starts synchronously and disables Start Game throughout authorization and game creation', async () => {
+    localStorage.setItem('spot64_player_id', 'test-player');
+    const player = Promise.withResolvers<string>();
     const game = Promise.withResolvers<PlaySessionRead>();
-    vi.mocked(ApiClient.createPlayer).mockReturnValue(player.promise);
+    vi.mocked(ensurePlayerAuthorization).mockReturnValue(player.promise);
     vi.mocked(ApiClient.createPlaySession).mockReturnValue(game.promise);
     vi.mocked(ApiClient.getPlaySession).mockResolvedValue(timedSession);
     render(<PlayScreen />);
@@ -309,33 +324,32 @@ describe('PlayScreen', () => {
       fireEvent.click(screen.getByTestId('start-btn'));
     });
     expect(screen.getByTestId('start-btn')).toBeDisabled();
-    expect(ApiClient.createPlayer).toHaveBeenCalledTimes(1);
+    expect(ensurePlayerAuthorization).toHaveBeenCalledTimes(1);
     expect(ApiClient.createPlaySession).not.toHaveBeenCalled();
-    await act(async () => { player.resolve({ id: 'test-player', preferences: {} }); });
+    await act(async () => { player.resolve('test-player'); });
     expect(screen.getByTestId('start-btn')).toBeDisabled();
     fireEvent.click(screen.getByTestId('start-btn'));
     expect(ApiClient.createPlaySession).toHaveBeenCalledTimes(1);
+    expect(ensurePlayerAuthorization).toHaveBeenCalledTimes(1);
     await act(async () => { game.resolve(timedSession); });
     expect(screen.getByTestId('session-info')).toHaveTextContent('active');
-    expect(ApiClient.createPlayer).toHaveBeenCalledTimes(1);
     expect(ApiClient.createPlaySession).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['player', 'session'] as const)('allows a fresh start after %s creation fails', async stage => {
+  it.each(['player', 'session'] as const)('allows a fresh start after %s setup fails', async stage => {
     localStorage.setItem('spot64_player_id', 'test-player');
-    vi.mocked(ApiClient.createPlayer).mockResolvedValue({ id: 'test-player', preferences: {} });
     vi.mocked(ApiClient.createPlaySession).mockResolvedValue(timedSession);
     vi.mocked(ApiClient.getPlaySession).mockResolvedValue(timedSession);
-    if (stage === 'player') vi.mocked(ApiClient.createPlayer).mockRejectedValueOnce(new Error('Start unavailable'));
+    if (stage === 'player') vi.mocked(ensurePlayerAuthorization).mockRejectedValueOnce(new Error('Start unavailable'));
     else vi.mocked(ApiClient.createPlaySession).mockRejectedValueOnce(new Error('Start unavailable'));
     render(<PlayScreen />);
     await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
     fireEvent.click(screen.getByTestId('start-btn'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Start unavailable');
     expect(screen.getByTestId('start-btn')).toBeEnabled();
+    expect(ensurePlayerAuthorization).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByTestId('start-btn'));
     expect(await screen.findByTestId('session-info')).toHaveTextContent('active');
-    expect(ApiClient.createPlayer).toHaveBeenCalledTimes(2);
     expect(ApiClient.createPlaySession).toHaveBeenCalledTimes(stage === 'player' ? 1 : 2);
   });
 
@@ -1871,7 +1885,6 @@ describe('PlayScreen', () => {
     localStorage.setItem('spot64_player_id', 'test-player');
     vi.mocked(ApiClient.getPlaySession).mockRejectedValueOnce(new ApiRequestError('Missing', 404));
     const active: PlaySessionRead = { id: 'new-game', player_id: 'test-player', opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] };
-    vi.mocked(ApiClient.createPlayer).mockResolvedValue({ id: 'test-player', preferences: {} });
     vi.mocked(ApiClient.createPlaySession).mockResolvedValue(active);
     const view = render(<PlayScreen />);
     await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
@@ -1973,6 +1986,81 @@ describe('PlayScreen', () => {
     await waitFor(() => expect(localStorage.getItem('spot64_active_play_session_id')).toBeNull());
     expect(fireEvent.click(screen.getByRole('link', { name: 'Review game' }))).toBe(false);
     expect(onNavigate).toHaveBeenCalledWith('/games/game-123/analysis');
+  });
+
+  it('shows review started, running and ready after a game ends, then stops checking', async () => {
+    vi.useFakeTimers();
+    vi.mocked(ApiClient.resignPlaySession).mockResolvedValue({ ...assistanceSession, status: 'completed' });
+    vi.mocked(ApiClient.getGameAnalysisStatus)
+      .mockResolvedValueOnce({ status: 'pending' })
+      .mockResolvedValueOnce({ status: 'running' })
+      .mockResolvedValue({ status: 'completed' });
+    render(<PlayScreen initialSession={assistanceSession} />);
+    expect(ApiClient.getGameAnalysisStatus).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Resign' }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Resign game' })); });
+    expect(screen.getByText('Review started — waiting for analysis.')).toBeInTheDocument();
+    expect(ApiClient.getGameAnalysisStatus).toHaveBeenCalledWith('game-123', expect.any(AbortSignal));
+    await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+    expect(screen.getByText('Review running…')).toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+    expect(screen.getByText('Review ready.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Review game' })).toHaveAttribute('href', '/games/game-123/analysis');
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    expect(ApiClient.getGameAnalysisStatus).toHaveBeenCalledTimes(3);
+  });
+
+  it('shows failed review with the existing retry path and does not poll a failed job', async () => {
+    vi.useFakeTimers();
+    vi.mocked(ApiClient.getGameAnalysisStatus).mockResolvedValue({ status: 'failed' });
+    vi.mocked(ApiClient.resignPlaySession).mockResolvedValue({ ...assistanceSession, status: 'completed' });
+    const onNavigate = vi.fn();
+    render(<PlayScreen initialSession={assistanceSession} onNavigate={onNavigate} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Resign' }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Resign game' })); });
+    expect(screen.getByText('Review failed. Open Review game and select Retry analysis.')).toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    expect(ApiClient.getGameAnalysisStatus).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('link', { name: 'Review game' }));
+    expect(onNavigate).toHaveBeenCalledWith('/games/game-123/analysis');
+  });
+
+  it('stops checking for the finished game when starting a new game', async () => {
+    vi.mocked(ApiClient.getGameAnalysisStatus).mockResolvedValue({ status: 'pending' });
+    vi.mocked(ApiClient.resignPlaySession).mockResolvedValue({ ...assistanceSession, status: 'completed' });
+    localStorage.setItem('spot64_player_id', 'test-player');
+    localStorage.setItem('spot64_active_play_session_id', assistanceSession.id);
+    vi.mocked(ApiClient.getPlaySession).mockResolvedValue(assistanceSession);
+    vi.mocked(ApiClient.getGame).mockResolvedValue({
+      variant: 'chess', id: 'game-123', pgn: '1. e4 e5 *', white: 'test-player', black: 'Bot', result: '*',
+    });
+    render(<PlayScreen />);
+    await screen.findByRole('button', { name: '1... e5' });
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByRole('button', { name: 'Resign' }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Resign game' })); });
+    expect(screen.getByText('Review started — waiting for analysis.')).toBeInTheDocument();
+    const signal = vi.mocked(ApiClient.getGameAnalysisStatus).mock.calls[0][1]!;
+    fireEvent.click(screen.getByRole('button', { name: 'New game' }));
+    expect(screen.queryByText('Review started — waiting for analysis.')).not.toBeInTheDocument();
+    expect(signal.aborted).toBe(true);
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    expect(ApiClient.getGameAnalysisStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it('allows a fresh status check if automatic updates pause while analysis is still queued', async () => {
+    vi.useFakeTimers();
+    vi.mocked(ApiClient.getGameAnalysisStatus).mockResolvedValue({ status: 'pending' });
+    vi.mocked(ApiClient.resignPlaySession).mockResolvedValue({ ...assistanceSession, status: 'completed' });
+    render(<PlayScreen initialSession={assistanceSession} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Resign' }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Resign game' })); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60_000); });
+    expect(screen.getByText('Review started — waiting for analysis. Automatic updates paused.')).toBeInTheDocument();
+    vi.mocked(ApiClient.getGameAnalysisStatus).mockResolvedValue({ status: 'completed' });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Refresh review status' })); });
+    expect(screen.getByText('Review ready.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Refresh review status' })).not.toBeInTheDocument();
   });
 
   describe('keyboard and game controls', () => {
@@ -2142,6 +2230,7 @@ describe('PlayScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Resign game' }));
     expect(await screen.findByTestId('game-result')).toHaveTextContent('You resigned. Opponent wins.');
     expect(screen.queryByRole('link', { name: 'Review game' })).not.toBeInTheDocument();
+    expect(ApiClient.getGameAnalysisStatus).not.toHaveBeenCalled();
     expect(ApiClient.getPlaySession).not.toHaveBeenCalled();
     expect(ApiClient.createGame).not.toHaveBeenCalled();
   });
@@ -2201,10 +2290,6 @@ describe('PlayScreen', () => {
 
 
   it('starts a game and updates session info', async () => {
-    vi.mocked(ApiClient.createPlayer).mockResolvedValueOnce({
-      id: 'test-player',
-      preferences: {},
-    });
     vi.mocked(ApiClient.createPlaySession).mockResolvedValueOnce({
       id: 'sess-123',
       player_id: 'test-player',
@@ -2220,7 +2305,7 @@ describe('PlayScreen', () => {
     fireEvent.click(screen.getByTestId('start-btn'));
 
     await waitFor(() => {
-      expect(ApiClient.createPlayer).toHaveBeenCalledWith({ id: 'test-player', display_name: 'Anonymous' });
+      expect(ensurePlayerAuthorization).toHaveBeenCalledWith('test-player');
       expect(ApiClient.createPlaySession).toHaveBeenCalledWith({
         player_id: 'test-player',
         opponent_config: { provider: 'stockfish', bot_level: '1' },
@@ -3103,10 +3188,6 @@ describe('PlayScreen', () => {
   });
 
   it('renders only a server-created interruption in coach mode', async () => {
-    vi.mocked(ApiClient.createPlayer).mockResolvedValue({
-      id: 'test-player',
-      preferences: {},
-    });
     vi.mocked(ApiClient.createPlaySession).mockResolvedValue({
       id: 'sess-123',
       player_id: 'test-player',
@@ -3167,10 +3248,6 @@ describe('PlayScreen', () => {
   });
 
   it('does not render an interruption when coach mode receives no server context', async () => {
-    vi.mocked(ApiClient.createPlayer).mockResolvedValue({
-      id: 'test-player',
-      preferences: {},
-    });
     vi.mocked(ApiClient.createPlaySession).mockResolvedValue({
       id: 'sess-123',
       player_id: 'test-player',
@@ -3197,10 +3274,6 @@ describe('PlayScreen', () => {
   });
 
   it('ignores interruption context on a non-coach session', async () => {
-    vi.mocked(ApiClient.createPlayer).mockResolvedValue({
-      id: 'test-player',
-      preferences: {},
-    });
     vi.mocked(ApiClient.createPlaySession).mockResolvedValue({
       id: 'sess-123',
       player_id: 'test-player',
@@ -3250,7 +3323,7 @@ describe('PlayScreen', () => {
   });
 
   it('shows error message if API fails', async () => {
-    vi.mocked(ApiClient.createPlayer).mockRejectedValueOnce(new Error('Network Error'));
+    vi.mocked(ensurePlayerAuthorization).mockRejectedValueOnce(new Error('Network Error'));
 
     render(<PlayScreen />);
     fireEvent.change(screen.getByTestId('player-id-input'), { target: { value: 'test-player' } });
@@ -3262,7 +3335,6 @@ describe('PlayScreen', () => {
     });
   });
   it('uses server bot names and sends selected level and color, applying Black opening move', async () => {
-    vi.mocked(ApiClient.createPlayer).mockResolvedValue({ id: 'test-player', preferences: {} });
     vi.mocked(ApiClient.createPlaySession).mockResolvedValue({ id: 'black-start', player_id: 'test-player',
       opponent_config: { player_color: 'black' }, player_color: 'black', opponent_move: 'e2e4',
       status: 'active', coach_mode: false, assistance_modes: [] });

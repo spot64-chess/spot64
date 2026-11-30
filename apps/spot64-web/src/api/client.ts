@@ -527,9 +527,10 @@ export class ApiClient {
     return json as unknown as PositionRead[];
   }
 
-  static async getGameAnalysisStatus(gameId: string): Promise<GameAnalysisStatusRead> {
+  static async getGameAnalysisStatus(gameId: string, signal?: AbortSignal): Promise<GameAnalysisStatusRead> {
     const response = await apiFetch(`${apiBase()}/games/${gameId}/analysis-status`, {
       headers: getActivePlayerAuthorizationHeader(),
+      signal,
     });
     if (!response.ok) {
       throw new ApiRequestError(

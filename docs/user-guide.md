@@ -199,12 +199,12 @@ unplaced and opt-in.
 ## Play a game
 
 1. Open **Play**.
-2. Leave **Display name (optional)** empty or enter a name; your stored identity is used, so no registration or ID is needed.
+2. Your existing player identity is used without asking for your name again.
 3. Keep the preselected **Bot level**, or explicitly change it to save your manual preference, and choose **Play as** (White, Black or Random). As Black, the opponent makes the opening move before you play.
 4. Select **Coach Mode** only for opt-in, post-move interruptions; start the game and use the labelled move field, source/destination taps or drag-and-drop. The SAN move list includes both sides' moves.
 5. If a pawn reaches the last rank, choose **queen**, **rook**, **bishop** or **knight**; that exact promotion is played. Play, Daily Training and critical-moment lessons share this board.
 6. Reload or return to **Play** to resume with your chosen colour and orientation from the server's latest state, including after browser Back or Forward. Untimed offline moves stay queued until the connection returns; timed moves require a live server response and are never queued. Moving, resigning and taking back stay disabled until the canonical game is loaded; if that refresh fails, use **Retry game refresh** before continuing. **Take back** undoes your last move and the bot's reply; it is unavailable in timed games, coach mode, after completion, while offline moves are queued, or before you have played a move pair. The bot's opening move is never removed.
-7. Select **Resign**, or finish by checkmate, draw or timed flag-fall. The server decides the result. Once a game has moves, **Review game** links to its analysis, which Spot64 queues automatically on completion. Resigning before the first move in an untimed game creates no empty game and has no review link.
+7. Select **Resign**, or finish by checkmate, draw or timed flag-fall. The server decides the result. Once a game has moves, Spot64 queues its analysis automatically on completion. Play shows **Review started**, **Review running**, **Review ready**, or **Review failed** beside **Review game**. If it fails, open **Review game** and select **Retry analysis**. If automatic status updates pause, select **Refresh review status**. Resigning before the first move in an untimed game creates no empty game and has no review link.
 
 A tracked-pattern link can open a different unfinished game without replacing the
 browser's previously stored game. Return to **Play** without a `session` query to

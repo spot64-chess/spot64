@@ -251,10 +251,12 @@ describe('ApiClient', () => {
       json: async () => ({ status: 'completed' }),
     });
 
-    const status = await ApiClient.getGameAnalysisStatus('game-1');
+    const controller = new AbortController();
+    const status = await ApiClient.getGameAnalysisStatus('game-1', controller.signal);
 
     expect(mockFetch).toHaveBeenCalledWith('/v1/games/game-1/analysis-status', {
       headers: { Authorization: 'Bearer token-1' },
+      signal: controller.signal,
     });
     expect(status.status).toBe('completed');
   });
