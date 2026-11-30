@@ -111,6 +111,7 @@ Each rule below comes from a real failure, review finding or repair round in Spo
 | 29 | When a round of fixes ends with new review findings, take the approach back to the issue instead of starting another open-ended round. | Unbounded fix-and-review cycles |
 | 30 | Feature pull requests never edit `CHANGELOG.md` or version files. A release is prepared once, after its changes merge. | Changelog conflicts and half-released trains |
 | 31 | Release versions never use semver prereleases such as `1.0.0-rc.1`. Tauri writes the version verbatim into the `.deb` control file, where dpkg orders `1.0.0-rc.1` above `1.0.0`. | A final release that installs as a downgrade |
+| 32 | Only the owner (Tom) prepares and publishes releases, in this order. **Pre-release:** publish `vX.Y.Z` as a GitHub pre-release; the Release workflow builds and signs it, and the in-app updater ignores pre-releases. **Test:** Tom and Sydney test it by hand on their machines, and Tom runs the complete integration test. **Fix:** every defect becomes an issue and is fixed through normal pull requests; the fixed build is the next patch version, published as a new pre-release and tested again, and the failed pre-release keeps its version. **Release:** promote the last clean pre-release to the release without rebuilding it. | Releasing a build nobody tested, and testers left on a build that cannot upgrade |
 
 Propose a new rule, or a change to one, in a rule-change issue that links the failure it comes from ([Changing the rules](#changing-the-rules)).
 
@@ -175,8 +176,8 @@ one day on dry runs and 14 days on published-release runs. Published-release
 signing jobs do not restore shared uv, pnpm or Rust build caches. No dispatch or
 pull-request event can run the upload job.
 
-Release preparation and publication require owner approval; this workflow does
-not create tags or releases. Keep signing keys out of source and logs, and follow
+Releases follow [rule 32](#pull-requests-ci-and-releases); this workflow does not
+create tags or releases. Keep signing keys out of source and logs, and follow
 the [signing and key-rotation policy](SECURITY.md#desktop-update-signing).
 
 ## Working across machines

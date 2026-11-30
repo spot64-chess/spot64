@@ -1,6 +1,6 @@
 # Review procedure
 
-Every pull request is reviewed under this procedure. The review ends by setting the `spot64/review` commit status on the exact head commit it reviewed. The `main` ruleset requires that status, so nothing reaches `main` unreviewed. A pull request that touches a path in [`.github/CODEOWNERS`](../.github/CODEOWNERS) also needs an approval from a listed owner other than its author. The merge rules are in [CONTRIBUTING.md rule 7](../CONTRIBUTING.md#rules).
+Every pull request in every repository of the spot64-chess organisation is reviewed under this procedure. The review ends by setting the `spot64/review` commit status on the exact head commit it reviewed. Each repository's `main` ruleset requires that status, so nothing reaches `main` unreviewed. A pull request that touches a path in the repository's `.github/CODEOWNERS` (this repository's is [here](../.github/CODEOWNERS)) also needs an approval from a listed owner other than its author. The merge rules are in [CONTRIBUTING.md rule 7](../CONTRIBUTING.md#rules). In the commands below, `<repo>` is the pull request's repository, for example `spot64-chess/spot64` or `spot64-chess/website`.
 
 A stacked pull request (its base is another open pull request's branch) is reviewed like any other. It merges only into `main`: after its parent merges, the author rebases it onto `main` with `git rebase --onto origin/main <parent's last head> <branch>`, force-pushes and retargets it ([CONTRIBUTING.md rule 7](../CONTRIBUTING.md#rules)). The new head has no `spot64/review` status. Review it under step 9, usually as a pure rebase checked with `git range-diff`. Block the merge if its diff against `main` still shows the parent's changes.
 
@@ -31,8 +31,8 @@ The owner's reviews follow the same procedure.
    | For benchmark or measurement changes: the run records its commit, uncommitted changes, configuration digest and engine binary and network digests; resuming checks the run's identity; the summary recomputes from the raw records ([guardrail 6](../CONTRIBUTING.md#saved-data-and-migrations)). | Invalid measurement comparisons and stale results. |
    | Check every acceptance criterion of the issues in `Closes #…`. An unmet one is a finding: finish it, or change `Closes` to `Refs` and narrow the issue. | Incomplete acceptance criteria. |
 
-5. **Rules.** Check the change against the [engineering guardrails](../CONTRIBUTING.md#engineering-guardrails) (1–31) and the [rules for working across machines](../CONTRIBUTING.md#rules).
-6. **Checks.** Run only checks that can fail ([rule 9](../CONTRIBUTING.md#rules)): the changed test files, Ruff on touched files, `mypy --strict` on touched `src/` files, and frontend checks only when `apps/spot64-web` changed. Read CI's results on the head commit (`gh api repos/spot64-chess/spot64/commits/<head>/check-runs`) instead of rerunning what CI covers.
+5. **Rules.** Check the change against the [engineering guardrails](../CONTRIBUTING.md#engineering-guardrails) (1–32) and the [rules for working across machines](../CONTRIBUTING.md#rules).
+6. **Checks.** Run only checks that can fail ([rule 9](../CONTRIBUTING.md#rules)): the changed test files, Ruff on touched files, `mypy --strict` on touched `src/` files, and frontend checks only when `apps/spot64-web` changed. Read CI's results on the head commit (`gh api repos/<repo>/commits/<head>/check-runs`) instead of rerunning what CI covers.
 7. **Write the review** as one pull request comment in the format below. Write to the author in plain language. Severity is user impact.
    - **Blocking** means a demonstrated regression or a broken guardrail, with the probe that reproduces it. A problem that only appears after an operator changes configuration mid-session, and that is already documented as a limitation, is "Should fix", not "Blocking".
    - Every "Checked and fine" item names the probe or command and its result. A review without probes doesn't count.
@@ -41,7 +41,7 @@ The owner's reviews follow the same procedure.
 8. **Verdict.** Before posting, confirm the head hasn't moved (`gh pr view <N> --json headRefOid`). Post the comment with `gh pr comment <N> --body-file <file>`, which prints its URL, then set the status on the reviewed head:
 
    ```sh
-   gh api repos/spot64-chess/spot64/statuses/<head-sha> \
+   gh api repos/<repo>/statuses/<head-sha> \
      -f context=spot64/review -f state=<success|failure> \
      -f description="<No blocking findings | N blocking findings> (procedure <short-sha>)" \
      -f target_url=<review comment URL>
