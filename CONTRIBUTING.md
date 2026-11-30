@@ -176,7 +176,7 @@ one day on dry runs and 14 days on published-release runs. Published-release
 signing jobs do not restore shared uv, pnpm or Rust build caches. No dispatch or
 pull-request event can run the upload job.
 
-Releases follow [rule 32](#pull-requests-ci-and-releases); this workflow does not
+Releases follow [rule 32](#pull-requests-ci-and-releases), and [Testing a pre-release](docs/release-testing.md) lists the checks for its Test step. This workflow does not
 create tags or releases. Keep signing keys out of source and logs, and follow
 the [signing and key-rotation policy](SECURITY.md#desktop-update-signing).
 
