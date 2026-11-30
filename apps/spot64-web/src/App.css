@@ -71,12 +71,15 @@
 .welcome-paths li { --felt-mark: 56px; --ink: var(--mark-ink); display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4); color: var(--mark-ink); background: linear-gradient(180deg, var(--wood-sheen), var(--transparent)), var(--maple) var(--tex-maple) center / 600px 300px; border: 1px solid var(--oak); border-radius: var(--radius-panel); box-shadow: inset 0 1px 0 var(--wood-sheen), var(--shadow); }
 .welcome-paths strong { font-family: var(--heading); font-size: var(--type-h3); }
 .welcome-paths p { margin: 0; font-size: 15px; line-height: 1.45; }
-.today-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
-.today-actions button { text-align: left; padding: var(--space-6); }
-.today-actions strong { display: block; color: var(--ink); font-family: var(--heading); font-size: 24px; margin-bottom: var(--space-2); }
-.today-actions span { color: var(--ink); font-size: var(--type-body); }
-.today-actions .btn--primary strong, .today-actions .btn--primary span { color: inherit; }
-.today-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); }
+.today-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: var(--layout-gap); }
+.today-panels > * { min-width: 0; }
+.today-panels > :is(.onboarding-card, .today-next) { grid-column: 1 / -1; }
+.today-panels[data-paired-progress='false'] > :is(.today-recent, .felt-plate),
+.today-panels[data-paired-practice='false'] > :is(.today-practice, .today-skill-panel) { grid-column: 1 / -1; }
+.today-panels[data-paired-progress='true'] > .felt-plate { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.today-panels[data-paired-progress='true'] > .felt-plate > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.today-next > .study-card { width: 100%; }
+.today-game + .today-game { border-top: 1px solid var(--line); padding-top: var(--space-3); margin-top: var(--space-3); }
 .library-links { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 /* The column follows the same innerWidth breakpoint that shows the labels: WebKit media
    queries exclude a classic scrollbar, which left expanded labels in the compact column.
@@ -127,9 +130,8 @@
   .welcome-paths { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
 }
 @media (max-width: 767px) {
-  .today-actions, .today-panels { grid-template-columns: 1fr; gap: var(--space-3); }
-  .today-actions button { padding: var(--space-4); }
-  .today-actions strong { font-size: 24px; margin-bottom: 0; }
+  .today-panels { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  .today-next > .study-card { padding: var(--space-4); }
 }
 /* The first screen a new player sees. Its picture uses a small copy of the board, not the full texture. */
 .identity-screen .board-picture__squares { background-image: url('/textures/welcome-board.webp'); background-size: 100% 100% !important; }

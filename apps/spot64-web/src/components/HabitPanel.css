@@ -19,3 +19,6 @@
   .habit-daily form { align-items: stretch; }
 }
 .habit-panels > section:last-child:nth-child(2) { grid-column: 1 / -1; }
+.today-panels > .today-habits { display: contents; }
+.today-habits > section { grid-column: 1 / -1; }
+.today-habits .support-list { grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr)); }

@@ -121,14 +121,14 @@ The one-port source command is `uv run spot64-cli serve` after building the web 
 
 On your first visit, enter a display name and select **Start learning**. Spot64 creates a player identity once; its bearer token stays in that browser's local storage. Use a separate browser profile for a separate player. Returning visits keep the stored identity.
 
-**Today** offers Play, Train and Review actions, your latest game, the week's activity, weakest skills by name, and recurring patterns. The navigation groups game history and **Import games** under **Review**, daily lessons under **Train**, and Opening Explorer and Famous Games under **Library**, which also links to Import games. **Profile** shows named skills and evidence; **Coach** opens the existing linked-student dashboard. The shell follows your system's light or dark colour scheme.
+**Today** puts **Your starting point** first while your introduction is pending or in progress, followed by **Your next step**. Returning players who have completed or skipped the introduction see their next useful action first, then their latest game and progress when available. Puzzle practice, skills, recurring patterns and daily goals appear only when there is something to show. The navigation groups game history and **Import games** under **Review**, daily lessons under **Train**, and Opening Explorer and Famous Games under **Library**, which also links to Import games. **Profile** shows named skills and evidence; **Coach** opens the existing linked-student dashboard. The shell follows your system's light or dark colour scheme.
 
 Screen code loads when you first visit that screen. A loading status keeps navigation available, and a failed screen download offers **Reload screen**. Browser installs cache visited screen code for offline reuse rather than downloading every screen at startup; an uncached screen needs a connection. Cached code does not make live server operations available offline.
 
 ## Choose a starting point
 
 New registrations see **Your starting point** in Today and Profile. Existing players
-are not automatically enrolled: choose **Set up my starting point** to opt in.
+are not automatically enrolled: choose **Set up my starting point** in Profile to opt in.
 Declare Beginner, Developing, Club, Advanced or Not sure, then select **Save level
 and show suggestion**. The server immediately suggests bot level **2, 3, 5, 6 or 1**
 respectively (`declared-level-v1`); puzzles are not required to obtain it. These are
@@ -340,7 +340,7 @@ Upgrading an existing database or restoring a pre-0.11 player archive preserves 
 
 ### The pattern with its evidence
 
-Today and Profile show the same ranked recurring diagnoses as the weekly summary. A pattern needs retained trusted lessons in at least three distinct owned games with completed analysis and a known playing colour; an unfinished (`*`) result still counts for presence. Opponent moves, invalid lessons, retired lesson schedules and retired skills do not count. Reads do not run an engine or update learning records; later invalidation or retirement removes supporting evidence on the next read.
+Today shows recurring diagnoses when there is a pattern to practise; Profile always shows the assessment. Both use the same ranked diagnoses as the weekly summary. A pattern needs retained trusted lessons in at least three distinct owned games with completed analysis and a known playing colour; an unfinished (`*`) result still counts for presence. Opponent moves, invalid lessons, retired lesson schedules and retired skills do not count. Reads do not run an engine or update learning records; later invalidation or retirement removes supporting evidence on the next read.
 
 “Highest observed loss among scored retained moments” means the sum of stored A8 win-probability losses, not all mistakes in your games or a causal explanation of your play. Scored patterns rank before unscored patterns; ties use distinct-game support then diagnosis code. Coverage shows scored occurrences out of all supporting retained occurrences separately from game support. Missing scores are unavailable, never zero. The A3 retention cap (at most five lessons per game) biases this sample: these are descriptive recurring diagnoses, not statistically validated habits, population comparisons, or psychological causes.
 
@@ -406,8 +406,8 @@ you intend to share it. A failed download can be retried without leaving Profile
 
 ## Daily goals and tracked pattern evidence
 
-Today and Profile show a **daily qualifying-solve goal**, default **three**, on the
-server's UTC calendar. **Qualifying solves per day** accepts a positive whole number;
+Profile always shows a **daily qualifying-solve goal**, default **three**, on the
+server's UTC calendar; Today shows it once there is solve history, a streak or a changed goal. **Qualifying solves per day** accepts a positive whole number;
 **Save next-day goal** schedules every edit for the next UTC day. Today's goal and
 past day goals do not change. Supply shows unplayed daily slots, eligible lesson
 retries and whether extra puzzle modes are available. This is not a promise that
@@ -643,8 +643,8 @@ mutations require a connection; they are not queued for offline submission.
 
 ### Daily selection and separate puzzle rating
 
-Today shows your separate Spot64 puzzle rating, provisional status, daily progress
-and overdue review count without starting a run. Puzzles shows the server's reason
+When puzzle practice is available or there is recorded puzzle progress, Today shows your separate Spot64 puzzle rating, provisional status, daily progress
+and overdue review count without starting a run. **Start puzzles** opens Puzzles; **Continue puzzles** appears only while a run is active. Puzzles shows the server's reason
 and selection range. A stable set contains at most **10 puzzles per UTC day**,
 targeting **4 due reviews, 5 related to weaknesses and 1 exploration**. Available
 candidates can change the actual mix or leave a short set; the server reports it.

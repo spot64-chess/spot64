@@ -105,7 +105,9 @@ test('new registration, native keyboard declaration, reload and manual-choice pr
 test('existing opt-in, keyboard skip and continue-later retain identity and multi-day progress', async ({ page }) => {
   await prepareToday(page);
   const state = await mockOnboarding(page, { ...onboardingFixture, status: 'not_offered' });
-  await page.goto('/');
+  await page.route('**/v1/players/*/progress', route => route.fulfill({ json: { player_id: 'player-1', skills: [] } }));
+  await page.route('**/v1/players/*/evidence', route => route.fulfill({ json: { player_id: 'player-1', evidence_items: [] } }));
+  await page.goto('/profile');
   await expect(page.getByRole('radio')).toHaveCount(0);
   await tabTo(page, page.getByRole('button', { name: 'Set up my starting point' }));
   await page.keyboard.press('Enter');
@@ -117,8 +119,9 @@ test('existing opt-in, keyboard skip and continue-later retain identity and mult
   await tabTo(page, page.getByRole('button', { name: 'Skip introduction' }));
   await page.keyboard.press('Enter');
   await expect(page.getByText('Introduction skipped. Your identity and progress are kept.')).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole('link', { name: 'Play now' })).toBeVisible();
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Your next step' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your starting point' })).toHaveCount(0);
   state.replace({ ...state.get(), status: 'in_progress', intro_started_at: '2026-11-12T10:00:00Z', intro_started: 2, intro_closed: 2 });
   await page.reload();
   await expect(page.getByText('2 of 5 introductory puzzles closed')).toBeVisible();

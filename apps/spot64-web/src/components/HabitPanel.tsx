@@ -14,6 +14,8 @@ const TARGET_STATUSES: Record<string, string> = {
   invalidated: 'Current pattern evidence is invalid',
 };
 
+const DEFAULT_GOAL = 3;
+
 function TargetEvidence({ target, pending, onRefresh }: {
   target: HabitTargetRead;
   pending: boolean;
@@ -48,10 +50,11 @@ function TargetEvidence({ target, pending, onRefresh }: {
   </div>;
 }
 
-export function HabitPanel({ playerId, patterns, onNavigate }: {
+export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
   playerId: string;
   patterns: PatternsReport;
   onNavigate?: (path: string) => void;
+  today?: boolean;
 }) {
   const [summary, setSummary] = useState<HabitSummaryRead | null>(null);
   const [streak, setStreak] = useState<PuzzleStreakRead | null>(null);
@@ -141,8 +144,14 @@ export function HabitPanel({ playerId, patterns, onNavigate }: {
   const topTarget = summary?.targets.find(target => target.code === top?.diagnosis);
   const otherTargets = summary?.targets.filter(target => target.code !== top?.diagnosis) ?? [];
 
-  return <div className="habit-panels">
-    <Panel className="habit-daily" aria-label="Daily qualifying-solve goal">
+  const hasHabitHistory = Boolean(summary && (
+    summary.qualifying_solves > 0 || summary.best_streak > 0 || summary.pending_goal !== null || summary.goal !== DEFAULT_GOAL
+    || summary.days.some(day => day.utc_day !== summary.utc_day || day.qualifying_solves > 0 || day.withdrawn_sources > 0)
+  ) || (streak && (streak.current > 0 || streak.best > 0)));
+  const showDaily = !today || hasHabitHistory || Boolean(error || streakError || goalError || changeError || message || pending);
+
+  return <div className={`habit-panels${today ? ' today-habits' : ''}`}>
+    {showDaily ? <Panel className="habit-daily" aria-label="Daily qualifying-solve goal">
       <h2>Your daily qualifying solves</h2>
       {(error || streakError || goalError || changeError) ? <div role="alert" tabIndex={-1} ref={errorRef}>
         {error ? <p>{error}</p> : null}
@@ -193,8 +202,8 @@ export function HabitPanel({ playerId, patterns, onNavigate }: {
       {streak ? <p>{streak.current} current · {streak.best} best consecutive qualifying puzzle solves.{streak.reset_reason ? ` Reset reason: ${streak.reset_reason}.` : ''}</p>
         : !streakError ? <p role="status">Loading puzzle solve streak…</p> : null}
       <p>This is the puzzle mode’s solve streak, not a calendar-day streak.</p>
-    </Panel>
-    <PatternCard report={patterns} onNavigate={onNavigate}>
+    </Panel> : null}
+    {!today || top ? <PatternCard report={patterns} onNavigate={onNavigate}>
       {topTarget ? <TargetEvidence target={topTarget} pending={pending} onRefresh={() => void act(
         () => ApiClient.refreshHabitTarget(playerId, topTarget.id), 'Tracked evidence refreshed. Historical awards and met days are preserved.',
       )} />
@@ -205,7 +214,7 @@ export function HabitPanel({ playerId, patterns, onNavigate }: {
           <p>Track three first-recorded-attempt same-pattern successes at distinct source positions across at least two games, then five eligible games. Short or exhausted retry supply means insufficient evidence; Theme runs cannot substitute.</p>
           <p>Lesson hints are app-reported. Diagnosis uses a ≥150cp threshold. Tracking is not a mastery or cure claim.</p>
         </div> : null}
-    </PatternCard>
+    </PatternCard> : null}
     {otherTargets.map(target => <Panel aria-label={`Tracked pattern: ${target.pattern_snapshot.name}`} key={target.id}>
       <h2>Tracked pattern: {target.pattern_snapshot.name}</h2>
       <p>This target stays tracked even when the top recurring pattern changes. The following coverage was saved when tracking began.</p>

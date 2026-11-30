@@ -24,7 +24,6 @@
 .critical-moment-review { max-width: var(--workspace-max); }
 
 .play-setup { width: 100%; max-width: var(--reading-max); }
-.today-panels,
 .profile-records,
 .habit-panels { align-items: start; gap: var(--layout-gap); }
 

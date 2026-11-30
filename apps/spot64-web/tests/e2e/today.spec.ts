@@ -1,10 +1,18 @@
 import { expect, test } from '@playwright/test';
 import { mockTodayReports, prepareToday } from './today';
+import { onboardingFixture } from '../../src/components/strength.test-fixtures';
 
 const gameId = '00000000-0000-0000-0000-000000000001';
 
 test('first visit creates a named player once and opens Today', async ({ page }) => {
   await mockTodayReports(page);
+  await page.route('**/v1/players/*/onboarding', route => route.fulfill({ json: onboardingFixture }));
+  await page.route('**/v1/puzzles/active', route => route.fulfill({ json: {
+    status: 'empty', run: null, message: 'Import puzzles to begin.',
+    daily: { utc_day: '2026-11-13', rating: 1200, rated_count: 0, provisional: true, overdue_count: 0,
+      total: 0, completed: 0, remaining: 0, actual_mix: { due: 0, weak: 0, exploration: 0 }, message: '' },
+    streak: { current: 0, best: 0, reset_reason: null },
+  } }));
   const registrations: Array<{ id: string; display_name: string }> = [];
   await page.route('**/v1/players', async route => {
     const player = route.request().postDataJSON() as { id: string; display_name: string };
@@ -17,9 +25,8 @@ test('first visit creates a named player once and opens Today', async ({ page })
   await page.getByLabel('Display name').fill('Ada');
   await page.getByRole('button', { name: 'Start learning' }).click();
   await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
-  for (const action of ['Play', 'Train', 'Review']) {
-    await expect(page.locator('main').getByRole('button', { name: new RegExp(`^${action}`) })).toBeVisible();
-  }
+  await expect(page.locator('main').getByRole('heading', { level: 2 })).toHaveText(['Your starting point', 'Your next step']);
+  await expect(page.getByRole('region', { name: 'Your next step' }).getByRole('button', { name: /^Play/ })).toBeVisible();
   expect(registrations).toHaveLength(1);
   expect(registrations[0].display_name).toBe('Ada');
   await page.reload();
@@ -45,7 +52,7 @@ test('Today links an analysed game and uses skill names rather than codes', asyn
   await page.goto('/');
   await expect(page.getByLabel('Today in figures')).toContainText(/Spot64 puzzle rating\s*1200\s*Provisional, 0 rated puzzles/);
   await expect(page.getByText('3 of 10 completed · 7 remaining · 2 overdue reviews')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Continue puzzles' })).toHaveAttribute('href', '/puzzles');
+  await expect(page.getByRole('link', { name: 'Start puzzles' })).toHaveAttribute('href', '/puzzles');
   await expect(page.getByRole('listitem').filter({ hasText: /^(Hanging piece|Pin)$/ })).toHaveText(['Hanging piece', 'Pin']);
   await expect(page.locator('main')).not.toContainText('board_awareness.hanging_piece');
   await expect(page.locator('main')).not.toContainText('tactics.pin');
@@ -53,6 +60,46 @@ test('Today links an analysed game and uses skill names rather than codes', asyn
   await expect(page).toHaveURL(`/games/${gameId}/analysis`);
   await expect(page.getByRole('heading', { name: 'Game review' })).toBeVisible();
 });
+
+for (const width of [1280, 390]) {
+  test(`Today orders panels and keeps rows aligned at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await prepareToday(page);
+    let isNew = true;
+    await page.route('**/v1/players/*/onboarding', route => route.fulfill({ json: { ...onboardingFixture, status: isNew ? 'pending' : 'completed' } }));
+    await page.route('**/v1/puzzles/active', route => route.fulfill({ json: {
+      status: isNew ? 'empty' : 'idle', run: null, message: '',
+      daily: { utc_day: '2026-11-13', rating: 1200, rated_count: 0, provisional: true, overdue_count: 0,
+        total: isNew ? 0 : 10, completed: 0, remaining: isNew ? 0 : 10, actual_mix: { due: 0, weak: 0, exploration: 0 }, message: '' },
+      streak: { current: 0, best: 0, reset_reason: null },
+    } }));
+    await page.route('**/v1/players/*/games*', route => route.fulfill({ json: {
+      items: isNew ? [] : [{ id: gameId, white: 'Ada', black: 'Bot', result: '1-0', date: '', created_at: '', diagnosis_count: 1 }], next_cursor: null,
+    } }));
+    await page.route('**/v1/reports/weekly?*', route => route.fulfill({ json: {
+      player_id: 'player-1', games_played: isNew ? 0 : 1, active_concepts_observed: isNew ? 0 : 1, top_recurring_diagnosis: null,
+      active_mastery: isNew ? [] : [{ concept_code: 'tactics.pin', name: 'Pin', mastery: 0.8 }],
+    } }));
+    await page.goto('/');
+    await expect(page.locator('main').getByRole('heading', { level: 2 })).toHaveText(['Your starting point', 'Your next step']);
+    const assessment = (await page.getByRole('region', { name: 'Your starting point' }).boundingBox())!;
+    const next = (await page.getByRole('region', { name: 'Your next step' }).boundingBox())!;
+    expect(next.y).toBeGreaterThanOrEqual(assessment.y + assessment.height);
+    isNew = false;
+    await page.reload();
+    await expect(page.locator('main').getByRole('heading', { level: 2 })).toHaveText(['Your next step', 'Your latest game', 'Your puzzle practice', 'Skills to practise']);
+    const practice = (await page.getByRole('region', { name: 'Your puzzle practice' }).boundingBox())!;
+    const skills = (await page.getByRole('region', { name: 'Skills to practise' }).boundingBox())!;
+    if (width > 767) {
+      expect(practice.y).toBeCloseTo(skills.y);
+      expect(practice.height).toBeCloseTo(skills.height);
+    } else {
+      expect(skills.y).toBeGreaterThanOrEqual(practice.y + practice.height);
+      expect(practice.width).toBeCloseTo(skills.width);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+}
 
 for (const width of [1280, 390]) {
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -66,7 +113,8 @@ for (const width of [1280, 390]) {
       await page.route('**/v1/coaches/*/dashboard', route => route.fulfill({ json: { coach_id: 'player-1', students: [] } }));
       await page.route('**/v1/content/famous-games', route => route.fulfill({ json: [] }));
       await page.goto('/');
-      await expect(page.getByText('More eligible analysed games are needed before recurrence can be assessed.')).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Your next step' })).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Recurring pattern' })).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await testInfo.attach(`today-${width}-${colorScheme}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
       const nav = page.getByRole('navigation', { name: 'Main navigation' });

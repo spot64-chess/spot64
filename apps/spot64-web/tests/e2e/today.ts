@@ -13,11 +13,24 @@ export async function mockTodayReports(page: Page): Promise<void> {
     }
     return route.fulfill({ json: { ...onboardingFixture, manual_bot_level: body.bot_level, preferred_bot_level: body.bot_level } });
   });
-  await page.route('**/v1/puzzles/daily', route => route.fulfill({ json: {
+  const daily = {
     utc_day: '2026-11-13', rating: 1200, rated_count: 0, provisional: true,
     overdue_count: 2, total: 10, completed: 3, remaining: 7,
     actual_mix: { due: 4, weak: 5, exploration: 1 },
     message: "Today's stable set resets at 00:00 UTC.",
+  };
+  await page.route('**/v1/puzzles/daily', route => route.fulfill({ json: daily }));
+  await page.route('**/v1/puzzles/active', route => route.fulfill({ json: {
+    status: 'idle', run: null, daily, streak: { current: 0, best: 0, reset_reason: null }, message: 'Choose a practice mode, then Start.',
+  } }));
+  await page.route('**/v1/players/*/habit', route => route.fulfill({ json: {
+    utc_day: '2026-11-13', goal: 3, qualifying_solves: 0, remaining: 3,
+    pending_goal: null, pending_effective_day: null, current_streak: 0, best_streak: 0,
+    reset_at: '2026-11-14T00:00:00Z', day_status: 'in_progress', days: [], targets: [],
+    supply: { remaining_daily_slots: 7, eligible_lesson_retries: 0, extra_modes_available: false }, evidence_limits: '',
+  } }));
+  await page.route('**/v1/puzzles/modes', route => route.fulfill({ json: {
+    themes: [], streak: { current: 0, best: 0, reset_reason: null },
   } }));
   await page.route('**/v1/bots', route => route.fulfill({ json: [
     { level: 1, name: 'Beginner fixture', description: 'A friendly opponent' },

@@ -35,11 +35,6 @@ vi.mock('./api/client', async (importOriginal) => {
       getGameAnalysisStatus: vi.fn().mockResolvedValue({ status: 'not_analysed' }),
       getPlayerGames: vi.fn(),
       getWeeklyReport: vi.fn(),
-      getPuzzleDaily: vi.fn().mockResolvedValue({
-        utc_day: '2026-11-13', rating: 1200, rated_count: 0, provisional: true,
-        overdue_count: 4, total: 10, completed: 2, remaining: 8,
-        actual_mix: { due: 4, weak: 5, exploration: 1 }, message: 'Your daily set is ready.',
-      }),
       getFamousGames: vi.fn().mockResolvedValue([]),
       getCoachDashboard: vi.fn().mockResolvedValue({ coach_id: 'player-1', students: [] }),
       createGame: vi.fn(),
@@ -124,14 +119,22 @@ describe('App', () => {
   });
 
   it('shows separate puzzle progress on Today without starting a run and links to puzzles', async () => {
+    vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValueOnce({
+      status: 'idle', run: null, message: '',
+      daily: {
+        utc_day: '2026-11-13', rating: 1200, rated_count: 0, provisional: true,
+        overdue_count: 4, total: 10, completed: 2, remaining: 8,
+        actual_mix: { due: 4, weak: 5, exploration: 1 }, message: 'Your daily set is ready.',
+      }, streak: { current: 0, best: 0, reset_reason: null },
+    });
     render(<App />);
     expect(await screen.findByLabelText('Today in figures')).toHaveTextContent(/Spot64 puzzle rating1200Provisional, \d+ rated puzzles/);
     expect(screen.getByText(/2 of 10 completed.*8 remaining.*4 overdue reviews/)).toBeInTheDocument();
-    expect(ApiClient.getPuzzleDaily).toHaveBeenCalledTimes(1);
+    expect(ApiClient.getActivePuzzleRun).toHaveBeenCalledTimes(1);
     expect(ApiClient.startPuzzleRun).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('link', { name: 'Continue puzzles' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Start puzzles' }));
     expect(window.location.pathname).toBe('/puzzles');
-    await waitFor(() => expect(ApiClient.getActivePuzzleRun).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(ApiClient.getActivePuzzleRun).toHaveBeenCalledTimes(2));
     expect(ApiClient.startPuzzleRun).not.toHaveBeenCalled();
   });
 
@@ -455,10 +458,10 @@ it('links the latest analysed game and orders weakest skills by name without cod
   const skills = await screen.findByRole('heading', { name: 'Skills to practise' });
   expect(within(skills.parentElement!).getAllByRole('listitem').map(item => item.textContent)).toEqual(['Hanging piece', 'Pin']);
   expect(screen.queryByText(/board_awareness|tactics\.pin/)).not.toBeInTheDocument();
-  expect(screen.getByRole('group', { name: 'Choose your next step' })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Your next step' })).toBeInTheDocument();
   expect(screen.getByText('Unfinished · 1 lesson')).toBeInTheDocument();
   expect(screen.getByLabelText('Today in figures')).toHaveTextContent('Games this week1Last 7 days');
-  expect(screen.queryByText('Newer player vs Bot')).not.toBeInTheDocument();
+  expect(screen.getByText('Newer player vs Bot')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('link', { name: 'Review this game' }));
   expect(window.location.pathname).toBe(`/games/${gameId}/analysis`);
   await waitFor(() => expect(ApiClient.getGameReview).toHaveBeenCalledWith(gameId));
@@ -548,7 +551,8 @@ it('adopts another tab’s stored identity on a storage event and removes its li
   expect(screen.queryByLabelText('Display name')).not.toBeInTheDocument();
   await waitFor(() => expect(ApiClient.getPlayerGames).toHaveBeenCalledWith('other-tab-player'));
   expect(fetchMock).not.toHaveBeenCalled();
-  expect(await screen.findByText('No reviewed mistakes to show yet. Analyse a game from Review, or play or import a game.')).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Your next step' })).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Your latest game' })).not.toBeInTheDocument();
   view.unmount();
   expect(removeListener).toHaveBeenCalledWith('storage', storageListener);
 });

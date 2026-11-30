@@ -8,14 +8,15 @@ export const DECLARED_LEVEL_LABELS: Record<DeclaredLevel, string> = {
   beginner: 'Beginner', developing: 'Developing', club: 'Club', advanced: 'Advanced', not_sure: 'Not sure',
 };
 
-export function OnboardingCard({ onNavigate, onChange }: {
+export function OnboardingCard({ onNavigate, onChange, initialRecord }: {
   onNavigate?: (path: string) => void;
-  onChange?: () => void;
+  onChange?: (record: PlayerOnboardingRead) => void;
+  initialRecord?: PlayerOnboardingRead;
 }) {
   const playerId = getActivePlayerId();
   const id = useId();
-  const [record, setRecord] = useState<PlayerOnboardingRead | null>(null);
-  const [level, setLevel] = useState<DeclaredLevel>('not_sure');
+  const [record, setRecord] = useState<PlayerOnboardingRead | null>(initialRecord ?? null);
+  const [level, setLevel] = useState<DeclaredLevel>(initialRecord?.declared_level ?? 'not_sure');
   const [editing, setEditing] = useState(false);
   const [deferred, setDeferred] = useState(false);
   const [pending, setPending] = useState(false);
@@ -31,6 +32,7 @@ export function OnboardingCard({ onNavigate, onChange }: {
   }, [editing]);
 
   useEffect(() => {
+    if (initialRecord) return;
     let cancelled = false;
     void ApiClient.getPlayerOnboarding(playerId).then(result => {
       if (cancelled) return;
@@ -40,7 +42,7 @@ export function OnboardingCard({ onNavigate, onChange }: {
       if (!cancelled) setError(cause instanceof Error ? cause.message : 'Could not load your introduction.');
     });
     return () => { cancelled = true; };
-  }, [playerId, request]);
+  }, [playerId, request, initialRecord]);
 
   const save = async (data: OnboardingAction) => {
     if (busy.current) return;
@@ -54,7 +56,7 @@ export function OnboardingCard({ onNavigate, onChange }: {
         : data.action === 'skip' ? 'Introduction skipped. Your identity and progress are kept.'
           : 'Continue whenever you like. Your identity and progress are kept.');
       heading.current?.focus();
-      onChange?.();
+      onChange?.(result);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not save your choice.');
     } finally { busy.current = false; setPending(false); }
@@ -101,10 +103,10 @@ export function OnboardingCard({ onNavigate, onChange }: {
             event.preventDefault(); onNavigate('/puzzles');
           }}>Start/resume daily puzzles</a>
         </div> : null}
-        <a href="/play" onClick={event => {
+        {!initialRecord || record.status === 'in_progress' ? <a href="/play" onClick={event => {
           if (!onNavigate || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           event.preventDefault(); onNavigate('/play');
-        }}>Play now</a>
+        }}>Play now</a> : null}
       </> : null}
     </Panel>
   );

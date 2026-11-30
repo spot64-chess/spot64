@@ -77,7 +77,6 @@
 .study-card.btn--primary .piece-mark { color: var(--brass-2); }
 .study-link, .support-list a, .puzzles-mistake-list a { display: inline-block; min-height: 28px; }
 .study-link { font-weight: 600; }
-.today-panels > .felt-plate, .today-panels > .habit-panels { grid-column: 1 / -1; }
 .today-skills { margin: 0; padding: 0; list-style: none; counter-reset: skill; }
 .today-skills > li { padding-block: var(--space-2); border-bottom: 1px solid var(--line); }
 .today-skills > li:last-child { border-bottom: 0; }

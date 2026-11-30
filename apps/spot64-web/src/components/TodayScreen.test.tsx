@@ -1,0 +1,122 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiClient } from '../api/client';
+import type * as ClientModule from '../api/client';
+import type { HabitSummaryRead, PatternsReport, PuzzleDailyRead, PuzzleRunRead, WeeklyReport } from '../api/types';
+import { TodayScreen } from './TodayScreen';
+import { onboardingFixture } from './strength.test-fixtures';
+
+vi.mock('../api/client', async importOriginal => {
+  const actual = await importOriginal<typeof ClientModule>();
+  return { ...actual, getActivePlayerId: () => 'player-1', ensurePlayerAuthorization: async () => 'player-1',
+    ApiClient: { ...actual.ApiClient, getPlayerGames: vi.fn(), getWeeklyReport: vi.fn(), getPlayerPatterns: vi.fn(),
+      getActivePuzzleRun: vi.fn(), getPlayerOnboarding: vi.fn(), updatePlayerOnboarding: vi.fn(),
+      getPlayerHabit: vi.fn(), getPuzzleModes: vi.fn(), startPuzzleRun: vi.fn() } };
+});
+
+const daily: PuzzleDailyRead = {
+  utc_day: '2026-11-13', rating: 1200, rated_count: 0, provisional: true,
+  overdue_count: 0, total: 0, completed: 0, remaining: 0,
+  actual_mix: { due: 0, weak: 0, exploration: 0 }, message: 'No puzzle supply.',
+};
+const streak = { current: 0, best: 0, reset_reason: null };
+const weekly: WeeklyReport = {
+  player_id: 'player-1', games_played: 0, active_concepts_observed: 0, active_mastery: [], top_recurring_diagnosis: null,
+};
+const patterns: PatternsReport = {
+  player_id: 'player-1', minimum_occurrences: 3, eligible_game_count: 0, status: 'insufficient_data', recurring_diagnoses: [],
+};
+const habit: HabitSummaryRead = {
+  utc_day: daily.utc_day, goal: 3, qualifying_solves: 0, remaining: 3,
+  pending_goal: null, pending_effective_day: null, current_streak: 0, best_streak: 0,
+  reset_at: '2026-11-14T00:00:00Z', day_status: 'in_progress',
+  days: [{ utc_day: daily.utc_day, goal: 3, qualifying_solves: 0, met: false, withdrawn_sources: 0 }],
+  supply: { remaining_daily_slots: 0, eligible_lesson_retries: 0, extra_modes_available: false },
+  targets: [], evidence_limits: 'Only qualifying results count.',
+};
+const pattern = {
+  diagnosis: 'tactics.pin', name: 'Pin', template: 'A pinned piece cannot move.', occurrence_count: 3,
+  game_ids: ['one', 'two', 'three'], evidence_references: [], total_occurrences: 3, scored_occurrences: 3, observed_loss: 0.2,
+};
+const game = { id: 'game-1', white: 'Ada', black: 'Bot', result: '1-0', date: '', created_at: '', diagnosis_count: 1, variant: 'chess' };
+
+beforeEach(() => {
+  vi.setSystemTime(new Date('2026-11-13T12:00:00Z'));
+  vi.clearAllMocks();
+  vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({ items: [], next_cursor: null });
+  vi.mocked(ApiClient.getWeeklyReport).mockResolvedValue(weekly);
+  vi.mocked(ApiClient.getPlayerPatterns).mockResolvedValue(patterns);
+  vi.mocked(ApiClient.getPlayerOnboarding).mockResolvedValue(onboardingFixture);
+  vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'empty', run: null, daily, streak, message: '' });
+  vi.mocked(ApiClient.getPlayerHabit).mockResolvedValue(habit);
+  vi.mocked(ApiClient.getPuzzleModes).mockResolvedValue({ themes: [], streak });
+});
+afterEach(() => vi.useRealTimers());
+
+const panelHeadings = () => screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent);
+
+async function showToday() {
+  const navigate = vi.fn();
+  render(<TodayScreen onNavigate={navigate} />);
+  await screen.findByRole('heading', { name: 'Your next step' });
+  await act(async () => {});
+  return navigate;
+}
+
+describe('Today', () => {
+  it('puts the new player’s assessment first, offers one next step and hides empty progress', async () => {
+    const navigate = await showToday();
+    expect(panelHeadings()).toEqual(['Your starting point', 'Your next step']);
+    expect(screen.getByRole('radio', { name: 'Not sure' })).toBeChecked();
+    const next = within(screen.getByRole('region', { name: 'Your next step' }));
+    expect(next.getAllByRole('button')).toHaveLength(1);
+    fireEvent.click(next.getByRole('button', { name: /^Play/ }));
+    expect(navigate).toHaveBeenCalledWith('/play');
+    expect(screen.queryByLabelText('Today in figures')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Continue puzzles' })).not.toBeInTheDocument();
+    expect(ApiClient.startPuzzleRun).not.toHaveBeenCalled();
+  });
+
+  it.each(['completed', 'skipped'] as const)('puts the next step before games and progress for a %s introduction', async status => {
+    vi.mocked(ApiClient.getPlayerOnboarding).mockResolvedValue({ ...onboardingFixture, status });
+    vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({ items: [game], next_cursor: null });
+    vi.mocked(ApiClient.getWeeklyReport).mockResolvedValue({ ...weekly, games_played: 1, active_concepts_observed: 1,
+      active_mastery: [{ concept_code: 'tactics.pin', name: 'Pin', mastery: 0.3 }] });
+    vi.mocked(ApiClient.getPlayerPatterns).mockResolvedValue({ ...patterns, status: 'recurring_diagnosis', recurring_diagnoses: [pattern] });
+    vi.mocked(ApiClient.getPlayerHabit).mockResolvedValue({ ...habit, qualifying_solves: 1, remaining: 2 });
+    vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'idle', run: null, daily: { ...daily, total: 10, remaining: 10 }, streak, message: '' });
+    const navigate = await showToday();
+    expect(panelHeadings()).toEqual(['Your next step', 'Your latest game', 'Your puzzle practice', 'Skills to practise', 'Your daily qualifying solves', 'Recurring pattern']);
+    const figures = screen.getByLabelText('Today in figures');
+    expect(screen.getByRole('heading', { name: 'Your latest game' }).compareDocumentPosition(figures) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(figures).toHaveTextContent('Games this week1');
+    expect(screen.getByRole('link', { name: 'Start puzzles' })).toHaveAttribute('href', '/puzzles');
+    expect(screen.queryByRole('link', { name: 'Continue puzzles' })).not.toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('region', { name: 'Your next step' })).getByRole('button', { name: /^Train/ }));
+    expect(navigate).toHaveBeenCalledWith('/training');
+  });
+
+  it('suggests continuing only a real active puzzle and keeps unrelated panels hidden', async () => {
+    vi.mocked(ApiClient.getPlayerOnboarding).mockResolvedValue({ ...onboardingFixture, status: 'not_offered' });
+    const run: PuzzleRunRead = { run_id: 'run-1', puzzle_id: 'puzzle-1', fen: '', setup: '', played_moves: [],
+      cursor: 0, revision: 0, wrong_attempts: 0, maximum_wrong_attempts: 3, state: 'active', hint_step: 0, hints: [],
+      selection_reason: null, widening: null, rated: false, daily, mode: 'theme', theme: 'pin', streak };
+    vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'ready', run, daily, streak, message: '' });
+    const navigate = await showToday();
+    expect(panelHeadings()).toEqual(['Your next step', 'Your puzzle practice']);
+    expect(screen.getByRole('link', { name: 'Continue puzzles' })).toHaveAttribute('href', '/puzzles');
+    expect(screen.queryByRole('link', { name: 'Start puzzles' })).not.toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('region', { name: 'Your next step' })).getByRole('button', { name: /^Continue puzzles/ }));
+    expect(navigate).toHaveBeenCalledWith('/puzzles');
+    expect(ApiClient.startPuzzleRun).not.toHaveBeenCalled();
+  });
+
+  it('removes the self-assessment immediately after a server-confirmed skip and focuses the next step', async () => {
+    vi.mocked(ApiClient.updatePlayerOnboarding).mockResolvedValue({ ...onboardingFixture, status: 'skipped' });
+    await showToday();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip introduction' }));
+    expect(await screen.findByText('Introduction skipped. Your identity and progress are kept.')).toBeInTheDocument();
+    expect(panelHeadings()).toEqual(['Your next step']);
+    expect(screen.getByRole('button', { name: /^Play/ })).toHaveFocus();
+  });
+});
