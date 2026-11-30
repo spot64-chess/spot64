@@ -4,24 +4,24 @@
 
 # High-risk code: saved data, authentication, data export, import, reset and
 # deletion, the desktop shell, builds and dependencies. The other person approves.
-/src/spot64/persistence/            @Mathews-Tom @sydches
-/src/spot64/api/auth.py             @Mathews-Tom @sydches
-/src/spot64/api/middleware.py       @Mathews-Tom @sydches
-/src/spot64/api/desktop_security.py @Mathews-Tom @sydches
-/src/spot64/api/data_lifecycle.py   @Mathews-Tom @sydches
-/src/spot64/api/progress.py         @Mathews-Tom @sydches
-/src/spot64/desktop_backups.py      @Mathews-Tom @sydches
-/src/spot64/desktop_import.py       @Mathews-Tom @sydches
-/src/spot64/desktop_server.py       @Mathews-Tom @sydches
-/apps/spot64-desktop/               @Mathews-Tom @sydches
-/apps/spot64-web/package.json       @Mathews-Tom @sydches
-/scripts/release/                   @Mathews-Tom @sydches
-/scripts/build-server.py            @Mathews-Tom @sydches
-/spot64-server.spec                 @Mathews-Tom @sydches
-/Dockerfile                         @Mathews-Tom @sydches
-/pyproject.toml                     @Mathews-Tom @sydches
-/uv.lock                            @Mathews-Tom @sydches
-/pnpm-lock.yaml                     @Mathews-Tom @sydches
+/src/spot64/persistence/            @spot64-chess/maintainers
+/src/spot64/api/auth.py             @spot64-chess/maintainers
+/src/spot64/api/middleware.py       @spot64-chess/maintainers
+/src/spot64/api/desktop_security.py @spot64-chess/maintainers
+/src/spot64/api/data_lifecycle.py   @spot64-chess/maintainers
+/src/spot64/api/progress.py         @spot64-chess/maintainers
+/src/spot64/desktop_backups.py      @spot64-chess/maintainers
+/src/spot64/desktop_import.py       @spot64-chess/maintainers
+/src/spot64/desktop_server.py       @spot64-chess/maintainers
+/apps/spot64-desktop/               @spot64-chess/maintainers
+/apps/spot64-web/package.json       @spot64-chess/maintainers
+/scripts/release/                   @spot64-chess/maintainers
+/scripts/build-server.py            @spot64-chess/maintainers
+/spot64-server.spec                 @spot64-chess/maintainers
+/Dockerfile                         @spot64-chess/maintainers
+/pyproject.toml                     @spot64-chess/maintainers
+/uv.lock                            @spot64-chess/maintainers
+/pnpm-lock.yaml                     @spot64-chess/maintainers
 
 # The rules: only the owner approves (CONTRIBUTING.md, "Changing the rules").
 /CONTRIBUTING.md                    @Mathews-Tom
