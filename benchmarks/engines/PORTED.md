@@ -2,6 +2,15 @@
 
 These records were made before the project moved to this repository. The commits, file digests and branches they name belong to the earlier repository, so they are not in this history and may differ from the files here. No measurement changed. A changed digest below means edits of these kinds only: the project's name, paths, ticket references, and one sentence that the edits had broken. The notes name `~/.local/opt/engines/MANIFEST.md`, a file on the recording machine that is not in this repository; `benchmarks/engines/linux-builds.md` lists the builds. "This branch" and "the runner branch" in the notes are branches of the earlier repository.
 
+Limits of these records:
+
+- `variants_probe_20261128_002851.manifest.json` and `variants_probe_20261128_002924.manifest.json`: the edit renamed one environment key inside the manifest. Each `run_id` is the digest of the original manifest, so it does not recompute from the file here. The records carry the same `run_id`.
+- `compat_20261127_150931`, `compat_20261127_172455` and `compat_20261127_201411` record no commit, dirty flag, profile digest or binary digest.
+- `results_20261125_224843` records no commit, dirty flag, configuration digest or binary digest.
+- `ladder_strength_20261127_201535` has no manifest, so it cannot be resumed or summarised. It is kept as history. The table in `docs/engines.md` uses `ladder_strength_20261127_231952` only.
+- The Fairy-Max licence cell in four compatibility summaries says "not stated at source". `docs/engines.md` gives the licence found later.
+- The follow-up that `compat_20261127_172455.md` names is no longer in `docs/engines.md`.
+
 | File | SHA-256 before | SHA-256 here |
 | --- | --- | --- |
 | `benchmarks/engines/results/.gitignore` | `318d9a16533732a69cda7bb7b174ee392fdd15be3d72a114cd8f2d51f3eab510` | the same |

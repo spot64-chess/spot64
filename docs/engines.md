@@ -430,7 +430,7 @@ SPOT64_TEST_SECOND_ENGINE="$PWD/tests/fixtures/scripted_uci_engine.py" uv run py
 
 The [`compare_engines.py`](../benchmarks/engines/compare_engines.py) benchmark and [`engines.toml`](../benchmarks/engines/engines.toml) configuration use five fixed positions, 1,000,000 nodes, MultiPV 3, one thread, 64 MB hash, `UCI_ShowWDL` on where declared, and a fresh game per position. PV length depends on the node budget and when each engine sends its last `info` line. The benchmark compares variation length and detail, not playing strength. Neural and alpha-beta engines' nodes are not directly comparable.
 
-Measured on 2026-11-25 (`benchmarks/engines/results/results_20261125_224843.jsonl`); one run on one machine, so variation length and detail only. These results were recorded before the project moved to this repository; the commits they name are not in its history.
+Measured on 2026-11-25 (`benchmarks/engines/results/results_20261125_224843.jsonl`); one run on one Windows machine, so variation length and detail only. The records hold no commit, configuration digest or binary digest. These results were recorded before the project moved to this repository; the commits they name are not in its history.
 
 | Engine | Licence | UCI | MultiPV | WDL | Strength options | PV length per line: start / Ruy Lopez / Kiwipete / Lucena / mate-in-one | Median PV length | Median depth / seldepth |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -439,7 +439,6 @@ Measured on 2026-11-25 (`benchmarks/engines/results/results_20261125_224843.json
 | Berserk 20261114 | GPL-3.0 | yes | yes | yes (default on) | none | 18-19-21 / 15-18-17 / 13-21-24 / 22-22-32 / 1-21-20 | 20 | 18 / 24 |
 | Obsidian dev-16.15 | GPL-3.0 | yes | yes | no | none | 2-18-4 / 1-4-20 / 2-5-3 / 25-25-1 / 1-22-18 | 4 | 17 / not reported |
 | Koivisto 9.2 | GPL-3.0 | yes | **no** | no | none | 17 / 17 / 27 / 33 / 1 | 17 | 19 / 27 |
-| Lc0 | GPL-3.0 | yes | yes | with `UCI_ShowWDL` | none | not measured | — | — |
 
 Re-run: `uv run python -m benchmarks.engines.compare_engines benchmarks/engines/engines.toml`
 (`--resume <results.jsonl>` continues an interrupted run). Engines whose binary
@@ -506,7 +505,7 @@ These results were recorded before the project moved to this repository; the com
 
 Windows smoke (windows-4080, 2026-11-27): Stockfish 18 and Ethereal 14.40 from
 the comparison above, and the XBoard test engine
-`tests/fixtures/engines/fake_xboard.py`.
+`tests/fixtures/engines/fake_xboard.py`. No record of this run is stored, so the table cannot be recomputed.
 
 | Engine | game_analysis | focused_pass | hints | lesson_verification | analysis_board | bot_ladder | skill_level_opponent |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -523,18 +522,18 @@ the comparison above, and the XBoard test engine
    XBoard" (lesson verification: 2 lines).
 4. As 1, plus `MultiPV`.
 
-Linux run (linux-5090, 2026-11-27, commit `edda2ed`): the ten engines
-above plus Stockfish 11, Lc0 with the BT4 network, Caissa, Arasan, Ethereal,
-Berserk and Koivisto, from `benchmarks/engines/compat-linux.toml` with the
+Linux run (linux-5090, 2026-11-27, commit `edda2ed`): 18 engines. They are
+the rows of the table below, from `benchmarks/engines/compat-linux.toml` with the
 profiles in `config/engines/compat/linux/`. The states are copied from
 `benchmarks/engines/results/compat_20261127_202247.jsonl`, except the two Lc0
 rows, which come from `compat_20261127_233522.jsonl` (an Lc0-only rerun at
 `747152f`, after the profiles moved to wrapper scripts; same states as
 `202247`). The generated tables with the reason for every `unavailable` and
-`blocked` cell, and the run notes, are the `.md` files next to them. Each engine's source, tag and
-commit, build command, binary SHA-256 and network URL and SHA-256 are in
+`blocked` cell, and the run notes, are the `.md` files next to them. The sources and digests of the builds,
+and what was not recorded about them, are in
 [`benchmarks/engines/linux-builds.md`](../benchmarks/engines/linux-builds.md);
-the binary SHA-256 is also in every JSONL record. This table replaces nothing above.
+the binary SHA-256 is also in every record of these two files. 119 of the 126 records
+of `202247` say `dirty: true`; the notes next to it give the reason. This table replaces nothing above.
 
 | Engine | Version | Protocol | node_scale | game_analysis | focused_pass | hints | lesson_verification | analysis_board | bot_ladder | skill_level_opponent |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -681,8 +680,10 @@ The report also names the groups that a trace does not print.
 
 These results were recorded before the project moved to this repository; the commits they name are not in its history.
 
-Run on linux-5090 (2026-11-28, commit `5d34ff1`) over the 324 positions of
-`tests/fixtures/factors/positions.json` (34 are in check and skipped). Two other runs gave the same counts: commit
+The raw output of these runs is not stored, so the counts cannot be recomputed.
+
+Run on linux-5090 (2026-11-28, commit `5d34ff1`) over the 324 positions of the
+`positions.json` whose SHA-256 is below (34 are in check and skipped). Two other runs gave the same counts: commit
 `0130440`, which checks every row name, and the earlier parser (commit
 `214ddfe` for Stockfish 11, Fairy-Stockfish 14 and Rodent V, `87fad91` for the
 others).
