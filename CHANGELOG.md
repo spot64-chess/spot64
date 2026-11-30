@@ -5,3 +5,27 @@ All notable changes to Spot64 are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The package version in `pyproject.toml` is authoritative. Versioned sections are prepared in release pull requests; publication requires a separately authorized annotated tag and GitHub Release. The first release is 0.1.0.
 
 ## [Unreleased]
+
+## [0.1.0] - 2026-11-30
+
+The first Spot64 release. [Compatibility](docs/about.md#compatibility) states what later releases keep working.
+
+### Added
+
+- **Desktop app** for macOS Apple silicon, Windows x64 and Linux x64 in one window, with Python and three engines bundled: Caissa 2.0 analyses, Arasan 26.1 plays the bot levels, and Stockfish 18 is the alternative engine. Signed in-app updates come from GitHub Releases (**Settings → Updates**); Linux `.deb` installs update by hand. The same application also runs from source (`spot64-cli serve`) or a locally built Docker image.
+- **Play** the bot at eight relative levels as White, Black or Random, untimed with pair takebacks or timed with server-owned clocks. Premoves, a three-step hint ladder, unrated candidate grading, a blunder guard, and health meters for you and your opponent beside the board.
+- **Import and review** your own PGN or up to 50 public games by Lichess or Chess.com username. Every move is replayed with accuracy, a win-probability graph, up to three trusted key moments, good-move credit and lesson retries.
+- **Train** from diagnosed positions in your games: Daily Training, FSRS review scheduling, transfer exercises, opt-in coach mode, conversion practice, recurring-pattern evidence with before/after recurrence, daily goals and streaks.
+- **Puzzles** from the Lichess puzzle database (CC0), downloaded only when you choose **Download puzzles** or a file: daily sets, a separate puzzle rating, theme practice, an untimed solve streak and retries of your own mistakes.
+- **Library:** opening-family missions, famous games, community lesson packs whose moves the engine re-verifies on install, and Opening Explorer repertoire import, practice and comparison with your imported games.
+- **Analysis Board** with up to three engine lines, **Explain lines**, position health for both sides with eight evaluation factors, and seven chess variants with a user-installed engine.
+- **Profile** with named skills, accuracy by phase, colour and opening, puzzle-rating history, separate bot-result cohorts and a downloadable coach packet.
+- **Optional local wording** through a loopback Ollama service, off by default, with a narrator voice choice and a recommended model. Chess facts always come from verified evidence; rejected or unavailable wording falls back to the built-in template.
+- **Settings:** eleven piece sets and fifteen boards, including photographed wood and stone; light and dark appearance; move sounds; **Reset learning progress**; **Send feedback**, which drafts a GitHub issue and sends nothing itself.
+- **Your data stays local.** Player-scoped export, import and deletion through the local API; the desktop app backs up the database before any migration.
+
+### Known issues
+
+- The installers are not operating-system signed: the macOS app is ad-hoc signed and not notarized, and the Windows installer has no Authenticode signature. [Get started](docs/getting-started.md#open-an-unsigned-installer-safely) shows how to check a download and open it. Only the update bundles carry signatures, which the in-app updater verifies.
+- Win percentages and mistake detection read Caissa's scores on Stockfish's scale, which is provisional ([engines](docs/engines.md#bundled-engines)).
+- With the recommended narrator model, **Explain lines** on the Analysis Board falls back to the built-in template.
