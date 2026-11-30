@@ -2,7 +2,7 @@
 
 Question: how can a small local model word chess facts in a lively, human voice without saying anything false?
 
-Answer: code writes each fact, the model rewrites one fact per call as one styled sentence, and code checks every sentence before a player sees it. With this method, gemma4-e4b Q4_K_S (2.84 GiB of GPU memory) is 96% faithful and 96% faithful and lively on held-out positions, judged blind. One of the 5 held-out positions, H2, is illegal (see [Limits](#limits)); without it the result is 38 of 40 (95%) for both. Run 10 repeats the run 9 setup with the legal H2b: 48 of 50 (96%) are faithful, and 43 of 50 (86%) are faithful and lively. With whole-comment prompts, gemma4-e4b Q3_K_M reached 78–94% faithful and at most 80% faithful and lively (runs 4–5).
+Answer: code writes each fact, the model rewrites one fact per call as one styled sentence, and code checks every sentence before a player sees it. With this method, gemma4-e4b Q4_K_S (2.84 GiB of GPU memory by Ollama's `size_vram`, see [Limits](#limits)) is 96% faithful and 96% faithful and lively on held-out positions, judged blind. One of the 5 held-out positions, H2, is illegal (see [Limits](#limits)); without it the result is 38 of 40 (95%) for both. Run 10 repeats the run 9 setup with the legal H2b: 48 of 50 (96%) are faithful, and 43 of 50 (86%) are faithful and lively. With whole-comment prompts, gemma4-e4b Q3_K_M reached 78–94% faithful and at most 80% faithful and lively (runs 4–5).
 
 The result tables on this page are rebuilt from the stored records by `python -m benchmarks.narrator.voice summarise`. A test checks the counts without H2 against the same records. The code is in `benchmarks/narrator/voice/`, and the records are in `benchmarks/narrator/voice/results/`.
 

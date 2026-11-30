@@ -6,7 +6,7 @@ Decision (2026-11-27, factor pipeline): use **`gemma4-e4b-q3km`**, gemma-4-E4B-i
 
 These results were recorded before the project moved to this repository. The commits, branches and file digests they name belong to the earlier repository and are not in this history (see [PORTED.md](../../benchmarks/narrator/PORTED.md)).
 
-All numbers below are measured. Raw records and summaries are in `benchmarks/narrator/results/`.
+All numbers below are measured. Raw records and summaries are in `benchmarks/narrator/results/`, except for three that have no stored record: the Analysis Board prompt size (1,608 tokens), the Analysis Board GPU smoke run and the discarded playful run. `runs_20261126_211804` (9 models, `num_ctx` 8192) is stored, but this page does not use it.
 
 ## Shortlist (9 models and 2 quantizations)
 
@@ -127,7 +127,7 @@ No model meets the full bar. Two runs of one model differ by up to 7.6 points in
 
 Per model (factor run), median / max prompt tokens: 1,223 / 1,527 for the Qwen3.5-based models (both praxis, second-2b, qwen3.5); 1,243 / 1,565 for `granite4.2-8b`; 1,254 / 1,561 for the gemma4-e4b variants; 1,258 / 1,565 for `gemma4-12b`. On the Stockfish positions the maximum is 1,476. GPU memory at 4096 for every model is in the shortlist table. No call failed for the context: every provider error is an output-cap hit (`done_reason = length`).
 
-Recommendation: lower the local default `num_ctx` from 12288 to **4096** (`SPOT64_LOCAL_LLM_CONTEXT_TOKENS`, `DEFAULT_OLLAMA_CONTEXT_TOKENS`). The longest lesson prompt plus 2,048 output tokens is 3,613 tokens. The longest Analysis Board prompt (MultiPV 4) is 1,608 tokens ([narrator pipeline](../narrator-pipeline.md), prompt size), so it needs 3,656.
+Recommendation: lower the local default `num_ctx` from 12288 to **4096** (`SPOT64_LOCAL_LLM_CONTEXT_TOKENS`, `DEFAULT_OLLAMA_CONTEXT_TOKENS`). The longest lesson prompt plus 2,048 output tokens is 3,613 tokens. The longest Analysis Board prompt (MultiPV 4) is 1,608 tokens (no stored record), so it needs 3,656.
 
 ### Quantization variants of gemma4-e4b
 
@@ -372,7 +372,7 @@ Run-to-run noise: a first playful run, discarded because its header was `dirty` 
 
 ## Earlier runs (first pipeline only)
 
-These runs used the first six-model shortlist and the first prompt (commit `c589f317`, `assembly.py` sha256 `255ce24b73f9`, `num_ctx` 4096, `num_predict` 1024, no streaming). They do not apply to the current prompt. Config: `benchmarks/narrator/narrator_v1.toml`.
+These runs used the first six-model shortlist and the first prompt (commits `c589f317` for `162415`, `8d8cebb` for `145813` and `b08a9f5` for the CPU run; `assembly.py` sha256 `255ce24b73f9`, `num_ctx` 4096, `num_predict` 1024, no streaming). They do not apply to the current prompt. Config: `benchmarks/narrator/narrator_v1.toml`.
 
 ### First survey
 

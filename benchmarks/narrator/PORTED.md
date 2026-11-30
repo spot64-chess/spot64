@@ -1,8 +1,10 @@
 # Ported records
 
-These records were made before the project moved to this repository. The commits, file digests and branches they name belong to the earlier repository, so they are not in this history and may differ from the files here. No measurement changed. A changed digest below means edits of these kinds only: the project's name, paths, ticket references, line endings (CRLF to LF), corrected references to the earlier repository, and these redactions of text that a model wrote, each replaced by "removed": in `runs_20261126_145813.jsonl` a username and a game number in chess.com links; in `runs_20261126_162415.jsonl` the name of a real player, a passage that names real players and a chess club, a puzzle passage with HTML tags, and a tournament link.
+These records were made before the project moved to this repository. The commits, file digests and branches they name belong to the earlier repository, so they are not in this history and may differ from the files here. No measurement changed. A changed digest below means edits of these kinds only: the project's name, paths, ticket references, corrected references to the earlier repository, and these redactions of text that a model wrote, each replaced by "removed": in `runs_20261126_145813.jsonl` a username and a game number in chess.com links; in `runs_20261126_162415.jsonl` the name of a real player, a passage that names real players and a chess club, a puzzle passage with HTML tags, and a tournament link.
 
 The positions in these records come from Lichess games (the January 2013 rated standard archive of the [Lichess open database](https://database.lichess.org/), CC0). Each `evidence_ref` and `position_id` names its game. A model wrote some other links itself, and they name no source.
+
+Seven runs files name a positions set with digest `a515d7fd...`. That set is not in this repository, and the replay skips these files. The summaries of the three first-pipeline runs (`145813`, `162415` and `cpu/`) cannot be rebuilt with the runner here: it stops with an `AttributeError`, because the grounding function takes other arguments now.
 
 | File | SHA-256 before | SHA-256 here |
 | --- | --- | --- |

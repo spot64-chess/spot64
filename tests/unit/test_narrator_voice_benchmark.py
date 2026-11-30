@@ -420,7 +420,7 @@ PUBLISHED_HELDOUT_POSITIONS = {
 
 
 def test_model_table_matches_the_published_table() -> None:
-    """The one change: the label "(current default)" was dropped after the model study chose Q4_K_S."""
+    """The one change: the label "(current default)" was dropped."""
     assert models_table() == PUBLISHED_MODELS.replace(" (current default)", "")
 
 
