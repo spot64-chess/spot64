@@ -1,6 +1,8 @@
 # ruff: noqa: E501
+# The published table below is copied verbatim; its rows are longer than 100.
 """The narrator voice benchmark: verified facts, checked examples, blind sets, tables."""
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -10,8 +12,10 @@ import pytest
 
 from benchmarks.narrator.voice import data, pipeline, summarise, verify
 from benchmarks.narrator.voice.__main__ import main
-from benchmarks.narrator.voice.blind import RESULTS, build, join
+from benchmarks.narrator.voice.blind import RESULTS, RUN8_MODELS, SETS, build, join
 from benchmarks.narrator.voice.check import sentence_ok, violations
+from benchmarks.narrator.voice.pipeline import REPO_ROOT
+from benchmarks.narrator.voice.summarise import doc_tables, heldout_positions, models_table
 
 # --- Facts: every fact of every run is checked with python-chess -------------------------------
 
@@ -130,6 +134,15 @@ def test_the_sentence_check_rejects_a_new_square() -> None:
 # --- Blind sets ------------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("name", sorted(SETS))
+def test_stored_blind_sets_rebuild_exactly(name: str) -> None:
+    stored = SETS[name]
+    items, key = stored.build()
+    assert items == [json.loads(p.read_text()) for p in stored.item_paths()]
+    assert key == json.loads(stored.key_path().read_text())
+    assert len(stored.joined()) == len(key)
+
+
 def rows(arm: str, count: int) -> list[dict[str, Any]]:
     return [{"arm": arm, "test": "P4-fork", "text": f"{arm} {i}", "n": i} for i in range(count)]
 
@@ -156,6 +169,15 @@ def test_halves_refuse_an_odd_arm() -> None:
         build(sample, seed=1, prefix="x", facts="run5", key_fields=("arm",), halves_by="arm")
     items, _ = build(sample, seed=1, prefix="x", facts="run5", key_fields=("arm",))
     assert [len(i) for i in items] == [5]
+
+
+def test_stored_model_halves_hold_25_comments_per_model() -> None:
+    joined = SETS["run8-models"].joined()
+    for model in {r["model"] for r in joined}:
+        counts = [
+            sum(r["model"] == model and r["id"].startswith(f"m{h}") for r in joined) for h in (0, 1)
+        ]
+        assert counts == [25, 25], model
 
 
 def verdict(item_id: str, **change: Any) -> dict[str, Any]:
@@ -196,6 +218,18 @@ def test_join_refuses_a_bad_judgement_file(judgements: list[dict[str, Any]], mes
         join(KEY, judgements)
 
 
+def test_cli_blind_writes_the_key_outside_the_judges_folder(tmp_path: Path) -> None:
+    records = [str(RESULTS / "run9" / f"run9-{c}.jsonl") for c in ("A-gemma", "C-praxis-t0")]
+    args = ["blind", *records, "--facts", "heldout", "--seed", "1", "--prefix", "x"]
+    main([*args, "--out", str(tmp_path / "judge"), "--key-out", str(tmp_path / "key.json")])
+    assert [p.name for p in (tmp_path / "judge").iterdir()] == ["blind-items.json"]
+    key = json.loads((tmp_path / "key.json").read_text())
+    assert len(key) == 100
+    assert set(next(iter(key.values()))) == {"run", "test", "model", "own", "n"}
+    with pytest.raises(SystemExit, match="the judge would see the key"):
+        main([*args, "--out", str(tmp_path / "judge"), "--key-out", str(tmp_path / "judge" / "k")])
+
+
 def test_join_refuses_a_key_that_is_not_a_mapping_of_fields() -> None:
     with pytest.raises(ValueError, match="the key must map each item id"):
         join({"x001": "a"}, [verdict("x001")])
@@ -234,14 +268,26 @@ def test_run_checks_styles_rule_and_samples_before_any_call() -> None:
             pipeline.run(client, 8, **kwargs)
 
 
-def test_cli_writes_nothing_into_results() -> None:
+def test_cli_writes_nothing_into_results(tmp_path: Path) -> None:
     stored = RESULTS / "run8" / "run8-tal.jsonl"
-    before = stored.read_bytes() if stored.exists() else None
+    before = stored.read_bytes()
     with pytest.raises(SystemExit, match="stored measurements are immutable"):
         main(["run", "8", "--out", str(stored), "--force"])
     with pytest.raises(SystemExit, match="stored measurements are immutable"):
         main(["run", "8", "--out", str(RESULTS / "run8" / "new.jsonl")])
-    assert (stored.read_bytes() if stored.exists() else None) == before
+    with pytest.raises(SystemExit, match="stored measurements are immutable"):
+        main(
+            [
+                "blind",
+                "--stored",
+                "run8",
+                "--out",
+                str(RESULTS / "x"),
+                "--key-out",
+                str(tmp_path / "k"),
+            ]
+        )
+    assert stored.read_bytes() == before
     assert not (RESULTS / "run8" / "new.jsonl").exists()
 
 
@@ -349,6 +395,92 @@ def test_run_never_replaces_a_file_created_while_the_first_comment_is_made(
 
 # --- Tables are rebuilt from the records, as published ---------------------------------------
 
+PUBLISHED_MODELS = """\
+| Model | GPU GiB | Faithful (±95%) | Judge 1 / Judge 2 | Faithful and lively | Lively | Clear | Fallback sentences | p95 s |
+|---|---|---|---|---|---|---|---|---|
+| gemma3 270M | 0.30 | 72% ±12 | 80% / 64% | 0% | 1.00 | 2.48 | 70.0% | 7.02 |
+| gemma3 1B | 0.82 | 12% ±9 | 24% / 0% | 12% | 2.00 | 1.22 | 8.8% | 0.36 |
+| praxis-2b (chess LoRA) | 1.30 | 38% ±13 | 48% / 28% | 12% | 1.50 | 2.20 | 35.3% | 0.60 |
+| second-2b (chess SFT) | 1.30 | 20% ±11 | 16% / 24% | 16% | 2.00 | 1.96 | 12.4% | 1.08 |
+| llama3.2 1B | 1.41 | 30% ±13 | 36% / 24% | 4% | 1.24 | 1.56 | 21.8% | 69.49 |
+| qwen3 1.7B | 1.59 | 34% ±13 | 24% / 44% | 22% | 1.56 | 2.30 | 2.9% | 0.31 |
+| qwen3.5 2B | 2.20 | 12% ±9 | 12% / 12% | 10% | 2.54 | 1.58 | 10.0% | 1.16 |
+| gemma4-e4b Q3_K_M (current default) | 2.43 | 86% ±10 | 100% / 72% | 86% | 2.14 | 2.86 | 5.6% | 0.74 |
+| praxis-4b (chess LoRA) | 2.76 | 100% | 100% / 100% | 68% | 1.88 | 3.00 | 5.9% | 0.96 |
+| gemma4-e4b Q4_K_S | 2.84 | 98% ±4 | 100% / 96% | 98% | 2.08 | 2.96 | 2.4% | 0.69 |
+| qwen3.5 4B | 2.92 | 58% ±14 | 68% / 48% | 58% | 2.70 | 2.40 | 1.8% | 1.64 |
+| caissa-m1-8b (reference, above budget) | 4.43 | 20% ±11 | 20% / 20% | 20% | 2.64 | 2.04 | 16.5% | 1.06 |"""
+
+PUBLISHED_HELDOUT_POSITIONS = {
+    "A": "| A | 10/10 | 10/10 | 9/10 | 10/10 | 9/10 |",
+    "B": "| B | 9/10 | 10/10 | 10/10 | 10/10 | 10/10 |",
+    "D": "| D | 7/10 | 7/10 | 8/10 | 3/10 | 6/10 |",
+    "E": "| E | 8/10 | 5/10 | 7/10 | 1/10 | 4/10 |",
+}
+
+
+def test_model_table_matches_the_published_table() -> None:
+    """The one change: the label "(current default)" was dropped after the model study chose Q4_K_S."""
+    assert models_table() == PUBLISHED_MODELS.replace(" (current default)", "")
+
+
+def test_heldout_positions_match_the_published_table() -> None:
+    lines = {line.split(" | ")[0].strip("| "): line for line in heldout_positions().splitlines()}
+    for cell, line in PUBLISHED_HELDOUT_POSITIONS.items():
+        assert lines[cell] == line
+
+
+def test_the_voice_page_states_the_run_9_counts_without_the_illegal_position() -> None:
+    page = (REPO_ROOT / "docs" / "evaluation" / "narrator-voice.md").read_text(encoding="utf-8")
+    assert data.FENS_HELDOUT["H2-skewer"] in page
+    faithful, lively = {}, {}
+    for cell in "ABCDE":
+        legal = [
+            r
+            for r in SETS["run9"].joined()
+            if r["cell"].startswith(cell) and r["test"] not in data.ILLEGAL_POSITIONS
+        ]
+        assert len(legal) == 40
+        faithful[cell] = sum(r["faithful"] for r in legal)
+        lively[cell] = sum(r["faithful"] and r["lively"] >= 2 for r in legal)
+    assert (faithful["A"], lively["A"]) == (38, 38)
+    f, g = faithful, lively
+    assert (
+        f"faithful counts are A {f['A']}/40 (95%), B {f['B']}/40 (97.5%), "
+        f"C {f['C']}/40, D {f['D']}/40 and E {f['E']}/40"
+    ) in page
+    assert (
+        f"lively counts are A {g['A']}/40, B {g['B']}/40, "
+        f"C {g['C']}/40, D {g['D']}/40 and E {g['E']}/40"
+    ) in page
+
+
+def test_run_10_table_and_page_match_the_stored_judgements() -> None:
+    joined = SETS["run10"].joined()
+    assert [sum(r["test"] == t for r in joined) for t in data.TESTS_RUN10] == [10] * 5
+    good = sum(r["faithful"] for r in joined)
+    lively = sum(r["faithful"] and r["lively"] >= 2 for r in joined)
+    page = (REPO_ROOT / "docs" / "evaluation" / "narrator-voice.md").read_text(encoding="utf-8")
+    assert f"{good} of 50 (96%) are faithful, and {lively} of 50 (86%)" in page
+    path = RESULTS / "run10" / "run10-gemma.jsonl"
+    records = [json.loads(line) for line in path.read_text().splitlines()]
+    assert {r["meta"]["model_digest"] for r in records} == {records[0]["meta"]["model_digest"]}
+    assert not any(r["meta"]["dirty"] for r in records)
+    assert pipeline.sha256_json(pipeline.prompt_data(10)) == records[0]["meta"]["prompt_sha256"]
+
+
+def test_the_voice_page_names_the_exact_ollama_model_of_every_run_8_file() -> None:
+    page = (REPO_ROOT / "docs" / "evaluation" / "narrator-voice.md").read_text(encoding="utf-8")
+    for model in RUN8_MODELS:
+        library = model.startswith(("gemma3-", "llama3.2-", "qwen3-"))
+        name = model.replace("-", ":") if library else f"spot64-bench-{model}:latest"
+        assert f"| `{model}` | `{name}` |" in page
+
+
+def test_the_voice_page_shows_the_summarise_tables() -> None:
+    page = (REPO_ROOT / "docs" / "evaluation" / "narrator-voice.md").read_text(encoding="utf-8")
+    assert doc_tables(page) == summarise.summarise().strip("\n"), "run: summarise --doc <page>"
+
 
 def test_a_run_9_cell_with_mixed_settings_is_refused() -> None:
     records = [
@@ -357,6 +489,21 @@ def test_a_run_9_cell_with_mixed_settings_is_refused() -> None:
     ]
     with pytest.raises(ValueError, match="mixes settings"):
         summarise.cell_settings("A-gemma", records)
+
+
+def test_summary_lists_every_stored_file_with_its_sha256() -> None:
+    table = summarise.stored_files()
+    files = [p for p in RESULTS.rglob("*") if p.is_file() and p.name != "README.md"]
+    for path in files:
+        row = next(
+            line
+            for line in table.splitlines()
+            if f"| {path.relative_to(RESULTS).as_posix()} |" in line
+        )
+        assert hashlib.sha256(path.read_bytes()).hexdigest() in row
+    kinds = {line.split(" | ")[1] for line in table.splitlines()[2:]}
+    assert {"records", "items", "key", "judgements"} <= kinds
+    assert len(table.splitlines()) == 2 + len(files)
 
 
 # --- Records carry their provenance ----------------------------------------------------------

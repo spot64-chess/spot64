@@ -285,7 +285,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 - **License**: CC0 (public-domain dedication).
 - **Source**: https://database.lichess.org/standard/lichess_db_standard_rated_2013-01.pgn.zst
 - **Published checksum**: `aa40b3671fa3cf1072eb182892cd90b0e1e003a4a5943492f64b77e7f3fd1635`, from https://database.lichess.org/standard/sha256sums.txt; the downloaded archive was verified against it.
-- **Usage**: `tests/fixtures/real_games/real_games.pgn`: first 40 error-free games in source order with both player ratings 600–1600 inclusive and at least 20 plies. No selection by detection or reference label.
+- **Usage**: `tests/fixtures/real_games/real_games.pgn`: first 40 error-free games in source order with both player ratings 600–1600 inclusive and at least 20 plies. No selection by detection or reference label. `benchmarks/narrator/positions.json` and `positions-caissa.json` hold positions from games of the same archive, and the records in `benchmarks/narrator/results/` cite those games.
 - **Recorded analysis**: `tests/fixtures/real_games/recorded.json` contains engine identity, fixed node limits, legal principal variations and the selected-PGN checksum. The additional Spot64 reference amateur game is not included in real-game precision/support.
 
 ## Lichess puzzle database
