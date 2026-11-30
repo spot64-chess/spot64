@@ -344,6 +344,13 @@ fn context() -> tauri::Context {
     #[cfg(debug_assertions)]
     {
         context.config_mut().identifier += ".debug";
+        // Another data folder is another player, so it gets its own page storage too.
+        if let Some(folder) = env::var_os("SPOT64_DATA_DIR") {
+            use std::hash::{DefaultHasher, Hash, Hasher};
+            let mut hash = DefaultHasher::new();
+            folder.hash(&mut hash);
+            context.config_mut().identifier += &format!(".d{:016x}", hash.finish());
+        }
     }
     context
 }
