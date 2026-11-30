@@ -274,8 +274,8 @@ def _status(trace: dict[str, Any]) -> str:
 STATUS_TEXT = {
     "in_check": "Stockfish 11 does not evaluate a position in check (trace: 'none (in check)').",
     "lazy": (
-        "Stockfish 11 printed no terms, and its total exceeds 1400 + npm/64: lazy evaluation "
-        "or a specialized endgame function."
+        "Stockfish 11 printed no terms, and its absolute total exceeds 1400 + npm/64: "
+        "lazy evaluation or a specialized endgame function."
     ),
     "specialized": (
         "Stockfish 11 uses a specialized endgame function for this material, "

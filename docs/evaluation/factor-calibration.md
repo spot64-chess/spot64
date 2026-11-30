@@ -291,7 +291,7 @@ Pawns, side's view. "Start reads": the meter at the starting position (value 0).
 - Material (AUC 0.89) and Overall (0.93) separate healthy positions from positions in trouble. Mobility (0.70) separates them partly.
 - King safety, threats, pawn structure and passed pawns separate weakly (0.58 to 0.62). Piece placement (0.49) and space (0.54) do not: their meters show the size of the factor, not whether the side is in trouble.
 - Space is 0 in most lost positions because the guide counts space only with many pieces on the board (lost positions are mostly endgames). Its `empty` is the 0.10 minimum.
-- The positional groups read 0.40 to 0.65 at the start, not full: a level value is as common at a lost position as at a level one.
+- The positional groups read 0.40 to 0.65 at the start, not full (passed pawns: 0.82): a level value is as common at a lost position as at a level one.
 
 **Side to move.** A check, not used in the fit: split by whether the side is to move.
 
