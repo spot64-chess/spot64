@@ -173,7 +173,9 @@ def insight_step(
         square=origin,
         targets=targets,
         visualizations=[
-            HighlightSquareCommand(square=origin, description=f"Consider your {piece}."),
+            HighlightSquareCommand(
+                square=origin, description=f"Consider your {piece} on {origin}."
+            ),
             *(
                 HighlightSquareCommand(square=square, description=f"Target square: {square}.")
                 for square in targets
