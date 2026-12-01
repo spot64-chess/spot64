@@ -585,6 +585,10 @@ describe('DailyTrainingScreen', () => {
       if (mode === 'safe_or_blunder') expect(screen.getByRole('button', { name: 'e4' })).toBeDisabled();
       fireEvent.click(submit);
       expect(ApiClient.recordLessonAttempt).toHaveBeenCalledTimes(1);
+      // The server recorded nothing: tries used elsewhere (another tab) are not this session's miss.
+      fireEvent.click(screen.getByTestId('next-lesson-button'));
+      expect(screen.getByTestId('session-complete')).toHaveTextContent('1 lesson had no tries left.');
+      expect(screen.getByTestId('session-complete')).not.toHaveTextContent('missed');
     },
   );
 
@@ -748,7 +752,7 @@ describe('DailyTrainingScreen', () => {
     });
     render(<DailyTrainingScreen />);
     fireEvent.click(await screen.findByRole('button', { name: 'Finish session' }));
-    expect(screen.getByTestId('session-complete')).toHaveTextContent('1 lesson had no tries left from an earlier session.');
+    expect(screen.getByTestId('session-complete')).toHaveTextContent('1 lesson had no tries left.');
     expect(screen.getByTestId('session-complete')).not.toHaveTextContent('missed');
   });
 

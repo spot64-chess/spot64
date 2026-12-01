@@ -8,7 +8,7 @@ import { Button, EmptyState, Panel } from './Primitives';
 import './Study.css';
 import './WorkingScreens.css';
 
-/** "spent": the lesson arrived with no tries left from an earlier session. */
+/** "spent": the lesson's tries were all used outside this session (earlier, or in another tab). */
 type Outcome = 'solved' | 'missed' | 'skipped' | 'spent';
 /** A wrong move kept on the board until the player asks to try again. */
 interface HeldMove { move: string; san: string; after: string }
@@ -46,7 +46,7 @@ function summary(outcomes: Outcome[]): string {
     if (count('skipped')) parts.push(`skipped ${count('skipped')}`);
     sentences.push(`You ${parts.slice(0, -1).join(', ')} and ${parts.at(-1)} of ${lessons(played)}.`);
   }
-  if (count('spent')) sentences.push(`${lessons(count('spent'))} had no tries left from an earlier session.`);
+  if (count('spent')) sentences.push(`${lessons(count('spent'))} had no tries left.`);
   return sentences.join(' ');
 }
 
@@ -225,8 +225,8 @@ export const DailyTrainingScreen: React.FC = () => {
     } catch (caught) {
       if (activeAttempt.current !== attempt) return;
       if (caught instanceof LessonAttemptLimitError) {
+        // The server recorded nothing: the tries were used outside this session, so this is not a miss.
         setAttemptsUsed(counts => ({ ...counts, [lesson.lesson_id]: caught.attemptsUsed }));
-        setOutcomes(values => ({ ...values, [lesson.lesson_id]: 'missed' }));
         setFeedback(`All ${caught.attemptsUsed} tries are used. Read the explanation before you go on.`);
         return;
       }
@@ -246,7 +246,7 @@ export const DailyTrainingScreen: React.FC = () => {
   };
   const nextLesson = () => {
     if (submitting || activeAttempt.current !== null) return;
-    // A lesson that is finished without an outcome from this session arrived with no tries left.
+    // A lesson finished without an outcome from this session had its tries used outside it.
     setOutcomes(values => values[lesson.lesson_id] ? values : { ...values, [lesson.lesson_id]: finished ? 'spent' : 'skipped' });
     setCurrentIndex(index => index + 1);
     resetLesson();
