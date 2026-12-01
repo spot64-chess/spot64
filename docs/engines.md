@@ -281,6 +281,27 @@ The [`ladder_strength.py`](../benchmarks/engines/ladder_strength.py) benchmark p
 
 The Elo figures it computes are estimates on the Stockfish-anchor scale (`anchor + 400 * log10(score / (1 - score))`), not calibrated human ratings.
 
+These results were recorded before the project moved to this repository; the commits they name are not in its history.
+
+Run 3c32f49e7444, commit 2b640f76e914, profile
+`config/engines/linux/arasan.toml`; the full record is
+`benchmarks/engines/results/ladder_strength_20261127_231952.md`.
+
+| Level | `UCI_Elo` sent | Anchor | W-D-L | Score | Estimated Elo vs Stockfish (95%) |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 1000 | 1320 | 0-0-40 | 0.000 | below what anchor 1320 can measure |
+| 2 | 1200 | 1320 | 0-0-40 | 0.000 | below what anchor 1320 can measure |
+| 3 | 1400 | 1400 | 0-0-40 | 0.000 | below what anchor 1400 can measure |
+| 4 | 1600 | 1600 | 0-2-38 | 0.025 | 964 (659 to 1268) |
+| 5 | 1800 | 1800 | 0-4-36 | 0.050 | 1288 (1059 to 1518) |
+| 6 | 2000 | 2000 | 10-4-26 | 0.300 | 1853 (1737 to 1968) |
+| 7 | 2200 | 2200 | 27-3-10 | 0.713 | 2358 (2241 to 2474) |
+| 8 | 2500 | 2500 | 31-5-4 | 0.838 | 2785 (2643 to 2927) |
+
+Levels 4 to 6 play below the `UCI_Elo` they are sent (4 and 5 well below), and levels 7 and 8
+above it. Levels 1 to 3 lost every game: Stockfish's lowest `UCI_Elo` is 1320,
+so their strength needs a weaker reference and is not measured yet.
+
 ## Chess variants
 
 Spot64 reads variant positions with python-chess's variant boards: crazyhouse, three-check (`3check`), atomic, antichess, king of the hill, horde and racing kings. Searching a position requires an engine that declares the variant. [Variants](#variants) describes engine selection, Fairy-Stockfish and the compatibility probe.
@@ -409,8 +430,18 @@ SPOT64_TEST_SECOND_ENGINE="$PWD/tests/fixtures/scripted_uci_engine.py" uv run py
 
 The [`compare_engines.py`](../benchmarks/engines/compare_engines.py) benchmark and [`engines.toml`](../benchmarks/engines/engines.toml) configuration use five fixed positions, 1,000,000 nodes, MultiPV 3, one thread, 64 MB hash, `UCI_ShowWDL` on where declared, and a fresh game per position. PV length depends on the node budget and when each engine sends its last `info` line. The benchmark compares variation length and detail, not playing strength. Neural and alpha-beta engines' nodes are not directly comparable.
 
+Measured on 2026-11-25 (`benchmarks/engines/results/results_20261125_224843.jsonl`); one run on one Windows machine, so variation length and detail only. The records hold no commit, configuration digest or binary digest. These results were recorded before the project moved to this repository; the commits they name are not in its history.
+
+| Engine | Licence | UCI | MultiPV | WDL | Strength options | PV length per line: start / Ruy Lopez / Kiwipete / Lucena / mate-in-one | Median PV length | Median depth / seldepth |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Stockfish 18 | GPL-3.0 | yes | yes | with `UCI_ShowWDL` | Skill Level, UCI_LimitStrength, UCI_Elo | 21-16-18 / 25-1-16 / 19-26-17 / 18-13-14 / 1-23-23 | 18 | 19 / 33 |
+| Ethereal 14.40 (classical) | GPL-3.0 | yes | yes | no | none | 16-18-17 / 17-14-16 / 17-18-17 / 29-32-29 / 1-15-19 | 17 | 15 / 29 |
+| Berserk 20261114 | GPL-3.0 | yes | yes | with `UCI_ShowWDL` | none | 18-19-21 / 15-18-17 / 13-21-24 / 22-22-32 / 1-21-20 | 20 | 18 / 24 |
+| Obsidian dev-16.15 | GPL-3.0 | yes | yes | no | none | 2-18-4 / 1-4-20 / 2-5-3 / 25-25-1 / 1-22-18 | 4 | 17 / not reported |
+| Koivisto 9.2 | GPL-3.0 | yes | **no** | no | none | 17 / 17 / 27 / 33 / 1 | 17 | 19 / 27 |
+
 Re-run: `uv run python -m benchmarks.engines.compare_engines benchmarks/engines/engines.toml`
-(`--resume <results.jsonl>` continues an interrupted run). Engines whose binary
+(`--resume <results.jsonl>` continues an interrupted run and appends to that file. The benchmark tools refuse a file that git tracks; work on a copy.) Engines whose binary
 is missing are recorded as "not installed".
 
 ## Engine compatibility set
@@ -467,6 +498,80 @@ custom licence `fairmyax-license` (sic), whose text is the older Fairy-Max 4.8
 grant: "Fairy-Max 4.8 is free software, and you have my permission do with it
 whatever you want, whether it is commercial or not." It does not mention the
 GPL or MIT. Both texts add that configuring patented variants needs the patent holders' permission and that there is no warranty.
+
+### Results
+
+These results were recorded before the project moved to this repository; the commits they name are not in its history.
+
+Windows smoke (windows-4080, 2026-11-27): Stockfish 18 and Ethereal 14.40 from
+the comparison above, and the XBoard test engine
+`tests/fixtures/engines/fake_xboard.py`. No record of this run is stored, so the table cannot be recomputed.
+
+| Engine | game_analysis | focused_pass | hints | lesson_verification | analysis_board | bot_ladder | skill_level_opponent |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Stockfish 18 | works | works | works | works | works | works | works |
+| Ethereal 14.40 | works | works | works | works | works | unavailable¹ | unavailable² |
+| XBoard test engine | works | unavailable³ | unavailable³ | unavailable³ | unavailable³ | unavailable⁴ | unavailable² |
+
+1. "The bot ladder requires UCI option(s) Skill Level, UCI_LimitStrength,
+   which Ethereal 14.40 (PEXT) does not declare". The table was recorded before
+   5732be7, when the reset also required `UCI_Elo`; the message quoted here is the later one.
+2. "Skill Level opponent play requires UCI option(s) Skill Level, which … does
+   not declare".
+3. "4 analysis lines need MultiPV, which FakeXBoard 1 cannot provide over
+   XBoard" (lesson verification: 2 lines).
+4. As 1, plus `MultiPV`.
+
+Linux run (linux-5090, 2026-11-27, commit `edda2ed`): 18 engines. They are
+the rows of the table below, from `benchmarks/engines/compat-linux.toml` with the
+profiles in `config/engines/compat/linux/`. The states are copied from
+`benchmarks/engines/results/compat_20261127_202247.jsonl`, except the two Lc0
+rows, which come from `compat_20261127_233522.jsonl` (an Lc0-only rerun at
+`747152f`, after the profiles moved to wrapper scripts; same states as
+`202247`). The generated tables with the reason for every `unavailable` and
+`blocked` cell, and the run notes, are the `.md` files next to them. The sources and digests of the builds,
+and what was not recorded about them, are in
+[`benchmarks/engines/linux-builds.md`](../benchmarks/engines/linux-builds.md);
+the binary SHA-256 is also in every record of these two files. 119 of the 126 records
+of `202247` say `dirty: true`; the notes next to it give the reason. This table replaces nothing above.
+
+| Engine | Version | Protocol | node_scale | game_analysis | focused_pass | hints | lesson_verification | analysis_board | bot_ladder | skill_level_opponent |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Stockfish 18 | 18 | UCI | 1 | works | works | works | works | works | works | works |
+| Alexandria | 9.1.0 | UCI | 1 | works | unavailable | unavailable | unavailable | unavailable | unavailable | unavailable |
+| Minic | 3.46 | UCI | 1 | works | works | works | works | works | unavailable | unavailable |
+| Obsidian | 16.0 | UCI | 1 | works | works | works | works | works | unavailable | unavailable |
+| Triumviratus | 8.1 | UCI | 1 | works | works | works | works | works | unavailable | unavailable |
+| Fairy-Max | 5.0b | XBoard | 1 | unavailable | blocked | unavailable | unavailable | unavailable | unavailable | unavailable |
+| Fairy-Stockfish | 14 | UCI | 1 | works | works | works | works | works | works | works |
+| Rodent V | 1.2 | UCI | 1 | unavailable | blocked | works | unavailable | works | unavailable | unavailable |
+| PZChessBot | 8.0 | UCI | 1 | works | unavailable | unavailable | unavailable | unavailable | unavailable | unavailable |
+| Lc0 | 0.32.1 (T1 net) | UCI | 0.12 | works | works | works | works | works | unavailable | unavailable |
+| Lc0 (BT4) | 0.32.1 (BT4 net) | UCI | 0.013 | works | works | works | works | works | unavailable | unavailable |
+| Maia-3 | 0.1.0 | UCI | 1 | works | works | works | works | works | unavailable | unavailable |
+| Caissa | 2.0 | UCI | 1 | works | works | works | works | works | unavailable | unavailable |
+| Arasan | 26.1 | UCI | 1 | works | works | works | works | works | unavailable | unavailable |
+| Stockfish 11 | 11 | UCI | 1 | works | works | works | works | works | works | works |
+| Ethereal | 14.40 | UCI | 1 | works | works | works | works | works | unavailable | unavailable |
+| Berserk | 14 | UCI | 1 | works | works | works | works | works | unavailable | unavailable |
+| Koivisto | 9.0 | UCI | 1 | works | unavailable | unavailable | unavailable | unavailable | unavailable | unavailable |
+
+- `unavailable` on the multi-line features (Alexandria, PZChessBot, Koivisto):
+  "N analysis lines need the UCI option MultiPV, which … does not declare".
+- `bot_ladder` and `skill_level_opponent` are `unavailable` on every engine
+  without `Skill Level` (and, for the ladder, `UCI_LimitStrength`); Stockfish 18,
+  Stockfish 11 and Fairy-Stockfish declare them.
+- Fairy-Max: "does not declare the XBoard setboard feature", so no feature runs
+  and `focused_pass` is `blocked`.
+- Rodent V ignores `go nodes N`; with the profile's `search_deadline_s = 30`
+  its node-only searches (`game_analysis`, `lesson_verification`) are
+  `unavailable` after 30 s and `focused_pass` is `blocked`. Hints and the
+  Analysis Board have a time limit and work.
+- Arasan 26.1 stops after about 6k nodes for any N and Maia-3 ignores node
+  limits, so their node-budget features `work` with less search than asked
+  (see [Follow-ups](#follow-ups)).
+- Lc0's `node_scale` is measured nodes per second against Stockfish 18 (T1
+  0.12, BT4 0.013); Maia-3 stays at 1.
 
 The Linux configuration uses the profiles in `config/engines/compat/linux/`. Build instructions, sources, and profiles are described in [`benchmarks/engines/linux-builds.md`](../benchmarks/engines/linux-builds.md).
 
@@ -573,6 +678,62 @@ whole trace. Positions with a side in check, with a damaged or missing table, or
 where the engine does not answer in time are listed as skipped, with the reason.
 The report also names the groups that a trace does not print.
 
+These results were recorded before the project moved to this repository; the commits they name are not in its history.
+
+The raw output of these runs is not stored, so the counts cannot be recomputed.
+
+Run on linux-5090 (2026-11-28, commit `5d34ff1`) over the 324 positions of the
+`positions.json` whose SHA-256 is below (34 are in check and skipped). Two other runs gave the same counts: commit
+`0130440`, which checks every row name, and the earlier parser (commit
+`214ddfe` for Stockfish 11, Fairy-Stockfish 14 and Rodent V, `87fad91` for the
+others).
+
+| Engine | Positions compared | Positions with a sign disagreement | Group rows |
+| --- | --- | --- | --- |
+| Stockfish 11 | 290 | 13 | 14 |
+| Fairy-Stockfish 14 | 290 | 42 | 44 |
+| Rodent V 1.2 | 290 | 190 | 345 |
+| Stockfish 2.1 | 290 | 195 | 401 |
+| Stockfish 8 | 290 | 119 | 169 |
+| Stockfish 15.1 | 290 | 33 | 34 |
+| RubiChess 20261103 | 289 | 219 | 413 |
+| Vajolet2 3.2 | 280 | 202 | 392 |
+| Laser 1.8 beta | 281 | 204 | 472 |
+
+[RubiChess](https://github.com/Matthies/RubiChess), [Vajolet2](https://github.com/elcabesa/vajolet) and [Laser](https://github.com/jeffreyan11/laser-chess-engine) print no table for some end games, where a
+shortcut gives the evaluation (for example a known draw or a clear win).
+The report lists those positions as skipped: 1 for RubiChess, 10 for
+Vajolet2 and 9 for Laser.
+
+That run compared the `Winnable` row without the scale factor. A second run
+(linux-5090, 2026-11-28, commit `543f74f`) has the comparison with the scale
+factor. Only the two engines below have other counts than in the table
+above:
+
+| Engine | Positions compared | Positions with a sign disagreement | Group rows |
+| --- | --- | --- | --- |
+| Fairy-Stockfish 14 | 290 | 19 | 20 |
+| Stockfish 15.1 | 290 | 10 | 10 |
+
+Both runs compared Stockfish 15.1's values as printed. A third run (linux-5090,
+2026-11-29, commit `94a4524`), of Stockfish 15.1 only, has them in the factor
+module's pawns. The same 10 rows stay, and 3 rows that were under the
+limit are added:
+
+| Engine | Positions compared | Positions with a sign disagreement | Group rows |
+| --- | --- | --- | --- |
+| Stockfish 15.1 | 290 | 13 | 13 |
+
+The exact inputs of the three runs:
+
+- Positions: `positions.json` with SHA-256
+  `f0002e5bbd16e78ae9185191049ed00f8bc99e81cc25af58a34ae4490979eac5`, in file
+  order.
+- Engines: the binaries in the
+  [fixture README](../tests/fixtures/engine_traces/README.md), by SHA-256.
+- Profiles: `name`, `binary_path` and the `[trace]` format of the table above.
+  They set no other options, so Spot64 sent only `Use NNUE` or `Use_NNUE` false.
+
 The test fixtures are in
 [`tests/fixtures/engine_traces/`](../tests/fixtures/engine_traces/README.md).
 Each file is a recorded output of a real build. The README lists the build
@@ -652,6 +813,39 @@ list is recorded as `not declared` and not searched. Every move of each raw
 `pv` counts as not legal (python-chess itself drops a `pv` it cannot play, so
 its parsed lines cannot show an illegal move).
 
+These results were recorded before the project moved to this repository; the commits they name are not in its history.
+
+linux-5090, 2026-11-28, commit `f10d6d6` (clean tree), Fairy-Stockfish 14
+release binary `fairy-stockfish_x86-64` (SHA-256 `ab6b8582…e150f`, no
+network file: `EvalFile` unset), python-chess 1.11.2, CPUs 32-39. Raw records:
+`benchmarks/engines/results/variants_probe_20261128_002851.jsonl`; the
+manifest and the per-position table (scores included) are the `.manifest.json`
+and `.md` files next to it. One run on one machine; PV length and time are
+not playing strength.
+
+| Variant | Positions | Lines per position | PV lengths in plies, per position | All PV moves legal | Time per position |
+| --- | --- | --- | --- | --- | --- |
+| Crazyhouse | start, fried-liver, alekhine, scandinavian | 3 | 14-16-17 / 2-8-12 / 2-11-11 / 13-2-11 | yes | 0.354–0.383 s |
+| Three-check | start, white-two-checks, black-two-checks | 3 | 2-2-13 / 2-2-2 / 1-2-12 | yes | 0.316–0.349 s |
+| Atomic | start, knight-threat, pinned-knight | 3 | 6-2-11 / 1-3-3 / 3-5-2 | yes | 0.037–0.294 s |
+| Antichess | start, forced-capture, middlegame | 3; 1 in forced-capture | 15-2-16 / 12 / 12-14-2 | yes | 0.309–0.357 s |
+| King of the hill | start, king-walk, italian | 3 | 11-13-10 / 10-2-13 / 14-2-14 | yes | 0.354–0.410 s |
+| Horde | start, opening, pawn-wedge | 3 | 15-13-12 / 13-13-2 / 15-14-15 | yes | 0.355–0.401 s |
+| Racing kings | start, race, knights-out | 3 | 13-12-2 / 9-8-13 / 11-12-9 | yes | 0.337–0.352 s |
+
+- The forced-capture antichess position has one legal move, so it returns one
+  line.
+- Mates end the line: black-two-checks (`...Bb4#`, the third check) and
+  knight-threat (`Nxf7`, whose explosion takes the e8 king) are `mate 1` with a
+  one-ply first line, and pinned-knight is `mate 2`. Knight-threat finished in
+  0.037 s.
+- Many lines are 2 plies long. The probe does not show why; standard-chess
+  engines also return short MultiPV lines (Stockfish 18's 1-ply second line in
+  the comparison above).
+
+Stockfish 18 through the same probe (`variants_probe_20261128_002924.jsonl`,
+commit `ee61d81`, profile `config/engines/compat/linux/stockfish-18.toml`):
+every position is `not declared` ("Stockfish 18 declares no UCI_Variant option") and no search starts.
 
 Re-run:
 
@@ -675,7 +869,7 @@ recorded FEN and moves. `tests/unit/test_variants_probe.py` covers the
 
 ### What Spot64 lacks for variants
 
-Tracked :
+Not done yet:
 
 - Narration: the explanation endpoint refuses a variant with 422.
 - The variant Analysis Board cannot load a FEN or an imported variant game;

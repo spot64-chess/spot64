@@ -43,6 +43,7 @@ from typing import Any
 import chess
 import chess.engine
 
+from benchmarks.stored import refuse_stored
 from spot64.chess.analysis.models import EngineAnalysis
 from spot64.chess.analysis.orchestration import (
     CandidatePosition,
@@ -415,6 +416,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--resume", type=Path, help="Existing results JSONL to continue")
     parser.add_argument("--only", action="append", help="Run only this engine name (repeatable)")
     args = parser.parse_args(argv)
+    if args.resume is not None:
+        refuse_stored(args.resume, args.resume.with_suffix(".md"))
     config = load_config(args.config)
     unknown = set(args.only or ()) - {entry.name for entry in config.engines}
     if unknown:

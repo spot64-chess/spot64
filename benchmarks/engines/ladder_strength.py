@@ -56,6 +56,7 @@ import chess
 import chess.engine
 
 from benchmarks.engines.compat import code_provenance, file_sha256
+from benchmarks.stored import refuse_stored
 from spot64.chess.opponents.bot_policy import bot_policy_version
 from spot64.chess.opponents.bots import BOT_LEVELS
 from spot64.chess.opponents.protocols import OpponentContext
@@ -468,8 +469,11 @@ def main(argv: list[str] | None = None) -> int:
         "--level", type=int, action="append", help="Run only this level (repeatable)"
     )
     args = parser.parse_args(argv)
+    if args.resume is not None:
+        refuse_stored(args.resume, args.resume.with_suffix(".md"))
     if args.summarise is not None:
         summary = args.summarise.with_suffix(".md")
+        refuse_stored(summary)
         summary.write_text(summarise(args.summarise), encoding="utf-8")
         print(f"Summary: {summary}")
         return 0
