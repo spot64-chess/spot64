@@ -54,10 +54,21 @@
   .analysis-desk__panel:has(> .analysis-health) { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-items: start; }
   .analysis-desk__panel > :not(.analysis-health, .analysis-desk__tools) { grid-column: 1 / -1; }
 }
+/* The Analysis Board keeps two columns at every desktop width: its panel is short, so it follows the
+   panes beside the board, and the board takes the height of the window. Nothing scrolls on its own;
+   an opened panel lengthens the page. */
+@media (min-width: 960px) {
+  .analysis-desk[data-panel='beside'] .board-workspace__side { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; min-height: var(--desk-panes); }
+  .analysis-desk[data-panel='beside'] .analysis-table.ui-panel { flex: 1 0 auto; height: auto; min-height: 470px; }
+  /* All three engine lines stay in sight; the moves take what is left. */
+  .analysis-desk[data-panel='beside'] .analysis-table > .analysis-engine { flex: 0 0 auto; max-height: 55%; }
+  .analysis-desk[data-panel='beside'] .analysis-table > .analysis-notation { min-height: 150px; }
+  .analysis-desk[data-panel='beside'] .analysis-desk__panel { flex: none; gap: var(--space-3); }
+}
 /* Three columns: nothing on the desk needs the page to scroll. The panel has its own scroll. */
 @media (min-width: 1280px) {
-  .app-canvas .analysis-desk.board-workspace:not(:has([aria-label^='Retry key moment']:not([hidden]))) { grid-template-columns: minmax(248px, 1fr) minmax(0, calc(max(380px, min(var(--board-max), calc(var(--board-available-height, 800px) - var(--under-board)), calc(100vw - 840px))) + var(--bar) + var(--space-2))) minmax(344px, 1.5fr); }
-  .analysis-desk:not(:has([aria-label^='Retry key moment']:not([hidden]))) > .analysis-desk__panel { grid-column: 1; grid-row: 1; grid-template-columns: minmax(0, 1fr); max-height: var(--desk-panes); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border) var(--transparent); padding-inline-end: 4px; }
+  .app-canvas .analysis-desk.board-workspace:not([data-panel='beside'], :has([aria-label^='Retry key moment']:not([hidden]))) { grid-template-columns: minmax(248px, 1fr) minmax(0, calc(max(380px, min(var(--board-max), calc(var(--board-available-height, 800px) - var(--under-board)), calc(100vw - 840px))) + var(--bar) + var(--space-2))) minmax(344px, 1.5fr); }
+  .analysis-desk:not([data-panel='beside'], :has([aria-label^='Retry key moment']:not([hidden]))) > .analysis-desk__panel { grid-column: 1; grid-row: 1; grid-template-columns: minmax(0, 1fr); max-height: var(--desk-panes); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border) var(--transparent); padding-inline-end: 4px; }
   .analysis-desk > .analysis-desk__panel > * { min-width: 0; }
   .app-canvas:has(.analysis-desk) > .section-nav { margin-bottom: calc(-48px); position: relative; z-index: 1; }
   .app-canvas:has(.analysis-desk) > .section-nav button { min-height: 36px; }
@@ -76,6 +87,9 @@
   .analysis-desk .coach-board > :not(.coach-board__frame, .replay-rail) { order: 5; }
   .analysis-desk .analysis-notation { max-height: none; }
   .analysis-desk__panel { margin-top: var(--space-4); }
+  .analysis-desk[data-panel='beside'] .analysis-desk__panel { order: 6; }
+  /* The line that says where the analysis is and who is better follows the board. */
+  .analysis-desk[data-panel='beside'] .coach-board > .coach-board__foot { order: 2; }
 }
 
 /* Phone: the board, then the moves as running text. The bar under the board is the toolbar at the foot of the window. */

@@ -117,6 +117,25 @@ describe('position health meters', () => {
     render(<PositionHealthPanel fen="bad" previousFen={null} />);
     await waitFor(() => expect(screen.getByTestId('position-health-error')).toHaveTextContent('Invalid FEN'));
   });
+
+  it('reads as one line in summary mode and opens the factors with a legend on request', async () => {
+    vi.spyOn(ApiClient, 'positionHealth').mockResolvedValue(READ);
+    render(<PositionHealthPanel summary fen={READ.fen} previousFen={null} />);
+    expect(await screen.findByTestId('position-health-summary')).toHaveTextContent('White low · Black good');
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show factors' }));
+    expect(screen.getByRole('img', { name: 'White king safety: low, falling' })).toBeInTheDocument();
+    expect(screen.getByText(/▲ and ▼ mark a change since the previous move/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide factors' }));
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  });
+
+  it('says the game is over in summary mode instead of an empty heading', async () => {
+    vi.spyOn(ApiClient, 'positionHealth').mockResolvedValue({ ...READ, outcome: 'checkmate' });
+    render(<PositionHealthPanel summary fen={READ.fen} previousFen={null} />);
+    expect(await screen.findByTestId('position-health-outcome')).toHaveTextContent('Checkmate: the game is over.');
+    expect(screen.queryByRole('button', { name: 'Show factors' })).not.toBeInTheDocument();
+  });
 });
 
 it('speaks for the learner in game review', async () => {

@@ -33,3 +33,9 @@
 .position-health__details dt { font-weight: 600; margin-top: var(--space-1); }
 .position-health__details dd { margin: 0; color: var(--muted); }
 .position-health__note { font-size: var(--type-label); color: var(--muted); overflow-wrap: anywhere; }
+/* The one-line reading: heading, both overall words and the factors switch on one row. */
+.position-health__summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); }
+.position-health__summary > :is(h3, p) { margin: 0; }
+.position-health__summary > h3 .position-health__updating { min-width: 0; }
+.position-health__summary > .position-health__details-toggle { margin: 0 0 0 auto; }
+.position-health__factors { display: grid; gap: var(--space-2); margin-top: var(--space-2); }

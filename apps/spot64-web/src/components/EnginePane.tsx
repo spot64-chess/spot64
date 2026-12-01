@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useId, useState, type KeyboardEvent } from 'react';
+import { Chess } from 'chess.js';
 import type { Engine } from './useEngine';
 import { evaluationLabel } from './evaluation';
 import { Button } from './Primitives';
@@ -25,14 +26,40 @@ function moveNumber(fen: string, index: number): string | null {
   return `${Number(fields[5]) + Math.floor(half / 2)}${half % 2 === 1 ? '…' : '.'}`;
 }
 
+/** What an ended position is, for the pane that has no line to show. */
+function endedText(fen: string): string {
+  const game = new Chess(fen);
+  if (game.isCheckmate()) return `Checkmate. ${game.turn() === 'w' ? 'Black' : 'White'} wins.`;
+  if (game.isStalemate()) return 'Stalemate. The game is a draw.';
+  if (game.isInsufficientMaterial()) return 'Draw. Neither side has enough pieces to mate.';
+  return 'The game has ended.';
+}
+
+/** A line is one Tab stop: the arrow keys, Home and End move along its moves. */
+function moveAlong(event: KeyboardEvent<HTMLElement>) {
+  const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button')];
+  const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+  if (at < 0) return;
+  const next = event.key === 'ArrowRight' ? Math.min(at + 1, buttons.length - 1) : event.key === 'ArrowLeft' ? Math.max(at - 1, 0)
+    : event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : null;
+  if (next === null) return;
+  // The keys move along the line here, not through the game.
+  event.preventDefault();
+  buttons[next].focus();
+}
+
 /** One row per line: the score, then the moves. A row opens to show a long line. */
 export function EnginePane({ engine, fen, onPlay, onPreview }: Props) {
   const { evaluation, explanation } = engine;
   const [pinned, setPinned] = useState<{ of: unknown; claim: number } | null>(null);
   const [hovered, setHovered] = useState<{ of: unknown; claim: number } | null>(null);
   const [opened, setOpened] = useState<{ of: unknown; lines: number[] } | null>(null);
+  // The move of each line that takes the Tab stop: the one last focused, or the first.
+  const [stops, setStops] = useState<{ of: unknown; moves: Record<number, number> } | null>(null);
   const lines = evaluation.state === 'ready' ? evaluation.lines : [];
   const open = opened?.of === fen ? opened.lines : [];
+  const lineStops = stops?.of === lines ? stops.moves : {};
+  const keysHint = useId();
   const claims = explanation.state === 'ready' ? explanation.result.claims : [];
   // A highlight belongs to the explanation it was made in.
   const own = (mark: typeof pinned) => mark && explanation.state === 'ready' && mark.of === explanation.result ? mark.claim : null;
@@ -53,11 +80,14 @@ export function EnginePane({ engine, fen, onPlay, onPreview }: Props) {
       <button type="button" className="engine-switch" role="switch" aria-checked={on} aria-label="Engine" onClick={() => { onPreview(null); engine.toggle(); }} />
     </header>
     <p className="visually-hidden">White perspective: positive favours White; negative favours Black. M means mate.</p>
+    <p id={keysHint} className="visually-hidden">The left and right arrow keys move along a line.</p>
     <div className="analysis-engine__body">
       {evaluation.state === 'off' && <p className="visually-hidden">The engine is off.</p>}
-      {evaluation.state === 'loading' && <p role="status" className="analysis-engine__note">Analysing current position… You can keep moving.</p>}
+      {evaluation.state === 'loading' && <p role="status" className="analysis-engine__note">{evaluation.waiting
+        ? 'Waiting for the engine to finish the previous position…'
+        : 'Analysing current position… You can keep moving.'}</p>}
       {evaluation.state === 'error' && <div className="analysis-engine__error">
-        <p role="alert">{evaluation.busy ? 'Engine busy or unavailable. ' : ''}{evaluation.message}</p>
+        <p role="alert">{evaluation.busy ? 'The engine is still busy with another position. Try again in a moment.' : evaluation.message}</p>
         <Button onClick={engine.retry}>Retry</Button>
       </div>}
       {evaluation.state === 'ready' && (lines.length ? <ol className="analysis-engine-lines" onMouseLeave={() => onPreview(null)}>
@@ -66,7 +96,7 @@ export function EnginePane({ engine, fen, onPlay, onPreview }: Props) {
           data-open={open.includes(index) ? 'true' : undefined}>
           <strong data-leads={(line.mate ?? line.score_cp ?? 0) < 0 ? 'black' : 'white'}
             aria-label={`Line ${index + 1} evaluation ${evaluationLabel(line)}`}>{evaluationLabel(line)}</strong>
-          <div className="engine-line" role="group" aria-label={`Engine line ${index + 1}`}>
+          <div className="engine-line" role="group" aria-label={`Engine line ${index + 1}`} aria-describedby={keysHint} onKeyDown={moveAlong}>
             {line.moves.map((move, moveIndex) => {
               const prefix = () => line.moves.slice(0, moveIndex + 1).map(item => item.uci);
               const number = moveNumber(fen, moveIndex);
@@ -75,8 +105,10 @@ export function EnginePane({ engine, fen, onPlay, onPreview }: Props) {
                 <Button className={cites(index, moveIndex) ? 'analysis-line-move--cited' : ''}
                   data-cited={cites(index, moveIndex) ? 'true' : undefined}
                   aria-label={`Play line ${index + 1} through ${moveIndex + 1}: ${move.san}`}
+                  tabIndex={moveIndex === (lineStops[index] ?? 0) ? 0 : -1}
                   onMouseEnter={() => onPreview(prefix())}
-                  onFocus={() => onPreview(prefix())} onBlur={() => onPreview(null)}
+                  onFocus={() => { onPreview(prefix()); setStops({ of: lines, moves: { ...lineStops, [index]: moveIndex } }); }}
+                  onBlur={() => onPreview(null)}
                   onClick={() => onPlay(prefix())}><San>{move.san}</San></Button>
               </span>;
             })}
@@ -85,7 +117,7 @@ export function EnginePane({ engine, fen, onPlay, onPreview }: Props) {
             onMouseEnter={() => onPreview(null)}
             onClick={() => setOpened({ of: fen, lines: open.includes(index) ? open.filter(item => item !== index) : [...open, index] })} />
         </li>)}
-      </ol> : <p className="analysis-engine__note">No legal continuation: this position has ended.</p>)}
+      </ol> : <p className="analysis-engine__note">{endedText(fen)}</p>)}
       {lines.length > 0 && explanation.state !== 'idle' && <section className="analysis-line-explanation"
         data-testid="line-explanation" aria-label="Line explanation" aria-busy={explanation.state === 'loading'}>
         {explanation.state === 'loading' && <p role="status">Explaining the engine lines…</p>}

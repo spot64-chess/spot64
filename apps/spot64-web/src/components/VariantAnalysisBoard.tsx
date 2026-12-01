@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
 import type { Key } from 'chessground/types';
-import { ApiClient, ensurePlayerAuthorization, getOrCreatePlayerId } from '../api/client';
+import { ApiClient, EngineUnavailableError, ensurePlayerAuthorization, getOrCreatePlayerId } from '../api/client';
 import type { PositionAnalysisLine, VariantName, VariantPositionRead } from '../api/types';
 import { VARIANT_NAMES } from '../variants';
 import { Button, Field, Panel } from './Primitives';
@@ -30,7 +30,9 @@ type Evaluation =
   | { state: 'idle' }
   | { state: 'loading' }
   | { state: 'ready'; fen: string; lines: PositionAnalysisLine[] }
-  | { state: 'error'; message: string };
+  | { state: 'error'; message: string }
+  // The active engine does not play this variant: retrying never helps.
+  | { state: 'unsupported' };
 
 /** The placement field Chessground reads: no pockets, no promoted-piece marks. */
 function boardFen(fen: string): string {
@@ -137,7 +139,7 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
         if (!current()) return;
         const message = caught instanceof Error ? caught.message : 'Could not read this position.';
         if (positioned) {
-          setEvaluation({ state: 'error', message });
+          setEvaluation(caught instanceof EngineUnavailableError ? { state: 'unsupported' } : { state: 'error', message });
         } else {
           setPosition({ state: 'error', message });
         }
@@ -298,6 +300,8 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
           <p role="alert">{evaluation.message}</p>
           <Button onClick={() => setAttempt(value => value + 1)}>Retry</Button>
         </>}
+        {evaluation.state === 'unsupported' && <p role="status">Engine lines for {VARIANT_NAMES[variant]} need an engine that plays it,
+          such as Fairy-Stockfish. Spot64's own engines play standard chess only. You can still make moves and step through them here.</p>}
         {read?.outcome && <p>The game has ended; there is nothing to analyse.</p>}
         {evaluation.state === 'ready' && <ol className="analysis-engine-lines">
           {evaluation.lines.map((line, index) => <li key={index}>

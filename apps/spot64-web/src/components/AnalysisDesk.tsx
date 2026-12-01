@@ -31,11 +31,13 @@ interface Props {
   /** Tools of the position. At phone width they open from More. */
   tools: ReactNode;
   hidden?: boolean;
+  /** A short panel that follows the panes beside the board, so the board can take the window's height. */
+  panelBeside?: boolean;
 }
 
 /** One layout for review and analysis: the panel, the board with its bars, and the notation with the engine. */
 export function AnalysisDesk({ title, board, boardLabel, probability, score, panes, panesLabel, replayLabel, replayRole = 'group',
-  tree, selected, onSelect, engineOn, onEngine, panel, tools, hidden = false }: Props) {
+  tree, selected, onSelect, engineOn, onEngine, panel, tools, hidden = false, panelBeside = false }: Props) {
   const desk = useRef<HTMLDivElement>(null);
   const [flipped, setFlipped] = useState(false);
   const [more, setMore] = useState(false);
@@ -46,7 +48,11 @@ export function AnalysisDesk({ title, board, boardLabel, probability, score, pan
     { key: '/', run: () => desk.current?.querySelector<HTMLElement>('[aria-label="Type a move"]')?.click(), disabled: hidden },
   ]);
   useBoardChrome(hidden ? null : { title, desk: true });
-  return <div className="board-workspace analysis-desk" ref={desk} data-more={more || undefined} onKeyDown={event => {
+  const deskPanel = <div className="analysis-desk__panel">
+    {panel}
+    <div className="analysis-desk__tools">{tools}<KeyHelp letters={shortcuts.enabled} onLettersChange={shortcuts.change} /></div>
+  </div>;
+  return <div className="board-workspace analysis-desk" ref={desk} data-more={more || undefined} data-panel={panelBeside ? 'beside' : undefined} onKeyDown={event => {
     if (event.key !== 'Escape' || !more) return;
     setMore(false);
     desk.current?.querySelector<HTMLElement>('[aria-label="More"]')?.focus();
@@ -60,12 +66,10 @@ export function AnalysisDesk({ title, board, boardLabel, probability, score, pan
       </section>
       <div className="board-workspace__side">
         <Panel className="analysis-table" aria-label={panesLabel}>{panes}</Panel>
+        {panelBeside && deskPanel}
       </div>
     </div>
-    <div className="analysis-desk__panel">
-      {panel}
-      <div className="analysis-desk__tools">{tools}<KeyHelp letters={shortcuts.enabled} onLettersChange={shortcuts.change} /></div>
-    </div>
+    {!panelBeside && deskPanel}
   </div>;
 }
 

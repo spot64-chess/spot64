@@ -50,6 +50,7 @@ describe('Learning progress reset', () => {
 
   it('allows only one pending request and reloads only after confirmed success and Continue', async () => {
     const { promise, resolve } = Promise.withResolvers<ProgressResetRead>();
+    sessionStorage.setItem('spot64-analysis-board', '{"version":1}');
     const reset = vi.spyOn(ApiClient, 'resetProgress').mockReturnValue(promise);
     const reload = vi.fn();
     render(<ProgressReset reload={reload} />);
@@ -63,8 +64,11 @@ describe('Learning progress reset', () => {
     expect(screen.getByRole('button', { name: 'Resetting learning progress…' })).toBeDisabled();
     expect(screen.queryByText(/reset successfully/)).not.toBeInTheDocument();
     expect(reload).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem('spot64-analysis-board')).not.toBeNull();
     await act(async () => { resolve({ player_id: 'fixture-player', reset_at: '2026-11-16T00:00:00Z', cleared: { lesson_attempts: 3 } }); });
     expect(screen.getByRole('status')).toHaveTextContent('Learning progress reset successfully');
+    // The Analysis Board's moves in this tab go with the reset.
+    expect(sessionStorage.getItem('spot64-analysis-board')).toBeNull();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(reload).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Continue and reload' }));
@@ -97,6 +101,7 @@ describe('Learning progress reset', () => {
 
   it('shows server failure without claiming completion, reloading or automatically retrying', async () => {
     const reset = vi.spyOn(ApiClient, 'resetProgress').mockRejectedValue(new Error('Not authorized for this player'));
+    sessionStorage.setItem('spot64-analysis-board', '{"version":1}');
     const reload = vi.fn();
     render(<ProgressReset reload={reload} />);
     confirmReset();
@@ -107,6 +112,8 @@ describe('Learning progress reset', () => {
     expect(screen.queryByRole('button', { name: 'Continue and reload' })).not.toBeInTheDocument();
     expect(reload).not.toHaveBeenCalled();
     expect(reset).toHaveBeenCalledOnce();
+    expect(sessionStorage.getItem('spot64-analysis-board')).not.toBeNull();
+    sessionStorage.clear();
     expect(screen.getByRole('button', { name: 'Permanently reset learning progress' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();

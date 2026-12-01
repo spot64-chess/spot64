@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiClient, ApiRequestError, errorDetailText } from '../api/client';
+import { ApiClient, ApiRequestError, EngineUnavailableError } from '../api/client';
 import * as client from '../api/client';
 import type { VariantPositionRead } from '../api/types';
 import { VariantAnalysisBoard } from './VariantAnalysisBoard';
@@ -62,22 +62,24 @@ describe('VariantAnalysisBoard', () => {
     expect(ApiClient.variantPosition).toHaveBeenCalledTimes(1);
   });
 
-  it('names the engine problem and keeps the board usable when no engine declares the variant', async () => {
-    const reason = 'Analysing crazyhouse needs an engine that declares it as a variant.';
-    vi.mocked(ApiClient.analyzePosition).mockRejectedValueOnce(new ApiRequestError(
-      `Failed to analyse position: ${errorDetailText({ detail: {
-        code: 'engine_capability_unavailable', message: 'This feature is unavailable under the active engine profile.', reason,
-      } }, 'Service Unavailable')}`, 503));
+  it('says which engine a variant needs, offers no Retry and keeps the board usable', async () => {
+    vi.mocked(ApiClient.analyzePosition).mockRejectedValueOnce(new EngineUnavailableError(
+      'Failed to analyse position: This feature is unavailable under the active engine profile.'));
     render(<VariantAnalysisBoard variant="crazyhouse" />);
     const lines = screen.getByTestId('variant-engine-lines');
-    await waitFor(() => expect(lines).toHaveTextContent(
-      `Failed to analyse position: This feature is unavailable under the active engine profile. ${reason}`));
-    expect(lines).not.toHaveTextContent('..');
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    await waitFor(() => expect(ApiClient.analyzePosition).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull());
+    await waitFor(() => expect(lines).toHaveTextContent('Engine lines for Crazyhouse need an engine that plays it, such as Fairy-Stockfish.'));
+    expect(lines).not.toHaveTextContent('engine profile');
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     enter('e2e4');
     await screen.findByText('Black to move.');
+  });
+
+  it('offers Retry for an engine failure that may pass', async () => {
+    vi.mocked(ApiClient.analyzePosition).mockRejectedValueOnce(new ApiRequestError('Failed to analyse position: Engine busy.', 503));
+    render(<VariantAnalysisBoard variant="crazyhouse" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(ApiClient.analyzePosition).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull());
   });
 
   it('a move from an earlier position replaces the moves after it', async () => {

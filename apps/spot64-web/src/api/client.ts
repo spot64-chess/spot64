@@ -141,6 +141,18 @@ export function errorDetailText(body: unknown, fallback: string): string {
   return fallback;
 }
 
+/** The active engine cannot serve a feature (503 ``engine_capability_unavailable``): retrying never helps. */
+export class EngineUnavailableError extends ApiRequestError {
+  constructor(message: string) {
+    super(message, 503);
+  }
+}
+
+function engineUnavailable(body: unknown): boolean {
+  const detail = body !== null && typeof body === 'object' && 'detail' in body ? body.detail : null;
+  return detail !== null && typeof detail === 'object' && 'code' in detail && detail.code === 'engine_capability_unavailable';
+}
+
 export class LessonAttemptLimitError extends ApiRequestError {
   readonly attemptsUsed: number;
 
@@ -387,6 +399,7 @@ export class ApiClient {
     if (!response.ok) {
       const body: unknown = await response.json().catch(() => null);
       const detail = errorDetailText(body, response.statusText);
+      if (response.status === 503 && engineUnavailable(body)) throw new EngineUnavailableError(`Failed to analyse position: ${detail}`);
       throw new ApiRequestError(`Failed to analyse position: ${detail}`, response.status);
     }
     return await response.json() as PositionAnalysisRead;

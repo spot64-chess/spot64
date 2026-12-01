@@ -33,8 +33,9 @@ const OUTCOME_TEXT: Record<NonNullable<PositionHealthRead['outcome']>, string> =
 // learner: the side the panel speaks for (You / Opponent); without one it reads White / Black.
 // beforeReveal: runs once a reading has meters to show; the meters appear only when it resolves.
 // Keep its identity stable: a new function reads the position again.
-export function PositionHealthPanel({ fen, previousFen, learner, beforeReveal }: {
-  fen: string; previousFen: string | null; learner?: 'white' | 'black'; beforeReveal?: () => Promise<void>;
+// summary: one line with the overall reading; the factors open on request.
+export function PositionHealthPanel({ fen, previousFen, learner, beforeReveal, summary = false }: {
+  fen: string; previousFen: string | null; learner?: 'white' | 'black'; beforeReveal?: () => Promise<void>; summary?: boolean;
 }) {
   const [first, second] = learner === undefined ? ['White', 'Black'] : ['You', 'Opponent'];
   const [view, setView] = useState<State>({ state: 'loading' });
@@ -49,6 +50,8 @@ export function PositionHealthPanel({ fen, previousFen, learner, beforeReveal }:
   }, [busy]);
   const [details, setDetails] = useState(false);
   const detailsId = useId();
+  const [factorsOpen, setFactorsOpen] = useState(false);
+  const factorsId = useId();
 
   useEffect(() => {
     // Stepping through moves cancels the request for the position left behind.
@@ -72,39 +75,61 @@ export function PositionHealthPanel({ fen, previousFen, learner, beforeReveal }:
     return () => { request.abort(); };
   }, [fen, previousFen, learner, beforeReveal]);
 
+  const health = view.state === 'ready' && view.health.outcome === null ? view.health : null;
+  const updating = <span className="position-health__updating" role="status">{slow ? 'Updating' : ''}</span>;
+  const factors = health && <>
+    <table className="position-health__table">
+      <colgroup><col className="position-health__name" /><col /><col /></colgroup>
+      <thead><tr><th scope="col"><span className="visually-hidden">Factor</span></th><th scope="col">{first}</th><th scope="col">{second}</th></tr></thead>
+      <tbody>
+        <tr className="position-health__overall">
+          <th scope="row">overall</th>
+          <td><Meter large name="overall" side={first} meter={health.overall.learner} /></td>
+          <td><Meter large name="overall" side={second} meter={health.overall.opponent} /></td>
+        </tr>
+        {health.groups.map(group => <tr key={group.key}>
+          <th scope="row">{group.name}</th>
+          <td><Meter name={group.name} side={first} meter={group.learner} /></td>
+          <td><Meter name={group.name} side={second} meter={group.opponent} /></td>
+        </tr>)}
+      </tbody>
+    </table>
+    <button type="button" className="position-health__details-toggle" aria-expanded={details} aria-controls={detailsId}
+      onClick={() => setDetails(open => !open)}>{details ? 'Hide details' : 'Show details'}</button>
+    {details && <dl id={detailsId} className="position-health__details">
+      {[health.overall, ...health.groups].map(group => <div key={group.key}>
+        <dt>{group.name}</dt>
+        <dd>{first}: {terms(group.learner)}</dd>
+        <dd>{second}: {terms(group.opponent)}</dd>
+      </div>)}
+    </dl>}
+  </>;
+
+  if (summary) {
+    return <section className="working-controls__section position-health" data-testid="position-health" data-summary aria-label="Position health" aria-busy={busy}>
+      <div className="position-health__summary">
+        <h3>Position health{updating}</h3>
+        {view.state === 'error' && <p className="position-health__note" data-testid="position-health-error">{view.message}</p>}
+        {view.state === 'ready' && view.health.outcome !== null &&
+          <p className="position-health__note" data-testid="position-health-outcome">{OUTCOME_TEXT[view.health.outcome]}: the game is over.</p>}
+        {health && <p data-testid="position-health-summary">{first} {LEVEL_WORDS[health.overall.learner.level]} · {second} {LEVEL_WORDS[health.overall.opponent.level]}</p>}
+        {health && <button type="button" className="position-health__details-toggle" aria-expanded={factorsOpen} aria-controls={factorsId}
+          onClick={() => setFactorsOpen(open => !open)}>{factorsOpen ? 'Hide factors' : 'Show factors'}</button>}
+      </div>
+      {health && factorsOpen && <div id={factorsId} className="position-health__factors">
+        <p className="position-health__note">Good, fair or low for each side, from Spot64's evaluation factors rather than the engine's search. ▲ and ▼ mark a change since the previous move.</p>
+        {factors}
+      </div>}
+    </section>;
+  }
+
   return <section className="working-controls__section position-health" data-testid="position-health" aria-label="Position health" aria-busy={busy}>
-    <h3>Position health<span className="position-health__updating" role="status">{slow ? 'Updating' : ''}</span></h3>
+    <h3>Position health{updating}</h3>
     {view.state === 'error' && <p className="position-health__note" data-testid="position-health-error">{view.message}</p>}
     {view.state === 'ready' && view.health.outcome !== null &&
       <p className="position-health__note" data-testid="position-health-outcome">{OUTCOME_TEXT[view.health.outcome]}: the game is over, so there is no position health to read.</p>}
-    {view.state === 'ready' && view.health.outcome === null && <>
-      <table className="position-health__table">
-        <colgroup><col className="position-health__name" /><col /><col /></colgroup>
-        <thead><tr><th scope="col"><span className="visually-hidden">Factor</span></th><th scope="col">{first}</th><th scope="col">{second}</th></tr></thead>
-        <tbody>
-          <tr className="position-health__overall">
-            <th scope="row">overall</th>
-            <td><Meter large name="overall" side={first} meter={view.health.overall.learner} /></td>
-            <td><Meter large name="overall" side={second} meter={view.health.overall.opponent} /></td>
-          </tr>
-          {view.health.groups.map(group => <tr key={group.key}>
-            <th scope="row">{group.name}</th>
-            <td><Meter name={group.name} side={first} meter={group.learner} /></td>
-            <td><Meter name={group.name} side={second} meter={group.opponent} /></td>
-          </tr>)}
-        </tbody>
-      </table>
-      <button type="button" className="position-health__details-toggle" aria-expanded={details} aria-controls={detailsId}
-        onClick={() => setDetails(open => !open)}>{details ? 'Hide details' : 'Show details'}</button>
-      {details && <dl id={detailsId} className="position-health__details">
-        {[view.health.overall, ...view.health.groups].map(group => <div key={group.key}>
-          <dt>{group.name}</dt>
-          <dd>{first}: {terms(group.learner)}</dd>
-          <dd>{second}: {terms(group.opponent)}</dd>
-        </div>)}
-      </dl>}
-      <p className="position-health__note">From Spot64's evaluation factors; no engine search or language model.</p>
-    </>}
+    {factors}
+    {health && <p className="position-health__note">From Spot64's evaluation factors; no engine search or language model.</p>}
   </section>;
 }
 

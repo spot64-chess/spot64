@@ -84,3 +84,11 @@
 .app-shell[data-viewport='phone'][data-board] .analysis-screen > .analysis-header .analysis-header__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* What the meters read is told in Settings. */
 .analysis-desk .position-health > .position-health__note:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Annotation tools fold under one line at the foot of the moves; the open one keeps its tools as before. */
+.analysis-annotate { flex: none; border-top: 1px solid var(--line); background: var(--surface) var(--tex-grain); }
+.analysis-annotate > summary { display: list-item; min-height: 32px; padding: 6px 10px; color: var(--muted); font-size: var(--type-label); font-weight: 600; cursor: pointer; }
+.analysis-annotate > .notation-tools { border-top: 0; padding-top: 0; }
+@media (pointer: coarse) { .analysis-annotate > summary { min-height: 40px; padding-block: 10px; } }
+/* Messages about loading, copying and playing a position stand with those tools. */
+.analysis-desk__tools > .analysis-status:not(:empty), .analysis-desk__tools > [role='alert'] { margin: 0; }

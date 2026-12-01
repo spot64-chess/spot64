@@ -40,9 +40,12 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test('health panel shows labelled meters and the Settings switch hides it', async ({ page }) => {
+test('health panel reads as one line, opens its labelled meters, and the Settings switch hides it', async ({ page }) => {
   await openAnalysis(page);
   const panel = page.getByTestId('position-health');
+  await expect(panel.getByTestId('position-health-summary')).toHaveText('White fair · Black good');
+  await expect(panel.getByRole('img')).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Show factors' }).click();
   await expect(panel.getByRole('img', { name: 'White king safety: low, falling' })).toBeVisible();
   await expect(panel.getByRole('img', { name: 'White overall: fair, falling' })).toBeVisible();
   await expect(panel.getByRole('img', { name: 'Black threats: fair' })).toBeVisible();
@@ -66,6 +69,7 @@ for (const [appearance, width] of [['light', 1280], ['dark', 1280], ['light', 39
     await page.setViewportSize({ width, height: 1000 });
     await openAnalysis(page);
     const panel = page.getByTestId('position-health');
+    await panel.getByRole('button', { name: 'Show factors' }).click();
     await expect(panel.getByRole('img', { name: 'White overall: fair, falling' })).toBeVisible();
     const box = await panel.boundingBox();
     expect(box && box.x + box.width <= width).toBe(true);

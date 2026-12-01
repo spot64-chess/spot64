@@ -10,11 +10,12 @@ import { CoachBoard } from './CoachBoard';
 import { PositionHealthPanel } from './PositionHealthPanel';
 import { readHealthPanel } from '../healthPanel';
 import { ANNOTATION_SYMBOLS, analysisMoveLabel, analysisReplay, annotateMove, commitAnalysisMoves, createAnalysisTree, deleteMove, exportAnalysisPgn, promoteVariation, type AnalysisTree } from './analysisTree';
+import { loadAnalysis, saveAnalysis } from './analysisStorage';
 import { AnalysisDesk } from './AnalysisDesk';
 import { EnginePane } from './EnginePane';
 import { EvaluationGraph } from './EvaluationGraph';
 import { NotationFrame, NotationPane } from './NotationPane';
-import { evaluationLabel, finishedProbability, lineProbability } from './evaluation';
+import { evaluationLabel, evaluationVerdict, finishedProbability, lineProbability } from './evaluation';
 import { useEngine } from './useEngine';
 import { useLineKeys } from './useLineKeys';
 import { Button, Field, Panel } from './Primitives';
@@ -26,6 +27,15 @@ interface AnalysisScreenProps {
   initialPly?: number;
   onPlayFromHere?: (session: PlaySessionRead, fen: string) => void;
   onGameDeleted?: (gameIds: string[]) => void;
+}
+
+/** Whether the annotation tools are open: closed until the player opens them, then remembered. */
+const ANNOTATE_KEY = 'spot64-analysis-annotate';
+function readAnnotateOpen(): boolean {
+  try { return localStorage.getItem(ANNOTATE_KEY) === 'true'; } catch { return false; }
+}
+function saveAnnotateOpen(open: boolean): void {
+  try { localStorage.setItem(ANNOTATE_KEY, String(open)); } catch { /* Refused storage keeps the choice for this visit only. */ }
 }
 
 async function startPlayFromPosition(fen: string): Promise<PlaySessionRead> {
@@ -57,17 +67,19 @@ function FreeAnalysis({ onPlayFromHere }: Pick<AnalysisScreenProps, 'onPlayFromH
   const [variant, setVariant] = useState<VariantName>('chess');
   const [pending, setPending] = useState<VariantName>('chess');
   // Opening a board disables its button; focus goes to the board opened, not the page.
+  const title = useRef<HTMLHeadingElement>(null);
   const boardHeading = useRef<HTMLHeadingElement>(null);
-  const opened = useRef(false);
+  const shown = useRef(variant);
   useEffect(() => {
-    if (opened.current) boardHeading.current?.focus();
-    opened.current = true;
+    if (shown.current === variant) return;
+    shown.current = variant;
+    (variant === 'chess' ? title : boardHeading).current?.focus();
   }, [variant]);
   return <div className="analysis-screen working-screen">
     <header className="analysis-header">
       <div className="analysis-header__title">
-        <h2>Analysis Board</h2>
-        <h3 ref={boardHeading} tabIndex={-1}>{VARIANT_NAMES[variant]} board</h3>
+        <h2 ref={title} tabIndex={-1}>Analysis Board</h2>
+        {variant !== 'chess' && <h3 ref={boardHeading} tabIndex={-1}>{VARIANT_NAMES[variant]} board</h3>}
       </div>
       <form className="analysis-header__variant" aria-label="Choose a variant" onSubmit={event => { event.preventDefault(); setVariant(pending); }}>
         <label htmlFor="analysis-variant">Variant</label>
@@ -87,13 +99,18 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
   const fenField = useRef<HTMLInputElement>(null);
   const revision = useRef(0);
   const loadGeneration = useRef(0);
-  const [study, setStudy] = useState(() => ({ tree: createAnalysisTree(), selected: 0, revision: 0 }));
+  const [study, setStudy] = useState(() => {
+    const restored = loadAnalysis();
+    return { tree: restored?.tree ?? createAnalysisTree(), selected: restored?.selected ?? 0, revision: 0 };
+  });
   const { tree, selected } = study;
   const fen = tree.nodes[selected].fen;
   const replay = useMemo(() => analysisReplay(tree, selected), [tree, selected]);
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lineError, setLineError] = useState<string | null>(null);
+  const [annotating, setAnnotating] = useState(readAnnotateOpen);
   const [fenInput, setFenInput] = useState(fen);
   const [preview, setPreview] = useState<{ revision: number; moves: string[] } | null>(null);
   const engine = useEngine(fen, study.revision);
@@ -122,6 +139,7 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
     setStudy({ tree: nextTree, selected: next, revision: revision.current });
     setFenInput(nextTree.nodes[next].fen);
     setError(null);
+    setLineError(null);
     setStatus('');
   };
   // Symbols, comments and the order of variations change the sheet, not the position.
@@ -131,6 +149,7 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
   useEffect(() => () => {
     loadGeneration.current += 1;
   }, []);
+  useEffect(() => { saveAnalysis(tree, selected); }, [tree, selected]);
 
   const handleMoves = (moves: string[]) => {
     const next = commitAnalysisMoves(tree, selected, moves);
@@ -193,49 +212,57 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
   const node = tree.nodes[selected];
   const board = shownLine ?? replay;
   const probability = ended ?? (best ? lineProbability(best) : chances[fen] ?? null);
+  const score = ended === null ? best ? evaluationLabel(best) : null : ended === 1 ? '1-0' : ended === 0 ? '0-1' : '½-½';
+  const points = replay.path.map(id => ({
+    id, label: analysisMoveLabel(tree, id), probability: finishedProbability(tree.nodes[id].fen) ?? chances[tree.nodes[id].fen] ?? null,
+  }));
   // `display: contents` keeps the board's parts direct children of the screen's grid.
   return <div data-testid="standard-analysis" style={{ display: hidden ? 'none' : 'contents' }}>
-    {error && <p role="alert">{error}</p>}
-    <p role="status" className="analysis-status">{loading ? 'Loading...' : status}</p>
-    <AnalysisDesk title="Analysis Board" hidden={hidden} probability={probability} score={best ? evaluationLabel(best) : null} panesLabel="Analysis controls"
+    {lineError && <p role="alert">{lineError}</p>}
+    <AnalysisDesk title="Analysis Board" hidden={hidden} probability={probability} score={score} panesLabel="Analysis controls" panelBeside
       replayLabel="Replay navigation" tree={tree} selected={selected} onSelect={id => selectPosition(tree, id)}
       engineOn={evaluation.state !== 'off'} onEngine={() => { setPreview(null); engine.toggle(); }}
       board={(bar, flipped) => <CoachBoard controls={bar} flipped={flipped} editableReplay fen={tree.nodes[0].fen} pgn={board.pgn} preview={shownLine !== null}
         selectedPly={board.selectedPly} onSelectedPlyChange={ply => selectPosition(tree, replay.path[ply])}
+        positionLabel={selected === 0 ? 'Start position.' : `After ${analysisMoveLabel(tree, selected)}.`}
+        verdict={ended === null && best ? evaluationVerdict(best) : null}
         onMove={uci => handleMoves([uci])} disabled={loading} testId="free-analysis-board" />}
       panes={<>
         <EnginePane engine={engine} fen={fen} onPreview={moves => setPreview(moves && { revision: study.revision, moves })}
           onPlay={moves => {
             if (study.revision !== revision.current) return;
             try { handleMoves(moves); }
-            catch { setError('The engine line is not legal in this position. Retry analysis.'); }
+            catch { setLineError('The engine line is not legal in this position. Retry analysis.'); }
           }} />
         <section className="analysis-notation" aria-label="Variation tree">
           <h3 className="visually-hidden">Variations</h3>
-          <NotationFrame fen={fen} foot={<div className="notation-tools">
-            <div className="notation-symbols" role="group" aria-label="Annotation symbol">
-              {ANNOTATION_SYMBOLS.map(([symbol, name]) => <button key={symbol} type="button" data-symbol={symbol} aria-label={name} title={name}
-                aria-pressed={node.symbol === symbol} disabled={selected === 0}
-                onClick={() => editTree(current => annotateMove(current, selected, { symbol: node.symbol === symbol ? undefined : symbol }))}>{symbol}</button>)}
+          <NotationFrame fen={fen} foot={<details className="analysis-annotate" open={annotating}
+            onToggle={event => { const open = event.currentTarget.open; setAnnotating(open); saveAnnotateOpen(open); }}>
+            <summary>Annotate</summary>
+            <div className="notation-tools">
+              <div className="notation-symbols" role="group" aria-label="Annotation symbol">
+                {ANNOTATION_SYMBOLS.map(([symbol, name]) => <button key={symbol} type="button" data-symbol={symbol} aria-label={name} title={name}
+                  aria-pressed={node.symbol === symbol} disabled={selected === 0}
+                  onClick={() => editTree(current => annotateMove(current, selected, { symbol: node.symbol === symbol ? undefined : symbol }))}>{symbol}</button>)}
+              </div>
+              <button type="button" disabled={promoteVariation(tree, selected) === tree} title="Make this variation the main line"
+                onClick={() => editTree(current => promoteVariation(current, selected))}>Promote</button>
+              <button type="button" disabled={selected === 0} title="Delete this move and the moves after it"
+                onClick={() => { const cut = deleteMove(tree, selected); selectPosition(cut.tree, cut.selected); }}>Delete</button>
+              <input type="text" aria-label="Comment on this move" placeholder={selected === 0 ? 'Select a move to add a comment' : `Comment on ${node.san}`}
+                disabled={selected === 0} value={node.comment ?? ''} autoComplete="off"
+                onChange={event => { const comment = event.target.value; editTree(current => annotateMove(current, selected, { comment: comment || undefined })); }} />
             </div>
-            <button type="button" disabled={promoteVariation(tree, selected) === tree} title="Make this variation the main line"
-              onClick={() => editTree(current => promoteVariation(current, selected))}>Promote</button>
-            <button type="button" disabled={selected === 0} title="Delete this move and the moves after it"
-              onClick={() => { const cut = deleteMove(tree, selected); selectPosition(cut.tree, cut.selected); }}>Delete</button>
-            <input type="text" aria-label="Comment on this move" placeholder={selected === 0 ? 'Select a move to add a comment' : `Comment on ${node.san}`}
-              disabled={selected === 0} value={node.comment ?? ''} autoComplete="off"
-              onChange={event => { const comment = event.target.value; editTree(current => annotateMove(current, selected, { comment: comment || undefined })); }} />
-          </div>}>
+          </details>}>
             <NotationPane tree={tree} selected={selected} onSelect={id => selectPosition(tree, id)} initial aria-label="Retained variations" />
           </NotationFrame>
         </section>
-        <EvaluationGraph title="White win probability" testId="analysis-graph-ply" selected={selected} onSelect={id => selectPosition(tree, id)}
-          points={replay.path.map(id => ({
-            id, label: analysisMoveLabel(tree, id), probability: finishedProbability(tree.nodes[id].fen) ?? chances[tree.nodes[id].fen] ?? null,
-          }))} />
+        {/* One scored position draws no line: the graph waits for a second. */}
+        {points.filter(point => point.probability !== null).length > 1 && <EvaluationGraph title="White win probability" testId="analysis-graph-ply"
+          selected={selected} onSelect={id => selectPosition(tree, id)} points={points} />}
       </>}
       panel={readHealthPanel() && <Panel className="analysis-health">
-        <PositionHealthPanel fen={fen} previousFen={node.parent === null ? null : tree.nodes[node.parent].fen} />
+        <PositionHealthPanel summary fen={fen} previousFen={node.parent === null ? null : tree.nodes[node.parent].fen} />
       </Panel>}
       tools={<>
         <section className="analysis-tools" aria-label="Use this position">
@@ -259,6 +286,8 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
           <Button onClick={handleLoadFen} disabled={loading}>Load FEN</Button>
           <details className="review-rules"><summary>What loading does</summary><p>Loading a valid FEN starts a new tree and replaces all current variations.</p></details>
         </section>
+        {error && <p role="alert">{error}</p>}
+        <p role="status" className="analysis-status">{loading ? 'Loading...' : status}</p>
       </>} />
   </div>;
 }

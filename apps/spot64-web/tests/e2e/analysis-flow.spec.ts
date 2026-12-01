@@ -19,7 +19,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test('the arrow keys walk the line and its variation, and the panes end with the board', async ({ page }) => {
+test('the arrow keys walk the line and its variation, and the panes start with the board', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/analysis');
   await movePiece(page, page.locator('.cg-wrap'), 'e2', 'e4');
@@ -34,10 +34,49 @@ test('the arrow keys walk the line and its variation, and the panes end with the
   await expect(open).toHaveAccessibleName('1. e4');
   await page.keyboard.press('ArrowDown');
   await expect(open).toHaveAccessibleName('Variation: 1. d4');
+  const board = (await page.locator('.cg-wrap').boundingBox())!;
   const bar = (await page.getByRole('group', { name: 'Replay navigation' }).boundingBox())!;
   const panes = (await page.getByRole('region', { name: 'Analysis controls' }).boundingBox())!;
-  expect(Math.abs(bar.y + bar.height - panes.y - panes.height)).toBeLessThanOrEqual(2);
-  expect(panes.y + panes.height).toBeLessThanOrEqual(900);
+  const tools = (await page.getByRole('region', { name: 'Use this position' }).boundingBox())!;
+  expect(Math.abs(panes.y - board.y)).toBeLessThanOrEqual(40);
+  expect(tools.y).toBeGreaterThanOrEqual(panes.y + panes.height);
+  expect(bar.y + bar.height).toBeLessThanOrEqual(900);
+});
+
+test('the board takes the window height at 1280 x 800 and the tools need no scrolling of their own', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/analysis');
+  const board = (await page.locator('.cg-wrap').boundingBox())!;
+  expect(board.width).toBeGreaterThanOrEqual(520);
+  expect(Math.abs(board.width - board.height)).toBeLessThanOrEqual(1);
+  await expect(page.getByLabel('FEN', { exact: true })).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Play from here' })).toBeInViewport();
+  // Nothing beside the board is a box that scrolls by itself.
+  expect(await page.locator('.analysis-desk__panel').evaluate(panel => getComputedStyle(panel).overflowY)).toBe('visible');
+});
+
+test('the analysis stays after visiting another page and after a reload', async ({ page }) => {
+  await page.goto('/analysis');
+  await movePiece(page, page.locator('.cg-wrap'), 'e2', 'e4');
+  await movePiece(page, page.locator('.cg-wrap'), 'e7', 'e5');
+  const open = page.getByRole('list', { name: 'Retained variations' }).locator('[aria-current="step"]');
+  await expect(open).toHaveAccessibleName('1... e5');
+  await page.getByRole('button', { name: 'Your Games' }).click();
+  await page.getByRole('button', { name: 'Analysis Board' }).click();
+  await expect(open).toHaveAccessibleName('1... e5');
+  await page.reload();
+  await expect(open).toHaveAccessibleName('1... e5');
+  await expect(page.locator('.coach-board__foot [role="status"]')).toContainText('After 1... e5. White to move.');
+});
+
+test('each engine line is one Tab stop', async ({ page }) => {
+  await page.goto('/analysis');
+  await expect(page.getByLabel('Line 1 evaluation +0.25')).toBeVisible();
+  await page.getByRole('switch', { name: 'Engine' }).focus();
+  for (const name of ['Play line 1 through 1', 'Show all of line 1', 'Play line 2 through 1', 'Show all of line 2', 'Play line 3 through 1']) {
+    await page.keyboard.press('Tab');
+    await expect(page.locator(':focus')).toHaveAttribute('aria-label', new RegExp(`^${name}`));
+  }
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {
@@ -267,7 +306,7 @@ test('retains sibling lines and downloads setup PGN with black-to-move variation
   expect(pgn).toContain('17... e5 (17... c5 18. Nc3) 18. Nf3 *');
 });
 
-test('keeps the board usable and requires manual retry after a busy engine response', async ({ page }) => {
+test('keeps the board usable and asks a busy engine again without a Retry press', async ({ page }) => {
   let requests = 0;
   await page.route('**/v1/analysis/position', async route => {
     requests += 1;
@@ -275,10 +314,9 @@ test('keeps the board usable and requires manual retry after a busy engine respo
     await route.fulfill({ status: 503, json: { detail: 'Engine busy. Retry shortly.' } });
   });
   await page.goto('/analysis');
-  await expect(page.getByRole('alert')).toContainText('Engine busy or unavailable.');
+  await expect(page.getByText('Waiting for the engine to finish the previous position…')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Make move' })).toBeEnabled();
-  expect(requests).toBe(1);
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0);
   await expect(page.getByLabel('Line 1 evaluation +0.25')).toBeVisible();
   expect(requests).toBe(2);
   await movePiece(page, page.locator('.cg-wrap'), 'e2', 'e4');

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiClient, ApiRequestError } from './client';
+import { ApiClient, ApiRequestError, EngineUnavailableError } from './client';
 
 afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); });
 describe('getPositionInsight', () => {
@@ -43,6 +43,18 @@ describe('analyzePosition', () => {
       status: 503, message: 'Failed to analyse position: Engine busy. Retry shortly.',
     });
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells an engine that cannot analyse apart from a busy one', async () => {
+    localStorage.setItem('spot64_player_token:p', 'secret');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 503, statusText: 'Service Unavailable', json: async () => ({ detail: {
+      code: 'engine_capability_unavailable', message: 'This feature is unavailable under the active engine profile.', reason: 'Needs a variant engine',
+    } }) }));
+    const refused = ApiClient.analyzePosition({ player_id: 'p', fen: 'position', variant: 'crazyhouse' });
+    await expect(refused).rejects.toBeInstanceOf(EngineUnavailableError);
+    await expect(refused).rejects.toMatchObject({
+      status: 503, message: 'Failed to analyse position: This feature is unavailable under the active engine profile. Needs a variant engine.',
+    });
   });
 });
 

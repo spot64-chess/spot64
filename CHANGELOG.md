@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- **Analysis Board** keeps your analysis when you leave the page or reload, gives the board the window's height, says under the board who is better in plain words, waits for a busy engine instead of stopping at **Retry**, folds Position health and the annotation tools, makes each engine line one Tab stop, and says which engine a variant needs.
 - Two web tests that failed now and then on a busy machine (the critical-moment attempt limit and Play's takeback) now wait for the result they check.
 - **Play** no longer asks for **Display name (optional)** (change it in **Settings → Display name**) and shows whether the game review has started, is running, is ready or failed, beside **Review game**.
 - Pieces now sit centred in their squares in every **Settings → Chessboard** piece set.

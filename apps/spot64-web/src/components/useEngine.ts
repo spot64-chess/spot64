@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
-import { ApiClient, ApiRequestError, ensurePlayerAuthorization, getOrCreatePlayerId } from '../api/client';
+import { ApiClient, ApiRequestError, EngineUnavailableError, ensurePlayerAuthorization, getOrCreatePlayerId } from '../api/client';
 import type { PositionExplanationRead } from '../api/types';
 import type { EngineLine } from './evaluation';
 
-export type Evaluation = { state: 'off' } | { state: 'loading' } | { state: 'ready'; lines: EngineLine[] }
+/** `waiting`: the engine is busy with another position, and this one is asked again shortly. */
+export type Evaluation = { state: 'off' } | { state: 'loading'; waiting?: boolean } | { state: 'ready'; lines: EngineLine[] }
   | { state: 'error'; message: string; busy: boolean };
 
 export type LineExplanation = { state: 'idle' } | { state: 'loading' } | { state: 'ready'; result: PositionExplanationRead }
@@ -12,6 +13,12 @@ export type LineExplanation = { state: 'idle' } | { state: 'loading' } | { state
 
 /** A burst of steps through a game asks for the last position only. */
 const STEP_DELAY_MS = 150;
+/**
+ * The server searches one free-analysis position at a time and answers 503 to the next
+ * until it finishes (about 1.5 s). A busy answer for the shown position is asked again
+ * after each of these pauses before the player is told the engine stays busy.
+ */
+export const BUSY_RETRY_DELAYS_MS = [1000, 1500, 1500];
 
 /**
  * The engine's lines for one position, and their explanation. Each result belongs to the
@@ -46,26 +53,39 @@ export function useEngine(fen: string, revision: number, initiallyOn = true) {
     const finish = (evaluation: Evaluation) => {
       if (active && accepted.current === null) setResult({ revision, evaluation });
     };
+    let pause = 0;
     const timer = window.setTimeout(() => {
       started.current = true;
       void (async () => {
-        try {
-          const playerId = await ensurePlayerAuthorization(getOrCreatePlayerId());
-          if (!active) return;
-          const read = await ApiClient.analyzePosition({ player_id: playerId, fen });
-          if (!active) return;
-          if (new Chess(read.fen).fen() !== new Chess(fen).fen()) throw new Error('Engine returned a different position. Retry analysis.');
-          finish({ state: 'ready', lines: read.lines });
-        } catch (caught) {
-          finish({
-            state: 'error',
-            message: caught instanceof Error ? caught.message : 'Could not analyse this position.',
-            busy: caught instanceof ApiRequestError && caught.status === 503,
-          });
+        for (let tries = 0; ; tries += 1) {
+          try {
+            const playerId = await ensurePlayerAuthorization(getOrCreatePlayerId());
+            if (!active) return;
+            const read = await ApiClient.analyzePosition({ player_id: playerId, fen });
+            if (!active) return;
+            if (new Chess(read.fen).fen() !== new Chess(fen).fen()) throw new Error('Engine returned a different position. Retry analysis.');
+            finish({ state: 'ready', lines: read.lines });
+          } catch (caught) {
+            const busy = caught instanceof ApiRequestError && caught.status === 503 && !(caught instanceof EngineUnavailableError);
+            if (busy && active && tries < BUSY_RETRY_DELAYS_MS.length) {
+              finish({ state: 'loading', waiting: true });
+              const wait = Promise.withResolvers<void>();
+              pause = window.setTimeout(wait.resolve, BUSY_RETRY_DELAYS_MS[tries]);
+              await wait.promise;
+              if (active) continue;
+              return;
+            }
+            finish({
+              state: 'error',
+              message: caught instanceof Error ? caught.message : 'Could not analyse this position.',
+              busy,
+            });
+          }
+          return;
         }
       })();
     }, started.current ? STEP_DELAY_MS : 0);
-    return () => { active = false; window.clearTimeout(timer); };
+    return () => { active = false; window.clearTimeout(timer); window.clearTimeout(pause); };
   }, [fen, revision, enabled, attempt]);
 
   const explain = async () => {

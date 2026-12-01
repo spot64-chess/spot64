@@ -1,40 +1,54 @@
 import { act, render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { AnalysisScreen } from './AnalysisScreen';
-import { ApiClient, ApiRequestError } from '../api/client';
+import { ApiClient, ApiRequestError, EngineUnavailableError } from '../api/client';
 import { Chess } from 'chess.js';
 import type { PositionAnalysisRead, PositionExplanationRead } from '../api/types';
+import { ANALYSIS_STORAGE_KEY, clearStoredAnalysis } from './analysisStorage';
+import { BUSY_RETRY_DELAYS_MS } from './useEngine';
 
 vi.mock('chessground', () => ({
   Chessground: () => ({ set: vi.fn(), destroy: vi.fn(), redrawAll: vi.fn() }),
 }));
 
-vi.mock('../api/client', () => ({
-  ApiClient: {
-    createGame: vi.fn(),
-    createPlaySession: vi.fn(),
-    analyzePosition: vi.fn(),
-    explainPosition: vi.fn(),
-    variantPosition: vi.fn(async () => ({
-      variant: 'crazyhouse', fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR[] w KQkq - 0 1', turn: 'white', san: [],
-      legal_moves: ['e2e4'], check: false, pockets: { white: {}, black: {} }, remaining_checks: null, outcome: null,
-    })),
-  },
-  ensurePlayerAuthorization: vi.fn(() => Promise.resolve('player-1')),
-  getOrCreatePlayerId: vi.fn(() => 'player-1'),
-  ApiRequestError: class ApiRequestError extends Error {
+vi.mock('../api/client', () => {
+  class ApiRequestError extends Error {
     status: number;
 
     constructor(message: string, status: number) {
       super(message);
       this.status = status;
     }
-  },
-}));
+  }
+  class EngineUnavailableError extends ApiRequestError {
+    constructor(message: string) {
+      super(message, 503);
+    }
+  }
+  return {
+    ApiClient: {
+      createGame: vi.fn(),
+      createPlaySession: vi.fn(),
+      analyzePosition: vi.fn(),
+      explainPosition: vi.fn(),
+      variantPosition: vi.fn(async () => ({
+        variant: 'crazyhouse', fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR[] w KQkq - 0 1', turn: 'white', san: [],
+        legal_moves: ['e2e4'], check: false, pockets: { white: {}, black: {} }, remaining_checks: null, outcome: null,
+      })),
+    },
+    ensurePlayerAuthorization: vi.fn(() => Promise.resolve('player-1')),
+    getOrCreatePlayerId: vi.fn(() => 'player-1'),
+    getStoredPlayerId: vi.fn(() => 'player-1'),
+    ApiRequestError,
+    EngineUnavailableError,
+  };
+});
 
 describe('AnalysisScreen', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    sessionStorage.clear();
+    localStorage.clear();
     vi.mocked(ApiClient.analyzePosition).mockReset();
     vi.mocked(ApiClient.analyzePosition).mockImplementation(async ({ fen }) => {
       const move = new Chess(fen).moves({ verbose: true })[0];
@@ -64,7 +78,7 @@ describe('AnalysisScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open Standard board' }));
     expect(screen.queryByTestId('variant-analysis-board')).toBeNull();
     expect(screen.getByTestId('standard-analysis')).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Standard board' })).toHaveFocus();
+    expect(screen.getByRole('heading', { name: 'Analysis Board' })).toHaveFocus();
     expect(within(screen.getByTestId('standard-analysis')).getAllByRole('button', { name: /e4/ }).length).toBeGreaterThan(0);
   });
 
@@ -241,18 +255,40 @@ describe('AnalysisScreen', () => {
     expect(screen.queryByLabelText('Line 1 evaluation −M5')).not.toBeInTheDocument();
   });
 
-  it('keeps the board usable while evaluating and retries busy responses only on demand', async () => {
-    const pending = Promise.withResolvers<PositionAnalysisRead>();
-    vi.mocked(ApiClient.analyzePosition).mockReturnValueOnce(pending.promise);
+  it('keeps the board usable and asks a busy engine again by itself', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.mocked(ApiClient.analyzePosition).mockRejectedValueOnce(new ApiRequestError('All search slots are occupied. Retry shortly.', 503));
+      render(<AnalysisScreen />);
+      expect(await screen.findByText('Waiting for the engine to finish the previous position…')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Make move' })).toBeEnabled();
+      expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(BUSY_RETRY_DELAYS_MS[0]));
+      expect(await screen.findByLabelText('Line 1 evaluation +0.20')).toBeInTheDocument();
+      expect(ApiClient.analyzePosition).toHaveBeenCalledTimes(2);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('offers Retry only once the engine stays busy', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const busy = new ApiRequestError('All search slots are occupied. Retry shortly.', 503);
+      for (let index = 0; index <= BUSY_RETRY_DELAYS_MS.length; index++) vi.mocked(ApiClient.analyzePosition).mockRejectedValueOnce(busy);
+      render(<AnalysisScreen />);
+      await waitFor(() => expect(ApiClient.analyzePosition).toHaveBeenCalledTimes(1));
+      for (const delay of BUSY_RETRY_DELAYS_MS) await act(() => vi.advanceTimersByTimeAsync(delay));
+      expect(await screen.findByRole('alert')).toHaveTextContent('The engine is still busy with another position. Try again in a moment.');
+      expect(ApiClient.analyzePosition).toHaveBeenCalledTimes(BUSY_RETRY_DELAYS_MS.length + 1);
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(await screen.findByLabelText('Line 1 evaluation +0.20')).toBeInTheDocument();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('does not ask again when the engine cannot analyse at all', async () => {
+    vi.mocked(ApiClient.analyzePosition).mockRejectedValueOnce(new EngineUnavailableError('Failed to analyse position: This feature is unavailable under the active engine profile.'));
     render(<AnalysisScreen />);
-    await waitFor(() => expect(ApiClient.analyzePosition).toHaveBeenCalledTimes(1));
-    expect(screen.getByRole('button', { name: 'Make move' })).toBeEnabled();
-    await act(async () => pending.reject(new ApiRequestError('All search slots are occupied. Retry shortly.', 503)));
-    expect(screen.getByRole('alert')).toHaveTextContent('Engine busy or unavailable.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('unavailable under the active engine profile');
     expect(ApiClient.analyzePosition).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByLabelText('Line 1 evaluation +0.20')).toBeInTheDocument();
-    expect(ApiClient.analyzePosition).toHaveBeenCalledTimes(2);
   });
 
   it('discards a stale failure after selecting a newer position', async () => {
@@ -273,7 +309,8 @@ describe('AnalysisScreen', () => {
     const fen = '7k/6Q1/5K2/8/8/8/8/8 b - - 0 42';
     fireEvent.change(screen.getByLabelText('FEN'), { target: { value: fen } });
     fireEvent.click(screen.getByRole('button', { name: 'Load FEN' }));
-    expect(await screen.findByText('No legal continuation: this position has ended.')).toBeInTheDocument();
+    expect(await screen.findByText('Checkmate. White wins.')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Evaluation 1-0, 100% for White' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Play line/ })).not.toBeInTheDocument();
   });
 
@@ -460,8 +497,81 @@ describe('AnalysisScreen', () => {
   it('opens a move from its point on the evaluation graph', async () => {
     render(<AnalysisScreen />);
     await enterMoves('e4', 'e5');
-    fireEvent.click(screen.getByTestId('analysis-graph-ply-1'));
+    fireEvent.click(await screen.findByTestId('analysis-graph-ply-1'));
     expect(openMove()).toHaveAccessibleName('1. e4');
+  });
+
+  it('says under the board where the analysis is and who is better, in plain words', async () => {
+    vi.mocked(ApiClient.analyzePosition).mockImplementation(async ({ fen }) => ({ fen, variant: 'chess', lines: [{
+      score_cp: new Chess(fen).turn() === 'b' ? 180 : 20, mate: null, moves: [{ uci: 'a7a6', san: 'a6' }],
+    }] }));
+    render(<AnalysisScreen />);
+    const status = within(screen.getByTestId('standard-analysis')).getAllByRole('status').find(item => item.textContent?.includes('to move'))!;
+    await waitFor(() => expect(status).toHaveTextContent('Start position. White to move. The position is about equal (+0.20).'));
+    await enterMoves('e4');
+    await waitFor(() => expect(status).toHaveTextContent('After 1. e4. Black to move. White is better (+1.80).'));
+    expect(status).not.toHaveTextContent('Review position');
+  });
+
+  it('keeps the analysis for the tab after leaving the page, and forgets it when told to', async () => {
+    const first = render(<AnalysisScreen />);
+    await enterMoves('e4', 'e5');
+    fireEvent.click(screen.getByRole('button', { name: 'Good move' }));
+    first.unmount();
+    const second = render(<AnalysisScreen />);
+    expect(openMove()).toHaveAccessibleName('1... e5!');
+    expect(within(screen.getByRole('list', { name: 'Retained variations' })).getByRole('button', { name: '1. e4' })).toBeInTheDocument();
+    second.unmount();
+    clearStoredAnalysis();
+    render(<AnalysisScreen />);
+    expect(openMove()).toHaveTextContent('Initial position');
+  });
+
+  it('drops a stored analysis whose moves do not replay', () => {
+    sessionStorage.setItem(ANALYSIS_STORAGE_KEY, JSON.stringify({
+      version: 1, player: 'player-1', fen: new Chess().fen(), moves: [{ parent: 0, uci: 'e2e5' }], selected: 1,
+    }));
+    render(<AnalysisScreen />);
+    expect(openMove()).toHaveTextContent('Initial position');
+    expect(sessionStorage.getItem(ANALYSIS_STORAGE_KEY)).not.toContain('e2e5');
+  });
+
+  it('makes each engine line one Tab stop that the arrow keys move along', async () => {
+    vi.mocked(ApiClient.analyzePosition).mockResolvedValueOnce({ variant: 'chess', fen: new Chess().fen(), lines: [{
+      score_cp: 34, mate: null, moves: [{ uci: 'e2e4', san: 'e4' }, { uci: 'e7e5', san: 'e5' }, { uci: 'g1f3', san: 'Nf3' }],
+    }] });
+    render(<AnalysisScreen />);
+    const first = await screen.findByRole('button', { name: 'Play line 1 through 1: e4' });
+    const line = screen.getByRole('group', { name: 'Engine line 1' });
+    expect(within(line).getAllByRole('button').map(button => button.tabIndex)).toEqual([0, -1, -1]);
+    first.focus();
+    fireEvent.keyDown(first, { key: 'ArrowRight' });
+    const second = screen.getByRole('button', { name: 'Play line 1 through 2: e5' });
+    expect(second).toHaveFocus();
+    expect(within(line).getAllByRole('button').map(button => button.tabIndex)).toEqual([-1, 0, -1]);
+    fireEvent.keyDown(second, { key: 'End' });
+    expect(screen.getByRole('button', { name: 'Play line 1 through 3: Nf3' })).toHaveFocus();
+    // The keys moved along the line, not through the game.
+    expect(openMove()).toHaveTextContent('Initial position');
+  });
+
+  it('folds the annotation tools and remembers when the player opens them', async () => {
+    const first = render(<AnalysisScreen />);
+    const annotate = () => screen.getByText('Annotate').closest('details')!;
+    expect(annotate()).not.toHaveAttribute('open');
+    fireEvent.click(screen.getByText('Annotate'));
+    await waitFor(() => expect(annotate()).toHaveAttribute('open'));
+    first.unmount();
+    render(<AnalysisScreen />);
+    expect(annotate()).toHaveAttribute('open');
+  });
+
+  it('shows the win-probability graph only once two positions have a score', async () => {
+    render(<AnalysisScreen />);
+    await screen.findByLabelText('Line 1 evaluation +0.20');
+    expect(screen.queryByTestId('analysis-graph-ply-0')).not.toBeInTheDocument();
+    await enterMoves('e4');
+    expect(await screen.findByTestId('analysis-graph-ply-0')).toBeInTheDocument();
   });
 
   describe('Explain lines', () => {

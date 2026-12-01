@@ -45,6 +45,10 @@ interface CoachBoardProps {
   controls?: ReactNode;
   /** Set when the screen's own bar turns the board. */
   flipped?: boolean;
+  /** Where a controlled replay is, in the screen's own words; Review reads "Review position N." without it. */
+  positionLabel?: string;
+  /** A sentence after the turn, such as the engine's verdict on the position shown. */
+  verdict?: string | null;
 }
 
 function position(fen: string, pgn?: string): Chess {
@@ -55,7 +59,7 @@ function position(fen: string, pgn?: string): Chess {
 
 export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, preview = false, previewLabel = 'Line preview.',
   resetAfterAttempt = false, deferMoveToParent = false, onMove, selectedPly, onSelectedPlyChange, editableReplay = false, flippable = false, premoveColor, gameEnded = false, showMoves = true,
-  testId = 'coach-board', visualizations = EMPTY_VISUALIZATIONS, controls, flipped: turned }: CoachBoardProps) {
+  testId = 'coach-board', visualizations = EMPTY_VISUALIZATIONS, controls, flipped: turned, positionLabel, verdict }: CoachBoardProps) {
   const [ownFlipped, setFlipped] = useState(false);
   const flipped = turned ?? ownFlipped;
   const [helpOpen, setHelpOpen] = useState(false);
@@ -344,8 +348,9 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
     <VisualizationDescriptions visualizations={visualizations} fen={selectedFen ?? chess.current.fen()} />
     <div className="coach-board__foot">
     <p role="status" aria-atomic="true">{moving.current ? 'Submitting move.' : <>
-      {animationFen || preview ? `${animationFen ? 'Line preview.' : previewLabel} ` : controlled ? `Review position ${selectedPly}. ` : ''}
-      {(!controlled || (editableReplay && announcedFen.current === selectedFen)) && !animationFen && !preview && announcement ? `${announcement} ` : ''}{result}
+      {animationFen || preview ? `${animationFen ? 'Line preview.' : previewLabel} ` : controlled ? `${positionLabel ?? `Review position ${selectedPly}.`} ` : ''}
+      {(!controlled || (editableReplay && positionLabel === undefined && announcedFen.current === selectedFen)) && !animationFen && !preview && announcement ? `${announcement} ` : ''}{result}
+      {verdict && !animationFen && !preview ? ` ${verdict}` : ''}
     </>}</p>
       {flippable && turned === undefined && <button className="coach-board__tool" type="button" aria-pressed={flipped} aria-label="Flip board" title="Flip board"
         onClick={() => setFlipped(value => !value)}><BoardIcon name="flip" /></button>}

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { ApiClient } from '../api/client';
+import { clearStoredAnalysis } from './analysisStorage';
 import { Button, Field, Panel, StatusLine } from './Primitives';
 
 const CONFIRMATION = 'RESET PROGRESS';
@@ -20,6 +21,8 @@ export function ProgressReset({ reload = reloadApplication }: { reload?: () => v
     setError(null);
     try {
       await ApiClient.resetProgress(confirmation, deleteAllGames);
+      // The Analysis Board's moves in this tab go with the reset.
+      clearStoredAnalysis();
       setStage('complete');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The server did not confirm the reset.');
