@@ -89,7 +89,8 @@ describe('DailyTrainingScreen', () => {
   });
 
   afterEach(() => {
-    vi.clearAllMocks();
+    // Reset implementations too, so an unused one-off response cannot leak into the next test.
+    vi.resetAllMocks();
   });
 
   it('shows loading indicator initially', () => {
@@ -384,7 +385,7 @@ describe('DailyTrainingScreen', () => {
     expect(ApiClient.recordLessonAttempt).not.toHaveBeenCalled();
     expect(screen.getByTestId('submit-daily-move')).not.toBeDisabled();
   });
-  it('grades either drill choice on the server and locks a solved drill', async () => {
+  it('keeps the game move hidden until a drill is answered, and a wrong answer ends the drill with labels', async () => {
     const lesson: LessonSpec = {
       ...mockLesson,
       interaction: { input: 'move', maximum_attempts: 3, accepted_moves: [{ san: 'e4' }] },
@@ -393,30 +394,33 @@ describe('DailyTrainingScreen', () => {
       session_id: 'choice-session',
       lessons: [lesson],
       attempts_used: { [lesson.lesson_id]: 0 },
-      contexts: {}, move_choices: {
+      contexts: { [lesson.lesson_id]: { game_id: 'game-1', ply: 1, played_san: 'd4', opponent: 'Sparring Bot' } },
+      move_choices: {
         [lesson.lesson_id]: [{ uci: 'd2d4', san: 'd4' }, { uci: 'e2e4', san: 'e4' }],
       },
     });
-    vi.mocked(ApiClient.recordLessonAttempt)
-      .mockResolvedValueOnce({
-        id: 'wrong-choice', attempts_used: 1, success: false,
-        grading_status: 'verified', profile_update_result: 'applied',
-      })
-      .mockResolvedValueOnce({
-        id: 'sound-choice', attempts_used: 2, success: true,
-        grading_status: 'verified', profile_update_result: 'applied',
-      });
+    vi.mocked(ApiClient.recordLessonAttempt).mockResolvedValueOnce({
+      id: 'wrong-choice', attempts_used: 1, success: false,
+      grading_status: 'verified', profile_update_result: 'applied',
+    });
     render(<DailyTrainingScreen />);
     await screen.findByRole('heading', { name: 'Train' });
     fireEvent.click(screen.getByRole('button', { name: 'Safe or blunder' }));
     await screen.findByText('One of these is the move you played. Choose the good one.');
+    expect(screen.getByTestId('lesson-context')).toHaveTextContent('From your game against Sparring Bot, move 1.');
+    expect(screen.getByTestId('lesson-context')).not.toHaveTextContent('d4');
+    expect(screen.queryByRole('link', { name: 'Open the game' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'd4' })).toBeInTheDocument();
     expect(screen.getByTestId('submit-daily-move')).toBeDisabled();
+
     fireEvent.click(screen.getByRole('button', { name: 'd4' }));
-    expect(await screen.findByTestId('lesson-feedback')).toHaveTextContent('not one of the good moves');
-    fireEvent.click(screen.getByRole('button', { name: 'e4' }));
-    await waitFor(() => expect(screen.getByTestId('lesson-feedback')).toHaveTextContent('Correct'));
-    expect(screen.getByRole('button', { name: 'd4' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'e4' })).toBeDisabled();
+    expect(await screen.findByTestId('lesson-feedback')).toHaveTextContent('d4 is the move from your game.');
+    expect(screen.getByRole('button', { name: /^d4\W+Your game move$/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^e4\W+The good move$/ })).toBeDisabled();
+    expect(screen.getByTestId('lesson-context')).toHaveTextContent('You played 1. d4.');
+    expect(screen.getByTestId('lesson-explanation')).toBeInTheDocument();
+    expect(screen.queryByTestId('lesson-hint')).not.toBeInTheDocument();
+    expect(ApiClient.recordLessonAttempt).toHaveBeenCalledTimes(1);
   });
 
   it('does not replace the chosen drill mode with a late previous session', async () => {
@@ -478,7 +482,9 @@ describe('DailyTrainingScreen', () => {
       fireEvent.click(submit);
 
       expect(await screen.findByTestId('lesson-explanation')).toHaveTextContent('The central pawn move is sound.');
-      expect(screen.getByTestId('lesson-feedback')).toHaveTextContent('is not one of the good moves here.');
+      expect(screen.getByTestId('lesson-feedback')).toHaveTextContent(
+        mode === 'review' ? 'is not one of the good moves here.' : 'd4 is the move from your game.',
+      );
       expect(submit).toBeDisabled();
       if (mode === 'safe_or_blunder') expect(screen.getByRole('button', { name: 'e4' })).toBeDisabled();
       fireEvent.click(submit);
@@ -639,10 +645,13 @@ describe('DailyTrainingScreen', () => {
         });
       });
       expect(screen.getByTestId('lesson-feedback')).toHaveTextContent(
-        outcome === 'success' ? 'Correct' : outcome === 'failure' ? 'not one of the good moves' : 'Could not save this try.',
+        outcome === 'success' ? 'Correct' : outcome === 'failure' ? 'd4 is the move from your game.' : 'Could not save this try.',
       );
-      expect(next).toBeEnabled();
-      fireEvent.click(next);
+      // A finished lesson offers its next step beside the feedback, in place of Skip.
+      const after = screen.getByTestId('next-lesson-button');
+      expect(after).toHaveTextContent(outcome === 'error' ? 'Skip this lesson' : 'Next lesson');
+      expect(after).toBeEnabled();
+      fireEvent.click(after);
 
       expect(screen.getByRole('status', { name: 'Lesson progress' })).toHaveTextContent('Lesson 2 of 2');
       expect(screen.queryByTestId('lesson-feedback')).not.toBeInTheDocument();
@@ -712,6 +721,44 @@ describe('DailyTrainingScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show the engine’s idea' }));
     expect(board).toHaveAttribute('data-fen', mockLesson.source.fen);
     expect(screen.getByRole('button', { name: 'Show your move' })).toBeInTheDocument();
+  });
+
+  it('keeps the last wrong move one click away after the explanation opens', async () => {
+    vi.mocked(ApiClient.getTrainingSession).mockResolvedValueOnce({
+      session_id: 'last-try', lessons: [mockLesson], move_choices: {}, contexts: {}, attempts_used: { 'lesson-1': 2 },
+    });
+    vi.mocked(ApiClient.recordLessonAttempt).mockResolvedValueOnce({
+      id: 'last', attempts_used: 3, success: false, grading_status: 'verified', profile_update_result: 'applied',
+    });
+    render(<DailyTrainingScreen />);
+    const board = await screen.findByTestId('submit-daily-move');
+    fireEvent.click(board);
+    expect(await screen.findByTestId('lesson-feedback')).toHaveTextContent('That was your last try');
+    expect(board).toHaveAttribute('data-fen', mockLesson.source.fen);
+    fireEvent.click(screen.getByRole('button', { name: 'Show your move' }));
+    expect(board).toHaveAttribute('data-fen', 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1');
+    expect(board).toHaveAttribute('data-last-move', 'e2e4');
+    expect(board).toHaveAttribute('data-status', 'Your move e4 is shown.');
+    expect(screen.getByRole('button', { name: 'Show the engine’s idea' })).toBeInTheDocument();
+  });
+
+  it('does not count a lesson that arrived with no tries left as missed', async () => {
+    vi.mocked(ApiClient.getTrainingSession).mockResolvedValueOnce({
+      session_id: 'spent', lessons: [mockLesson], move_choices: {}, contexts: {}, attempts_used: { 'lesson-1': 3 },
+    });
+    render(<DailyTrainingScreen />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Finish session' }));
+    expect(screen.getByTestId('session-complete')).toHaveTextContent('1 lesson had no tries left from an earlier session.');
+    expect(screen.getByTestId('session-complete')).not.toHaveTextContent('missed');
+  });
+
+  it('gives a replayed game move a plain task when its game cannot be named', async () => {
+    vi.mocked(ApiClient.getTrainingSession).mockResolvedValueOnce({
+      session_id: 'legacy', move_choices: {}, contexts: {}, attempts_used: { 'lesson-1': 0 },
+      lessons: [{ ...mockLesson, objective: { type: 'exact_replay', instruction: 'Find a sound move.' } }],
+    });
+    render(<DailyTrainingScreen />);
+    expect(await screen.findByTestId('lesson-instruction')).toHaveTextContent('Find a good move.');
   });
 
   it('counts solved, missed and skipped lessons at the end and offers another session', async () => {

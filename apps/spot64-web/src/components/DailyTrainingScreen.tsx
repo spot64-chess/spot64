@@ -8,11 +8,12 @@ import { Button, EmptyState, Panel } from './Primitives';
 import './Study.css';
 import './WorkingScreens.css';
 
-type Outcome = 'solved' | 'missed' | 'skipped';
+/** "spent": the lesson arrived with no tries left from an earlier session. */
+type Outcome = 'solved' | 'missed' | 'skipped' | 'spent';
 /** A wrong move kept on the board until the player asks to try again. */
 interface HeldMove { move: string; san: string; after: string }
-/** The accepted move and the engine's reply, played on the board. */
-interface Solved { fen: string; lastMove: string; san: string; replySan: string | null }
+/** How a lesson ended this session: the move played (and the engine's reply to a correct one). */
+interface Ending { correct: boolean; fen: string; lastMove: string; san: string; replySan: string | null }
 
 /** The move in the player's game, in move-number notation: "14. b5" or "14... b5". */
 function gameMove(context: LessonContext): string {
@@ -21,17 +22,32 @@ function gameMove(context: LessonContext): string {
 }
 
 function instruction(lesson: LessonSpec, context: LessonContext | undefined): string {
-  if (!context) return lesson.objective.instruction;
-  return lesson.diagnosis?.primary === 'threat_processing.allowed_mate'
-    ? `Find a better move than ${context.played_san}: one that does not allow checkmate.`
-    : `Find a better move than ${context.played_san}.`;
+  const allowedMate = lesson.diagnosis?.primary === 'threat_processing.allowed_mate';
+  if (context) {
+    return allowedMate
+      ? `Find a better move than ${context.played_san}: one that does not allow checkmate.`
+      : `Find a better move than ${context.played_san}.`;
+  }
+  // A replay of a game move whose game can no longer be named still gets a plain task.
+  if (lesson.objective.type !== 'exact_replay') return lesson.objective.instruction;
+  return allowedMate ? 'Find a good move that does not allow checkmate.' : 'Find a good move.';
+}
+
+function lessons(count: number): string {
+  return `${count} ${count === 1 ? 'lesson' : 'lessons'}`;
 }
 
 function summary(outcomes: Outcome[]): string {
   const count = (outcome: Outcome) => outcomes.filter(value => value === outcome).length;
-  const parts = [`solved ${count('solved')}`, `missed ${count('missed')}`];
-  if (count('skipped')) parts.push(`skipped ${count('skipped')}`);
-  return `You ${parts.slice(0, -1).join(', ')} and ${parts.at(-1)} of ${outcomes.length} ${outcomes.length === 1 ? 'lesson' : 'lessons'}.`;
+  const played = outcomes.length - count('spent');
+  const sentences: string[] = [];
+  if (played) {
+    const parts = [`solved ${count('solved')}`, `missed ${count('missed')}`];
+    if (count('skipped')) parts.push(`skipped ${count('skipped')}`);
+    sentences.push(`You ${parts.slice(0, -1).join(', ')} and ${parts.at(-1)} of ${lessons(played)}.`);
+  }
+  if (count('spent')) sentences.push(`${lessons(count('spent'))} had no tries left from an earlier session.`);
+  return sentences.join(' ');
 }
 
 export const DailyTrainingScreen: React.FC = () => {
@@ -49,20 +65,20 @@ export const DailyTrainingScreen: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [attemptsUsed, setAttemptsUsed] = useState<Record<string, number>>({});
   const [held, setHeld] = useState<HeldMove | null>(null);
-  const [solved, setSolved] = useState<Solved | null>(null);
+  const [ending, setEnding] = useState<Ending | null>(null);
   const [showIdea, setShowIdea] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
   const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
   const activeAttempt = useRef<{ sessionId: string; lessonId: string } | null>(null);
   const startedAt = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
-  const feedbackPanel = useRef<HTMLDivElement>(null);
+  const feedbackBlock = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (currentIndex > 0) heading.current?.focus();
   }, [currentIndex]);
-  // On the phone the panel is under the board: bring a move's feedback into view.
+  // On the phone the panel is under the board: bring a move's feedback and the next step into view.
   useEffect(() => {
-    if (feedback !== null) feedbackPanel.current?.scrollIntoView?.({ block: 'nearest' });
+    if (feedback !== null) feedbackBlock.current?.scrollIntoView?.({ block: 'nearest' });
   }, [feedback]);
 
   useEffect(() => {
@@ -101,7 +117,7 @@ export const DailyTrainingScreen: React.FC = () => {
     setHintIndex(-1);
     setFeedback(null);
     setHeld(null);
-    setSolved(null);
+    setEnding(null);
     setShowIdea(false);
     setChosen(null);
   };
@@ -158,7 +174,7 @@ export const DailyTrainingScreen: React.FC = () => {
   const drill = mode === 'safe_or_blunder';
   const hint = hintIndex >= 0 ? lesson.hints[hintIndex] : undefined;
   const attemptCount = attemptsUsed[lesson.lesson_id];
-  const finished = solved !== null || attemptCount >= lesson.interaction.maximum_attempts;
+  const finished = ending !== null || attemptCount >= lesson.interaction.maximum_attempts;
   const last = currentIndex === sessionLessons.length - 1;
 
   const submitMove = async (move: string) => {
@@ -185,19 +201,25 @@ export const DailyTrainingScreen: React.FC = () => {
       setAttemptsUsed(counts => ({ ...counts, [lesson.lesson_id]: result.attempts_used }));
       if (result.success) {
         const reply = result.reply_uci ? game.move(result.reply_uci) : null;
-        setSolved({ fen: game.fen(), lastMove: reply ? reply.lan : played.lan, san: played.san, replySan: reply?.san ?? null });
+        setEnding({ correct: true, fen: game.fen(), lastMove: reply ? reply.lan : played.lan, san: played.san, replySan: reply?.san ?? null });
+        setShowIdea(false);
         setOutcomes(values => ({ ...values, [lesson.lesson_id]: 'solved' }));
         setFeedback('Correct.');
         return;
       }
       const exhausted = result.attempts_used >= lesson.interaction.maximum_attempts;
-      const nextHintExists = hintIndex < lesson.hints.length - 1;
-      setHintIndex(value => Math.min(value + 1, lesson.hints.length - 1));
-      if (exhausted) {
+      if (drill || exhausted) {
+        // A drill has two choices, so one wrong answer gives the other away: it ends the drill.
+        setEnding({ correct: false, fen: game.fen(), lastMove: played.lan, san: played.san, replySan: null });
+        setShowIdea(true);
         setOutcomes(values => ({ ...values, [lesson.lesson_id]: 'missed' }));
-        setFeedback(`${played.san} is not one of the good moves here. That was your last try; the explanation is below.`);
+        setFeedback(drill
+          ? `${played.san} is the move from your game. The other move is the good one; the explanation is below.`
+          : `${played.san} is not one of the good moves here. That was your last try; the explanation is below.`);
       } else {
-        if (!drill) setHeld({ move, san: played.san, after: game.fen() });
+        const nextHintExists = hintIndex < lesson.hints.length - 1;
+        setHintIndex(value => Math.min(value + 1, lesson.hints.length - 1));
+        setHeld({ move, san: played.san, after: game.fen() });
         setFeedback(`${played.san} is not one of the good moves here.${nextHintExists ? ' A new hint is shown.' : ''}`);
       }
     } catch (caught) {
@@ -224,34 +246,39 @@ export const DailyTrainingScreen: React.FC = () => {
   };
   const nextLesson = () => {
     if (submitting || activeAttempt.current !== null) return;
-    setOutcomes(values => values[lesson.lesson_id] ? values : { ...values, [lesson.lesson_id]: finished ? 'missed' : 'skipped' });
+    // A lesson that is finished without an outcome from this session arrived with no tries left.
+    setOutcomes(values => values[lesson.lesson_id] ? values : { ...values, [lesson.lesson_id]: finished ? 'spent' : 'skipped' });
     setCurrentIndex(index => index + 1);
     resetLesson();
     startedAt.current = performance.now();
   };
 
-  const ideaShown = finished && (solved === null || showIdea);
+  const ideaShown = finished && (ending === null || showIdea);
   const heldMarks: Visualization[] | undefined = held
     ? [{ command: 'highlight_square', squares: [held.move.slice(0, 2), held.move.slice(2, 4)], description: `Your move: ${held.san}` }]
     : undefined;
+  // A drill names its choices only once it is answered: before that the labels would give the answer away.
   const choiceLabel = (choice: SafeOrBlunderChoice) => !finished || !context ? null
     : choice.san === context.played_san ? 'Your game move' : 'The good move';
+  const revealGameMove = !drill || finished;
 
   return renderScreen(<div className="board-workspace">
     <div className="board-workspace__board">
-      <CoachBoard key={lesson.lesson_id} fen={held?.after ?? (ideaShown ? lesson.source.fen : solved?.fen ?? lesson.source.fen)}
+      <CoachBoard key={lesson.lesson_id} fen={held?.after ?? (ideaShown ? lesson.source.fen : ending?.fen ?? lesson.source.fen)}
         orientation={lesson.source.fen.split(' ')[1] === 'b' ? 'black' : 'white'}
-        lastMove={held?.move ?? (ideaShown ? undefined : solved?.lastMove)}
-        statusLabel={held ? `Your move ${held.san} is shown.` : !ideaShown && solved
-          ? `You played ${solved.san}.${solved.replySan ? ` The best reply is ${solved.replySan}.` : ''}` : undefined}
+        lastMove={held?.move ?? (ideaShown ? undefined : ending?.lastMove)}
+        statusLabel={held ? `Your move ${held.san} is shown.` : ideaShown || !ending ? undefined
+          : ending.correct ? `You played ${ending.san}.${ending.replySan ? ` The best reply is ${ending.replySan}.` : ''}`
+          : `Your move ${ending.san} is shown.`}
         resetAfterAttempt testId="lesson-board" disabled={submitting || finished || drill || held !== null}
         visualizations={heldMarks ?? (ideaShown ? lesson.explanation?.visualizations : finished ? undefined : hint?.visualizations)}
         onMove={submitMove} />
     </div>
     <Panel className="board-workspace__side working-controls" aria-label="Training controls">
       <p className="eyebrow" role="status" aria-label="Lesson progress">Lesson {currentIndex + 1} of {sessionLessons.length}</p>
-      {context ? <p data-testid="lesson-context">From your game against {context.opponent}, move {Math.ceil(context.ply / 2)}. You played {gameMove(context)}.{' '}
-        <a className="study-link" href={`/games/${encodeURIComponent(context.game_id)}/analysis?ply=${context.ply}`}>Open the game</a></p> : null}
+      {context ? <p data-testid="lesson-context">From your game against {context.opponent}, move {Math.ceil(context.ply / 2)}.
+        {revealGameMove ? <> You played {gameMove(context)}.{' '}
+          <a className="study-link" href={`/games/${encodeURIComponent(context.game_id)}/analysis?ply=${context.ply}`}>Open the game</a></> : null}</p> : null}
       <h2 className="lesson-instruction study-task" data-testid="lesson-instruction">
         {drill ? 'One of these is the move you played. Choose the good one.' : instruction(lesson, context)}
       </h2>
@@ -261,8 +288,12 @@ export const DailyTrainingScreen: React.FC = () => {
           {choice.san}{choiceLabel(choice) ? <> <small>{choiceLabel(choice)}</small></> : null}
         </Button>)}
       </div>}
-      <div ref={feedbackPanel} role="status" aria-atomic="true">{feedback !== null && <p data-testid="lesson-feedback">{feedback}</p>}</div>
-      {held ? <div><Button variant="primary" onClick={tryAgain}>Try again</Button></div> : null}
+      <div ref={feedbackBlock} className="study-feedback">
+        <div role="status" aria-atomic="true">{feedback !== null && <p data-testid="lesson-feedback">{feedback}</p>}</div>
+        {held ? <Button variant="primary" onClick={tryAgain}>Try again</Button>
+          : finished ? <Button variant="primary" data-testid="next-lesson-button" disabled={submitting}
+            onClick={nextLesson}>{last ? 'Finish session' : 'Next lesson'}</Button> : null}
+      </div>
       <div role="status" aria-atomic="true">{hint !== undefined && <p className="study-hint" data-testid="lesson-hint">Hint: {hint.text}</p>}</div>
       <p className="meta">{attemptCount} of {lesson.interaction.maximum_attempts} tries used</p>
       {drill || finished ? null : <Button data-testid="request-hint-button"
@@ -271,14 +302,13 @@ export const DailyTrainingScreen: React.FC = () => {
         {hintIndex < 0 ? 'Show hint' : 'Next hint'}
       </Button>}
       {finished && <section data-testid="lesson-explanation"><h3>Explanation</h3><p>{lesson.explanation?.text}</p>
-        {solved ? <Button aria-pressed={showIdea} onClick={() => setShowIdea(value => !value)}>
+        {ending ? <Button onClick={() => setShowIdea(value => !value)}>
           {showIdea ? 'Show your move' : 'Show the engine’s idea'}</Button> : null}
       </section>}
-      <div className="study-next">
-        <Button variant={finished ? 'primary' : 'secondary'} data-testid="next-lesson-button" disabled={submitting}
-          onClick={nextLesson}>{!finished ? 'Skip this lesson' : last ? 'Finish session' : 'Next lesson'}</Button>
-        {!finished ? <p className="meta">A skipped lesson comes back in a later session.</p> : null}
-      </div>
+      {finished ? null : <div className="study-next">
+        <Button data-testid="next-lesson-button" disabled={submitting} onClick={nextLesson}>Skip this lesson</Button>
+        <p className="meta">A skipped lesson comes back in a later session.</p>
+      </div>}
     </Panel>
   </div>);
 };

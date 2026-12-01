@@ -19,7 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
-- **Train** says which game, opponent and move each lesson comes from with a link to that move, keeps a wrong move on the board until **Try again**, plays a correct move with the engine's reply, names your game move and the good move in **Safe or blunder**, lets you skip a lesson, and ends a session with your solved, missed and skipped counts.
+- **Train** says which game, opponent and move each lesson comes from with a link to that move, keeps a wrong move on the board until **Try again** with the next step in view on phones, plays a correct move with the engine's reply, hides your game move in **Safe or blunder** until you answer and then names both choices, lets you skip a lesson, and ends a session with your solved, missed and skipped counts.
 - **Puzzles** marks and names the opponent's last move, keeps a wrong move's feedback on screen on phones, hides the mode choice during a puzzle, explains everything in plain words, names themes readably in groups, shows the rating change and how a Solve streak ended, and points a browser without puzzles to the desktop app instead of a command.
 - **Analysis Board** keeps your analysis when you leave the page or reload, gives the board the window's height, says under the board who is better in plain words, waits for a busy engine instead of stopping at **Retry**, folds Position health and the annotation tools, makes each engine line one Tab stop, and says which engine a variant needs.
 - Two web tests that failed now and then on a busy machine (the critical-moment attempt limit and Play's takeback) now wait for the result they check.

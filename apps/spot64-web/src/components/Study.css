@@ -89,6 +89,7 @@
 .study-choices > button > small { display: block; font-size: 14px; font-weight: 500; }
 .study-choices > button[aria-pressed='true'] { outline: 2px solid var(--accent); outline-offset: 2px; }
 .study-hint { padding: var(--space-3) var(--space-4); background: var(--field); border-inline-start: 3px solid var(--accent); border-radius: var(--radius-sm); }
+.study-feedback { display: grid; justify-items: start; gap: var(--space-3); }
 .study-next { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--line); }
 .study-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); margin-top: var(--space-4); }
 

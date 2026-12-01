@@ -508,7 +508,7 @@ def get_training_session(
         domain="safe_or_blunder" if mode == "safe_or_blunder" else "daily_training",
     )
     db.add(study_session)
-    db.commit()
+    # Read the game contexts before committing so the response is one snapshot.
     opportunity_by_id = {str(opportunity.id): opportunity for opportunity in opportunities}
     contexts: dict[str, LessonContext] = {}
     for item in composed_session:
@@ -517,6 +517,7 @@ def get_training_session(
         context = _lesson_context(opportunity_by_id[item["id"]], db)
         if context is not None:
             contexts[item["id"]] = context
+    db.commit()
     return TrainingSessionRead(
         session_id=study_session.id,
         lessons=[item["spec"] for item in composed_session],
@@ -774,6 +775,8 @@ def record_lesson_attempt(
         db.add(observation)
     db.add(attempt)
     record_lesson_credit(attempt, db)
+    # Read the engine reply before committing so the response is one snapshot.
+    reply_uci = _engine_reply(opportunity, spec, attempt_in.submitted_move, db) if success else None
     db.commit()
     db.refresh(attempt)
     return LessonAttemptRead(
@@ -782,9 +785,7 @@ def record_lesson_attempt(
         grading_status=attempt.grading_status,
         profile_update_result=attempt.profile_update_result,
         attempts_used=int(attempt_count) + 1,
-        reply_uci=_engine_reply(opportunity, spec, attempt_in.submitted_move, db)
-        if success
-        else None,
+        reply_uci=reply_uci,
     )
 
 
