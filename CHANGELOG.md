@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- The Spot64 wordmark banner (`assets/banner.svg`) and the social preview image rendered from it (`assets/social-preview.png`).
 - Delete individual or multiple selected games, including their exclusive learning evidence, or opt to delete all games when resetting learning progress.
 
 ### Changed

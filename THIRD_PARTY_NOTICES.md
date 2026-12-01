@@ -172,7 +172,7 @@ Caissa's copy (`src/backend/syzygy/LICENSE`) has the same text with "Copyright (
 - **Source**: https://github.com/Element-Type/HostGrotesk (release 1.002); Google Fonts distribution https://fonts.google.com/specimen/Host+Grotesk.
 - **Bundled files**: `apps/spot64-web/public/fonts/host-grotesk-latin.woff2` and `host-grotesk-latin-ext.woff2`, unmodified Google Fonts v5 variable WOFF2 subsets, upright weights 300–800. Downloaded from `https://fonts.gstatic.com/s/hostgrotesk/v5/co3BmWBnlCJ3U42vbbfdwMjZpFjm.woff2` and `https://fonts.gstatic.com/s/hostgrotesk/v5/co3BmWBnlCJ3U42vbbfdwMjZqljm0U0.woff2`.
 - **Original license source**: https://github.com/google/fonts/blob/fa826bb2a3e26df8c1bee99351fc0d039aeed7d2/ofl/hostgrotesk/OFL.txt.
-- **Usage**: Bundled interface typography, served locally and precached for offline use. No runtime requests to Google Fonts.
+- **Usage**: Bundled interface typography, served locally and precached for offline use. No runtime requests to Google Fonts. The wordmark in `assets/banner.svg` and the tagline in `assets/social-preview.png` are Host Grotesk glyphs converted to outlines.
 
 ## JetBrains Mono
 - **License**: SIL Open Font License 1.1 (OFL-1.1).

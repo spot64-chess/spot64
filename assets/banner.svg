@@ -1,0 +1,280 @@
+<!-- Spot64 wordmark banner, the source for assets/social-preview.png (scripts/build-brand-assets.py). Lettering: Host Grotesk ExtraBold (SIL Open Font License 1.1, apps/spot64-web/public/fonts/host-grotesk-OFL.txt), converted to outlines. Pieces: Satin Wood Staunton, original Spot64 artwork (GPL-3.0-or-later). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 320" width="1280" height="320" role="img" aria-labelledby="title desc"><title id="title">Spot64</title><desc id="desc">The Spot64 wordmark in dark brown above one rank of Satin Wood Staunton pieces on green and buff squares: white rook, knight, bishop, queen and king, then black bishop, knight and rook.</desc><defs><linearGradient id="wm-wood" x1="0" y1="0" x2="0" y2="1">
+  <stop stop-color="#f6dfb7"/><stop offset=".45" stop-color="#e2c08f"/><stop offset="1" stop-color="#a77f55"/></linearGradient></defs>
+<rect width="1280" height="320" fill="#f4ead3"/>
+<rect x="240.0" y="190" width="100" height="100" fill="#e3d4ad"/><rect x="340.0" y="190" width="100" height="100" fill="#70876c"/><rect x="440.0" y="190" width="100" height="100" fill="#e3d4ad"/><rect x="540.0" y="190" width="100" height="100" fill="#70876c"/><rect x="640.0" y="190" width="100" height="100" fill="#e3d4ad"/><rect x="740.0" y="190" width="100" height="100" fill="#70876c"/><rect x="840.0" y="190" width="100" height="100" fill="#e3d4ad"/><rect x="940.0" y="190" width="100" height="100" fill="#70876c"/>
+<svg x="240.0" y="190" width="100" height="100" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="c0wood">
+      <stop stop-color="#b89164"/>
+      <stop offset=".27" stop-color="#f6dfb7"/>
+      <stop offset=".47" stop-color="#f6dfb7"/>
+      <stop offset=".67" stop-color="#d8b080"/>
+      <stop offset="1" stop-color="#94704d"/>
+    </linearGradient>
+    <linearGradient id="c0turn" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff0ce" stop-opacity=".25"/>
+      <stop offset=".42" stop-color="#fff0ce" stop-opacity="0"/>
+      <stop offset=".72" stop-color="#94704d" stop-opacity=".15"/>
+      <stop offset="1" stop-color="#94704d" stop-opacity=".5"/>
+    </linearGradient>
+    <linearGradient id="c0neck" x2="1" y2=".65" gradientUnits="objectBoundingBox">
+      <stop stop-color="#f6dfb7" stop-opacity=".3"/>
+      <stop offset="1" stop-color="#94704d" stop-opacity=".72"/>
+    </linearGradient>
+    <clipPath id="c0profile"><path d="M25 19 L35 19 L35 27 L43 27 L43 18 L56 18 L56 27 L65 27 L65 19 L75 19 L74 37 Q73 40 66 42 L63 46 L61 48 Q60 63 64 71 Q72 73 70 78 Q78 80 78 86 L78 88 Q50 95 22 88 L22 86 Q22 80 30 78 Q28 73 36 71 Q40 62 39 48 L37 46 L34 42 Q26 40 26 37 Z"/></clipPath>
+  </defs>
+  <g transform="translate(0 -4.75)">
+    <path d="M25 19 L35 19 L35 27 L43 27 L43 18 L56 18 L56 27 L65 27 L65 19 L75 19 L74 37 Q73 40 66 42 L63 46 L61 48 Q60 63 64 71 Q72 73 70 78 Q78 80 78 86 L78 88 Q50 95 22 88 L22 86 Q22 80 30 78 Q28 73 36 71 Q40 62 39 48 L37 46 L34 42 Q26 40 26 37 Z" fill="url(#c0wood)"/>
+    <path d="M25 19 L35 19 L35 27 L43 27 L43 18 L56 18 L56 27 L65 27 L65 19 L75 19 L74 37 Q73 40 66 42 L63 46 L61 48 Q60 63 64 71 Q72 73 70 78 Q78 80 78 86 L78 88 Q50 95 22 88 L22 86 Q22 80 30 78 Q28 73 36 71 Q40 62 39 48 L37 46 L34 42 Q26 40 26 37 Z" fill="url(#c0turn)"/>
+    <g clip-path="url(#c0profile)">
+
+      <path d="M27 36 Q50 42 73 36 M30 77.5 Q50 84 70 77.5" fill="none" stroke="#775436" stroke-width="2.5"
+        opacity=".4" transform="translate(0 1.35)" stroke-linecap="round"/>
+      <path d="M27 36 Q50 42 73 36 M30 77.5 Q50 84 70 77.5" fill="none" stroke="#fff0ce" stroke-width="1.35"
+        opacity=".42" stroke-linecap="round"/>
+    </g>
+    <path d="M25 19 L35 19 L35 27 L43 27 L43 18 L56 18 L56 27 L65 27 L65 19 L75 19 L74 37 Q73 40 66 42 L63 46 L61 48 Q60 63 64 71 Q72 73 70 78 Q78 80 78 86 L78 88 Q50 95 22 88 L22 86 Q22 80 30 78 Q28 73 36 71 Q40 62 39 48 L37 46 L34 42 Q26 40 26 37 Z" fill="none" stroke="#574538" stroke-width="3.2" stroke-linejoin="round"/>
+  </g>
+</svg><svg x="340.0" y="190" width="100" height="100" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="c1wood">
+      <stop stop-color="#b89164"/>
+      <stop offset=".27" stop-color="#f6dfb7"/>
+      <stop offset=".47" stop-color="#f6dfb7"/>
+      <stop offset=".67" stop-color="#d8b080"/>
+      <stop offset="1" stop-color="#94704d"/>
+    </linearGradient>
+    <linearGradient id="c1turn" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff0ce" stop-opacity=".25"/>
+      <stop offset=".42" stop-color="#fff0ce" stop-opacity="0"/>
+      <stop offset=".72" stop-color="#94704d" stop-opacity=".15"/>
+      <stop offset="1" stop-color="#94704d" stop-opacity=".5"/>
+    </linearGradient>
+    <linearGradient id="c1neck" x2="1" y2=".65" gradientUnits="objectBoundingBox">
+      <stop stop-color="#f6dfb7" stop-opacity=".3"/>
+      <stop offset="1" stop-color="#94704d" stop-opacity=".72"/>
+    </linearGradient>
+    <clipPath id="c1profile"><path d="M35 20 L37 10 L45 17 L51 12 L54 19 Q72 23 75 48 Q78 63 67 73 Q71 76 69 78 Q78 81 78 86 L78 88 Q50 95 22 88 L22 85 Q23 80 31 78 Q29 75 34 72 Q35 65 48 53 Q54 48 54 42 Q47 45 42 45 L36 52 Q33 55 29 52 L23 48 Q20 46 23 41 L33 24 Z"/></clipPath>
+  </defs>
+  <g transform="translate(0.25 -0.75)">
+    <path d="M35 20 L37 10 L45 17 L51 12 L54 19 Q72 23 75 48 Q78 63 67 73 Q71 76 69 78 Q78 81 78 86 L78 88 Q50 95 22 88 L22 85 Q23 80 31 78 Q29 75 34 72 Q35 65 48 53 Q54 48 54 42 Q47 45 42 45 L36 52 Q33 55 29 52 L23 48 Q20 46 23 41 L33 24 Z" fill="url(#c1wood)"/>
+    <path d="M35 20 L37 10 L45 17 L51 12 L54 19 Q72 23 75 48 Q78 63 67 73 Q71 76 69 78 Q78 81 78 86 L78 88 Q50 95 22 88 L22 85 Q23 80 31 78 Q29 75 34 72 Q35 65 48 53 Q54 48 54 42 Q47 45 42 45 L36 52 Q33 55 29 52 L23 48 Q20 46 23 41 L33 24 Z" fill="url(#c1turn)"/>
+    <g clip-path="url(#c1profile)">
+
+        <path fill="url(#c1neck)" d="M51 20 Q66 24 70 41 Q74 58 63 70
+          Q63 58 56 54 Q62 44 55 36 Q49 33 39 38 Q45 30 51 20Z"/>
+        <path d="M35 35 Q37 33 41 34" fill="none" stroke="#775436" stroke-width="1.7"
+          stroke-linecap="round"/>
+      <path d="M33 73 Q48 77 65 73 M30 77.5 Q50 84 70 77.5" fill="none" stroke="#775436" stroke-width="2.5"
+        opacity=".4" transform="translate(0 1.35)" stroke-linecap="round"/>
+      <path d="M33 73 Q48 77 65 73 M30 77.5 Q50 84 70 77.5" fill="none" stroke="#fff0ce" stroke-width="1.35"
+        opacity=".42" stroke-linecap="round"/>
+    </g>
+    <path d="M35 20 L37 10 L45 17 L51 12 L54 19 Q72 23 75 48 Q78 63 67 73 Q71 76 69 78 Q78 81 78 86 L78 88 Q50 95 22 88 L22 85 Q23 80 31 78 Q29 75 34 72 Q35 65 48 53 Q54 48 54 42 Q47 45 42 45 L36 52 Q33 55 29 52 L23 48 Q20 46 23 41 L33 24 Z" fill="none" stroke="#574538" stroke-width="3.2" stroke-linejoin="round"/>
+  </g>
+</svg><svg x="440.0" y="190" width="100" height="100" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="c2wood">
+      <stop stop-color="#b89164"/>
+      <stop offset=".27" stop-color="#f6dfb7"/>
+      <stop offset=".47" stop-color="#f6dfb7"/>
+      <stop offset=".67" stop-color="#d8b080"/>
+      <stop offset="1" stop-color="#94704d"/>
+    </linearGradient>
+    <linearGradient id="c2turn" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff0ce" stop-opacity=".25"/>
+      <stop offset=".42" stop-color="#fff0ce" stop-opacity="0"/>
+      <stop offset=".72" stop-color="#94704d" stop-opacity=".15"/>
+      <stop offset="1" stop-color="#94704d" stop-opacity=".5"/>
+    </linearGradient>
+    <linearGradient id="c2neck" x2="1" y2=".65" gradientUnits="objectBoundingBox">
+      <stop stop-color="#f6dfb7" stop-opacity=".3"/>
+      <stop offset="1" stop-color="#94704d" stop-opacity=".72"/>
+    </linearGradient>
+    <clipPath id="c2profile"><path d="M50 8 Q56 13 60 20 L51 31 L54 35 L64 25 Q75 39 60 46 Q66 47 65 51 Q63 54 56 55 Q56 66 63 72 Q70 74 68 78 Q76 80 76 86 L76 88 Q50 95 24 88 L24 86 Q24 80 32 78 Q30 74 37 72 Q44 65 44 55 Q34 54 35 49 Q36 47 40 46 Q29 40 34 29 Q38 20 50 8 Z"/></clipPath>
+  </defs>
+  <g transform="translate(0 0.25)">
+    <path d="M50 8 Q56 13 60 20 L51 31 L54 35 L64 25 Q75 39 60 46 Q66 47 65 51 Q63 54 56 55 Q56 66 63 72 Q70 74 68 78 Q76 80 76 86 L76 88 Q50 95 24 88 L24 86 Q24 80 32 78 Q30 74 37 72 Q44 65 44 55 Q34 54 35 49 Q36 47 40 46 Q29 40 34 29 Q38 20 50 8 Z" fill="url(#c2wood)"/>
+    <path d="M50 8 Q56 13 60 20 L51 31 L54 35 L64 25 Q75 39 60 46 Q66 47 65 51 Q63 54 56 55 Q56 66 63 72 Q70 74 68 78 Q76 80 76 86 L76 88 Q50 95 24 88 L24 86 Q24 80 32 78 Q30 74 37 72 Q44 65 44 55 Q34 54 35 49 Q36 47 40 46 Q29 40 34 29 Q38 20 50 8 Z" fill="url(#c2turn)"/>
+    <g clip-path="url(#c2profile)">
+
+      <path d="M40 47 Q50 51 60 47 M30 77.5 Q50 84 70 77.5" fill="none" stroke="#775436" stroke-width="2.5"
+        opacity=".4" transform="translate(0 1.35)" stroke-linecap="round"/>
+      <path d="M40 47 Q50 51 60 47 M30 77.5 Q50 84 70 77.5" fill="none" stroke="#fff0ce" stroke-width="1.35"
+        opacity=".42" stroke-linecap="round"/>
+    </g>
+    <path d="M50 8 Q56 13 60 20 L51 31 L54 35 L64 25 Q75 39 60 46 Q66 47 65 51 Q63 54 56 55 Q56 66 63 72 Q70 74 68 78 Q76 80 76 86 L76 88 Q50 95 24 88 L24 86 Q24 80 32 78 Q30 74 37 72 Q44 65 44 55 Q34 54 35 49 Q36 47 40 46 Q29 40 34 29 Q38 20 50 8 Z" fill="none" stroke="#574538" stroke-width="3.2" stroke-linejoin="round"/>
+  </g>
+</svg><svg x="540.0" y="190" width="100" height="100" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="c3wood">
+      <stop stop-color="#b89164"/>
+      <stop offset=".27" stop-color="#f6dfb7"/>
+      <stop offset=".47" stop-color="#f6dfb7"/>
+      <stop offset=".67" stop-color="#d8b080"/>
+      <stop offset="1" stop-color="#94704d"/>
+    </linearGradient>
+    <linearGradient id="c3turn" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff0ce" stop-opacity=".25"/>
+      <stop offset=".42" stop-color="#fff0ce" stop-opacity="0"/>
+      <stop offset=".72" stop-color="#94704d" stop-opacity=".15"/>
+      <stop offset="1" stop-color="#94704d" stop-opacity=".5"/>
+    </linearGradient>
+    <linearGradient id="c3neck" x2="1" y2=".65" gradientUnits="objectBoundingBox">
+      <stop stop-color="#f6dfb7" stop-opacity=".3"/>
+      <stop offset="1" stop-color="#94704d" stop-opacity=".72"/>
+    </linearGradient>
+    <clipPath id="c3profile"><path d="M26 24 Q21 21 24 17 Q28 14 31 20 L39 31 L38 13 Q37 9 41 8 Q45 8 45 13 L50 26 L56 12 Q55 6 60 7 Q65 8 62 14 L61 31 L70 19 Q70 14 75 16 Q80 18 76 23 L67 39 Q64 44 61 45 Q68 47 64 51 Q60 54 56 54 Q56 64 65 71 Q72 73 70 77 Q79 80 79 86 L79 88 Q50 96 21 88 L21 85 Q22 79 30 77 Q29 73 35 71 Q44 64 44 54 Q38 54 35 51 Q32 47 39 45 Q35 43 33 38 Z"/></clipPath>
+  </defs>
+  <g transform="translate(0 0.5)">
+    <path d="M26 24 Q21 21 24 17 Q28 14 31 20 L39 31 L38 13 Q37 9 41 8 Q45 8 45 13 L50 26 L56 12 Q55 6 60 7 Q65 8 62 14 L61 31 L70 19 Q70 14 75 16 Q80 18 76 23 L67 39 Q64 44 61 45 Q68 47 64 51 Q60 54 56 54 Q56 64 65 71 Q72 73 70 77 Q79 80 79 86 L79 88 Q50 96 21 88 L21 85 Q22 79 30 77 Q29 73 35 71 Q44 64 44 54 Q38 54 35 51 Q32 47 39 45 Q35 43 33 38 Z" fill="url(#c3wood)"/>
+    <path d="M26 24 Q21 21 24 17 Q28 14 31 20 L39 31 L38 13 Q37 9 41 8 Q45 8 45 13 L50 26 L56 12 Q55 6 60 7 Q65 8 62 14 L61 31 L70 19 Q70 14 75 16 Q80 18 76 23 L67 39 Q64 44 61 45 Q68 47 64 51 Q60 54 56 54 Q56 64 65 71 Q72 73 70 77 Q79 80 79 86 L79 88 Q50 96 21 88 L21 85 Q22 79 30 77 Q29 73 35 71 Q44 64 44 54 Q38 54 35 51 Q32 47 39 45 Q35 43 33 38 Z" fill="url(#c3turn)"/>
+    <g clip-path="url(#c3profile)">
+
+      <path d="M36 38 Q50 44 65 38 M30 77.5 Q50 84 70 77.5" fill="none" stroke="#775436" stroke-width="2.5"
+        opacity=".4" transform="translate(0 1.35)" stroke-linecap="round"/>
+      <path d="M36 38 Q50 44 65 38 M30 77.5 Q50 84 70 77.5" fill="none" stroke="#fff0ce" stroke-width="1.35"
+        opacity=".42" stroke-linecap="round"/>
+    </g>
+    <path d="M26 24 Q21 21 24 17 Q28 14 31 20 L39 31 L38 13 Q37 9 41 8 Q45 8 45 13 L50 26 L56 12 Q55 6 60 7 Q65 8 62 14 L61 31 L70 19 Q70 14 75 16 Q80 18 76 23 L67 39 Q64 44 61 45 Q68 47 64 51 Q60 54 56 54 Q56 64 65 71 Q72 73 70 77 Q79 80 79 86 L79 88 Q50 96 21 88 L21 85 Q22 79 30 77 Q29 73 35 71 Q44 64 44 54 Q38 54 35 51 Q32 47 39 45 Q35 43 33 38 Z" fill="none" stroke="#574538" stroke-width="3.2" stroke-linejoin="round"/>
+  </g>
+</svg><svg x="640.0" y="190" width="100" height="100" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="c4wood">
+      <stop stop-color="#b89164"/>
+      <stop offset=".27" stop-color="#f6dfb7"/>
+      <stop offset=".47" stop-color="#f6dfb7"/>
+      <stop offset=".67" stop-color="#d8b080"/>
+      <stop offset="1" stop-color="#94704d"/>
+    </linearGradient>
+    <linearGradient id="c4turn" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff0ce" stop-opacity=".25"/>
+      <stop offset=".42" stop-color="#fff0ce" stop-opacity="0"/>
+      <stop offset=".72" stop-color="#94704d" stop-opacity=".15"/>
+      <stop offset="1" stop-color="#94704d" stop-opacity=".5"/>
+    </linearGradient>
+    <linearGradient id="c4neck" x2="1" y2=".65" gradientUnits="objectBoundingBox">
+      <stop stop-color="#f6dfb7" stop-opacity=".3"/>
+      <stop offset="1" stop-color="#94704d" stop-opacity=".72"/>
+    </linearGradient>
+    <clipPath id="c4profile"><path d="M45 5 Q50 3 55 5 L55 12 L62 12 L62 20 L55 20 L55 27 Q62 25 69 23 Q72 31 62 41 L62 44 Q68 46 64 50 Q60 53 56 53 Q56 64 65 71 Q71 73 70 77 Q78 79 78 85 L78 88 Q50 96 22 88 L22 85 Q22 79 30 77 Q29 73 35 71 Q44 64 44 53 Q38 53 35 50 Q32 46 38 44 L38 41 Q28 31 31 23 Q37 24 45 27 L45 20 L38 20 L38 12 L45 12 Z"/></clipPath>
+  </defs>
+  <g transform="translate(0 2)">
+    <path d="M45 5 Q50 3 55 5 L55 12 L62 12 L62 20 L55 20 L55 27 Q62 25 69 23 Q72 31 62 41 L62 44 Q68 46 64 50 Q60 53 56 53 Q56 64 65 71 Q71 73 70 77 Q78 79 78 85 L78 88 Q50 96 22 88 L22 85 Q22 79 30 77 Q29 73 35 71 Q44 64 44 53 Q38 53 35 50 Q32 46 38 44 L38 41 Q28 31 31 23 Q37 24 45 27 L45 20 L38 20 L38 12 L45 12 Z" fill="url(#c4wood)"/>
+    <path d="M45 5 Q50 3 55 5 L55 12 L62 12 L62 20 L55 20 L55 27 Q62 25 69 23 Q72 31 62 41 L62 44 Q68 46 64 50 Q60 53 56 53 Q56 64 65 71 Q71 73 70 77 Q78 79 78 85 L78 88 Q50 96 22 88 L22 85 Q22 79 30 77 Q29 73 35 71 Q44 64 44 53 Q38 53 35 50 Q32 46 38 44 L38 41 Q28 31 31 23 Q37 24 45 27 L45 20 L38 20 L38 12 L45 12 Z" fill="url(#c4turn)"/>
+    <g clip-path="url(#c4profile)">
+
+      <path d="M39 42 Q50 45 61 42 M30 77.5 Q50 84 70 77.5" fill="none" stroke="#775436" stroke-width="2.5"
+        opacity=".4" transform="translate(0 1.35)" stroke-linecap="round"/>
+      <path d="M39 42 Q50 45 61 42 M30 77.5 Q50 84 70 77.5" fill="none" stroke="#fff0ce" stroke-width="1.35"
+        opacity=".42" stroke-linecap="round"/>
+    </g>
+    <path d="M45 5 Q50 3 55 5 L55 12 L62 12 L62 20 L55 20 L55 27 Q62 25 69 23 Q72 31 62 41 L62 44 Q68 46 64 50 Q60 53 56 53 Q56 64 65 71 Q71 73 70 77 Q78 79 78 85 L78 88 Q50 96 22 88 L22 85 Q22 79 30 77 Q29 73 35 71 Q44 64 44 53 Q38 53 35 50 Q32 46 38 44 L38 41 Q28 31 31 23 Q37 24 45 27 L45 20 L38 20 L38 12 L45 12 Z" fill="none" stroke="#574538" stroke-width="3.2" stroke-linejoin="round"/>
+  </g>
+</svg><svg x="740.0" y="190" width="100" height="100" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="c5wood">
+      <stop stop-color="#3b3530"/>
+      <stop offset=".27" stop-color="#817367"/>
+      <stop offset=".47" stop-color="#817367"/>
+      <stop offset=".67" stop-color="#554942"/>
+      <stop offset="1" stop-color="#292422"/>
+    </linearGradient>
+    <linearGradient id="c5turn" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#b4a597" stop-opacity=".25"/>
+      <stop offset=".42" stop-color="#b4a597" stop-opacity="0"/>
+      <stop offset=".72" stop-color="#292422" stop-opacity=".15"/>
+      <stop offset="1" stop-color="#292422" stop-opacity=".5"/>
+    </linearGradient>
+    <linearGradient id="c5neck" x2="1" y2=".65" gradientUnits="objectBoundingBox">
+      <stop stop-color="#817367" stop-opacity=".3"/>
+      <stop offset="1" stop-color="#292422" stop-opacity=".72"/>
+    </linearGradient>
+    <clipPath id="c5profile"><path d="M50 8 Q56 13 60 20 L51 31 L54 35 L64 25 Q75 39 60 46 Q66 47 65 51 Q63 54 56 55 Q56 66 63 72 Q70 74 68 78 Q76 80 76 86 L76 88 Q50 95 24 88 L24 86 Q24 80 32 78 Q30 74 37 72 Q44 65 44 55 Q34 54 35 49 Q36 47 40 46 Q29 40 34 29 Q38 20 50 8 Z"/></clipPath>
+  </defs>
+  <g transform="translate(0 0.25)">
+    <path d="M50 8 Q56 13 60 20 L51 31 L54 35 L64 25 Q75 39 60 46 Q66 47 65 51 Q63 54 56 55 Q56 66 63 72 Q70 74 68 78 Q76 80 76 86 L76 88 Q50 95 24 88 L24 86 Q24 80 32 78 Q30 74 37 72 Q44 65 44 55 Q34 54 35 49 Q36 47 40 46 Q29 40 34 29 Q38 20 50 8 Z" fill="url(#c5wood)"/>
+    <path d="M50 8 Q56 13 60 20 L51 31 L54 35 L64 25 Q75 39 60 46 Q66 47 65 51 Q63 54 56 55 Q56 66 63 72 Q70 74 68 78 Q76 80 76 86 L76 88 Q50 95 24 88 L24 86 Q24 80 32 78 Q30 74 37 72 Q44 65 44 55 Q34 54 35 49 Q36 47 40 46 Q29 40 34 29 Q38 20 50 8 Z" fill="url(#c5turn)"/>
+    <g clip-path="url(#c5profile)">
+
+      <path d="M40 47 Q50 51 60 47 M30 77.5 Q50 84 70 77.5" fill="none" stroke="#221c19" stroke-width="2.5"
+        opacity=".4" transform="translate(0 1.35)" stroke-linecap="round"/>
+      <path d="M40 47 Q50 51 60 47 M30 77.5 Q50 84 70 77.5" fill="none" stroke="#b4a597" stroke-width="1.35"
+        opacity=".42" stroke-linecap="round"/>
+    </g>
+    <path d="M50 8 Q56 13 60 20 L51 31 L54 35 L64 25 Q75 39 60 46 Q66 47 65 51 Q63 54 56 55 Q56 66 63 72 Q70 74 68 78 Q76 80 76 86 L76 88 Q50 95 24 88 L24 86 Q24 80 32 78 Q30 74 37 72 Q44 65 44 55 Q34 54 35 49 Q36 47 40 46 Q29 40 34 29 Q38 20 50 8 Z" fill="none" stroke="#201b19" stroke-width="3.2" stroke-linejoin="round"/>
+  </g>
+</svg><svg x="840.0" y="190" width="100" height="100" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="c6wood">
+      <stop stop-color="#3b3530"/>
+      <stop offset=".27" stop-color="#817367"/>
+      <stop offset=".47" stop-color="#817367"/>
+      <stop offset=".67" stop-color="#554942"/>
+      <stop offset="1" stop-color="#292422"/>
+    </linearGradient>
+    <linearGradient id="c6turn" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#b4a597" stop-opacity=".25"/>
+      <stop offset=".42" stop-color="#b4a597" stop-opacity="0"/>
+      <stop offset=".72" stop-color="#292422" stop-opacity=".15"/>
+      <stop offset="1" stop-color="#292422" stop-opacity=".5"/>
+    </linearGradient>
+    <linearGradient id="c6neck" x2="1" y2=".65" gradientUnits="objectBoundingBox">
+      <stop stop-color="#817367" stop-opacity=".3"/>
+      <stop offset="1" stop-color="#292422" stop-opacity=".72"/>
+    </linearGradient>
+    <clipPath id="c6profile"><path d="M35 20 L37 10 L45 17 L51 12 L54 19 Q72 23 75 48 Q78 63 67 73 Q71 76 69 78 Q78 81 78 86 L78 88 Q50 95 22 88 L22 85 Q23 80 31 78 Q29 75 34 72 Q35 65 48 53 Q54 48 54 42 Q47 45 42 45 L36 52 Q33 55 29 52 L23 48 Q20 46 23 41 L33 24 Z"/></clipPath>
+  </defs>
+  <g transform="translate(0.25 -0.75)">
+    <path d="M35 20 L37 10 L45 17 L51 12 L54 19 Q72 23 75 48 Q78 63 67 73 Q71 76 69 78 Q78 81 78 86 L78 88 Q50 95 22 88 L22 85 Q23 80 31 78 Q29 75 34 72 Q35 65 48 53 Q54 48 54 42 Q47 45 42 45 L36 52 Q33 55 29 52 L23 48 Q20 46 23 41 L33 24 Z" fill="url(#c6wood)"/>
+    <path d="M35 20 L37 10 L45 17 L51 12 L54 19 Q72 23 75 48 Q78 63 67 73 Q71 76 69 78 Q78 81 78 86 L78 88 Q50 95 22 88 L22 85 Q23 80 31 78 Q29 75 34 72 Q35 65 48 53 Q54 48 54 42 Q47 45 42 45 L36 52 Q33 55 29 52 L23 48 Q20 46 23 41 L33 24 Z" fill="url(#c6turn)"/>
+    <g clip-path="url(#c6profile)">
+
+        <path fill="url(#c6neck)" d="M51 20 Q66 24 70 41 Q74 58 63 70
+          Q63 58 56 54 Q62 44 55 36 Q49 33 39 38 Q45 30 51 20Z"/>
+        <path d="M35 35 Q37 33 41 34" fill="none" stroke="#221c19" stroke-width="1.7"
+          stroke-linecap="round"/>
+      <path d="M33 73 Q48 77 65 73 M30 77.5 Q50 84 70 77.5" fill="none" stroke="#221c19" stroke-width="2.5"
+        opacity=".4" transform="translate(0 1.35)" stroke-linecap="round"/>
+      <path d="M33 73 Q48 77 65 73 M30 77.5 Q50 84 70 77.5" fill="none" stroke="#b4a597" stroke-width="1.35"
+        opacity=".42" stroke-linecap="round"/>
+    </g>
+    <path d="M35 20 L37 10 L45 17 L51 12 L54 19 Q72 23 75 48 Q78 63 67 73 Q71 76 69 78 Q78 81 78 86 L78 88 Q50 95 22 88 L22 85 Q23 80 31 78 Q29 75 34 72 Q35 65 48 53 Q54 48 54 42 Q47 45 42 45 L36 52 Q33 55 29 52 L23 48 Q20 46 23 41 L33 24 Z" fill="none" stroke="#201b19" stroke-width="3.2" stroke-linejoin="round"/>
+  </g>
+</svg><svg x="940.0" y="190" width="100" height="100" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="c7wood">
+      <stop stop-color="#3b3530"/>
+      <stop offset=".27" stop-color="#817367"/>
+      <stop offset=".47" stop-color="#817367"/>
+      <stop offset=".67" stop-color="#554942"/>
+      <stop offset="1" stop-color="#292422"/>
+    </linearGradient>
+    <linearGradient id="c7turn" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#b4a597" stop-opacity=".25"/>
+      <stop offset=".42" stop-color="#b4a597" stop-opacity="0"/>
+      <stop offset=".72" stop-color="#292422" stop-opacity=".15"/>
+      <stop offset="1" stop-color="#292422" stop-opacity=".5"/>
+    </linearGradient>
+    <linearGradient id="c7neck" x2="1" y2=".65" gradientUnits="objectBoundingBox">
+      <stop stop-color="#817367" stop-opacity=".3"/>
+      <stop offset="1" stop-color="#292422" stop-opacity=".72"/>
+    </linearGradient>
+    <clipPath id="c7profile"><path d="M25 19 L35 19 L35 27 L43 27 L43 18 L56 18 L56 27 L65 27 L65 19 L75 19 L74 37 Q73 40 66 42 L63 46 L61 48 Q60 63 64 71 Q72 73 70 78 Q78 80 78 86 L78 88 Q50 95 22 88 L22 86 Q22 80 30 78 Q28 73 36 71 Q40 62 39 48 L37 46 L34 42 Q26 40 26 37 Z"/></clipPath>
+  </defs>
+  <g transform="translate(0 -4.75)">
+    <path d="M25 19 L35 19 L35 27 L43 27 L43 18 L56 18 L56 27 L65 27 L65 19 L75 19 L74 37 Q73 40 66 42 L63 46 L61 48 Q60 63 64 71 Q72 73 70 78 Q78 80 78 86 L78 88 Q50 95 22 88 L22 86 Q22 80 30 78 Q28 73 36 71 Q40 62 39 48 L37 46 L34 42 Q26 40 26 37 Z" fill="url(#c7wood)"/>
+    <path d="M25 19 L35 19 L35 27 L43 27 L43 18 L56 18 L56 27 L65 27 L65 19 L75 19 L74 37 Q73 40 66 42 L63 46 L61 48 Q60 63 64 71 Q72 73 70 78 Q78 80 78 86 L78 88 Q50 95 22 88 L22 86 Q22 80 30 78 Q28 73 36 71 Q40 62 39 48 L37 46 L34 42 Q26 40 26 37 Z" fill="url(#c7turn)"/>
+    <g clip-path="url(#c7profile)">
+
+      <path d="M27 36 Q50 42 73 36 M30 77.5 Q50 84 70 77.5" fill="none" stroke="#221c19" stroke-width="2.5"
+        opacity=".4" transform="translate(0 1.35)" stroke-linecap="round"/>
+      <path d="M27 36 Q50 42 73 36 M30 77.5 Q50 84 70 77.5" fill="none" stroke="#b4a597" stroke-width="1.35"
+        opacity=".42" stroke-linecap="round"/>
+    </g>
+    <path d="M25 19 L35 19 L35 27 L43 27 L43 18 L56 18 L56 27 L65 27 L65 19 L75 19 L74 37 Q73 40 66 42 L63 46 L61 48 Q60 63 64 71 Q72 73 70 78 Q78 80 78 86 L78 88 Q50 95 22 88 L22 86 Q22 80 30 78 Q28 73 36 71 Q40 62 39 48 L37 46 L34 42 Q26 40 26 37 Z" fill="none" stroke="#201b19" stroke-width="3.2" stroke-linejoin="round"/>
+  </g>
+</svg>
+<path d="M428.35 151.8Q435.55 151.8 442.45 149.62Q449.35 147.45 454.97 143.32Q460.6 139.2 463.97 133.2Q467.35 127.2 467.35 119.4Q467.35 105.6 459.55 98.62Q451.75 91.65 438.4 89.25L422.8 86.4Q415.3 85.05 412.22 81.75Q409.15 78.45 409.15 74.25Q409.15 69.15 412.07 66.30Q415.0 63.45 419.27 62.25Q423.55 61.05 427.3 61.05Q431.35 61.05 435.4 62.4Q439.45 63.75 442.45 67.27Q445.45 70.8 446.5 77.55H466.0Q464.95 65.55 459.62 57.97Q454.3 50.40 445.82 46.80Q437.35 43.2 426.7 43.2Q416.5 43.2 408.1 46.95Q399.7 50.7 394.75 57.67Q389.8 64.65 389.8 74.55Q389.8 85.5 397.15 93.52Q404.5 101.55 417.85 104.1L434.8 107.25Q443.05 108.75 445.45 112.2Q447.85 115.65 447.85 120.0Q447.85 123.9 445.37 127.05Q442.9 130.2 438.62 132.0Q434.35 133.8 428.8 133.8Q424.0 133.8 418.9 132.15Q413.8 130.5 409.97 126.37Q406.15 122.25 404.8 114.6H385.6Q386.5 124.65 390.55 131.77Q394.6 138.9 400.67 143.32Q406.75 147.75 413.95 149.77Q421.15 151.8 428.35 151.8ZM478.75 183.0H499.75V140.4Q503.65 145.8 509.72 148.8Q515.8 151.8 524.05 151.8Q534.4 151.8 542.65 146.77Q550.9 141.75 555.7 132.9Q560.5 124.05 560.5 112.95Q560.5 101.7 555.7 92.85Q550.9 84.0 542.65 78.9Q534.4 73.8 524.05 73.8Q514.9 73.8 509.12 77.4Q503.35 81.0 499.75 85.8V75.60H478.75ZM519.1 133.5Q513.25 133.5 508.75 130.8Q504.25 128.1 501.70 123.44Q499.15 118.8 499.15 112.80Q499.15 106.80 501.70 102.15Q504.25 97.5 508.75 94.8Q513.25 92.1 519.1 92.1Q524.95 92.1 529.52 94.8Q534.1 97.5 536.65 102.22Q539.2 106.95 539.2 112.95Q539.2 118.8 536.65 123.44Q534.1 128.1 529.52 130.8Q524.95 133.5 519.1 133.5ZM606.55 151.8Q617.80 151.8 626.87 146.85Q635.95 141.9 641.27 133.05Q646.6 124.2 646.6 112.79Q646.6 101.25 641.27 92.47Q635.95 83.7 626.87 78.75Q617.80 73.8 606.54 73.8Q595.45 73.8 586.3 78.75Q577.15 83.7 571.82 92.47Q566.5 101.25 566.5 112.79Q566.5 124.2 571.82 133.05Q577.15 141.9 586.22 146.85Q595.30 151.8 606.55 151.8ZM606.52 133.65Q601.51 133.65 597.28 131.32Q593.05 129.0 590.57 124.35Q588.1 119.7 588.1 112.81Q588.1 105.82 590.63 101.23Q593.17 96.64 597.38 94.29Q601.6 91.95 606.62 91.95Q611.65 91.95 615.77 94.27Q619.9 96.6 622.45 101.25Q625.0 105.9 625.0 112.87Q625.0 119.73 622.52 124.36Q620.05 129.0 615.85 131.32Q611.65 133.65 606.52 133.65ZM686.8 150.0H701.8V132.15H692.95Q689.5 132.15 687.47 131.47Q685.45 130.8 684.7 129.0Q683.95 127.2 683.95 123.75V93.15H702.25V75.60H683.95V55.2H662.95V75.60H650.2V93.15H662.95V126.3Q662.95 136.05 665.65 141.22Q668.35 146.4 673.67 148.2Q679.0 150.0 686.8 150.0ZM754.15 151.8Q765.7 151.8 774.55 146.92Q783.4 142.05 788.34 133.95Q793.3 125.85 793.3 116.25Q793.3 105.75 788.2 98.1Q783.1 90.45 774.85 86.25Q766.6 82.05 757.0 82.05Q750.25 82.05 744.47 84.15Q738.7 86.25 734.42 89.77Q731.59 92.10 729.65 94.86Q730.07 80.01 734.8 71.62Q741.1 60.45 753.25 60.45Q760.75 60.45 765.4 63.90Q770.05 67.35 771.55 73.95H791.05Q790.3 65.85 785.8 58.87Q781.3 51.90 773.27 47.55Q765.25 43.2 753.4 43.2Q739.45 43.2 729.55 50.25Q719.65 57.3 714.4 70.2Q709.15 83.10 709.15 100.80Q709.15 110.1 711.47 119.17Q713.8 128.25 719.05 135.6Q724.3 142.95 732.92 147.37Q741.55 151.8 754.15 151.8ZM753.1 133.8Q746.5 133.8 741.77 131.7Q737.05 129.6 734.5 125.77Q731.95 121.95 731.95 116.55Q731.95 111.30 734.42 107.55Q736.9 103.80 741.62 101.77Q746.35 99.75 752.8 99.75Q759.25 99.75 763.75 101.77Q768.25 103.80 770.72 107.62Q773.2 111.45 773.2 116.85Q773.2 122.1 770.8 125.92Q768.4 129.75 763.9 131.77Q759.4 133.8 753.1 133.8ZM857.2 150.0H876.25V131.4H889.75V113.1H876.25V45.0H854.8L805.3 114.6V131.4H857.2ZM857.95 113.1H827.05L857.95 67.65V113.1Z" fill="#2b211a" stroke="#574538" stroke-width="0" stroke-linejoin="round" paint-order="stroke"/>
+</svg>
