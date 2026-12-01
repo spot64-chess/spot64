@@ -1,6 +1,4 @@
-<p align="center"><img alt="Spot64" src="assets/banner.svg" width="1280"></p>
-
-# Spot64
+<h1 align="center"><img alt="Spot64" src="assets/banner.svg" width="1280"></h1>
 
 <p align="center">
   <a href="https://github.com/spot64-chess/spot64/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/spot64-chess/spot64?color=a1ffcb&label=release"></a>
@@ -22,13 +20,9 @@
 
 ### Review a key moment and retry it
 
-![Game review shows the board, move list and evaluation for a key moment.](assets/screenshot-game-review.png)
-
 ![Replay a turning point, inspect its key moment and retry the position.](assets/demo-turning-point.gif)
 
 ### Explore an engine line
-
-![The Analysis Board shows a position and its engine continuations.](assets/screenshot-analysis-board.png)
 
 ![Load the position before a mistake, explain its engine lines and highlight the moves cited by a claim.](assets/demo-analysis-board.gif)
 
