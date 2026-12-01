@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["fonttools[woff]>=4.60", "skia-pathops>=0.8"]
+# dependencies = ["fonttools[woff]==4.69.1", "skia-pathops==0.9.2"]
 # ///
 """Regenerate every Spot64 icon and the social preview from the committed SVG sources.
 
@@ -45,6 +45,7 @@ SOCIAL_PAPER = "#f4ead3"
 SOCIAL_INK = "#574538"
 TAGLINE_FONT = PUBLIC / "fonts" / "host-grotesk-latin.woff2"
 TAGLINE_SIZE = 36
+SOCIAL_MARGIN = 64
 
 ICONSET = [
     ("icon_16x16", 16),
@@ -109,13 +110,20 @@ def write_ico(frames: list[tuple[int, bytes]], output: Path) -> None:
 
 
 def readme_tagline() -> str:
-    """The README's opening bold sentence, so the preview never drifts from it."""
-    match = re.search(r"^\*\*(.+?)\*\*", (ROOT / "README.md").read_text(encoding="utf-8"), re.M)
-    if match is None:
-        raise SystemExit(
-            "README.md no longer opens with a bold sentence; update build-brand-assets.py"
-        )
-    return match.group(1)
+    """The README's opening sentence (its first paragraph starts with it in bold)."""
+    for line in (ROOT / "README.md").read_text(encoding="utf-8").splitlines():
+        text = line.strip()
+        # Skip the title, the badge block and blank lines; the first prose line must open it.
+        if not text or text.startswith(("#", "<")):
+            continue
+        match = re.match(r"\*\*([^*\[\]]+\.)\*\*", text)
+        if match is None:
+            raise SystemExit(
+                "README.md's first paragraph no longer opens with a bold sentence; "
+                "update build-brand-assets.py"
+            )
+        return match.group(1)
+    raise SystemExit("README.md has no paragraph; update build-brand-assets.py")
 
 
 def outline_text(text: str, size: float) -> tuple[str, float]:
@@ -146,6 +154,11 @@ def social_preview(work: Path) -> None:
             "assets/banner.svg no longer has the expected size; update build-brand-assets.py"
         )
     tagline, width = outline_text(readme_tagline(), TAGLINE_SIZE)
+    if width > SOCIAL_WIDTH - 2 * SOCIAL_MARGIN:
+        raise SystemExit(
+            f"The README's opening sentence is {width:.0f} px wide at {TAGLINE_SIZE} px; "
+            f"the social preview fits {SOCIAL_WIDTH - 2 * SOCIAL_MARGIN} px"
+        )
     left = (SOCIAL_WIDTH - width) / 2
     top = (SOCIAL_HEIGHT - BANNER_HEIGHT) / 2 - 40
     source = work / "social-preview.svg"
