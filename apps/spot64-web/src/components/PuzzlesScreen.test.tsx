@@ -768,6 +768,17 @@ describe('interactive puzzle review', () => {
     expect(screen.queryByText(/The puzzle position changed/)).not.toBeInTheDocument();
   });
 
+  it('keeps the third wrong move on the board after an earlier hint, although the finished run reports no hint step', async () => {
+    const hint = { step: 1 as const, text: 'Inspect the central pawns.', visualizations: [] };
+    await mount(run({ wrong_attempts: 2, revision: 4, hint_step: 1, hints: [hint] }));
+    vi.mocked(ApiClient.submitPuzzleMove).mockResolvedValue(run({ wrong_attempts: 3, revision: 5, hint_step: 0, hints: [], state: 'failed' }));
+    await move('a7a6');
+    expectBoard(afterMove(SETUP, 'a7a6'), true);
+    expect(screen.getByRole('region', { name: 'Move feedback' })).toHaveTextContent('a6 is not the solution');
+    expect(screen.getByRole('button', { name: 'Explain this move' })).toBeEnabled();
+    expect(screen.getByRole('heading', { name: 'Not solved' })).toBeVisible();
+  });
+
   it('names a promotion as a promotion', async () => {
     await mount(run({ fen: '4Q3/8/8/8/8/8/8/k6K b - - 0 1', setup: 'e7e8q' }));
     expect(screen.getByText('White promoted a pawn to a queen on e8. Find the best move.')).toBeInTheDocument();

@@ -71,8 +71,9 @@ export function PuzzleRound({ run, baseline, pending, needsRefresh, next, onMove
   const feedback = useRef<HTMLElement>(null);
   const latestCursor = useRef(run.cursor);
   latestCursor.current = run.cursor;
-  const attempt = storedAttempt?.runCursor === run.cursor && (storedAttempt.hintStep === run.hint_step || storedReplay?.explanation)
-    ? storedAttempt : null;
+  // A hint asked for after the move hides it; a finished run reports no hint step, so only an active run compares.
+  const hintedSince = (held: Attempt) => run.state === 'active' && held.hintStep !== run.hint_step && !storedReplay?.explanation;
+  const attempt = storedAttempt?.runCursor === run.cursor && !hintedSince(storedAttempt) ? storedAttempt : null;
   const replay = storedAttempt && !attempt ? null : storedReplay;
   useEffect(() => {
     alive.current = true;
@@ -81,13 +82,13 @@ export function PuzzleRound({ run, baseline, pending, needsRefresh, next, onMove
   useEffect(() => {
     if (!storedAttempt) return;
     if (storedAttempt.runCursor === run.cursor) {
-      // A hint returns the board to the puzzle; drop the hidden move so it cannot resurface later.
-      if (storedAttempt.hintStep !== run.hint_step && !storedReplay?.explanation) { setAttempt(null); setReplay(null); }
+      // A hint returned the board to the puzzle; drop the hidden move so it cannot resurface later.
+      if (!attempt) { setAttempt(null); setReplay(null); }
       return;
     }
     setAttempt(null); setReplay(null); setError('');
     setMessage('The puzzle position changed. Choose a move from the latest position.');
-  }, [storedAttempt, storedReplay, run.cursor, run.hint_step]);
+  }, [storedAttempt, attempt, run.cursor]);
   // On the phone the panel is under the board: bring a move's feedback or the result into view.
   const feedbackKey = attempt ? `attempt:${attempt.move}` : run.state === 'solved' || run.state === 'failed' ? run.state : '';
   const shownFeedback = useRef(feedbackKey);
@@ -139,7 +140,7 @@ export function PuzzleRound({ run, baseline, pending, needsRefresh, next, onMove
       if (!alive.current || !next || latestCursor.current !== candidate.runCursor) return;
       if (next.wrong_attempts > run.wrong_attempts) {
         // Commit the held position before CoachBoard restores its controlled FEN.
-        flushSync(() => setAttempt(candidate));
+        flushSync(() => setAttempt({ ...candidate, hintStep: next.hint_step }));
       }
     } finally { working.current = false; }
   };
