@@ -325,7 +325,7 @@ def test_quiet_pawn_ladder_starts_with_a_safe_cue_without_identifying_the_piece(
         "visualizations": [
             {
                 "command": "highlight_square",
-                "description": "Inspect this square.",
+                "description": "Inspect e5.",
                 "square": "e5",
             }
         ],

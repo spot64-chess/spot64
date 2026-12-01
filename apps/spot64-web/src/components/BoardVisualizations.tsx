@@ -44,7 +44,7 @@ export function VisualizationDescriptions({ visualizations, fen }: { visualizati
       const kind = v.command === 'draw_arrow' ? annotationKind(v, game, arrow) : null;
       const prefix = label && !v.description.trimStart().startsWith(`${label}.`) ? `${label}. ` : '';
       return <li key={index}>{kind ? `${annotationNames[kind]}: ` : ''}{prefix}{v.description}
-        {v.command === 'draw_arrow' ? ` (${v.origin} to ${v.target})` : squares.length ? ` (${squares.join(', ')})` : ''}
+        {v.command === 'draw_arrow' ? ` (${v.origin} to ${v.target})` : squares.length && !squares.every(square => v.description.includes(square)) ? ` (${squares.join(', ')})` : ''}
         {v.command === 'draw_defence_map' && squares.map(square => {
           const origins = defenders(fen, square);
           return <span key={square}> {square}: {origins.length ? `defended by ${origins.join(', ')}` : 'no legal defenders'}.</span>;

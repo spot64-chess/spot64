@@ -7,6 +7,14 @@ const fen = '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1';
 afterEach(cleanup);
 
 describe('Board annotation alternatives', () => {
+  it('does not repeat squares the description already names', () => {
+    render(<VisualizationDescriptions fen={fen} visualizations={[
+      { command: 'highlight_square', description: 'Target square: e2.', square: 'e2' },
+      { command: 'highlight_square', description: 'Inspect this square.', square: 'e1' },
+    ]} />);
+    const items = screen.getAllByRole('listitem').map(item => item.textContent);
+    expect(items).toEqual(['Target square: e2.', 'Inspect this square. (e1)']);
+  });
   it('hides graphical decoration and supplies one coordinate-based text equivalent', () => {
     const visualizations: Visualization[] = [
       { command: 'draw_arrow', description: 'Advance the pawn', origin: 'e2', target: 'e4', label: '1' },

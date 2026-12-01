@@ -5,6 +5,7 @@ import { PuzzlesScreen } from './PuzzlesScreen';
 import { ApiClient, PuzzleConflictError } from '../api/client';
 import type { PuzzleDailyRead, PuzzleMoveExplanationRead, PuzzleRunRead, PuzzleStartRead, Visualization } from '../api/types';
 import type * as ClientModule from '../api/client';
+import type * as PuzzleImportModule from './PuzzleImport';
 import { VisualizationDescriptions } from './BoardVisualizations';
 
 import { reviewLesson } from './review.test-fixtures';
@@ -25,6 +26,10 @@ vi.mock('./CoachBoard', () => ({ CoachBoard: (props: NonNullable<typeof board.pr
     <VisualizationDescriptions fen={fen} visualizations={props.visualizations ?? []} />
   </div>;
 } }));
+const puzzleImport = vi.hoisted(() => ({ desktop: false }));
+vi.mock('./PuzzleImport', async importOriginal => ({ ...await importOriginal<typeof PuzzleImportModule>(),
+  usePuzzleImport: () => puzzleImport.desktop ? { desktop: true } : null,
+  PuzzleLibraryControls: () => <p>Desktop puzzle library</p> }));
 vi.mock('../api/client', async importOriginal => {
   const actual = await importOriginal<typeof ClientModule>();
   return { ...actual, ApiClient: { ...actual.ApiClient,
@@ -73,7 +78,7 @@ function expectBoard(fen: string, disabled = false) {
   expect(board.props?.disabled).toBe(disabled);
 }
 beforeEach(() => {
-  vi.resetAllMocks(); board.props = null;
+  vi.resetAllMocks(); board.props = null; puzzleImport.desktop = false;
   vi.mocked(ApiClient.getPuzzleModes).mockResolvedValue({ themes: ['fork', 'pin'], streak });
 });
 afterEach(cleanup);
@@ -104,6 +109,15 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     expect(screen.queryByText('Mistakes not shown')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: 'Daily' }));
     expect(screen.getByRole('link', { name: 'Get the desktop app' })).toBeInTheDocument();
+  });
+  it('keeps Your mistakes reachable in the desktop app without a puzzle library', async () => {
+    puzzleImport.desktop = true;
+    vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'empty', run: null, message: '', daily, streak });
+    render(<PuzzlesScreen />);
+    expect(await screen.findByText('Desktop puzzle library')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Practise mistakes from your games' })).toBeEnabled();
+    expect(screen.queryByRole('link', { name: 'Get the desktop app' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check for puzzles' })).not.toBeInTheDocument();
   });
   it('clears loading speech when initial puzzle loading fails', async () => {
     vi.mocked(ApiClient.getActivePuzzleRun).mockRejectedValue(new Error('Puzzle service unavailable'));
@@ -730,6 +744,33 @@ describe('interactive puzzle review', () => {
     expect(screen.getByRole('heading', { name: 'Streak over' }).parentElement).toHaveTextContent('Your streak ended at 3.');
     expect(screen.getByRole('button', { name: 'Start a new streak' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Next puzzle' })).not.toBeInTheDocument();
+  });
+
+  it('counts a clean streak solve even when an earlier streak ended on a hint', async () => {
+    await mount(run({ mode: 'streak', rated: false, streak: { current: 0, best: 2, reset_reason: 'hint' } }));
+    vi.mocked(ApiClient.submitPuzzleMove).mockResolvedValue(run({ mode: 'streak', rated: false, revision: 1, state: 'solved',
+      streak: { current: 1, best: 2, reset_reason: 'hint' } }));
+    await move();
+    expect(screen.getByRole('heading', { name: 'Puzzle solved' }).parentElement).toHaveTextContent('Streak: 1.');
+  });
+
+  it('does not warn about a changed position after a hint replaced the wrong move', async () => {
+    await mount();
+    vi.mocked(ApiClient.submitPuzzleMove).mockResolvedValueOnce(run({ wrong_attempts: 1, revision: 1 }))
+      .mockResolvedValueOnce(run({ fen: FINISH, cursor: 3, revision: 3, wrong_attempts: 1, hint_step: 1, state: 'solved', played_moves: ['e7e5', 'g1f3', 'b8c6'] }));
+    await move('a7a6');
+    vi.mocked(ApiClient.revealPuzzleHint).mockResolvedValue(run({ wrong_attempts: 1, revision: 2, hint_step: 1,
+      hints: [{ step: 1, text: 'Inspect the central pawns.', visualizations: [] }] }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show hint' }));
+    await waitFor(() => expectBoard(SETUP));
+    await move('e7e5');
+    expect(screen.getByRole('heading', { name: 'Puzzle solved' })).toBeVisible();
+    expect(screen.queryByText(/The puzzle position changed/)).not.toBeInTheDocument();
+  });
+
+  it('names a promotion as a promotion', async () => {
+    await mount(run({ fen: '4Q3/8/8/8/8/8/8/k6K b - - 0 1', setup: 'e7e8q' }));
+    expect(screen.getByText('White promoted a pawn to a queen on e8. Find the best move.')).toBeInTheDocument();
   });
 });
 

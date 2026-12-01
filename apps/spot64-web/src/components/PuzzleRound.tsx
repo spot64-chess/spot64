@@ -31,7 +31,8 @@ export interface RoundBaseline { rating: number; streak: number }
 function outcome(run: PuzzleRunRead, baseline: RoundBaseline | null): string {
   if (run.mode === 'streak') {
     if (run.state === 'failed') return !baseline ? 'Your streak has ended.' : baseline.streak > 0 ? `Your streak ended at ${baseline.streak}.` : 'No puzzles were solved in this streak.';
-    return run.streak.reset_reason === 'hint' ? 'You used a hint, so your streak starts again from 0.' : `Streak: ${run.streak.current}.`;
+    // Unhinted solves add one, so a solved round that leaves the streak at 0 used a hint.
+    return run.streak.current === 0 ? 'You used a hint, so your streak starts again from 0.' : `Streak: ${run.streak.current}.`;
   }
   if (!run.rated) return 'Practice: your puzzle rating did not change.';
   const rating = Math.round(run.daily.rating);
@@ -78,10 +79,15 @@ export function PuzzleRound({ run, baseline, pending, needsRefresh, next, onMove
     return () => { alive.current = false; };
   }, []);
   useEffect(() => {
-    if (!storedAttempt || storedAttempt.runCursor === run.cursor) return;
+    if (!storedAttempt) return;
+    if (storedAttempt.runCursor === run.cursor) {
+      // A hint returns the board to the puzzle; drop the hidden move so it cannot resurface later.
+      if (storedAttempt.hintStep !== run.hint_step && !storedReplay?.explanation) { setAttempt(null); setReplay(null); }
+      return;
+    }
     setAttempt(null); setReplay(null); setError('');
     setMessage('The puzzle position changed. Choose a move from the latest position.');
-  }, [storedAttempt, run.cursor]);
+  }, [storedAttempt, storedReplay, run.cursor, run.hint_step]);
   // On the phone the panel is under the board: bring a move's feedback or the result into view.
   const feedbackKey = attempt ? `attempt:${attempt.move}` : run.state === 'solved' || run.state === 'failed' ? run.state : '';
   const shownFeedback = useRef(feedbackKey);

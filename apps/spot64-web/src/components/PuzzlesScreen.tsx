@@ -19,7 +19,9 @@ const PIECES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 
 /** The opponent's move that the board marks, in words: "White moved the knight from e4 to g5." */
 function lastMoveText(fen: string, uci: string): string {
   const piece = new Chess(fen).get(uci.slice(2, 4) as Square)!;
-  return `${piece.color === 'w' ? 'White' : 'Black'} moved the ${PIECES[piece.type]} from ${uci.slice(0, 2)} to ${uci.slice(2, 4)}.`;
+  const side = piece.color === 'w' ? 'White' : 'Black';
+  return uci[4] ? `${side} promoted a pawn to a ${PIECES[piece.type]} on ${uci.slice(2, 4)}.`
+    : `${side} moved the ${PIECES[piece.type]} from ${uci.slice(0, 2)} to ${uci.slice(2, 4)}.`;
 }
 
 function sanLine(fen: string, line: string[]): string {
@@ -265,11 +267,11 @@ export function PuzzlesScreen() {
         <h2 id="puzzle-library-title">Get puzzles</h2>
         {puzzleImport?.desktop ? <PuzzleLibraryControls /> : <>
           <p>Puzzles come with the Spot64 desktop app, which downloads them for you. <a href={browserUpdateStatus.downloadUrl}>Get the desktop app</a></p>
-          <p>If puzzles are added to this Spot64 server, they appear here.</p>
-          <div className="puzzles-actions">
-            <Button disabled={pending} onClick={() => void startSelected()}>Check for puzzles</Button>
-            <Button disabled={pending} onClick={() => chooseMode('mistakes')}>Practise mistakes from your games</Button>
-          </div></>}
+          <p>If puzzles are added to this Spot64 server, they appear here.</p></>}
+        <div className="puzzles-actions">
+          {puzzleImport?.desktop ? null : <Button disabled={pending} onClick={() => void startSelected()}>Check for puzzles</Button>}
+          <Button disabled={pending} onClick={() => chooseMode('mistakes')}>Practise mistakes from your games</Button>
+        </div>
       </section> : null}
       {active || libraryShown ? null : <fieldset className="puzzles-modes" disabled={pending}>
         <legend className="visually-hidden">Practice mode</legend>
