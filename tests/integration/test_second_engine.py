@@ -90,9 +90,11 @@ def app_session(db_session: Session) -> Iterator[Session]:
         app.dependency_overrides.clear()
 
 
-def _analyse_stored_game(client: TestClient, session: Session, player_id: str) -> UUID:
+def _analyse_stored_game(
+    client: TestClient, session: Session, player_id: str, pgn: str = PGN
+) -> UUID:
     created = client.post(
-        "/v1/games", json={"owner_color": "white", "pgn": PGN, "player_id": player_id}
+        "/v1/games", json={"owner_color": "white", "pgn": pgn, "player_id": player_id}
     )
     assert created.status_code == 200, created.text
     game_id = UUID(created.json()["id"])
@@ -180,12 +182,14 @@ def test_second_engine_never_reuses_stockfish_rows(
     stockfish_names = {row.config["engine_name"] for row in _rows(app_session, stockfish_game)}
     assert stockfish_names and all(name.startswith("Stockfish") for name in stockfish_names)
 
-    # Same owner and same positions: exact-key batch reuse is in scope, but a
-    # different executable digest must never match a Stockfish row.
+    # Same owner and same positions (another game with the same moves): exact-key batch
+    # reuse is in scope, but a different executable digest must never match a Stockfish row.
     monkeypatch.setenv(ENGINE_CONFIG_ENV, str(ethereal_profile))
     with TestClient(app) as client:
         client.headers["Authorization"] = token
-        second_game = _analyse_stored_game(client, app_session, player_id)
+        second_game = _analyse_stored_game(
+            client, app_session, player_id, PGN.replace("[Result", '[Date "2026.01.02"]\n[Result')
+        )
     second_rows = _rows(app_session, second_game)
     assert second_rows
     assert not any(row.config["engine_name"].startswith("Stockfish") for row in second_rows)

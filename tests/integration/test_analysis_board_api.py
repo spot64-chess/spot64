@@ -24,17 +24,23 @@ def session_fixture():
     )
     from spot64.persistence import database
 
+    previous_engine = database.engine
+    # Later tests in this worker must not inherit one shared in-memory connection.
     database.engine = engine
-    # Need all models imported for create_all to work
-    from spot64.api.middleware import IdempotencyRecord  # noqa: F401
-    from spot64.api.models import Player, PlayerProfile  # noqa: F401
-    from spot64.chess.analysis.models import AnalysisJob, EngineAnalysis  # noqa: F401
-    from spot64.chess.games.models import Game, PlaySession  # noqa: F401
-    from spot64.chess.positions.models import Position  # noqa: F401
+    try:
+        # Need all models imported for create_all to work
+        from spot64.api.middleware import IdempotencyRecord  # noqa: F401
+        from spot64.api.models import Player, PlayerProfile  # noqa: F401
+        from spot64.chess.analysis.models import AnalysisJob, EngineAnalysis  # noqa: F401
+        from spot64.chess.games.models import Game, PlaySession  # noqa: F401
+        from spot64.chess.positions.models import Position  # noqa: F401
 
-    SQLModel.metadata.create_all(engine)
-    with Session(engine) as s:
-        yield s
+        SQLModel.metadata.create_all(engine)
+        with Session(engine) as s:
+            yield s
+    finally:
+        database.engine = previous_engine
+        engine.dispose()
 
 
 @pytest.fixture(name="client")
