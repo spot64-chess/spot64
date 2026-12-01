@@ -143,19 +143,28 @@ describe('AnalysisScreen', () => {
     expect(screen.queryByLabelText('Line 1 evaluation +9.50')).not.toBeInTheDocument();
   });
 
-  it('loads a server-validated busy FEN without immediately issuing a duplicate search', async () => {
+  it('loads a server-validated FEN while the engine is busy and asks the engine again by itself', async () => {
     render(<AnalysisScreen />);
     await screen.findByLabelText('Line 1 evaluation +0.20');
     const candidate = '7k/4P3/8/8/8/8/8/K7 w - - 0 1';
     vi.mocked(ApiClient.analyzePosition).mockRejectedValueOnce(new ApiRequestError('Engine busy', 503));
     fireEvent.change(screen.getByLabelText('FEN'), { target: { value: candidate } });
     fireEvent.click(screen.getByRole('button', { name: 'Load FEN' }));
-    expect(await screen.findByRole('button', { name: 'Retry' })).toBeInTheDocument();
-    expect(screen.getByText('e7: White pawn')).toBeInTheDocument();
-    expect(ApiClient.analyzePosition).toHaveBeenCalledTimes(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(screen.getByText('e7: White pawn')).toBeInTheDocument());
+    expect(await screen.findByLabelText('Line 1 evaluation +0.20')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    expect(ApiClient.analyzePosition).toHaveBeenLastCalledWith({ player_id: 'player-1', fen: new Chess(candidate).fen() });
+  });
+
+  it('reports at once when a loaded FEN meets an engine that cannot analyse', async () => {
+    render(<AnalysisScreen />);
     await screen.findByLabelText('Line 1 evaluation +0.20');
-    expect(ApiClient.analyzePosition).toHaveBeenCalledTimes(3);
+    vi.mocked(ApiClient.analyzePosition).mockRejectedValueOnce(new EngineUnavailableError('Failed to analyse position: unavailable under the active engine profile.'));
+    fireEvent.change(screen.getByLabelText('FEN'), { target: { value: '7k/4P3/8/8/8/8/8/K7 w - - 0 1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Load FEN' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('unavailable under the active engine profile');
+    expect(alert).not.toHaveTextContent('busy');
   });
 
   it.each([
@@ -277,7 +286,7 @@ describe('AnalysisScreen', () => {
       render(<AnalysisScreen />);
       await waitFor(() => expect(ApiClient.analyzePosition).toHaveBeenCalledTimes(1));
       for (const delay of BUSY_RETRY_DELAYS_MS) await act(() => vi.advanceTimersByTimeAsync(delay));
-      expect(await screen.findByRole('alert')).toHaveTextContent('The engine is still busy with another position. Try again in a moment.');
+      expect(await screen.findByRole('alert')).toHaveTextContent('The engine is still busy or unavailable. All search slots are occupied. Retry shortly.');
       expect(ApiClient.analyzePosition).toHaveBeenCalledTimes(BUSY_RETRY_DELAYS_MS.length + 1);
       fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(await screen.findByLabelText('Line 1 evaluation +0.20')).toBeInTheDocument();

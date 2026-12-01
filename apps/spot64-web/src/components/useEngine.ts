@@ -69,9 +69,8 @@ export function useEngine(fen: string, revision: number, initiallyOn = true) {
             const busy = caught instanceof ApiRequestError && caught.status === 503 && !(caught instanceof EngineUnavailableError);
             if (busy && active && tries < BUSY_RETRY_DELAYS_MS.length) {
               finish({ state: 'loading', waiting: true });
-              const wait = Promise.withResolvers<void>();
-              pause = window.setTimeout(wait.resolve, BUSY_RETRY_DELAYS_MS[tries]);
-              await wait.promise;
+              // An executor, not Promise.withResolvers: Safari before 17.4 lacks it, and Spot64 supports Safari 14.
+              await new Promise<void>(resolve => { pause = window.setTimeout(resolve, BUSY_RETRY_DELAYS_MS[tries]); });
               if (active) continue;
               return;
             }

@@ -87,7 +87,7 @@ export function EnginePane({ engine, fen, onPlay, onPreview }: Props) {
         ? 'Waiting for the engine to finish the previous position…'
         : 'Analysing current position… You can keep moving.'}</p>}
       {evaluation.state === 'error' && <div className="analysis-engine__error">
-        <p role="alert">{evaluation.busy ? 'The engine is still busy with another position. Try again in a moment.' : evaluation.message}</p>
+        <p role="alert">{evaluation.busy ? 'The engine is still busy or unavailable. ' : ''}{evaluation.message}</p>
         <Button onClick={engine.retry}>Retry</Button>
       </div>}
       {evaluation.state === 'ready' && (lines.length ? <ol className="analysis-engine-lines" onMouseLeave={() => onPreview(null)}>

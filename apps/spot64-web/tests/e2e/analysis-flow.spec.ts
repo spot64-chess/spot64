@@ -55,6 +55,31 @@ test('the board takes the window height at 1280 x 800 and the tools need no scro
   expect(await page.locator('.analysis-desk__panel').evaluate(panel => getComputedStyle(panel).overflowY)).toBe('visible');
 });
 
+test('twenty moves stay readable beside the board with Annotate and Explain lines open', async ({ page }) => {
+  await page.route('**/v1/analysis/position/explanation', async route => {
+    const { fen } = route.request().postDataJSON() as { fen: string };
+    const move = new Chess(fen).moves({ verbose: true })[0];
+    const lines = [{ score_cp: 25, mate: null, moves: [{ uci: `${move.from}${move.to}`, san: move.san }] }];
+    await route.fulfill({ json: { fen, source: 'template', fallback_reason: null, text: 'Line 1.', lines, facts: {},
+      claims: Array.from({ length: 12 }, (_, index) => ({ line_id: 'line-1', evidence_ref: `claim-${index}`, text: `Claim ${index + 1} about line 1.`, moves: [] })) } });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/analysis');
+  await page.getByRole('button', { name: 'Type a move' }).click();
+  const entry = page.getByLabel('Move (UCI or SAN)');
+  for (const move of ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4', 'Nf6', 'O-O', 'Be7', 'Re1', 'b5', 'Bb3', 'd6', 'c3', 'O-O', 'h3', 'Nb8', 'd4', 'Nbd7']) {
+    await entry.fill(move);
+    await entry.press('Enter');
+    await expect(entry).toHaveValue('');
+  }
+  await page.getByText('Annotate', { exact: true }).click();
+  await page.getByRole('button', { name: /^Explain lines/ }).click();
+  await expect(page.getByText('Claim 12 about line 1.')).toBeAttached();
+  const sheet = page.getByRole('list', { name: 'Retained variations' });
+  expect((await sheet.boundingBox())!.height).toBeGreaterThanOrEqual(120);
+  for (const name of ['1. e4', '10... Nbd7']) await expect(sheet.getByRole('button', { name, exact: true })).toBeInViewport();
+});
+
 test('the analysis stays after visiting another page and after a reload', async ({ page }) => {
   await page.goto('/analysis');
   await movePiece(page, page.locator('.cg-wrap'), 'e2', 'e4');

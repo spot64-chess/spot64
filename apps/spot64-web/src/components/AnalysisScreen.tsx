@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
-import { ApiClient, ApiRequestError, ensurePlayerAuthorization, getOrCreatePlayerId } from '../api/client';
+import { ApiClient, ApiRequestError, EngineUnavailableError, ensurePlayerAuthorization, getOrCreatePlayerId } from '../api/client';
 import { DEFAULT_BOT_LEVEL } from '../api/opponent';
 import type { PlaySessionRead, PositionAnalysisLine, VariantName } from '../api/types';
 import { VARIANT_NAMES } from '../variants';
@@ -185,8 +185,12 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
     } catch (caught) {
       if (loadGeneration.current !== generation) return;
       // The endpoint validates the position before any pool/search 503.
-      if (caught instanceof ApiRequestError && caught.status === 503) {
-        accept({ state: 'error', message: caught.message, busy: true });
+      if (caught instanceof EngineUnavailableError) {
+        accept({ state: 'error', message: caught.message, busy: false });
+      } else if (caught instanceof ApiRequestError && caught.status === 503) {
+        // A busy engine: load the position and let the board ask the engine again, as after a move.
+        selectPosition(nextTree, 0);
+        setStatus('Position loaded. Started a new variation tree.');
       } else {
         setStatus('');
         setError(caught instanceof ApiRequestError && caught.status === 422
@@ -282,9 +286,10 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
           }}>Copy FEN</Button>
         </section>
         <section className="analysis-fen" aria-label="FEN setup">
-          <Field ref={fenField} label="FEN" id="analysis-fen" type="text" value={fenInput} onChange={event => setFenInput(event.target.value)} placeholder="Paste FEN here" />
+          <Field ref={fenField} label="FEN" id="analysis-fen" type="text" value={fenInput} onChange={event => setFenInput(event.target.value)} placeholder="Paste FEN here"
+            aria-describedby="analysis-fen-note" />
           <Button onClick={handleLoadFen} disabled={loading}>Load FEN</Button>
-          <details className="review-rules"><summary>What loading does</summary><p>Loading a valid FEN starts a new tree and replaces all current variations.</p></details>
+          <p id="analysis-fen-note" className="analysis-fen__note">Loading a position starts a new analysis and replaces these moves.</p>
         </section>
         {error && <p role="alert">{error}</p>}
         <p role="status" className="analysis-status">{loading ? 'Loading...' : status}</p>

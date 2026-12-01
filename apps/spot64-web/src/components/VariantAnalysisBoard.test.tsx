@@ -67,8 +67,8 @@ describe('VariantAnalysisBoard', () => {
       'Failed to analyse position: This feature is unavailable under the active engine profile.'));
     render(<VariantAnalysisBoard variant="crazyhouse" />);
     const lines = screen.getByTestId('variant-engine-lines');
-    await waitFor(() => expect(lines).toHaveTextContent('Engine lines for Crazyhouse need an engine that plays it, such as Fairy-Stockfish.'));
-    expect(lines).not.toHaveTextContent('engine profile');
+    await waitFor(() => expect(lines).toHaveTextContent('Engine lines for Crazyhouse need an engine that plays it, such as Fairy-Stockfish: install one and select its engine profile'));
+    expect(lines).not.toHaveTextContent('unavailable under the active engine profile');
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     enter('e2e4');
     await screen.findByText('Black to move.');

@@ -92,3 +92,4 @@
 @media (pointer: coarse) { .analysis-annotate > summary { min-height: 40px; padding-block: 10px; } }
 /* Messages about loading, copying and playing a position stand with those tools. */
 .analysis-desk__tools > .analysis-status:not(:empty), .analysis-desk__tools > [role='alert'] { margin: 0; }
+.analysis-fen__note { margin: 0; color: var(--muted); font-size: var(--type-label); }

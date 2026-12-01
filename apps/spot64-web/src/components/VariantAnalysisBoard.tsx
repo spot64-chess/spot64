@@ -301,7 +301,8 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
           <Button onClick={() => setAttempt(value => value + 1)}>Retry</Button>
         </>}
         {evaluation.state === 'unsupported' && <p role="status">Engine lines for {VARIANT_NAMES[variant]} need an engine that plays it,
-          such as Fairy-Stockfish. Spot64's own engines play standard chess only. You can still make moves and step through them here.</p>}
+          such as Fairy-Stockfish: install one and select its engine profile, as the engines guide describes under “Chess variants”.
+          Spot64's own engines play standard chess only. You can still make moves and step through them here.</p>}
         {read?.outcome && <p>The game has ended; there is nothing to analyse.</p>}
         {evaluation.state === 'ready' && <ol className="analysis-engine-lines">
           {evaluation.lines.map((line, index) => <li key={index}>

@@ -59,10 +59,15 @@
    an opened panel lengthens the page. */
 @media (min-width: 960px) {
   .analysis-desk[data-panel='beside'] .board-workspace__side { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; min-height: var(--desk-panes); }
-  .analysis-desk[data-panel='beside'] .analysis-table.ui-panel { flex: 1 0 auto; height: auto; min-height: 470px; }
-  /* All three engine lines stay in sight; the moves take what is left. */
-  .analysis-desk[data-panel='beside'] .analysis-table > .analysis-engine { flex: 0 0 auto; max-height: 55%; }
-  .analysis-desk[data-panel='beside'] .analysis-table > .analysis-notation { min-height: 150px; }
+  .analysis-desk[data-panel='beside'] .analysis-table.ui-panel { flex: 1 0 auto; height: auto; }
+  /* All three engine lines stay in sight, and an explanation scrolls inside the engine pane. */
+  .analysis-desk[data-panel='beside'] .analysis-table > .analysis-engine { flex: 0 0 auto; max-height: 360px; }
+  /* The moves always keep about five rows of their own, more while Annotate is open: a long
+     game scrolls inside them, and a panel that does not fit lengthens the page instead. */
+  .analysis-desk[data-panel='beside'] .analysis-table > .analysis-notation { min-height: 240px; }
+  .analysis-desk[data-panel='beside'] .analysis-table > .analysis-notation:has(.analysis-annotate[open]) { min-height: 320px; }
+  .analysis-desk[data-panel='beside'] .evaluation-graph { padding: 6px 10px 8px; }
+  .analysis-desk[data-panel='beside'] .evaluation-graph__plot { height: 44px; }
   .analysis-desk[data-panel='beside'] .analysis-desk__panel { flex: none; gap: var(--space-3); }
 }
 /* Three columns: nothing on the desk needs the page to scroll. The panel has its own scroll. */
