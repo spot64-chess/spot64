@@ -51,6 +51,7 @@ import chess
 import httpx
 from chess_lesson_spec import Diagnosis, Explanation
 
+from benchmarks.stored import refuse_stored
 from spot64.explanations import assembly
 from spot64.explanations.slots import slot_names
 from spot64.explanations.validator import (
@@ -1216,10 +1217,11 @@ def write_summary(sink: Path, config: BenchConfig) -> tuple[Path, Path]:
     # The run's own positions file decides the key facts, whatever the config says.
     if "positions_file" in header:
         config = replace(config, positions_file=REPO_ROOT / header["positions_file"])
-    summary = summarize(records, config)
     stamp = sink.stem.removeprefix("runs_")
     json_path = sink.with_name(f"summary_{stamp}.json")
     md_path = sink.with_name(f"summary_{stamp}.md")
+    refuse_stored(json_path, md_path)
+    summary = summarize(records, config)
     json_path.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     md_path.write_text(summary_markdown(summary), encoding="utf-8")
     return json_path, md_path
@@ -1312,6 +1314,8 @@ def main() -> None:
         config = replace(config, positions_file=(REPO_ROOT / args.positions_file).resolve())
     if args.num_ctx is not None:
         config = replace(config, num_ctx=args.num_ctx)
+    if args.resume is not None:
+        refuse_stored(args.resume)
     if args.summarize is not None:
         for path in write_summary(args.summarize, config):
             print(f"wrote {path}")

@@ -40,6 +40,18 @@ ROOT = Path(__file__).resolve().parents[2]
 RESULTS = ROOT / "benchmarks" / "narrator" / "results"
 
 
+# Sets the ported runs read, by digest -> the same set in this repository. Only names,
+# paths and rule labels differ; every move, score and engine line is equal.
+PORTED_SETS = {
+    "3190ec4e974c6b6c87fd36efad95ab90a3444991f319323a8751f1ff36bb3604": (
+        "5cc440f08f1c9b0abcffffb69ad6652eb15583b40dda585296bcec65dd95afe6"
+    ),
+    "328221cd7137e94c002d2740f69587c24dd7965f2bee38875081083465c49709": (
+        "99cf2d83f7db87ab0f1a6f7c26864322f77c685046c9715dd4860fbd139970c4"
+    ),
+}
+
+
 @dataclass
 class Replay:
     runs_files: list[str] = field(default_factory=list)
@@ -84,10 +96,10 @@ def replay(results: Path = RESULTS, root: Path = ROOT) -> Replay:
         records = _records(path)
         header = next(records)
         positions_file = root / header["positions_file"]
-        if (
-            not positions_file.exists()
-            or hashlib.sha256(positions_file.read_bytes()).hexdigest() != header["positions_sha256"]
-        ):
+        wanted = header["positions_sha256"]
+        if not positions_file.exists() or hashlib.sha256(
+            positions_file.read_bytes()
+        ).hexdigest() not in (wanted, PORTED_SETS.get(wanted)):
             out.skipped_files.append(path.name)
             continue
         builder = cast(ContextBuilder, _resolve(header["pipeline"]["grounding_context"]))

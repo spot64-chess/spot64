@@ -1,0 +1,512 @@
+[
+ {
+  "id": "n001",
+  "position": "White: king on g1; rook on e1; pawn on f2.\nBlack: king on e8; knight on e5.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Kg2.",
+   "What it misses: Black's knight on e5 cannot move, because the rook on e1 pins it to the king on e8.",
+   "What White could have played: White could have played 1.f4 instead of 1.Kg2. The pawn on f4 attacks the pinned knight on e5, and Black cannot save the knight."
+  ],
+  "comment": "White's king skips off to g2 with 1.Kg2. The knight on e5 is trapped, glued down by the rook on e1, pointing to the king on e8! 1.f4 instead would have seen the pawn on f4 attack the pinned knight on e5, leaving Black with no way to save it!"
+ },
+ {
+  "id": "n002",
+  "position": "White: king on e1; queen on h5; rooks on a1 and h1; bishops on c1 and c4; knights on b1 and g1; pawns on a2, b2, c2, d2, f2, g2, h2 and e4.\nBlack: king on e8; queen on d8; rooks on a8 and h8; bishops on c8 and f8; knights on c6 and f6; pawns on e5, a7, b7, c7, d7, f7, g7 and h7.\nWhite to move.",
+  "facts": [
+   "The move: White played 4.d3. The pawn on d3 defends the bishop on c4.",
+   "What it misses: Black's knight on f6 attacks White's queen on h5.",
+   "What White could have played: White could have played 4.Qxf7# instead of 4.d3. The queen takes the pawn on f7 and gives checkmate."
+  ],
+  "comment": "4.d3, a pawn stepping to d3, and the pawn on d3 defends the bishop on c4! The knight on f6 is peering over to attack the queen on h5! 4.Qxf7# instead of 4.d3 would have seen the queen grab the pawn on f7 and deliver checkmate!"
+ },
+ {
+  "id": "n003",
+  "position": "White: king on e1; queen on h5; rooks on a1 and h1; bishops on c1 and c4; knights on b1 and g1; pawns on a2, b2, c2, d2, f2, g2, h2 and e4.\nBlack: king on e8; queen on d8; rooks on a8 and h8; bishops on c8 and f8; knights on c6 and f6; pawns on e5, a7, b7, c7, d7, f7, g7 and h7.\nWhite to move.",
+  "facts": [
+   "The move: White played 4.d3. The pawn on d3 defends the bishop on c4.",
+   "What it misses: Black's knight on f6 attacks White's queen on h5.",
+   "What White could have played: White could have played 4.Qxf7# instead of 4.d3. The queen takes the pawn on f7 and gives checkmate."
+  ],
+  "comment": "The pawn on d3 marches forth with 4.d3, putting the bishop on c4 under its watchful eye! The knight on f6 is eyeing White's queen on h5! 4.Qxf7# instead of 4.d3 would see the queen snatch the pawn on f7 and deliver checkmate!"
+ },
+ {
+  "id": "n004",
+  "position": "White: king on g6; queen on f1.\nBlack: king on h8.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Qf7. Black's king on h8 is not in check and has no move, so it is stalemate.",
+   "What follows: The game ends in a draw.",
+   "What White could have played: White could have played 1.Qf8# instead of 1.Qf7. The queen on f8 gives checkmate."
+  ],
+  "comment": "White bellows 1.Qf7, and Black's king on h8, with no move and no check, dances into stalemate! The game ends in a draw! 1.Qf8# instead would have seen the queen on f8 deliver checkmate!"
+ },
+ {
+  "id": "n005",
+  "position": "White: king on g6; queen on f1.\nBlack: king on h8.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Qf7. Black's king on h8 is not in check and has no move, so it is stalemate.",
+   "What follows: The game ends in a draw.",
+   "What White could have played: White could have played 1.Qf8# instead of 1.Qf7. The queen on f8 gives checkmate."
+  ],
+  "comment": "White's 1.Qf7 sees the king on h8 not in check and with no moves, resulting in a stalemate! The game ends in a draw, a mere stalemate! 1.Qf8# instead would have put the queen on f8 and delivered checkmate!"
+ },
+ {
+  "id": "n006",
+  "position": "White: king on g1; rook on e1; pawn on f2.\nBlack: king on e8; knight on e5.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Kg2.",
+   "What it misses: Black's knight on e5 cannot move, because the rook on e1 pins it to the king on e8.",
+   "What White could have played: White could have played 1.f4 instead of 1.Kg2. The pawn on f4 attacks the pinned knight on e5, and Black cannot save the knight."
+  ],
+  "comment": "White's king makes a little stroll to g2, 1.Kg2. Black's knight on e5 is stuck, pinned to the king on e8 by the rook on e1! 1.f4 instead of 1.Kg2 would have made the pawn on f4 strike the pinned knight on e5, leaving Black no way to save the knight!"
+ },
+ {
+  "id": "n007",
+  "position": "White: king on g1; queen on d1; pawns on g2 and h2.\nBlack: king on g8; knight on d4.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Qc1.",
+   "What follows: Black answers 1...Ne2+. The knight on e2 gives check to the king on g1 and attacks the queen on c1.",
+   "What follows next: White's king must move, and then the knight on e2 can take the queen on c1.",
+   "What White could have played: White could have played 1.Qxd4 instead of 1.Qc1. The queen takes the knight on d4."
+  ],
+  "comment": "1.Qc1, the queen begins her journey! Black's knight dances in with 1...Ne2+, giving check to the king on g1 and poking at the queen on c1! Once the king marches, the knight on e2 can happily snatch the queen on c1! 1.Qxd4 instead would have seen the queen grab the knight on d4!"
+ },
+ {
+  "id": "n008",
+  "position": "White: king on e1; queen on h5; rooks on a1 and h1; bishops on c1 and c4; knights on b1 and g1; pawns on a2, b2, c2, d2, f2, g2, h2 and e4.\nBlack: king on e8; queen on d8; rooks on a8 and h8; bishops on c8 and f8; knights on c6 and f6; pawns on e5, a7, b7, c7, d7, f7, g7 and h7.\nWhite to move.",
+  "facts": [
+   "The move: White played 4.d3. The pawn on d3 defends the bishop on c4.",
+   "What it misses: Black's knight on f6 attacks White's queen on h5.",
+   "What White could have played: White could have played 4.Qxf7# instead of 4.d3. The queen takes the pawn on f7 and gives checkmate."
+  ],
+  "comment": "4.d3, a pawn steps in to guard the bishop on c4. The knight on f6 is casting a shadow, attacking the queen on h5! 4.Qxf7# instead of 4.d3 would have seen the queen snatch the pawn on f7 for checkmate!"
+ },
+ {
+  "id": "n009",
+  "position": "White: king on g6; queen on f1.\nBlack: king on h8.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Qf7. Black's king on h8 is not in check and has no move, so it is stalemate.",
+   "What follows: The game ends in a draw.",
+   "What White could have played: White could have played 1.Qf8# instead of 1.Qf7. The queen on f8 gives checkmate."
+  ],
+  "comment": "1.Qf7 places the Queen on f7, leaving the king on h8 with no moves and no check, a lovely stalemate! The game dances to a draw! 1.Qf8# instead of 1.Qf7 would have seen the queen on f8 deliver checkmate!"
+ },
+ {
+  "id": "n010",
+  "position": "White: king on g6; queen on f1.\nBlack: king on h8.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Qf7. Black's king on h8 is not in check and has no move, so it is stalemate.",
+   "What follows: The game ends in a draw.",
+   "What White could have played: White could have played 1.Qf8# instead of 1.Qf7. The queen on f8 gives checkmate."
+  ],
+  "comment": "1.Qf7, and the king on h8 has no wiggle room, a stalemate dance! The game ends in a draw, a neat little compromise! 1.Qf8# instead of 1.Qf7 would have seen the queen on f8 deliver checkmate!"
+ },
+ {
+  "id": "n011",
+  "position": "White: king on g1; queen on d1; pawns on g2 and h2.\nBlack: king on g8; knight on d4.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Qc1.",
+   "What follows: Black answers 1...Ne2+. The knight on e2 gives check to the king on g1 and attacks the queen on c1.",
+   "What follows next: White's king must move, and then the knight on e2 can take the queen on c1.",
+   "What White could have played: White could have played 1.Qxd4 instead of 1.Qc1. The queen takes the knight on d4."
+  ],
+  "comment": "White's queen dances to c1 with 1.Qc1. Black's knight leaps to e2 with 1...Ne2+ and gives check to the king on g1 while also eyeing the queen on c1! Once the king moves, the knight on e2 can snatch the queen on c1! 1.Qxd4 instead would have let the queen grab the knight on d4!"
+ },
+ {
+  "id": "n012",
+  "position": "White: king on g1; bishop on e2.\nBlack: king on d5; rook on b7.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Kf2.",
+   "What White could have played: White could have played 1.Bf3+ instead of 1.Kf2. The bishop on f3 gives check to the king on d5.",
+   "What 1.Bf3+ wins: Black's king must step off the diagonal, and then the bishop on f3 can take the rook on b7."
+  ],
+  "comment": "White's king dances out to f2 with 1.Kf2. 1.Bf3+ instead would have had the bishop on f3 give check to the king on d5! Black's king must hop off the diagonal, and then the bishop on f3 can sweep up the rook on b7!"
+ },
+ {
+  "id": "n013",
+  "position": "White: king on g1; queen on d1; pawns on g2 and h2.\nBlack: king on g8; knight on d4.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Qc1.",
+   "What follows: Black answers 1...Ne2+. The knight on e2 gives check to the king on g1 and attacks the queen on c1.",
+   "What follows next: White's king must move, and then the knight on e2 can take the queen on c1.",
+   "What White could have played: White could have played 1.Qxd4 instead of 1.Qc1. The queen takes the knight on d4."
+  ],
+  "comment": "White's queen makes a little jaunt to c1, 1.Qc1. Black's knight swoops in with 1...Ne2+ giving check to the king on g1 and eyeing the queen on c1! After White's king must move, the knight on e2 can swing in and take the queen on c1! 1.Qxd4 instead would have had the queen snatch the knight on d4!"
+ },
+ {
+  "id": "n014",
+  "position": "White: king on g1; queen on d1; pawns on g2 and h2.\nBlack: king on g8; knight on d4.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Qc1.",
+   "What follows: Black answers 1...Ne2+. The knight on e2 gives check to the king on g1 and attacks the queen on c1.",
+   "What follows next: White's king must move, and then the knight on e2 can take the queen on c1.",
+   "What White could have played: White could have played 1.Qxd4 instead of 1.Qc1. The queen takes the knight on d4."
+  ],
+  "comment": "White plays a little hop with 1.Qc1. Black's knight jumps in with 1...Ne2+, checking the king on g1 and eyeing the queen on c1! White's king must move first, before the knight on e2 can snatch the queen on c1! 1.Qxd4 instead would have seen the queen take the knight on d4!"
+ },
+ {
+  "id": "n015",
+  "position": "White: king on g1; queen on d1; pawns on g2 and h2.\nBlack: king on g8; knight on d4.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Qc1.",
+   "What follows: Black answers 1...Ne2+. The knight on e2 gives check to the king on g1 and attacks the queen on c1.",
+   "What follows next: White's king must move, and then the knight on e2 can take the queen on c1.",
+   "What White could have played: White could have played 1.Qxd4 instead of 1.Qc1. The queen takes the knight on d4."
+  ],
+  "comment": "White's queen marches to c1 with 1.Qc1. Black's knight dances with a tricky 1...Ne2+, giving check to the king on g1 and eyeing the queen on c1! White's king must dance away, then the knight on e2 can snatch the queen on c1! 1.Qxd4 instead would have seen the queen take the knight on d4!"
+ },
+ {
+  "id": "n016",
+  "position": "White: king on g1; rook on e1; pawn on f2.\nBlack: king on e8; knight on e5.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Kg2.",
+   "What it misses: Black's knight on e5 cannot move, because the rook on e1 pins it to the king on e8.",
+   "What White could have played: White could have played 1.f4 instead of 1.Kg2. The pawn on f4 attacks the pinned knight on e5, and Black cannot save the knight."
+  ],
+  "comment": "White stalks his king to g2 with 1.Kg2. But see: the knight on e5 is trapped, pinned by the rook on e1 to the king on e8! 1.f4 instead would have had the pawn on f4 bite the pinned knight on e5, and Black couldn't save it!"
+ },
+ {
+  "id": "n017",
+  "position": "White: king on g1; queen on d1; pawns on g2 and h2.\nBlack: king on g8; knight on d4.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Qc1.",
+   "What follows: Black answers 1...Ne2+. The knight on e2 gives check to the king on g1 and attacks the queen on c1.",
+   "What follows next: White's king must move, and then the knight on e2 can take the queen on c1.",
+   "What White could have played: White could have played 1.Qxd4 instead of 1.Qc1. The queen takes the knight on d4."
+  ],
+  "comment": "1.Qc1, the queen marches out! Black's knight attacks with 1...Ne2+, giving check to the king on g1 and pointing a finger at the queen on c1! The king must shuffle out first, and only then can the knight on e2 snatch the queen on c1! 1.Qxd4 instead would have seen the queen take the knight on d4."
+ },
+ {
+  "id": "n018",
+  "position": "White: king on e1; queen on h5; rooks on a1 and h1; bishops on c1 and c4; knights on b1 and g1; pawns on a2, b2, c2, d2, f2, g2, h2 and e4.\nBlack: king on e8; queen on d8; rooks on a8 and h8; bishops on c8 and f8; knights on c6 and f6; pawns on e5, a7, b7, c7, d7, f7, g7 and h7.\nWhite to move.",
+  "facts": [
+   "The move: White played 4.d3. The pawn on d3 defends the bishop on c4.",
+   "What it misses: Black's knight on f6 attacks White's queen on h5.",
+   "What White could have played: White could have played 4.Qxf7# instead of 4.d3. The queen takes the pawn on f7 and gives checkmate."
+  ],
+  "comment": "The pawn on d3 is spotted, guarding the bishop on c4! The knight on f6 is eyeing White's queen on h5! 4.Qxf7# instead of 4.d3 would see the queen on f7 giving checkmate!"
+ },
+ {
+  "id": "n019",
+  "position": "White: king on g1; rook on e1; pawn on f2.\nBlack: king on e8; knight on e5.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Kg2.",
+   "What it misses: Black's knight on e5 cannot move, because the rook on e1 pins it to the king on e8.",
+   "What White could have played: White could have played 1.f4 instead of 1.Kg2. The pawn on f4 attacks the pinned knight on e5, and Black cannot save the knight."
+  ],
+  "comment": "White dances his king to g2 with 1.Kg2. The knight on e5 is stuck in the mire, pinned to the king on e8 by the rook on e1! 1.f4 instead would have seen the pawn on f4 attack the pinned knight on e5, and Black could not rescue it!"
+ },
+ {
+  "id": "n020",
+  "position": "White: king on g1; bishop on e2.\nBlack: king on d5; rook on b7.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Kf2.",
+   "What White could have played: White could have played 1.Bf3+ instead of 1.Kf2. The bishop on f3 gives check to the king on d5.",
+   "What 1.Bf3+ wins: Black's king must step off the diagonal, and then the bishop on f3 can take the rook on b7."
+  ],
+  "comment": "White's king strolls to f2 with 1.Kf2. 1.Bf3+ instead would have sent the bishop on f3 to check the king on d5! If Black's king must dance off the diagonal, the bishop on f3 can snatch the rook on b7!"
+ },
+ {
+  "id": "n021",
+  "position": "White: king on g1; bishop on e2.\nBlack: king on d5; rook on b7.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Kf2.",
+   "What White could have played: White could have played 1.Bf3+ instead of 1.Kf2. The bishop on f3 gives check to the king on d5.",
+   "What 1.Bf3+ wins: Black's king must step off the diagonal, and then the bishop on f3 can take the rook on b7."
+  ],
+  "comment": "White marches the king to f2 with 1.Kf2. 1.Bf3+ instead would have sent the bishop on f3 to check the king on d5! Black's king must dance off the diagonal, and then the bishop on f3 can march in to capture the rook on b7!"
+ },
+ {
+  "id": "n022",
+  "position": "White: king on g1; bishop on e2.\nBlack: king on d5; rook on b7.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Kf2.",
+   "What White could have played: White could have played 1.Bf3+ instead of 1.Kf2. The bishop on f3 gives check to the king on d5.",
+   "What 1.Bf3+ wins: Black's king must step off the diagonal, and then the bishop on f3 can take the rook on b7."
+  ],
+  "comment": "White's king dances to f2 in 1.Kf2. 1.Bf3+ instead would have seen the bishop on f3 check the king on d5! Black's king has to hop off the diagonal, then the bishop on f3 feasts on the rook on b7!"
+ },
+ {
+  "id": "n023",
+  "position": "White: king on g6; queen on f1.\nBlack: king on h8.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Qf7. Black's king on h8 is not in check and has no move, so it is stalemate.",
+   "What follows: The game ends in a draw.",
+   "What White could have played: White could have played 1.Qf8# instead of 1.Qf7. The queen on f8 gives checkmate."
+  ],
+  "comment": "1.Qf7, a sneaky queen journey to f7, leaves the king on h8 caught in a stalemate! The game settles for a draw! 1.Qf8# instead would have shown White's queen on f8, checkmating immediately!"
+ },
+ {
+  "id": "n024",
+  "position": "White: king on g1; queen on d1; pawns on g2 and h2.\nBlack: king on g8; knight on d4.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Qc1.",
+   "What follows: Black answers 1...Ne2+. The knight on e2 gives check to the king on g1 and attacks the queen on c1.",
+   "What follows next: White's king must move, and then the knight on e2 can take the queen on c1.",
+   "What White could have played: White could have played 1.Qxd4 instead of 1.Qc1. The queen takes the knight on d4."
+  ],
+  "comment": "White unveils the queen on c1, 1.Qc1. Black's knight on e2 jumps in with 1...Ne2+, checking the king on g1 and eyeing the queen on c1! White's king must hop out, and then the knight on e2 can pounce on the queen on c1! 1.Qxd4 instead would have seen the queen swoop in and capture the knight on d4!"
+ },
+ {
+  "id": "n025",
+  "position": "White: king on g1; rook on e1; pawn on f2.\nBlack: king on e8; knight on e5.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Kg2.",
+   "What it misses: Black's knight on e5 cannot move, because the rook on e1 pins it to the king on e8.",
+   "What White could have played: White could have played 1.f4 instead of 1.Kg2. The pawn on f4 attacks the pinned knight on e5, and Black cannot save the knight."
+  ],
+  "comment": "White dances his king to g2 with 1.Kg2. The knight on e5 is stuck in a rut, pinned to the king on e8 by the rook on e1! 1.f4 instead would have let the pawn on f4 attack the pinned knight on e5, and Black couldn't save it!"
+ },
+ {
+  "id": "n026",
+  "position": "White: king on g6; queen on f1.\nBlack: king on h8.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Qf7. Black's king on h8 is not in check and has no move, so it is stalemate.",
+   "What follows: The game ends in a draw.",
+   "What White could have played: White could have played 1.Qf8# instead of 1.Qf7. The queen on f8 gives checkmate."
+  ],
+  "comment": "White plays 1.Qf7, and the king on h8, not in check and with no move, finds itself in stalemate! The game marches on to a quiet draw. 1.Qf8# instead would have had the queen on f8 deliver checkmate!"
+ },
+ {
+  "id": "n027",
+  "position": "White: king on g1; bishop on e2.\nBlack: king on d5; rook on b7.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Kf2.",
+   "What White could have played: White could have played 1.Bf3+ instead of 1.Kf2. The bishop on f3 gives check to the king on d5.",
+   "What 1.Bf3+ wins: Black's king must step off the diagonal, and then the bishop on f3 can take the rook on b7."
+  ],
+  "comment": "White's king dances off to f2 with 1.Kf2. 1.Bf3+ instead would have given check to the king on d5 with the bishop on f3! To win, Black's king must hop off the diagonal, letting the bishop on f3 snatch the rook on b7!"
+ },
+ {
+  "id": "n028",
+  "position": "White: king on g1; bishop on e2.\nBlack: king on d5; rook on b7.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Kf2.",
+   "What White could have played: White could have played 1.Bf3+ instead of 1.Kf2. The bishop on f3 gives check to the king on d5.",
+   "What 1.Bf3+ wins: Black's king must step off the diagonal, and then the bishop on f3 can take the rook on b7."
+  ],
+  "comment": "White's king strolls to f2 with 1.Kf2. 1.Bf3+ instead would have made the bishop on f3 check the king on d5! If Black's king dances off the diagonal, the bishop on f3 snatches the rook on b7!"
+ },
+ {
+  "id": "n029",
+  "position": "White: king on e1; queen on h5; rooks on a1 and h1; bishops on c1 and c4; knights on b1 and g1; pawns on a2, b2, c2, d2, f2, g2, h2 and e4.\nBlack: king on e8; queen on d8; rooks on a8 and h8; bishops on c8 and f8; knights on c6 and f6; pawns on e5, a7, b7, c7, d7, f7, g7 and h7.\nWhite to move.",
+  "facts": [
+   "The move: White played 4.d3. The pawn on d3 defends the bishop on c4.",
+   "What it misses: Black's knight on f6 attacks White's queen on h5.",
+   "What White could have played: White could have played 4.Qxf7# instead of 4.d3. The queen takes the pawn on f7 and gives checkmate."
+  ],
+  "comment": "4.d3, the pawn planting itself on d3, keeping the bishop on c4 guarded! The knight on f6 is eyeing the queen on h5! 4.Qxf7# instead of 4.d3 would see the queen on f7 deliver checkmate!"
+ },
+ {
+  "id": "n030",
+  "position": "White: king on g1; bishop on e2.\nBlack: king on d5; rook on b7.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Kf2.",
+   "What White could have played: White could have played 1.Bf3+ instead of 1.Kf2. The bishop on f3 gives check to the king on d5.",
+   "What 1.Bf3+ wins: Black's king must step off the diagonal, and then the bishop on f3 can take the rook on b7."
+  ],
+  "comment": "White marches the king to f2 with 1.Kf2. 1.Bf3+ instead would have made the bishop on f3 give check to the king on d5, rather than 1.Kf2. Black's king must step off the diagonal, and then the bishop on f3 can take the rook on b7."
+ },
+ {
+  "id": "n031",
+  "position": "White: king on g1; rook on e1; pawn on f2.\nBlack: king on e8; knight on e5.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Kg2.",
+   "What it misses: Black's knight on e5 cannot move, because the rook on e1 pins it to the king on e8.",
+   "What White could have played: White could have played 1.f4 instead of 1.Kg2. The pawn on f4 attacks the pinned knight on e5, and Black cannot save the knight."
+  ],
+  "comment": "White's king dances a little jig to g2 in 1.Kg2. The knight on e5 can't scamper, for the rook on e1 pins it to the king on e8! 1.f4 instead would have seen the pawn on f4 attack the pinned knight on e5, and Black couldn't save the knight!"
+ },
+ {
+  "id": "n032",
+  "position": "White: king on g1; rook on e1; pawn on f2.\nBlack: king on e8; knight on e5.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Kg2.",
+   "What it misses: Black's knight on e5 cannot move, because the rook on e1 pins it to the king on e8.",
+   "What White could have played: White could have played 1.f4 instead of 1.Kg2. The pawn on f4 attacks the pinned knight on e5, and Black cannot save the knight."
+  ],
+  "comment": "White strolls to 1.Kg2. Black's knight on e5 is glued in place, stuck to the king on e8 by the rook on e1! 1.f4 instead would have seen the pawn on f4 attack the pinned knight on e5, and Black could not save the knight!"
+ },
+ {
+  "id": "n033",
+  "position": "White: king on g6; queen on f1.\nBlack: king on h8.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Qf7. Black's king on h8 is not in check and has no move, so it is stalemate.",
+   "What follows: The game ends in a draw.",
+   "What White could have played: White could have played 1.Qf8# instead of 1.Qf7. The queen on f8 gives checkmate."
+  ],
+  "comment": "1.Qf7, and the king on h8 stands still, unwatched by the queen, so it is stalemate! The game ends in a draw! 1.Qf8# instead would have seen the queen on f8 deliver checkmate!"
+ },
+ {
+  "id": "n034",
+  "position": "White: king on g6; queen on f1.\nBlack: king on h8.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Qf7. Black's king on h8 is not in check and has no move, so it is stalemate.",
+   "What follows: The game ends in a draw.",
+   "What White could have played: White could have played 1.Qf8# instead of 1.Qf7. The queen on f8 gives checkmate."
+  ],
+  "comment": "White dances the queen to 1.Qf7, and the king on h8 is trapped, a stalemate! The game ends in a draw! 1.Qf8# instead would have seen the queen on f8 deliver checkmate!"
+ },
+ {
+  "id": "n035",
+  "position": "White: king on g1; queen on d1; pawns on g2 and h2.\nBlack: king on g8; knight on d4.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Qc1.",
+   "What follows: Black answers 1...Ne2+. The knight on e2 gives check to the king on g1 and attacks the queen on c1.",
+   "What follows next: White's king must move, and then the knight on e2 can take the queen on c1.",
+   "What White could have played: White could have played 1.Qxd4 instead of 1.Qc1. The queen takes the knight on d4."
+  ],
+  "comment": "1.Qc1, the queen moves to c1! Black's knight on e2 dances in with 1...Ne2+, checking the king on g1 and prying at the queen on c1! Once the king must move, the knight on e2 can swoop in to snatch the queen on c1! 1.Qxd4 instead would have seen the queen seize the knight on d4!"
+ },
+ {
+  "id": "n036",
+  "position": "White: king on g1; rook on e1; pawn on f2.\nBlack: king on e8; knight on e5.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Kg2.",
+   "What it misses: Black's knight on e5 cannot move, because the rook on e1 pins it to the king on e8.",
+   "What White could have played: White could have played 1.f4 instead of 1.Kg2. The pawn on f4 attacks the pinned knight on e5, and Black cannot save the knight."
+  ],
+  "comment": "White marches the king to g2 with 1.Kg2. The knight on e5 can't budge because the rook on e1 pins it to the king on e8! 1.f4 instead would have seen the pawn on f4 attack the pinned knight on e5, leaving Black no way to save the knight!"
+ },
+ {
+  "id": "n037",
+  "position": "White: king on g6; queen on f1.\nBlack: king on h8.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Qf7. Black's king on h8 is not in check and has no move, so it is stalemate.",
+   "What follows: The game ends in a draw.",
+   "What White could have played: White could have played 1.Qf8# instead of 1.Qf7. The queen on f8 gives checkmate."
+  ],
+  "comment": "White plays 1.Qf7, and King on h8 has no move, so it is stalemate! The game settles for a draw, how dull! 1.Qf8# instead of 1.Qf7 would have seen the queen on f8 deliver checkmate!"
+ },
+ {
+  "id": "n038",
+  "position": "White: king on g1; queen on d1; pawns on g2 and h2.\nBlack: king on g8; knight on d4.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Qc1.",
+   "What follows: Black answers 1...Ne2+. The knight on e2 gives check to the king on g1 and attacks the queen on c1.",
+   "What follows next: White's king must move, and then the knight on e2 can take the queen on c1.",
+   "What White could have played: White could have played 1.Qxd4 instead of 1.Qc1. The queen takes the knight on d4."
+  ],
+  "comment": "White plays 1.Qc1. Black's knight leaps to e2+ giving the king on g1 check and eyeing the queen on c1! Once the king must move, the knight on e2 can swoop in and seize the queen on c1! 1.Qxd4 instead would have let the queen sweep up the knight on d4!"
+ },
+ {
+  "id": "n039",
+  "position": "White: king on e1; queen on h5; rooks on a1 and h1; bishops on c1 and c4; knights on b1 and g1; pawns on a2, b2, c2, d2, f2, g2, h2 and e4.\nBlack: king on e8; queen on d8; rooks on a8 and h8; bishops on c8 and f8; knights on c6 and f6; pawns on e5, a7, b7, c7, d7, f7, g7 and h7.\nWhite to move.",
+  "facts": [
+   "The move: White played 4.d3. The pawn on d3 defends the bishop on c4.",
+   "What it misses: Black's knight on f6 attacks White's queen on h5.",
+   "What White could have played: White could have played 4.Qxf7# instead of 4.d3. The queen takes the pawn on f7 and gives checkmate."
+  ],
+  "comment": "4.d3, a pawn march that tucks in the bishop on c4! The knight on f6 eyes the queen on h5, making a subtle threat! 4.Qxf7# instead would have seen the queen take the pawn on f7 and checkmate!"
+ },
+ {
+  "id": "n040",
+  "position": "White: king on e1; queen on h5; rooks on a1 and h1; bishops on c1 and c4; knights on b1 and g1; pawns on a2, b2, c2, d2, f2, g2, h2 and e4.\nBlack: king on e8; queen on d8; rooks on a8 and h8; bishops on c8 and f8; knights on c6 and f6; pawns on e5, a7, b7, c7, d7, f7, g7 and h7.\nWhite to move.",
+  "facts": [
+   "The move: White played 4.d3. The pawn on d3 defends the bishop on c4.",
+   "What it misses: Black's knight on f6 attacks White's queen on h5.",
+   "What White could have played: White could have played 4.Qxf7# instead of 4.d3. The queen takes the pawn on f7 and gives checkmate."
+  ],
+  "comment": "4.d3, a pawn stepping up to defend the bishop on c4! But look: the knight on f6 is pointing a finger right at White's queen on h5! 4.Qxf7# instead of 4.d3 would have seen the queen take the pawn on f7 and deliver checkmate!"
+ },
+ {
+  "id": "n041",
+  "position": "White: king on e1; queen on h5; rooks on a1 and h1; bishops on c1 and c4; knights on b1 and g1; pawns on a2, b2, c2, d2, f2, g2, h2 and e4.\nBlack: king on e8; queen on d8; rooks on a8 and h8; bishops on c8 and f8; knights on c6 and f6; pawns on e5, a7, b7, c7, d7, f7, g7 and h7.\nWhite to move.",
+  "facts": [
+   "The move: White played 4.d3. The pawn on d3 defends the bishop on c4.",
+   "What it misses: Black's knight on f6 attacks White's queen on h5.",
+   "What White could have played: White could have played 4.Qxf7# instead of 4.d3. The queen takes the pawn on f7 and gives checkmate."
+  ],
+  "comment": "White's pawn marches to d3, defending the bishop on c4! But look: the knight on f6 is throwing stones at the queen on h5! 4.Qxf7# instead of 4.d3 would have seen the queen take the pawn on f7 and deliver checkmate!"
+ },
+ {
+  "id": "n042",
+  "position": "White: king on e1; queen on h5; rooks on a1 and h1; bishops on c1 and c4; knights on b1 and g1; pawns on a2, b2, c2, d2, f2, g2, h2 and e4.\nBlack: king on e8; queen on d8; rooks on a8 and h8; bishops on c8 and f8; knights on c6 and f6; pawns on e5, a7, b7, c7, d7, f7, g7 and h7.\nWhite to move.",
+  "facts": [
+   "The move: White played 4.d3. The pawn on d3 defends the bishop on c4.",
+   "What it misses: Black's knight on f6 attacks White's queen on h5.",
+   "What White could have played: White could have played 4.Qxf7# instead of 4.d3. The queen takes the pawn on f7 and gives checkmate."
+  ],
+  "comment": "4.d3, the pawn steps down to defend the bishop on c4! But look: the knight on f6 is eyeing the queen on h5! 4.Qxf7# instead of 4.d3 would have the queen seize the pawn on f7 and deliver checkmate!"
+ },
+ {
+  "id": "n043",
+  "position": "White: king on g1; rook on e1; pawn on f2.\nBlack: king on e8; knight on e5.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Kg2.",
+   "What it misses: Black's knight on e5 cannot move, because the rook on e1 pins it to the king on e8.",
+   "What White could have played: White could have played 1.f4 instead of 1.Kg2. The pawn on f4 attacks the pinned knight on e5, and Black cannot save the knight."
+  ],
+  "comment": "White's king hops to g2 with 1.Kg2. Black's knight on e5 is stuck fast, pinned to the king on e8 by the rook on e1! 1.f4 instead would have sent a pawn to f4, striking the pinned knight on e5 and making Black unable to save it!"
+ },
+ {
+  "id": "n044",
+  "position": "White: king on g1; bishop on e2.\nBlack: king on d5; rook on b7.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Kf2.",
+   "What White could have played: White could have played 1.Bf3+ instead of 1.Kf2. The bishop on f3 gives check to the king on d5.",
+   "What 1.Bf3+ wins: Black's king must step off the diagonal, and then the bishop on f3 can take the rook on b7."
+  ],
+  "comment": "White's king dances to f2 with 1.Kf2. 1.Bf3+ instead would have given a check to the king on d5, from the bishop on f3! Black's king must hop off the diagonal, and then the bishop on f3 can gobble up the rook on b7!"
+ },
+ {
+  "id": "n045",
+  "position": "White: king on g1; bishop on e2.\nBlack: king on d5; rook on b7.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Kf2.",
+   "What White could have played: White could have played 1.Bf3+ instead of 1.Kf2. The bishop on f3 gives check to the king on d5.",
+   "What 1.Bf3+ wins: Black's king must step off the diagonal, and then the bishop on f3 can take the rook on b7."
+  ],
+  "comment": "White's king marches off to f2 with 1.Kf2. 1.Bf3+ instead would have seen the bishop on f3 give check to the king on d5! Black's king must step off the diagonal, and then the bishop on f3 can take the rook on b7!"
+ },
+ {
+  "id": "n046",
+  "position": "White: king on g6; queen on f1.\nBlack: king on h8.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Qf7. Black's king on h8 is not in check and has no move, so it is stalemate.",
+   "What follows: The game ends in a draw.",
+   "What White could have played: White could have played 1.Qf8# instead of 1.Qf7. The queen on f8 gives checkmate."
+  ],
+  "comment": "White's queen leaps to f7: the king on h8 has no move and no check, a stalemate! The game ends with a handshake, a draw! 1.Qf8# instead of 1.Qf7 would have seen the queen on f8 bring about checkmate!"
+ },
+ {
+  "id": "n047",
+  "position": "White: king on g1; queen on d1; pawns on g2 and h2.\nBlack: king on g8; knight on d4.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Qc1.",
+   "What follows: Black answers 1...Ne2+. The knight on e2 gives check to the king on g1 and attacks the queen on c1.",
+   "What follows next: White's king must move, and then the knight on e2 can take the queen on c1.",
+   "What White could have played: White could have played 1.Qxd4 instead of 1.Qc1. The queen takes the knight on d4."
+  ],
+  "comment": "White's queen makes a little stroll to c1 with 1.Qc1. Black's knight bursts in with 1...Ne2+ giving the king on g1 check and eyeing the queen on c1! Once the king must shuffle, the knight on e2 can march in and snatch the queen on c1! 1.Qxd4 instead would have seen the queen take the knight on d4!"
+ },
+ {
+  "id": "n048",
+  "position": "White: king on g1; rook on e1; pawn on f2.\nBlack: king on e8; knight on e5.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Kg2.",
+   "What it misses: Black's knight on e5 cannot move, because the rook on e1 pins it to the king on e8.",
+   "What White could have played: White could have played 1.f4 instead of 1.Kg2. The pawn on f4 attacks the pinned knight on e5, and Black cannot save the knight."
+  ],
+  "comment": "1.Kg2, a little king shuffle! But see: the knight on e5 is stuck fast, pinned to the king on e8 by the rook on e1! 1.f4 instead would have seen the pawn on f4 attack the pinned knight on e5, leaving Black with no way to save it!"
+ },
+ {
+  "id": "n049",
+  "position": "White: king on g1; bishop on e2.\nBlack: king on d5; rook on b7.\nWhite to move.",
+  "facts": [
+   "The move: White played 1.Kf2.",
+   "What White could have played: White could have played 1.Bf3+ instead of 1.Kf2. The bishop on f3 gives check to the king on d5.",
+   "What 1.Bf3+ wins: Black's king must step off the diagonal, and then the bishop on f3 can take the rook on b7."
+  ],
+  "comment": "White's king dances to f2 with 1.Kf2. 1.Bf3+ instead would have sent the bishop on f3 giving check to the king on d5! Black's king has to skip off the diagonal, letting the bishop on f3 grab the rook on b7!"
+ },
+ {
+  "id": "n050",
+  "position": "White: king on e1; queen on h5; rooks on a1 and h1; bishops on c1 and c4; knights on b1 and g1; pawns on a2, b2, c2, d2, f2, g2, h2 and e4.\nBlack: king on e8; queen on d8; rooks on a8 and h8; bishops on c8 and f8; knights on c6 and f6; pawns on e5, a7, b7, c7, d7, f7, g7 and h7.\nWhite to move.",
+  "facts": [
+   "The move: White played 4.d3. The pawn on d3 defends the bishop on c4.",
+   "What it misses: Black's knight on f6 attacks White's queen on h5.",
+   "What White could have played: White could have played 4.Qxf7# instead of 4.d3. The queen takes the pawn on f7 and gives checkmate."
+  ],
+  "comment": "White advances the pawn to d3, and that little soldier guards the bishop on c4! Black's knight on f6 keeps an eye on White's queen on h5! 4.Qxf7# instead of 4.d3 could have seen the queen snatch the pawn on f7 and deliver checkmate!"
+ }
+]
