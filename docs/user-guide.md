@@ -258,6 +258,8 @@ Live hints are recorded on the server before they are revealed. Any hint step ex
 
 Below the hint ladder sits a subtler level of help: the **Health meters** panel beside the game board. It shows the same meters as the [position health panel](#position-health), with columns for you and your opponent: king safety, material, threats, piece placement, mobility, pawn structure, passed pawns, space and an overall meter. The meters update after every move, yours and the opponent's, and a ▲ or ▼ marks a meter that rose or fell with the last move. They never show a move, a square to move to or an engine line, and they need no language model or engine search. While you step through earlier positions, the meters keep reading the live position and the panel says so.
 
+![Health meters during play show You and Opponent columns, category readings and the options to show or count them.](../assets/play-health-meters.png)
+
 The meters are on by default. Clear **Show health meters** in the panel to hide them; the choice persists. This switch is separate from **Settings → Sound and position health → Position health panel**, which controls the Analysis Board and game review.
 
 By default, reading the meters does not count as taking a hint: hint statistics and good-move credit are unchanged. Turn on **Count the meters as a hint** to count them. Then, with you to move, the server records the position as the first hint level before the meters show, like the first **Hint** press. This excludes good-move credit for that position, and the **Engine assistance used** line lists hints. A position is counted once, however long the meters stay on screen. If the meters cannot be read, the position is not counted. If the position cannot be counted, its meters stay hidden and the panel says why; you can still move. If you move while the position is being recorded, it stays counted. Counting a position does not clear an open Candidates or blunder guard result: you can still play it. The API is `POST /v1/play-sessions/{session_id}/health-hint` with `player_id` and `fen`.
@@ -745,6 +747,8 @@ Use **First**, **Previous**, **Next**, **Last**, the board move list or **Variat
 #### Position health
 
 The **Position health** panel shows how the selected position stands on eight evaluation factors, one meter each for both sides, with an overall meter above them. It is on by default; turn it off under **Settings → Sound and position health → Position health panel**, and the choice persists. On the Analysis Board the columns are White and Black. In game review they are You and Opponent, for the side you played (White and Black when your side is unknown).
+
+![The Position health panel on the Analysis Board compares White and Black with labelled, segmented health meters.](../assets/position-health.png)
 
 Every meter compares the two sides: it reads this side's value of its factor minus the opponent's, so a factor both sides hold equally (for example material after even exchanges) reads the same for both.
 

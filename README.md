@@ -1,3 +1,5 @@
+<p align="center"><img alt="Spot64" src="assets/banner.svg" width="1280"></p>
+
 # Spot64
 
 <p align="center">
@@ -9,6 +11,26 @@
 **A free, open-source chess coach that runs on your own computer.** Play, import your online games, review the moments that mattered, and practise engine-checked lessons and puzzles.
 
 **[Download the desktop app](https://github.com/spot64-chess/spot64/releases/latest)** for macOS (Apple silicon), Windows or Linux. Read [Get started](https://spot64-chess.github.io/website/docs/getting-started.html) first: the installers are not operating-system signed, and it shows how to check yours.
+
+## See Spot64 in action
+
+![Today shows the next recommended training step and the latest analysed game.](assets/screenshot-today.png)
+
+### Import and analyse a game
+
+![Import a PGN, choose your side and see the learning opportunities Spot64 found.](assets/demo-import.gif)
+
+### Review a key moment and retry it
+
+![Game review shows the board, move list and evaluation for a key moment.](assets/screenshot-game-review.png)
+
+![Replay a turning point, inspect its key moment and retry the position.](assets/demo-turning-point.gif)
+
+### Explore an engine line
+
+![The Analysis Board shows a position and its engine continuations.](assets/screenshot-analysis-board.png)
+
+![Load the position before a mistake, explain its engine lines and highlight the moves cited by a claim.](assets/demo-analysis-board.gif)
 
 ## Learn more
 

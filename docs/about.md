@@ -15,9 +15,15 @@ Most chess tools can tell you that a move was bad. Spot64 tries to help you see 
 
 Pick one of eight relative bot levels, a colour and an optional clock. Untimed games allow takebacks; hints reveal a nudge, an idea, then sound moves with arrows and reasons.
 
+![A third-step hint shows a candidate move, its reason and an arrow on the Play board.](../assets/screenshot-play.png)
+
 ### Turn a reviewed mistake into practice
 
 Replay every move with Spot64 accuracy and coverage, an evaluation graph, and up to three trusted key moments to retry. Daily Training brings your eligible lessons back on a review schedule, through hints to a server-verified answer. The Analysis Board also lets you explore up to three engine lines and save variations as PGN.
+
+![Game review shows the board, move list and evaluation for a key moment.](../assets/screenshot-game-review.png)
+
+![The Analysis Board shows a position and its engine continuations.](../assets/screenshot-analysis-board.png)
 
 ### Practise puzzles
 

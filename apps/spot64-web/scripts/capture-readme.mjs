@@ -2,6 +2,7 @@
 // Stockfish and an empty database, driven by headless Chromium. Each scene writes
 // numbered PNG frames and a frames.json (file and seconds on screen) that
 // scripts/readme-media/make_gifs.py turns into a GIF.
+// Still screenshots for the README and docs are also written at the root of <frames>.
 //
 //   node scripts/capture-readme.mjs --base http://127.0.0.1:8011 \
 //     --pgn ../../scripts/readme-media/john-janowski.pgn --side black \
@@ -43,6 +44,7 @@ game.loadPgn(pgn);
 const ply = (Number(number) - 1) * 2 + (dots === '...' ? 2 : 1);
 const history = game.history();
 if (history[ply - 1] !== san) throw new Error(`ply ${ply} of the game is ${history[ply - 1]}, not ${san}`);
+const { White: white, Black: black } = game.getHeaders();
 const before = new Chess();
 for (const move of history.slice(0, ply - 1)) before.move(move);
 const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -85,12 +87,15 @@ async function capture() {
   await page.getByRole('button', { name: 'Start learning' }).click();
   await page.getByRole('button', { name: 'Skip introduction' }).click();
 
-  // Scene 1: import a game; analysis runs on the server.
+  // Scene 1: focus on the PGN form, not the unrelated online service names.
+  // The narrower viewport puts the two import forms on separate rows.
   const importing = scene('import');
+  await page.setViewportSize({ width: 900, height: 640 });
   await page.goto(`${args.base}/import`);
+  const pgnForm = page.getByRole('region', { name: 'Import your game' });
   await page.getByLabel('Your side').selectOption({ label: args.side === 'white' ? 'White' : 'Black' });
   await page.getByLabel('PGN game text').fill(pgn);
-  await page.getByLabel('PGN game text').scrollIntoViewIfNeeded();
+  await toTop(pgnForm);
   await importing.frame(3);
   await page.getByRole('button', { name: 'Import PGN', exact: true }).click();
   await page.waitForFunction(
@@ -98,27 +103,29 @@ async function capture() {
       && !/Analyzing game|Importing\.\.\./.test(document.querySelector('main').innerText),
     null, { timeout: 600_000, polling: 500 },
   );
-  await page.getByRole('button', { name: 'Explore analysis board' }).scrollIntoViewIfNeeded();
+  await toTop(page.getByLabel('PGN game text'));
   await importing.frame(2);
   await page.goto(`${args.base}/games`);
-  await main().getByRole('button', { name: /diagnos/ }).first().waitFor();
+  const gameLink = main().getByRole('button', { name: `${white} vs ${black}`, exact: true });
+  await gameLink.waitFor();
   await importing.frame(3);
   await importing.done();
 
   // Scene 2: the turning point: the move on the board and the graph, then its key
   // moment, then a retry of the moment.
   const turning = scene('turning-point');
-  await main().getByRole('button', { name: /diagnos/ }).first().click();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await gameLink.click();
   await page.getByRole('heading', { name: 'Key moments' }).waitFor();
-  await main().getByRole('button', { name: new RegExp(`^${escape(args.move)}`) }).click();
+  await page.getByTestId(`review-move-${ply}`).click();
   await top();
   await turning.frame(3);
-  await toTop(page.getByText('White win probability', { exact: true }));
-  await turning.frame(3);
-  const moment = main().getByRole('button', { name: `Key moment at ply ${ply}`, exact: true });
+  // The probability graph is already visible alongside the board on desktop.
+  const moment = page.getByTestId(`review-key-moment-${ply}`);
   await toTop(moment);
   await turning.frame(5);
-  await moment.locator("xpath=following::button[normalize-space()='Retry this moment'][1]").click();
+  await page.screenshot({ path: `${args.out}/screenshot-game-review.png` });
+  await moment.getByRole('button', { name: 'Retry this moment' }).click();
   const retry = page.getByRole('region', { name: `Retry key moment at ply ${ply}` });
   await retry.waitFor();
   await page.waitForLoadState('networkidle');
@@ -130,15 +137,17 @@ async function capture() {
   // their explanation; selecting a claim highlights the moves it cites.
   const board = scene('analysis-board');
   await page.goto(`${args.base}/analysis`);
+  // Let the initial position's search release the engine before validating the FEN.
+  const lines = page.getByTestId('multipv-lines');
+  await lines.getByRole('button', { name: 'Explain lines' }).waitFor();
   await page.getByPlaceholder('Paste FEN here').fill(before.fen());
   await page.getByRole('button', { name: 'Load FEN' }).click();
   await page.getByText('Position loaded. Started a new variation tree.').waitFor();
-  const lines = page.getByTestId('multipv-lines');
   await lines.getByRole('button', { name: 'Explain lines' }).waitFor();
   await top();
   await board.frame(3);
-  await lines.scrollIntoViewIfNeeded();
-  await board.frame(3);
+  await page.screenshot({ path: `${args.out}/screenshot-analysis-board.png` });
+  // The engine pane is already visible alongside the board on desktop.
   await lines.getByRole('button', { name: 'Explain lines' }).click();
   const claims = page.getByRole('list', { name: 'Explanation claims' });
   await claims.waitFor({ timeout: 300_000 });
@@ -148,7 +157,43 @@ async function capture() {
   await claim.click();
   await claim.scrollIntoViewIfNeeded();
   await board.frame(4);
+  // Keep the selected claim pinned rather than hover a different claim as the pane scrolls.
+  await page.mouse.move(0, 0);
+  await lines.locator('[data-cited="true"]').first().scrollIntoViewIfNeeded();
+  await board.frame(3);
   await board.done();
+  // The two-column desktop layout has room for all the individual meter segments.
+  await page.setViewportSize({ width: 1200, height: 1000 });
+  const health = page.getByRole('region', { name: 'Position health' });
+  await health.getByRole('table').waitFor();
+  await page.locator('.analysis-health').screenshot({ path: `${args.out}/position-health.png` });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+
+  // Still images of the same learner's study table and an ordinary live game.
+  await page.goto(args.base);
+  await page.getByRole('heading', { name: 'Your latest game' }).waitFor();
+  await page.screenshot({ path: `${args.out}/screenshot-today.png` });
+  await page.goto(`${args.base}/play`);
+  await page.getByTestId('player-color-select').selectOption('white');
+  await page.getByTestId('bot-level-select').selectOption('1');
+  await page.getByTestId('start-btn').click();
+  const chessboard = page.getByTestId('chessground-board');
+  await chessboard.waitFor();
+  const bounds = await chessboard.boundingBox();
+  const square = bounds.width / 8;
+  await page.mouse.click(bounds.x + 4.5 * square, bounds.y + 6.5 * square); // e2
+  await page.mouse.click(bounds.x + 4.5 * square, bounds.y + 4.5 * square); // e4
+  await page.getByText(/Black played .* White to move/).first().waitFor({ state: 'attached' });
+  const playHealth = page.getByRole('region', { name: 'Health meters' });
+  await playHealth.getByRole('table').waitFor();
+  await toTop(playHealth);
+  await page.screenshot({ path: `${args.out}/play-health-meters.png` });
+  for (let step = 1; step <= 3; step += 1) {
+    await page.getByRole('button', { name: 'Hint', exact: true }).click();
+    await page.getByText(`Hint ${step} of 3`, { exact: true }).waitFor();
+  }
+  await top();
+  await page.screenshot({ path: `${args.out}/screenshot-play.png` });
 }
 
 try {
