@@ -295,6 +295,11 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 - **Usage**: Optional operator-imported puzzle catalog; no dataset is bundled or downloaded at startup. The explicit download saves the entire compressed database (roughly 310 MB, growing over time) before streaming local import.
 - **Provenance**: Each imported item and import summary records the compressed file's operator-computed SHA256 and byte size, local path and download URL/HTTP ETag/Last-Modified when available. Local imports explicitly record unavailable HTTP fields as null. This checksum records reproducibility, not independently authenticated upstream integrity or engine certification.
 
+## Lichess tournament games
+- **License**: CC0 (Lichess game data).
+- **Source**: https://lichess.org/api/tournament/LI5xV8sv/games and https://lichess.org/api/tournament/URrnVI6A/games, as exported on 2026-11-27.
+- **Usage**: `benchmarks/factor_calibration/games.json` holds 20 games with the Lichess server evaluations and no user names. `benchmarks/factor_calibration/positions.json` holds positions from these games.
+
 ## python-zstandard and Zstandard
 - **Version**: Python package `zstandard==0.25.0`, pinned in `pyproject.toml` and `uv.lock`.
 - **License**: python-zstandard is BSD-3-Clause; the bundled Zstandard library is dual-licensed BSD-3-Clause OR GPL-2.0-only.
