@@ -10,7 +10,7 @@ import { VisualizationDescriptions } from './BoardVisualizations';
 import { reviewLesson } from './review.test-fixtures';
 const board = vi.hoisted(() => ({ props: null as null | {
   fen: string; orientation: string; disabled: boolean; resetAfterAttempt: boolean;
-  pgn?: string; selectedPly?: number;
+  pgn?: string; selectedPly?: number; lastMove?: string; statusLabel?: string;
   visualizations?: Visualization[];
   onMove: (move: string) => void | Promise<void>;
 } }));
@@ -79,25 +79,31 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('PuzzlesScreen server-authoritative practice', () => {
-  it('shows operator import instructions for an empty browser catalog', async () => {
+  it('points a browser without puzzles to the desktop app, with no command or empty practice controls', async () => {
     vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({
       status: 'empty', run: null, message: '', daily, streak,
     });
     render(<PuzzlesScreen />);
-    expect(await screen.findByText(/uv run spot64-cli puzzles import/)).toBeVisible();
-    expect(screen.queryByText(/Spot64 window/)).toBeNull();
+    expect(await screen.findByRole('link', { name: 'Get the desktop app' })).toHaveAttribute('href', 'https://github.com/spot64-chess/spot64/releases/latest');
+    expect(screen.queryByText(/spot64-cli/)).toBeNull();
     expect(screen.queryByRole('region', { name: 'Puzzle workspace' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Choose your practice' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'Daily' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Daily puzzle practice' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Start daily' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Check for puzzles' })).toBeEnabled();
   });
-  it('prevents checking an empty library with no eligible theme selected', async () => {
-    vi.mocked(ApiClient.getPuzzleModes).mockResolvedValue({ themes: [], streak });
+  it('keeps mistakes from your games reachable without a puzzle library', async () => {
     vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'empty', run: null, message: '', daily, streak });
+    vi.mocked(ApiClient.getPuzzleMistakes).mockResolvedValue({ items: [], offset: 0, limit: 10, has_more: false,
+      excluded: { no_review_schedule: 0, retired: 0, untrusted: 0, exhausted: 0 } });
     render(<PuzzlesScreen />);
-    await screen.findByText('No imported puzzles are available.');
-    fireEvent.click(screen.getByRole('radio', { name: 'Theme' }));
-    expect(screen.getByRole('button', { name: 'Check for puzzles' })).toBeDisabled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Practise mistakes from your games' }));
+    expect(await screen.findByRole('link', { name: 'Review a game' })).toHaveAttribute('href', '/games');
+    expect(screen.getByRole('radio', { name: 'Your mistakes' })).toBeChecked();
+    expect(screen.queryByRole('button', { name: 'More mistakes' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Mistakes not shown')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Daily' }));
+    expect(screen.getByRole('link', { name: 'Get the desktop app' })).toBeInTheDocument();
   });
   it('clears loading speech when initial puzzle loading fails', async () => {
     vi.mocked(ApiClient.getActivePuzzleRun).mockRejectedValue(new Error('Puzzle service unavailable'));
@@ -132,7 +138,7 @@ describe('PuzzlesScreen server-authoritative practice', () => {
       .toHaveTextContent('Black played e7 to e5. White played g1 to f3.');
     await move('a7a6');
     expectBoard(afterMove(REPLY, 'a7a6'), true);
-    expect(screen.getByRole('button', { name: 'Retry unscored' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Practise again' })).toBeEnabled();
     expect(ApiClient.submitPuzzleMove).toHaveBeenLastCalledWith('run-1', {
       expected_cursor: 2, expected_revision: 5, move: 'a7a6',
     });
@@ -190,7 +196,7 @@ describe('PuzzlesScreen server-authoritative practice', () => {
         expectBoard(SETUP);
       }
     }
-    expect(screen.getByRole('button', { name: 'Retry unscored' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Practise again' })).toBeEnabled();
     vi.mocked(ApiClient.getPuzzleReview).mockResolvedValue({
       run_id: 'run-1', initial_fen: SETUP, solution: ['e7e5', 'g1f3', 'b8c6'],
     });
@@ -239,8 +245,10 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     const annotations = screen.getByRole('list', { name: 'Board annotations' });
     expect(annotations).toHaveTextContent('Source continuation: e5.');
     expect(annotations).not.toHaveTextContent(/best|engine.quality/i);
+    expect(screen.getByText('Line: e5 Nf3')).toBeInTheDocument();
+    expect(screen.getByText('This is the move from the original game.')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Rating and practice rules'));
-    expect(screen.getByText(/not an engine judgement of move quality/)).toBeVisible();
+    expect(screen.getByText(/another move can be good without being the solution/)).toBeVisible();
   });
 
   it('disables Next puzzle while requesting another run and does not double-start', async () => {
@@ -260,7 +268,7 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     vi.mocked(ApiClient.abandonPuzzleRun).mockResolvedValue(run({ state: 'abandoned', revision: 1 }));
     await mount();
     fireEvent.click(screen.getByRole('button', { name: 'Abandon puzzle' }));
-    await waitFor(() => expect(screen.getByRole('status', { name: 'Puzzle progress' })).toHaveTextContent(/puzzle abandoned/i));
+    await waitFor(() => expect(screen.getByRole('status', { name: 'Puzzle progress' })).toHaveTextContent('You gave up this puzzle. It counts as a loss for your puzzle rating.'));
     expectBoard(SETUP, true);
     expect(ApiClient.abandonPuzzleRun).toHaveBeenCalledWith('run-1', { expected_cursor: 0, expected_revision: 0 });
     expect(screen.getByRole('status', { name: 'Puzzle progress' })).not.toHaveTextContent(/puzzle solved|puzzle failed/i);
@@ -371,12 +379,13 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     expect(ApiClient.submitPuzzleMove).not.toHaveBeenCalled();
   });
 
-  it.each(['empty', 'exhausted'] as const)('shows server %s guidance without starting a board', async status => {
-    vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status, run: null, message: `Server says ${status}: import another puzzle set.`, daily, streak });
+  it.each(['empty', 'exhausted'] as const)('announces server %s guidance once, beside the page’s own explanation, without starting a board', async status => {
+    vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status, run: null, message: `Server says ${status}.`, daily, streak });
     render(<PuzzlesScreen />);
-    expect(await screen.findByText(`Server says ${status}: import another puzzle set.`)).toBeInTheDocument();
-    if (status === 'empty') expect(screen.getByText(/spot64.*puzzles.*import/)).toBeInTheDocument();
-    else expect(screen.getByText(/next daily set resets at UTC midnight/i)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('status', { name: 'Puzzle progress' })).toHaveTextContent(`Server says ${status}.`));
+    expect(screen.queryByText(`Server says ${status}.`)).not.toBeInTheDocument();
+    if (status === 'empty') expect(screen.getByRole('link', { name: 'Get the desktop app' })).toBeInTheDocument();
+    else expect(screen.getByText(/A new set starts at midnight UTC/)).toBeInTheDocument();
     expect(screen.queryByTestId('puzzle-board')).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Puzzle workspace' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Start daily' })).not.toBeInTheDocument();
@@ -387,11 +396,11 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     await mount();
     expect(screen.getByLabelText('Daily figures')).toHaveTextContent(/1200Provisional/);
     expect(screen.getByLabelText('Daily figures')).toHaveTextContent(/Completed today0 \/ 10.*4 overdue reviews/);
-    expect(screen.getByText(/Widened to ±400/)).not.toBeVisible();
-    fireEvent.click(screen.getByText('Source and selection details'));
-    expect(screen.getByText(/Widened to ±400/)).toBeVisible();
-    expect(screen.getByText(/Related to recurring weaknesses/)).toBeVisible();
-    expect(screen.getByText(/hints, failure or abandonment lose rating/)).toBeInTheDocument();
+    expect(screen.getByText(/within 400 points of your puzzle rating/)).not.toBeVisible();
+    fireEvent.click(screen.getByText('About this puzzle'));
+    expect(screen.getByText(/within 400 points of your puzzle rating/)).toBeVisible();
+    expect(screen.getByText(/it practises a theme from your recent mistakes/)).toBeVisible();
+    expect(screen.getByText(/^Rated: solving it without a hint raises your puzzle rating/)).toBeInTheDocument();
     vi.mocked(ApiClient.submitPuzzleMove).mockResolvedValue(run({
       state: 'solved', revision: 1,
       daily: { ...daily, rating: 1216, rated_count: 1, completed: 1, remaining: 9 },
@@ -399,14 +408,13 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     await move();
     expect(screen.getByLabelText('Daily figures')).toHaveTextContent(/1216Provisional/);
     expect(screen.getByLabelText('Daily figures')).toHaveTextContent(/Completed today1 \/ 10.*9 remaining/);
-    expect(screen.queryByText(/Source line \(UCI\)/)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Puzzle solved' }).parentElement).toHaveTextContent('Puzzle rating 1200 → 1216 (+16).');
   });
-  it('resumes the server-bound mode and prevents switching before abandonment', async () => {
+  it('resumes the server-bound mode and hides the mode choice until the puzzle ends', async () => {
     await mount(run({ mode: 'theme', theme: 'fork', rated: false }));
-    expect(screen.getByRole('radio', { name: 'Theme' })).toBeChecked();
-    expect(screen.getByRole('radio', { name: 'Daily' })).toBeDisabled();
-    expect(screen.getByRole('combobox', { name: 'Theme' })).toHaveValue('fork');
-    expect(screen.getByText('Unrated mode practice')).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'Daily' })).not.toBeInTheDocument();
+    expect(screen.getByText('Theme puzzle · Fork')).toBeInTheDocument();
+    expect(screen.getByText('Practice: your puzzle rating does not change.')).toBeInTheDocument();
     expect(ApiClient.getActivePuzzleRun).toHaveBeenCalledExactlyOnceWith();
     expect(ApiClient.startPuzzleRun).not.toHaveBeenCalled();
   });
@@ -439,7 +447,7 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Theme' }), { target: { value: 'pin' } });
     vi.mocked(ApiClient.startPuzzleRun).mockResolvedValueOnce({ status: 'exhausted', run: null, message: 'No unseen pin puzzles.', daily, streak });
     fireEvent.click(screen.getByRole('button', { name: 'Start theme' }));
-    expect(await screen.findByText(/This practice mode is exhausted/)).toBeInTheDocument();
+    expect(await screen.findByText('You have played every puzzle in this theme.')).toBeInTheDocument();
     expect(ApiClient.startPuzzleRun).toHaveBeenLastCalledWith({ mode: 'theme', theme: 'pin' });
     expect(screen.queryByTestId('puzzle-board')).not.toBeInTheDocument();
   });
@@ -455,18 +463,18 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Theme request interrupted');
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await screen.findByTestId('puzzle-board');
-    expect(screen.getByRole('radio', { name: 'Theme' })).toBeChecked();
+    expect(screen.getByText('Theme puzzle · Pin')).toBeInTheDocument();
     expect(ApiClient.startPuzzleRun).toHaveBeenCalledTimes(2);
     expect(ApiClient.startPuzzleRun).toHaveBeenLastCalledWith({ mode: 'theme', theme: 'pin' });
     expect(ApiClient.getPuzzleRun).not.toHaveBeenCalled();
   });
 
-  it('shows authoritative terminal streak progress and reset reason', async () => {
+  it('shows authoritative terminal streak progress and why the last streak ended', async () => {
     await mount(run({ mode: 'streak', rated: false }));
     vi.mocked(ApiClient.abandonPuzzleRun).mockResolvedValueOnce(run({ mode: 'streak', rated: false, state: 'abandoned',
       streak: { current: 0, best: 4, reset_reason: 'abandoned' } }));
     fireEvent.click(screen.getByRole('button', { name: 'Abandon puzzle' }));
-    expect(await screen.findByText('Reset reason: abandoned')).toBeInTheDocument();
+    expect(await screen.findByText('Your last streak ended when you gave up a puzzle.')).toBeInTheDocument();
     expect(screen.getByText('Current: 0 · Best: 4')).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Your mistakes' })).toBeEnabled();
   });
@@ -478,7 +486,7 @@ describe('PuzzlesScreen server-authoritative practice', () => {
         excluded, offset: 20, limit: 20, has_more: false });
     await mount(run({ state: 'solved' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Your mistakes' }));
-    expect(await screen.findByText('No eligible mistakes available.')).toBeInTheDocument();
+    expect(await screen.findByText(/No mistakes to practise yet/)).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Puzzle workspace' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'More mistakes' }));
     expect(ApiClient.getPuzzleMistakes).toHaveBeenLastCalledWith(20);
@@ -517,7 +525,7 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start mistake at ply 3' }));
     await waitFor(() => expect(panel).toBeVisible());
     await waitFor(() => expect(panel).toHaveFocus());
-    expect(screen.getByText(/Hints are app-reported/)).toBeInTheDocument();
+    expect(screen.getByText(/Replay positions from your own games/)).toBeInTheDocument();
   });
 });
 
@@ -546,11 +554,11 @@ describe('pattern practice routes', () => {
       .mockResolvedValueOnce({ status: 'ready', run: run({ mode: 'theme', theme: 'fork', rated: false, state: 'solved' }), message: '', daily, streak })
       .mockResolvedValueOnce({ status: 'ready', run: run({ mode: 'daily', theme: null }), message: '', daily, streak });
     render(<PuzzlesScreen />);
-    expect(await screen.findByText('Related unrated theme practice, not diagnosis mastery.')).toBeInTheDocument();
+    expect(await screen.findByText('Practice on a theme related to your mistake. Your puzzle rating does not change.')).toBeInTheDocument();
     expect(ApiClient.startPuzzleRun).toHaveBeenCalledWith({ mode: 'theme', theme: 'fork' });
     fireEvent.click(screen.getByRole('radio', { name: 'Daily' }));
     fireEvent.click(screen.getByRole('button', { name: 'Start daily' }));
-    await waitFor(() => expect(screen.queryByText('Related unrated theme practice, not diagnosis mastery.')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('Practice on a theme related to your mistake. Your puzzle rating does not change.')).not.toBeInTheDocument());
   });
 
   it('offers the unrelated Daily link when the related theme request fails', async () => {
@@ -558,7 +566,7 @@ describe('pattern practice routes', () => {
     vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'ready', run: null, message: '', daily, streak });
     vi.mocked(ApiClient.startPuzzleRun).mockRejectedValue(new Error('Practice unavailable'));
     render(<PuzzlesScreen />);
-    expect(await screen.findByRole('link', { name: 'Daily puzzles — may be unrelated' })).toHaveAttribute('href', '/puzzles');
+    expect(await screen.findByRole('link', { name: 'Try today’s Daily puzzles' })).toHaveAttribute('href', '/puzzles');
   });
 
   it('starts the mapped unrated theme through the existing run API', async () => {
@@ -567,14 +575,14 @@ describe('pattern practice routes', () => {
     vi.mocked(ApiClient.startPuzzleRun).mockResolvedValue({ status: 'ready', run: run({ mode: 'theme', theme: 'fork', rated: false }), message: '', daily, streak });
     render(<PuzzlesScreen />);
     await waitFor(() => expect(ApiClient.startPuzzleRun).toHaveBeenCalledWith({ mode: 'theme', theme: 'fork' }));
-    expect(await screen.findByText('Related unrated theme practice, not diagnosis mastery.')).toBeInTheDocument();
+    expect(await screen.findByText('Practice on a theme related to your mistake. Your puzzle rating does not change.')).toBeInTheDocument();
   });
 
   it('never replaces an active run with pattern practice', async () => {
     window.history.replaceState(null, '', '/puzzles?theme=fork');
     await mount();
     expect(ApiClient.startPuzzleRun).not.toHaveBeenCalled();
-    expect(screen.getByText('Finish or abandon the active puzzle before switching modes.')).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'Theme' })).not.toBeInTheDocument();
   });
 
   it('offers plain Daily without starting it when mapped theme supply is unavailable', async () => {
@@ -582,7 +590,7 @@ describe('pattern practice routes', () => {
     vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'ready', run: null, message: '', daily, streak });
     vi.mocked(ApiClient.startPuzzleRun).mockResolvedValue({ status: 'ready', run: null, message: 'No related puzzles available.', daily, streak });
     render(<PuzzlesScreen />);
-    expect(await screen.findByRole('link', { name: 'Daily puzzles — may be unrelated' })).toHaveAttribute('href', '/puzzles');
+    expect(await screen.findByRole('link', { name: 'Try today’s Daily puzzles' })).toHaveAttribute('href', '/puzzles');
     expect(ApiClient.startPuzzleRun).toHaveBeenCalledTimes(1);
     expect(ApiClient.startPuzzleRun).toHaveBeenCalledWith({ mode: 'theme', theme: 'fork' });
   });
@@ -594,7 +602,7 @@ describe('interactive puzzle review', () => {
     vi.mocked(ApiClient.getPuzzleReview).mockResolvedValue({
       run_id: 'run-1', initial_fen: SETUP, solution: ['e7e5', 'g1f3', 'b8c6'],
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Retry unscored' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Practise again' }));
     await waitFor(() => expectBoard(SETUP));
     for (let retry = 0; retry < 4; retry++) {
       await move('a7a6');
@@ -606,7 +614,7 @@ describe('interactive puzzle review', () => {
     expectBoard(REPLY);
     await move('b8c6');
     expectBoard(FINISH, true);
-    expect(screen.getByRole('heading', { name: 'Unscored practice complete' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Solved in practice' })).toBeVisible();
     expect(ApiClient.submitPuzzleMove).not.toHaveBeenCalled();
     expect(ApiClient.startPuzzleRun).not.toHaveBeenCalled();
   });
@@ -616,7 +624,7 @@ describe('interactive puzzle review', () => {
     vi.mocked(ApiClient.submitPuzzleMove).mockResolvedValue(run({ wrong_attempts: 1, revision: 1 }));
     await move('a7a6');
     const attempted = afterMove(SETUP, 'a7a6');
-    expect(screen.getByText(/counts as assistance/)).toBeVisible();
+    expect(screen.getByText('Explaining the move counts as using a hint.')).toBeVisible();
     vi.mocked(ApiClient.explainPuzzleMove).mockResolvedValue({
       run: run({ wrong_attempts: 1, revision: 2, hint_step: 3 }), move: 'a7a6',
       fen_before: SETUP, fen_after: attempted, verdict: 'alternative',
@@ -624,7 +632,7 @@ describe('interactive puzzle review', () => {
       visualizations: [{ command: 'draw_arrow', origin: 'g1', target: 'f3', description: 'Opponent reply: Nf3.' }],
     });
     fireEvent.click(screen.getByRole('button', { name: 'Explain this move' }));
-    expect(await screen.findByRole('heading', { name: 'Playable alternative' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'This move also works' })).toBeVisible();
     expectBoard(attempted, true);
     expect(screen.getByRole('list', { name: 'Board annotations' })).toHaveTextContent('Opponent reply');
     fireEvent.click(screen.getByRole('button', { name: 'Next move' }));
@@ -643,7 +651,7 @@ describe('interactive puzzle review', () => {
     vi.mocked(ApiClient.getPuzzleReview).mockResolvedValue({
       run_id: 'run-1', initial_fen: SETUP, solution: ['e7e5', 'g1f3', 'b8c6'],
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Retry unscored' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Practise again' }));
     await waitFor(() => expectBoard(SETUP));
     await move('a7a6');
     const response = deferred<PuzzleMoveExplanationRead>();
@@ -664,5 +672,76 @@ describe('interactive puzzle review', () => {
     expect(screen.queryByText('Old explanation.')).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Move feedback' })).not.toBeInTheDocument();
     expectBoard(SETUP);
+  });
+
+  it('marks and names the opponent’s last move: the setup move, then each reply', async () => {
+    await mount();
+    expect(board.props?.lastMove).toBe('e2e4');
+    expect(screen.getByText('White moved the pawn from e2 to e4. Find the best move.')).toBeInTheDocument();
+    vi.mocked(ApiClient.submitPuzzleMove).mockResolvedValue(run({ fen: REPLY, cursor: 2, revision: 1, played_moves: ['e7e5', 'g1f3'] }));
+    await move();
+    expect(board.props?.lastMove).toBe('g1f3');
+    expect(screen.getByText('White moved the knight from g1 to f3. Find the best move.')).toBeInTheDocument();
+  });
+
+  it('brings a wrong move’s feedback into view and describes the board as showing that move', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    await mount();
+    expect(scroll).not.toHaveBeenCalled();
+    vi.mocked(ApiClient.submitPuzzleMove).mockResolvedValue(run({ wrong_attempts: 1, revision: 1 }));
+    await move('a7a6');
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+    expect(scroll.mock.contexts.at(-1)).toBe(screen.getByRole('region', { name: 'Move feedback' }));
+    expect(board.props?.statusLabel).toBe('Your move a6 is shown.');
+    expect(board.props?.lastMove).toBe('a7a6');
+  });
+
+  it('returns the board to the puzzle when a hint is asked for after a wrong move', async () => {
+    await mount();
+    vi.mocked(ApiClient.submitPuzzleMove).mockResolvedValue(run({ wrong_attempts: 1, revision: 1 }));
+    await move('a7a6');
+    expectBoard(afterMove(SETUP, 'a7a6'), true);
+    const hint = { step: 1 as const, text: 'Inspect the central pawns.', visualizations: [{ command: 'highlight_square' as const, squares: ['e7'], description: 'Consider your pawn.' }] };
+    vi.mocked(ApiClient.revealPuzzleHint).mockResolvedValue(run({ wrong_attempts: 1, revision: 2, hint_step: 1, hints: [hint] }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show hint' }));
+    await waitFor(() => expectBoard(SETUP));
+    expect(screen.queryByRole('region', { name: 'Move feedback' })).not.toBeInTheDocument();
+    expect(board.props?.visualizations).toEqual(hint.visualizations);
+    expect(board.props?.statusLabel).toBeUndefined();
+  });
+
+  it('hides Review solution while the solution is open', async () => {
+    await mount(run({ state: 'failed', wrong_attempts: 3, revision: 3 }));
+    expect(screen.getByRole('heading', { name: 'Not solved' })).toBeVisible();
+    vi.mocked(ApiClient.getPuzzleReview).mockResolvedValue({ run_id: 'run-1', initial_fen: SETUP, solution: ['e7e5', 'g1f3', 'b8c6'] });
+    fireEvent.click(screen.getByRole('button', { name: 'Review solution' }));
+    expect(await screen.findByRole('heading', { name: 'Solution' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Review solution' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close solution' }));
+    expect(screen.getByRole('button', { name: 'Review solution' })).toBeEnabled();
+  });
+
+  it('ends a Solve streak with its length and offers a new streak', async () => {
+    await mount(run({ mode: 'streak', rated: false, wrong_attempts: 2, streak: { current: 3, best: 3, reset_reason: null } }));
+    vi.mocked(ApiClient.submitPuzzleMove).mockResolvedValue(run({ mode: 'streak', rated: false, wrong_attempts: 3, revision: 1, state: 'failed',
+      streak: { current: 0, best: 3, reset_reason: 'failed' } }));
+    await move('a7a6');
+    expect(screen.getByRole('heading', { name: 'Streak over' }).parentElement).toHaveTextContent('Your streak ended at 3.');
+    expect(screen.getByRole('button', { name: 'Start a new streak' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Next puzzle' })).not.toBeInTheDocument();
+  });
+});
+
+describe('theme choice', () => {
+  it('lists themes by readable name in groups, keeping the theme key as the value', async () => {
+    vi.mocked(ApiClient.getPuzzleModes).mockResolvedValue({ themes: ['fork', 'mateIn2', 'newMotif', 'endgame'], streak });
+    vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'idle', run: null, message: '', daily, streak });
+    render(<PuzzlesScreen />);
+    fireEvent.click(await screen.findByRole('radio', { name: 'Theme' }));
+    const select = screen.getByRole('combobox', { name: 'Theme' });
+    expect([...select.querySelectorAll('optgroup')].map(group => group.label)).toEqual(['Tactics', 'Checkmates', 'Game phase', 'Other']);
+    expect(within(select).getByRole('option', { name: 'Mate in 2' })).toHaveValue('mateIn2');
+    expect(within(select).getByRole('option', { name: 'New motif' })).toHaveValue('newMotif');
   });
 });

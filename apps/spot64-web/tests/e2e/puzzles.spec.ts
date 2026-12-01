@@ -66,6 +66,8 @@ test('navigates to puzzles, rejects a wrong move, resumes hints on reload, plays
   const board = page.getByTestId('puzzle-board');
   await expect(board).toHaveClass(/orientation-black/);
   await expect(page.getByText('3 wrong attempts remaining', { exact: true })).toBeVisible();
+  await expect(page.getByText('White moved the pawn from e2 to e4. Find the best move.', { exact: true })).toBeVisible();
+  await expect(board.locator('square.last-move')).toHaveCount(2);
   // The development entrypoint double-mounts effects under React StrictMode.
   await expect.poll(() => starts).toBe(2);
 

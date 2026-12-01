@@ -92,7 +92,16 @@ describe('CoachBoard', () => {
     expect(screen.getByTestId('coach-board-san-move-list')).toHaveTextContent('e5');
     expect(board.destroy).not.toHaveBeenCalled();
   });
-
+  it('marks a last move it has no history for, and lets the screen replace the turn sentence', () => {
+    const fen = new Chess('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1').fen();
+    const view = render(<CoachBoard fen={fen} lastMove="e2e4" onMove={vi.fn()} />);
+    expect(board.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen, lastMove: ['e2', 'e4'] }));
+    expect(screen.getByRole('status')).toHaveTextContent('Black to move.');
+    view.rerender(<CoachBoard fen={fen} lastMove="d2d4" statusLabel="Your move d4 is shown." onMove={vi.fn()} />);
+    expect(board.set).toHaveBeenLastCalledWith(expect.objectContaining({ lastMove: ['d2', 'd4'] }));
+    expect(screen.getByRole('status')).toHaveTextContent('Your move d4 is shown.');
+    expect(screen.getByRole('status')).not.toHaveTextContent('to move');
+  });
 
   it('restores the legal position after an invalid move', async () => {
     const fen = new Chess().fen();

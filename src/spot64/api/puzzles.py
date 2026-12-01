@@ -253,7 +253,7 @@ def resume_puzzle_run(request: Request, session: Session = Depends(get_session))
     player_id = require_authenticated_player(request, session)
     active = _active_run(player_id, session)
     if active is not None:
-        return _ready(active, session, "Run resumed. Finish or abandon it before switching modes.")
+        return _ready(active, session, "Your unfinished puzzle is back.")
     daily = PuzzleDailyRead(**daily_summary(player_id, session))
     has_catalog = (
         session.exec(select(ContentItem.id).where(ContentItem.domain == "puzzles").limit(1)).first()
@@ -265,7 +265,7 @@ def resume_puzzle_run(request: Request, session: Session = Depends(get_session))
         streak=streak_for(player_id, session),
         message="Choose a practice mode, then Start."
         if has_catalog
-        else "Import puzzles to begin.",
+        else "No puzzles are available yet.",
     )
 
 
@@ -285,7 +285,7 @@ def start_puzzle_run(
     active = _active_run(player_id, session)
     if active is not None:
         session.commit()
-        return _ready(active, session, "Run resumed. Finish or abandon it before switching modes.")
+        return _ready(active, session, "Your unfinished puzzle is back.")
     slot: PuzzleDailySlot | None = None
     widening = ""
     item: ContentItem | None = None
@@ -315,15 +315,11 @@ def start_puzzle_run(
             message=(
                 daily.message
                 if choice.mode == "daily"
-                else "No eligible unseen puzzles remain for this mode. Today's unclosed Daily "
-                "puzzles stay reserved; choose Daily or import more source puzzles."
+                else "You have played every puzzle available for this mode. "
+                "Your remaining Daily puzzles are still kept for you."
             )
             if has_catalog
-            else (
-                "No puzzles imported. Run spot64-cli puzzles import --download locally, "
-                "or docker exec <container> spot64-cli puzzles import --download. "
-                "An already created daily set resets at 00:00 UTC."
-            ),
+            else "No puzzles are available on this Spot64 server yet.",
         )
     lesson = LessonSpec.model_validate(item.payload["lesson"])
     started_at = puzzle_practice.utc_now()
@@ -386,7 +382,7 @@ def start_puzzle_run(
         active = _active_run(player_id, session)
         if active is None:
             raise
-        return _ready(active, session, "Run resumed.")
+        return _ready(active, session, "Your unfinished puzzle is back.")
     session.refresh(run)
     return _ready(run, session, "Puzzle ready.")
 

@@ -16,9 +16,9 @@
   gap: var(--space-3);
   min-width: 0;
 }
-.puzzles-library { padding-bottom: var(--space-4); border-bottom: 1px solid var(--line); }
 .puzzles-library > div { min-width: 0; }
 .puzzles-library button { margin-block: var(--space-2); margin-inline-end: var(--space-2); }
+.puzzles-library .puzzles-actions button { margin: 0; }
 .puzzles-recovery > button { justify-self: start; }
 .puzzles-setup--running { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-6); padding: 0; background: none; border: 0; box-shadow: none; }
 .puzzles-modes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-6); min-width: 0; margin: 0; padding: 0; border: none; }

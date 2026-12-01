@@ -124,8 +124,7 @@ def test_empty_exhausted_and_import_order(client: TestClient, db_session: Sessio
     auth = _auth(client)
     empty = client.post("/v1/puzzles/runs", headers=auth).json()
     assert empty["status"] == "empty" and empty["run"] is None
-    assert "spot64-cli puzzles import --download" in empty["message"]
-    assert "docker exec" in empty["message"]
+    assert empty["message"] == "No puzzles are available on this Spot64 server yet."
     # Empty daily membership stays empty; a new player has not yet created a set.
     auth = _auth(client, "catalog-player")
     _seed(db_session, puzzle_id="alphabetically-first", sequence=2, moves=["e2e4", "e7e5"])

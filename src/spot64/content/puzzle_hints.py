@@ -27,7 +27,7 @@ def puzzle_hint(board: chess.Board, line: list[str], step: int) -> InsightStep:
             DrawArrowCommand(
                 origin=chess.square_name(move.from_square),
                 target=chess.square_name(move.to_square),
-                description=f"Source continuation: {board.san(move)}.",
+                description=f"Solution: {board.san(move)}.",
             )
         ],
     )
@@ -38,5 +38,5 @@ def puzzle_hint(board: chess.Board, line: list[str], step: int) -> InsightStep:
     if isinstance(projected, IdeaInsight) and not reasons:
         # A quiet source line has no engine evaluation or proven motif to claim.
         projected.motif = "source continuation"
-        projected.text = f"Consider your {projected.piece} and look for the continuation."
+        projected.text = f"Consider your {projected.piece} and look for the solution."
     return projected

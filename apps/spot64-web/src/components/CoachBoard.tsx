@@ -49,6 +49,10 @@ interface CoachBoardProps {
   positionLabel?: string;
   /** A sentence after the turn, such as the engine's verdict on the position shown. */
   verdict?: string | null;
+  /** The move that led to `fen` (UCI), marked when the board has no history of its own, such as a puzzle's setup move. */
+  lastMove?: string;
+  /** Replaces the turn sentence when the board shows something other than the position to play. */
+  statusLabel?: string;
 }
 
 function position(fen: string, pgn?: string): Chess {
@@ -59,7 +63,7 @@ function position(fen: string, pgn?: string): Chess {
 
 export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, preview = false, previewLabel = 'Line preview.',
   resetAfterAttempt = false, deferMoveToParent = false, onMove, selectedPly, onSelectedPlyChange, editableReplay = false, flippable = false, premoveColor, gameEnded = false, showMoves = true,
-  testId = 'coach-board', visualizations = EMPTY_VISUALIZATIONS, controls, flipped: turned, positionLabel, verdict }: CoachBoardProps) {
+  testId = 'coach-board', visualizations = EMPTY_VISUALIZATIONS, controls, flipped: turned, positionLabel, verdict, lastMove, statusLabel }: CoachBoardProps) {
   const [ownFlipped, setFlipped] = useState(false);
   const flipped = turned ?? ownFlipped;
   const [helpOpen, setHelpOpen] = useState(false);
@@ -93,8 +97,8 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
   const selectedFen = selectedPosition?.fen();
   const [initialPosition] = useState(() => position(fen, pgn));
   const chess = useRef(initialPosition);
-  const latest = useRef({ fen, pgn, orientation: viewOrientation, disabled, preview, resetAfterAttempt, deferMoveToParent, onMove, selectedPly, replay, editableReplay, premoveColor });
-  latest.current = { fen, pgn, orientation: viewOrientation, disabled, preview, resetAfterAttempt, deferMoveToParent, onMove, selectedPly, replay, editableReplay, premoveColor };
+  const latest = useRef({ fen, pgn, orientation: viewOrientation, disabled, preview, resetAfterAttempt, deferMoveToParent, onMove, selectedPly, replay, editableReplay, premoveColor, lastMove });
+  latest.current = { fen, pgn, orientation: viewOrientation, disabled, preview, resetAfterAttempt, deferMoveToParent, onMove, selectedPly, replay, editableReplay, premoveColor, lastMove };
   const moving = useRef(false);
   const promotion = useRef<{ from: Key; to: Key } | null>(null);
   const [pendingPromotion, setPendingPromotion] = useState<{ from: Key; to: Key } | null>(null);
@@ -134,7 +138,8 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
     board.current?.set({
       fen: animationRef.current ?? game.fen(), orientation: latest.current.orientation, turnColor: color,
       check: animationRef.current === undefined && game.isCheck(),
-      lastMove: last ? [last.from as Key, last.to as Key] : [],
+      lastMove: last ? [last.from as Key, last.to as Key]
+        : !replay && latest.current.lastMove ? [latest.current.lastMove.slice(0, 2) as Key, latest.current.lastMove.slice(2, 4) as Key] : [],
       movable: { color: waitingForOpponent ? latest.current.premoveColor : blocked ? undefined : color, dests: blocked ? undefined : dests },
       premovable: { enabled: canPremove },
       // Reconfiguring the same position (e.g. flipping) must not erase local drawings.
@@ -190,7 +195,7 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
   useEffect(() => {
     restore();
     requestAnimationFrame(() => board.current?.redrawAll());
-  }, [fen, pgn, selectedPly, restore]);
+  }, [fen, pgn, selectedPly, lastMove, restore]);
   useEffect(() => {
     if (controlled || moving.current) return;
     if (preview || animationFen) { setAnnouncement(''); return; }
@@ -349,7 +354,7 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
     <div className="coach-board__foot">
     <p role="status" aria-atomic="true">{moving.current ? 'Submitting move.' : <>
       {animationFen || preview ? `${animationFen ? 'Line preview.' : previewLabel} ` : controlled ? `${positionLabel ?? `Review position ${selectedPly}.`} ` : ''}
-      {(!controlled || (editableReplay && positionLabel === undefined && announcedFen.current === selectedFen)) && !animationFen && !preview && announcement ? `${announcement} ` : ''}{result}
+      {(!controlled || (editableReplay && positionLabel === undefined && announcedFen.current === selectedFen)) && !animationFen && !preview && announcement ? `${announcement} ` : ''}{statusLabel ?? result}
       {verdict && !animationFen && !preview ? ` ${verdict}` : ''}
     </>}</p>
       {flippable && turned === undefined && <button className="coach-board__tool" type="button" aria-pressed={flipped} aria-label="Flip board" title="Flip board"

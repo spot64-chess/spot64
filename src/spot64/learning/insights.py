@@ -175,7 +175,7 @@ def insight_step(
         visualizations=[
             HighlightSquareCommand(square=origin, description=f"Consider your {piece}."),
             *(
-                HighlightSquareCommand(square=square, description="Idea target.")
+                HighlightSquareCommand(square=square, description="Target square.")
                 for square in targets
                 if square != origin
             ),

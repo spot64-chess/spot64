@@ -69,14 +69,14 @@ async def explain_puzzle_move(
     if band == "sound":
         verdict: Literal["mistake", "alternative", "uncertain"] = "alternative"
         summary = (
-            "The bounded engine comparison finds this move within the sound-move tolerance. "
-            "It is an alternative, even if the puzzle's source line expects another move."
+            "A short engine check rates this move about as well as the solution. "
+            "It works too, even though the puzzle expects the move from the game."
         )
     elif band in ("mistake", "blunder"):
         verdict = "mistake"
         summary = (
-            "The bounded engine comparison finds a significant loss compared with the best "
-            "continuation. The shown reply is a verified legal engine line."
+            "A short engine check finds that this move gives away a lot compared with the "
+            "best move. The board shows the engine's reply."
         )
         # These are observations proved on this exact reply line, not generated
         # claims that an off-source move must lose material or allow forced mate.
@@ -86,8 +86,8 @@ async def explain_puzzle_move(
     else:
         verdict = "uncertain"
         summary = (
-            "This bounded search does not establish a decisive mistake. "
-            "The shown reply is a legal continuation, not a proven refutation."
+            "A short engine check finds no clear verdict on this move. "
+            "The board shows one possible reply, not a proven refutation."
         )
     return PuzzleMoveFeedback(
         verdict=verdict,

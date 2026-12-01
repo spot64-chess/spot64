@@ -1,18 +1,37 @@
 import { PuzzleLibraryControls, usePuzzleImport } from './PuzzleImport';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Chess, type Square } from 'chess.js';
 import { ApiClient, PuzzleConflictError } from '../api/client';
 import type { PuzzleMode, PuzzleModesRead, PuzzleMistakesRead, PuzzleMistakeStartRead, PuzzleRunCreate, PuzzleRunRead, PuzzleStartRead } from '../api/types';
-import { PuzzleRound } from './PuzzleRound';
+import { browserUpdateStatus } from '../platform';
+import { PuzzleRound, type RoundBaseline } from './PuzzleRound';
 import { CriticalMomentReview } from './CriticalMomentReview';
 import './PuzzlesScreen.css';
 import { diagnosisName } from './diagnosisName';
 import { Button, Panel } from './Primitives';
 import { FeltPlate } from './Study';
+import { themeGroups, themeLabel } from './puzzleThemes';
 import './WorkingScreens.css';
 
-const IMPORT_COMMAND = 'uv run spot64-cli puzzles import /path/to/lichess_db_puzzle.csv.zst --json';
-
 const remaining = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'} remaining`;
+const PIECES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' } as const;
+
+/** The opponent's move that the board marks, in words: "White moved the knight from e4 to g5." */
+function lastMoveText(fen: string, uci: string): string {
+  const piece = new Chess(fen).get(uci.slice(2, 4) as Square)!;
+  return `${piece.color === 'w' ? 'White' : 'Black'} moved the ${PIECES[piece.type]} from ${uci.slice(0, 2)} to ${uci.slice(2, 4)}.`;
+}
+
+function sanLine(fen: string, line: string[]): string {
+  const game = new Chess(fen);
+  return line.map(move => game.move(move).san).join(' ');
+}
+
+const STREAK_RESETS: Record<string, string> = {
+  hint: 'Your last streak ended when you used a hint.',
+  failed: 'Your last streak ended on a wrong move.',
+  abandoned: 'Your last streak ended when you gave up a puzzle.',
+};
 
 export function PuzzlesScreen() {
   const puzzleImport = usePuzzleImport();
@@ -38,6 +57,7 @@ export function PuzzlesScreen() {
   const mistakeHeading = useRef<HTMLHeadingElement>(null);
   const puzzleHeading = useRef<HTMLHeadingElement>(null);
   const previousRunState = useRef<PuzzleRunRead['state'] | undefined>(undefined);
+  const [baseline, setBaseline] = useState<(RoundBaseline & { runId: string }) | null>(null);
   const busy = useRef(false);
   const generation = useRef(0);
 
@@ -58,6 +78,7 @@ export function PuzzlesScreen() {
       if (result.run) {
         setMode(result.run.mode);
         if (result.run.theme) setTheme(result.run.theme);
+        if (result.run.state === 'active') setBaseline({ runId: result.run.run_id, rating: result.run.daily.rating, streak: result.run.streak.current });
       }
       setNotice(result.message);
     } catch (failure) {
@@ -101,8 +122,8 @@ export function PuzzlesScreen() {
         return `${white ? 'White' : 'Black'} played ${uci.slice(0, 2)} to ${uci.slice(2, 4)}${promoted}.`;
       }).join(' ');
       setNotice(action === 'move' && next.wrong_attempts > run.wrong_attempts
-        ? next.state === 'active' ? 'That move is not the source continuation. Try again.' : 'That move is not the source continuation.'
-        : action === 'move' ? `${moveAnnouncements}${next.state === 'active' ? ' Source move accepted. Continue the puzzle.' : ''}` : '');
+        ? next.state === 'active' ? 'Not the solution. Try again.' : 'Not the solution.'
+        : action === 'move' ? `Correct. ${moveAnnouncements}${next.state === 'active' ? ' Keep going.' : ''}` : '');
       return next;
     } catch (failure) {
       if (request !== generation.current) return;
@@ -222,12 +243,13 @@ export function PuzzlesScreen() {
   const streak = run?.streak ?? catalog?.streak ?? modes?.streak;
   const showRun = run && (active || mode === run.mode);
   const emptyLibrary = !run && catalog?.status === 'empty';
+  const libraryShown = emptyLibrary && mode !== 'mistakes';
   const exhaustedMode = !run && catalog?.status === 'exhausted';
   const progressMessages = [
     pending ? 'Loading puzzle state…' : '',
     notice,
     showRun && active ? remaining(Math.max(0, run.maximum_wrong_attempts - run.wrong_attempts), 'wrong attempt') : '',
-    showRun && run.state === 'abandoned' ? 'Puzzle abandoned. No content success or failure attempt was recorded; a rated first exposure counts as a rating loss.' : '',
+    showRun && run.state === 'abandoned' ? `You gave up this puzzle.${run.rated ? ' It counts as a loss for your puzzle rating.' : run.mode === 'streak' ? ' Your streak starts again.' : ''}` : '',
   ].filter(Boolean);
   const progress = <div aria-hidden="true">{progressMessages.map((message, index) => <p key={index}>{message}</p>)}</div>;
   const recovery = error ? <div role="alert" className="puzzles-recovery">
@@ -237,15 +259,19 @@ export function PuzzlesScreen() {
   return <section className="puzzles-screen working-screen" aria-labelledby="puzzles-title" aria-busy={pending}>
     <h1 id="puzzles-title">Puzzles</h1>
     <div className="visually-hidden" role="status" aria-label="Puzzle progress" aria-live="polite">{progressMessages.length ? `Puzzle progress: ${progressMessages.join(' ')}` : ''}</div>
-    {showRun ? null : <p>{emptyLibrary && mode !== 'mistakes' ? 'Build your puzzle library to start practising.' : 'Practise the complete imported source continuation. The opponent’s setup move is already played.'}</p>}
+    {showRun || libraryShown ? null : <p>Find the best move in positions from real games. Your opponent’s last move is marked on the board.</p>}
     <Panel className={`puzzles-setup working-controls${showRun || (mode === 'mistakes' && !pending && !error) ? ' puzzles-setup--running' : ''}`} aria-label="Puzzle controls">
-      {emptyLibrary && mode !== 'mistakes' ? <section className="puzzles-library" aria-labelledby="puzzle-library-title">
-        <h2 id="puzzle-library-title">Build your puzzle library</h2>
-        <p>No imported puzzles are available.</p>
-        {puzzleImport?.desktop ? <PuzzleLibraryControls /> : <><PuzzleImportInstructions /><p>Nothing downloads automatically.</p>
-          <Button disabled={pending || (mode === 'theme' && !theme)} onClick={() => void startSelected()}>Check for puzzles</Button></>}
+      {libraryShown ? <section className="puzzles-library" aria-labelledby="puzzle-library-title">
+        <h2 id="puzzle-library-title">Get puzzles</h2>
+        {puzzleImport?.desktop ? <PuzzleLibraryControls /> : <>
+          <p>Puzzles come with the Spot64 desktop app, which downloads them for you. <a href={browserUpdateStatus.downloadUrl}>Get the desktop app</a></p>
+          <p>If puzzles are added to this Spot64 server, they appear here.</p>
+          <div className="puzzles-actions">
+            <Button disabled={pending} onClick={() => void startSelected()}>Check for puzzles</Button>
+            <Button disabled={pending} onClick={() => chooseMode('mistakes')}>Practise mistakes from your games</Button>
+          </div></>}
       </section> : null}
-      <fieldset className="puzzles-modes" disabled={pending || active}>
+      {active || libraryShown ? null : <fieldset className="puzzles-modes" disabled={pending}>
         <legend className="visually-hidden">Practice mode</legend>
         <div className="mode-rail">
         {([['daily', 'Daily'], ['theme', 'Theme'], ['mistakes', 'Your mistakes'], ['streak', 'Solve streak']] as const).map(([value, label]) =>
@@ -254,71 +280,71 @@ export function PuzzlesScreen() {
         {mode === 'theme' ? <label className="puzzles-theme">Theme
           <select value={theme} onChange={event => setTheme(event.target.value)} disabled={!modes?.themes.length}>
             {!modes?.themes.length ? <option value="">No themes available</option> : null}
-            {modes?.themes.map(value => <option key={value} value={value}>{value}</option>)}
+            {themeGroups(modes?.themes ?? []).map(({ group, themes }) => <optgroup key={group} label={group}>
+              {themes.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
+            </optgroup>)}
           </select>
         </label> : null}
-      </fieldset>
+      </fieldset>}
       {!showRun && mode !== 'mistakes' && catalog && !emptyLibrary && !exhaustedMode ? <div className="puzzles-start">
         <Button variant="primary" disabled={pending || (mode === 'theme' && !theme)} onClick={() => void startSelected()}>Start {mode === 'streak' ? 'solve streak' : mode}</Button>
         <p>{mode === 'daily'
-          ? 'Daily may be rated on a first exposure. An independent solve wins rating; hints, failure or abandonment lose rating.'
-          : 'Unrated practice. Used puzzles cease to be rated first exposures and may reduce future Daily supply.'}</p>
+          ? 'A Daily puzzle you have not seen before counts towards your puzzle rating: solving it without a hint raises it; a hint, three wrong moves or giving up lowers it.'
+          : 'Practice: your puzzle rating does not change. A puzzle you play here will not come back as a rated Daily puzzle.'}</p>
       </div> : null}
-      {active ? <p className="meta">Finish or abandon the active puzzle before switching modes.</p> : null}
       {modesError ? <p role="alert">{modesError}</p> : null}
       {!showRun ? <>
-        {progress}
+        {exhaustedMode || libraryShown ? null : progress}
         {recovery}
         {exhaustedMode && mode !== 'mistakes' ? <section className="working-controls__section">
-          <h2>{mode === 'daily' ? 'Daily set complete' : 'No unseen puzzles in this mode'}</h2>
-          <p>{mode === 'daily' ? 'No more puzzles are available in today’s set. The next daily set resets at UTC midnight.' : 'This practice mode is exhausted. No unseen eligible puzzles remain.'}</p>
+          <h2>{mode === 'daily' ? 'Daily set complete' : 'No new puzzles here'}</h2>
+          <p>{mode === 'daily' ? 'You have played every puzzle in today’s set. A new set starts at midnight UTC.' : mode === 'theme' ? 'You have played every puzzle in this theme.' : 'You have played every puzzle available for this mode.'}</p>
           <p>Choose another practice mode or check again for available puzzles.</p>
           <Button variant="primary" disabled={pending || (mode === 'theme' && !theme)} onClick={() => void startSelected()}>Check for puzzles</Button>
         </section> : null}
       </> : null}
-      {run?.mode === 'theme' && run.theme === relatedTheme ? <p>Related unrated theme practice, not diagnosis mastery.</p> : null}
-      {patternUnavailable ? <p role="status">Related practice is unavailable. <a href="/puzzles">Daily puzzles — may be unrelated</a>. Today’s set may contain no related puzzle.</p> : null}
+      {run?.mode === 'theme' && run.theme === relatedTheme ? <p>Practice on a theme related to your mistake. Your puzzle rating does not change.</p> : null}
+      {patternUnavailable ? <p role="status">No related puzzle is available. <a href="/puzzles">Try today’s Daily puzzles</a> instead; they may practise something else.</p> : null}
     </Panel>
-    {showRun ? <PuzzleRound key={run.run_id} run={run} pending={pending} needsRefresh={needsRefresh}
-      next={active ? null : <Button variant="primary" disabled={pending} onClick={() => void startSelected()}>Next puzzle</Button>}
+    {showRun ? <PuzzleRound key={run.run_id} run={run} baseline={baseline?.runId === run.run_id ? baseline : null} pending={pending} needsRefresh={needsRefresh}
+      next={active ? null : <Button variant="primary" disabled={pending} onClick={() => void startSelected()}>{run.mode === 'streak' && run.state !== 'solved' ? 'Start a new streak' : 'Next puzzle'}</Button>}
       onMove={move => mutate('move', move)}
       onRunChange={updated => setRun(current => current?.run_id === run.run_id ? updated : current)}>
-        <p className="eyebrow">{run.mode === 'streak' ? 'Solve streak' : `${run.mode} puzzle`}{run.theme ? ` · ${run.theme}` : ''}</p>
+        <p className="eyebrow">{run.mode === 'streak' ? 'Solve streak' : run.mode === 'daily' ? 'Daily puzzle' : 'Theme puzzle'}{run.theme ? ` · ${themeLabel(run.theme)}` : ''}</p>
         <h2 ref={puzzleHeading} tabIndex={-1} className="study-task">{active ? `${run.fen.split(' ')[1] === 'b' ? 'Black' : 'White'} to move` : 'Your result'}</h2>
-        {active ? <p>Find the best move.</p> : null}
-        <p className="meta">{run.rated ? 'Rated first exposure' : run.mode !== 'daily' ? 'Unrated mode practice' : 'Unrated review, repeat or earlier run'}</p>
+        {active ? <p>{lastMoveText(run.fen, run.played_moves.at(-1) ?? run.setup)} Find the best move.</p> : null}
+        <p className="meta">{run.rated ? 'Rated: counts towards your puzzle rating.' : run.mode === 'daily' ? 'Not rated: you have seen this puzzle before.' : 'Practice: your puzzle rating does not change.'}</p>
         {progress}
         {recovery}
         {active || run.hint_step > 0 ? <section className="puzzles-hints working-controls__section" aria-label="Puzzle hints">
           <Button variant={active ? 'primary' : 'secondary'} disabled={pending || !active || needsRefresh || run.hint_step >= 3} onClick={() => void mutate('hint')}>Show hint</Button>
-          <p className="meta">Hint {run.hint_step} of 3. The third hint can reveal the source line.</p>
+          <p className="meta">Hint {run.hint_step} of 3. The third hint shows the solution.</p>
           {hintSlots.map((hint, index) => <div key={index} role="status" aria-atomic="true">
             {hint ? <><h3>Hint {hint.step}</h3>
             {hint.step !== 3 ? <p className="study-hint">{hint.text}</p> : <ol>{hint.candidates.map(candidate => <li key={candidate.move}>
-              <strong>Source continuation: {candidate.san}</strong>
-              <p>Source line (UCI): {candidate.line.join(' ')}</p>
-              {candidate.reasons.length ? <ul>{candidate.reasons.map((reason, index) => <li key={index}><strong>{reason.tier === 'principle' ? 'Principle' : 'Tactical'}:</strong> {reason.description}</li>)}</ul> : <p>Source continuation; no engine-quality claim.</p>}
+              <strong>Solution: {candidate.san}</strong>
+              <p>Line: {sanLine(hint.fen, candidate.line)}</p>
+              {candidate.reasons.length ? <ul>{candidate.reasons.map((reason, index) => <li key={index}><strong>{reason.tier === 'principle' ? 'Principle' : 'Tactic'}:</strong> {reason.description}</li>)}</ul> : <p>This is the move from the original game.</p>}
             </li>)}</ol>}</> : null}
           </div>)}
         </section> : null}
         {active ? <div className="puzzles-actions study-next"><Button disabled={pending || needsRefresh} onClick={() => void mutate('abandon')}>Abandon puzzle</Button></div> : null}
         <details className="puzzles-disclosure">
-          <summary>Source and selection details</summary>
+          <summary>About this puzzle</summary>
         <p>{run.rated
-          ? 'On a rated first exposure, an independent solve wins rating; hints, failure or abandonment lose rating. Mistakes within the three-attempt limit are allowed.'
-          : run.mode === 'streak' ? 'Unrated. Hints, failure or abandonment reset the solve streak.'
-            : 'Hints and abandonment do not change your puzzle rating in this unrated run.'}</p>
-          <p>Selection: {run.selection_reason === 'due' ? 'Due review' : run.selection_reason === 'weak' ? 'Related to recurring weaknesses (theme heuristic, not measured mastery)' : run.selection_reason === 'exploration' ? 'Exploration' : 'Resumed earlier practice'}</p>
-          {run.widening ? <p>Selection range: {run.widening === '200' ? 'Within ±200 of your puzzle rating' : run.widening === '400' ? 'Widened to ±400 of your puzzle rating' : run.widening === 'catalog' ? 'Widened to the available catalog' : 'Scheduled due review'}</p> : null}
-          <p>Setup move (UCI): {run.setup}</p>
-          <p>Played continuation (UCI): {run.played_moves.length ? run.played_moves.join(' ') : 'No solver moves yet.'}</p>
+          ? 'Rated: solving it without a hint raises your puzzle rating; a hint, three wrong moves or giving up lowers it.'
+          : run.mode === 'streak' ? 'Solve streak: a hint, three wrong moves or giving up ends the streak. Your puzzle rating does not change.'
+            : 'Practice: hints and giving up do not change your puzzle rating.'}</p>
+          <p>Why this puzzle: {run.selection_reason === 'due' ? 'it is due for another look.' : run.selection_reason === 'weak' ? 'it practises a theme from your recent mistakes.' : run.selection_reason === 'exploration' ? 'something new near your rating.' : 'you started it earlier.'}</p>
+          {run.widening && run.widening !== 'due' ? <p>Difficulty: {run.widening === '200' ? 'within 200 points of your puzzle rating.' : run.widening === '400' ? 'within 400 points of your puzzle rating, because few closer puzzles were left.' : 'any difficulty, because few puzzles were left.'}</p> : null}
+          <p>Puzzle: {run.puzzle_id}</p>
         </details>
     </PuzzleRound> : null}
     {mode === 'mistakes' && !active ? <Panel className="puzzles-mistakes working-controls" aria-label="Your mistakes">
       <h2 ref={mistakeHeading} tabIndex={-1}>Your mistakes</h2>
-      <p>Hints are app-reported. Existing lesson hints and assisted-credit rules apply; lifetime attempt budgets do not reset.</p>
+      <p>Replay positions from your own games where a better move was available.</p>
       {mistakes ? <>
-        {!mistakes.items.length ? <p>No eligible mistakes available.</p> : <ul className="puzzles-mistake-list">{mistakes.items.map((item, index) => <li key={item.lesson_id}>
+        {!mistakes.items.length ? <p>No mistakes to practise yet. They appear here after a game is reviewed. <a href="/games">Review a game</a></p> : <ul className="puzzles-mistake-list">{mistakes.items.map((item, index) => <li key={item.lesson_id}>
           <strong>{diagnosisName(item.diagnosis).split(' / ').at(-1)}</strong>
           <span><a href={`/games/${encodeURIComponent(item.game_id)}/analysis?ply=${item.ply}`}>Game review {mistakes.offset + index + 1} at ply {item.ply}</a>
           {' · '}{remaining(item.attempts_remaining, 'attempt')}</span>
@@ -327,14 +353,14 @@ export function PuzzlesScreen() {
             aria-controls={openedMistakes.some(entry => entry.moment.lesson_id === item.lesson_id) ? `mistake-${item.lesson_id}` : undefined}
             onClick={event => { retryButton.current = event.currentTarget; void startMistake(item); }}>Start mistake at ply {item.ply}</Button>
         </li>)}</ul>}
-        <div className="puzzles-actions">
+        {mistakes.offset > 0 || mistakes.has_more ? <div className="puzzles-actions">
           <Button disabled={pending || mistakes.offset === 0} onClick={() => void loadMistakes(Math.max(0, mistakes.offset - mistakes.limit))}>Previous mistakes</Button>
           <Button disabled={pending || !mistakes.has_more} onClick={() => void loadMistakes(mistakes.offset + mistakes.limit)}>More mistakes</Button>
-        </div>
-        <details className="puzzles-disclosure">
-          <summary>Excluded mistakes</summary>
-          <p>Excluded on this page: no review schedule {mistakes.excluded.no_review_schedule}; retired {mistakes.excluded.retired}; untrusted {mistakes.excluded.untrusted}; exhausted {mistakes.excluded.exhausted}.</p>
-        </details>
+        </div> : null}
+        {Object.values(mistakes.excluded).some(count => count > 0) ? <details className="puzzles-disclosure">
+          <summary>Mistakes not shown</summary>
+          <p>Not shown on this page: {mistakes.excluded.no_review_schedule} not scheduled for review; {mistakes.excluded.retired} retired; {mistakes.excluded.untrusted} not reliable enough; {mistakes.excluded.exhausted} out of tries.</p>
+        </details> : null}
       </> : null}
     </Panel> : null}
     {openedMistakes.map(entry => <div key={entry.moment.lesson_id}
@@ -352,6 +378,7 @@ export function PuzzlesScreen() {
           item.lesson_id === entry.moment.lesson_id ? { ...item, attempts_remaining: Math.max(0, entry.moment.attempts_used + entry.moment.attempts_remaining - used) } : item) } : null)}
         onComplete={() => setMistake(null)} />
     </div>)}
+    {libraryShown ? null : <>
     <div className="puzzles-summary-row">
       {daily ? <Panel className="puzzles-summary" aria-label="Daily puzzle practice">
         <h2>Daily puzzle practice</h2>
@@ -362,29 +389,26 @@ export function PuzzlesScreen() {
         ]} />
         <details className="puzzles-disclosure">
           <summary>Daily set details</summary>
-          <p>Selected mix: {daily.actual_mix.due} due reviews, {daily.actual_mix.weak} related to weaknesses, {daily.actual_mix.exploration} exploration.</p>
+          <p>Today’s set: {daily.actual_mix.due} to look at again, {daily.actual_mix.weak} linked to your mistakes, {daily.actual_mix.exploration} new.</p>
           <p>{daily.message}</p>
-          <p>Up to 10 puzzles per UTC day. Refreshing or choosing Next does not regenerate or skip the set. An active puzzle resumes first, even after UTC midnight.</p>
+          <p>Up to 10 puzzles a day; a new set starts at midnight UTC. Reloading or choosing Next puzzle does not change the set, and an unfinished puzzle comes back first.</p>
         </details>
       </Panel> : null}
       {streak ? <Panel className="puzzles-summary" aria-label="Solve streak progress">
         <h2>Solve streak</h2><p>Current: {streak.current} · Best: {streak.best}</p>
-        {streak.reset_reason ? <p>Reset reason: {streak.reset_reason}</p> : null}
+        {streak.reset_reason ? <p>{STREAK_RESETS[streak.reset_reason] ?? 'Your last streak has ended.'}</p> : null}
         <details className="puzzles-disclosure">
           <summary>Solve streak rules</summary>
-          <p>Only finished Solve streak puzzles count. Unhinted solves add one; hints, failure or abandonment reset the streak. Within-puzzle mistakes are allowed. Daily and Theme do not change it.</p>
+          <p>Each Solve streak puzzle you solve without a hint adds one. A hint, three wrong moves or giving up ends the streak; a wrong move before the third does not. Daily and Theme puzzles do not change it.</p>
         </details>
       </Panel> : null}
     </div>
     <details className="puzzles-disclosure puzzles-rules">
       <summary>Rating and practice rules</summary>
-      <p>Lichess CC0 source-verified practice: the source line is legal, not an engine judgement of move quality. Puzzle rating is separate from chess strength and does not award theme mastery.</p>
-      <p>Theme, Your mistakes and Solve streak are unrated. Mode-used puzzles permanently cease to be rated first exposures or weak/exploration candidates; future Daily supply may widen or be shorter.</p>
-      <p>A rated first exposure rewards an independent solve. Using a hint, failing or abandoning counts as a rating loss. Mistakes within the three-attempt limit are allowed. Reviews and repeats are unrated.</p>
+      <p>Puzzles come from the Lichess puzzle database (CC0). The solution is the move played in the original game; another move can be good without being the solution. Your puzzle rating is separate from your playing strength.</p>
+      <p>Only Daily puzzles you have not seen before are rated. Solving one without a hint raises your rating; a hint, three wrong moves or giving up lowers it. Puzzles you see again are not rated.</p>
+      <p>Theme, Your mistakes and Solve streak never change your rating. A puzzle you play there does not come back as a rated Daily puzzle, so Daily may offer fewer new puzzles.</p>
     </details>
+    </>}
   </section>;
-}
-
-export function PuzzleImportInstructions() {
-  return <><p>Ask the operator to import puzzles into the application database:</p><code>{IMPORT_COMMAND}</code></>;
 }

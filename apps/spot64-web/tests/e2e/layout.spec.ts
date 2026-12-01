@@ -3,6 +3,7 @@ import { Chess } from 'chess.js';
 import { makeGameReview } from '../../src/components/review.test-fixtures';
 import type { PuzzleRunRead } from '../../src/api/types';
 import { prepareToday } from './today';
+import { movePiece } from './board';
 
 const daily = {
   utc_day: '2026-11-16', rating: 1200, rated_count: 0, provisional: true,
@@ -64,20 +65,33 @@ for (const viewport of [
   });
 }
 
-test('empty puzzle setup uses the canvas and summaries do not wait for a missing board', async ({ page }) => {
+test('empty puzzle library uses the canvas and shows only the way to get puzzles', async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 820 });
   await preparePuzzles(page, false);
   await page.goto('/puzzles');
-  await expect(page.getByText('No imported puzzles are available.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Get the desktop app', exact: true })).toBeVisible();
   const controls = page.getByRole('region', { name: 'Puzzle controls', exact: true });
   const canvas = (await page.locator('.puzzles-screen').boundingBox())!;
   const setup = (await controls.boundingBox())!;
   expect(Math.abs(setup.x - canvas.x)).toBeLessThanOrEqual(1);
   expect(Math.abs(setup.width - canvas.width)).toBeLessThanOrEqual(1);
-  const summary = (await page.getByRole('region', { name: 'Daily puzzle practice', exact: true }).boundingBox())!;
-  expect(summary.y - setup.y - setup.height).toBeLessThanOrEqual(24);
-  expect(summary.y).toBeGreaterThan(setup.y);
+  await expect(page.getByRole('region', { name: 'Daily puzzle practice', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: 'Daily', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Start daily', exact: true })).toHaveCount(0);
+});
+
+test('phone: the opponent’s last move is marked and a wrong move’s feedback is on screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await preparePuzzles(page, true);
+  await page.route('**/v1/puzzles/runs/*/moves', route => route.fulfill({ json: { ...run, wrong_attempts: 1, revision: 1 } }));
+  await page.goto('/puzzles');
+  const board = page.getByTestId('puzzle-board');
+  await expect(board.locator('square.last-move')).toHaveCount(2);
+  await expect(page.getByRole('radio', { name: 'Daily', exact: true })).toHaveCount(0);
+  await movePiece(page, board, 'a7', 'a6');
+  await expect(page.getByRole('heading', { name: 'a6 is not the solution' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try again', exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('status').filter({ hasText: 'Your move a6 is shown.' })).toHaveCount(1);
 });
 
 test('compact navigation expands without squeezing the workspace and dismisses with focus return', async ({ page }) => {

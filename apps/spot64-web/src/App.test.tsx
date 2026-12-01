@@ -163,7 +163,7 @@ describe('App', () => {
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('button', { name: 'Puzzles' }));
     expect(window.location.pathname).toBe('/puzzles');
     expect(await screen.findByRole('heading', { name: 'Puzzles' })).toBeInTheDocument();
-    expect(await screen.findByText('Import puzzles to begin.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Get puzzles' })).toBeInTheDocument();
   });
 
   it('requires identity onboarding on the puzzles deep link instead of treating it as unknown', () => {

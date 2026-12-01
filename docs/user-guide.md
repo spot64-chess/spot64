@@ -622,15 +622,16 @@ source-verified external lesson, not an engine diagnosis or a theme-mastery upda
 Open **Puzzles** after importing a catalog: in the desktop app with the buttons
 above, otherwise with the commands above. First-time players use the same display-name
 onboarding as other screens. With an empty catalog, the desktop app shows **Download puzzles** and
-**Choose a file…**, and a browser shows the local import command. When a mode has no
+**Choose a file…**; a browser says that puzzles come with the desktop app, links to its download,
+and offers **Check for puzzles** and **Practise mistakes from your games**. When a mode has no
 puzzles left, the screen says so and offers **Check for puzzles**. It never downloads a
 catalog by itself.
 
-The board starts after the opponent's setup move, with your solving side facing you.
+The board starts after the opponent's setup move, with your solving side facing you. The board marks the opponent's last move (the setup move, then each reply), and the panel names it, for example "White moved the knight from e4 to g5." While a puzzle is open the mode choice is hidden; the panel names the mode, such as **Theme puzzle · Fork**.
 Play the complete source continuation, including choosing the exact promotion piece; a legal alternative checkmate is also accepted.
-After each accepted move the server plays the next opponent move automatically. A legal move outside the source continuation stays on the board, with marked squares and **Try again** to return to the puzzle position. A different source move is not necessarily a bad chess move. There are **three wrong submissions total per scored run**, not three per turn; only the server changes this count.
+After each accepted move the server plays the next opponent move automatically. A legal move outside the source continuation stays on the board, with marked squares and **Try again** to return to the puzzle position; on a phone this feedback scrolls into view under the board. A move that is not the solution is not necessarily a bad chess move. There are **three wrong submissions total per scored run**, not three per turn; only the server changes this count.
 
-**Show hint** reveals the next of three levels without spending a wrong attempt.
+**Show hint** reveals the next of three levels without spending a wrong attempt. Asking for a hint while a wrong move is shown returns the board to the puzzle position, where the hint marks are.
 Previously requested hints remain visible for that turn, including after reload.
 The third hint may disclose the source move and remaining line. Hints reset on the
 next solving turn. These hints come from the imported puzzle, not the live game's
@@ -638,7 +639,7 @@ engine-hint endpoint.
 
 **Explain this move** analyzes the attempted move and offers legal step-through replies with board annotations. The engine can identify a mistake, a playable alternative or an inconclusive result. During an active scored round, requesting the full explanation counts as assistance, like the final hint. Engine unavailability is reported explicitly rather than replaced with an invented explanation.
 
-Reloading or returning to Puzzles resumes the active server-owned run, including across UTC midnight; no solution line or progress is saved in browser storage. Solved rounds show **Puzzle solved** beside the final board. After solving or using all three scored attempts, choose **Review solution**, **Retry unscored** for unlimited local retries, or **Next puzzle**. Review and unscored retries do not change the recorded rating, streak or mastery result.
+Reloading or returning to Puzzles resumes the active server-owned run, including across UTC midnight; no solution line or progress is saved in browser storage. Solved rounds show **Puzzle solved** beside the final board, with the rating change for a rated puzzle (for example "Puzzle rating 1200 → 1216 (+16)"). A Solve streak that ends shows **Streak over** with the length it reached and offers **Start a new streak**. After solving or using all three scored attempts, choose **Review solution**, **Practise again** for unlimited local retries, or **Next puzzle**. Review and practice retries do not change the recorded rating, streak or mastery result.
 **Abandon puzzle** ends the run without a content attempt. For Daily it closes
 the slot and loses rating when it is a rated first exposure; other modes are unrated.
 

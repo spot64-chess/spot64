@@ -52,10 +52,10 @@ test('keyboard chooses modes, finishes before switching, resumes binding and exp
   await page.keyboard.press('Tab'); await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Abandon puzzle', exact: true })).toBeEnabled();
   expect(starts).toEqual([{ mode: 'theme', theme: 'fork' }]);
-  await expect(page.getByRole('radio', { name: 'Solve streak', exact: true })).toBeDisabled();
+  await expect(page.getByRole('radio', { name: 'Solve streak', exact: true })).toHaveCount(0);
   await page.reload();
-  await expect(themeRadio).toBeChecked();
-  await expect(page.getByText('Finish or abandon the active puzzle before switching modes.')).toBeVisible();
+  await expect(page.getByText('Theme puzzle · Fork', { exact: true })).toBeVisible();
+  await expect(themeRadio).toHaveCount(0);
   await page.getByRole('button', { name: 'Abandon puzzle', exact: true }).focus(); await page.keyboard.press('Enter');
   const streakRadio = page.getByRole('radio', { name: 'Solve streak', exact: true });
   await expect(streakRadio).toBeEnabled();
