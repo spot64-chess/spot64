@@ -151,7 +151,7 @@ for (const width of [1280, 390]) {
       await expectActive('Profile');
       for (const [label, route, heading] of [
         ['Opening Explorer', '/explorer', 'Opening Explorer'],
-        ['Famous Games', '/famous', 'Study Famous Games'],
+        ['Famous games', '/famous', 'Famous games'],
       ]) {
         await openPlace('Library');
         await page.getByRole('button', { name: label, exact: true }).click();

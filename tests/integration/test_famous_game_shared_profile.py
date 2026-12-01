@@ -1,4 +1,7 @@
+from __future__ import annotations
+
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,7 +17,7 @@ client = TestClient(app)
 
 
 @pytest.fixture(autouse=True)
-def setup_db():
+def setup_db() -> None:
     create_db_and_tables()
 
 
@@ -46,6 +49,7 @@ def test_famous_game_attempt_updates_shared_profile() -> None:
 
     assert response.status_code == 200, response.text
     assert response.json()["success"] is True
+    assert response.json()["scored"] is True
 
     with next(get_session()) as session:
         item = session.get(ContentItem, game_id)
@@ -81,6 +85,122 @@ def test_famous_game_attempt_grades_the_submitted_move() -> None:
 
     assert response.status_code == 200, response.text
     assert response.json()["success"] is False
+    assert response.json()["scored"] is True
+
+
+@pytest.mark.parametrize("first_payload", [{"move": "Bxf6"}, {"revealed": True}])
+def test_only_first_famous_game_outcome_updates_skills(first_payload: dict[str, object]) -> None:
+    player_id = str(uuid.uuid4())
+    token = _create_player_profile(player_id)
+    url = "/v1/content/famous-games/morphy-opera-1858/attempts"
+    headers = {"Authorization": f"Bearer {token}"}
+    request = {
+        "player_id": player_id,
+        "decision_id": "opera-open-lines",
+        "hint_assisted": False,
+    }
+    first = client.post(url, headers=headers, json={**request, "response_payload": first_payload})
+    assert first.status_code == 200, first.text
+    assert first.json()["scored"] is True
+    assert first.json()["success"] is False
+    assert first.json()["hint_assisted"] is ("revealed" in first_payload)
+
+    with next(get_session()) as session:
+        before = {
+            skill.concept_code: skill.model_dump()
+            for skill in session.exec(
+                select(SkillState).where(SkillState.player_id == player_id)
+            ).all()
+        }
+    assert before
+
+    second = client.post(
+        url, headers=headers, json={**request, "response_payload": {"move": "Nxb5"}}
+    )
+    assert second.status_code == 200, second.text
+    assert second.json()["success"] is True
+    assert second.json()["scored"] is False
+    with next(get_session()) as session:
+        after = {
+            skill.concept_code: skill.model_dump()
+            for skill in session.exec(
+                select(SkillState).where(SkillState.player_id == player_id)
+            ).all()
+        }
+        assert after == before
+        attempts = {
+            attempt.id: attempt
+            for attempt in session.exec(
+                select(ContentAttempt).where(ContentAttempt.player_id == player_id)
+            ).all()
+        }
+        assert len(attempts) == 2
+        assert attempts[first.json()["id"]].response_payload == {
+            **first_payload,
+            "scored": True,
+            "decision_id": "opera-open-lines",
+        }
+        assert attempts[second.json()["id"]].response_payload["move"] == "Nxb5"
+        assert attempts[second.json()["id"]].response_payload["scored"] is False
+
+
+def test_simultaneous_famous_game_attempts_score_once() -> None:
+    player_id = str(uuid.uuid4())
+    token = _create_player_profile(player_id)
+
+    def submit() -> dict[str, object]:
+        response = client.post(
+            "/v1/content/famous-games/morphy-opera-1858/attempts",
+            headers={"Authorization": f"Bearer {token}"},
+            json={
+                "player_id": player_id,
+                "decision_id": "opera-open-lines",
+                "hint_assisted": False,
+                "response_payload": {"move": "Nxb5"},
+            },
+        )
+        assert response.status_code == 200, response.text
+        return dict(response.json())
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(submit)
+        second = pool.submit(submit)
+        results = [first.result(), second.result()]
+    assert {result["scored"] for result in results} == {True, False}
+    assert len({result["id"] for result in results}) == 2
+
+
+@pytest.mark.parametrize(
+    "bad_payload",
+    [
+        {},
+        {"move": "Bxf6", "revealed": True},
+        {"move": "  "},
+        {"move": False},
+        {"revealed": False},
+        {"revealed": 1},
+        {"move": "e4"},
+    ],
+)
+def test_famous_game_attempt_rejects_invalid_outcomes(bad_payload: dict[str, object]) -> None:
+    player_id = str(uuid.uuid4())
+    token = _create_player_profile(player_id)
+    response = client.post(
+        "/v1/content/famous-games/morphy-opera-1858/attempts",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "player_id": player_id,
+            "decision_id": "opera-open-lines",
+            "hint_assisted": False,
+            "response_payload": bad_payload,
+        },
+    )
+    assert response.status_code == 422, response.text
+    with next(get_session()) as session:
+        assert not session.exec(
+            select(ContentAttempt).where(ContentAttempt.player_id == player_id)
+        ).all()
+        assert not session.exec(select(SkillState).where(SkillState.player_id == player_id)).all()
 
 
 def test_famous_game_attempt_rejects_unknown_decision() -> None:

@@ -116,7 +116,10 @@ def _observations(
         .where(ContentAttempt.player_id == player_id, ContentItem.domain == "famous_games")
     ).all()
     for content_attempt, item in content:
-        if content_attempt.completed_at is None:
+        if (
+            content_attempt.completed_at is None
+            or content_attempt.response_payload.get("scored") is False
+        ):
             continue
         for skill_id, weight in item.skill_mapping.items():
             if weight > 0:

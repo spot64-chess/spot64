@@ -1,7 +1,10 @@
+from __future__ import annotations
+
 from datetime import UTC, datetime, timedelta
 
 import chess
 import pytest
+from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
 from spot64.api.game_profile_rebuild import rebuild_game_profile
@@ -294,3 +297,42 @@ def test_rebuild_keeps_retirement_and_historical_applied_skill_semantics(
     historical = session.get(SkillState, (OWNER, "historical.skill"))
     assert historical is not None and historical.retired_at is None
     assert (historical.alpha, historical.beta) == (3.5, 2)
+
+
+def test_deletion_rebuild_does_not_score_a_famous_game_retry(
+    client: TestClient, db_session: Session
+) -> None:
+    owner = client.post("/v1/players", json={"id": OWNER})
+    assert owner.status_code == 200, owner.text
+    headers = {"Authorization": f"Bearer {owner.json()['access_token']}"}
+    game, _, _ = _game_source(db_session, START)
+    removed_game_id = str(game.id)
+    db_session.commit()
+
+    url = "/v1/content/famous-games/morphy-opera-1858/attempts"
+    attempt = {"player_id": OWNER, "decision_id": "opera-open-lines", "hint_assisted": False}
+    first = client.post(
+        url, headers=headers, json={**attempt, "response_payload": {"revealed": True}}
+    )
+    assert first.status_code == 200, first.text
+    assert first.json()["scored"] is True
+    repeated = client.post(
+        url, headers=headers, json={**attempt, "response_payload": {"move": "Nxb5"}}
+    )
+    assert repeated.status_code == 200, repeated.text
+    assert repeated.json()["scored"] is False
+
+    def skills() -> dict[str, tuple[float, float, datetime | None]]:
+        db_session.expire_all()
+        return {
+            skill.concept_code: (skill.alpha, skill.beta, skill.last_updated)
+            for skill in db_session.exec(
+                select(SkillState).where(SkillState.player_id == OWNER)
+            ).all()
+        }
+
+    before = skills()
+    assert before
+    deleted = client.post("/v1/games/delete", headers=headers, json={"game_ids": [removed_game_id]})
+    assert deleted.status_code == 200, deleted.text
+    assert skills() == before

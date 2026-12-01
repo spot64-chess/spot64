@@ -4,6 +4,17 @@ import { Button, Panel } from './Primitives';
 import { Rules } from './Study';
 import { PackLessonPlayer } from './PackLessonPlayer';
 
+/** What a pack's or lesson's check state means for the player. */
+const STATE_LABELS: Record<string, string> = {
+  pending: 'Waiting to be checked',
+  verifying: 'Checking…',
+  verified: 'Ready',
+  rejected: 'Not usable',
+  failed: 'Check failed',
+  unavailable: 'Could not be checked',
+};
+const stateLabel = (state: string) => STATE_LABELS[state] ?? state;
+
 export function LessonPacksPanel() {
   const [packs, setPacks] = useState<PackRead[]>([]);
   const [lesson, setLesson] = useState<LessonRead | null>(null);
@@ -14,7 +25,9 @@ export function LessonPacksPanel() {
   const [refresh, setRefresh] = useState(0);
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
-  const lessonOpener = useRef<HTMLButtonElement | null>(null);
+  // The lesson whose Open button gets focus back when the lesson closes, and those buttons by lesson.
+  const returnFocusTo = useRef<string | null>(null);
+  const openButtons = useRef(new Map<string, HTMLButtonElement>());
   const uninstallButtons = useRef(new Map<string, HTMLButtonElement>());
   const cancelButton = useRef<HTMLButtonElement>(null);
   const cancelledUninstall = useRef<string | null>(null);
@@ -25,6 +38,11 @@ export function LessonPacksPanel() {
       cancelledUninstall.current = null;
     }
   }, [confirmId]);
+  useEffect(() => {
+    if (lesson || !returnFocusTo.current) return;
+    openButtons.current.get(returnFocusTo.current)?.focus();
+    returnFocusTo.current = null;
+  }, [lesson, packs]);
   useEffect(() => {
     let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -48,29 +66,32 @@ export function LessonPacksPanel() {
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Lesson pack request failed.'); }
     finally { locked.current = false; setBusy(false); }
   }
-  return <>
-    {lesson && <PackLessonPlayer key={`${lesson.pack_id}/${lesson.id}`} lesson={lesson} onClose={() => { setLesson(null); lessonOpener.current?.focus(); }} />}
-  <Panel aria-labelledby={headingId}>
+  // An open lesson takes the place of the list, so it appears where the player is looking.
+  if (lesson) return <PackLessonPlayer key={`${lesson.pack_id}/${lesson.id}`} lesson={lesson} onClose={() => {
+    returnFocusTo.current = `${lesson.pack_id}/${lesson.id}`;
+    setLesson(null);
+  }} />;
+  return <Panel aria-labelledby={headingId}>
     <h2 id={headingId} ref={heading} tabIndex={-1}>Community lesson packs</h2>
-    <p>Install a local JSON file. Each lesson is verified on this device before play. Packs are not from your games and never change progress, skills or diagnosis.</p>
-    <div className="pack-tools"><label>Lesson pack JSON file <input type="file" accept=".json,application/json" disabled={busy} onChange={event => {
+    <p>Add lesson packs that other players share as a file. Spot64 checks every lesson before you can play it. Pack lessons are practice only: they do not change your progress or skills.</p>
+    <div className="pack-tools"><label>Add a lesson pack file <input type="file" accept=".json,application/json" disabled={busy} onChange={event => {
       const file = event.target.files?.[0];
       event.target.value = '';
       if (!file) return;
-      if (file.size > MAX_PACK_BYTES) { setError('Lesson pack files must be at most 512 KiB.'); return; }
+      if (file.size > MAX_PACK_BYTES) { setError('A lesson pack file must be at most 512 KB.'); return; }
       void act(() => LessonPacksApi.install(file));
     }} /></label>
-    <Button disabled={busy} onClick={() => setRefresh(value => value + 1)}>Refresh lesson packs</Button></div>
+    <Button disabled={busy} onClick={() => setRefresh(value => value + 1)}>Refresh the list</Button></div>
     {error && <p role="alert">{error}</p>}
-    {packs.length === 0 && <p>No community packs installed.</p>}
-    <ul className="pack-list" aria-label="Installed lesson packs">{packs.map(pack => <li key={pack.id}>
+    {packs.length === 0 && <p>You have no lesson packs yet.</p>}
+    <ul className="pack-list" aria-label="Your lesson packs">{packs.map(pack => <li key={pack.id}>
       <h3>{pack.title}</h3>
-      <p className="meta">Author: {pack.author} · Licence: {pack.licence} · Version: {pack.version}</p>
+      <p className="meta">By {pack.author} · Licence: {pack.licence} · Version {pack.version}</p>
       {pack.description && <p>{pack.description}</p>}
-      <p role="status">{pack.state === 'unavailable' ? 'Verification unavailable' : pack.state}{pack.reason ? `: ${pack.reason}` : ''}</p>
+      <p role="status">{stateLabel(pack.state)}{pack.reason ? `: ${pack.reason}` : ''}</p>
       {pack.state !== 'unavailable' && <ul aria-label={`${pack.title} lessons`}>{pack.lessons.map(item => <li key={item.id}>
-        <span>{item.title} — {item.state}{item.failing_ply !== null ? ` (ply ${item.failing_ply})` : ''}{item.reason ? `: ${item.reason}` : ''}</span>{' '}
-        {pack.state === 'verified' && item.state === 'verified' && <Button disabled={busy} onClick={event => { lessonOpener.current = event.currentTarget; void act(async () => setLesson(await LessonPacksApi.lesson(pack.id, item.id)), false); }}>Open {item.title}</Button>}
+        <span>{item.title}: {stateLabel(item.state)}{item.failing_ply !== null ? `, problem at solution move ${item.failing_ply}` : ''}{item.reason ? `. ${item.reason}` : ''}</span>{' '}
+        {pack.state === 'verified' && item.state === 'verified' && <Button ref={button => { const key = `${pack.id}/${item.id}`; if (button) openButtons.current.set(key, button); else openButtons.current.delete(key); }} disabled={busy} onClick={() => { void act(async () => setLesson(await LessonPacksApi.lesson(pack.id, item.id)), false); }}>Open {item.title}</Button>}
       </li>)}</ul>}
       <Rules title="Source and installation">
         <p title={pack.sha256}>SHA-256: {pack.sha256.slice(0, 12)} · Installed: {new Date(pack.installed_at).toLocaleString()}</p>
@@ -78,11 +99,10 @@ export function LessonPacksPanel() {
       </Rules>
       {(pack.state === 'failed' || pack.state === 'unavailable') && <Button disabled={busy} onClick={() => { void act(() => LessonPacksApi.retry(pack.id)); }}>Retry {pack.title}</Button>}
       {confirmId === pack.id ? <div role="group" aria-label={`Confirm uninstall ${pack.title}`}>
-        <p>Uninstall {pack.title} and all its lessons? Keep your original file to reinstall and verify again.</p>
-        <Button disabled={busy} onClick={() => { void act(async () => { await LessonPacksApi.uninstall(pack.id); setConfirmId(null); if (lesson?.pack_id === pack.id) { lessonOpener.current = null; setLesson(null); } heading.current?.focus(); }); }}>Confirm uninstall {pack.title}</Button>
+        <p>Uninstall {pack.title} and all its lessons? Keep your file: you can add it again later, and Spot64 checks it again.</p>
+        <Button disabled={busy} onClick={() => { void act(async () => { await LessonPacksApi.uninstall(pack.id); setConfirmId(null); heading.current?.focus(); }); }}>Confirm uninstall {pack.title}</Button>
         <Button ref={cancelButton} disabled={busy} onClick={() => { cancelledUninstall.current = pack.id; setConfirmId(null); }}>Cancel uninstall</Button>
       </div> : <Button ref={button => { if (button) uninstallButtons.current.set(pack.id, button); else uninstallButtons.current.delete(pack.id); }} disabled={busy} onClick={() => setConfirmId(pack.id)}>Uninstall {pack.title}</Button>}
     </li>)}</ul>
-  </Panel>
-  </>;
+  </Panel>;
 }

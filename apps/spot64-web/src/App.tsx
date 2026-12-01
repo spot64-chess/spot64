@@ -22,6 +22,7 @@ const PgnImportScreen = lazy(() => import('./components/PgnImportScreen').then(m
 const AnalysisScreen = lazy(() => import('./components/AnalysisScreen').then(module => ({ default: module.AnalysisScreen })));
 const FamousGameStudyScreen = lazy(() => import('./components/FamousGameStudyScreen').then(module => ({ default: module.FamousGameStudyScreen })));
 const OpeningExplorerScreen = lazy(() => import('./components/OpeningExplorerScreen').then(module => ({ default: module.OpeningExplorerScreen })));
+const RepertoireStudy = lazy(() => import('./components/RepertoireStudy').then(module => ({ default: module.RepertoireStudy })));
 const DailyTrainingScreen = lazy(() => import('./components/DailyTrainingScreen').then(module => ({ default: module.DailyTrainingScreen })));
 const ProfileScreen = lazy(() => import('./components/ProfileScreen').then(module => ({ default: module.ProfileScreen })));
 const CoachDashboardScreen = lazy(() => import('./components/CoachDashboardScreen').then(module => ({ default: module.CoachDashboardScreen })));
@@ -221,7 +222,7 @@ function App() {
       '/': 'Today', '/play': 'Play', '/games': 'Your games', '/analysis': 'Analysis',
       '/training': 'Train', '/puzzles': 'Puzzles', '/profile': 'Profile',
       '/coach': 'Coach', '/library': 'Library', '/import': 'Import games',
-      '/famous': 'Famous Games', '/explorer': 'Opening Explorer', '/settings': 'Settings',
+      '/famous': 'Famous games', '/explorer': 'Opening Explorer', '/repertoires': 'Your repertoires', '/settings': 'Settings',
       '/style-guide': 'Style guide',
     };
     document.title = `${!hasIdentity && pathname !== '/settings' ? 'Welcome' : titles[pathname] ?? (pathname.startsWith('/games/') ? 'Game review' : 'Page not found')} · Spot64`;
@@ -290,7 +291,7 @@ function App() {
   </EmptyState>;
   const isKnownPath = gameAnalysisId !== null || [
     '/', '/play', '/import', '/famous', '/analysis', '/games',
-    '/explorer', '/training', '/puzzles', '/profile', '/coach', '/library', '/settings',
+    '/explorer', '/repertoires', '/training', '/puzzles', '/profile', '/coach', '/library', '/settings',
   ].includes(pathname);
   if (gameAnalysisId !== null) {
     screen = (
@@ -359,6 +360,9 @@ function App() {
     case '/explorer':
       screen = <OpeningExplorerScreen />;
       break;
+    case '/repertoires':
+      screen = <RepertoireStudy />;
+      break;
     case '/training':
       screen = <DailyTrainingScreen />;
       break;
@@ -381,12 +385,14 @@ function App() {
       screen = (
         <section className="library-screen working-screen">
           <header><p className="eyebrow">Study</p><h1>Library</h1>
-          <p>Explore an opening, study a master game, or bring your own game to review.</p></header>
+          <p>Explore an opening, practise your repertoire, study a master game, or bring your own game to review.</p></header>
           <div className="library-links study-cards" role="group" aria-label="Choose a study path">
             <Button className="study-card" variant="primary" aria-label="Opening Explorer" aria-describedby="library-explorer" onClick={() => navigate('/explorer')}>
               <PieceMark piece="pawn" /><strong>Opening Explorer</strong><span id="library-explorer">Learn the ideas behind the first moves</span></Button>
-            <Button className="study-card" aria-label="Famous Games" aria-describedby="library-famous" onClick={() => navigate('/famous')}>
-              <PieceMark piece="queen" /><strong>Famous Games</strong><span id="library-famous">Find the moves of the masters</span></Button>
+            <Button className="study-card" aria-label="Your repertoires" aria-describedby="library-repertoires" onClick={() => navigate('/repertoires')}>
+              <PieceMark piece="knight" /><strong>Your repertoires</strong><span id="library-repertoires">Practise the openings you play</span></Button>
+            <Button className="study-card" aria-label="Famous games" aria-describedby="library-famous" onClick={() => navigate('/famous')}>
+              <PieceMark piece="queen" /><strong>Famous games</strong><span id="library-famous">Find the moves of the masters</span></Button>
             <Button className="study-card" aria-label="Import games" aria-describedby="library-import" onClick={() => navigate('/import')}>
               <PieceMark piece="rook" /><strong>Import games</strong><span id="library-import">Bring your own games to review</span></Button>
           </div>
@@ -400,7 +406,7 @@ function App() {
 
   const isSelected = (path: string) => pathname === path
     || (path === '/games' && (pathname.startsWith('/games/') || ['/analysis', '/import'].includes(pathname)))
-    || (path === '/library' && ['/famous', '/explorer'].includes(pathname));
+    || (path === '/library' && ['/famous', '/explorer', '/repertoires'].includes(pathname));
   const navigationButton = ([label, path]: [string, string], startsGroup = false) => {
     const selected = isSelected(path);
     return (

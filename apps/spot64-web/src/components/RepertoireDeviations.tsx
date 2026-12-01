@@ -23,26 +23,26 @@ export function RepertoireDeviations({ repertoireId, blocked, practise }: {
       if (owner === getStoredPlayerId()) setResult({ owner, value: { report: comparison } });
     } catch (caught) {
       if (owner === getStoredPlayerId()) {
-        setResult({ owner, value: { error: caught instanceof Error ? caught.message : 'Could not compare imported games.' } });
+        setResult({ owner, value: { error: caught instanceof Error ? caught.message : 'Could not compare your games.' } });
       }
     } finally {
       setLoading(false);
     }
   };
 
-  return <section aria-label="Repertoire departures">
-    <h4>Repertoire departures</h4>
-    <Button disabled={blocked || loading} onClick={() => void compare()}>Compare imported games</Button>
-    <p>Games linked to a Play session are not included.</p>
-    {loading && <p role="status">Comparing imported games…</p>}
+  return <section aria-labelledby="repertoire-compare-title">
+    <h3 id="repertoire-compare-title">Compare with your games</h3>
+    <p>See where your imported games left this repertoire. Games you played against Spot64 are not included.</p>
+    <Button disabled={blocked || loading} onClick={() => void compare()}>Compare with your games</Button>
+    {loading && <p role="status">Comparing your games…</p>}
     {value && 'error' in value && <p role="alert">{value.error}</p>}
     {report && <>
-      <p>Matched a saved decision: {report.covered_games} · No usable match: {report.uncovered_games}</p>
-      {!report.covered_games && !report.uncovered_games && <p>No eligible imported games to compare.</p>}
-      {!!report.covered_games && !report.deviations.length && <p>No departures found at covered decisions.</p>}
-      {!!report.deviations.length && <ol aria-label="First departures by frequency">
+      <p>{report.covered_games} {report.covered_games === 1 ? 'game reached' : 'games reached'} this repertoire; {report.uncovered_games} did not.</p>
+      {!report.covered_games && !report.uncovered_games && <p>None of your imported games can be compared yet.</p>}
+      {!!report.covered_games && !report.deviations.length && <p>Your games followed your saved lines every time.</p>}
+      {!!report.deviations.length && <ol aria-label="Where your games left this repertoire, most often first">
         {report.deviations.map(move => <li key={`${move.node_id}:${move.uci}:${move.played_by}`}>
-          {move.played_by === 'you' ? 'You' : 'Opponent'} played {move.san} in {move.games} {move.games === 1 ? 'game' : 'games'}.{' '}
+          {move.played_by === 'you' ? 'You' : 'Your opponent'} played {move.san} instead, in {move.games} {move.games === 1 ? 'game' : 'games'}.{' '}
           <Button disabled={blocked} onClick={() => practise(move.node_id)}>Practise before {move.san}</Button>
         </li>)}
       </ol>}

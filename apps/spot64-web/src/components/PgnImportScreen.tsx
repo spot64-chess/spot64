@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { ApiClient, ensurePlayerAuthorization, getOrCreatePlayerId, getStoredPlayerId } from '../api/client';
+import { ApiClient, DuplicateGameError, ensurePlayerAuthorization, getOrCreatePlayerId, getStoredPlayerId } from '../api/client';
 import type { LessonSpec, OnlineGameImportResponse, OnlineGameSource } from '../api/types';
 import { CriticalMomentReview } from './CriticalMomentReview';
 import { diagnosisName } from './diagnosisName';
@@ -71,6 +71,8 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
     setOwnerColor(matches.length === 1 ? matches[0] : 'white');
   }, [pgn, displayName]);
   const [error, setError] = useState<string | null>(null);
+  // The saved copy when the pasted game is already in Your games.
+  const [duplicateGameId, setDuplicateGameId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [statusText, setStatusText] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -107,6 +109,7 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
 
     setLoading(true);
     setError(null);
+    setDuplicateGameId(null);
     setNotice(null);
     setStatusText('Creating game...');
     setLessons([]);
@@ -147,7 +150,10 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
       setLessons(verifiedLessons);
       setStatusText(null);
     } catch (e: unknown) {
-      if (!signal.aborted) setError(e instanceof Error ? e.message : 'Unknown error occurred');
+      if (!signal.aborted) {
+        if (e instanceof DuplicateGameError) setDuplicateGameId(e.gameId);
+        setError(e instanceof Error ? e.message : 'Unknown error occurred');
+      }
     } finally {
       if (!signal.aborted) {
         setLoading(false);
@@ -246,7 +252,8 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
       {statusText && <div className="status" role="status" data-testid="import-status">{statusText}</div>}
       {notice && <p role="status" data-testid="import-notice">{notice}</p>}
 
-      {error && <div className="error" role="alert" data-testid="import-error">{error}</div>}
+      {error && <div className="error" role="alert" data-testid="import-error">{error}{duplicateGameId && onOpenGame
+        ? <> <Button variant="secondary" onClick={() => onOpenGame(duplicateGameId)}>Open the saved game</Button></> : null}</div>}
 
 
       {analyzedGameId && onExploreAnalysis && (

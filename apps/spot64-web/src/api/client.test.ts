@@ -104,13 +104,15 @@ describe('ApiClient', () => {
     localStorage.setItem('spot64_player_id', 'other-player');
     mockFetch.mockResolvedValueOnce({
       ok: true,
-      json: async () => ({ id: 'attempt-1', success: true, hint_assisted: false }),
+      json: async () => ({ id: 'attempt-1', success: true, hint_assisted: false, scored: false }),
     });
     const attempt = {
       player_id: 'player-1', decision_id: 'opera-open-lines',
       hint_assisted: false, response_payload: { move: 'Nxb5' },
     };
-    await ApiClient.recordFamousGameAttempt('morphy-opera-1858', attempt);
+    await expect(ApiClient.recordFamousGameAttempt('morphy-opera-1858', attempt)).resolves.toMatchObject({
+      success: true, scored: false,
+    });
     expect(mockFetch).toHaveBeenCalledWith('/v1/content/famous-games/morphy-opera-1858/attempts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-1' },

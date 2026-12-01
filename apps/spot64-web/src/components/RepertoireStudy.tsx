@@ -114,7 +114,7 @@ export function RepertoireStudy() {
       const imported = await RepertoireApi.importPgn(pgn);
       setRepertoires(items => [...items, ...imported]);
       select(imported[0].id);
-      setStatus(`Imported ${imported.length} repertoire record${imported.length === 1 ? '' : 's'} with all variations.`);
+      setStatus(`Added ${imported.length} ${imported.length === 1 ? 'repertoire' : 'repertoires'} with all ${imported.length === 1 ? 'its' : 'their'} lines.`);
       setPgn('');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not import repertoire.');
@@ -134,7 +134,7 @@ export function RepertoireStudy() {
     try {
       const result = await RepertoireApi.review(selected.id, attempt);
       setRepertoires(items => items.map(item => item.id === selected.id ? result.repertoire : item));
-      setStatus(`${result.success ? 'Saved continuation — reviewed.' : 'Legal move, but not a saved continuation — Again.'} Next due ${new Date(result.next_review_at).toLocaleString()}.`);
+      setStatus(`${result.success ? 'That is one of your saved moves.' : 'Not one of your saved moves, so this position comes back sooner.'} Next practice ${new Date(result.next_review_at).toLocaleString()}.`);
       setRetry(null);
       setDrilling(false);
     } catch (caught) {
@@ -149,70 +149,83 @@ export function RepertoireStudy() {
         }
         setRefreshRequested(true);
       }
-      setError(caught instanceof Error ? caught.message : 'Could not record review. Retry the same submission.');
+      setError(caught instanceof Error ? caught.message : 'Could not save this practice move. Send it again.');
     } finally {
       pending.current = false;
       setBusy(false);
     }
   };
 
-  return <Panel className="repertoire-study" aria-label="My repertoires">
-    <h2>My repertoires</h2>
-    <p>Import your own standard-chess PGN. Every record and nested variation is retained. Practise either side to move; no engine answers, ratings or awards.</p>
-    <div className="repertoire-import">
-    <label htmlFor="repertoire-pgn">Repertoire PGN</label>
+  const importForm = <Panel className="repertoire-import" aria-labelledby="repertoire-import-title">
+    <h2 id="repertoire-import-title">Add a repertoire</h2>
+    <p>Paste the lines you play as PGN, or choose a PGN file. Side lines (variations) are kept.</p>
+    <label htmlFor="repertoire-pgn">Paste PGN</label>
     <textarea id="repertoire-pgn" value={pgn} onChange={event => setPgn(event.target.value)} maxLength={MAX_PGN_BYTES} disabled={blocked} />
-    <label htmlFor="repertoire-file">Choose repertoire PGN file (up to 256 KiB)</label>
+    <label htmlFor="repertoire-file">Or choose a PGN file (up to 256 KB)</label>
     <input id="repertoire-file" type="file" accept=".pgn,text/plain,application/x-chess-pgn" disabled={blocked} onChange={event => {
       const file = event.target.files?.[0];
       if (!file) return;
-      if (file.size > MAX_PGN_BYTES) { setError('Repertoire PGN must be at most 256 KiB.'); return; }
-      void file.text().then(text => { setPgn(text); setError(''); }).catch(() => setError('Could not read PGN file.'));
+      if (file.size > MAX_PGN_BYTES) { setError('The PGN file must be at most 256 KB.'); return; }
+      void file.text().then(text => { setPgn(text); setError(''); }).catch(() => setError('Could not read the PGN file.'));
     }} />
-    <Button disabled={blocked || !pgn.trim()} onClick={() => void importPgn()}>Import repertoire</Button>
-    </div>
-    {loading && <p role="status">Loading repertoires…</p>}
+    <Button variant={repertoires.length ? 'secondary' : 'primary'} disabled={blocked || !pgn.trim()} onClick={() => void importPgn()}>Add repertoire</Button>
+  </Panel>;
+
+  return <section className="repertoires-screen working-screen" aria-labelledby="repertoires-title" data-testid="repertoires">
+    <header>
+      <p className="eyebrow">Library</p>
+      <h1 id="repertoires-title">Your repertoires</h1>
+      <p>Save the openings you play, then practise them move by move. Spot64 checks your moves against your saved lines; there are no ratings or engine answers here.</p>
+    </header>
+    {loading && <p role="status">Loading your repertoires…</p>}
     {error && <p role="alert">{error}</p>}
-    {status && <p role="status">{status}</p>}
-    {retry && !busy && <Button onClick={() => void submit(retry)}>Retry same submission</Button>}
-    <ul className="repertoire-list" aria-label="Saved repertoires">
+    {!selected && status && <p role="status">{status}</p>}
+    {!loading && !repertoires.length && <p>You have no repertoires yet. Add one below.</p>}
+    {!!repertoires.length && <ul className="repertoire-list" aria-label="Saved repertoires">
       {repertoires.map(item => <li key={item.id}>
         <Button disabled={blocked} aria-pressed={selectedId === item.id} onClick={() => select(item.id)}>{item.title}</Button>
-        <span> {item.reviewed_decisions} / {item.total_decisions} decisions reviewed · {item.due_decisions} due</span>
+        <span> {practised(item)}</span>
       </li>)}
-    </ul>
-    {selected && node && <section className="repertoire-study" aria-label="Saved repertoire playback">
-      <h3>{selected.title}</h3>
-      <p>Coverage: {selected.reviewed_decisions} / {selected.total_decisions} saved decision positions reviewed at least once (including Again). Leaves are not decisions. Due: {selected.due_decisions}; due includes unreviewed positions.</p>
-      <RepertoireDeviations key={selected.id} repertoireId={selected.id} blocked={blocked}
-        practise={position => select(selected.id, position, true)} />
-      <p>{node.fen.split(' ')[1] === 'w' ? 'White' : 'Black'} to move. {decision ? `${decision.reviewed ? 'Reviewed' : 'Not reviewed'} · ${decision.due ? 'Due now' : `Next due ${new Date(decision.next_review_at!).toLocaleString()}`}` : 'End of saved line — no drill here.'}</p>
+    </ul>}
+    {selected && node && <section className="repertoire-study" aria-labelledby="repertoire-title">
+      <h2 id="repertoire-title">{selected.title}</h2>
       <div className="board-workspace">
       <div className="board-workspace__board"><CoachBoard key={`${selected.id}:${nodeId}:${drilling}`} fen={node.fen}
         orientation={node.fen.split(' ')[1] === 'w' ? 'white' : 'black'} flippable
         disabled={!drilling || blocked} deferMoveToParent resetAfterAttempt
         testId="repertoire-board"
         onMove={uci => submit({ attempt_id: crypto.randomUUID(), node_id: nodeId, submitted_move: uci })} /></div>
-      <div className="board-workspace__side">
-      {drilling ? <p>Play one saved continuation. A legal different move is recorded as Again; an illegal move is not a review.</p> : <Button disabled={blocked || !decision} onClick={() => { setDrilling(true); setStatus(''); }}>Practise this position</Button>}
+      <Panel className="board-workspace__side working-controls" aria-label="Repertoire practice">
+      <p>{node.fen.split(' ')[1] === 'w' ? 'White' : 'Black'} to move. {decision ? `${decision.reviewed ? 'Practised' : 'Not practised yet'} · ${decision.due ? 'Due now' : `Next practice ${new Date(decision.next_review_at!).toLocaleString()}`}` : 'End of this line: nothing to practise here.'}</p>
+      {status && <p role="status">{status}</p>}
+      {retry && !busy && <Button onClick={() => void submit(retry)}>Send the move again</Button>}
+      {drilling ? <p>Play one of your saved moves. A different legal move counts as a miss, and the position comes back sooner.</p> : <Button variant="primary" disabled={blocked || !decision} onClick={() => { setDrilling(true); setStatus(''); }}>Practise this position</Button>}
       <Button disabled={blocked || !selected.due_decisions} onClick={() => {
         const due = selected.decisions.find(item => item.due);
         if (due) select(selected.id, due.node_id, true);
       }}>Practise next due</Button>
-      <div className="working-actions" role="group" aria-label="Repertoire navigation">
+      <div className="working-actions" role="group" aria-label="Move through your lines">
         <Button disabled={blocked || node.parent === null} onClick={() => select(selected.id, 0)}>First position</Button>
         <Button disabled={blocked || node.parent === null} onClick={() => select(selected.id, node.parent!)}>Previous position</Button>
         <Button disabled={blocked || !node.children.length} onClick={() => select(selected.id, node.children[0])}>Next position</Button>
       </div>
-      {!drilling && <ol className="repertoire-moves" aria-label="Repertoire variations">
+      {!drilling && <ol className="repertoire-moves" aria-label="Your lines">
         {analysisEntries(selected.tree).map(({ id, depth }) => <li key={id} style={{ paddingInlineStart: `${Math.min(depth, 4) * 0.75}rem` }}>
           <Button disabled={blocked} aria-current={nodeId === id ? 'step' : undefined} onClick={() => select(selected.id, id)}>
             {depth ? 'Variation: ' : ''}{analysisMoveLabel(selected.tree, id)}
           </Button>
         </li>)}
       </ol>}
+      </Panel>
       </div>
-      </div>
+      <RepertoireDeviations key={selected.id} repertoireId={selected.id} blocked={blocked}
+        practise={position => select(selected.id, position, true)} />
     </section>}
-  </Panel>;
+    {importForm}
+  </section>;
+}
+
+/** "3 of 6 positions practised, 2 due now." Positions at the end of a line are not counted: there is nothing to play there. */
+function practised(item: RepertoireRead): string {
+  return `${item.reviewed_decisions} of ${item.total_decisions} ${item.total_decisions === 1 ? 'position' : 'positions'} practised, ${item.due_decisions} due now.`;
 }

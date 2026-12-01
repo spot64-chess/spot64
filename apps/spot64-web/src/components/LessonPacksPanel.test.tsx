@@ -17,54 +17,51 @@ beforeEach(() => { vi.resetAllMocks(); vi.mocked(LessonPacksApi.list).mockResolv
 afterEach(() => vi.useRealTimers());
 
 describe('community lesson packs', () => {
-  it('shows provenance and rejection reasons as text and opens only verified lessons', async () => {
+  it('shows provenance and rejection reasons as text and opens only verified lessons in place of the list', async () => {
     render(<LessonPacksPanel />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Open Finish' }));
-    expect(screen.getByText(/Unsound — rejected \(ply 1\): Move is not sound/)).toBeInTheDocument();
+    const opener = await screen.findByRole('button', { name: 'Open Finish' });
+    expect(screen.getByText(/Unsound: Not usable, problem at solution move 1\. Move is not sound/)).toBeInTheDocument();
+    expect(screen.getByText('Ready')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Open Unsound' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/Author: <b>Author<\/b> · Licence: CC0-1.0 · Version: 1.0/)).toBeInTheDocument();
+    expect(screen.getByText(/By <b>Author<\/b> · Licence: CC0-1.0 · Version 1.0/)).toBeInTheDocument();
+    fireEvent.click(opener);
     await screen.findByText(/Find mate/);
     expect(LessonPacksApi.lesson).toHaveBeenCalledWith('sample', 'mate');
+    expect(screen.queryByRole('heading', { name: 'Community lesson packs' })).not.toBeInTheDocument();
   });
   it('focuses the opened lesson heading and returns focus to its opening button on Back', async () => {
     render(<LessonPacksPanel />);
-    const opener = await screen.findByRole('button', { name: 'Open Finish' });
-    fireEvent.click(opener);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Finish' }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Finish' })).toHaveFocus());
     fireEvent.click(screen.getByRole('button', { name: 'Back to lesson packs' }));
-    expect(opener).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Open Finish' })).toHaveFocus();
     expect(screen.queryByRole('heading', { name: 'Finish' })).not.toBeInTheDocument();
   });
-  it('keeps focus on an opened lesson when an uninstall confirmation is already open', async () => {
+  it('keeps an open uninstall confirmation while a lesson is open and shows it again on Back', async () => {
     render(<LessonPacksPanel />);
     const opener = await screen.findByRole('button', { name: 'Open Finish' });
     fireEvent.click(screen.getByRole('button', { name: 'Uninstall Sample pack' }));
     expect(screen.getByRole('button', { name: 'Cancel uninstall' })).toHaveFocus();
     fireEvent.click(opener);
-    await waitFor(() => {
-      expect(opener).not.toBeDisabled();
-      expect(screen.getByRole('heading', { name: 'Finish' })).toHaveFocus();
-    });
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Finish' })).toHaveFocus());
+    fireEvent.click(screen.getByRole('button', { name: 'Back to lesson packs' }));
     expect(screen.getByRole('group', { name: 'Confirm uninstall Sample pack' })).toBeInTheDocument();
+    expect(LessonPacksApi.uninstall).not.toHaveBeenCalled();
   });
   it('rejects oversized files before uploading and sends the original accepted file', async () => {
     render(<LessonPacksPanel />);
-    const input = screen.getByLabelText('Lesson pack JSON file');
+    const input = screen.getByLabelText('Add a lesson pack file');
     fireEvent.change(input, { target: { files: [new File([new Uint8Array(512 * 1024 + 1)], 'large.json')] } });
-    expect(await screen.findByRole('alert')).toHaveTextContent('at most 512 KiB');
+    expect(await screen.findByRole('alert')).toHaveTextContent('at most 512 KB');
     expect(LessonPacksApi.install).not.toHaveBeenCalled();
     const file = new File(['{"format":"spot64-lesson-pack"}'], 'pack.json');
     vi.mocked(LessonPacksApi.install).mockResolvedValue(pack);
     fireEvent.change(input, { target: { files: [file] } });
     await waitFor(() => expect(LessonPacksApi.install).toHaveBeenCalledWith(file));
   });
-  it.each([false, true])('focuses safe uninstall controls and the panel after uninstall (lesson open: %s)', async lessonOpen => {
+  it('focuses safe uninstall controls and the panel after uninstall', async () => {
     render(<LessonPacksPanel />);
-    if (lessonOpen) {
-      fireEvent.click(await screen.findByRole('button', { name: 'Open Finish' }));
-      await waitFor(() => expect(screen.getByRole('heading', { name: 'Finish' })).toHaveFocus());
-    }
     fireEvent.click(await screen.findByRole('button', { name: 'Uninstall Sample pack' }));
     expect(LessonPacksApi.uninstall).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Cancel uninstall' })).toHaveFocus();
@@ -77,7 +74,7 @@ describe('community lesson packs', () => {
     await waitFor(() => expect(LessonPacksApi.uninstall).toHaveBeenCalledWith('sample'));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Open Finish' })).not.toBeInTheDocument());
     expect(screen.getByRole('heading', { name: 'Community lesson packs' })).toHaveFocus();
-    expect(screen.queryByRole('heading', { name: 'Finish' })).not.toBeInTheDocument();
+    expect(screen.getByText('You have no lesson packs yet.')).toBeInTheDocument();
   });
   it('polls pending verification and offers retry for unavailable verification', async () => {
     vi.useFakeTimers();
@@ -86,7 +83,7 @@ describe('community lesson packs', () => {
     await act(async () => { await Promise.resolve(); });
     expect(screen.queryByRole('button', { name: 'Open Finish' })).not.toBeInTheDocument();
     await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
-    expect(screen.getByText('Verification unavailable: No engine')).toBeInTheDocument();
+    expect(screen.getByText('Could not be checked: No engine')).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Sample pack lessons' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry Sample pack' }));
     await act(async () => { await Promise.resolve(); });
@@ -109,7 +106,7 @@ describe('community lesson player', () => {
       fireEvent.submit(screen.getByRole('form', { name: 'Enter chess move' }));
     }
     move('f7e6');
-    await screen.findByText('That is not the pack continuation. Try again.');
+    await screen.findByText('That is not the lesson’s move. Try again.');
     expect(screen.getByRole('list', { name: 'Lesson hints' })).toHaveTextContent('Protect the queen');
     move('f7g7');
     await screen.findByText('Mate explanation');

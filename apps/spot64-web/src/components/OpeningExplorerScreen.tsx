@@ -1,168 +1,117 @@
 import { useEffect, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import { ApiClient } from '../api/client';
+import type { OpeningFamilyRead } from '../api/types';
 import { CoachBoard } from './CoachBoard';
 import { resolveMove } from './moveEntry';
 import { Button, Panel } from './Primitives';
-import { RepertoireStudy } from './RepertoireStudy';
 import './Study.css';
 import './WorkingScreens.css';
 
-interface OpeningMission {
-  id: string;
-  description: string;
-  invariant_type: string;
-}
-
-interface OpeningFamily {
-  name: string;
-  instructional_purpose: string;
-  moves: string[];
-  missions: OpeningMission[];
-}
-
-const SEED_FAMILIES: OpeningFamily[] = [
-  {
-    name: "Italian Game",
-    instructional_purpose: "Rapid development, central tension, king safety.",
-    moves: ["e4", "e5", "Nf3", "Nc6", "Bc4"],
-    missions: [
-      {
-        id: "italian_dev_minor",
-        description: "Develop both minor pieces before starting an attack.",
-        invariant_type: "minor_pieces_developed"
-      }
-    ]
-  },
-  {
-    name: "Queen's Gambit",
-    instructional_purpose: "Pawn tension, space, minority structures, development.",
-    moves: ["d4", "d5", "c4"],
-    missions: [
-      {
-        id: "qg_central_tension",
-        description: "Maintain central pawn tension without capturing prematurely.",
-        invariant_type: "pawn_tension_maintained"
-      }
-    ]
-  },
-  {
-    name: "Caro-Kann Defense",
-    instructional_purpose: "Central response styles and defensive planning.",
-    moves: ["e4", "c6"],
-    missions: [
-      {
-        id: "ck_solid_structure",
-        description: "Establish a solid pawn structure without early weaknesses.",
-        invariant_type: "solid_pawn_structure"
-      }
-    ]
-  }
-];
-
-
 export function OpeningExplorerScreen() {
-  const [selectedFamily, setSelectedFamily] = useState<OpeningFamily | null>(null);
+  const [families, setFamilies] = useState<OpeningFamilyRead[] | null>(null);
+  const [selectedFamily, setSelectedFamily] = useState<OpeningFamilyRead | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [sessionId, setSessionId] = useState<string | null>(null);
-  const [recordedMissionId, setRecordedMissionId] = useState<string | null>(null);
-  const chessRef = useRef(new Chess());
-  const [fen, setFen] = useState(chessRef.current.fen());
-  const [status, setStatus] = useState('');
-
+  const [missionResults, setMissionResults] = useState<Record<string, boolean>>({});
+  const latestCheck = useRef({ version: 0 }).current;
+  const chessRef = useRef<Chess | null>(null);
+  if (chessRef.current === null) chessRef.current = new Chess();
+  const chess = chessRef.current;
+  const [position, setPosition] = useState(() => ({ fen: chess.fen(), pgn: chess.pgn() }));
+  const [status, setStatus] = useState<string>();
 
   useEffect(() => {
-    void ApiClient.getTrainingSession()
-      .then(session => setSessionId(session.session_id))
-      .catch(() => setError('Could not create an opening study session.'));
-  }, []);
+    let active = true;
+    void ApiClient.getOpeningFamilies()
+      .then(items => { if (active) setFamilies(items); })
+      .catch(() => { if (active) setError('Could not load opening families.'); });
+    return () => { active = false; latestCheck.version++; };
+  }, [latestCheck]);
 
-  const handleMove = (uci: string) => {
-    const resolved = resolveMove(chessRef.current, uci);
-    if (resolved.kind !== 'move') throw new Error('Could not apply opening move.');
-    const { from, to, promotion } = resolved.move;
-    chessRef.current.move({ from, to, promotion });
-    setFen(chessRef.current.fen());
+  const updateMissions = (family: OpeningFamilyRead) => {
+    const request = ++latestCheck.version;
+    const moves = chess.history({ verbose: true }).map(move => move.lan);
+    setMissionResults({});
     setError(null);
+    void Promise.all(family.missions.map(async mission => {
+      const result = await ApiClient.checkOpeningMission(family.id, mission.id, moves);
+      return [mission.id, result.met] as const;
+    })).then(results => {
+      if (request === latestCheck.version) setMissionResults(Object.fromEntries(results));
+    }).catch(() => {
+      if (request === latestCheck.version) setError('Could not check the missions.');
+    });
   };
 
-  const loadFamily = (family: OpeningFamily) => {
-    chessRef.current.reset();
+  const handleMove = (uci: string) => {
+    if (selectedFamily === null) return;
+    const resolved = resolveMove(chess, uci);
+    if (resolved.kind !== 'move') throw new Error('Could not apply opening move.');
+    const { from, to, promotion } = resolved.move;
+    chess.move({ from, to, promotion });
+    setPosition({ fen: chess.fen(), pgn: chess.pgn() });
+    setStatus(undefined);
+    updateMissions(selectedFamily);
+  };
 
+  const loadFamily = (family: OpeningFamilyRead) => {
+    chess.reset();
     try {
-      for (const move of family.moves) {
-        chessRef.current.move(move);
-      }
-    } catch (error: unknown) {
-      chessRef.current.reset();
+      for (const move of family.moves) chess.move(move);
+    } catch {
+      latestCheck.version++;
+      chess.reset();
       setSelectedFamily(null);
-      setError(
-        error instanceof Error ? `Could not load ${family.name}: ${error.message}` : `Could not load ${family.name}.`,
-      );
-      setFen(chessRef.current.fen());
+      setMissionResults({});
+      setError(`Could not load ${family.name}.`);
+      setPosition({ fen: chess.fen(), pgn: chess.pgn() });
+      setStatus(undefined);
       return;
     }
 
     setSelectedFamily(family);
-    setError(null);
-    setFen(chessRef.current.fen());
-    setStatus(`${family.name} loaded.`);
-  };
-
-  const recordMission = async (mission: OpeningMission) => {
-    if (sessionId === null) {
-      setError('Opening study session is still loading.');
-      return;
-    }
-    try {
-      await ApiClient.recordLessonAttempt({
-        session_id: sessionId,
-        lesson_id: `opening-mission:${mission.id}`,
-        source_kind: 'opening_mission',
-        elapsed_ms: 0,
-        hints_used: 0,
-      });
-      setRecordedMissionId(mission.id);
-      setError(null);
-      setStatus('Opening mission recorded.');
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not record opening mission.');
-    }
+    setPosition({ fen: chess.fen(), pgn: chess.pgn() });
+    setStatus(`The ${family.name} line ends here. Continue with your own moves. ${chess.turn() === 'w' ? 'White' : 'Black'} to move.`);
+    updateMissions(family);
   };
 
   return (
     <div className="opening-explorer working-screen" data-testid="opening-explorer">
       <header><p className="eyebrow">Library</p><h1>Opening Explorer</h1></header>
-      {error && <p role="alert">{error}</p>}
-      <p className={status ? undefined : 'visually-hidden'} role="status">{status}</p>
       <div className="board-workspace">
         <div className="board-workspace__board">
-          <CoachBoard fen={fen} pgn={chessRef.current.pgn()} onMove={handleMove} testId="chessground-board" />
+          <CoachBoard fen={position.fen} pgn={position.pgn} orientation={selectedFamily?.learner_colour}
+            statusLabel={status} onMove={selectedFamily === null ? undefined : handleMove} testId="chessground-board" />
         </div>
         <Panel className="board-workspace__side working-controls" aria-label="Opening study controls">
           <section className="working-controls__section">
             <h2>Families</h2>
+            {families === null && error === null && <p role="status">Loading openings…</p>}
+            {error && <p role="alert">{error}</p>}
             <ul className="family-list">
-              {SEED_FAMILIES.map(family => (
-                <li key={family.name}>
-                  <Button aria-pressed={selectedFamily?.name === family.name} onClick={() => loadFamily(family)}>{family.name}</Button>
+              {families?.map(family => (
+                <li key={family.id}>
+                  <Button aria-pressed={selectedFamily?.id === family.id} onClick={() => loadFamily(family)}>{family.name}</Button>
                   <p>{family.moves.map((move, index) => index % 2 ? move : `${index / 2 + 1}. ${move}`).join(' ')}</p>
                 </li>
               ))}
             </ul>
           </section>
-          {selectedFamily && (
+          {selectedFamily === null ? <p>Choose an opening family to study its moves and try its missions.</p> : (
             <section className="working-controls__section family-details" data-testid="family-details">
               <h3>{selectedFamily.name}</h3>
-              <p><strong>Instructional purpose:</strong> {selectedFamily.instructional_purpose}</p>
+              <h4>What this opening teaches</h4>
+              <p>{selectedFamily.instructional_purpose}</p>
+              <Button onClick={() => loadFamily(selectedFamily)}>Back to the start of the line</Button>
               <h4>Missions</h4>
               <ul className="working-list">
                 {selectedFamily.missions.map(mission => (
                   <li key={mission.id}>
-                    <p>{mission.description}</p>
-                    <Button onClick={() => void recordMission(mission)} disabled={sessionId === null}>
-                      {recordedMissionId === mission.id ? 'Recorded' : 'Record mission'}
-                    </Button>
+                    {missionResults[mission.id] === false ? <p role="status">Not yet: {mission.description}</p> : <>
+                      <p>{mission.description}</p>
+                      {missionResults[mission.id] === true && <p role="status">Mission met.</p>}
+                      {missionResults[mission.id] === undefined && error === null && <p role="status">Checking mission…</p>}
+                    </>}
                   </li>
                 ))}
               </ul>
@@ -170,7 +119,6 @@ export function OpeningExplorerScreen() {
           )}
         </Panel>
       </div>
-      <RepertoireStudy />
     </div>
   );
 }

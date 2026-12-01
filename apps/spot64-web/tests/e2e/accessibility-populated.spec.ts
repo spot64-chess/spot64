@@ -53,6 +53,12 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 640, height: 320 }
       await page.route('**/v1/learning/session?*', route => route.fulfill({ json: { session_id: 'study-1', lessons: [lesson], move_choices: {}, contexts: {}, attempts_used: { [lesson.lesson_id]: 0 } } }));
       await page.route('**/v1/learning/lesson-attempts', route => route.fulfill({ json: { id: 'attempt-1', success: true, grading_status: 'verified', profile_update_result: 'applied', attempts_used: 1 } }));
       await page.route('**/v1/content/famous-games', route => route.fulfill({ json: [{ id: 'opera', skill_mapping: {}, payload: { title: 'Opera Game', historical_context: long, strategic_context: long, moves: ['e4'], decisions: [{ id: 'opening', ply: 0, fen, prompt: long, played_move: 'e4', accepted_moves: ['e4'], verified_alternatives: [], hints: [long], comparison: long }] } }] }));
+      await page.route('**/v1/content/opening-families', route => route.fulfill({ json: [{
+        id: 'italian', name: 'Italian Game', learner_colour: 'white',
+        instructional_purpose: long, moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4'],
+        missions: [{ id: 'italian_dev_minor', description: long }],
+      }] }));
+      await page.route('**/v1/content/opening-families/italian/missions/italian_dev_minor/check?*', route => route.fulfill({ json: { met: false, moves_after_line: 0 } }));
       await page.route('**/v1/play-sessions', route => route.fulfill({ json: { id: 'accessible-play', player_id: 'player-1', opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] } }));
       await page.route('**/v1/insights/position', route => route.fulfill({ json: { step: 3, fen, visualizations: [], candidates: [{ number: 1, move: 'e2e4', san: 'e4', line: ['e2e4', 'e7e5'], reasons: [{ tier: 'principle', kind: 'centre', description: long, line: ['e2e4'], squares: ['e4'] }], fallback: false, visualizations: [] }] } }));
       await page.route('**/v1/games', route => route.fulfill({ json: { id: 'import-game', white: long, black: long, result: '*', pgn: '1. e4 *', variant: 'chess' } }));
@@ -87,12 +93,13 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 640, height: 320 }
       await capture(page, info, 'training-completed');
       await page.goto('/famous');
       await page.getByRole('button', { name: 'Opera Game' }).click();
-      await expect(page.getByLabel('Your move')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Type a move' })).toBeVisible();
       await capture(page, info, 'famous-study');
       await checkUserDrawing(page, page.getByTestId('famous-game-board'));
       await page.goto('/explorer');
       await page.getByRole('button', { name: 'Italian Game' }).click();
       await expect(page.getByTestId('family-details')).toBeVisible();
+      await expect(page.getByText(`Not yet: ${long}`, { exact: true })).toBeVisible();
       await capture(page, info, 'explorer-family');
       await checkUserDrawing(page, page.getByTestId('chessground-board'));
       await page.goto('/play');

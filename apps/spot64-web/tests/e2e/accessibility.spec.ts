@@ -234,7 +234,7 @@ test.describe('touch move entry without dragging', () => {
   });
 });
 
-test('keyboard Famous Game prediction converts UCI to canonical SAN without moving its board', async ({ page }, testInfo) => {
+test('keyboard Famous Game prediction converts UCI to canonical SAN and plays the answer', async ({ page }, testInfo) => {
   await prepareToday(page);
   let attempts = 0;
   await page.route('**/v1/content/famous-games', route => route.fulfill({ json: [{
@@ -248,33 +248,57 @@ test('keyboard Famous Game prediction converts UCI to canonical SAN without movi
   await page.route('**/v1/content/famous-games/opera/attempts', async route => {
     attempts++;
     expect(route.request().postDataJSON().response_payload.move).toBe('e4');
-    await route.fulfill({ json: { id: 'attempt-1', success: true, hint_assisted: false } });
+    await route.fulfill({ json: { id: 'attempt-1', success: true, hint_assisted: false, scored: true } });
   });
   await page.goto('/famous');
   const opera = page.getByRole('button', { name: 'Opera Game' });
   await expect(opera).toBeVisible();
   await tabTo(page, opera);
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('textbox', { name: 'Move (UCI or SAN)' })).toHaveCount(0);
-  const prediction = page.getByLabel('Your move');
+  const prediction = page.getByRole('textbox', { name: 'Move (UCI or SAN)' });
   await enter(page, prediction, 'e2e5');
   await expect(prediction).toBeFocused();
   expect(attempts).toBe(0);
   await enter(page, prediction, 'e2e4');
   await expect(page.getByText('Correct.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Moves' })).toContainText('1. e4');
+  await expect(prediction).toHaveCount(0);
   expect(attempts).toBe(1);
   await testInfo.attach('famous-san-tree', { body: await page.locator('main').ariaSnapshot(), contentType: 'text/plain' });
 });
 
 test('keyboard Opening Explorer shares legal entry and readable current position', async ({ page }, testInfo) => {
   await prepareToday(page);
-  await page.route('**/v1/learning/session?*', route => route.fulfill({ json: { session_id: 'opening-session', lessons: [], move_choices: {}, contexts: {}, attempts_used: {} } }));
+  await page.route('**/v1/content/opening-families', route => route.fulfill({ json: [{
+    id: 'queens_gambit', name: "Queen's Gambit", learner_colour: 'white',
+    instructional_purpose: 'Pawn tension and development.', moves: ['d4', 'd5', 'c4'],
+    missions: [{ id: 'qg_central_tension', description: 'Maintain central pawn tension.' }],
+  }] }));
+  await page.route('**/v1/content/opening-families/queens_gambit/missions/qg_central_tension/check?*', route => {
+    const moves = new URL(route.request().url()).searchParams.get('moves');
+    expect(['d2d4,d7d5,c2c4', 'd2d4,d7d5,c2c4,d5c4']).toContain(moves);
+    const moved = moves === 'd2d4,d7d5,c2c4,d5c4';
+    return route.fulfill({ json: { met: !moved, moves_after_line: moved ? 1 : 0 } });
+  });
+  let trainingSessions = 0;
+  await page.route('**/v1/learning/session?*', route => {
+    trainingSessions++;
+    return route.abort();
+  });
   await page.goto('/explorer');
+  await page.getByRole('button', { name: "Queen's Gambit" }).click();
+  await expect(page.locator('.coach-board').getByRole('status')).toContainText("The Queen's Gambit line ends here.");
+  await expect(page.getByText('Mission met.', { exact: true })).toBeVisible();
   const input = page.getByRole('textbox', { name: 'Move (UCI or SAN)' });
-  await enter(page, input, 'e4');
-  await expect(page.locator('.coach-board').getByRole('status')).toContainText('Black to move.');
+  await enter(page, input, 'd5c4');
+  await expect(page.locator('.coach-board').getByRole('status')).toContainText('White to move.');
+  await expect(page.getByText('Not yet: Maintain central pawn tension.', { exact: true })).toBeVisible();
   await tabTo(page, page.getByText('Read board position', { exact: true }));
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('list', { name: 'Pieces by square' })).toContainText('e4: White pawn');
+  await expect(page.getByRole('list', { name: 'Pieces by square' })).toContainText('c4: Black pawn');
+  await page.getByRole('button', { name: 'Back to the start of the line' }).click();
+  await expect(page.getByText('Mission met.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Pieces by square' })).toContainText('c4: White pawn');
+  expect(trainingSessions).toBe(0);
   await testInfo.attach('explorer-tree', { body: await page.locator('main').ariaSnapshot(), contentType: 'text/plain' });
 });

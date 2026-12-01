@@ -11,6 +11,8 @@ import type {
   CoachStudentDetail,
   SharedCoachesRead,
   FamousGameRead,
+  OpeningFamilyRead,
+  MissionCheckRead,
   HabitSummaryRead,
   GameCreate,
   GameAnalysisStatusRead,
@@ -77,6 +79,16 @@ export class ApiRequestError extends Error {
   constructor(message: string, status: number) {
     super(message);
     this.status = status;
+  }
+}
+
+/** The pasted game is already in the player's games (409 duplicate_game). */
+export class DuplicateGameError extends ApiRequestError {
+  readonly gameId: string;
+
+  constructor(gameId: string) {
+    super('This game is already in your games.', 409);
+    this.gameId = gameId;
   }
 }
 
@@ -454,6 +466,11 @@ export class ApiClient {
     });
     if (!response.ok) {
       const body: unknown = await response.json().catch(() => null);
+      const detail = body !== null && typeof body === 'object' && 'detail' in body ? body.detail : null;
+      if (response.status === 409 && detail !== null && typeof detail === 'object' && 'code' in detail && detail.code === 'duplicate_game') {
+        if (!('game_id' in detail) || typeof detail.game_id !== 'string') throw new Error('The server did not name the saved copy of a duplicate game');
+        throw new DuplicateGameError(detail.game_id);
+      }
       throw new ApiRequestError(`Failed to create game: ${errorDetailText(body, response.statusText)}`, response.status);
     }
     const json = await response.json();
@@ -800,6 +817,22 @@ export class ApiClient {
     }
     const json = await response.json();
     return json as unknown as AttemptRead;
+  }
+
+  static async getOpeningFamilies(): Promise<OpeningFamilyRead[]> {
+    const response = await apiFetch(`${apiBase()}/content/opening-families`);
+    if (!response.ok) {
+      throw new ApiRequestError('Could not load opening families.', response.status);
+    }
+    return await response.json() as OpeningFamilyRead[];
+  }
+
+  static async checkOpeningMission(familyId: string, missionId: string, moves: string[]): Promise<MissionCheckRead> {
+    const response = await apiFetch(`${apiBase()}/content/opening-families/${encodeURIComponent(familyId)}/missions/${encodeURIComponent(missionId)}/check?moves=${encodeURIComponent(moves.join(','))}`);
+    if (!response.ok) {
+      throw new ApiRequestError('Could not check the mission.', response.status);
+    }
+    return await response.json() as MissionCheckRead;
   }
 
   static async getTrainingSession(mode: TrainingMode = 'review'): Promise<TrainingSessionRead> {

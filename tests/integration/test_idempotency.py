@@ -133,11 +133,11 @@ def test_idempotency(
     )
     assert unauthenticated_replay.status_code == 401
 
-    # Check with different key
+    # A different key is not a replay. Use another game: the same one again is a duplicate.
     idem_key2 = str(uuid.uuid4())
     response3 = client.post(
         "/v1/games",
-        json=payload,
+        json={**payload, "pgn": '[Event "Casual Game"]\n\n1. d4 d5'},
         headers={"Authorization": f"Bearer {token}", "client_move_id": idem_key2},
     )
     assert response3.status_code == 200

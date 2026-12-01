@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { Chess } from 'chess.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient, ensurePlayerAuthorization } from '../api/client';
 import type { FamousGameRead } from '../api/types';
@@ -6,23 +7,16 @@ import type { Key } from 'chessground/types';
 import { FamousGameStudyScreen } from './FamousGameStudyScreen';
 
 const chessgroundMock = vi.hoisted(() => ({
-  destroy: vi.fn(),
-  fens: [] as string[],
+  set: vi.fn(),
   after: undefined as ((from: Key, to: Key) => void) | undefined,
 }));
 
 vi.mock('chessground', () => ({
   Chessground: (_element: Element, config: {
-    fen: string;
     movable: { events: { after: (from: Key, to: Key) => void } };
   }) => {
-    chessgroundMock.fens.push(config.fen);
     chessgroundMock.after = config.movable.events.after;
-    return {
-      destroy: chessgroundMock.destroy,
-      set: vi.fn(),
-      redrawAll: vi.fn(),
-    };
+    return { destroy: vi.fn(), set: chessgroundMock.set, redrawAll: vi.fn() };
   },
 }));
 
@@ -36,248 +30,195 @@ vi.mock('../api/client', () => ({
   ensurePlayerAuthorization: vi.fn(async () => 'player-1'),
 }));
 
-const games: FamousGameRead[] = [
-  {
-    id: 'morphy-opera-1858',
-    payload: {
-      title: 'Opera Game',
-      historical_context: 'A public-domain game from Paris.',
-      strategic_context: 'Open lines decide the attack.',
-      moves: ['e4', 'e5'],
-      decisions: [
-        {
-          id: 'opera-open-lines',
-          ply: 0,
-          fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
-          prompt: 'Which move starts the attack?',
-          played_move: 'e4',
-          accepted_moves: ['e4'],
-          verified_alternatives: [{ san: 'Nf3', explanation: 'Develops a knight.' }],
-          hints: ['Claim the centre.'],
-          comparison: 'e4 claims the centre.',
-        },
-      ],
-    },
-    skill_mapping: { 'tactics.development': 1 },
+const moves = ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5'];
+const question = {
+  id: 'opening',
+  ply: 2,
+  fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+  prompt: 'Which move attacks the centre?',
+  played_move: 'Nf3',
+  accepted_moves: ['Nf3'],
+  verified_alternatives: [{ san: 'Bc4', explanation: 'An active bishop but it does not attack e5.' }],
+  hints: ['Develop a piece.', 'Use the knight.'],
+  comparison: 'Nf3 attacks e5.',
+};
+const game: FamousGameRead = {
+  id: 'game',
+  payload: {
+    title: 'Morphy vs Barnes, London 1858',
+    historical_context: 'A public-domain game from London.',
+    strategic_context: 'Open lines decide the attack.',
+    moves,
+    decisions: [question],
   },
-  {
-    id: 'morphy-paulsen-1857',
-    payload: {
-      title: 'Paulsen Game',
-      historical_context: 'A public-domain game from New York.',
-      strategic_context: 'Space needs activity.',
-      moves: ['e4', 'c5'],
-      decisions: [
-        {
-          id: 'paulsen-outpost',
-          ply: 0,
-          fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
-          prompt: 'Which square supports the bishop?',
-          played_move: 'e4',
-          accepted_moves: ['e4'],
-          verified_alternatives: [{ san: 'Nf3', explanation: 'Develops a knight.' }],
-          hints: ['Claim the centre.'],
-          comparison: 'e4 claims the centre.',
-        },
-      ],
-    },
-    skill_mapping: { 'positional.outpost': 1 },
+  skill_mapping: { 'tactics.development': 1 },
+};
+const anotherGame: FamousGameRead = {
+  ...game, id: 'another', payload: { ...game.payload,
+    title: 'Morphy vs Barnes, London 1858: Attacking the centre', strategic_context: 'Space needs activity.',
   },
-];
+};
+
+async function openGame(onPlayFromHere = vi.fn()) {
+  render(<FamousGameStudyScreen onPlayFromHere={onPlayFromHere} />);
+  fireEvent.click(await screen.findByRole('button', { name: game.payload.title }));
+}
+function pointerMove(from: Key, to: Key) {
+  act(() => { chessgroundMock.after?.(from, to); });
+}
+function fenAfter(move: string) {
+  const chess = new Chess(question.fen);
+  chess.move(move);
+  return chess.fen();
+}
+
+function expectGameMoveOnBoard() {
+  expect(chessgroundMock.set).toHaveBeenLastCalledWith(expect.objectContaining({
+    fen: fenAfter('Nf3'), lastMove: ['g1', 'f3'], movable: { color: undefined, dests: undefined },
+  }));
+  const history = within(screen.getByRole('list', { name: 'Moves' }));
+  expect(history.getAllByRole('listitem').map(item => item.textContent)).toEqual(['1. e4', '1... e5', '2. Nf3']);
+}
 
 describe('FamousGameStudyScreen', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(ensurePlayerAuthorization).mockResolvedValue('player-1');
-    chessgroundMock.destroy.mockReset();
-    chessgroundMock.fens.length = 0;
     chessgroundMock.after = undefined;
-    localStorage.setItem('spot64_player_id', 'player-1');
-    vi.mocked(ApiClient.getFamousGames).mockResolvedValue(games);
-    vi.mocked(ApiClient.recordFamousGameAttempt).mockResolvedValue({
-      id: 'attempt-1',
-      success: true,
-      hint_assisted: false,
-    });
+    vi.mocked(ApiClient.getFamousGames).mockResolvedValue([game, anotherGame]);
+    vi.mocked(ApiClient.recordFamousGameAttempt).mockResolvedValue({ id: 'attempt-1', success: true, hint_assisted: false, scored: true });
     vi.mocked(ApiClient.createPlaySession).mockResolvedValue({ id: 'session-1', player_id: 'player-1', game_id: 'game-1',
-    opponent_config: { provider: 'stockfish', bot_level: '1' }, status: 'active', coach_mode: false, assistance_modes: [] });
+      opponent_config: { provider: 'stockfish', bot_level: '1' }, status: 'active', coach_mode: false, assistance_modes: [] });
   });
 
-  it('keeps public study available when player authorization fails', async () => {
+  it('keeps a page heading on the list during loading and after a load error', async () => {
+    vi.mocked(ApiClient.getFamousGames).mockRejectedValueOnce(new Error('Not available'));
+    render(<FamousGameStudyScreen onPlayFromHere={vi.fn()} />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Famous games' })).toBeVisible();
+    expect(screen.getByText('Loading famous games...')).toBeVisible();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not available');
+    expect(screen.getByRole('heading', { level: 1, name: 'Famous games' })).toBeVisible();
+  });
+
+  it('describes each game and shows the question, previous moves and last move when selected', async () => {
+    render(<FamousGameStudyScreen onPlayFromHere={vi.fn()} />);
+    expect(await screen.findByRole('button', { name: game.payload.title })).toBeVisible();
+    expect(screen.getByText('Open lines decide the attack.')).toBeVisible();
+    expect(screen.getByText('Space needs activity.')).toBeVisible();
+    expect(screen.getAllByText('1 question')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: game.payload.title }));
+    expect(screen.getByRole('heading', { level: 1, name: game.payload.title })).toBeVisible();
+    expect(screen.getByText(`Morphy, White, to move: ${question.prompt}`)).toBeVisible();
+    expect(within(screen.getByRole('list', { name: 'Moves' })).getAllByRole('listitem').map(item => item.textContent)).toEqual(['1. e4', '1... e5']);
+    expect(chessgroundMock.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen: question.fen, lastMove: ['e7', 'e5'] }));
+  });
+
+  it('keeps public study available when authorization fails but cannot reveal an unrecorded outcome', async () => {
     vi.mocked(ensurePlayerAuthorization).mockRejectedValueOnce(new Error('Registration unavailable'));
-    render(<FamousGameStudyScreen onPlayFromHere={vi.fn()} />);
-    const game = await screen.findByRole('button', { name: 'Opera Game' });
+    await openGame();
     expect(await screen.findByRole('alert')).toHaveTextContent('Registration unavailable');
-    fireEvent.click(game);
-    fireEvent.change(screen.getByLabelText('Your move'), { target: { value: 'e4' } });
-    expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Continue from here against engine' })).toBeDisabled();
-    expect(screen.getByRole('alert')).toHaveTextContent('Predictions and engine play unavailable');
-    expect(screen.getByRole('button', { name: 'Show Move' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Show Hint' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Make move' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Play on from here' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Show the move' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Show hint' })).toBeEnabled();
   });
 
-  it('authorizes the study identity before recording a prediction', async () => {
-    vi.mocked(ensurePlayerAuthorization).mockResolvedValueOnce('authorized-player');
-    render(<FamousGameStudyScreen onPlayFromHere={vi.fn()} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Opera Game' }));
-    fireEvent.change(screen.getByLabelText('Your move'), { target: { value: 'Nf3' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
-    await waitFor(() => expect(ApiClient.recordFamousGameAttempt).toHaveBeenCalledWith(
-      'morphy-opera-1858', expect.objectContaining({ player_id: 'authorized-player' }),
-    ));
-  });
-
-  it('records a prediction against the selected decision and reveals its comparison', async () => {
-    render(<FamousGameStudyScreen onPlayFromHere={vi.fn()} />);
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Opera Game' }));
-    expect(screen.getByText('A public-domain game from Paris.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Show Hint' }));
-    expect(screen.getByText('Claim the centre.')).toHaveAttribute('role', 'status');
-
-    fireEvent.change(screen.getByLabelText('Your move'), { target: { value: 'e4' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
-
-    await waitFor(() => {
-      expect(ApiClient.recordFamousGameAttempt).toHaveBeenCalledWith('morphy-opera-1858', {
-        player_id: 'player-1',
-        decision_id: 'opera-open-lines',
-        hint_assisted: true,
-        response_payload: { move: 'e4' },
-      });
+  it('scores a correct board move once and offers the next steps on the finished study', async () => {
+    await openGame();
+    pointerMove('g1', 'f3');
+    expect(await screen.findByText('Correct.')).toBeVisible();
+    expect(screen.getByTestId('move-comparison')).toHaveTextContent(question.comparison);
+    expect(ApiClient.recordFamousGameAttempt).toHaveBeenCalledWith(game.id, {
+      player_id: 'player-1', decision_id: question.id, hint_assisted: false, response_payload: { move: 'Nf3' },
     });
-    expect(screen.getByTestId('move-comparison')).toHaveTextContent('e4 claims the centre.');
+    await waitFor(expectGameMoveOnBoard);
+    pointerMove('b8', 'c6');
+    expect(ApiClient.recordFamousGameAttempt).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Show the move' })).not.toBeInTheDocument();
+    expect(screen.getAllByText('Study finished')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Play on from here' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to famous games' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Famous games' })).toBeVisible();
   });
 
-  it('shares a readable read-only board and rejects pointer moves without revealing the decision', async () => {
-    render(<FamousGameStudyScreen onPlayFromHere={vi.fn()} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Opera Game' }));
-    expect(screen.getByRole('heading', { name: 'Opera Game' })).toHaveFocus();
-    expect(screen.getByText('Read board position')).toBeInTheDocument();
-    expect(screen.getByText('e2: White pawn')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Move (UCI or SAN)')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('move-comparison')).not.toBeInTheDocument();
-    expect(screen.queryByText('Claim the centre.')).not.toBeInTheDocument();
-    await act(async () => { chessgroundMock.after?.('e2', 'e4'); });
-    expect(screen.getByText('e2: White pawn')).toBeInTheDocument();
+  it('acknowledges a correct but unscored answer and sends hint use with a move', async () => {
+    vi.mocked(ApiClient.recordFamousGameAttempt).mockResolvedValueOnce({ id: 'attempt-1', success: true, hint_assisted: true, scored: false });
+    await openGame();
+    fireEvent.click(screen.getByRole('button', { name: 'Show hint' }));
+    pointerMove('g1', 'f3');
+    expect(await screen.findByText('Correct.')).toBeVisible();
+    expect(screen.getByText('This question has already counted towards your skills.')).toBeVisible();
+    expect(ApiClient.recordFamousGameAttempt).toHaveBeenCalledWith(game.id, expect.objectContaining({ hint_assisted: true }));
+    await waitFor(expectGameMoveOnBoard);
+  });
+
+  it('explains a verified alternative and plays the game move instead, without another attempt', async () => {
+    vi.mocked(ApiClient.recordFamousGameAttempt).mockResolvedValueOnce({ id: 'attempt-1', success: false, hint_assisted: false, scored: true });
+    await openGame();
+    pointerMove('f1', 'c4');
+    expect(await screen.findByText('Bc4 was not the game move.')).toBeVisible();
+    expect(screen.getByText(question.verified_alternatives[0].explanation)).toBeVisible();
+    expect(screen.getByText('Game move: Nf3')).toBeVisible();
+    expect(screen.getByTestId('move-comparison')).toHaveTextContent(question.comparison);
+    await waitFor(expectGameMoveOnBoard);
+    pointerMove('g1', 'f3');
+    expect(ApiClient.recordFamousGameAttempt).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows hints separately and records reveal before playing the game move', async () => {
+    vi.mocked(ApiClient.recordFamousGameAttempt).mockResolvedValueOnce({ id: 'attempt-1', success: false, hint_assisted: true, scored: true });
+    await openGame();
+    fireEvent.click(screen.getByRole('button', { name: 'Show hint' }));
+    expect(screen.getByText('Develop a piece.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Next hint' }));
+    expect(screen.getByText('Use the knight.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Show the move' }));
+    expect(await screen.findByText('The answer is revealed.')).toBeVisible();
+    expect(screen.getByText('Use the knight.')).toBeVisible();
+    expect(ApiClient.recordFamousGameAttempt).toHaveBeenCalledWith(game.id, {
+      player_id: 'player-1', decision_id: question.id, hint_assisted: true, response_payload: { revealed: true },
+    });
+    await waitFor(expectGameMoveOnBoard);
+    pointerMove('b8', 'c6');
+    expect(ApiClient.recordFamousGameAttempt).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the shared keyboard form, rejects illegal moves and sends canonical chess notation', async () => {
+    await openGame();
+    const input = screen.getByRole('textbox', { name: 'Move (UCI or SAN)' });
+    fireEvent.change(input, { target: { value: 'g1g4' } });
+    fireEvent.submit(screen.getByRole('form', { name: 'Enter chess move' }));
     expect(ApiClient.recordFamousGameAttempt).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Show Move' }));
-    expect(screen.getByText('e4: White pawn')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Move (UCI or SAN)')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Games' }));
-    expect(screen.getByRole('heading', { name: 'Study Famous Games' })).toHaveFocus();
-    fireEvent.click(screen.getByRole('button', { name: 'Paulsen Game' }));
-    expect(screen.getByText('e2: White pawn')).toBeInTheDocument();
-    expect(chessgroundMock.destroy).toHaveBeenCalledTimes(1);
+    fireEvent.change(input, { target: { value: 'g1f3' } });
+    fireEvent.submit(screen.getByRole('form', { name: 'Enter chess move' }));
+    expect(await screen.findByText('Correct.')).toBeVisible();
+    expect(ApiClient.recordFamousGameAttempt).toHaveBeenCalledWith(game.id, expect.objectContaining({ response_payload: { move: 'Nf3' } }));
   });
 
-  it('converts normalized UCI to canonical SAN before posting the unchanged grading payload', async () => {
-    render(<FamousGameStudyScreen onPlayFromHere={vi.fn()} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Opera Game' }));
-    fireEvent.change(screen.getByLabelText('Your move'), { target: { value: ' E2E4 ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
-    await waitFor(() => expect(ApiClient.recordFamousGameAttempt).toHaveBeenCalledWith('morphy-opera-1858', {
-      player_id: 'player-1',
-      decision_id: 'opera-open-lines',
-      hint_assisted: false,
-      response_payload: { move: 'e4' },
-    }));
-    expect(screen.getByText('e2: White pawn')).toBeInTheDocument();
+  it('offers another question only after answering, and unlocks the board for that question', async () => {
+    const chess = new Chess(question.fen);
+    chess.move('Nf3'); chess.move('Nc6');
+    vi.mocked(ApiClient.getFamousGames).mockResolvedValueOnce([{ ...game, payload: { ...game.payload, decisions: [question, {
+      ...question, id: 'next', ply: 4, fen: chess.fen(), prompt: 'Where should the bishop go?', played_move: 'Bb5', accepted_moves: ['Bb5'],
+    }] } }]);
+    await openGame();
+    expect(screen.queryByRole('button', { name: 'Next question' })).not.toBeInTheDocument();
+    pointerMove('g1', 'f3');
+    fireEvent.click(await screen.findByRole('button', { name: 'Next question' }));
+    expect(screen.queryByText('Correct.')).not.toBeInTheDocument();
+    expect(screen.getByText('Morphy, White, to move: Where should the bishop go?')).toBeVisible();
+    pointerMove('f1', 'b5');
+    expect(await screen.findByText('Study finished')).toBeVisible();
+    expect(ApiClient.recordFamousGameAttempt).toHaveBeenLastCalledWith(game.id, expect.objectContaining({ decision_id: 'next', response_payload: { move: 'Bb5' } }));
   });
 
-  it.each(['Nxb5', 'e2e5', 'nf3', 'e2-e4', 'e2e4q'])(
-    'rejects illegal or noncanonical prediction %s without recording an attempt',
-    async (prediction) => {
-      render(<FamousGameStudyScreen onPlayFromHere={vi.fn()} />);
-      fireEvent.click(await screen.findByRole('button', { name: 'Opera Game' }));
-      const entry = screen.getByLabelText('Your move');
-      fireEvent.change(entry, { target: { value: prediction } });
-      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
-      expect(screen.getByRole('alert')).toHaveTextContent('Enter a legal move');
-      expect(entry).toHaveAttribute('aria-invalid', 'true');
-      expect(entry).toHaveFocus();
-      expect(ApiClient.recordFamousGameAttempt).not.toHaveBeenCalled();
-      expect(screen.queryByTestId('move-comparison')).not.toBeInTheDocument();
-    },
-  );
-
-  it('rejects ambiguous SAN but posts disambiguated canonical SAN', async () => {
-    const game = structuredClone(games[0]);
-    game.payload.decisions[0].fen = '4k3/8/8/8/8/8/8/1N2KN2 w - - 0 1';
-    vi.mocked(ApiClient.getFamousGames).mockResolvedValueOnce([game]);
-    render(<FamousGameStudyScreen onPlayFromHere={vi.fn()} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Opera Game' }));
-    const entry = screen.getByLabelText('Your move');
-    fireEvent.change(entry, { target: { value: 'Nd2' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter a legal move');
-    expect(ApiClient.recordFamousGameAttempt).not.toHaveBeenCalled();
-    fireEvent.change(entry, { target: { value: 'Nbd2' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
-    await waitFor(() => expect(ApiClient.recordFamousGameAttempt).toHaveBeenCalledWith(
-      game.id, expect.objectContaining({ response_payload: { move: 'Nbd2' } }),
-    ));
-  });
-
-  it('requires an explicit promotion and validates against the decision even after revealing its move', async () => {
-    const game = structuredClone(games[0]);
-    game.payload.decisions[0].fen = '7k/4P3/8/8/8/8/8/K7 w - - 0 1';
-    game.payload.decisions[0].played_move = 'e8=Q+';
-    vi.mocked(ApiClient.getFamousGames).mockResolvedValueOnce([game]);
-    render(<FamousGameStudyScreen onPlayFromHere={vi.fn()} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Opera Game' }));
-    const entry = screen.getByLabelText('Your move');
-    fireEvent.change(entry, { target: { value: 'e7e8' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Choose a promotion piece');
-    expect(entry).toHaveFocus();
-    expect(ApiClient.recordFamousGameAttempt).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Show Move' }));
-    expect(screen.getByText('e8: White queen')).toBeInTheDocument();
-    fireEvent.change(entry, { target: { value: 'e7e8n' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
-    await waitFor(() => expect(ApiClient.recordFamousGameAttempt).toHaveBeenCalledWith(
-      game.id, expect.objectContaining({ response_payload: { move: 'e8=N' } }),
-    ));
-  });
-
-  it.each([
-    ['7k/4P3/8/8/8/8/8/K7 w - - 0 1', 'e7e8q', 'e8=Q+'],
-    ['7k/4P3/8/8/8/8/8/K7 w - - 0 1', 'e7e8r', 'e8=R+'],
-    ['7k/4P3/8/8/8/8/8/K7 w - - 0 1', 'e7e8b', 'e8=B'],
-    ['7k/4P3/8/8/8/8/8/K7 w - - 0 1', 'e7e8n', 'e8=N'],
-    ['4k3/8/8/8/8/8/8/4K2R w K - 0 1', 'e1g1', 'O-O'],
-  ])('posts canonical special-move SAN for %s / %s', async (fen, uci, san) => {
-    const game = structuredClone(games[0]);
-    game.payload.decisions[0].fen = fen;
-    vi.mocked(ApiClient.getFamousGames).mockResolvedValueOnce([game]);
-    render(<FamousGameStudyScreen onPlayFromHere={vi.fn()} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Opera Game' }));
-    fireEvent.change(screen.getByLabelText('Your move'), { target: { value: uci } });
-    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
-    await waitFor(() => expect(ApiClient.recordFamousGameAttempt).toHaveBeenCalledWith(
-      game.id, expect.objectContaining({ response_payload: { move: san } }),
-    ));
-  });
-
-  it('starts a server-backed play session from the selected decision FEN', async () => {
+  it('starts a server-backed play session from the question position even after the answer', async () => {
     const onPlayFromHere = vi.fn();
-    render(<FamousGameStudyScreen onPlayFromHere={onPlayFromHere} />);
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Opera Game' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Continue from here against engine' }));
-
-    await waitFor(() => {
-      expect(ApiClient.createPlaySession).toHaveBeenCalledWith({
-        player_id: 'player-1',
-        opponent_config: { provider: 'stockfish', bot_level: '1' },
-        initial_fen: games[0].payload.decisions[0].fen,
-      });
-    });
-    expect(onPlayFromHere).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'session-1' }),
-      games[0].payload.decisions[0].fen,
-    );
+    await openGame(onPlayFromHere);
+    pointerMove('g1', 'f3');
+    await screen.findByText('Correct.');
+    fireEvent.click(screen.getByRole('button', { name: 'Play on from here' }));
+    await waitFor(() => expect(onPlayFromHere).toHaveBeenCalledWith(expect.objectContaining({ id: 'session-1' }), question.fen));
+    expect(ApiClient.createPlaySession).toHaveBeenCalledWith(expect.objectContaining({ player_id: 'player-1', initial_fen: question.fen }));
   });
 });

@@ -378,7 +378,7 @@ async def test_reports_first_unsound_solver_ply_without_partial_verification(
     pack, lessons = read_pack(pack_engine, pack_id)
     assert pack.state == "verified"
     assert lessons[0].state == "rejected" and lessons[0].failing_ply == 3
-    assert "sound move" in (lessons[0].reason or "")
+    assert lessons[0].reason == "The engine does not confirm this move as a good move"
     assert len(adapter.calls) == 2
 
 

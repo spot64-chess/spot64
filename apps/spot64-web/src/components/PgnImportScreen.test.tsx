@@ -2,11 +2,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Mock } from 'vitest';
 import { act, cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { PgnImportScreen } from './PgnImportScreen';
-import { ApiClient, ensurePlayerAuthorization, getOrCreatePlayerId, getStoredPlayerId } from '../api/client';
+import { ApiClient, DuplicateGameError, ensurePlayerAuthorization, getOrCreatePlayerId, getStoredPlayerId } from '../api/client';
 import type { AnalysisJobRead, OnlineGameImportResponse } from '../api/types';
 import { readProgress } from '../api/progress';
 
-vi.mock('../api/client', () => ({
+vi.mock('../api/client', async importOriginal => ({
+  ...(await importOriginal<typeof import('../api/client')>()),
   ApiClient: {
     createGame: vi.fn(),
     importOnlineGames: vi.fn(),
@@ -236,6 +237,18 @@ describe('PgnImportScreen', () => {
       'Saved the Crazyhouse game to Your Games. Game analysis, lessons and diagnosis cover standard chess only, so it is not analysed.');
     expect(ApiClient.createAnalysisJob).not.toHaveBeenCalled();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('points to the saved copy instead of importing the same game twice', async () => {
+    const onOpenGame = vi.fn();
+    vi.mocked(ApiClient.createGame).mockRejectedValueOnce(new DuplicateGameError('saved-game'));
+    render(<PgnImportScreen onOpenGame={onOpenGame} />);
+    fireEvent.change(screen.getByTestId('pgn-textarea'), { target: { value: '1. e4 e5 *' } });
+    fireEvent.click(screen.getByTestId('import-btn'));
+    expect(await screen.findByTestId('import-error')).toHaveTextContent('This game is already in your games.');
+    fireEvent.click(screen.getByRole('button', { name: 'Open the saved game' }));
+    expect(onOpenGame).toHaveBeenCalledWith('saved-game');
+    expect(ApiClient.createAnalysisJob).not.toHaveBeenCalled();
   });
 
   it('renders textarea and button', () => {

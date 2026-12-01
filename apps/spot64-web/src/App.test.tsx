@@ -35,6 +35,7 @@ vi.mock('./api/client', async (importOriginal) => {
       getPlayerGames: vi.fn(),
       getWeeklyReport: vi.fn(),
       getFamousGames: vi.fn().mockResolvedValue([]),
+      getOpeningFamilies: vi.fn().mockResolvedValue([]),
       getCoachDashboard: vi.fn().mockResolvedValue({ coach_id: 'player-1', students: [] }),
       getCoachStudent: vi.fn(),
       createGame: vi.fn(),
@@ -524,7 +525,8 @@ it('reaches every existing screen through the grouped navigation', async () => {
   expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument();
   for (const [label, path, marker] of [
     ['Opening Explorer', '/explorer', 'opening-explorer'],
-    ['Famous Games', '/famous', 'famous-games-catalogue'],
+    ['Your repertoires', '/repertoires', 'repertoires'],
+    ['Famous games', '/famous', 'famous-games-catalogue'],
     ['Import games', '/import', 'pgn-import'],
   ]) {
     fireEvent.click(within(nav).getByRole('button', { name: 'Library' }));

@@ -39,7 +39,8 @@ def test_ranks_first_departures_and_links_to_exact_verified_drill(
     # c5 in the same position reached by two move orders, and with both owner colours.
     _import_game(client, owner, OWNER, "1. Nf3 d5 2. d4 c5 3. e3 *")
     _import_game(client, owner, OWNER, "1. d4 d5 2. Nf3 c5 *")
-    _import_game(client, owner, OWNER, "1. d4 d5 2. Nf3 c5 *", color="black")
+    # The same moves from Black's side, in another game (another date).
+    _import_game(client, owner, OWNER, '[Date "2026.01.02"]\n\n1. d4 d5 2. Nf3 c5 *', color="black")
     # Both continuations follow the repertoire. c4 is beyond its last decision.
     _import_game(client, owner, OWNER, "1. Nf3 d5 2. d4 Nf6 3. e3 e6 *")
     _import_game(client, owner, OWNER, "1. d4 d5 2. Nf3 Nf6 3. e3 e6 4. c4 *")

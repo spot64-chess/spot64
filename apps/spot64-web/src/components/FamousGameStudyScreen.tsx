@@ -1,181 +1,104 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import { ApiClient, ensurePlayerAuthorization, getOrCreatePlayerId } from '../api/client';
 import { DEFAULT_BOT_LEVEL } from '../api/opponent';
-import type { FamousGameDecision, FamousGameRead, PlaySessionRead } from '../api/types';
+import type { AttemptCreate, AttemptRead, FamousGameRead, PlaySessionRead } from '../api/types';
 import { CoachBoard } from './CoachBoard';
-import { resolveMove } from './moveEntry';
-import { Button, Field, Panel } from './Primitives';
+import { Button, Panel } from './Primitives';
 import './WorkingScreens.css';
+import './FamousGames.css';
 
 export interface FamousGameStudyScreenProps {
   onPlayFromHere: (session: PlaySessionRead, fen: string) => void;
 }
 
+function sideToMove(title: string, fen: string): string {
+  const white = new Chess(fen).turn() === 'w';
+  const colour = white ? 'White' : 'Black';
+  const players = title.split(',')[0].split(' vs ');
+  return players.length === 2 ? `${players[white ? 0 : 1]}, ${colour}, to move` : `${colour} to move`;
+}
 
 export function FamousGameStudyScreen({ onPlayFromHere }: FamousGameStudyScreenProps) {
   const [games, setGames] = useState<FamousGameRead[]>([]);
   const [selectedGame, setSelectedGame] = useState<FamousGameRead | null>(null);
   const [decisionIndex, setDecisionIndex] = useState(0);
   const [playerId, setPlayerId] = useState('');
-  const [prediction, setPrediction] = useState('');
   const [hintsUsed, setHintsUsed] = useState(0);
-  const [currentFen, setCurrentFen] = useState('');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [authorizationError, setAuthorizationError] = useState('');
-  const [feedback, setFeedback] = useState('');
-  const [comparison, setComparison] = useState('');
-  const predictionField = useRef<HTMLInputElement>(null);
-  const studyHeading = useRef<HTMLHeadingElement>(null);
-  const catalogueHeading = useRef<HTMLHeadingElement>(null);
+  const [answer, setAnswer] = useState<{ move?: string; result: AttemptRead } | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const feedbackBlock = useRef<HTMLDivElement>(null);
   const busy = useRef(false);
-  const [predictionError, setPredictionError] = useState('');
 
-  const currentDecision = selectedGame?.payload.decisions[decisionIndex] ?? null;
-  const studyComplete = selectedGame !== null && currentDecision === null;
+  const currentDecision = selectedGame?.payload.decisions[decisionIndex];
+  const boardPosition = useMemo(() => {
+    if (!selectedGame || !currentDecision) return null;
+    const chess = currentDecision.ply === 0 ? new Chess(currentDecision.fen) : new Chess();
+    for (const move of selectedGame.payload.moves.slice(0, currentDecision.ply)) chess.move(move);
+    if (answer) chess.move(currentDecision.played_move);
+    return { fen: chess.fen(), pgn: chess.pgn() };
+  }, [selectedGame, currentDecision, answer]);
 
   useEffect(() => {
     let active = true;
-
     void ApiClient.getFamousGames()
-      .then((loadedGames) => {
-        if (!active) return;
-        setGames(loadedGames);
-      })
+      .then((loadedGames) => { if (active) setGames(loadedGames); })
       .catch((caughtError: unknown) => {
-        if (!active) return;
-        setError(
-          caughtError instanceof Error ? caughtError.message : 'Failed to load famous games',
-        );
+        if (active) setError(caughtError instanceof Error ? caughtError.message : 'Failed to load famous games');
       })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+      .finally(() => { if (active) setLoading(false); });
 
     void ensurePlayerAuthorization(getOrCreatePlayerId())
-      .then((authorizedPlayerId) => {
-        if (active) setPlayerId(authorizedPlayerId);
-      })
+      .then((authorizedPlayerId) => { if (active) setPlayerId(authorizedPlayerId); })
       .catch((caughtError: unknown) => {
-        if (!active) return;
-        setAuthorizationError(
-          caughtError instanceof Error ? caughtError.message : 'Failed to authorize player',
-        );
+        if (active) setAuthorizationError(caughtError instanceof Error ? caughtError.message : 'Failed to authorize player');
       });
-
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, []);
 
-  useEffect(() => {
-    if (selectedGame) studyHeading.current?.focus();
-    else if (!loading) catalogueHeading.current?.focus();
-  }, [selectedGame, decisionIndex, loading]);
+  useEffect(() => { if (!loading) heading.current?.focus(); }, [selectedGame, decisionIndex, loading]);
+  useEffect(() => { if (answer) feedbackBlock.current?.scrollIntoView?.({ block: 'nearest' }); }, [answer]);
+
+  const resetQuestion = () => {
+    setHintsUsed(0);
+    setAnswer(null);
+    setError('');
+  };
 
   const selectGame = (game: FamousGameRead) => {
-    const firstDecision = game.payload.decisions[0];
-    if (!firstDecision) {
-      setError('This study has no annotated decisions.');
-      return;
-    }
-
     setSelectedGame(game);
     setDecisionIndex(0);
-    setCurrentFen(firstDecision.fen);
-    setPrediction('');
-    setHintsUsed(0);
-    setPredictionError('');
-    setFeedback('');
-    setComparison('');
-    setError('');
+    resetQuestion();
   };
 
-  const showDecision = (decision: FamousGameDecision) => {
-    setCurrentFen(decision.fen);
-    setPrediction('');
-    setHintsUsed(0);
-    setFeedback('');
-    setComparison('');
-    setPredictionError('');
-    setError('');
-  };
-
-  const advanceDecision = () => {
-    if (!selectedGame) return;
-
-    const nextDecisionIndex = decisionIndex + 1;
-    setDecisionIndex(nextDecisionIndex);
-    const nextDecision = selectedGame.payload.decisions[nextDecisionIndex];
-    if (nextDecision) showDecision(nextDecision);
-  };
-
-  const submitPrediction = async () => {
-    if (!selectedGame || !currentDecision || !playerId || !prediction.trim() || busy.current) return;
-
-    const resolved = resolveMove(new Chess(currentDecision.fen), prediction);
-    if (resolved.kind !== 'move') {
-      setPredictionError(resolved.kind === 'promotion'
-        ? 'Choose a promotion piece: add q, r, b or n to your UCI move, or use canonical SAN such as e8=Q.'
-        : resolved.message);
-      predictionField.current?.focus();
-      return;
-    }
-
-    const move = resolved.move.san;
+  const submitAnswer = async (response_payload: AttemptCreate['response_payload']) => {
+    if (!selectedGame || !currentDecision || !playerId || busy.current || answer) return;
     busy.current = true;
-    setPredictionError('');
     setSubmitting(true);
     setError('');
-
     try {
-      const attempt = await ApiClient.recordFamousGameAttempt(selectedGame.id, {
+      const result = await ApiClient.recordFamousGameAttempt(selectedGame.id, {
         player_id: playerId,
         decision_id: currentDecision.id,
-        hint_assisted: hintsUsed > 0,
-        response_payload: { move },
+        hint_assisted: hintsUsed > 0 || response_payload.revealed === true,
+        response_payload,
       });
-      setFeedback(attempt.success ? 'Correct.' : `Played move: ${currentDecision.played_move}`);
-      setComparison(currentDecision.comparison);
+      setAnswer({ move: response_payload.move, result });
     } catch (caughtError: unknown) {
-      setError(
-        caughtError instanceof Error ? caughtError.message : 'Failed to record your prediction',
-      );
+      setError(caughtError instanceof Error ? caughtError.message : 'Failed to record your answer');
     } finally {
       setSubmitting(false);
       busy.current = false;
     }
   };
 
-  const showHint = () => {
-    if (!currentDecision) return;
-
-    const hint = currentDecision.hints[hintsUsed];
-    if (!hint) {
-      setFeedback('No further hints are available.');
-      return;
-    }
-    setHintsUsed((used) => used + 1);
-    setFeedback(hint);
-  };
-
-  const showMove = () => {
-    if (!currentDecision) return;
-
-    const chess = new Chess(currentDecision.fen);
-    chess.move(currentDecision.played_move);
-    setCurrentFen(chess.fen());
-    setFeedback(`Played move: ${currentDecision.played_move}`);
-    setComparison(currentDecision.comparison);
-  };
-
-  const continueFromHere = async () => {
+  const playFromHere = async () => {
     if (!currentDecision || !playerId || busy.current) return;
-
     busy.current = true;
-
     setSubmitting(true);
     setError('');
     try {
@@ -186,96 +109,90 @@ export function FamousGameStudyScreen({ onPlayFromHere }: FamousGameStudyScreenP
       });
       onPlayFromHere(session, currentDecision.fen);
     } catch (caughtError: unknown) {
-      setError(
-        caughtError instanceof Error ? caughtError.message : 'Failed to start a play session',
-      );
+      setError(caughtError instanceof Error ? caughtError.message : 'Failed to start a play session');
     } finally {
       setSubmitting(false);
       busy.current = false;
     }
   };
 
-  if (loading) return <p className="ui-loading" role="status">Loading famous games...</p>;
-  if (error && !selectedGame) return <div role="alert">{error}</div>;
-
-  if (!selectedGame) {
+  const accessError = authorizationError && <div role="alert">Answering and playing unavailable: {authorizationError}</div>;
+  if (!selectedGame || !currentDecision || !boardPosition) {
     return (
-        <section className="famous-games-list working-screen" data-testid="famous-games-catalogue">
-          <h2 ref={catalogueHeading} tabIndex={-1}>Study Famous Games</h2>
-          {authorizationError && <div role="alert">Predictions and engine play unavailable: {authorizationError}</div>}
-          <Panel aria-label="Famous games">
-            <ul className="working-list">
-              {games.map((game) => (
-                <li key={game.id}>
-                  <Button onClick={() => selectGame(game)}>
-                    {game.payload.title}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </Panel>
-        </section>
+      <section className="famous-games-list working-screen" data-testid="famous-games-catalogue">
+        <h1 ref={heading} tabIndex={-1}>Famous games</h1>
+        <p>Find the moves that made these games memorable.</p>
+        {loading && <p className="ui-loading" role="status">Loading famous games...</p>}
+        {error && <div role="alert">{error}</div>}
+        {accessError}
+        {!loading && !error && <Panel aria-label="Famous games">
+          <ul className="working-list">
+            {games.map((game) => (
+              <li key={game.id} className="famous-games-list__item">
+                <Button onClick={() => selectGame(game)} disabled={!game.payload.decisions.length}>{game.payload.title}</Button>
+                <p>{game.payload.strategic_context}</p>
+                <small>{game.payload.decisions.length} {game.payload.decisions.length === 1 ? 'question' : 'questions'}</small>
+              </li>
+            ))}
+          </ul>
+        </Panel>}
+      </section>
     );
   }
 
+  const hasNextQuestion = decisionIndex + 1 < selectedGame.payload.decisions.length;
+  const alternative = currentDecision.verified_alternatives.find(move => move.san === answer?.move);
+  const correct = answer?.result.success;
   return (
     <section className="famous-game-study working-screen" data-testid="famous-game-study">
-      <h2 ref={studyHeading} tabIndex={-1}>{selectedGame.payload.title}</h2>
+      <header>
+        <h1 ref={heading} tabIndex={-1}>{selectedGame.payload.title}</h1>
+        <p>{sideToMove(selectedGame.payload.title, currentDecision.fen)}: {currentDecision.prompt}</p>
+      </header>
       <div className="board-workspace">
         <div className="board-workspace__board">
-          <CoachBoard fen={currentFen} disabled testId="famous-game-board" />
+          <CoachBoard key={currentDecision.id} fen={boardPosition.fen} pgn={boardPosition.pgn}
+            disabled={!!answer || submitting || !playerId}
+            deferMoveToParent
+            onMove={answer ? undefined : (uci) => submitAnswer({ move: new Chess(currentDecision.fen).move(uci).san })}
+            statusLabel={answer ? 'Game move shown.' : undefined}
+            testId="famous-game-board" />
         </div>
         <Panel className="board-workspace__side working-controls" aria-label="Famous game controls">
-        <p>{selectedGame.payload.historical_context}</p>
-        <p>{selectedGame.payload.strategic_context}</p>
-        {error && <div role="alert">{error}</div>}
-        {authorizationError && <div role="alert">Predictions and engine play unavailable: {authorizationError}</div>}
-        <p role="status">{submitting ? 'Submitting...' : studyComplete ? 'Game Completed' : feedback}</p>
-        {comparison && <p data-testid="move-comparison">{comparison}</p>}
-
-        {currentDecision && (
-          <form className="predict-controls" onSubmit={(event) => {
-            event.preventDefault();
-            void submitPrediction();
-          }}>
-            <h3>Predict the next move</h3>
-            <p>{currentDecision.prompt}</p>
-            <Field label="Your move"
-              id="predict-input"
-              ref={predictionField}
-              aria-describedby={predictionError ? 'prediction-help prediction-error' : 'prediction-help'}
-              aria-invalid={predictionError ? true : undefined}
-              readOnly={submitting}
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              value={prediction}
-              onChange={(event) => {
-                setPrediction(event.currentTarget.value);
-                setPredictionError('');
-              }}
-              placeholder="e.g. e2e4 or Nf3"
-            />
-            <p id="prediction-help">Enter strict UCI (e2e4, e7e8q) or canonical English SAN (Nf3, O-O). Include the promotion piece.</p>
-            {predictionError && <p id="prediction-error" role="alert">{predictionError}</p>}
-            <div className="working-actions">
-              <Button variant="primary" type="submit" disabled={!playerId || submitting || !prediction.trim()}>
-                Submit
-              </Button>
-              <Button disabled={submitting} onClick={showHint}>Show Hint</Button>
-              <Button disabled={submitting} onClick={showMove}>Show Move</Button>
-              <Button disabled={!playerId || submitting} onClick={() => void continueFromHere()}>
-                Continue from here against engine
-              </Button>
-              <Button disabled={submitting} onClick={advanceDecision}>
-                {decisionIndex + 1 < selectedGame.payload.decisions.length ? 'Next decision' : 'Complete study'}
-              </Button>
+          {error && <div role="alert">{error}</div>}
+          {accessError}
+          {submitting && <p role="status">Submitting...</p>}
+          {hintsUsed > 0 && <p role="status">{currentDecision.hints[hintsUsed - 1]}</p>}
+          {answer ? (
+            <div className="working-controls" ref={feedbackBlock}>
+              <p role="status">{correct ? 'Correct.' : answer.move ? `${answer.move} was not the game move.` : 'The answer is revealed.'}</p>
+              {!correct && alternative && <p>{alternative.explanation}</p>}
+              {!correct && <p>Game move: {currentDecision.played_move}</p>}
+              <p data-testid="move-comparison">{currentDecision.comparison}</p>
+              {!answer.result.scored && <p>This question has already counted towards your skills.</p>}
+              {!hasNextQuestion && <h2>Study finished</h2>}
+              {hasNextQuestion && <Button variant="primary" disabled={submitting} onClick={() => {
+                resetQuestion();
+                setDecisionIndex(index => index + 1);
+              }}>Next question</Button>}
+              <div className="working-actions">
+                <Button disabled={submitting || !playerId} onClick={() => void playFromHere()}>Play on from here</Button>
+                <Button disabled={submitting} onClick={() => setSelectedGame(null)}>Back to famous games</Button>
+              </div>
             </div>
-          </form>
-        )}
-
-        {studyComplete && <h3>Game Completed</h3>}
-        <Button disabled={submitting} onClick={() => setSelectedGame(null)}>Back to Games</Button>
+          ) : (
+            <div className="working-actions">
+              <Button disabled={submitting || hintsUsed >= currentDecision.hints.length} onClick={() => setHintsUsed(used => used + 1)}>{hintsUsed ? 'Next hint' : 'Show hint'}</Button>
+              <Button disabled={submitting || !playerId} onClick={() => void submitAnswer({ revealed: true })}>Show the move</Button>
+              <Button disabled={submitting || !playerId} onClick={() => void playFromHere()}>Play on from here</Button>
+              <Button disabled={submitting} onClick={() => setSelectedGame(null)}>Back to famous games</Button>
+            </div>
+          )}
+          <div className="working-controls__section">
+            <h2>About the game</h2>
+            <p>{selectedGame.payload.historical_context}</p>
+            <p>{selectedGame.payload.strategic_context}</p>
+          </div>
         </Panel>
       </div>
     </section>

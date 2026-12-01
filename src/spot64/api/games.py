@@ -208,14 +208,39 @@ def create_game(
     except UnsupportedVariantError as error:
         raise HTTPException(status_code=422, detail=str(error)) from None
 
+    moves = [move.uci() for move in chess_game.mainline_moves()]
+    white = chess_game.headers.get("White", "Unknown")
+    black = chess_game.headers.get("Black", "Unknown")
+    # The same game pasted again would repeat its lessons: point to the saved copy instead.
+    for existing in session.exec(
+        select(Game).where(
+            Game.owner_player_id == game_in.player_id,
+            Game.white == white,
+            Game.black == black,
+        )
+    ):
+        if (
+            existing.moves == moves
+            and existing.headers.get("FEN") == chess_game.headers.get("FEN")
+            and existing.headers.get("Date") == chess_game.headers.get("Date")
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "code": "duplicate_game",
+                    "message": "This game is already in your games.",
+                    "game_id": str(existing.id),
+                },
+            )
+
     game = Game(
         pgn=game_in.pgn,
-        white=chess_game.headers.get("White", "Unknown"),
-        black=chess_game.headers.get("Black", "Unknown"),
+        white=white,
+        black=black,
         result=chess_game.headers.get("Result", "*"),
         date=chess_game.headers.get("Date"),
         headers=dict(chess_game.headers),
-        moves=[move.uci() for move in chess_game.mainline_moves()],
+        moves=moves,
         owner_player_id=game_in.player_id,
         owner_color=game_in.owner_color,
     )

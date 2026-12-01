@@ -342,7 +342,7 @@ test.describe('study, progress and settings', () => {
     ['today', '/', 'This week'],
     ['profile', '/profile', 'Your skills'],
     ['explorer', '/explorer', 'Families'],
-    ['famous', '/famous', 'Study Famous Games'],
+    ['famous', '/famous', 'Famous games'],
     ['settings', '/settings', 'About and licences'],
   ] as const) {
     test(name, async ({ page }, info) => {
@@ -364,7 +364,7 @@ test.describe('study, progress and settings', () => {
   test('famous-study', async ({ page }, info) => {
     await page.goto('/famous');
     await page.locator('[aria-label="Famous games"]').getByRole('button').first().click();
-    await shows(page, 'Back to Games');
+    await shows(page, 'Back to famous games');
     await photograph(page, info, 'famous-study');
   });
 });

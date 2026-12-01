@@ -27,6 +27,7 @@ from spot64.api.lesson_pack_body import LessonPackBodyLimitMiddleware
 from spot64.api.lesson_packs import router as lesson_packs_router
 from spot64.api.middleware import IdempotencyMiddleware
 from spot64.api.onboarding import router as onboarding_router
+from spot64.api.openings import router as openings_router
 from spot64.api.play import router as play_router
 from spot64.api.play_assistance import router as play_assistance_router
 from spot64.api.players import router as players_router
@@ -130,6 +131,7 @@ app = FastAPI(
 )
 add_engine_capability_handler(app)
 app.include_router(content_router)
+app.include_router(openings_router)
 app.include_router(play_router)
 app.include_router(play_assistance_router)
 app.include_router(learning_router)

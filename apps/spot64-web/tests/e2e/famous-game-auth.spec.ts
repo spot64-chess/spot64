@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('Famous Games records predictions with the studying player bearer token', async ({ page }) => {
+test('Famous games records predictions with the studying player bearer token', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('spot64_player_id', 'study-player');
     localStorage.setItem('spot64_player_token:study-player', 'study-token');
@@ -25,13 +25,14 @@ test('Famous Games records predictions with the studying player bearer token', a
     expect(route.request().postDataJSON()).toMatchObject({
       player_id: 'study-player', decision_id: 'opening', response_payload: { move: 'e4' },
     });
-    await route.fulfill({ json: { id: 'attempt-1', success: true, hint_assisted: false } });
+    await route.fulfill({ json: { id: 'attempt-1', success: true, hint_assisted: false, scored: true } });
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'Library', exact: true }).click();
-  await page.getByText('Famous Games', { exact: true }).click();
+  await page.getByRole('button', { name: 'Famous games', exact: true }).click();
   await page.getByRole('button', { name: 'Opera Game' }).click();
-  await page.getByLabel('Your move').fill('e4');
-  await page.getByRole('button', { name: 'Submit', exact: true }).click();
+  await page.getByRole('button', { name: 'Type a move' }).click();
+  await page.getByRole('textbox', { name: 'Move (UCI or SAN)' }).fill('e4');
+  await page.getByRole('button', { name: 'Make move', exact: true }).click();
   await expect(page.getByText('Correct.', { exact: true })).toBeVisible();
 });

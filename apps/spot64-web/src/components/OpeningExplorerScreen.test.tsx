@@ -1,102 +1,122 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OpeningExplorerScreen } from './OpeningExplorerScreen';
 import { ApiClient } from '../api/client';
-import { RepertoireApi } from '../api/repertoire';
+import type { MissionCheckRead, OpeningFamilyRead } from '../api/types';
 
 vi.mock('chessground', () => ({
   Chessground: () => ({ set: vi.fn(), destroy: vi.fn(), redrawAll: vi.fn() }),
 }));
 
+const italianLine = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4'];
+const families: OpeningFamilyRead[] = [
+  {
+    id: 'italian', name: 'Italian Game', learner_colour: 'white', moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4'],
+    instructional_purpose: 'Rapid development, central tension, king safety.',
+    missions: [{ id: 'italian_dev_minor', description: 'Develop both minor pieces before starting an attack.' }],
+  },
+  {
+    id: 'test_black', name: 'Black opening from the server', learner_colour: 'black', moves: ['d4', 'd5', 'c4'],
+    instructional_purpose: 'Pawn tension and development.',
+    missions: [{ id: 'test_tension', description: 'Maintain pawn tension.' }],
+  },
+];
+
 beforeEach(() => {
   vi.restoreAllMocks();
-  vi.spyOn(RepertoireApi, 'list').mockResolvedValue([]);
-  vi.spyOn(ApiClient, 'getTrainingSession').mockResolvedValue({
-    session_id: 'opening-study-1',
-    contexts: {}, move_choices: {},
-    attempts_used: {},
-    lessons: [],
-  });
+  vi.spyOn(ApiClient, 'getOpeningFamilies').mockResolvedValue(families);
+  vi.spyOn(ApiClient, 'checkOpeningMission').mockImplementation(async (_family, _mission, moves) => ({
+    met: moves.length > italianLine.length,
+    moves_after_line: moves.length - italianLine.length,
+  }));
 });
+
+async function chooseItalian() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Italian Game' }));
+  await screen.findByText('Not yet: Develop both minor pieces before starting an attack.');
+}
+
+function enterMove(move: string) {
+  fireEvent.change(screen.getByLabelText('Move (UCI or SAN)'), { target: { value: move } });
+  fireEvent.click(screen.getByRole('button', { name: 'Make move' }));
+}
 
 describe('OpeningExplorerScreen', () => {
-  it('renders the opening explorer with seed families', () => {
+  it('loads the families from the server without creating a training session', async () => {
+    const session = vi.spyOn(ApiClient, 'getTrainingSession');
+    const attempt = vi.spyOn(ApiClient, 'recordLessonAttempt');
     render(<OpeningExplorerScreen />);
-    expect(screen.getByTestId('opening-explorer')).toBeInTheDocument();
-    
-    const families = ['Italian Game', "Queen's Gambit", 'Caro-Kann Defense'];
-    families.forEach(name => {
-      expect(screen.getByText(name)).toBeInTheDocument();
-    });
-  });
-
-  it('loads family details when clicked', () => {
-    render(<OpeningExplorerScreen />);
-    
-    const italianButton = screen.getByText('Italian Game');
-    fireEvent.click(italianButton);
-    
-    expect(screen.getByTestId('family-details')).toBeInTheDocument();
-    expect(screen.getByText(/Rapid development, central tension, king safety/)).toBeInTheDocument();
-    expect(screen.getByText(/Develop both minor pieces before starting an attack/)).toBeInTheDocument();
-  });
-
-  it('announces rejected keyboard moves, retains focus and leaves the position unchanged', () => {
-    render(<OpeningExplorerScreen />);
-    const entry = screen.getByLabelText('Move (UCI or SAN)');
-    fireEvent.change(entry, { target: { value: 'e2e8' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Make move' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter a legal move');
-    expect(entry).toHaveFocus();
+    expect(screen.getByRole('heading', { name: 'Opening Explorer' })).toBeInTheDocument();
+    expect(screen.getByText('Choose an opening family to study its moves and try its missions.')).toBeInTheDocument();
     expect(screen.getByText('e2: White pawn')).toBeInTheDocument();
-    expect(screen.getByTestId('chessground-board-san-move-list')).toBeEmptyDOMElement();
+    expect(await screen.findByRole('button', { name: 'Black opening from the server' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Caro-Kann Defense' })).not.toBeInTheDocument();
+    await chooseItalian();
+    enterMove('g8f6');
+    await screen.findByText('Mission met.');
+    expect(session).not.toHaveBeenCalled();
+    expect(attempt).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Record mission' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'My repertoires' })).not.toBeInTheDocument();
   });
 
-  it('shares the selected opening position and move history with accessible keyboard play', async () => {
+  it('loads the selected family and states where the line ends', async () => {
     render(<OpeningExplorerScreen />);
-    fireEvent.click(screen.getByRole('button', { name: 'Italian Game' }));
+    await chooseItalian();
+    expect(screen.getByTestId('family-details')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'What this opening teaches' })).toBeInTheDocument();
+    expect(screen.getByText('Rapid development, central tension, king safety.')).toBeInTheDocument();
+    expect(screen.getByText('The Italian Game line ends here. Continue with your own moves.', { exact: false })).toBeInTheDocument();
     expect(screen.getByText('c4: White bishop')).toBeInTheDocument();
     expect(screen.getByTestId('chessground-board-san-move-list')).toHaveTextContent('3. Bc4');
-    fireEvent.change(screen.getByLabelText('Move (UCI or SAN)'), { target: { value: 'g8f6' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Make move' }));
-    await waitFor(() => expect(screen.getByTestId('chessground-board-san-move-list')).toHaveTextContent('3... Nf6'));
-    expect(screen.getByText('f6: Black knight')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: "Queen's Gambit" }));
-    expect(screen.getByText('c4: White pawn')).toBeInTheDocument();
-    expect(screen.queryByText('f6: Black knight')).not.toBeInTheDocument();
   });
 
-  it('records an opening mission through the server-side attempt endpoint', async () => {
-    vi.spyOn(ApiClient, 'getTrainingSession').mockResolvedValue({
-      session_id: 'opening-study-1',
-      contexts: {}, move_choices: {},
-      attempts_used: {},
-      lessons: [],
-    });
-    const recordAttempt = vi.spyOn(ApiClient, 'recordLessonAttempt').mockResolvedValue({
-      id: 'opening-attempt-1',
-      success: true,
-      grading_status: 'verified',
-      profile_update_result: 'not_applicable',
-      attempts_used: 1,
-    });
+  it('announces rejected keyboard moves, retains focus and leaves the position unchanged', async () => {
     render(<OpeningExplorerScreen />);
+    await chooseItalian();
+    const entry = screen.getByLabelText('Move (UCI or SAN)');
+    enterMove('e2e8');
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a legal move');
+    expect(entry).toHaveFocus();
+    expect(screen.getByText('c4: White bishop')).toBeInTheDocument();
+    expect(screen.getByTestId('chessground-board-san-move-list')).toHaveTextContent('3. Bc4');
+    expect(ApiClient.checkOpeningMission).toHaveBeenCalledTimes(1);
+  });
 
-    fireEvent.click(screen.getByText('Italian Game'));
-    const recordButton = await screen.findByRole('button', { name: 'Record mission' });
-    fireEvent.click(recordButton);
+  it('checks each position, resets to the line and follows the family colour', async () => {
+    render(<OpeningExplorerScreen />);
+    await chooseItalian();
+    enterMove('g8f6');
+    await screen.findByText('Mission met.');
+    expect(ApiClient.checkOpeningMission).toHaveBeenLastCalledWith('italian', 'italian_dev_minor', [...italianLine, 'g8f6']);
+    expect(screen.getByTestId('chessground-board-san-move-list')).toHaveTextContent('3... Nf6');
+    expect(screen.getByText('f6: Black knight')).toBeInTheDocument();
+    expect(screen.queryByText('The Italian Game line ends here. Continue with your own moves.', { exact: false })).not.toBeInTheDocument();
+    enterMove('b1c3');
+    await waitFor(() => expect(ApiClient.checkOpeningMission).toHaveBeenLastCalledWith('italian', 'italian_dev_minor', [...italianLine, 'g8f6', 'b1c3']));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the start of the line' }));
+    await screen.findByText('Not yet: Develop both minor pieces before starting an attack.');
+    expect(ApiClient.checkOpeningMission).toHaveBeenLastCalledWith('italian', 'italian_dev_minor', italianLine);
+    expect(screen.queryByText('f6: Black knight')).not.toBeInTheDocument();
+    expect(screen.getByTestId('chessground-board-san-move-list')).toHaveTextContent('3. Bc4');
+    expect(screen.getByTestId('chessground-board-san-move-list')).not.toHaveTextContent('Nf6');
+    fireEvent.click(screen.getByRole('button', { name: 'Black opening from the server' }));
+    await screen.findByText('Not yet: Maintain pawn tension.');
+    expect(screen.getByText('Board viewed from Black.', { exact: false })).toBeInTheDocument();
+    expect(screen.getByText('c4: White pawn')).toBeInTheDocument();
+  });
 
-    await waitFor(() => {
-      expect(recordAttempt).toHaveBeenCalledWith({
-        session_id: 'opening-study-1',
-        lesson_id: 'opening-mission:italian_dev_minor',
-        source_kind: 'opening_mission',
-        elapsed_ms: 0,
-        hints_used: 0,
-      });
-    });
-    expect(await screen.findByRole('button', { name: 'Recorded' })).toBeInTheDocument();
+  it('does not let a late mission response overwrite the reset position', async () => {
+    render(<OpeningExplorerScreen />);
+    await chooseItalian();
+    let complete: (value: MissionCheckRead) => void = () => { throw new Error('Request was not started'); };
+    vi.mocked(ApiClient.checkOpeningMission).mockImplementationOnce(() => new Promise(resolve => { complete = resolve; }));
+    enterMove('g8f6');
+    await waitFor(() => expect(ApiClient.checkOpeningMission).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the start of the line' }));
+    await screen.findByText('Not yet: Develop both minor pieces before starting an attack.');
+    await act(async () => { complete({ met: true, moves_after_line: 1 }); });
+    expect(screen.queryByText('Mission met.')).not.toBeInTheDocument();
+    expect(screen.getByText('Not yet: Develop both minor pieces before starting an attack.')).toBeInTheDocument();
   });
 });
-
-

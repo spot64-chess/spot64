@@ -20,21 +20,21 @@ export function PackLessonPlayer({ lesson, onClose }: { lesson: LessonRead; onCl
     try {
       const result = await LessonPacksApi.check(lesson.pack_id, lesson.id, { ply: position.ply, ...input });
       setPosition(previous => ({ ...result, hints: result.hints.length > 0 ? result.hints : previous.hints }));
-      if (input.move) setMessage(result.accepted ? result.complete ? 'Lesson complete.' : 'Correct. Continue from the new position.' : 'That is not the pack continuation. Try again.');
+      if (input.move) setMessage(result.accepted ? result.complete ? 'Lesson complete.' : 'Correct. Keep going.' : 'That is not the lesson’s move. Try again.');
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not check the move. Try again.'); }
     finally { locked.current = false; setBusy(false); }
   }
   return <Panel aria-labelledby={headingId}>
     <h2 id={headingId} ref={heading} tabIndex={-1}>{lesson.title}</h2>
     <p className="meta">Community pack: {lesson.pack_title} · Author: {lesson.author}</p>
-    <p className="meta">This lesson is not from your games. Playing it does not change progress, skills or diagnosis.</p>
+    <p className="meta">This lesson is not from your games. It is practice only: it does not change your progress or skills.</p>
     <div className="board-workspace">
     <div className="board-workspace__board">
     <CoachBoard fen={position.fen} orientation={lesson.fen.split(' ')[1] === 'b' ? 'black' : 'white'}
       deferMoveToParent resetAfterAttempt disabled={busy || position.complete} onMove={move => check({ move })} />
     </div>
     <div className="board-workspace__side working-controls">
-    <p className="eyebrow">Objective</p>
+    <p className="eyebrow">Your task</p>
     <p className="study-task">{lesson.objective}</p>
     <p role="status">{message}</p>
     <Button disabled={busy || position.complete} onClick={() => { void check({ hint: true }); }}>Show hint</Button>

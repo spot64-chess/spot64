@@ -752,13 +752,33 @@ export interface AttemptCreate {
   player_id: string;
   decision_id: string;
   hint_assisted: boolean;
-  response_payload: Record<string, unknown>;
+  response_payload: { move: string; revealed?: never } | { move?: never; revealed: true };
 }
 
 export interface AttemptRead {
   id: string;
   success: boolean;
   hint_assisted: boolean;
+  scored: boolean;
+}
+
+export interface OpeningMissionRead {
+  id: string;
+  description: string;
+}
+
+export interface OpeningFamilyRead {
+  id: string;
+  name: string;
+  learner_colour: 'white' | 'black';
+  instructional_purpose: string;
+  moves: string[];
+  missions: OpeningMissionRead[];
+}
+
+export interface MissionCheckRead {
+  met: boolean;
+  moves_after_line: number;
 }
 
 export interface PlayerProfileRead {

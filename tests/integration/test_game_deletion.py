@@ -60,12 +60,35 @@ def register(client: TestClient, player: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
-def import_game(client: TestClient, auth: dict[str, str], player: str = OWNER) -> str:
+def import_game(
+    client: TestClient, auth: dict[str, str], player: str = OWNER, pgn: str = PGN
+) -> str:
     response = client.post(
-        "/v1/games", headers=auth, json={"player_id": player, "owner_color": "white", "pgn": PGN}
+        "/v1/games", headers=auth, json={"player_id": player, "owner_color": "white", "pgn": pgn}
     )
     assert response.status_code == 200, response.text
     return str(response.json()["id"])
+
+
+def test_pasting_the_same_game_again_points_to_the_saved_copy(client: TestClient) -> None:
+    owner = register(client, OWNER)
+    other = register(client, OTHER)
+    first = import_game(client, owner)
+
+    again = client.post(
+        "/v1/games", headers=owner, json={"player_id": OWNER, "owner_color": "black", "pgn": PGN}
+    )
+    assert again.status_code == 409
+    assert again.json()["detail"] == {
+        "code": "duplicate_game",
+        "message": "This game is already in your games.",
+        "game_id": first,
+    }
+    assert game_ids(client, owner) == {first}
+    # Another player's copy, and a game with the same moves on another date, are new games.
+    import_game(client, other, OTHER)
+    import_game(client, owner, pgn=PGN.replace('[Result "*"]', '[Date "2026.01.02"]\n[Result "*"]'))
+    assert len(game_ids(client, owner)) == 2
 
 
 def game_ids(client: TestClient, auth: dict[str, str], player: str = OWNER) -> set[str]:
@@ -191,7 +214,7 @@ def test_bulk_delete_is_all_or_nothing_for_missing_or_foreign_game(client: TestC
     owner = register(client, OWNER)
     other = register(client, OTHER)
     first = import_game(client, owner)
-    second = import_game(client, owner)
+    second = import_game(client, owner, pgn=PGN.replace("1. e4 e5", "1. d4 d5"))
     foreign = import_game(client, other, OTHER)
     missing = str(uuid4())
 
