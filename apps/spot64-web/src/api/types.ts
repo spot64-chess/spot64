@@ -360,11 +360,20 @@ export interface SafeOrBlunderChoice {
   san: string;
 }
 
+/** Where a game lesson comes from: the owned game, the ply of the move and what was played. */
+export interface LessonContext {
+  game_id: string;
+  ply: number;
+  played_san: string;
+  opponent: string;
+}
+
 export interface TrainingSessionRead {
   session_id: string;
   lessons: LessonSpec[];
   move_choices: Record<string, SafeOrBlunderChoice[]>;
   attempts_used: Record<string, number>;
+  contexts: Record<string, LessonContext>;
 }
 
 export interface GameLearningSessionRead {
@@ -464,6 +473,8 @@ export interface LessonAttemptRead {
   grading_status: string;
   profile_update_result: string;
   attempts_used: number;
+  /** The engine's reply to an accepted move, when its search line has one. */
+  reply_uci?: string | null;
 }
 
 export interface GameCreate {

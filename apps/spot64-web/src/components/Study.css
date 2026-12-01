@@ -82,15 +82,15 @@
 .today-skills > li:last-child { border-bottom: 0; }
 
 /* Training and lesson boards. */
-.daily-training-screen { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-.daily-training-screen > * { grid-column: 1 / -1; }
-.daily-training-screen > h1 { grid-area: 1 / 1; }
-.daily-training-screen > .mode-rail { grid-area: 1 / 2; }
+.daily-training-screen > .mode-rail { justify-self: start; }
 .study-task { margin: 0; font-family: var(--heading); font-size: var(--type-h2); font-weight: 700; font-variant-numeric: lining-nums; line-height: 1.3; text-wrap: balance; }
 .study-choices { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
 .study-choices > button { min-height: 60px; font-size: 18px; font-weight: 600; }
+.study-choices > button > small { display: block; font-size: 14px; font-weight: 500; }
+.study-choices > button[aria-pressed='true'] { outline: 2px solid var(--accent); outline-offset: 2px; }
 .study-hint { padding: var(--space-3) var(--space-4); background: var(--field); border-inline-start: 3px solid var(--accent); border-radius: var(--radius-sm); }
 .study-next { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.study-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); margin-top: var(--space-4); }
 
 /* Profile and Coach. */
 .pattern-progress > p { margin-block: 0 var(--space-3); }
@@ -148,7 +148,6 @@
   .felt-plate > div { padding: var(--space-3) var(--space-4); }
   .felt-plate > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .felt-plate dd > strong { font-size: 26px; }
-  .daily-training-screen > .mode-rail { grid-area: 2 / 1 / auto / -1; }
   .mode-rail { width: 100%; }
   .mode-rail > :is(button, label) { flex: 1 1 auto; padding-inline: var(--space-1); font-size: 15px; text-align: center; }
   .meter-table :is(th, td) { padding-inline-end: var(--space-2); }

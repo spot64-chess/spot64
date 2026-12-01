@@ -61,11 +61,21 @@ class SafeOrBlunderChoice(BaseModel):
     san: str
 
 
+class LessonContext(BaseModel):
+    """Where a game lesson comes from: the owned game, the move and what was played."""
+
+    game_id: str
+    ply: int
+    played_san: str
+    opponent: str
+
+
 class TrainingSessionRead(BaseModel):
     session_id: str
     lessons: list[LessonSpec]
     move_choices: dict[str, list[SafeOrBlunderChoice]]
     attempts_used: dict[str, int]
+    contexts: dict[str, LessonContext] = Field(default_factory=dict)
 
 
 class LessonAttemptCreate(BaseModel):
@@ -85,6 +95,8 @@ class LessonAttemptRead(BaseModel):
     grading_status: str
     profile_update_result: str
     attempts_used: int
+    # The engine's reply to an accepted move, from the lesson's verified source search.
+    reply_uci: str | None = None
 
 
 class ObjectiveAnalysisUnavailable(Exception):
@@ -329,6 +341,66 @@ def _safe_or_blunder_choices(
     return choices
 
 
+def _lesson_context(opportunity: PersistedLessonOpportunity, db: Session) -> LessonContext | None:
+    """Name the owned game occurrence a lesson replays; omit it when the join is not exact."""
+    game = db.get(Game, opportunity.game_id)
+    if (
+        game is None
+        or game.owner_player_id != opportunity.player_id
+        or game.owner_color not in {"white", "black"}
+    ):
+        return None
+    review = db.exec(
+        select(GameMoveReview)
+        .where(
+            GameMoveReview.game_id == game.id,
+            GameMoveReview.source_position_id == opportunity.source_position_id,
+            GameMoveReview.mover == game.owner_color,
+        )
+        .order_by(col(GameMoveReview.ply))
+        .limit(1)
+    ).first()
+    if (
+        review is None
+        or not 1 <= review.ply <= len(game.moves)
+        or game.moves[review.ply - 1] != review.move_uci
+    ):
+        return None
+    return LessonContext(
+        game_id=str(game.id),
+        ply=review.ply,
+        played_san=review.san,
+        opponent=game.black if game.owner_color == "white" else game.white,
+    )
+
+
+def _engine_reply(
+    opportunity: PersistedLessonOpportunity, spec: LessonSpec, submitted_move: str, db: Session
+) -> str | None:
+    """Return the reply in the verified search line that starts with the accepted move."""
+    analysis = (
+        db.get(EngineAnalysis, opportunity.verification_analysis_id)
+        if opportunity.verification_analysis_id is not None
+        else None
+    )
+    if analysis is None or analysis.position_id != opportunity.source_position_id:
+        return None
+    board = chess.Board(spec.source.fen)
+    move = chess.Move.from_uci(submitted_move)
+    # Older rows may hold one bare line object instead of the list of lines; they give no reply.
+    lines = analysis.raw_result if isinstance(analysis.raw_result, list) else []
+    for line in lines:
+        pv = line.get("pv") if isinstance(line, dict) else None
+        if isinstance(pv, list) and len(pv) > 1 and pv[0] == submitted_move:
+            board.push(move)
+            try:
+                reply = chess.Move.from_uci(pv[1]) if isinstance(pv[1], str) else None
+            except ValueError:
+                return None
+            return reply.uci() if reply is not None and reply in board.legal_moves else None
+    return None
+
+
 @router.get("/session", response_model=TrainingSessionRead)
 def get_training_session(
     player_id: str,
@@ -437,6 +509,14 @@ def get_training_session(
     )
     db.add(study_session)
     db.commit()
+    opportunity_by_id = {str(opportunity.id): opportunity for opportunity in opportunities}
+    contexts: dict[str, LessonContext] = {}
+    for item in composed_session:
+        if item["type"] == "transfer":
+            continue
+        context = _lesson_context(opportunity_by_id[item["id"]], db)
+        if context is not None:
+            contexts[item["id"]] = context
     return TrainingSessionRead(
         session_id=study_session.id,
         lessons=[item["spec"] for item in composed_session],
@@ -453,6 +533,7 @@ def get_training_session(
             )
             for item in composed_session
         },
+        contexts=contexts,
     )
 
 
@@ -701,6 +782,9 @@ def record_lesson_attempt(
         grading_status=attempt.grading_status,
         profile_update_result=attempt.profile_update_result,
         attempts_used=int(attempt_count) + 1,
+        reply_uci=_engine_reply(opportunity, spec, attempt_in.submitted_move, db)
+        if success
+        else None,
     )
 
 

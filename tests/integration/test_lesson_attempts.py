@@ -137,6 +137,8 @@ def test_served_session_and_verified_lesson_attempt_update_profile_and_schedule(
     served_session_id = served.json()["session_id"]
     assert db_session.get(StudySession, served_session_id) is not None
     assert [lesson["lesson_id"] for lesson in served.json()["lessons"]] == [str(opportunity.id)]
+    # The fixture game has no owner colour or move review, so it names no game move.
+    assert served.json()["contexts"] == {}
 
     response = client.post(
         "/v1/learning/lesson-attempts",
@@ -156,6 +158,7 @@ def test_served_session_and_verified_lesson_attempt_update_profile_and_schedule(
         "grading_status": "verified",
         "profile_update_result": "applied",
         "attempts_used": 1,
+        "reply_uci": "e7e5",
     }
 
     attempt = db_session.get(LessonAttempt, response.json()["id"])
@@ -1241,6 +1244,12 @@ def test_safe_or_blunder_grades_owned_choices_and_updates_existing_review(
         "e1f1",
         "a1a2",
     }
+    assert session["contexts"][str(opportunity.id)] == {
+        "game_id": str(opportunity.game_id),
+        "ply": 1,
+        "played_san": "Kf1",
+        "opponent": "Unknown",
+    }
     outcome = client.post(
         "/v1/learning/lesson-attempts",
         json={
@@ -1254,6 +1263,8 @@ def test_safe_or_blunder_grades_owned_choices_and_updates_existing_review(
     )
     assert outcome.status_code == 200
     assert outcome.json()["success"] is success
+    # An accepted move is answered with the reply from the verified search line.
+    assert outcome.json()["reply_uci"] == ("a8a2" if success else None)
     db_session.expire_all()
     attempt = db_session.get(LessonAttempt, outcome.json()["id"])
     schedule = db_session.get(ReviewSchedule, (player_id, str(opportunity.id)))

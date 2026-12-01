@@ -71,7 +71,7 @@ beforeEach(() => {
   localStorage.setItem('spot64_player_id', 'player-1');
   vi.mocked(ApiClient.getPlayerOnboarding).mockResolvedValue({ ...onboardingFixture, status: 'not_offered' });
   vi.mocked(ApiClient.getPlayerStrength).mockResolvedValue(strengthFixture);
-  vi.mocked(ApiClient.getTrainingSession).mockResolvedValue({ session_id: 'study-1', lessons: [], move_choices: {}, attempts_used: {} });
+  vi.mocked(ApiClient.getTrainingSession).mockResolvedValue({ session_id: 'study-1', lessons: [], contexts: {}, move_choices: {}, attempts_used: {} });
   vi.mocked(ApiClient.getGameReview).mockImplementation(async gameId => makeGameReview({
     game_id: gameId, key_moments: [], session_id: null,
   }));
@@ -352,7 +352,7 @@ describe('App', () => {
     await act(async () => {
       training.resolve({
         session_id: 'session-1',
-        move_choices: {},
+        contexts: {}, move_choices: {},
         attempts_used: { 'lesson-1': 0 },
         lessons: [mockLesson],
       });

@@ -218,7 +218,7 @@ function App() {
   useLayoutEffect(() => {
     const titles: Record<string, string> = {
       '/': 'Today', '/play': 'Play', '/games': 'Your games', '/analysis': 'Analysis',
-      '/training': 'Daily Training', '/puzzles': 'Puzzles', '/profile': 'Profile',
+      '/training': 'Train', '/puzzles': 'Puzzles', '/profile': 'Profile',
       '/coach': 'Coach', '/library': 'Library', '/import': 'Import games',
       '/famous': 'Famous Games', '/explorer': 'Opening Explorer', '/settings': 'Settings',
       '/style-guide': 'Style guide',

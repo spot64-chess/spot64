@@ -13,7 +13,7 @@ beforeEach(() => {
   vi.spyOn(RepertoireApi, 'list').mockResolvedValue([]);
   vi.spyOn(ApiClient, 'getTrainingSession').mockResolvedValue({
     session_id: 'opening-study-1',
-    move_choices: {},
+    contexts: {}, move_choices: {},
     attempts_used: {},
     lessons: [],
   });
@@ -69,7 +69,7 @@ describe('OpeningExplorerScreen', () => {
   it('records an opening mission through the server-side attempt endpoint', async () => {
     vi.spyOn(ApiClient, 'getTrainingSession').mockResolvedValue({
       session_id: 'opening-study-1',
-      move_choices: {},
+      contexts: {}, move_choices: {},
       attempts_used: {},
       lessons: [],
     });

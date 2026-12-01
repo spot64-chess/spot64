@@ -40,7 +40,7 @@ async function routePlayerAndTraining(page: Page): Promise<void> {
     await route.fulfill({ json: { id, preferences: {}, access_token: 'test-token' } });
   });
   await page.route('**/v1/learning/session?*', async route => {
-    await route.fulfill({ json: { session_id: 'study-1', lessons: [], move_choices: {}, attempts_used: {} } });
+    await route.fulfill({ json: { session_id: 'study-1', lessons: [], move_choices: {}, contexts: {}, attempts_used: {} } });
   });
 }
 

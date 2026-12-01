@@ -26,7 +26,7 @@ test('records an accepted daily-training move from real board pointer input', as
     await route.fulfill({ json: { id: 'player-1', preferences: {}, access_token: 'test-token' } });
   });
   await page.route('**/v1/learning/session?*', async route => {
-    await route.fulfill({ json: { session_id: 'study-1', lessons: [lesson], move_choices: {}, attempts_used: { [lesson.lesson_id]: 0 } } });
+    await route.fulfill({ json: { session_id: 'study-1', lessons: [lesson], move_choices: {}, contexts: {}, attempts_used: { [lesson.lesson_id]: 0 } } });
   });
   await page.route('**/v1/learning/lesson-attempts', async route => {
     attempt = route.request().postDataJSON() as Record<string, unknown>;
@@ -38,7 +38,7 @@ test('records an accepted daily-training move from real board pointer input', as
   const board = page.getByTestId('lesson-board');
   await movePiece(page, board, 'e2', 'e4');
 
-  await expect(page.getByTestId('lesson-feedback')).toHaveText('Correct. Attempt recorded.');
+  await expect(page.getByTestId('lesson-feedback')).toHaveText('Correct.');
   expect(attempt).toMatchObject({
     session_id: 'study-1',
     lesson_id: lesson.lesson_id,

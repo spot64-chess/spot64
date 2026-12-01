@@ -33,7 +33,15 @@ function defenders(fen: string, target: string): string[] {
 
 export function VisualizationDescriptions({ visualizations, fen }: { visualizations: Visualization[]; fen: string }) {
   const game = useMemo(() => new Chess(fen), [fen]);
-  const graphical = visualizations.filter(v => ['draw_arrow', 'draw_defence_map', 'highlight_square', 'highlight_piece'].includes(v.command));
+  const graphical = visualizations.filter(v => ['draw_arrow', 'draw_defence_map', 'highlight_square', 'highlight_piece'].includes(v.command))
+    // Square marks that say the same thing read as one line naming every square.
+    .reduce<Visualization[]>((merged, v) => {
+      const same = v.command === 'highlight_square' || v.command === 'highlight_piece'
+        ? merged.find(item => item.command === v.command && item.description === v.description && item.label === v.label) : undefined;
+      if (!same) return [...merged, v];
+      const squares = [...new Set([...(same.square ? [same.square] : same.squares ?? []), ...(v.square ? [v.square] : v.squares ?? [])])];
+      return merged.map(item => item === same ? { ...same, square: undefined, squares } : item);
+    }, []);
   if (!graphical.length) return null;
   let arrow = 0;
   return <ul aria-label="Board annotations" className="board-annotation-text">
