@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- `main` now carries version 0.2.0, the next Stable release, so nightly Preview builds are numbered `0.2.0-preview.YYYYMMDD.N`.
 - Spot64 explains start-up and other errors in plain words, suggests how to recover, and keeps technical details available on request; the desktop start-up screen also lets you find the log or report a problem.
 - **Settings → Updates** lets desktop players choose automatic update checks and opt in to Preview builds; switching back to Stable never offers an older version.
 - Pull requests run Python on macOS only for code that touches the operating system, and installer dry runs only for desktop and packaging changes; a nightly run checks everything on every platform and opens an issue when it fails, a job that no GitHub runner picked up is retried once, and `scripts/check.sh --changed` runs locally the checks CI would select.
