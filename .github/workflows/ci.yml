@@ -6,7 +6,7 @@ on:
     branches: [main]
   # Nightly: every job, on every platform, against main (scripts/ci_areas.py --all).
   schedule:
-    - cron: '17 3 * * *'
+    - cron: '0 0 * * *'
 
 permissions:
   contents: read

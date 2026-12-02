@@ -165,7 +165,7 @@ It verifies every signature and its authenticated version, then creates
 write-permission job attaches that manifest, all installers, update bundles and
 signatures to the existing release.
 
-The same workflow runs Preview builds at about 05:30 UTC or with the `preview`
+The same workflow runs Preview builds at 02:00 UTC, after the nightly CI and Desktop runs that start at 00:00 UTC, or with the `preview`
 manual dispatch mode on `main`. It skips publication unless `main` has changed
 since the previous Preview and the latest CI and Desktop runs for that exact
 commit succeeded, and while `main` still carries a version that already has a tag
