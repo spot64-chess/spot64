@@ -118,11 +118,11 @@ describe('ProfileScreen', () => {
     });
     render(<ProfileScreen onNavigate={onNavigate} />);
     const region = await screen.findByRole('region', { name: 'Where Hanging piece showed up' });
-    const link = within(region).getByRole('link', { name: 'Move 6, Nf1, against arion_6' });
+    const link = within(region).getByRole('link', { name: 'Move 6 as Black, Nf1, against arion_6' });
     expect(link).toHaveAttribute('href', '/games/game-1/analysis?ply=11');
     expect(region).toHaveTextContent('winning chances −28%');
     expect(within(region).getAllByRole('link')).toHaveLength(3);
-    expect(within(region).getByRole('link', { name: 'Move 7, Nf2' })).toBeInTheDocument();
+    expect(within(region).getByRole('link', { name: 'Move 7 as Black, Nf2' })).toBeInTheDocument();
     expect(screen.getByRole('row', { name: /Hanging piece Needs work 4 moves/ })).toBeInTheDocument();
     // Improving and solid skills are counted, but only weak skills list their moves.
     expect(screen.getByRole('row', { name: /Knight fork Improving 1 move/ })).toBeInTheDocument();
@@ -196,12 +196,15 @@ describe('ProfileScreen', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Change' }));
     fireEvent.click(await screen.findByRole('radio', { name: 'Beginner' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save level and show suggestion' }));
-    await waitFor(() => expect(screen.queryByRole('radio', { name: 'Beginner' })).not.toBeInTheDocument());
+    // Only the level form: the introduction's controls stay on Today.
+    expect(screen.queryByRole('button', { name: 'Skip introduction' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Your starting point' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save level' }));
+    expect(await screen.findByText('Saved. Suggested bot level: 2.')).toBeInTheDocument();
+    expect(ApiClient.updatePlayerOnboarding).toHaveBeenCalledWith('profile-player', { action: 'declare', declared_level: 'beginner' });
+    expect(screen.queryByRole('radio', { name: 'Beginner' })).not.toBeInTheDocument();
     expect(await screen.findByText('Beginner', { selector: 'strong' })).toBeInTheDocument();
     expect(ApiClient.getPlayerStrength).toHaveBeenLastCalledWith('profile-player');
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('heading', { name: 'Your starting point' })).not.toBeInTheDocument();
   });
 
   it('offers to set an unset level', async () => {

@@ -57,9 +57,9 @@ describe('PatternCard', () => {
         { game_id: 'one', ply: 7, move_number: 4, colour: 'white', san: 'Qf3', opponent: 'Alex', loss: 0.25 },
       ], pin: [{ game_id: 'four', ply: 17, move_number: 9, colour: 'white', san: 'Bb5', opponent: 'Chris', loss: 0.1 }] },
     }} />);
-    expect(screen.getByRole('link', { name: 'Move 4, Qf3, against Alex · winning chances −25%' })).toHaveAttribute('href', '/games/one/analysis?ply=7');
-    expect(screen.getByRole('link', { name: 'Move 4, Bxe5, against Blake · winning chances −28%' })).toHaveAttribute('href', '/games/two/analysis?ply=7');
-    expect(screen.getByRole('link', { name: 'Move 5, Nd5, against Alex' })).toHaveAttribute('href', '/games/one/analysis?ply=9');
+    expect(screen.getByRole('link', { name: 'Move 4 as White, Qf3, against Alex · winning chances −25%' })).toHaveAttribute('href', '/games/one/analysis?ply=7');
+    expect(screen.getByRole('link', { name: 'Move 4 as White, Bxe5, against Blake · winning chances −28%' })).toHaveAttribute('href', '/games/two/analysis?ply=7');
+    expect(screen.getByRole('link', { name: 'Move 5 as White, Nd5, against Alex' })).toHaveAttribute('href', '/games/one/analysis?ply=9');
     expect(screen.queryByRole('link', { name: /Move in game 4/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Show all 4 moves' }));
     expect(screen.getByRole('link', { name: 'Move in game 4 · winning chances −10%' })).toHaveAttribute('href', '/games/four/analysis?ply=17');

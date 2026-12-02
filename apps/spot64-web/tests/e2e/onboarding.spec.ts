@@ -112,6 +112,15 @@ test('existing opt-in, keyboard skip and continue-later retain identity and mult
   await expect(page.getByRole('radio')).toHaveCount(0);
   await tabTo(page, page.getByRole('button', { name: 'Set your level' }));
   await page.keyboard.press('Enter');
+  // Profile only sets the level; the introduction's own controls stay on Today.
+  await expect(page.getByRole('button', { name: 'Continue later' })).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: 'Not sure' })).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await tabTo(page, page.getByRole('button', { name: 'Save level' }));
+  await page.keyboard.press('Enter');
+  await expect(page.getByText(/^Saved\. Suggested bot level: \d+\.$/)).toBeVisible();
+  expect(state.get().status).toBe('in_progress');
+  await page.goto('/');
   await tabTo(page, page.getByRole('button', { name: 'Continue later' }));
   await page.keyboard.press('Enter');
   await expect(page.getByText('Continue whenever you like. Your identity and progress are kept.')).toBeVisible();
@@ -120,7 +129,7 @@ test('existing opt-in, keyboard skip and continue-later retain identity and mult
   await tabTo(page, page.getByRole('button', { name: 'Skip introduction' }));
   await page.keyboard.press('Enter');
   await expect(page.getByText('Introduction skipped. Your identity and progress are kept.')).toBeVisible();
-  await page.goto('/');
+  await page.reload();
   await expect(page.getByRole('heading', { name: 'Your next step' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Your starting point' })).toHaveCount(0);
   state.replace({ ...state.get(), status: 'in_progress', intro_started_at: '2026-11-12T10:00:00Z', intro_started: 2, intro_closed: 2 });

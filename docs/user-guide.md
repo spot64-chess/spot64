@@ -132,9 +132,9 @@ Screen code loads when you first visit that screen. A loading status keeps navig
 ## Choose a starting point
 
 New registrations see **Your starting point** in Today. Existing players are not
-automatically enrolled: on Profile, select **Set your level** (or **Change**) next to **Your level** to opt in.
-Declare Beginner, Developing, Club, Advanced or Not sure, then select **Save level
-and show suggestion**. The server immediately suggests bot level **2, 3, 5, 6 or 1**
+automatically enrolled: on Profile, select **Set your level** (or **Change**) next to **Your level**, choose a level and select **Save level** to opt in; **Your starting point** then appears in Today.
+Declare Beginner, Developing, Club, Advanced or Not sure (in Today, select **Save level
+and show suggestion**). The server immediately suggests bot level **2, 3, 5, 6 or 1**
 respectively (`declared-level-v1`); puzzles are not required to obtain it. These are
 overridable starting choices, not measured strength, placement results or human Elo.
 
@@ -338,7 +338,7 @@ Open **Train** after one or more owned games have generated eligible lessons. **
 
 Select **Safe or blunder** to choose between the move you actually played and a distinct engine-verified sound move from the same diagnosed position. Answer with one of the two move buttons; the board is read-only. Until you answer, the lesson names the game and move number but not the move you played. One answer ends the drill: with two choices, a wrong answer gives the other away. After the answer the buttons are labelled **Your game move** and **The good move**, and the explanation opens. Feedback, skill updates and the review schedule use the existing lesson-attempt path and its shared lifetime three-attempt limit, including attempts used in another training mode. Only positions whose saved analysis proves the played move loses more than the sound-move tolerance are eligible; missing scores or an incomplete sound-set bound cannot establish a blunder. Already-exhausted, retired, unsupported or ambiguous positions are not offered; no eligible positions shows an explanatory empty state. Creating a drill reads saved evidence without starting an engine search.
 
-Open **Profile** after completing an attempt. **Your skills** lists every skill weakest first as **Needs work** (below 40%), **Improving** (below 70%) or **Solid**, with the number of your moves where it showed up; the exact estimates are under **How this works**. Under each skill that needs work, **Where … showed up** links to those moves in your games (for example "Move 22, Bxe5, against arion_6"), costliest first, and opens the game at that move. Famous Games skills (development, sacrifices, king safety, centre control, attacking the king, outposts, space) are named like the others. Profile no longer lists raw evidence records; they stay in the account export.
+Open **Profile** after completing an attempt. **Your skills** lists every skill weakest first as **Needs work** (below 40%), **Improving** (below 70%) or **Solid**, with the number of your moves where it showed up; the exact estimates are under **How this works**. Under each skill that needs work, **Where … showed up** links to those moves in your games (for example "Move 22 as White, Bxe5, against arion_6"), costliest first, and opens the game at that move. Famous Games skills (development, sacrifices, king safety, centre control, attacking the king, outposts, space) are named like the others. Profile no longer lists raw evidence records; they stay in the account export.
 
 ### FSRS review scheduling
 

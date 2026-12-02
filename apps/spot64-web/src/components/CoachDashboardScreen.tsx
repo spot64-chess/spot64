@@ -75,7 +75,7 @@ export function CoachDashboardScreen() {
                   <h2>{student.profile.display_name ?? 'Unnamed student'}</h2>
                 </div>
               </header>
-              <StrengthSummary strength={student.strength} />
+              <StrengthSummary strength={student.strength} forCoach />
 
               <section className="coach-student__section" aria-labelledby={`${student.student_id}-patterns`}>
                 <h3 id={`${student.student_id}-patterns`}>Recurring diagnoses</h3>

@@ -1,9 +1,9 @@
 import type { SkillMoveRead } from '../api/types';
 
-/** "Move 22, Bxe5, against arion_6": a player's move named the way they would find it. */
+/** "Move 22 as White, Bxe5, against arion_6": a player's move named the way they would find it. */
 export function moveLabel(move: SkillMoveRead): string {
   const opponent = move.opponent && move.opponent !== 'Unknown' && move.opponent !== '?' ? `, against ${move.opponent}` : '';
-  return `Move ${move.move_number}, ${move.san}${opponent}`;
+  return `Move ${move.move_number} as ${move.colour === 'white' ? 'White' : 'Black'}, ${move.san}${opponent}`;
 }
 
 /** The analysis page of the game, opened at the move. */

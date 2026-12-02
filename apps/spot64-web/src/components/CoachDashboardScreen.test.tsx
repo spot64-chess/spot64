@@ -80,7 +80,7 @@ describe('CoachDashboardScreen', () => {
     expect(screen.queryByText('Rating 1530')).not.toBeInTheDocument();
     const figures = screen.getByLabelText('Ratings in figures');
     expect(figures).toHaveTextContent(/Puzzle rating1216Still settling/);
-    expect(figures).toHaveTextContent(/Suggested bot level3From your level: Developing/);
+    expect(figures).toHaveTextContent(/Suggested bot level3From their level: Developing/);
   });
 
   it('distinguishes no recurrence from insufficient evidence', async () => {

@@ -61,4 +61,16 @@ describe('StrengthSummary', () => {
     expect(screen.getByRole('heading', { name: 'Arasan level 3 · No clock' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Stockfish level 3 · No clock' })).toBeInTheDocument();
   });
+
+  it('words a student\'s ratings for their coach', () => {
+    render(<StrengthSummary strength={strengthFixture} forCoach />);
+    expect(screen.getByLabelText('Ratings in figures')).toHaveTextContent(/From their level: Developing/);
+    expect(screen.getByText('+16 over the last 1 rated puzzle.')).toBeInTheDocument();
+    expect(screen.getByText(/^The last five \(5 games/)).toBeInTheDocument();
+    render(<StrengthSummary strength={{ ...strengthFixture, declared_level: null, suggested_bot_level: null, puzzle_events: [], bot_cohorts: [] }} forCoach />);
+    expect(screen.getByText('No level set')).toBeInTheDocument();
+    expect(screen.getByText('No rated puzzles yet.')).toBeInTheDocument();
+    expect(screen.getByText('No finished games against the bot yet.')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\byour\b/i);
+  });
 });

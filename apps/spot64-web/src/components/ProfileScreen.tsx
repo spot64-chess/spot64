@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
-import type { MouseEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import type { FormEvent, MouseEvent } from 'react';
 import { ApiClient, getActivePlayerId } from '../api/client';
-import { DECLARED_LEVEL_LABELS, OnboardingCard } from './OnboardingCard';
+import { DECLARED_LEVEL_LABELS } from './OnboardingCard';
 import { StrengthSummary } from './StrengthSummary';
 import { HabitPanel } from './HabitPanel';
 import { Panel } from './Primitives';
@@ -11,6 +11,7 @@ import { lossText, moveLabel, movePath } from './moveLabel';
 import { skillLevel } from './skillLevel';
 import type {
   AccuracyFigure,
+  DeclaredLevel,
   PatternsReport,
   PlayerProgressReport,
   ProfileInsightsRead,
@@ -105,17 +106,46 @@ function InsightsPanel({ insights, error, onRetry }: { insights: ProfileInsights
   </Panel>;
 }
 
-function LevelLine({ strength, onNavigate, onChange }: {
-  strength: StrengthRead;
-  onNavigate?: (path: string) => void;
-  onChange: () => void;
-}) {
+/** The declared level with a small form to change it; the introduction itself stays on Today. */
+function LevelLine({ strength, onChange }: { strength: StrengthRead; onChange: () => void }) {
+  const id = useId();
   const [editing, setEditing] = useState(false);
+  const [level, setLevel] = useState<DeclaredLevel>(strength.declared_level ?? 'not_sure');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
+  const selected = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (editing) selected.current?.focus(); }, [editing]);
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    setPending(true); setError(null);
+    try {
+      const result = await ApiClient.updatePlayerOnboarding(getActivePlayerId(), { action: 'declare', declared_level: level });
+      setEditing(false);
+      setNotice(`Saved. Suggested bot level: ${result.suggested_bot_level ?? 'none'}.`);
+      onChange();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not save your level.');
+    } finally { setPending(false); }
+  };
   return <div className="profile-level">
     <p>Your level: <strong>{strength.declared_level ? DECLARED_LEVEL_LABELS[strength.declared_level] : 'Not set'}</strong>
-      {' '}<button aria-expanded={editing} onClick={() => setEditing(value => !value)}>
+      {' '}<button aria-expanded={editing} onClick={() => { setEditing(value => !value); setNotice(''); setError(null); }}>
         {editing ? 'Close' : strength.declared_level ? 'Change' : 'Set your level'}</button></p>
-    {editing ? <OnboardingCard onNavigate={onNavigate} startEditing onChange={onChange} /> : null}
+    <p role="status">{notice}</p>
+    {editing ? <form onSubmit={event => void save(event)}>
+      <fieldset disabled={pending}>
+        <legend>How would you describe your chess experience?</legend>
+        {Object.entries(DECLARED_LEVEL_LABELS).map(([value, label]) => <label key={value} className="onboarding-choice">
+          <input ref={level === value ? selected : undefined} type="radio" name={`${id}-level`} value={value}
+            checked={level === value} onChange={() => setLevel(value as DeclaredLevel)} />
+          {label}
+        </label>)}
+      </fieldset>
+      <button type="submit" className="btn btn--primary" disabled={pending}>Save level</button>
+      <p className="meta">Spot64 uses it to suggest a bot level. It is not a rating.</p>
+    </form> : null}
+    {error ? <p role="alert">{error}</p> : null}
   </div>;
 }
 
@@ -194,7 +224,7 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
         <Panel title="Your ratings">
           {strengthError ? <div role="alert"><p>Ratings unavailable: {strengthError}</p><button onClick={refreshStrength}>Try again</button></div>
             : strength ? <>
-              <LevelLine strength={strength} onNavigate={onNavigate} onChange={refreshStrength} />
+              <LevelLine strength={strength} onChange={refreshStrength} />
               <StrengthSummary strength={strength} />
             </> : <p role="status">Loading ratings…</p>}
         </Panel>

@@ -8,18 +8,16 @@ export const DECLARED_LEVEL_LABELS: Record<DeclaredLevel, string> = {
   beginner: 'Beginner', developing: 'Developing', club: 'Club', advanced: 'Advanced', not_sure: 'Not sure',
 };
 
-export function OnboardingCard({ onNavigate, onChange, initialRecord, startEditing = false }: {
+export function OnboardingCard({ onNavigate, onChange, initialRecord }: {
   onNavigate?: (path: string) => void;
   onChange?: (record: PlayerOnboardingRead) => void;
   initialRecord?: PlayerOnboardingRead;
-  /** Open with the level choices showing, for Profile's Change button. */
-  startEditing?: boolean;
 }) {
   const playerId = getActivePlayerId();
   const id = useId();
   const [record, setRecord] = useState<PlayerOnboardingRead | null>(initialRecord ?? null);
   const [level, setLevel] = useState<DeclaredLevel>(initialRecord?.declared_level ?? 'not_sure');
-  const [editing, setEditing] = useState(startEditing);
+  const [editing, setEditing] = useState(false);
   const [deferred, setDeferred] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,9 +28,8 @@ export function OnboardingCard({ onNavigate, onChange, initialRecord, startEditi
   const busy = useRef(false);
 
   useEffect(() => {
-    // The choices exist only once the record has loaded.
     if (editing) selectedChoice.current?.focus();
-  }, [editing, record]);
+  }, [editing]);
 
   useEffect(() => {
     if (initialRecord) return;
