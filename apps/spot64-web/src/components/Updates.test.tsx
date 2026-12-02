@@ -190,7 +190,17 @@ describe('Updates', () => {
     renderUpdates();
     await screen.findByText('Installed version: 0.6.1');
     fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Network unavailable');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("Couldn't check for updates.");
+    expect(alert).toHaveTextContent('Network unavailable');
+  });
+  it('names a failed setting save as a setting, not as an update', async () => {
+    vi.mocked(platform.setPreviewUpdates).mockRejectedValueOnce(new Error('Cannot save the update preference'));
+    renderUpdates();
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Get Preview builds' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("Couldn't save your update setting.");
+    expect(alert).not.toHaveTextContent("Couldn't update Spot64");
   });
   it('aborts its subscription on unmount without a progress timer or status refetch', async () => {
     vi.useFakeTimers();
