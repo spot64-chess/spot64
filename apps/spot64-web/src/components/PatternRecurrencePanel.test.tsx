@@ -37,8 +37,8 @@ describe('before/after Progress', () => {
     expect(rules).toHaveAttribute('open');
     expect(within(rules).getByText('95% Wilson interval: 24.16–47.63 per 100 moves')).toBeVisible();
     expect(within(rules).getByText(/assume independent owner moves/)).toHaveTextContent('correlated');
-    expect(within(rules).getByText('unsupported candidate evidence: 1')).toBeVisible();
-    expect(within(rules).getByText('ambiguous played time: 2')).toBeVisible();
+    expect(within(rules).getByText('Unsupported candidate evidence: 1')).toBeVisible();
+    expect(within(rules).getByText('Ambiguous played time: 2')).toBeVisible();
   });
 
   it('collapses unpractised patterns into a single line, without extra sections', async () => {

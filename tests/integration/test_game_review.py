@@ -23,6 +23,7 @@ from spot64.chess.games.models import Game
 from spot64.chess.positions.models import Position
 from spot64.content.models import LessonAttempt, StudySession
 from spot64.learning.diagnosis.detectors.registration import register_seeded_detectors
+from spot64.learning.diagnosis.taxonomy.seeds import SEED_CODES
 from spot64.learning.evidence.composer import DIAGNOSIS_RULE_VERSION
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.plugins.registry import PluginRegistry
@@ -410,6 +411,8 @@ def test_key_moment_reverifies_stored_analysis_and_shares_daily_lifetime_attempt
     assert moment["attempts_remaining"] == 3 - used
     assert moment["lesson"]["hints"]
     assert moment["lesson"]["diagnosis"]["secondary"] == []
+    primary = moment["lesson"]["diagnosis"]["primary"]
+    assert review["skill_names"][primary] == SEED_CODES[primary].name
     db_session.refresh(lesson)
     assert lesson.verification_status == "verified"
     attempt = client.post(

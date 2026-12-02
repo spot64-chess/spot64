@@ -9,6 +9,7 @@ from sqlalchemy import func
 from sqlmodel import Session, col, select
 
 from spot64.api.learning import _reverify_persisted_lesson
+from spot64.api.skill_names import skill_names
 from spot64.chess.analysis.credit import _credit_priority, positive_move_proof, project_move_credits
 from spot64.chess.analysis.models import EngineAnalysis, GameMoveReview, PersistedLessonOpportunity
 from spot64.chess.analysis.review import REVIEW_NODES
@@ -74,6 +75,8 @@ class GameReviewRead(BaseModel):
     nodes: int = REVIEW_NODES
     initial_sparring_eligible: bool = False
     initial_sparring: SparringAttemptRead | None = None
+    # A name for every skill code the review mentions: lesson diagnoses and credited skills.
+    skill_names: dict[str, str]
 
 
 def _key_moments(
@@ -330,6 +333,7 @@ def build_game_review(
             session.add(study_session)
     if include_key_moments:
         session.commit()
+    good_moments = _good_moments(game, moves, rows, session)
     return GameReviewRead(
         game_id=game.id,
         owner_color=game.owner_color,
@@ -343,7 +347,16 @@ def build_game_review(
         total_owner_moves=total_owner_moves,
         band_counts=counts,
         key_moments=moments,
-        good_moments=_good_moments(game, moves, rows, session),
+        good_moments=good_moments,
         session_id=study_session.id if study_session is not None else None,
         backfill_required=any(ply not in rows for ply in range(1, len(game.moves) + 1)),
+        skill_names=skill_names(
+            [m.lesson.diagnosis.primary for m in moments if m.lesson.diagnosis is not None]
+            + [m.skill_id for m in good_moments]
+            + [
+                move.credit["skill_id"]
+                for move in moves
+                if move.credit is not None and isinstance(move.credit.get("skill_id"), str)
+            ]
+        ),
     )

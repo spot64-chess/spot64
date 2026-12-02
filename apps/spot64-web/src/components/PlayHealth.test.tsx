@@ -8,14 +8,14 @@ import { PlayHealth } from './PlayHealth';
 const meter = { health: 0.8, level: 'good', trend: 'steady', terms: [] } as const;
 const READ: PositionHealthRead = {
   fen: 'fen-1', learner: 'white', outcome: null, groups: [],
-  overall: { key: 'Overall', name: 'overall', learner: { ...meter, terms: [] }, opponent: { ...meter, terms: [] } },
+  overall: { key: 'Overall', name: 'Overall', learner: { ...meter, terms: [] }, opponent: { ...meter, terms: [] } },
 };
 const HINT: HealthHintRead = { fen: 'fen-1', generation: 1, assistance_modes: ['hint'] };
 const onAssistance = vi.fn();
 const game = (props: { sessionId?: string; fen?: string; learnerToMove?: boolean } = {}) =>
   <PlayHealth playerId="health-test" sessionId="game-1" fen="fen-1" previousFen={null} learner="white"
     learnerToMove onAssistance={onAssistance} {...props} />;
-const METER = { name: 'You overall: good' };
+const METER = { name: 'You Overall: good' };
 
 beforeEach(() => {
   localStorage.setItem('spot64_player_id', 'health-test');

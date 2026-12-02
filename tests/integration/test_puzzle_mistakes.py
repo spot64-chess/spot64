@@ -207,6 +207,7 @@ def test_list_is_engine_free_write_free_and_spoiler_free(
         "offset": 0,
         "limit": 20,
         "has_more": False,
+        "skill_names": {SKILL: "Missed capture"},
     }
     assert _snapshot(db_session) == before
     assert "Private" not in response.text

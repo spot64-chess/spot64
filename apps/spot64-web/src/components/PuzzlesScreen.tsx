@@ -7,7 +7,7 @@ import { browserUpdateStatus } from '../platform';
 import { PuzzleRound, type RoundBaseline } from './PuzzleRound';
 import { CriticalMomentReview } from './CriticalMomentReview';
 import './PuzzlesScreen.css';
-import { diagnosisName } from './diagnosisName';
+import { skillLabel } from '../labels';
 import { Button, Panel } from './Primitives';
 import { FeltPlate } from './Study';
 import { themeGroups, themeLabel } from './puzzleThemes';
@@ -347,7 +347,7 @@ export function PuzzlesScreen() {
       <p>Replay positions from your own games where a better move was available.</p>
       {mistakes ? <>
         {!mistakes.items.length ? <p>No mistakes to practise yet. They appear here after a game is reviewed. <a href="/games">Review a game</a></p> : <ul className="puzzles-mistake-list">{mistakes.items.map((item, index) => <li key={item.lesson_id}>
-          <strong>{diagnosisName(item.diagnosis).split(' / ').at(-1)}</strong>
+          <strong>{skillLabel(item.diagnosis, mistakes.skill_names)}</strong>
           <span><a href={`/games/${encodeURIComponent(item.game_id)}/analysis?ply=${item.ply}`}>Game review {mistakes.offset + index + 1} at ply {item.ply}</a>
           {' · '}{remaining(item.attempts_remaining, 'attempt')}</span>
           <Button disabled={pending || item.attempts_remaining === 0}

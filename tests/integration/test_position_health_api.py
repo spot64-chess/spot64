@@ -32,17 +32,18 @@ def test_position_health_reads_every_group_for_both_sides(
     assert response.status_code == 200, response.json()
     body = response.json()
     assert body["learner"] == "white"
+    # Row labels: sentence case, unlike the narrator's mid-sentence group names.
     assert [g["name"] for g in body["groups"]] == [
-        "king safety",
-        "material",
-        "threats",
-        "piece placement",
-        "mobility",
-        "pawn structure",
-        "passed pawns",
-        "space",
+        "King safety",
+        "Material",
+        "Threats",
+        "Piece placement",
+        "Mobility",
+        "Pawn structure",
+        "Passed pawns",
+        "Space",
     ]
-    assert body["overall"]["name"] == "overall"
+    assert body["overall"]["name"] == "Overall"
     assert body["overall"]["learner"]["level"] == "good"
     mobility = next(g for g in body["groups"] if g["key"] == "Mobility")
     assert mobility["learner"]["trend"] == "rising"

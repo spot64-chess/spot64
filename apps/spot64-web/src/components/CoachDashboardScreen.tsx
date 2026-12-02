@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiClient, ApiRequestError, getOrCreatePlayerId } from '../api/client';
 import type { CoachDashboard, CoachStudentDetail, CoachStudentSummary, EvidenceItemRead } from '../api/types';
+import { codeLabel } from '../labels';
 import { PatternCard } from './PatternCard';
 import { RecurrenceReportBody } from './PatternRecurrencePanel';
 import { Panel } from './Primitives';
@@ -36,8 +37,7 @@ function ratingText(student: CoachStudentSummary): string {
 }
 
 function evidenceKind(item: EvidenceItemRead): string {
-  const words = item.kind.replaceAll('_', ' ').replaceAll('-', ' ');
-  return words.charAt(0).toUpperCase() + words.slice(1);
+  return codeLabel(item.kind);
 }
 
 function CoachCode({ coachId }: { coachId: string }) {

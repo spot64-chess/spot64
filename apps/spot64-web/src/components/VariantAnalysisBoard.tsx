@@ -5,6 +5,7 @@ import type { Key } from 'chessground/types';
 import { ApiClient, EngineUnavailableError, ensurePlayerAuthorization, getOrCreatePlayerId } from '../api/client';
 import type { PositionAnalysisLine, VariantName, VariantPositionRead } from '../api/types';
 import { VARIANT_NAMES } from '../variants';
+import { codeWords } from '../labels';
 import { Button, Field, Panel } from './Primitives';
 import 'chessground/assets/chessground.base.css';
 import './Board.css';
@@ -66,7 +67,7 @@ function evaluationLabel(line: PositionAnalysisLine): string {
 function outcomeText(read: VariantPositionRead): string {
   const { result, termination } = read.outcome!;
   const winner = result === '1-0' ? 'White wins' : result === '0-1' ? 'Black wins' : 'Draw';
-  return `${winner} (${termination.replace(/_/g, ' ')}).`;
+  return `${winner} (${codeWords(termination)}).`;
 }
 
 /**

@@ -12,6 +12,7 @@ from sqlmodel import Session, col, select
 from spot64.api.auth import require_player_token
 from spot64.api.models import Player
 from spot64.api.profile_insights import ProfileInsightsRead, read_profile_insights
+from spot64.api.skill_names import skill_name
 from spot64.api.variant_games import is_standard
 from spot64.chess.analysis.models import (
     AnalysisJob,
@@ -22,7 +23,6 @@ from spot64.chess.analysis.models import (
 from spot64.chess.boards import board_from
 from spot64.chess.games.models import Game
 from spot64.chess.positions.models import Position
-from spot64.content.famous_games.curated import FAMOUS_GAME_SKILL_NAMES
 from spot64.content.openings.curated import OPENING_FAMILIES
 from spot64.content.openings.models import OpeningFamilyPayload
 from spot64.content.puzzle_practice import THEME_SKILLS
@@ -117,13 +117,6 @@ class PatternsReport(BaseModel):
     skill_moves: dict[str, list[SkillMoveRead]]
 
 
-def _skill_name(code: str) -> str:
-    definition = SEED_CODES.get(code)
-    if definition is not None:
-        return definition.name
-    return FAMOUS_GAME_SKILL_NAMES.get(code, "Unclassified skill")
-
-
 def read_player_progress(player_id: str, session: Session) -> ProgressReport:
     player = session.get(Player, player_id)
     if not player:
@@ -135,7 +128,7 @@ def read_player_progress(player_id: str, session: Session) -> ProgressReport:
         skills=[
             {
                 "concept": skill.concept_code,
-                "name": _skill_name(skill.concept_code),
+                "name": skill_name(skill.concept_code),
                 "mastery": skill.expected_mastery,
                 "uncertainty": skill.uncertainty,
             }
@@ -372,7 +365,7 @@ def read_player_patterns(player_id: str, session: Session) -> PatternsReport:
         recurring_diagnoses.append(
             DiagnosisPatternRead(
                 diagnosis=code,
-                name=_skill_name(code),
+                name=skill_name(code),
                 template=SEED_CODES[code].detection_requirements,
                 occurrence_count=len(game_ids),
                 game_ids=game_ids,
@@ -524,7 +517,7 @@ def read_weekly_report(player_id: str, session: Session) -> WeeklyReport:
         active_mastery=[
             MasterySnapshot(
                 concept_code=skill.concept_code,
-                name=_skill_name(skill.concept_code),
+                name=skill_name(skill.concept_code),
                 mastery=skill.expected_mastery,
             )
             for skill in sorted(active_skills, key=lambda skill: skill.concept_code)

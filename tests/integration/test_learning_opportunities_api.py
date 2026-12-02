@@ -3,6 +3,7 @@ from uuid import UUID, uuid4
 import pytest
 from fastapi.testclient import TestClient
 
+from spot64.api.skill_names import skill_name
 from spot64.chess.analysis.jobs import execute_analysis_job_async
 
 
@@ -54,3 +55,9 @@ def test_learning_opportunities_flow(client: TestClient, sample_pgn: str) -> Non
     data = response.json()
     assert "session_id" in data
     assert isinstance(data["lessons"], list)
+    # Every lesson diagnosis is named, so clients never spell codes themselves.
+    assert data["skill_names"] == {
+        lesson["diagnosis"]["primary"]: skill_name(lesson["diagnosis"]["primary"])
+        for lesson in data["lessons"]
+        if lesson["diagnosis"]
+    }

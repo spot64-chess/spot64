@@ -14,7 +14,7 @@ import type { BotRead, GameAnalysisStatusRead, GameReviewRead, PlaySessionRead, 
 import { CoachBoard } from './CoachBoard';
 import { CriticalMomentReview } from './CriticalMomentReview';
 import { ReviewProbabilityGraph } from './ReviewProbabilityGraph';
-import { diagnosisName } from './diagnosisName';
+import { skillLabel } from '../labels';
 import { gamePlayers } from './gameLabel';
 import { GameDeletionDialog } from './GameDeletionDialog';
 import './OwnedGameReview.css';
@@ -344,7 +344,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
         {review.key_moments.map(moment => <article className="ui-panel" key={moment.lesson_id} data-testid={`review-key-moment-${moment.ply}`}>
           <p className="review-moment__move" aria-hidden="true">{momentMove(moment.ply)}</p>
           <button type="button" aria-current={selectedPly === moment.ply ? 'step' : undefined} onClick={() => select(moment.ply)}>Key moment at ply {moment.ply}</button>
-          {moment.lesson.diagnosis && <h4>{diagnosisName(moment.lesson.diagnosis.primary)}</h4>}
+          {moment.lesson.diagnosis && <h4>{skillLabel(moment.lesson.diagnosis.primary, review.skill_names)}</h4>}
           {moment.lesson.explanation && <p>{moment.lesson.explanation.text}</p>}
           <p>{moment.attempts_used} lifetime {moment.attempts_used === 1 ? 'attempt' : 'attempts'} used; {moment.attempts_remaining} remaining.</p>
           {moment.attempts_remaining === 0 ? <>
@@ -397,7 +397,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
           <button type="button" aria-current={selectedPly === move.ply ? 'step' : undefined}
             onClick={() => select(move.ply)}>Credited move at ply {move.ply}: {move.san}</button>
           <p>No in-app hint · {typeof move.credit?.skill_id === 'string'
-            ? move.credit.skill_id.replaceAll('_', ' ').replaceAll('.', ' / ') : 'Tactical skill'}</p>
+            ? skillLabel(move.credit.skill_id, review.skill_names) : 'Tactical skill'}</p>
           <p>{typeof move.credit?.explanation === 'string' ? move.credit.explanation : 'Stored tactical proof is available for this credited move.'}</p>
         </li>)}</ul>
         <details className="review-rules"><summary>How credit works</summary><p>Only supported tactical best moves earn skill credit, at most two per skill per game. Credits favor the strongest proofs; other qualifying moves show “per-game credit cap reached”. “No in-app hint” describes Spot64's records, not independence from external assistance.</p></details>

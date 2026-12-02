@@ -83,9 +83,9 @@ export function PositionHealthPanel({ fen, previousFen, learner, beforeReveal, s
       <thead><tr><th scope="col"><span className="visually-hidden">Factor</span></th><th scope="col">{first}</th><th scope="col">{second}</th></tr></thead>
       <tbody>
         <tr className="position-health__overall">
-          <th scope="row">overall</th>
-          <td><Meter large name="overall" side={first} meter={health.overall.learner} /></td>
-          <td><Meter large name="overall" side={second} meter={health.overall.opponent} /></td>
+          <th scope="row">{health.overall.name}</th>
+          <td><Meter large name={health.overall.name} side={first} meter={health.overall.learner} /></td>
+          <td><Meter large name={health.overall.name} side={second} meter={health.overall.opponent} /></td>
         </tr>
         {health.groups.map(group => <tr key={group.key}>
           <th scope="row">{group.name}</th>

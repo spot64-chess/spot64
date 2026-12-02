@@ -50,8 +50,13 @@ LEVELS: Mapping[Level, float] = {"good": 2 / 3, "fair": 1 / 3}
 TREND_STEP = 0.05
 # Terms shown in a meter's details view, largest first.
 DETAIL_TERMS = 3
-# Panel names: the narrator's plain group names, plus the groups it never names.
-PANEL_NAMES: Mapping[str, str] = {**GROUP_NAMES, "Material": "material", "Overall": "overall"}
+# Panel names label the meter rows, so they start with a capital: the narrator's
+# plain group names (lowercase for use mid-sentence), plus the groups it never names.
+PANEL_NAMES: Mapping[str, str] = {
+    **{key: name[0].upper() + name[1:] for key, name in GROUP_NAMES.items()},
+    "Material": "Material",
+    "Overall": "Overall",
+}
 
 
 @dataclass(frozen=True)

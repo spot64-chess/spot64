@@ -11,8 +11,8 @@ const meter = (health: number, level: HealthMeterRead['level'], trend: HealthMet
 const READ: PositionHealthRead = {
   fen: '8/8/8/8/8/8/8/K6k w - - 0 1',
   learner: 'white',
-  overall: { key: 'Overall', name: 'overall', learner: meter(0.3, 'low', 'falling', -2.1), opponent: meter(0.95, 'good', 'rising', 2.1) },
-  groups: [{ key: 'King', name: 'king safety', learner: meter(0.2, 'low', 'falling'), opponent: meter(0.9, 'good', 'steady', 0.4) }],
+  overall: { key: 'Overall', name: 'Overall', learner: meter(0.3, 'low', 'falling', -2.1), opponent: meter(0.95, 'good', 'rising', 2.1) },
+  groups: [{ key: 'King', name: 'King safety', learner: meter(0.2, 'low', 'falling'), opponent: meter(0.9, 'good', 'steady', 0.4) }],
   outcome: null,
 };
 
@@ -66,19 +66,19 @@ describe('position health meters', () => {
       .mockResolvedValueOnce(READ)
       .mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
     const { rerender } = render(<PositionHealthPanel fen="fen-1" previousFen={null} />);
-    expect(await screen.findByRole('img', { name: 'White king safety: low, falling' })).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: 'White King safety: low, falling' })).toBeInTheDocument();
     rerender(<PositionHealthPanel fen="fen-2" previousFen="fen-1" />);
     const panel = screen.getByTestId('position-health');
     await waitFor(() => expect(panel).toHaveAttribute('aria-busy', 'true'));
-    expect(screen.getByRole('img', { name: 'White king safety: low, falling' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'White King safety: low, falling' })).toBeInTheDocument();
     release({ ...READ, groups: [{ ...READ.groups[0], learner: meter(0.9, 'good', 'rising') }] });
-    expect(await screen.findByRole('img', { name: 'White king safety: good, rising' })).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: 'White King safety: good, rising' })).toBeInTheDocument();
     expect(panel).toHaveAttribute('aria-busy', 'false');
   });
 
   it('says a meter has no nonzero terms rather than no change from the start', async () => {
     const empty = { ...meter(0.45, 'fair', 'steady'), terms: [] };
-    vi.spyOn(ApiClient, 'positionHealth').mockResolvedValue({ ...READ, groups: [{ key: 'Pawns', name: 'pawn structure', learner: empty, opponent: empty }] });
+    vi.spyOn(ApiClient, 'positionHealth').mockResolvedValue({ ...READ, groups: [{ key: 'Pawns', name: 'Pawn structure', learner: empty, opponent: empty }] });
     render(<PositionHealthPanel fen={READ.fen} previousFen={null} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Show details' }));
     expect(screen.getByText('White: no nonzero terms')).toBeInTheDocument();
@@ -102,10 +102,12 @@ describe('position health meters', () => {
   it('renders one meter per side with labels, and details on request', async () => {
     const call = vi.spyOn(ApiClient, 'positionHealth').mockResolvedValue(READ);
     render(<PositionHealthPanel fen={READ.fen} previousFen={null} />);
-    expect(await screen.findByRole('img', { name: 'White king safety: low, falling' })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Black king safety: good' })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'White overall: low, falling' })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Black overall: good, rising' })).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: 'White King safety: low, falling' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Black King safety: good' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'White Overall: low, falling' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Black Overall: good, rising' })).toBeInTheDocument();
+    // Row labels are the server's names, overall included, not words the panel spells itself.
+    expect(screen.getAllByRole('rowheader').map(header => header.textContent)).toEqual(['Overall', 'King safety']);
     expect(call).toHaveBeenCalledWith(expect.objectContaining({ fen: READ.fen, learner: 'white', previous_fen: null }), expect.any(AbortSignal));
     fireEvent.click(screen.getByRole('button', { name: 'Show details' }));
     expect(screen.getByText('White: King danger -1.20')).toBeInTheDocument();
@@ -124,7 +126,7 @@ describe('position health meters', () => {
     expect(await screen.findByTestId('position-health-summary')).toHaveTextContent('White low · Black good');
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Show factors' }));
-    expect(screen.getByRole('img', { name: 'White king safety: low, falling' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'White King safety: low, falling' })).toBeInTheDocument();
     expect(screen.getByText(/▲ and ▼ mark a change since the previous move/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Hide factors' }));
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
@@ -141,7 +143,7 @@ describe('position health meters', () => {
 it('speaks for the learner in game review', async () => {
   const call = vi.spyOn(ApiClient, 'positionHealth').mockResolvedValue({ ...READ, learner: 'black' });
   render(<PositionHealthPanel fen={READ.fen} previousFen={null} learner="black" />);
-  expect(await screen.findByRole('img', { name: 'You king safety: low, falling' })).toBeInTheDocument();
+  expect(await screen.findByRole('img', { name: 'You King safety: low, falling' })).toBeInTheDocument();
   expect(screen.getByRole('columnheader', { name: 'Opponent' })).toBeInTheDocument();
   expect(call).toHaveBeenCalledWith(expect.objectContaining({ learner: 'black' }), expect.any(AbortSignal));
 });

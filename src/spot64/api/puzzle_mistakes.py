@@ -13,6 +13,7 @@ from sqlmodel import Session, col, select
 from spot64.api.auth import require_authenticated_player
 from spot64.api.game_review import ReviewKeyMomentRead
 from spot64.api.learning import _reverify_persisted_lesson
+from spot64.api.skill_names import skill_names
 from spot64.chess.analysis.models import EngineAnalysis, GameMoveReview, PersistedLessonOpportunity
 from spot64.chess.games.models import Game
 from spot64.chess.positions.models import Position
@@ -52,6 +53,8 @@ class PuzzleMistakesRead(BaseModel):
     has_more: bool = Field(
         description="More candidates exist; advance offset by limit, even for an empty items page."
     )
+    # A name for every diagnosis code in ``items``.
+    skill_names: dict[str, str]
 
 
 class PuzzleMistakeStartRead(BaseModel):
@@ -180,6 +183,7 @@ def read_puzzle_mistakes(
         offset=offset,
         limit=limit,
         has_more=len(candidates) > limit,
+        skill_names=skill_names(item.diagnosis for item in items),
     )
 
 

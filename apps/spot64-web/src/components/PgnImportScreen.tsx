@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { ApiClient, DuplicateGameError, ensurePlayerAuthorization, getOrCreatePlayerId, getStoredPlayerId } from '../api/client';
 import type { LessonSpec, OnlineGameImportResponse, OnlineGameSource } from '../api/types';
 import { CriticalMomentReview } from './CriticalMomentReview';
-import { diagnosisName } from './diagnosisName';
+import { skillLabel } from '../labels';
 import { Button, Panel } from './Primitives';
 import './PgnImportScreen.css';
 import { variantLabel } from '../variants';
@@ -87,6 +87,7 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
   }, []);
 
   const [lessons, setLessons] = useState<LessonSpec[]>([]);
+  const [skillNames, setSkillNames] = useState<Record<string, string>>({});
   const [selectedLesson, setSelectedLesson] = useState<LessonSpec | null>(null);
   const [lessonSessionId, setLessonSessionId] = useState<string | null>(null);
   const [analyzedGameId, setAnalyzedGameId] = useState<string | null>(null);
@@ -147,6 +148,7 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
       );
       setLessonSessionId(learningSession.session_id);
       setAnalyzedGameId(game.id);
+      setSkillNames(learningSession.skill_names);
       setLessons(verifiedLessons);
       setStatusText(null);
     } catch (e: unknown) {
@@ -274,9 +276,7 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
               <li key={lesson.lesson_id}>
                 {lesson.diagnosis ? (
                   <>
-                    <span className="pgn-import__lesson">{lesson.diagnosis.primary === 'threat_processing.allowed_mate'
-                      ? diagnosisName(lesson.diagnosis.primary)
-                      : lesson.diagnosis.primary}
+                    <span className="pgn-import__lesson">{skillLabel(lesson.diagnosis.primary, skillNames)}
                       <small>Confidence {Math.round(lesson.diagnosis.confidence * 100)}%</small></span>
                   </>
                 ) : lesson.objective.instruction}

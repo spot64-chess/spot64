@@ -20,6 +20,7 @@ from spot64.api.game_deletion import (
 from spot64.api.game_review import GameReviewRead, build_game_review
 from spot64.api.learning import _reverify_persisted_lesson
 from spot64.api.pagination import PaginatedResponse, decode_timestamp_uuid_cursor, encode_cursor
+from spot64.api.skill_names import skill_names
 from spot64.api.variant_games import is_standard, require_standard
 from spot64.chess.analysis.jobs import (
     GameReviewSourceNotFound,
@@ -162,6 +163,8 @@ class GameLearningSessionRead(BaseModel):
     session_id: str | None
     lessons: list[LessonSpec]
     next_cursor: str | None
+    # A name for every lesson diagnosis code in ``lessons``.
+    skill_names: dict[str, str]
 
 
 def _get_owned_game(game_id: UUID, request: Request, session: Session) -> Game:
@@ -467,6 +470,7 @@ def list_learning_opportunities(
         session_id=study_session.id if study_session is not None else None,
         lessons=specs,
         next_cursor=next_cursor,
+        skill_names=skill_names(spec.diagnosis.primary for spec in specs if spec.diagnosis),
     )
     session.commit()
     return response

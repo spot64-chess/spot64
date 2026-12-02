@@ -220,6 +220,8 @@ export interface PuzzleMistakesRead {
   offset: number;
   limit: number;
   has_more: boolean;
+  /** A name for every diagnosis code in `items`. */
+  skill_names: Record<string, string>;
 }
 export interface PuzzleMistakeStartRead {
   moment: GameReviewKeyMoment;
@@ -383,6 +385,8 @@ export interface GameLearningSessionRead {
   session_id: string | null;
   lessons: LessonSpec[];
   next_cursor: string | null;
+  /** A name for every lesson diagnosis code in `lessons`. */
+  skill_names: Record<string, string>;
 }
 
 export type ReviewBand = 'sound' | 'inaccuracy' | 'mistake' | 'blunder' | 'unscored';
@@ -459,6 +463,8 @@ export interface GameReviewRead {
   session_id: string | null;
   backfill_required: boolean;
   nodes: 10000;
+  /** A name for every skill code the review mentions: lesson diagnoses and credited skills. */
+  skill_names: Record<string, string>;
 }
 
 export interface LessonAttemptCreate {

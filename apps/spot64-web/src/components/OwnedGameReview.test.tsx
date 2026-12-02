@@ -188,6 +188,9 @@ describe('owned move-by-move review', () => {
     expect(credits).toHaveTextContent('not independence from external assistance');
     expect(credits).toHaveTextContent('at most two per skill per game');
     expect(screen.getByTestId('review-credit-1')).toHaveTextContent('no in-app hint');
+    // The credited skill and the key moment's lesson read as the server names them.
+    expect(within(credits).getByText('No in-app hint · Missed capture')).toBeInTheDocument();
+    expect(within(screen.getByTestId('review-key-moment-3')).getByRole('heading', { level: 4 })).toHaveTextContent(/^Hanging piece$/);
     expect(screen.getByTestId('review-credit-3')).toHaveTextContent('coach mode');
     expect(screen.getByTestId('review-credit-5')).toHaveTextContent('per-game credit cap reached');
     expect(screen.queryByTestId('review-credit-2')).not.toBeInTheDocument();

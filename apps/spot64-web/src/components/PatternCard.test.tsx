@@ -79,8 +79,9 @@ describe('PatternCard', () => {
   });
   it('searches subsequent retry pages before choosing theme practice', async () => {
     const navigate = vi.fn();
-    vi.spyOn(ApiClient, 'getPuzzleMistakes').mockResolvedValueOnce({ items: [], excluded, offset: 0, limit: 20, has_more: true })
-      .mockResolvedValueOnce({ items: [{ lesson_id: 'other-same-code-lesson', game_id: 'one', ply: 7, attempts_remaining: 2, diagnosis: report.recurring_diagnoses[0].diagnosis }], excluded, offset: 20, limit: 20, has_more: false });
+    vi.spyOn(ApiClient, 'getPuzzleMistakes').mockResolvedValueOnce({ items: [], excluded, offset: 0, limit: 20, has_more: true, skill_names: {} })
+      .mockResolvedValueOnce({ items: [{ lesson_id: 'other-same-code-lesson', game_id: 'one', ply: 7, attempts_remaining: 2, diagnosis: report.recurring_diagnoses[0].diagnosis }], excluded, offset: 20, limit: 20, has_more: false,
+        skill_names: { [report.recurring_diagnoses[0].diagnosis]: report.recurring_diagnoses[0].name } });
     const modes = vi.spyOn(ApiClient, 'getPuzzleModes');
     render(<PatternCard report={report} onNavigate={navigate} />);
     fireEvent.click(screen.getByRole('button', { name: 'Practise this pattern' }));
@@ -90,14 +91,14 @@ describe('PatternCard', () => {
   });
   it('routes mapped practice into an unrated theme without starting Daily', async () => {
     const navigate = vi.fn();
-    vi.spyOn(ApiClient, 'getPuzzleMistakes').mockResolvedValue({ items: [], excluded, offset: 0, limit: 20, has_more: false });
+    vi.spyOn(ApiClient, 'getPuzzleMistakes').mockResolvedValue({ items: [], excluded, offset: 0, limit: 20, has_more: false, skill_names: {} });
     vi.spyOn(ApiClient, 'getPuzzleModes').mockResolvedValue({ themes: ['fork'], streak: { current: 0, best: 0, reset_reason: null } });
     render(<PatternCard report={report} onNavigate={navigate} />);
     fireEvent.click(screen.getByRole('button', { name: 'Practise this pattern' }));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith('/puzzles?theme=fork'));
   });
   it('offers only a plainly unrelated Daily link when related supply is absent', async () => {
-    vi.spyOn(ApiClient, 'getPuzzleMistakes').mockResolvedValue({ items: [], excluded, offset: 0, limit: 20, has_more: false });
+    vi.spyOn(ApiClient, 'getPuzzleMistakes').mockResolvedValue({ items: [], excluded, offset: 0, limit: 20, has_more: false, skill_names: {} });
     vi.spyOn(ApiClient, 'getPuzzleModes').mockResolvedValue({ themes: [], streak: { current: 0, best: 0, reset_reason: null } });
     const start = vi.spyOn(ApiClient, 'startPuzzleRun');
     render(<PatternCard report={report} />);

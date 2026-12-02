@@ -827,7 +827,7 @@ describe('PlayScreen', () => {
       savePlayHealthCounts(true);
       vi.mocked(ApiClient.positionHealth).mockResolvedValue({
         fen: startingFen, learner: 'white', outcome: null, groups: [],
-        overall: { key: 'Overall', name: 'overall', learner: meter, opponent: meter },
+        overall: { key: 'Overall', name: 'Overall', learner: meter, opponent: meter },
       });
     };
     afterEach(() => { savePlayHealthCounts(false); });
@@ -862,7 +862,7 @@ describe('PlayScreen', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Grade candidates' }));
       await waitFor(() => expect(screen.getByTestId('play-assistance-used')).toHaveTextContent('Candidates'));
       await act(async () => health.resolve(hint));
-      expect(await screen.findByRole('img', { name: 'You overall: good' })).toBeInTheDocument();
+      expect(await screen.findByRole('img', { name: 'You Overall: good' })).toBeInTheDocument();
       expect(screen.getByTestId('play-assistance-used')).toHaveTextContent('hints, Candidates');
     });
 

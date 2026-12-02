@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiClient } from '../api/client';
 import type { PatternRecurrenceReport, RecurrencePeriod } from '../api/types';
+import { codeLabel } from '../labels';
 import { isDesktop, saveCoachPacket } from '../platform';
 import { Panel } from './Primitives';
 import { Rules } from './Study';
 
 function Coverage({ values }: { values: Record<string, number> }) {
   return <ul>{Object.entries(values).map(([reason, count]) => <li key={reason}>
-    {reason.replaceAll('_', ' ')}: {count}
+    {codeLabel(reason)}: {count}
   </li>)}</ul>;
 }
 

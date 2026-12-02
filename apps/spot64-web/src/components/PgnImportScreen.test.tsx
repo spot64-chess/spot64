@@ -45,7 +45,7 @@ describe('PgnImportScreen', () => {
     events = analysisStream();
     vi.mocked(ApiClient.createGame).mockResolvedValue({ variant: 'chess', id: 'game-1', pgn: '...', white: 'w', black: 'b', result: '*' });
     vi.mocked(ApiClient.createAnalysisJob).mockResolvedValue({ id: 'job-1', game_id: 'game-1', status: 'pending' });
-    vi.mocked(ApiClient.getLearningOpportunities).mockResolvedValue({ session_id: 'study-1', lessons: [], next_cursor: null });
+    vi.mocked(ApiClient.getLearningOpportunities).mockResolvedValue({ session_id: 'study-1', lessons: [], next_cursor: null, skill_names: {} });
     vi.mocked(ApiClient.watchAnalysisJob).mockImplementation((_jobId, onUpdate, signal) => readProgress<AnalysisJobRead>(
       events.response, signal, onUpdate, job => job.status === 'completed' || job.status === 'failed',
     ));
@@ -258,9 +258,9 @@ describe('PgnImportScreen', () => {
   });
 
   it.each([
-    ['tactics.fork', 'tactics.fork'],
+    ['tactics.fork.knight', 'Knight fork'],
     ['threat_processing.allowed_mate', 'Allowed checkmate'],
-  ])('imports PGN and displays %s without renaming other codes', async (primary, label) => {
+  ])('imports PGN and names the %s lesson with the server name "%s"', async (primary, label) => {
     const onExploreAnalysis = vi.fn();
     vi.mocked(ApiClient.createGame).mockResolvedValueOnce({ variant: 'chess',
       id: 'game-1', pgn: '...', white: 'w', black: 'b', result: '*'
@@ -282,6 +282,7 @@ describe('PgnImportScreen', () => {
           mastery: { skill_key: 'key', delta: 0.1 },
         },
       ],
+      skill_names: { [primary]: label },
       next_cursor: null,
     });
 
