@@ -136,9 +136,18 @@ describe('OpeningExplorerScreen', () => {
     expect(screen.getByText(/The Italian Game line ends here/)).toBeInTheDocument();
     expect(screen.queryByText('Mission met.')).not.toBeInTheDocument();
 
-    vi.mocked(ApiClient.getOpeningFamilies).mockResolvedValue(families);
+    // Still not connected: the list stays and the missions say again that they were not checked.
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    await waitFor(() => expect(screen.queryByText(/Not connected/)).not.toBeInTheDocument());
+    await waitFor(() => expect(ApiClient.getOpeningFamilies).toHaveBeenCalledTimes(3));
+    expect(await screen.findByText('Could not check the missions.')).toBeInTheDocument();
+    expect(screen.getByText(/Not connected/)).toBeInTheDocument();
+
+    vi.mocked(ApiClient.getOpeningFamilies).mockResolvedValue(families);
+    vi.mocked(ApiClient.checkOpeningMission).mockResolvedValue({ met: false, moves_after_line: 0 });
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Not yet: Develop both minor pieces before starting an attack.')).toBeInTheDocument();
+    expect(screen.queryByText(/Not connected/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Checking mission…')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });
 

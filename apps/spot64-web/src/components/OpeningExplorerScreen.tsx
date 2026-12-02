@@ -23,10 +23,23 @@ function savedFamilies(): OpeningFamilyRead[] | null {
   }
 }
 
+/** The server's families, else the saved list (offline), else null. */
+async function loadFamilies(): Promise<{ families: OpeningFamilyRead[]; offline: boolean } | null> {
+  try {
+    const families = await ApiClient.getOpeningFamilies();
+    localStorage.setItem(OPENING_FAMILIES_STORAGE_KEY, JSON.stringify(families));
+    return { families, offline: false };
+  } catch {
+    const saved = savedFamilies();
+    return saved === null ? null : { families: saved, offline: true };
+  }
+}
+
+const LOAD_FAILED = 'Could not load opening families.';
+
 export function OpeningExplorerScreen() {
   const [families, setFamilies] = useState<OpeningFamilyRead[] | null>(null);
   const [offline, setOffline] = useState(false);
-  const [loadAttempt, setLoadAttempt] = useState(0);
   const [selectedFamily, setSelectedFamily] = useState<OpeningFamilyRead | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [missionResults, setMissionResults] = useState<Record<string, boolean>>({});
@@ -39,30 +52,29 @@ export function OpeningExplorerScreen() {
 
   useEffect(() => {
     let active = true;
-    void ApiClient.getOpeningFamilies()
-      .then(items => {
-        if (!active) return;
-        localStorage.setItem(OPENING_FAMILIES_STORAGE_KEY, JSON.stringify(items));
-        setFamilies(items);
-        setOffline(false);
-        setError(null);
-      })
-      .catch(() => {
-        if (!active) return;
-        const saved = savedFamilies();
-        if (saved === null) {
-          setError('Could not load opening families.');
-          return;
-        }
-        setFamilies(current => current ?? saved);
-        setOffline(true);
-      });
+    void loadFamilies().then(loaded => {
+      if (!active) return;
+      if (loaded === null) {
+        setError(LOAD_FAILED);
+        return;
+      }
+      setFamilies(loaded.families);
+      setOffline(loaded.offline);
+    });
     return () => { active = false; latestCheck.version++; };
-  }, [latestCheck, loadAttempt]);
+  }, [latestCheck]);
 
-  const retryLoad = () => {
+  const retryLoad = async () => {
     setError(null);
-    setLoadAttempt(attempt => attempt + 1);
+    const loaded = await loadFamilies();
+    if (loaded === null) {
+      setError(LOAD_FAILED);
+      return;
+    }
+    if (!loaded.offline) setFamilies(loaded.families);
+    setOffline(loaded.offline);
+    // Check the opening on the board again now that the server may be reachable.
+    if (selectedFamily !== null) updateMissions(selectedFamily);
   };
 
   const updateMissions = (family: OpeningFamilyRead) => {
@@ -126,7 +138,7 @@ export function OpeningExplorerScreen() {
             {families === null && error === null && <p role="status">Loading openings…</p>}
             {offline && <p role="status">Not connected: these are the openings from your last visit. Missions are checked when you are connected again.</p>}
             {error && <p role="alert">{error}</p>}
-            {(offline || families === null && error !== null) && <Button onClick={retryLoad}>Try again</Button>}
+            {(offline || families === null && error !== null) && <Button onClick={() => void retryLoad()}>Try again</Button>}
             <ul className="family-list">
               {families?.map(family => (
                 <li key={family.id}>
