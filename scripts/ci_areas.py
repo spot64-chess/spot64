@@ -60,11 +60,17 @@ RULES: tuple[tuple[str, frozenset[str]], ...] = (
     ("apps/spot64-web/*", WEB),
     ("schemas/*", PYTHON_WEB),
     # Backend code that touches the operating system: engine and model
-    # processes, SQLite files and migrations, archives, downloads and imports.
+    # processes, SQLite files, locking and migrations, archives, downloads and imports.
     ("src/spot64/persistence/*", PYTHON_MACOS),
     ("src/spot64/providers/*", PYTHON_MACOS),
+    ("src/spot64/chess/opponents/stockfish_opponent.py", PYTHON_MACOS),
+    ("src/spot64/chess/analysis/jobs.py", PYTHON_MACOS),
+    ("src/spot64/chess/games/clocks.py", PYTHON_MACOS),
     ("src/spot64/puzzle_import_job.py", PYTHON_MACOS),
+    ("src/spot64/content/puzzle_import.py", PYTHON_MACOS),
+    ("src/spot64/api/puzzle_import.py", PYTHON_MACOS),
     ("src/spot64/api/data_lifecycle.py", PYTHON_MACOS),
+    ("src/spot64/learning/coach_packet.py", PYTHON_MACOS),
     ("src/spot64/cli/*", PYTHON_MACOS),
     # Backend, its tests, benchmarks and tools.
     ("src/*", PYTHON),

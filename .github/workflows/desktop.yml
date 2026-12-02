@@ -198,17 +198,3 @@ jobs:
           path: build/desktop-evidence/
           if-no-files-found: warn
           retention-days: 14
-
-  nightly-report:
-    # A failed nightly run opens one issue, or comments on the open one.
-    name: Report nightly failure
-    if: always() && github.event_name == 'schedule' && contains(needs.*.result, 'failure')
-    needs: [areas, smoke, build]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      issues: write
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: ./.github/actions/nightly-failure-issue

@@ -98,7 +98,9 @@ if [ "$#" -eq 1 ] && [ "$1" = --changed ]; then
     echo "check.sh --changed: nothing differs from origin/main"
     exit 0
   fi
-  read -r -a sections <<< "$(printf '%s\n' "$changed" | python3 scripts/ci_areas.py --sections)"
+  # A plain assignment, so set -e stops here if ci_areas.py cannot run.
+  selected="$(printf '%s\n' "$changed" | python3 scripts/ci_areas.py --sections)"
+  read -r -a sections <<< "$selected"
   if [ "${#sections[@]}" -eq 0 ]; then
     echo "check.sh --changed: the changes are prose only; no section covers them"
     exit 0

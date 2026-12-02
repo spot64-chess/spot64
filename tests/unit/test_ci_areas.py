@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 from pathlib import Path
 
 import pytest
@@ -40,15 +41,18 @@ EVERY_AREA = {"python", "macos", "web", "desktop"}
         (["src/spot64/providers/stockfish/adapter.py"], {"python", "macos"}),
         (["src/spot64/api/data_lifecycle.py"], {"python", "macos"}),
         (["src/spot64/puzzle_import_job.py"], {"python", "macos"}),
+        (["src/spot64/chess/opponents/stockfish_opponent.py"], {"python", "macos"}),
+        (["src/spot64/content/puzzle_import.py"], {"python", "macos"}),
+        (["src/spot64/api/puzzle_import.py"], {"python", "macos"}),
         (["src/spot64/cli/main.py"], {"python", "macos"}),
         # Other backend code and tests run on Linux only in a pull request.
         (["src/spot64/api/reports.py", "tests/integration/test_reports.py"], {"python"}),
         # Changing the gate itself runs the whole gate.
         ([".github/workflows/ci.yml"], EVERY_AREA),
         (["scripts/check.sh"], EVERY_AREA),
-        ([".github/actions/nightly-failure-issue/action.yml"], EVERY_AREA),
+        ([".github/actions/ci-areas/action.yml"], EVERY_AREA),
         ([".github/workflows/release.yml", ".github/CODEOWNERS"], set()),
-        ([".github/workflows/retry-unacquired.yml"], set()),
+        ([".github/workflows/ci-follow-up.yml"], set()),
         (["src/spot64/api/play.py", "apps/spot64-web/src/App.tsx"], {"python", "web"}),
     ],
 )
@@ -56,6 +60,28 @@ def test_changed_paths_select_every_area_they_can_affect(
     paths: list[str], expected: set[str]
 ) -> None:
     assert ci_areas.select(paths) == expected
+
+
+# Evaluation tools that run only from a developer's shell, not in the app.
+DEVELOPER_TOOLS = {
+    "src/spot64/learning/evaluation/motif_holdout_protocol.py",
+    "src/spot64/learning/evaluation/public_benchmark.py",
+}
+OS_CALLS = re.compile(
+    r"subprocess|popen_uci|create_subprocess|os\.replace|shutil\.|tempfile|zipfile|sqlite3|fcntl"
+)
+
+
+def test_every_module_that_touches_the_operating_system_runs_on_macos() -> None:
+    root = SCRIPT.parents[1]
+    missed = [
+        path
+        for file in sorted((root / "src/spot64").rglob("*.py"))
+        if (path := file.relative_to(root).as_posix()) not in DEVELOPER_TOOLS
+        and OS_CALLS.search(file.read_text(encoding="utf-8"))
+        and "macos" not in ci_areas.areas_for(path)
+    ]
+    assert missed == []
 
 
 def test_output_names_every_area_for_github_outputs(
