@@ -7,7 +7,7 @@
 | 0.1.x | :white_check_mark: |
 | Main | :white_check_mark: |
 
-Security fixes ship only as new releases from `main` through the in-app updater's single channel. Supported installations receive them by updating to the latest release; there are no maintenance branches for older lines.
+Security fixes ship as new releases from `main` through the in-app updater: Stable players receive the fix in the next Stable release, and Preview players in the next Preview build or release candidate. Supported installations receive them by updating; there are no maintenance branches for older lines.
 
 ## Reporting a Vulnerability
 
@@ -57,8 +57,8 @@ signature against the public key compiled into `plugins.updater.pubkey`.
 the signature's authenticated version must match the version announced in the
 manifest. Missing signed versions and version mismatches fail verification, so
 an older correctly signed bundle cannot be relabeled as a newer release.
-The production endpoint is the HTTPS GitHub Releases `latest.json` for
-`spot64-chess/spot64`; TLS certificate and hostname validation remain enabled for
+The production endpoints are the HTTPS GitHub Releases `latest.json` files for
+`spot64-chess/spot64`: the latest Stable release's, and the rolling `preview` release's for players who chose **Get Preview builds**. Both serve bundles signed with the same key; TLS certificate and hostname validation remain enabled for
 the manifest and download. This signing is separate from Apple notarization and
 Windows code signing: installers remain unsigned by those platform authorities.
 
