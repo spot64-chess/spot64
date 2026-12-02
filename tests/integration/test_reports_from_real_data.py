@@ -260,6 +260,25 @@ def test_patterns_distinguishes_insufficient_data_from_no_recurrence(
         headers={"Authorization": f"Bearer {token}"},
     )
     assert no_recurrence.json()["status"] == "no_recurring_diagnosis"
+    # Skills below the recurrence threshold still list where they showed up, labelled
+    # by move number, side and move, for Profile's "Where this showed up".
+    moves = no_recurrence.json()["skill_moves"]
+    assert set(moves) == {
+        "threat_processing.missed_capture",
+        "threat_processing.missed_check",
+        "threat_processing.missed_direct_threat",
+    }
+    assert moves["threat_processing.missed_direct_threat"] == [
+        {
+            "game_id": str(game.id),
+            "ply": 1,
+            "move_number": 1,
+            "colour": "white",
+            "san": "Nf3",
+            "opponent": "Unknown",
+            "loss": None,
+        }
+    ]
 
 
 def test_openings_report_uses_owned_game_families(client: TestClient, db_session: Session) -> None:

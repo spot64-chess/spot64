@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { DeclaredLevel, PlayerOnboardingRead } from '../../src/api/types';
-import { onboardingFixture } from '../../src/components/strength.test-fixtures';
+import { onboardingFixture, strengthFixture } from '../../src/components/strength.test-fixtures';
 import { mockTodayReports, prepareToday } from './today';
 
 const suggestions: Record<DeclaredLevel, number> = { beginner: 2, developing: 3, club: 5, advanced: 6, not_sure: 1 };
@@ -106,10 +106,11 @@ test('existing opt-in, keyboard skip and continue-later retain identity and mult
   await prepareToday(page);
   const state = await mockOnboarding(page, { ...onboardingFixture, status: 'not_offered' });
   await page.route('**/v1/players/*/progress', route => route.fulfill({ json: { player_id: 'player-1', skills: [] } }));
-  await page.route('**/v1/players/*/evidence', route => route.fulfill({ json: { player_id: 'player-1', evidence_items: [] } }));
+  // An existing player who never declared a level.
+  await page.route('**/v1/players/*/strength', route => route.fulfill({ json: { ...strengthFixture, declared_level: null, suggested_bot_level: null } }));
   await page.goto('/profile');
   await expect(page.getByRole('radio')).toHaveCount(0);
-  await tabTo(page, page.getByRole('button', { name: 'Set up my starting point' }));
+  await tabTo(page, page.getByRole('button', { name: 'Set your level' }));
   await page.keyboard.press('Enter');
   await tabTo(page, page.getByRole('button', { name: 'Continue later' }));
   await page.keyboard.press('Enter');

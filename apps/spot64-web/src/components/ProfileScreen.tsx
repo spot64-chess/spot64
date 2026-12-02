@@ -1,57 +1,162 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { MouseEvent } from 'react';
 import { ApiClient, getActivePlayerId } from '../api/client';
-import { OnboardingCard } from './OnboardingCard';
+import { DECLARED_LEVEL_LABELS, OnboardingCard } from './OnboardingCard';
 import { StrengthSummary } from './StrengthSummary';
 import { HabitPanel } from './HabitPanel';
 import { Panel } from './Primitives';
 import { LongList, MeterTable, Rules } from './Study';
 import { PatternRecurrencePanel } from './PatternRecurrencePanel';
+import { lossText, moveLabel, movePath } from './moveLabel';
+import { skillLevel } from './skillLevel';
 import type {
-  EvidenceReport,
+  AccuracyFigure,
   PatternsReport,
   PlayerProgressReport,
   ProfileInsightsRead,
   StrengthRead,
 } from '../api/types';
 
+function percent(share: number): string {
+  return `${Math.round(share * 100)}%`;
+}
+
+/** A link that stays in the app shell when it can, like the other screens' move links. */
+function AppLink({ path, onNavigate, children }: { path: string; onNavigate?: (path: string) => void; children: string }) {
+  return <a href={path} onClick={(event: MouseEvent<HTMLAnchorElement>) => {
+    if (!onNavigate || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    onNavigate(path);
+  }}>{children}</a>;
+}
+
+function SkillsPanel({ progress, patterns, error, onRetry, onNavigate }: {
+  progress: PlayerProgressReport | null;
+  patterns: PatternsReport | null;
+  error: string | null;
+  onRetry: () => void;
+  onNavigate?: (path: string) => void;
+}) {
+  const skills = [...(progress?.skills ?? [])].sort((a, b) => a.mastery - b.mastery);
+  const moves = patterns?.skill_moves ?? {};
+  const weak = skills.filter(skill => skillLevel(skill.mastery) === 'Needs work' && moves[skill.concept]?.length);
+  return <Panel title="Your skills" className="profile-skills">
+    {error ? <div role="alert" data-testid="profile-error"><p>Skills unavailable: {error}</p><button onClick={onRetry}>Try again</button></div>
+      : !progress ? <p className="ui-loading" role="status">Loading your skills…</p>
+        : skills.length === 0 ? <p>No skills yet. Analyse a game or answer a lesson to see them.</p>
+          : <>
+            <MeterTable caption="Skills, weakest first" columns={['Skill', 'Level', 'Seen in your games']}
+              rows={skills.map(skill => ({
+                label: skill.name, share: skill.mastery, value: skillLevel(skill.mastery),
+                sample: moves[skill.concept]?.length ? `${moves[skill.concept].length} ${moves[skill.concept].length === 1 ? 'move' : 'moves'}` : '–',
+              }))} />
+            {weak.map(skill => <section key={skill.concept} className="skill-moves" aria-label={`Where ${skill.name} showed up`}>
+              <h3>Where {skill.name.toLowerCase()} showed up</h3>
+              <LongList items={moves[skill.concept]} noun="moves" limit={3}>{shown => <ul className="support-list">
+                {shown.map(move => <li key={`${move.game_id}-${move.ply}`}>
+                  <AppLink path={movePath(move)} onNavigate={onNavigate}>{moveLabel(move)}</AppLink>
+                  {lossText(move.loss) ? <span className="meta"> · {lossText(move.loss)}</span> : null}
+                </li>)}
+              </ul>}</LongList>
+            </section>)}
+            <Rules><p>Each skill starts as a guess and moves with your lesson answers, puzzles, Famous Games answers and the good moves in your analysed games. Needs work is below 40%, Improving below 70% and Solid from 70%. Spot64 cannot tell whether you had outside help.</p>
+              <ul>{skills.map(skill => <li key={skill.concept}>{skill.name}: {percent(skill.mastery)}, give or take {percent(skill.uncertainty)}</li>)}</ul></Rules>
+          </>}
+  </Panel>;
+}
+
+function movesText(figure: AccuracyFigure): string {
+  return figure.scored_moves === figure.eligible_moves ? `${figure.scored_moves}` : `${figure.scored_moves} of ${figure.eligible_moves}`;
+}
+
+function AccuracyTable({ title, column, figures }: { title: string; column: string; figures: AccuracyFigure[] }) {
+  const counted = figures.filter(figure => figure.eligible_moves > 0);
+  if (counted.length === 0) return null;
+  return <section aria-label={title}>
+    <h3>{title}</h3>
+    <MeterTable caption={title} columns={[column, 'Accuracy', 'Moves']} rows={counted.map(figure => ({
+      label: figure.label, share: figure.accuracy === null ? null : figure.accuracy / 100,
+      value: figure.accuracy === null ? 'Not enough moves' : `${figure.accuracy.toFixed(1)}%`,
+      sample: movesText(figure),
+    }))} />
+  </section>;
+}
+
+function InsightsPanel({ insights, error, onRetry }: { insights: ProfileInsightsRead | null; error: string | null; onRetry: () => void }) {
+  return <Panel title="Accuracy in your games">
+    {error ? <div role="alert"><p>Accuracy unavailable: {error}</p><button onClick={onRetry}>Try again</button></div>
+      : !insights ? <p role="status">Loading accuracy…</p>
+        : insights.overall.eligible_moves === 0 ? <p>No analysed moves yet. Analyse a game to see your accuracy.</p>
+          : <>
+            <p className="profile-headline">{insights.overall.accuracy === null ? 'Not enough analysed moves yet for an overall figure.'
+              : `Overall ${insights.overall.accuracy.toFixed(1)}% over ${movesText(insights.overall)} of your moves.`}</p>
+            <div className="insight-grid">
+              <AccuracyTable title="By phase" column="Phase" figures={insights.phases} />
+              <AccuracyTable title="By colour" column="Colour" figures={insights.colours} />
+              <AccuracyTable title="By opening" column="Opening" figures={insights.openings} />
+            </div>
+            <p>{insights.time_pressure.valid_clock_moves === 0 || insights.time_pressure.share === null
+              ? 'Time pressure: your analysed games have no clock times.'
+              : `Time pressure: ${insights.time_pressure.share.toFixed(1)}% of your moves were played with 30 seconds or less left (${insights.time_pressure.pressure_moves} of ${insights.time_pressure.valid_clock_moves}).`}</p>
+            <Rules><p>Accuracy is the share of your analysed moves that kept the position, counted across all your games. It is not a game score or another site's accuracy.</p>
+              <p>The opening is the first ten moves. After that it is an endgame when each side's pieces other than pawns and king add up to 26 or less (queen 9, rook 5, bishop and knight 3); otherwise a middlegame.</p>
+              <p>Time pressure counts only timed games with a clock time after each move that matches the saved moves; {insights.time_pressure.valid_clock_moves} of {insights.time_pressure.eligible_moves} of your moves have one.</p></Rules>
+          </>}
+  </Panel>;
+}
+
+function LevelLine({ strength, onNavigate, onChange }: {
+  strength: StrengthRead;
+  onNavigate?: (path: string) => void;
+  onChange: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  return <div className="profile-level">
+    <p>Your level: <strong>{strength.declared_level ? DECLARED_LEVEL_LABELS[strength.declared_level] : 'Not set'}</strong>
+      {' '}<button aria-expanded={editing} onClick={() => setEditing(value => !value)}>
+        {editing ? 'Close' : strength.declared_level ? 'Change' : 'Set your level'}</button></p>
+    {editing ? <OnboardingCard onNavigate={onNavigate} startEditing onChange={onChange} /> : null}
+  </div>;
+}
+
 export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => void } = {}) {
+  const playerId = getActivePlayerId();
   const [progress, setProgress] = useState<PlayerProgressReport | null>(null);
-  const [evidence, setEvidence] = useState<EvidenceReport | null>(null);
+  const [progressError, setProgressError] = useState<string | null>(null);
+  const [progressRequest, setProgressRequest] = useState(0);
   const [patterns, setPatterns] = useState<PatternsReport | null>(null);
+  const [patternsError, setPatternsError] = useState<string | null>(null);
+  const [patternsRequest, setPatternsRequest] = useState(0);
   const [strength, setStrength] = useState<StrengthRead | null>(null);
-  const [insights, setInsights] = useState<ProfileInsightsRead | null>(null);
-  const [insightsError, setInsightsError] = useState<string | null>(null);
-  const [insightsRequest, setInsightsRequest] = useState(0);
-  const refreshInsights = useCallback(() => setInsightsRequest(value => value + 1), []);
   const [strengthError, setStrengthError] = useState<string | null>(null);
   const [strengthRequest, setStrengthRequest] = useState(0);
   const refreshStrength = useCallback(() => setStrengthRequest(value => value + 1), []);
-  const [error, setError] = useState<string | null>(null);
-  const playerId = getActivePlayerId();
+  const [insights, setInsights] = useState<ProfileInsightsRead | null>(null);
+  const [insightsError, setInsightsError] = useState<string | null>(null);
+  const [insightsRequest, setInsightsRequest] = useState(0);
+
+  // Each section loads on its own and shows as soon as its data arrives.
+  useEffect(() => {
+    let cancelled = false;
+    setProgressError(null);
+    void ApiClient.getPlayerProgress(playerId).then(result => {
+      if (!cancelled) setProgress(result);
+    }).catch(cause => {
+      if (!cancelled) setProgressError(cause instanceof Error ? cause.message : 'Please try again.');
+    });
+    return () => { cancelled = true; };
+  }, [playerId, progressRequest]);
 
   useEffect(() => {
     let cancelled = false;
-
-    void Promise.all([
-      ApiClient.getPlayerProgress(playerId),
-      ApiClient.getPlayerEvidence(playerId),
-      ApiClient.getPlayerPatterns(playerId),
-    ])
-      .then(([progressResponse, evidenceResponse, patternsResponse]) => {
-        if (cancelled) return;
-        setProgress(progressResponse);
-        setEvidence(evidenceResponse);
-        setPatterns(patternsResponse);
-      })
-      .catch((requestError: unknown) => {
-        if (cancelled) return;
-        setError(requestError instanceof Error ? requestError.message : 'Profile unavailable');
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [playerId]);
+    setPatternsError(null);
+    void ApiClient.getPlayerPatterns(playerId).then(result => {
+      if (!cancelled) setPatterns(result);
+    }).catch(cause => {
+      if (!cancelled) setPatternsError(cause instanceof Error ? cause.message : 'Please try again.');
+    });
+    return () => { cancelled = true; };
+  }, [playerId, patternsRequest]);
 
   useEffect(() => {
     let cancelled = false;
@@ -59,7 +164,7 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
     void ApiClient.getPlayerStrength(playerId).then(result => {
       if (!cancelled) setStrength(result);
     }).catch(cause => {
-      if (!cancelled) setStrengthError(cause instanceof Error ? cause.message : 'Strength report unavailable');
+      if (!cancelled) setStrengthError(cause instanceof Error ? cause.message : 'Please try again.');
     });
     return () => { cancelled = true; };
   }, [playerId, strengthRequest]);
@@ -71,71 +176,29 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
     void ApiClient.getPlayerInsights(playerId).then(result => {
       if (!cancelled) setInsights(result);
     }).catch(cause => {
-      if (!cancelled) setInsightsError(cause instanceof Error ? cause.message : 'Game insights unavailable');
+      if (!cancelled) setInsightsError(cause instanceof Error ? cause.message : 'Please try again.');
     });
     return () => { cancelled = true; };
   }, [playerId, insightsRequest]);
 
   return (
     <div className="profile-screen working-screen" data-testid="profile-screen">
-      <section aria-label="Profile reports">
-      {error ? <div role="alert" data-testid="profile-error">Profile unavailable: {error}</div>
-        : !progress || !evidence || !patterns ? <p className="ui-loading" role="status">Loading profile...</p>
-          : <>
       <header><p className="eyebrow">Your progress</p><h1>Profile</h1></header>
-      <Panel title="Your strength record">
-        {strengthError ? <div role="alert"><p>{strengthError}</p><button onClick={refreshStrength}>Retry strength report</button></div>
-          : strength ? <StrengthSummary strength={strength} /> : <p role="status">Loading strength report…</p>}
-      </Panel>
-      <Panel title="Your game insights">
-        {insightsError ? <div role="alert"><p>Game insights unavailable: {insightsError}</p><button onClick={refreshInsights}>Retry game insights</button></div>
-          : insights ? <>
-            <div className="insight-grid">
-            {([
-              ['Overall', [insights.overall]],
-              ['By phase', insights.phases],
-              ['By colour', insights.colours],
-              ['By opening family', insights.openings],
-            ] as const).map(([title, figures]) => <section key={title} aria-label={title}>
-              <h3>{title}</h3>
-              <MeterTable caption={title} columns={[title === 'Overall' ? 'Moves' : title.slice(3, 4).toUpperCase() + title.slice(4), 'Accuracy', 'Scored / eligible']}
-                rows={figures.map(figure => ({
-                  label: figure.label, share: figure.accuracy === null ? null : figure.accuracy / 100,
-                  value: figure.accuracy === null ? 'Not enough data' : `${figure.accuracy.toFixed(1)}%`,
-                  sample: `${figure.scored_moves} / ${figure.eligible_moves}`,
-                }))} />
-            </section>)}
-            </div>
-            <Rules><p>Spot64 accuracy pools scored owner moves, not game percentages or external-site accuracy.</p>
-            <p>Phase uses the position before your move: opening is the first ten full moves;
-              then endgame means combined non-pawn, non-king material ≤26 (Q=9, R=5, B=N=3), otherwise middlegame.</p></Rules>
-            <h3>Time pressure</h3>
-            <p>{insights.time_pressure.share === null ? 'Not enough data' : `${insights.time_pressure.share.toFixed(1)}%`}
-              {' · '}{insights.time_pressure.pressure_moves} / {insights.time_pressure.valid_clock_moves} valid-clock owner moves at ≤30s recorded post-move clock.</p>
-            <Rules title="Which clocks count"><p>Supported real-time TimeControl games only (each stage under 24 hours, no correspondence); clock coverage: {insights.time_pressure.valid_clock_moves} / {insights.time_pressure.eligible_moves} eligible owner moves.
-              Clocks must match the stored mainline. Clockless data is unavailable, not zero.</p></Rules>
-        </> : <p role="status">Loading game insights…</p>}
-      </Panel>
-
-      <div className="profile-records">
-      <Panel title="Strengths and weaknesses">
-        {progress.skills.length === 0 ? <p>Not enough data. Analyse a game or solve a lesson to see your skills.</p> : <MeterTable caption="Skills" columns={['Skill', 'Mastery', 'Uncertainty']}
-          rows={[...progress.skills].sort((a, b) => a.mastery - b.mastery).map(skill => ({ label: skill.name, share: skill.mastery, value: skill.mastery.toFixed(2), sample: skill.uncertainty.toFixed(2) }))} />}
-        <Rules><p>Skills include verified practice and eligible completed-game tactical successes. Review a game to inspect good-move proof and exclusions; “no in-app hint” does not establish absence of external help.</p>
-        <p>New skills begin with a provisional (3, 2) seed, not a measurement of your ability. Observed evidence updates those priors; the internal profile rating is not a playing-strength estimate.</p></Rules>
-      </Panel>
-
-      <Panel title="Evidence">
-        {evidence.evidence_items.length === 0 ? <p>No evidence collected yet.</p>
-          : <LongList items={evidence.evidence_items} noun="evidence records">{shown => <ul className="evidence-list">
-            {shown.map(item => <li key={item.evidence_id}><span>{item.claim}</span><span className="meta">{item.kind.replaceAll('_', ' ')}</span></li>)}
-          </ul>}</LongList>}
-      </Panel>
-      </div>
-
-      <OnboardingCard onNavigate={onNavigate} onChange={refreshStrength} />
-      <HabitPanel playerId={playerId} patterns={patterns} onNavigate={onNavigate} />
-      </>}
+      <section aria-label="Profile reports" className="profile-sections">
+        <SkillsPanel progress={progress} patterns={patterns} error={progressError}
+          onRetry={() => setProgressRequest(value => value + 1)} onNavigate={onNavigate} />
+        {patternsError ? <Panel title="Recurring pattern"><div role="alert"><p>Patterns unavailable: {patternsError}</p>
+          <button onClick={() => setPatternsRequest(value => value + 1)}>Try again</button></div></Panel>
+          : patterns ? <HabitPanel playerId={playerId} patterns={patterns} onNavigate={onNavigate} />
+            : <Panel title="Recurring pattern"><p role="status">Loading patterns…</p></Panel>}
+        <Panel title="Your ratings">
+          {strengthError ? <div role="alert"><p>Ratings unavailable: {strengthError}</p><button onClick={refreshStrength}>Try again</button></div>
+            : strength ? <>
+              <LevelLine strength={strength} onNavigate={onNavigate} onChange={refreshStrength} />
+              <StrengthSummary strength={strength} />
+            </> : <p role="status">Loading ratings…</p>}
+        </Panel>
+        <InsightsPanel insights={insights} error={insightsError} onRetry={() => setInsightsRequest(value => value + 1)} />
       </section>
       <PatternRecurrencePanel key={playerId} playerId={playerId} />
     </div>

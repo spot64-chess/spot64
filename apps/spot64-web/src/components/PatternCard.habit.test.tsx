@@ -12,15 +12,15 @@ const report: PatternsReport = {
 
 describe('PatternCard habit footer', () => {
   it('places owned target actions and status inside the recurring-pattern card', () => {
-    render(<PatternCard report={report}><button>Track practice target for Fork</button><p>Pattern practice target met</p></PatternCard>);
+    render(<PatternCard report={report}><button>Track my progress on Fork</button><p>Practice goal reached</p></PatternCard>);
     const card = screen.getByRole('region', { name: 'Recurring pattern' });
-    expect(within(card).getByRole('button', { name: 'Track practice target for Fork' })).toBeInTheDocument();
-    expect(within(card).getByText('Pattern practice target met')).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Track my progress on Fork' })).toBeInTheDocument();
+    expect(within(card).getByText('Practice goal reached')).toBeInTheDocument();
   });
 
   it('does not expose the owned target footer to linked coaches', () => {
-    render(<PatternCard report={report} owner={false}><button>Track practice target for Fork</button></PatternCard>);
+    render(<PatternCard report={report} owner={false}><button>Track my progress on Fork</button></PatternCard>);
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
-    expect(screen.getByText(/Coverage: 3\/4/)).toBeInTheDocument();
+    expect(screen.getByText(/3 of 4 moves have a score/)).not.toBeVisible();
   });
 });

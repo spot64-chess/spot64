@@ -783,12 +783,25 @@ export type PatternReportStatus =
   | 'no_recurring_diagnosis'
   | 'recurring_diagnosis';
 
+/** One of the player's own moves where a skill's mistake was found. */
+export interface SkillMoveRead {
+  game_id: string;
+  ply: number;
+  move_number: number;
+  colour: 'white' | 'black';
+  san: string;
+  opponent: string;
+  loss: number | null;
+}
+
 export interface PatternsReport {
   eligible_game_count: number;
   player_id: string;
   minimum_occurrences: number;
   status: PatternReportStatus;
   recurring_diagnoses: DiagnosisPatternRead[];
+  /** Every retained occurrence per skill code, costliest first. The coach summary leaves it out. */
+  skill_moves?: Record<string, SkillMoveRead[]>;
 }
 
 export interface HabitDayRead {

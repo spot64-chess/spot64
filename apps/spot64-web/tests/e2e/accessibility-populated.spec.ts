@@ -42,7 +42,6 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 640, height: 320 }
         await route.fulfill({ json: { id, preferences: {}, access_token: 'test-token' } });
       });
       await page.route('**/v1/players/*/progress', route => route.fulfill({ json: { player_id: 'player-1', skills: [{ concept: 'tactics.fork', name: long, mastery: 0.7, uncertainty: 0.1 }] } }));
-      await page.route('**/v1/players/*/evidence', route => route.fulfill({ json: evidence }));
       await page.route('**/v1/players/*/patterns', route => route.fulfill({ json: patterns }));
       await page.route('**/v1/players/*/profile', route => route.fulfill({ json: { player_id: 'player-1', rating: 1200, display_name: long } }));
       await page.route('**/v1/players/*/games*', route => route.fulfill({ json: { items: [{ id: '00000000-0000-0000-0000-000000000001', white: long, black: long, result: '1-0', date: '2026.11.13', created_at: '2026-11-13T00:00:00Z', diagnosis_count: 2 }], next_cursor: null } }));
@@ -59,12 +58,12 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 640, height: 320 }
 
       await page.goto('/profile');
       await expect(page.getByTestId('profile-screen')).toBeVisible();
-      await expect(page.getByRole('heading', { name: 'Puzzle Elo and event trend' })).toBeVisible();
-      await expect(page.getByRole('heading', { name: 'Your starting point' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Puzzle rating' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Your skills' })).toBeVisible();
       await capture(page, info, 'profile-populated');
       await page.goto('/coach');
       await expect(page.getByTestId('coach-dashboard')).toBeVisible();
-      await expect(page.getByRole('heading', { name: 'Puzzle Elo and event trend' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Puzzle rating' })).toBeVisible();
       await capture(page, info, 'coach-populated');
       await page.goto('/games');
       await expect(page.getByRole('button', { name: /vs/ })).toBeVisible();

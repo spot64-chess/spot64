@@ -12,6 +12,17 @@ _SCORE_SOURCE = "https://archive.org/details/morphysgamesofch00morpiala"
 _STUDY_SOURCE = "https://github.com/spot64-chess/spot64"
 _SCORE_IDENTIFIER = "morphysgamesofch00morpiala"
 
+# Practice skills that only Famous Games teach; diagnosis skills are named in the taxonomy.
+FAMOUS_GAME_SKILL_NAMES: dict[str, str] = {
+    "tactics.development": "Development",
+    "tactics.sacrifice": "Sacrifices",
+    "tactics.king_safety": "King safety",
+    "tactics.center_control": "Centre control",
+    "tactics.king_attack": "Attacking the king",
+    "positional.outpost": "Outposts",
+    "positional.space": "Space",
+}
+
 
 def _moves(score: str) -> list[str]:
     return score.split()

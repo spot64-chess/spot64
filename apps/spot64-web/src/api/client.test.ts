@@ -620,17 +620,15 @@ describe('ApiClient', () => {
     mockFetch
       .mockResolvedValueOnce({ ok: true, json: async () => ({ player_id: 'player-1' }) })
       .mockResolvedValueOnce({ ok: true, json: async () => ({ player_id: 'player-1' }) })
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ player_id: 'player-1' }) })
       .mockResolvedValueOnce({ ok: true, json: async () => ({ player_id: 'player-1' }) });
 
     await Promise.all([
       ApiClient.getPlayerProfile('player-1'),
       ApiClient.getPlayerProgress('player-1'),
       ApiClient.getPlayerPatterns('player-1'),
-      ApiClient.getPlayerEvidence('player-1'),
     ]);
 
-    for (const resource of ('profile progress patterns evidence').split(' ')) {
+    for (const resource of ('profile progress patterns').split(' ')) {
       expect(mockFetch).toHaveBeenCalledWith(`/v1/players/player-1/${resource}`, {
         headers: { Authorization: 'Bearer token-1' },
       });

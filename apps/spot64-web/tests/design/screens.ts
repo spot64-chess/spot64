@@ -43,7 +43,7 @@ test.describe('without data', () => {
     ['today-empty', '/', 'Your starting point'],
     ['games-empty', '/games', 'No games yet'],
     ['training-empty', '/training', 'No training lessons available'],
-    ['profile-empty', '/profile', 'Your strength record'],
+    ['profile-empty', '/profile', 'Your skills'],
     ['coach-empty', '/coach', 'Pattern ledger'],
     ['not-found', '/no-such-page', 'Page not found'],
   ] as const) {
@@ -340,7 +340,7 @@ test.describe('study, progress and settings', () => {
 
   for (const [name, path, text] of [
     ['today', '/', 'This week'],
-    ['profile', '/profile', 'Strengths and weaknesses'],
+    ['profile', '/profile', 'Your skills'],
     ['explorer', '/explorer', 'Families'],
     ['famous', '/famous', 'Study Famous Games'],
     ['settings', '/settings', 'About and licences'],

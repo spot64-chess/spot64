@@ -3,15 +3,16 @@ import { ApiClient } from '../api/client';
 import type { HabitSummaryRead, HabitTargetRead, PatternsReport, PuzzleStreakRead } from '../api/types';
 import { PatternCard } from './PatternCard';
 import { utcText } from './dateText';
+import { movePath } from './moveLabel';
 import { Panel, ProgressBar } from './Primitives';
 import { Rules } from './Study';
 import './HabitPanel.css';
 
 const TARGET_STATUSES: Record<string, string> = {
-  practicing: 'Collecting qualifying practice',
-  observing: 'Observing subsequent eligible games',
-  met: 'Observation window complete',
-  invalidated: 'Current pattern evidence is invalid',
+  practicing: 'Practising this pattern',
+  observing: 'Checking your next games',
+  met: 'Game check complete',
+  invalidated: 'Progress can no longer be checked',
 };
 
 const DEFAULT_GOAL = 3;
@@ -24,29 +25,29 @@ function TargetEvidence({ target, pending, onRefresh }: {
   const status = TARGET_STATUSES[target.status] ?? target.status;
 
   return <div className="habit-target">
-    <h3>Tracked practice target</h3>
+    <h3>Practice progress</h3>
     <p>Status: {status}.</p>
     {target.award ? <>
-      <p><strong>Pattern practice target met</strong>{target.invalidity_reason ? ' (historical award)' : ''}</p>
-      <p>{target.invalidity_reason ? 'At the time of the award: ' : 'Recorded evidence: '}not observed in the last five eligible games.</p>
+      <p><strong>Practice goal reached</strong>{target.invalidity_reason ? ' (past result)' : ''}</p>
+      <p>{target.invalidity_reason ? 'At the time, the mistake' : 'The mistake'} was not found in five games that counted.</p>
     </> : null}
-    {target.invalidity_reason ? <p>Current evidence unavailable: {target.invalidity_reason}. Historical awards and met calendar days are preserved.</p> : null}
-    <p>Practice evidence: {target.practice_count}/3 qualifying first-attempt successes at distinct source positions, across {target.practice_game_count}/2 required games.</p>
-    <p>Absence evidence: {target.eligible_window_count}/5 subsequent eligible games in the current window.</p>
+    {target.invalidity_reason ? <p>Progress can no longer be checked: {target.invalidity_reason}. Past goals reached still count.</p> : null}
+    <p>Practice: {target.practice_count} of 3 first-try solves; {target.practice_game_count} of 2 games needed.</p>
+    <p>New games checked: {target.eligible_window_count} of 5.</p>
     {target.blocking_game ? <p>
       {target.blocking_game.reason === 'unfinished' ? <>Waiting for this unfinished game: <a href={`/play?session=${encodeURIComponent(target.blocking_game.session_id)}`}>Resume or resign this game</a>.</> :
         <>Waiting for an earlier game’s analysis: <a href={`/games/${encodeURIComponent(target.blocking_game.game_id)}/analysis`}>Review the game awaiting analysis</a>.</>}
     </p> : null}
-    <Rules><p>Only terminal, fully analysed Spot64 play-session games with known owner colour, every owner move scored and at least 20 owner moves qualify. Imports do not count. A retained target diagnosis or an uncapped non-retired observation restarts the window.</p>
-    <p>Lesson hints are app-reported, not server-proven independence. Diagnosis uses a ≥150cp fast-pass swing threshold; smaller or undetected errors can remain. This is bounded evidence, not a cure or permanent mastery.</p></Rules>
+    <Rules><p>Only finished, fully analysed games played on Spot64 count, with a known side, at least 20 of your moves and every one of your moves scored. Imported games do not count. Finding this mistake again, in a saved lesson or a still-valid analysis observation, restarts the five-game check.</p>
+    <p>Three first-try solves from different positions across at least two games are needed. Not enough retries means there is not enough evidence; similar theme puzzles cannot substitute. Lesson hints are reported by the app; a first-try solve does not prove someone played without help. To detect a mistake, the first pass of analysis looks for a swing of at least 150 centipawns. Smaller or missed mistakes can remain. This is not proof that the habit is gone for good or that the pattern is mastered.</p></Rules>
     <details>
-      <summary>Inspect target evidence</summary>
+      <summary>See the evidence behind your progress</summary>
       <pre>{JSON.stringify({ pattern_at_start: target.pattern_snapshot, practice_count: target.practice_count,
         practice_game_count: target.practice_game_count, eligible_window_count: target.eligible_window_count,
         award: target.award, invalidity_reason: target.invalidity_reason }, null, 2)}</pre>
     </details>
-    <button disabled={pending} onClick={onRefresh}>Refresh tracked evidence for {target.pattern_snapshot.name}</button>
-    <p className="muted">Refresh saves any current invalidity reason; reading this page never awards or withdraws progress.</p>
+    <button disabled={pending} onClick={onRefresh}>Refresh progress for {target.pattern_snapshot.name}</button>
+    <p className="muted">Refresh records any new problem with the game check. Opening this page does not award or remove progress.</p>
   </div>;
 }
 
@@ -64,6 +65,7 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
   const [changeError, setChangeError] = useState<string | null>(null);
   const refreshedReset = useRef<string | null>(null);
   const [goalInput, setGoalInput] = useState('3');
+  const [editingGoal, setEditingGoal] = useState(false);
   const [pending, setPending] = useState(false);
   const [request, setRequest] = useState(0);
   const [message, setMessage] = useState('');
@@ -72,6 +74,7 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
   const messageRef = useRef<HTMLParagraphElement>(null);
   const goalId = useId();
   const helpId = useId();
+  const goalFormId = useId();
 
   useEffect(() => {
     const current = ++generation.current;
@@ -88,15 +91,17 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
       setSummary(result);
       setGoalInput(String(result.pending_goal ?? result.goal));
     }).catch((cause: unknown) => {
-      if (generation.current === current) setError(`Habit record unavailable: ${cause instanceof Error ? cause.message : 'Please try again.'}`);
+      if (generation.current === current) setError(`Daily goal and progress unavailable: ${cause instanceof Error ? cause.message : 'Please try again.'}`);
     });
-    void ApiClient.getPuzzleModes().then(result => {
-      if (generation.current === current) setStreak(result.streak);
-    }).catch((cause: unknown) => {
-      if (generation.current === current) setStreakError(`Puzzle solve streak unavailable: ${cause instanceof Error ? cause.message : 'Please try again.'}`);
-    });
+    if (today) {
+      void ApiClient.getPuzzleModes().then(result => {
+        if (generation.current === current) setStreak(result.streak);
+      }).catch((cause: unknown) => {
+        if (generation.current === current) setStreakError(`Puzzle solve streak unavailable: ${cause instanceof Error ? cause.message : 'Please try again.'}`);
+      });
+    }
     return () => { generation.current += 1; };
-  }, [playerId, request]);
+  }, [playerId, request, today]);
 
   useEffect(() => {
     if (!summary || pending) return;
@@ -150,82 +155,101 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
   ) || (streak && (streak.current > 0 || streak.best > 0)));
   const showDaily = !today || hasHabitHistory || Boolean(error || streakError || goalError || changeError || message || pending);
 
-  return <div className={`habit-panels${today ? ' today-habits' : ''}`}>
-    {showDaily ? <Panel className="habit-daily" aria-label="Daily qualifying-solve goal">
-      <h2>Your daily qualifying solves</h2>
+  const dailyPanel = showDaily ? <Panel className={`habit-daily${today ? '' : ' habit-daily--compact'}`} aria-label={today ? 'Your daily goal' : 'Daily goal'}>
+      <h2>{today ? 'Your daily goal' : 'Daily goal'}</h2>
       {(error || streakError || goalError || changeError) ? <div role="alert" tabIndex={-1} ref={errorRef}>
         {error ? <p>{error}</p> : null}
         {streakError ? <p>{streakError}</p> : null}
         {goalError ? <p>{goalError}</p> : null}
         {changeError ? <p>{changeError}</p> : null}
-        {(error || streakError) ? <button disabled={pending} onClick={() => setRequest(value => value + 1)}>Retry habit record</button> : null}
+        {(error || streakError) ? <button disabled={pending} onClick={() => setRequest(value => value + 1)}>Retry daily goal and progress</button> : null}
       </div> : null}
       {message ? <p role="status" tabIndex={-1} ref={messageRef}>{message}</p> : null}
       {!summary && !error ? <p role="status">Loading daily goal…</p> : null}
       {summary ? <>
-        <ProgressBar label="Today’s qualifying solves" value={summary.qualifying_solves} max={summary.goal} valueText={`${summary.qualifying_solves} of ${summary.goal}`} />
-        <p><time dateTime={summary.utc_day}>{summary.utc_day}</time> UTC: {summary.qualifying_solves}/{summary.goal} qualifying solves · {summary.remaining} remaining.</p>
-        <p>Today is in progress until <time dateTime={summary.reset_at}>{utcText(summary.reset_at)}</time>, even when the goal is reached.</p>
-        <p><strong>Calendar-day streak:</strong> {summary.current_streak} current · {summary.best_streak} best UTC days. A missed completed day breaks this streak.</p>
-        <p><strong>Available supply:</strong> {summary.supply.remaining_daily_slots} unplayed daily slots · {summary.supply.eligible_lesson_retries} eligible lesson retries · Extra puzzle modes {summary.supply.extra_modes_available ? 'available' : 'unavailable'}.</p>
-        <Rules title="About supply"><p>Supply is not a promise of qualifying solves. Repeated sources and earlier lesson attempts can make retries ineligible. Short supply never lowers your goal.</p></Rules>
-        <form onSubmit={event => {
+        {today ? <>
+          <ProgressBar label="Today's solves" value={summary.qualifying_solves} max={summary.goal} valueText={`${summary.qualifying_solves} of ${summary.goal}`} />
+          <p><time dateTime={summary.utc_day}>{summary.utc_day}</time>: {summary.qualifying_solves} of {summary.goal} solved · {summary.remaining} remaining.</p>
+          <p>Today is in progress until <time dateTime={summary.reset_at}>{new Date(summary.reset_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</time> local time, even when the goal is reached.</p>
+          <p><strong>Day streak:</strong> {summary.current_streak} (best {summary.best_streak}). A missed day breaks this streak.</p>
+          <p><strong>Practice available:</strong> {summary.supply.remaining_daily_slots} daily puzzles left · {summary.supply.eligible_lesson_retries} lesson retries · Extra puzzle modes {summary.supply.extra_modes_available ? 'available' : 'unavailable'}.</p>
+          <Rules title="About practice availability"><p>Not all available practice counts. Repeated positions and earlier lesson attempts can prevent retries from counting. Your goal does not drop when fewer puzzles or lessons are available.</p></Rules>
+        </> : <>
+          <p>Today: {summary.qualifying_solves} of {summary.goal} solved</p>
+          <ProgressBar label="Today's solves" value={summary.qualifying_solves} max={summary.goal} valueText={`${summary.qualifying_solves} of ${summary.goal}`} />
+          <p>Day streak: {summary.current_streak} (best {summary.best_streak})</p>
+          <button aria-expanded={editingGoal} aria-controls={editingGoal ? goalFormId : undefined} disabled={pending} onClick={() => setEditingGoal(value => !value)}>Edit goal</button>
+        </>}
+        {today || editingGoal ? <form id={goalFormId} onSubmit={event => {
           event.preventDefault();
           const goal = Number(goalInput);
           if (!Number.isSafeInteger(goal) || goal < 1) {
             setGoalError('Enter a positive whole-number goal. Today’s goal will not change.');
             return;
           }
-          void act(() => ApiClient.updateHabitGoal(playerId, goal), 'Goal saved for the next UTC day. Today’s goal is unchanged.', true);
+          void act(() => ApiClient.updateHabitGoal(playerId, goal), 'Goal saved for tomorrow. Today’s goal is unchanged.', true);
         }}>
-          <label htmlFor={goalId}>Qualifying solves per day</label>
+          <label htmlFor={goalId}>Puzzles and lessons to solve each day</label>
           <input id={goalId} type="number" min="1" step="1" required value={goalInput} disabled={pending}
             aria-describedby={helpId} aria-invalid={goalError ? true : undefined}
             onChange={event => { setGoalInput(event.target.value); setGoalError(null); }} />
-          <p id={helpId}>Positive whole numbers only. Every goal edit takes effect next UTC day, not today.</p>
-          <button type="submit" disabled={pending}>{pending ? 'Saving habit change…' : 'Save next-day goal'}</button>
-        </form>
-        {summary.pending_goal !== null ? <p>Scheduled goal: {summary.pending_goal} qualifying solves from {summary.pending_effective_day} UTC.</p> : null}
-        <h3>UTC day history</h3>
-        {summary.days.length ? <ol className="habit-calendar" aria-label="UTC day history">
-          {summary.days.map(day => <li key={day.utc_day}>
-            <time dateTime={day.utc_day}>{day.utc_day}</time>: {day.qualifying_solves}/{day.goal} · {day.utc_day === summary.utc_day ? (day.met ? 'Goal reached; in progress' : 'In progress') : day.met ? 'Met' : 'Not met'}
-            {day.withdrawn_sources > 0 ? <span> · {day.withdrawn_sources} withdrawn source(s); historical met status preserved</span> : null}
-          </li>)}
-        </ol> : <p>No recorded days yet. Only post-cutover qualifying results count.</p>}
-        <Rules title="What counts as a qualifying solve"><p>{summary.evidence_limits}</p>
-        <p>Puzzles require a terminal server-unhinted solve and matching attempt. Visible, non-retired, owned trusted persisted-opportunity lessons require server-graded success on the first recorded opportunity attempt and app-reported zero hints. Lesson answers and hints are available to the app: this does not prove independent play.</p>
-        <p>Repeated positions across modes count once per UTC day. Starts, time, hints, wrong answers, exhausted or foreign lessons, ungraded, transfer and opening attempts do not count. Goals and targets add no mastery or rating bonuses.</p></Rules>
-        <button disabled={pending} onClick={() => setRequest(value => value + 1)}>Refresh habit record</button>
+          <p id={helpId}>A new goal starts tomorrow.</p>
+          <button type="submit" disabled={pending}>{pending ? 'Saving goal…' : 'Save goal'}</button>
+        </form> : null}
+        {summary.pending_goal !== null ? <p>Next goal: {summary.pending_goal} solves, starting {summary.pending_effective_day}.</p> : null}
+        {today ? <>
+          <h3>Day history</h3>
+          {summary.days.length ? <ol className="habit-calendar" aria-label="Day history">
+            {summary.days.map(day => <li key={day.utc_day}>
+              <time dateTime={day.utc_day}>{day.utc_day}</time>: {day.qualifying_solves}/{day.goal} · {day.utc_day === summary.utc_day ? (day.met ? 'Goal reached; in progress' : 'In progress') : day.met ? 'Met' : 'Not met'}
+              {day.withdrawn_sources > 0 ? <span> · {day.withdrawn_sources} no longer count; goals reached still stand</span> : null}
+            </li>)}
+          </ol> : <p>No recorded days yet.</p>}
+        </> : null}
+        <Rules title="What counts"><p>{summary.evidence_limits}</p>
+        <p>Days follow UTC and today ends at {utcText(summary.reset_at)}. A missed completed day breaks the day streak.</p>
+        <p>Finished puzzles solved without hints count when the server records a matching attempt. Trusted, still-available lessons from your own games count when the server marks the first recorded attempt correct and the app reports no hints. Lesson answers and hints are available to the app, so this does not prove independent play.</p>
+        <p>Repeated positions count only once per day, even across modes. Starts, time, hints, wrong answers, exhausted or other players’ lessons, ungraded answers, transfer and opening attempts do not count. Goals and practice targets do not add mastery or rating points.</p></Rules>
+        {today ? <button disabled={pending} onClick={() => setRequest(value => value + 1)}>Refresh daily goal and progress</button> : null}
       </> : null}
-      <h3>Puzzle solve streak (separate)</h3>
-      {streak ? <p>{streak.current} current · {streak.best} best consecutive qualifying puzzle solves.{streak.reset_reason ? ` Reset reason: ${streak.reset_reason}.` : ''}</p>
-        : !streakError ? <p role="status">Loading puzzle solve streak…</p> : null}
-      <p>This is the puzzle mode’s solve streak, not a calendar-day streak.</p>
-    </Panel> : null}
+      {today ? <>
+        <h3>Puzzle solve streak (separate)</h3>
+        {streak ? <p>{streak.current} in a row (best {streak.best}).{streak.reset_reason ? ` Reset reason: ${streak.reset_reason}.` : ''}</p>
+          : !streakError ? <p role="status">Loading puzzle solve streak…</p> : null}
+        <p>This counts consecutive puzzles solved, not days of practice.</p>
+      </> : null}
+    </Panel> : null;
+
+  const patternPanels = <>
     {!today || top ? <PatternCard report={patterns} onNavigate={onNavigate}>
       {topTarget ? <TargetEvidence target={topTarget} pending={pending} onRefresh={() => void act(
-        () => ApiClient.refreshHabitTarget(playerId, topTarget.id), 'Tracked evidence refreshed. Historical awards and met days are preserved.',
+        () => ApiClient.refreshHabitTarget(playerId, topTarget.id), 'Progress refreshed. Past goals reached still count.',
       )} />
         : summary && top && patterns.status === 'recurring_diagnosis' ? <div className="habit-target">
           <button disabled={pending} onClick={() => void act(
-            () => ApiClient.startHabitTarget(playerId, top.diagnosis), 'Pattern target tracked. Changes to the top recurring pattern will not switch this target.',
-          )}>Track practice target for {top.name}</button>
-          <p>Track three first-recorded-attempt same-pattern successes at distinct source positions across at least two games, then five eligible games. Short or exhausted retry supply means insufficient evidence; Theme runs cannot substitute.</p>
-          <p>Lesson hints are app-reported. Diagnosis uses a ≥150cp threshold. Tracking is not a mastery or cure claim.</p>
+            () => ApiClient.startHabitTarget(playerId, top.diagnosis), 'Now tracking this pattern, even if another pattern becomes more common.',
+          )}>Track my progress on {top.name}</button>
+          <p>Spot64 counts your first-try solves of this pattern in at least two games, then checks your next five games for it.</p>
+          <Rules><p>Three first-try solves from different positions across at least two games are needed. Not enough retries means there is not enough evidence; similar theme puzzles cannot substitute.</p>
+          <p>Lesson hints are reported by the app. The minimum swing analysis looks for is 150 centipawns. Tracking is not proof that the habit is gone or that the pattern is mastered.</p></Rules>
         </div> : null}
     </PatternCard> : null}
     {otherTargets.map(target => <Panel aria-label={`Tracked pattern: ${target.pattern_snapshot.name}`} key={target.id}>
       <h2>Tracked pattern: {target.pattern_snapshot.name}</h2>
-      <p>This target stays tracked even when the top recurring pattern changes. The following coverage was saved when tracking began.</p>
+      <p>You are still tracking this pattern from earlier in your games.</p>
       <p>{target.pattern_snapshot.template}</p>
-      <p>Support at start: {target.pattern_snapshot.occurrence_count} distinct games · Coverage at start: {target.pattern_snapshot.scored_occurrences}/{target.pattern_snapshot.total_occurrences} scored retained moments.</p>
+      <p>When tracking began: found in {target.pattern_snapshot.occurrence_count} games ({target.pattern_snapshot.total_occurrences} moves).</p>
       <ul className="support-list">{target.pattern_snapshot.supporting_moves?.map((move, index) => <li key={`${move.game_id}-${move.ply}`}>
-        <a href={`/games/${encodeURIComponent(move.game_id)}/analysis?ply=${move.ply}`}>Review supporting move {index + 1} at ply {move.ply}</a>
+        <a href={movePath(move)}>Move in game {index + 1}</a>
       </li>)}</ul>
+      <Rules><p>When tracking began, {target.pattern_snapshot.scored_occurrences} of {target.pattern_snapshot.total_occurrences} moves had a score.</p></Rules>
       <TargetEvidence target={target} pending={pending} onRefresh={() => void act(
-        () => ApiClient.refreshHabitTarget(playerId, target.id), 'Tracked evidence refreshed. Historical awards and met days are preserved.',
+        () => ApiClient.refreshHabitTarget(playerId, target.id), 'Progress refreshed. Past goals reached still count.',
       )} />
     </Panel>)}
+  </>;
+
+  return <div className={`habit-panels${today ? ' today-habits' : ' profile-habits'}`}>
+    {today ? <>{dailyPanel}{patternPanels}</> : <>{patternPanels}{dailyPanel}</>}
   </div>;
 }

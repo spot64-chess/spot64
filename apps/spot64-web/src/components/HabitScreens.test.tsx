@@ -33,7 +33,6 @@ vi.mock('../api/client', () => {
       getPlayerOnboarding: vi.fn().mockResolvedValue({ status: 'completed' }),
       getActivePuzzleRun: vi.fn().mockResolvedValue({ status: 'empty', run: null, daily: { rating: 1200, provisional: true, rated_count: 0, completed: 0, total: 0, remaining: 0, overdue_count: 0, message: 'No supply' } }),
       getPlayerProgress: vi.fn().mockResolvedValue({ player_id: 'habit-owner', skills: [] }),
-      getPlayerEvidence: vi.fn().mockResolvedValue({ player_id: 'habit-owner', evidence_items: [] }),
       getPlayerInsights: vi.fn(async () => insightsFixture),
       getPlayerStrength: vi.fn().mockResolvedValue({}),
     },

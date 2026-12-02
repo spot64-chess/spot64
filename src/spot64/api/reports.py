@@ -22,6 +22,7 @@ from spot64.chess.analysis.models import (
 from spot64.chess.boards import board_from
 from spot64.chess.games.models import Game
 from spot64.chess.positions.models import Position
+from spot64.content.famous_games.curated import FAMOUS_GAME_SKILL_NAMES
 from spot64.content.openings.curated import OPENING_FAMILIES
 from spot64.content.openings.models import OpeningFamilyPayload
 from spot64.content.puzzle_practice import THEME_SKILLS
@@ -94,17 +95,33 @@ class PatternsSummaryReport(BaseModel):
     recurring_diagnoses: list[DiagnosisPatternSummaryRead]
 
 
+class SkillMoveRead(BaseModel):
+    """One of the player's own moves where a skill's mistake was found."""
+
+    game_id: str
+    ply: int
+    move_number: int
+    colour: Literal["white", "black"]
+    san: str
+    opponent: str
+    loss: float | None
+
+
 class PatternsReport(BaseModel):
     player_id: str
     minimum_occurrences: int
     eligible_game_count: int
     status: Literal["insufficient_data", "no_recurring_diagnosis", "recurring_diagnosis"]
     recurring_diagnoses: list[DiagnosisPatternRead]
+    # Every retained occurrence per skill, recurring or not, costliest first.
+    skill_moves: dict[str, list[SkillMoveRead]]
 
 
 def _skill_name(code: str) -> str:
     definition = SEED_CODES.get(code)
-    return definition.name if definition is not None else "Unclassified skill"
+    if definition is not None:
+        return definition.name
+    return FAMOUS_GAME_SKILL_NAMES.get(code, "Unclassified skill")
 
 
 def read_player_progress(player_id: str, session: Session) -> ProgressReport:
@@ -269,12 +286,17 @@ def read_player_patterns(player_id: str, session: Session) -> PatternsReport:
         # Unlike canonical EPD, full FEN preserves occurrence clocks. Never
         # match an opportunity to an arbitrary reached or other-game position.
         source_plies: dict[tuple[UUID, str], list[int]] = defaultdict(list)
+        # Move number, side and SAN of each owner move, for plain move labels.
+        owner_moves: dict[tuple[UUID, int], tuple[int, Literal["white", "black"], str]] = {}
         for game in games.values():
             board = board_from(game.headers.get("FEN"))
             for ply, move in enumerate(game.moves, 1):
-                if ("white" if board.turn else "black") == game.owner_color:
+                colour: Literal["white", "black"] = "white" if board.turn else "black"
+                parsed = board.parse_uci(move)
+                if colour == game.owner_color:
                     source_plies[(game.id, board.fen())].append(ply)
-                board.push_uci(move)
+                    owner_moves[(game.id, ply)] = (board.fullmove_number, colour, board.san(parsed))
+                board.push(parsed)
         for row in rows:
             if row.verification_status == "invalid" or row.verification_analysis_id is None:
                 continue
@@ -317,6 +339,28 @@ def read_player_patterns(player_id: str, session: Session) -> PatternsReport:
                         game_id=str(game.id), ply=ply, lesson_id=str(row.id), loss=loss
                     )
                     evidence[code].update(spec.diagnosis.evidence_refs)
+
+    skill_moves: dict[str, list[SkillMoveRead]] = {}
+    for code, values in occurrences.items():
+        labelled = []
+        for (game_id, ply), occurrence in values.items():
+            game = games[game_id]
+            move_number, colour, san = owner_moves[(game_id, ply)]
+            labelled.append(
+                SkillMoveRead(
+                    game_id=occurrence.game_id,
+                    ply=ply,
+                    move_number=move_number,
+                    colour=colour,
+                    san=san,
+                    opponent=game.black if game.owner_color == "white" else game.white,
+                    loss=occurrence.loss,
+                )
+            )
+        labelled.sort(
+            key=lambda item: (item.loss is None, -(item.loss or 0.0), item.game_id, item.ply)
+        )
+        skill_moves[code] = labelled
 
     recurring_diagnoses = []
     for code, values in occurrences.items():
@@ -363,6 +407,7 @@ def read_player_patterns(player_id: str, session: Session) -> PatternsReport:
         eligible_game_count=len(games),
         status=status,
         recurring_diagnoses=recurring_diagnoses,
+        skill_moves=skill_moves,
     )
 
 

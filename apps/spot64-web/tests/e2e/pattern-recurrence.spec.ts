@@ -28,44 +28,44 @@ test('Progress comparison, local retry and insufficient evidence preserve Profil
     }] } });
   });
   await page.goto('/profile');
-  const progress = page.getByRole('region', { name: 'Progress: before/after patterns', exact: true });
+  const progress = page.getByRole('region', { name: 'Before and after practice', exact: true });
   await expect(progress.getByRole('alert')).toContainText('Pattern comparison unavailable');
-  await expect(page.getByRole('heading', { name: 'Your game insights' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Profile', level: 1 })).toBeVisible();
   state = 'comparison';
-  await progress.getByRole('button', { name: 'Retry pattern comparison' }).click();
-  await expect(progress.getByText('35.00 occurrences per 100 owner moves')).toBeVisible();
-  await expect(progress.getByText('95% Wilson interval: 24.16–47.63 per 100 owner moves')).toBeVisible();
-  await expect(progress.getByText('3 games · 60 owner moves · 21 occurrences')).toBeVisible();
-  await progress.getByText('Library coverage and exclusions').click();
+  await progress.getByRole('button', { name: 'Try again' }).click();
+  await expect(progress.getByText('3 games, 60 of your moves: 21 times (35.00 per 100 moves)')).toBeVisible();
+  const interval = progress.getByText('95% Wilson interval: 24.16–47.63 per 100 moves');
+  await expect(interval).toBeHidden();
+  await progress.getByText('How this is counted').click();
+  await expect(interval).toBeVisible();
   await expect(progress.getByText('ambiguous played time: 2')).toBeVisible();
   state = 'insufficient';
-  await progress.getByRole('button', { name: 'Refresh pattern comparison' }).click();
-  await expect(progress.getByText('Not enough games', { exact: true })).toBeVisible();
-  await expect(progress.getByText('Rate unavailable')).toHaveCount(2);
+  await progress.getByRole('button', { name: 'Refresh' }).click();
+  await expect(progress.getByText('Not enough games yet: needs 3 games on each side with at least 20 of your moves; so far 2 before and 3 after.')).toBeVisible();
+  await expect(progress.getByText('Not enough games', { exact: true })).toHaveCount(2);
+  await progress.getByText('How this is counted').click();
   await expect(progress.getByText('unsupported candidate evidence: 1')).toHaveCount(2);
-  await expect(page.getByRole('heading', { name: 'Your game insights' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Profile', level: 1 })).toBeVisible();
 });
 
-for (const evidenceState of ['failed', 'pending'] as const) {
-  test(`recurrence retries independently when parent evidence is ${evidenceState}`, async ({ page }) => {
-    await prepareToday(page);
-    await page.route('**/v1/players/*/progress', route => route.fulfill({ json: { player_id: 'player-1', skills: [] } }));
-    await page.route('**/v1/players/*/evidence', route => evidenceState === 'failed'
-      ? route.fulfill({ status: 503, json: { detail: 'Evidence unavailable' } })
-      : undefined);
-    let recurrenceFailed = true;
-    await page.route('**/v1/players/*/progress/pattern-recurrence', route => route.fulfill(recurrenceFailed
-      ? { status: 503, json: { detail: 'Temporarily unavailable' } }
-      : { json: report }));
-    await page.goto('/profile');
-    const progress = page.getByRole('region', { name: 'Progress: before/after patterns', exact: true });
-    const parent = page.getByRole('region', { name: 'Profile reports', exact: true });
-    await expect(parent).toContainText(evidenceState === 'failed' ? 'Profile unavailable:' : 'Loading profile...');
-    await expect(progress.getByRole('alert')).toContainText('Pattern comparison unavailable');
-    recurrenceFailed = false;
-    await progress.getByRole('button', { name: 'Retry pattern comparison' }).click();
-    await expect(progress.getByText('35.00 occurrences per 100 owner moves')).toBeVisible();
-    await expect(progress).toHaveCount(1);
-    await expect(parent).toContainText(evidenceState === 'failed' ? 'Profile unavailable:' : 'Loading profile...');
+test('recurrence retries without requesting the Profile evidence list', async ({ page }) => {
+  await prepareToday(page);
+  await page.route('**/v1/players/*/progress', route => route.fulfill({ json: { player_id: 'player-1', skills: [] } }));
+  let evidenceRequests = 0;
+  await page.route('**/v1/players/*/evidence', route => {
+    evidenceRequests++;
+    return route.fulfill({ status: 503, json: { detail: 'Evidence unavailable' } });
   });
-}
+  let recurrenceFailed = true;
+  await page.route('**/v1/players/*/progress/pattern-recurrence', route => route.fulfill(recurrenceFailed
+    ? { status: 503, json: { detail: 'Temporarily unavailable' } }
+    : { json: report }));
+  await page.goto('/profile');
+  const progress = page.getByRole('region', { name: 'Before and after practice', exact: true });
+  await expect(progress.getByRole('alert')).toContainText('Pattern comparison unavailable');
+  recurrenceFailed = false;
+  await progress.getByRole('button', { name: 'Try again' }).click();
+  await expect(progress.getByText('3 games, 60 of your moves: 21 times (35.00 per 100 moves)')).toBeVisible();
+  await expect(progress).toHaveCount(1);
+  expect(evidenceRequests).toBe(0);
+});

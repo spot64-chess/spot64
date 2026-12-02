@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ApiClient, getActivePlayerId } from '../api/client';
-import type { EvidenceReport, PatternRecurrenceReport, PatternsReport } from '../api/types';
+import type { PatternRecurrenceReport, PatternsReport, PlayerProgressReport } from '../api/types';
 import type * as ClientModule from '../api/client';
 import { ProfileScreen } from './ProfileScreen';
+import { skillLevel } from './skillLevel';
 import { onboardingFixture, strengthFixture } from './strength.test-fixtures';
 import { insightsFixture } from './profile.test-fixtures';
 
@@ -17,7 +18,6 @@ vi.mock('../api/client', async (importOriginal) => {
       getPlayerOnboarding: vi.fn(),
       getPlayerStrength: vi.fn(),
       updatePlayerOnboarding: vi.fn(),
-      getPlayerEvidence: vi.fn(),
       getPlayerPatterns: vi.fn(),
       getPlayerInsights: vi.fn(),
       getPatternRecurrence: vi.fn(),
@@ -34,7 +34,21 @@ vi.mock('../api/client', async (importOriginal) => {
   };
 });
 
-function renderProfile(patterns: PatternsReport) {
+const sparse: PatternsReport = {
+  player_id: 'profile-player', minimum_occurrences: 3, eligible_game_count: 0,
+  status: 'insufficient_data', recurring_diagnoses: [], skill_moves: {},
+};
+
+const progress: PlayerProgressReport = {
+  player_id: 'profile-player',
+  skills: [
+    { concept: 'tactics.development', name: 'Development', mastery: 0.8, uncertainty: 0.05 },
+    { concept: 'board_awareness.hanging_piece', name: 'Hanging piece', mastery: 0.25, uncertainty: 0.5 },
+    { concept: 'tactics.fork.knight', name: 'Knight fork', mastery: 0.5, uncertainty: 0.1 },
+  ],
+};
+
+function mockProfile(patterns: PatternsReport = sparse) {
   vi.mocked(ApiClient.getPatternRecurrence).mockResolvedValue({
     player_id: 'profile-player', minimum_games_per_period: 3, minimum_owner_moves_per_game: 20,
     coverage: {}, caveat: 'Independent recurrence report', patterns: [],
@@ -42,55 +56,202 @@ function renderProfile(patterns: PatternsReport) {
   vi.mocked(ApiClient.getPlayerOnboarding).mockResolvedValue(onboardingFixture);
   vi.mocked(ApiClient.getPlayerStrength).mockResolvedValue(strengthFixture);
   vi.mocked(ApiClient.getPlayerInsights).mockResolvedValue(insightsFixture);
-  vi.spyOn(ApiClient, 'getPlayerProgress').mockResolvedValue({
-    player_id: 'profile-player',
-    skills: [{ concept: 'board_awareness.hanging_piece', name: 'Hanging piece', mastery: 0.25, uncertainty: 0.5 }],
-  });
-  vi.spyOn(ApiClient, 'getPlayerEvidence').mockResolvedValue({
-    player_id: 'profile-player',
-    evidence_items: [],
-  });
-  vi.spyOn(ApiClient, 'getPlayerPatterns').mockResolvedValue(patterns);
+  vi.mocked(ApiClient.getPlayerProgress).mockResolvedValue(progress);
+  vi.mocked(ApiClient.getPlayerPatterns).mockResolvedValue(patterns);
+}
+
+function renderProfile(patterns: PatternsReport = sparse) {
+  mockProfile(patterns);
   return render(<ProfileScreen />);
 }
 
 afterEach(() => {
   vi.mocked(getActivePlayerId).mockReturnValue('profile-player');
-  vi.restoreAllMocks();
+  vi.resetAllMocks();
+  vi.mocked(getActivePlayerId).mockReturnValue('profile-player');
+  vi.mocked(ApiClient.getPlayerHabit).mockResolvedValue({
+    utc_day: '2026-11-13', goal: 3, qualifying_solves: 0, remaining: 3,
+    pending_goal: null, pending_effective_day: null, current_streak: 0, best_streak: 0,
+    reset_at: '2026-11-14T00:00:00Z', day_status: 'in_progress', days: [], targets: [],
+    supply: { remaining_daily_slots: 0, eligible_lesson_retries: 0, extra_modes_available: false },
+    evidence_limits: 'Server-unhinted puzzles; app-reported lesson hints.',
+  });
+  vi.mocked(ApiClient.getPuzzleModes).mockResolvedValue({ themes: [], streak: { current: 0, best: 0, reset_reason: null } });
 });
 
-describe('ProfileScreen recurring diagnoses', () => {
-  it.each(['failed', 'pending'] as const)('loads and retries recurrence while evidence is %s', async (state) => {
-    if (state === 'failed') {
-      vi.mocked(ApiClient.getPlayerEvidence).mockRejectedValueOnce(new Error('Evidence request failed'));
-    } else {
-      vi.mocked(ApiClient.getPlayerEvidence).mockReturnValueOnce(Promise.withResolvers<EvidenceReport>().promise);
-    }
-    vi.mocked(ApiClient.getPatternRecurrence).mockRejectedValueOnce(new Error('Recurrence request failed'));
-    renderProfile({
-      player_id: 'profile-player', minimum_occurrences: 3, eligible_game_count: 0,
-      status: 'insufficient_data', recurring_diagnoses: [],
-    });
-    const parentMessage = state === 'failed' ? 'Profile unavailable: Evidence request failed' : 'Loading profile...';
-    const retry = await screen.findByRole('button', { name: 'Retry pattern comparison' });
-    expect(screen.getByText(parentMessage)).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Your game insights' })).not.toBeInTheDocument();
-    fireEvent.click(retry);
-    expect(await screen.findByText('Independent recurrence report')).toBeInTheDocument();
-    expect(screen.getByText(parentMessage)).toBeInTheDocument();
-    expect(screen.getAllByRole('region', { name: 'Progress: before/after patterns' })).toHaveLength(1);
+describe('ProfileScreen', () => {
+  it('puts the skills first, then patterns and goal, ratings and accuracy, and never loads the evidence list', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    renderProfile();
+    expect(await screen.findByRole('row', { name: /Hanging piece Needs work/ })).toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Daily goal' });
+    await screen.findByText(/Overall 86\.0%/);
+    const titles = screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent);
+    expect(titles.slice(0, 5)).toEqual(['Your skills', 'Recurring pattern', 'Daily goal', 'Your ratings', 'Accuracy in your games']);
+    expect(screen.queryByRole('heading', { name: 'Evidence' })).not.toBeInTheDocument();
+    expect(fetchSpy.mock.calls.some(([url]) => String(url).includes('/evidence'))).toBe(false);
   });
 
-  it('clears recurrence immediately on owner change and ignores the previous owner response', async () => {
-    const previous = Promise.withResolvers<PatternRecurrenceReport>();
-    vi.mocked(ApiClient.getPlayerEvidence).mockReturnValueOnce(Promise.withResolvers<EvidenceReport>().promise);
-    const view = renderProfile({
-      player_id: 'profile-player', minimum_occurrences: 3, eligible_game_count: 0,
-      status: 'insufficient_data', recurring_diagnoses: [],
+  it('names skill levels in words, weakest first, with the numbers inside How this works', async () => {
+    renderProfile();
+    const table = await screen.findByRole('table', { name: 'Skills, weakest first' });
+    const rows = within(table).getAllByRole('row').slice(1).map(row => row.querySelector('th')?.textContent);
+    expect(rows).toEqual(['Hanging piece', 'Knight fork', 'Development']);
+    expect(within(table).getByRole('row', { name: /Knight fork Improving/ })).toBeInTheDocument();
+    expect(within(table).getByRole('row', { name: /Development Solid/ })).toBeInTheDocument();
+    expect(table).not.toHaveTextContent(/0\.25|Uncertainty|Mastery/);
+    expect(screen.getByText('Hanging piece: 25%, give or take 50%')).toBeInTheDocument();
+    expect([skillLevel(0.39), skillLevel(0.4), skillLevel(0.69), skillLevel(0.7)]).toEqual(['Needs work', 'Improving', 'Improving', 'Solid']);
+  });
+
+  it('links the moves where a weak skill showed up, by move number, and opens the game there', async () => {
+    const onNavigate = vi.fn();
+    mockProfile();
+    vi.mocked(ApiClient.getPlayerPatterns).mockResolvedValue({
+      ...sparse, skill_moves: {
+        'board_awareness.hanging_piece': [1, 2, 3, 4].map(index => ({
+          game_id: `game-${index}`, ply: 10 + index, move_number: 5 + index, colour: 'black' as const,
+          san: `Nf${index}`, opponent: index === 1 ? 'arion_6' : 'Unknown', loss: index === 1 ? 0.284 : null,
+        })),
+        'tactics.fork.knight': [{ game_id: 'game-9', ply: 3, move_number: 2, colour: 'white', san: 'Nc3', opponent: 'x', loss: null }],
+      },
     });
-    expect(await screen.findByText('Independent recurrence report')).toBeInTheDocument();
-    vi.mocked(ApiClient.getPatternRecurrence).mockReturnValueOnce(previous.promise);
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh pattern comparison' }));
+    render(<ProfileScreen onNavigate={onNavigate} />);
+    const region = await screen.findByRole('region', { name: 'Where Hanging piece showed up' });
+    const link = within(region).getByRole('link', { name: 'Move 6, Nf1, against arion_6' });
+    expect(link).toHaveAttribute('href', '/games/game-1/analysis?ply=11');
+    expect(region).toHaveTextContent('winning chances −28%');
+    expect(within(region).getAllByRole('link')).toHaveLength(3);
+    expect(within(region).getByRole('link', { name: 'Move 7, Nf2' })).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /Hanging piece Needs work 4 moves/ })).toBeInTheDocument();
+    // Improving and solid skills are counted, but only weak skills list their moves.
+    expect(screen.getByRole('row', { name: /Knight fork Improving 1 move/ })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Where Knight fork showed up' })).not.toBeInTheDocument();
+    fireEvent.click(link);
+    expect(onNavigate).toHaveBeenCalledWith('/games/game-1/analysis?ply=11');
+    expect(document.body.textContent).not.toMatch(/\bply\b/);
+  });
+
+  it('keeps the page title while the skills load', async () => {
+    mockProfile();
+    vi.mocked(ApiClient.getPlayerProgress).mockReturnValue(new Promise(() => {}));
+    render(<ProfileScreen />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Profile' })).toBeInTheDocument();
+    expect(screen.getByText('Loading your skills…')).toBeInTheDocument();
+    expect(await screen.findByText(/Overall 86\.0%/)).toBeInTheDocument();
+  });
+
+  it('shows the other sections when the skills fail, and retries them', async () => {
+    mockProfile();
+    vi.mocked(ApiClient.getPlayerProgress).mockRejectedValueOnce(new Error('Progress request failed')).mockResolvedValue(progress);
+    render(<ProfileScreen />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Profile' })).toBeInTheDocument();
+    expect(await screen.findByTestId('profile-error')).toHaveTextContent('Skills unavailable: Progress request failed');
+    expect(await screen.findByText(/Overall 86\.0%/)).toBeInTheDocument();
+    fireEvent.click(within(screen.getByTestId('profile-error')).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('row', { name: /Hanging piece Needs work/ })).toBeInTheDocument();
+  });
+
+  it('labels accuracy in plain words and hides tables with no counted moves', async () => {
+    renderProfile();
+    expect(await screen.findByText('Overall 86.0% over 5 of 8 of your moves.')).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /Opening 86\.0% 5 of 8/ })).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /Middlegame/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /Caro-Kann Defense Not enough moves 0 of 1/ })).toBeInTheDocument();
+    expect(screen.getByText('Time pressure: 50.0% of your moves were played with 30 seconds or less left (2 of 4).')).toBeInTheDocument();
+    expect(screen.getByText(/4 of 7 of your moves have one/)).toBeInTheDocument();
+  });
+
+  it('says once when no moves are analysed or no clock times exist', async () => {
+    mockProfile();
+    vi.mocked(ApiClient.getPlayerInsights).mockResolvedValue({
+      ...insightsFixture, overall: { ...insightsFixture.overall, scored_moves: 0, eligible_moves: 0, accuracy: null },
+    });
+    render(<ProfileScreen />);
+    expect(await screen.findByText('No analysed moves yet. Analyse a game to see your accuracy.')).toBeInTheDocument();
+  });
+
+  it('keeps the other sections and retries when accuracy fails', async () => {
+    mockProfile();
+    vi.mocked(ApiClient.getPlayerInsights).mockRejectedValueOnce(new Error('Insights request failed'));
+    vi.mocked(ApiClient.getPlayerPatterns).mockResolvedValue({ ...sparse, eligible_game_count: 3, status: 'no_recurring_diagnosis' });
+    render(<ProfileScreen />);
+    expect(await screen.findByText('Accuracy unavailable: Insights request failed')).toBeInTheDocument();
+    expect(await screen.findByRole('row', { name: /Hanging piece Needs work/ })).toBeInTheDocument();
+    expect(screen.getByText('No mistake repeats across 3 games yet.')).toBeInTheDocument();
+    vi.mocked(ApiClient.getPlayerInsights).mockResolvedValue(insightsFixture);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText(/Overall 86\.0%/)).toBeInTheDocument();
+  });
+
+  it('shows the level in one line and opens the level choices with Change', async () => {
+    renderProfile();
+    expect(await screen.findByText('Developing')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Your starting point' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Skip introduction' })).not.toBeInTheDocument();
+    vi.mocked(ApiClient.getPlayerStrength).mockResolvedValue({ ...strengthFixture, declared_level: 'beginner', suggested_bot_level: 2 });
+    vi.mocked(ApiClient.updatePlayerOnboarding).mockResolvedValue({
+      ...onboardingFixture, status: 'in_progress', declared_level: 'beginner', suggested_bot_level: 2,
+      intro_started_at: '2026-11-13T10:00:00Z', mapping_version: 'declared-level-v1',
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    fireEvent.click(await screen.findByRole('radio', { name: 'Beginner' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save level and show suggestion' }));
+    await waitFor(() => expect(screen.queryByRole('radio', { name: 'Beginner' })).not.toBeInTheDocument());
+    expect(await screen.findByText('Beginner', { selector: 'strong' })).toBeInTheDocument();
+    expect(ApiClient.getPlayerStrength).toHaveBeenLastCalledWith('profile-player');
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('heading', { name: 'Your starting point' })).not.toBeInTheDocument();
+  });
+
+  it('offers to set an unset level', async () => {
+    mockProfile();
+    vi.mocked(ApiClient.getPlayerStrength).mockResolvedValue({ ...strengthFixture, declared_level: null, suggested_bot_level: null });
+    render(<ProfileScreen />);
+    expect(await screen.findByText('Not set')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Set your level' }));
+    expect(await screen.findByRole('radio', { name: 'Not sure' })).toBeChecked();
+  });
+
+  it('explains a sparse set of games and no recurrence', async () => {
+    const view = renderProfile({ ...sparse, eligible_game_count: 2 });
+    expect(await screen.findByText('Analyse at least 3 of your games to look for patterns.')).toBeInTheDocument();
+    view.unmount();
+    renderProfile({ ...sparse, eligible_game_count: 3, status: 'no_recurring_diagnosis' });
+    expect(await screen.findByText('No mistake repeats across 3 games yet.')).toBeInTheDocument();
+  });
+
+  it('renders a recurring pattern by name, never by code', async () => {
+    renderProfile({
+      ...sparse, eligible_game_count: 3, status: 'recurring_diagnosis',
+      recurring_diagnoses: [{
+        diagnosis: 'tactics.fork.knight', name: 'Knight fork', occurrence_count: 3,
+        game_ids: ['game-1', 'game-2', 'game-3'], evidence_references: ['evidence-1'],
+        template: 'A knight forks two pieces.', total_occurrences: 4, scored_occurrences: 3, observed_loss: 0.6,
+      }],
+    });
+    expect(await screen.findByText(/Found in 3 games/)).toBeInTheDocument();
+    expect(screen.queryByText(/board_awareness|tactics\.fork/)).not.toBeInTheDocument();
+  });
+});
+
+describe('ProfileScreen before and after practice', () => {
+  it('loads and retries the comparison on its own', async () => {
+    mockProfile();
+    vi.mocked(ApiClient.getPatternRecurrence).mockRejectedValueOnce(new Error('Recurrence request failed'));
+    render(<ProfileScreen />);
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    fireEvent.click(retry);
+    expect(await screen.findByText(/Independent recurrence report/)).toBeInTheDocument();
+    expect(screen.getAllByRole('region', { name: 'Before and after practice' })).toHaveLength(1);
+  });
+
+  it('clears the comparison on owner change and ignores the previous owner response', async () => {
+    let resolvePrevious: (value: PatternRecurrenceReport) => void = () => { throw new Error('Not requested'); };
+    const view = renderProfile();
+    expect(await screen.findByText(/Independent recurrence report/)).toBeInTheDocument();
+    vi.mocked(ApiClient.getPatternRecurrence).mockReturnValueOnce(new Promise(resolve => { resolvePrevious = resolve; }));
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(await screen.findByText('Loading pattern comparison…')).toBeInTheDocument();
     vi.mocked(getActivePlayerId).mockReturnValue('next-owner');
     vi.mocked(ApiClient.getPatternRecurrence).mockResolvedValue({
@@ -98,128 +259,13 @@ describe('ProfileScreen recurring diagnoses', () => {
       coverage: {}, caveat: 'Next owner recurrence', patterns: [],
     });
     view.rerender(<ProfileScreen />);
-    expect(screen.queryByText('Independent recurrence report')).not.toBeInTheDocument();
-    expect(await screen.findByText('Next owner recurrence')).toBeInTheDocument();
-    previous.resolve({
+    expect(screen.queryByText(/Independent recurrence report/)).not.toBeInTheDocument();
+    expect(await screen.findByText(/Next owner recurrence/)).toBeInTheDocument();
+    resolvePrevious({
       player_id: 'profile-player', minimum_games_per_period: 3, minimum_owner_moves_per_game: 20,
       coverage: {}, caveat: 'Stale owner recurrence', patterns: [],
     });
     await waitFor(() => expect(ApiClient.getPatternRecurrence).toHaveBeenLastCalledWith('next-owner'));
-    expect(screen.queryByText('Stale owner recurrence')).not.toBeInTheDocument();
-    expect(screen.getByText('Next owner recurrence')).toBeInTheDocument();
-  });
-
-  it('unmounts the loaded recurrence report synchronously when the owner changes', async () => {
-    const view = renderProfile({
-      player_id: 'profile-player', minimum_occurrences: 3, eligible_game_count: 0,
-      status: 'insufficient_data', recurring_diagnoses: [],
-    });
-    expect(await screen.findByText('Independent recurrence report')).toBeInTheDocument();
-    vi.mocked(getActivePlayerId).mockReturnValue('next-owner');
-    vi.mocked(ApiClient.getPatternRecurrence).mockReturnValueOnce(Promise.withResolvers<PatternRecurrenceReport>().promise);
-    view.rerender(<ProfileScreen />);
-    expect(screen.queryByText('Independent recurrence report')).not.toBeInTheDocument();
-    expect(screen.getByText('Loading pattern comparison…')).toBeInTheDocument();
-    expect(screen.getAllByRole('region', { name: 'Progress: before/after patterns' })).toHaveLength(1);
-  });
-
-  it('labels pooled accuracy, unavailable data and clock coverage', async () => {
-    renderProfile({
-      player_id: 'profile-player', minimum_occurrences: 3, eligible_game_count: 0,
-      status: 'insufficient_data', recurring_diagnoses: [],
-    });
-    expect(await screen.findByRole('row', { name: /Overall 86\.0%/ })).toHaveTextContent('5 / 8');
-    expect(screen.getByRole('row', { name: /Caro-Kann Defense Not enough data/ })).toHaveTextContent('0 / 1');
-    expect(screen.getByRole('row', { name: /Middlegame Not enough data/ })).toHaveTextContent('0 / 0');
-    expect(screen.getByText(/50.0% · 2/)).toHaveTextContent('≤30s recorded post-move clock');
-    expect(screen.getByText(/real-time TimeControl/)).toHaveTextContent('clock coverage: 4 / 7');
-  });
-
-  it('preserves existing reports and retries when game insights fail', async () => {
-    vi.mocked(ApiClient.getPlayerInsights).mockRejectedValueOnce(new Error('Insights request failed'));
-    renderProfile({
-      player_id: 'profile-player', minimum_occurrences: 3, eligible_game_count: 3,
-      status: 'no_recurring_diagnosis', recurring_diagnoses: [],
-    });
-    const retry = await screen.findByRole('button', { name: 'Retry game insights' });
-    expect(screen.getByText('Game insights unavailable: Insights request failed')).toBeInTheDocument();
-    expect(await screen.findByText('Declared level: Developing.')).toBeInTheDocument();
-    expect(screen.getByRole('row', { name: 'Hanging piece 0.25 0.50' })).toBeInTheDocument();
-    expect(screen.getByText('No trusted diagnosis recurs across 3 distinct games.')).toBeInTheDocument();
-    fireEvent.click(retry);
-    expect(await screen.findByRole('row', { name: /Overall 86\.0%/ })).toHaveTextContent('5 / 8');
-    expect(screen.queryByRole('button', { name: 'Retry game insights' })).not.toBeInTheDocument();
-  });
-
-  it('refreshes the separate strength report after changing the declaration', async () => {
-    renderProfile({
-      player_id: 'profile-player', minimum_occurrences: 3, eligible_game_count: 0, status: 'insufficient_data', recurring_diagnoses: [],
-    });
-    expect(await screen.findByText('Declared level: Developing.')).toBeInTheDocument();
-    expect(screen.getByLabelText('Strength in figures')).toHaveTextContent(/Spot64 puzzle rating1216Provisional/);
-    expect(screen.getByText(/provisional \(3, 2\) seed/)).toBeInTheDocument();
-    vi.mocked(ApiClient.getPlayerStrength).mockResolvedValue({ ...strengthFixture, declared_level: 'beginner', suggested_bot_level: 2 });
-    vi.mocked(ApiClient.updatePlayerOnboarding).mockResolvedValue({
-      ...onboardingFixture, status: 'in_progress', declared_level: 'beginner', suggested_bot_level: 2,
-      intro_started_at: '2026-11-13T10:00:00Z', mapping_version: 'declared-level-v1',
-    });
-    fireEvent.click(await screen.findByRole('radio', { name: 'Beginner' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save level and show suggestion' }));
-    expect(await screen.findByText('Declared level: Beginner.')).toBeInTheDocument();
-    expect(ApiClient.getPlayerStrength).toHaveBeenLastCalledWith('profile-player');
-    expect(screen.queryByText('Rating 1500')).not.toBeInTheDocument();
-  });
-
-  it('explains when the corpus is too sparse', async () => {
-    renderProfile({
-      player_id: 'profile-player',
-      minimum_occurrences: 3, eligible_game_count: 3,
-      status: 'insufficient_data',
-      recurring_diagnoses: [],
-    });
-
-    await waitFor(() => {
-      expect(
-        screen.getByText('More eligible analysed games are needed before recurrence can be assessed.'),
-      ).toBeInTheDocument();
-    });
-  });
-
-  it('distinguishes no recurrence from a sparse corpus', async () => {
-    renderProfile({
-      player_id: 'profile-player',
-      minimum_occurrences: 3, eligible_game_count: 3,
-      status: 'no_recurring_diagnosis',
-      recurring_diagnoses: [],
-    });
-
-    await waitFor(() => {
-      expect(
-        screen.getByText('No trusted diagnosis recurs across 3 distinct games.'),
-      ).toBeInTheDocument();
-    });
-  });
-
-  it('renders recurring diagnosis counts', async () => {
-    renderProfile({
-      player_id: 'profile-player',
-      minimum_occurrences: 3, eligible_game_count: 3,
-      status: 'recurring_diagnosis',
-      recurring_diagnoses: [
-        {
-          diagnosis: 'tactics.fork.knight',
-          name: 'Knight fork',
-          occurrence_count: 3,
-          game_ids: ['game-1', 'game-2', 'game-3'],
-          evidence_references: ['evidence-1'], template: 'A knight forks two pieces.', total_occurrences: 4, scored_occurrences: 3, observed_loss: 0.6,
-        },
-      ],
-    });
-
-    await waitFor(() => {
-      expect(screen.getByText(/Support: 3 distinct games/)).toBeInTheDocument();
-      expect(screen.getByRole('row', { name: 'Hanging piece 0.25 0.50' })).toBeInTheDocument();
-      expect(screen.queryByText(/board_awareness|tactics\.fork/)).not.toBeInTheDocument();
-    });
+    expect(screen.queryByText(/Stale owner recurrence/)).not.toBeInTheDocument();
   });
 });

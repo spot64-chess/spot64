@@ -73,14 +73,14 @@ describe('CoachDashboardScreen', () => {
 
     expect(ApiClient.getCoachDashboard).toHaveBeenCalledWith('coach-1');
     expect(screen.getByText('Student One')).toBeInTheDocument();
-    expect(screen.getByText(/Support: 3 distinct games/)).toBeInTheDocument();
+    expect(screen.getByText(/Found in 3 games/)).toBeInTheDocument();
     expect(screen.getByText('Missed a knight fork')).toBeInTheDocument();
     expect(screen.getByText('tactical-motif')).toBeInTheDocument();
     expect(screen.getByText('spot64 · 1')).toBeInTheDocument();
     expect(screen.queryByText('Rating 1530')).not.toBeInTheDocument();
-    expect(screen.getByText('Declared level: Developing.')).toBeInTheDocument();
-    expect(screen.getByText(/Suggested bot level: 3/)).toBeInTheDocument();
-    expect(screen.getByLabelText('Strength in figures')).toHaveTextContent(/Spot64 puzzle rating1216Provisional/);
+    const figures = screen.getByLabelText('Ratings in figures');
+    expect(figures).toHaveTextContent(/Puzzle rating1216Still settling/);
+    expect(figures).toHaveTextContent(/Suggested bot level3From your level: Developing/);
   });
 
   it('distinguishes no recurrence from insufficient evidence', async () => {
@@ -103,7 +103,7 @@ describe('CoachDashboardScreen', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText('No trusted diagnosis recurs across 3 distinct games.'),
+        screen.getByText('No mistake repeats across 3 games yet.'),
       ).toBeInTheDocument();
     });
   });
@@ -128,7 +128,7 @@ describe('CoachDashboardScreen', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText('More eligible analysed games are needed before recurrence can be assessed.'),
+        screen.getByText('Analyse at least 3 of your games to look for patterns.'),
       ).toBeInTheDocument();
     });
   });

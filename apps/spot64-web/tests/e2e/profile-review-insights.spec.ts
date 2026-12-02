@@ -4,13 +4,15 @@ import { prepareToday } from './today';
 
 test.beforeEach(async ({ page }) => { await prepareToday(page); });
 
-test('Profile shows unavailable figures and separate scored and clock coverage', async ({ page }) => {
+test('Profile shows accuracy in plain words and never loads the evidence list', async ({ page }) => {
+  let evidenceRequests = 0;
   await page.route('**/v1/players/*/progress', route => route.fulfill({ json: { player_id: 'player-1', skills: [] } }));
-  await page.route('**/v1/players/*/evidence', route => route.fulfill({ json: { player_id: 'player-1', evidence_items: [] } }));
+  await page.route('**/v1/players/*/evidence', route => { evidenceRequests += 1; return route.fulfill({ json: { player_id: 'player-1', evidence_items: [] } }); });
   await page.goto('/profile');
-  await expect(page.getByRole('row', { name: /Overall 86\.0%/ })).toContainText('5 / 8');
-  await expect(page.getByRole('row', { name: /Caro-Kann Defense Not enough data/ })).toContainText('0 / 1');
-  await expect(page.getByText(/real-time TimeControl/)).toContainText('clock coverage: 4 / 7');
+  await expect(page.getByText('Overall 86.0% over 5 of 8 of your moves.')).toBeVisible();
+  await expect(page.getByRole('row', { name: /Caro-Kann Defense Not enough moves 0 of 1/ })).toBeVisible();
+  await expect(page.getByText('Time pressure: 50.0% of your moves were played with 30 seconds or less left (2 of 4).')).toBeVisible();
+  expect(evidenceRequests).toBe(0);
 });
 
 test('Good moment selects the actual board while mistake retries remain available', async ({ page }) => {

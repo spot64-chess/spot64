@@ -21,7 +21,6 @@ vi.mock('./api/client', async (importOriginal) => {
       getTrainingSession: vi.fn(),
       getPlayerProfile: vi.fn().mockResolvedValue({ player_id: 'player-1', rating: 1500, display_name: null }),
       getPlayerProgress: vi.fn(),
-      getPlayerEvidence: vi.fn(),
       getPlayerPatterns: vi.fn(),
       getPlayerInsights: vi.fn(),
       getPlayerHabit: vi.fn().mockResolvedValue({
@@ -76,7 +75,6 @@ beforeEach(() => {
     game_id: gameId, key_moments: [], session_id: null,
   }));
   vi.mocked(ApiClient.getPlayerProgress).mockResolvedValue({ player_id: 'player-1', skills: [] });
-  vi.mocked(ApiClient.getPlayerEvidence).mockResolvedValue({ player_id: 'player-1', evidence_items: [] });
   vi.mocked(ApiClient.getPlayerInsights).mockResolvedValue(insightsFixture);
   localStorage.setItem('spot64_player_token:player-1', 'test-token');
   vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({ items: [], next_cursor: null });
@@ -370,10 +368,6 @@ it('navigates to profile screen', async () => {
   vi.spyOn(ApiClient, 'getPlayerProgress').mockResolvedValue({
     player_id: 'player-1',
     skills: [],
-  });
-  vi.spyOn(ApiClient, 'getPlayerEvidence').mockResolvedValue({
-    player_id: 'player-1',
-    evidence_items: [],
   });
   vi.spyOn(ApiClient, 'getPlayerPatterns').mockResolvedValue({
     player_id: 'player-1',

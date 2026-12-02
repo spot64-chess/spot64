@@ -22,3 +22,5 @@
 .today-panels > .today-habits { display: contents; }
 .today-habits > section { grid-column: 1 / -1; }
 .today-habits .support-list { grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr)); }
+.profile-habits { grid-template-columns: minmax(0, 1fr); }
+.habit-daily--compact { columns: auto; }

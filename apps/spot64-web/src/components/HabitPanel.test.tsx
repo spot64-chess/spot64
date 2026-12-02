@@ -38,6 +38,11 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
+async function openProfileGoal() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit goal' }));
+  return screen.getByRole('spinbutton', { name: 'Puzzles and lessons to solve each day' });
+}
+
 describe('HabitPanel', () => {
   it('refreshes once at the server UTC reset and removes its timer on unmount', async () => {
     vi.useFakeTimers();
@@ -48,7 +53,7 @@ describe('HabitPanel', () => {
     await act(async () => {});
     await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
     expect(ApiClient.getPlayerHabit).toHaveBeenCalledTimes(2);
-    expect(screen.getByText(/0\/3 qualifying solves/)).toBeInTheDocument();
+    expect(screen.getByText('Today: 0 of 3 solved')).toBeInTheDocument();
     fireEvent(document, new Event('visibilitychange'));
     expect(ApiClient.getPlayerHabit).toHaveBeenCalledTimes(2);
     view.unmount();
@@ -72,14 +77,15 @@ describe('HabitPanel', () => {
     view.rerender(<HabitPanel playerId="other" patterns={patterns} />);
     await act(async () => {});
     await act(async () => { delayed.resolve(summary); });
-    expect(screen.getByRole('spinbutton')).toHaveValue(8);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit goal' }));
+    expect(screen.getByRole('spinbutton', { name: 'Puzzles and lessons to solve each day' })).toHaveValue(8);
     view.unmount();
   });
 
   it('clears only goal feedback on edit and retry while retaining a streak read failure', async () => {
     vi.mocked(ApiClient.getPuzzleModes).mockRejectedValue(new Error('Modes offline'));
     vi.mocked(ApiClient.updateHabitGoal).mockRejectedValueOnce(new Error('Save offline')).mockResolvedValue(summary);
-    render(<HabitPanel playerId="owner" patterns={patterns} />);
+    render(<HabitPanel playerId="owner" patterns={patterns} today />);
     const input = await screen.findByRole('spinbutton');
     fireEvent.change(input, { target: { value: '0' } });
     fireEvent.submit(input.closest('form')!);
@@ -90,7 +96,7 @@ describe('HabitPanel', () => {
     fireEvent.submit(input.closest('form')!);
     expect(await screen.findByText(/Save offline/)).toBeInTheDocument();
     fireEvent.submit(input.closest('form')!);
-    await screen.findByText(/Goal saved for the next UTC day/);
+    await screen.findByText(/Goal saved for tomorrow/);
     expect(screen.queryByText(/Save offline/)).not.toBeInTheDocument();
     expect(screen.getByText(/Puzzle solve streak unavailable/)).toBeInTheDocument();
   });
@@ -107,36 +113,69 @@ describe('HabitPanel', () => {
       .toHaveAttribute('href', '/play?session=blocked-session');
   });
 
-  it('shows the server UTC goal, short supply and separate calendar and solve streaks without writes', async () => {
-    render(<HabitPanel playerId="owner" patterns={patterns} />);
-    await screen.findByRole('spinbutton', { name: 'Qualifying solves per day' });
-    expect(screen.getByText(/1\/3 qualifying solves · 2 remaining/)).toBeInTheDocument();
-    expect(screen.getByText(/0 unplayed daily slots · 1 eligible lesson retries · Extra puzzle modes unavailable/)).toBeInTheDocument();
-    expect(screen.getByText(/Short supply never lowers your goal/)).toBeInTheDocument();
-    expect(screen.getByText(/2 current · 4 best UTC days/)).toBeInTheDocument();
-    expect(screen.getByText(/7 current · 9 best consecutive qualifying puzzle solves/)).toBeInTheDocument();
-    expect(screen.getByText('14 Nov 2026, 00:00 UTC')).toHaveAttribute('dateTime', '2026-11-14T00:00:00Z');
+  it('keeps Today’s daily panel, editable form, history and separate streak before the recurring pattern', async () => {
+    render(<HabitPanel playerId="owner" patterns={patterns} today />);
+    await screen.findByRole('spinbutton', { name: 'Puzzles and lessons to solve each day' });
+    const daily = screen.getByRole('region', { name: 'Your daily goal' });
+    const recurring = screen.getByRole('region', { name: 'Recurring pattern' });
+    expect(daily.compareDocumentPosition(recurring) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(daily).getByText(/1 of 3 solved · 2 remaining/)).toBeInTheDocument();
+    expect(within(daily).getByText(/0 daily puzzles left · 1 lesson retries · Extra puzzle modes unavailable/)).toBeInTheDocument();
+    expect(within(daily).getByText(/Your goal does not drop/)).toBeInTheDocument();
+    expect(within(daily).getByText(/2 \(best 4\)/)).toBeInTheDocument();
+    expect(within(daily).getByText(/7 in a row \(best 9\)/)).toBeInTheDocument();
+    expect(within(daily).getByText(/Today is in progress until/).querySelector('time')).toHaveAttribute('dateTime', '2026-11-14T00:00:00Z');
+    expect(within(daily).getByRole('list', { name: 'Day history' })).toBeInTheDocument();
+    expect(within(daily).getByRole('button', { name: 'Refresh daily goal and progress' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit goal' })).not.toBeInTheDocument();
     expect(ApiClient.getPlayerHabit).toHaveBeenCalledWith('owner');
     expect(ApiClient.updateHabitGoal).not.toHaveBeenCalled();
     expect(ApiClient.startHabitTarget).not.toHaveBeenCalled();
     expect(ApiClient.refreshHabitTarget).not.toHaveBeenCalled();
   });
 
+  it('puts the pattern first and keeps the Profile daily goal short until it is edited', async () => {
+    render(<HabitPanel playerId="owner" patterns={patterns} />);
+    const edit = await screen.findByRole('button', { name: 'Edit goal' });
+    const daily = screen.getByRole('region', { name: 'Daily goal' });
+    const recurring = screen.getByRole('region', { name: 'Recurring pattern' });
+    expect(recurring.compareDocumentPosition(daily) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(daily).getByText('Today: 1 of 3 solved')).toBeVisible();
+    expect(within(daily).getByText('Day streak: 2 (best 4)')).toBeVisible();
+    expect(within(daily).getByRole('progressbar', { name: "Today's solves" })).toHaveAttribute('aria-valuetext', '1 of 3');
+    expect(within(daily).getByText('What counts')).toBeVisible();
+    expect(edit).toHaveAttribute('aria-expanded', 'false');
+    expect(within(daily).queryByRole('spinbutton')).not.toBeInTheDocument();
+    expect(within(daily).queryByText('Day history')).not.toBeInTheDocument();
+    expect(within(daily).queryByText('Practice available:')).not.toBeInTheDocument();
+    expect(within(daily).queryByText('Puzzle solve streak (separate)')).not.toBeInTheDocument();
+    expect(within(daily).queryByRole('button', { name: 'Refresh daily goal and progress' })).not.toBeInTheDocument();
+    expect(ApiClient.getPuzzleModes).not.toHaveBeenCalled();
+    fireEvent.click(edit);
+    expect(edit).toHaveAttribute('aria-expanded', 'true');
+    expect(within(daily).getByRole('spinbutton', { name: 'Puzzles and lessons to solve each day' })).toHaveValue(3);
+    expect(within(daily).getByRole('button', { name: 'Save goal' })).toBeEnabled();
+    expect(within(daily).getByText('A new goal starts tomorrow.')).toBeVisible();
+    fireEvent.click(edit);
+    expect(edit).toHaveAttribute('aria-expanded', 'false');
+    expect(within(daily).queryByRole('spinbutton')).not.toBeInTheDocument();
+  });
+
   it('saves a positive goal for the next UTC day while preserving today’s goal', async () => {
     vi.mocked(ApiClient.updateHabitGoal).mockResolvedValue({ ...summary, pending_goal: 5, pending_effective_day: '2026-11-14' });
     render(<HabitPanel playerId="owner" patterns={patterns} />);
-    fireEvent.change(await screen.findByRole('spinbutton', { name: 'Qualifying solves per day' }), { target: { value: '5' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save next-day goal' }));
-    expect(await screen.findByText('Scheduled goal: 5 qualifying solves from 2026-11-14 UTC.')).toBeInTheDocument();
+    fireEvent.change(await openProfileGoal(), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save goal' }));
+    expect(await screen.findByText('Next goal: 5 solves, starting 2026-11-14.')).toBeInTheDocument();
     expect(ApiClient.updateHabitGoal).toHaveBeenCalledTimes(1);
     expect(ApiClient.updateHabitGoal).toHaveBeenCalledWith('owner', 5);
-    expect(screen.getByText(/1\/3 qualifying solves · 2 remaining/)).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByText('Goal saved for the next UTC day. Today’s goal is unchanged.')).toHaveFocus());
+    expect(screen.getByText('Today: 1 of 3 solved')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('Goal saved for tomorrow. Today’s goal is unchanged.')).toHaveFocus());
   });
 
   it.each(['0', '-1', '1.5'])('rejects invalid goal %s without an API write and focuses the alert', async value => {
     render(<HabitPanel playerId="owner" patterns={patterns} />);
-    const input = await screen.findByRole('spinbutton', { name: 'Qualifying solves per day' });
+    const input = await openProfileGoal();
     fireEvent.change(input, { target: { value } });
     const form = input.closest('form');
     if (!form) throw new Error('Goal form missing');
@@ -151,10 +190,10 @@ describe('HabitPanel', () => {
     vi.mocked(ApiClient.getPlayerHabit).mockResolvedValue({ ...summary, qualifying_solves: 3, remaining: 0,
       days: [{ ...summary.days[0], withdrawn_sources: 2 }, { utc_day: summary.utc_day, goal: 3, qualifying_solves: 3, met: true, withdrawn_sources: 0 }],
     });
-    render(<HabitPanel playerId="owner" patterns={patterns} />);
-    const history = await screen.findByRole('list', { name: 'UTC day history' });
+    render(<HabitPanel playerId="owner" patterns={patterns} today />);
+    const history = await screen.findByRole('list', { name: 'Day history' });
     expect(within(history).getByText(/2026-11-12/).closest('li')).toHaveTextContent('3/3 · Met');
-    expect(within(history).getByText(/2 withdrawn source/)).toHaveTextContent('historical met status preserved');
+    expect(within(history).getByText(/2 no longer count/)).toHaveTextContent('goals reached still stand');
     expect(within(history).getByText(/2026-11-13/).closest('li')).toHaveTextContent('Goal reached; in progress');
     expect(screen.getByText(/Today is in progress until/)).toBeInTheDocument();
   });
@@ -162,36 +201,37 @@ describe('HabitPanel', () => {
   it('starts only the currently qualifying pattern through an explicit action on its card', async () => {
     vi.mocked(ApiClient.startHabitTarget).mockResolvedValue({ ...summary, targets: [target] });
     render(<HabitPanel playerId="owner" patterns={patterns} />);
-    const button = await screen.findByRole('button', { name: 'Track practice target for Hanging piece' });
+    const button = await screen.findByRole('button', { name: 'Track my progress on Hanging piece' });
     expect(within(screen.getByRole('region', { name: 'Recurring pattern' })).getByRole('button', { name: button.textContent ?? '' })).toBe(button);
     fireEvent.click(button);
-    expect(await screen.findByText(/Practice evidence: 1\/3/)).toBeInTheDocument();
+    expect(await screen.findByText(/Practice: 1 of 3/)).toBeInTheDocument();
     expect(ApiClient.startHabitTarget).toHaveBeenCalledTimes(1);
     expect(ApiClient.startHabitTarget).toHaveBeenCalledWith('owner', pattern.diagnosis);
-    expect(screen.queryByRole('button', { name: 'Track practice target for Hanging piece' })).not.toBeInTheDocument();
-    expect(screen.getByText(/first recorded opportunity attempt and app-reported zero hints/)).toBeInTheDocument();
-    expect(screen.getByText(/Diagnosis uses a ≥150cp fast-pass swing threshold/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Track my progress on Hanging piece' })).not.toBeInTheDocument();
+    expect(screen.getByText(/first recorded attempt correct and the app reports no hints/)).toBeInTheDocument();
+    expect(screen.getByText(/swing of at least 150 centipawns/)).toBeInTheDocument();
   });
 
   it('does not offer tracking for insufficient or nonrecurring evidence', async () => {
     const { rerender } = render(<HabitPanel playerId="owner" patterns={{ ...patterns, status: 'insufficient_data', recurring_diagnoses: [] }} />);
-    await screen.findByRole('spinbutton', { name: 'Qualifying solves per day' });
-    expect(screen.queryByRole('button', { name: /Track practice target/ })).not.toBeInTheDocument();
+    await screen.findByRole('button', { name: 'Edit goal' });
+    expect(screen.queryByRole('button', { name: /Track my progress/ })).not.toBeInTheDocument();
     rerender(<HabitPanel playerId="owner" patterns={{ ...patterns, status: 'no_recurring_diagnosis', recurring_diagnoses: [] }} />);
-    expect(screen.queryByRole('button', { name: /Track practice target/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Track my progress/ })).not.toBeInTheDocument();
     expect(ApiClient.startHabitTarget).not.toHaveBeenCalled();
   });
 
   it('retains tracked patterns and saved coverage when the top pattern changes or disappears', async () => {
     vi.mocked(ApiClient.getPlayerHabit).mockResolvedValue({ ...summary, targets: [target] });
     const { rerender } = render(<HabitPanel playerId="owner" patterns={patterns} />);
-    await screen.findByText(/Practice evidence: 1\/3/);
+    await screen.findByText(/Practice: 1 of 3/);
     const next = { ...pattern, diagnosis: 'tactics.fork.knight', name: 'Knight fork' };
     rerender(<HabitPanel playerId="owner" patterns={{ ...patterns, recurring_diagnoses: [next] }} />);
     const tracked = screen.getByRole('region', { name: 'Tracked pattern: Hanging piece' });
-    expect(within(tracked).getByText(/Coverage at start: 3\/4/)).toBeInTheDocument();
-    expect(within(tracked).getByRole('link', { name: 'Review supporting move 1 at ply 7' })).toHaveAttribute('href', '/games/one/analysis?ply=7');
-    expect(screen.getByRole('button', { name: 'Track practice target for Knight fork' })).toBeInTheDocument();
+    expect(within(tracked).getByText(/3 of 4 moves had a score/)).not.toBeVisible();
+    expect(within(tracked).getByRole('link', { name: 'Move in game 1' })).toHaveAttribute('href', '/games/one/analysis?ply=7');
+    expect(screen.getByRole('button', { name: 'Track my progress on Knight fork' })).toBeInTheDocument();
+    expect(tracked.compareDocumentPosition(screen.getByRole('region', { name: 'Daily goal' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     rerender(<HabitPanel playerId="owner" patterns={{ ...patterns, status: 'no_recurring_diagnosis', recurring_diagnoses: [] }} />);
     expect(screen.getByRole('region', { name: 'Tracked pattern: Hanging piece' })).toBeInTheDocument();
     expect(ApiClient.startHabitTarget).not.toHaveBeenCalled();
@@ -203,13 +243,13 @@ describe('HabitPanel', () => {
       invalidity_reason: 'Supporting lesson retired', award: { awarded_at: '2026-11-12T12:00:00Z', game_ids: ['g1', 'g2', 'g3', 'g4', 'g5'] },
     }] });
     render(<HabitPanel playerId="owner" patterns={patterns} />);
-    expect(await screen.findByText('Pattern practice target met')).toBeInTheDocument();
-    expect(screen.getByText(/At the time of the award: not observed in the last five eligible games/)).toBeInTheDocument();
-    expect(screen.getByText(/\(historical award\)/)).toBeInTheDocument();
-    expect(screen.getByText(/Current evidence unavailable: Supporting lesson retired/)).toBeInTheDocument();
-    expect(screen.getByText(/Absence evidence: 5\/5/)).toBeInTheDocument();
-    expect(screen.getByText(/uncapped non-retired observation restarts the window/)).toBeInTheDocument();
-    expect(screen.getByText(/not a cure or permanent mastery/)).toBeInTheDocument();
+    expect(await screen.findByText('Practice goal reached')).toBeInTheDocument();
+    expect(screen.getByText(/At the time, the mistake was not found in five games that counted/)).toBeInTheDocument();
+    expect(screen.getByText(/\(past result\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Progress can no longer be checked: Supporting lesson retired/)).toBeInTheDocument();
+    expect(screen.getByText(/New games checked: 5 of 5/)).toBeInTheDocument();
+    expect(screen.getByText(/still-valid analysis observation, restarts the five-game check/)).toBeInTheDocument();
+    expect(screen.getByText(/not proof that the habit is gone for good/)).toBeInTheDocument();
     expect(screen.queryByText(/^Cleared$/)).not.toBeInTheDocument();
     expect(ApiClient.refreshHabitTarget).not.toHaveBeenCalled();
   });
@@ -217,23 +257,24 @@ describe('HabitPanel', () => {
   it('persists invalidity only through explicit tracked-evidence refresh', async () => {
     vi.mocked(ApiClient.getPlayerHabit).mockResolvedValue({ ...summary, targets: [target] });
     vi.mocked(ApiClient.refreshHabitTarget).mockResolvedValue({ ...summary, targets: [{ ...target, status: 'invalidated', invalidity_reason: 'Evidence withdrawn' }] });
-    render(<HabitPanel playerId="owner" patterns={patterns} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Refresh tracked evidence for Hanging piece' }));
-    expect(await screen.findByText(/Current evidence unavailable: Evidence withdrawn/)).toBeInTheDocument();
+    render(<HabitPanel playerId="owner" patterns={patterns} today />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Refresh progress for Hanging piece' }));
+    expect(await screen.findByText(/Progress can no longer be checked: Evidence withdrawn/)).toBeInTheDocument();
     expect(ApiClient.refreshHabitTarget).toHaveBeenCalledTimes(1);
     expect(ApiClient.refreshHabitTarget).toHaveBeenCalledWith('owner', 'target-one');
-    expect(screen.getByRole('list', { name: 'UTC day history' })).toHaveTextContent('3/3 · Met');
+    expect(screen.getByRole('list', { name: 'Day history' })).toHaveTextContent('3/3 · Met');
   });
 
   it('focuses a failed asynchronous write and keeps progress available for retry', async () => {
     vi.mocked(ApiClient.updateHabitGoal).mockRejectedValue(new Error('Connection lost'));
     render(<HabitPanel playerId="owner" patterns={patterns} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Save next-day goal' }));
+    await openProfileGoal();
+    fireEvent.click(screen.getByRole('button', { name: 'Save goal' }));
     await screen.findByRole('alert');
     await waitFor(() => expect(screen.getByRole('alert')).toHaveFocus());
     expect(screen.getByText(/Habit change could not be saved: Connection lost/)).toBeInTheDocument();
-    expect(screen.getByText(/1\/3 qualifying solves · 2 remaining/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save next-day goal' })).toBeEnabled();
+    expect(screen.getByText('Today: 1 of 3 solved')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save goal' })).toBeEnabled();
   });
 
   it('focuses a failed read and retries without starting practice or awarding evidence', async () => {
@@ -241,8 +282,8 @@ describe('HabitPanel', () => {
     render(<HabitPanel playerId="owner" patterns={patterns} />);
     await screen.findByRole('alert');
     await waitFor(() => expect(screen.getByRole('alert')).toHaveFocus());
-    fireEvent.click(screen.getByRole('button', { name: 'Retry habit record' }));
-    expect(await screen.findByRole('spinbutton', { name: 'Qualifying solves per day' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry daily goal and progress' }));
+    expect(await screen.findByRole('button', { name: 'Edit goal' })).toBeInTheDocument();
     expect(ApiClient.getPlayerHabit).toHaveBeenCalledTimes(2);
     expect(ApiClient.startHabitTarget).not.toHaveBeenCalled();
     expect(ApiClient.refreshHabitTarget).not.toHaveBeenCalled();
@@ -250,36 +291,38 @@ describe('HabitPanel', () => {
 
   it('does not hide the daily goal if the separate solve streak cannot load', async () => {
     vi.mocked(ApiClient.getPuzzleModes).mockRejectedValue(new Error('Mode service unavailable'));
-    render(<HabitPanel playerId="owner" patterns={patterns} />);
-    await screen.findByRole('spinbutton', { name: 'Qualifying solves per day' });
+    render(<HabitPanel playerId="owner" patterns={patterns} today />);
+    await screen.findByRole('spinbutton', { name: 'Puzzles and lessons to solve each day' });
     await screen.findByRole('alert');
     await waitFor(() => expect(screen.getByRole('alert')).toHaveFocus());
     expect(screen.getByText(/Puzzle solve streak unavailable: Mode service unavailable/)).toBeInTheDocument();
-    expect(screen.getByText(/1\/3 qualifying solves · 2 remaining/)).toBeInTheDocument();
+    expect(screen.getByText(/1 of 3 solved · 2 remaining/)).toBeInTheDocument();
   });
 
   it('disables habit writes while a request is pending', async () => {
     const { promise, resolve } = Promise.withResolvers<HabitSummaryRead>();
     vi.mocked(ApiClient.updateHabitGoal).mockReturnValue(promise);
     render(<HabitPanel playerId="owner" patterns={patterns} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Save next-day goal' }));
-    expect(screen.getByRole('button', { name: 'Saving habit change…' })).toBeDisabled();
-    expect(screen.getByRole('spinbutton', { name: 'Qualifying solves per day' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Track practice target for Hanging piece' })).toBeDisabled();
+    await openProfileGoal();
+    fireEvent.click(screen.getByRole('button', { name: 'Save goal' }));
+    expect(screen.getByRole('button', { name: 'Saving goal…' })).toBeDisabled();
+    expect(screen.getByRole('spinbutton', { name: 'Puzzles and lessons to solve each day' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Track my progress on Hanging piece' })).toBeDisabled();
     resolve(summary);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Save next-day goal' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save goal' })).toBeEnabled());
   });
 
   it('ignores stale goal responses when the owner changes', async () => {
     const { promise, resolve } = Promise.withResolvers<HabitSummaryRead>();
     vi.mocked(ApiClient.updateHabitGoal).mockReturnValue(promise);
     const { rerender } = render(<HabitPanel playerId="owner" patterns={patterns} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Save next-day goal' }));
+    await openProfileGoal();
+    fireEvent.click(screen.getByRole('button', { name: 'Save goal' }));
     vi.mocked(ApiClient.getPlayerHabit).mockResolvedValue({ ...summary, goal: 8, qualifying_solves: 0, remaining: 8 });
     rerender(<HabitPanel playerId="other-owner" patterns={{ ...patterns, player_id: 'other-owner' }} />);
     await screen.findByDisplayValue('8');
     resolve({ ...summary, pending_goal: 99, pending_effective_day: '2026-11-14' });
-    await waitFor(() => expect(screen.getByRole('spinbutton', { name: 'Qualifying solves per day' })).toHaveValue(8));
-    expect(screen.queryByText(/Scheduled goal: 99/)).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('spinbutton', { name: 'Puzzles and lessons to solve each day' })).toHaveValue(8));
+    expect(screen.queryByText(/Next goal: 99/)).not.toBeInTheDocument();
   });
 });

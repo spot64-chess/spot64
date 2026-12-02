@@ -3,7 +3,8 @@ import type { ReactNode } from 'react';
 import { ApiClient } from '../api/client';
 import type { PatternsReport } from '../api/types';
 import { Panel } from './Primitives';
-import { Rules } from './Study';
+import { LongList, Rules } from './Study';
+import { lossText, moveLabel, movePath } from './moveLabel';
 
 export function PatternCard({ report, owner = true, onNavigate, children }: {
   report: PatternsReport;
@@ -39,36 +40,47 @@ export function PatternCard({ report, owner = true, onNavigate, children }: {
         if (onNavigate) onNavigate(path); else window.location.assign(path);
         return;
       }
-      setMessage('No eligible same-pattern retries or mapped theme supply is available.');
+      setMessage('No more practice is available for this pattern right now.');
       setDailyFallback(true);
     } catch (failure) {
-      setMessage(`Related practice could not be loaded: ${failure instanceof Error ? failure.message : 'Please try again.'}`);
+      setMessage(`Practice for this pattern could not be loaded: ${failure instanceof Error ? failure.message : 'Please try again.'}`);
       setDailyFallback(true);
     } finally { setPending(false); }
   };
   return <Panel aria-label="Recurring pattern">
     <h2>Recurring pattern</h2>
-    <p className="meta">{report.eligible_game_count} eligible analysed games · recurrence requires {report.minimum_occurrences} distinct games.</p>
-    {report.status === 'insufficient_data' ? <p>More eligible analysed games are needed before recurrence can be assessed.</p>
-      : !pattern ? <p>No trusted diagnosis recurs across {report.minimum_occurrences} distinct games.</p>
+    <p className="meta">From {report.eligible_game_count} analysed games. A pattern is the same mistake in {report.minimum_occurrences} different games.</p>
+    {report.status === 'insufficient_data' ? <p>Analyse at least {report.minimum_occurrences} of your games to look for patterns.</p>
+      : !pattern ? <p>No mistake repeats across {report.minimum_occurrences} games yet.</p>
         : <>
           <h3>{pattern.name}</h3>
           <p>{pattern.template}</p>
-          <p>{pattern.observed_loss === null ? 'Observed loss unavailable: this recurring pattern has no scored retained moments.'
-            : `Highest observed loss among scored retained moments: ${(pattern.observed_loss * 100).toFixed(1)} percentage points of summed win-probability loss.`}</p>
-          <p>Support: {pattern.occurrence_count} distinct games · Coverage: {pattern.scored_occurrences}/{pattern.total_occurrences} scored retained moments.</p>
+          <p>Found in {pattern.occurrence_count} games ({pattern.total_occurrences} moves).</p>
           {owner ? <>
-            <ul className="support-list">{pattern.supporting_moves?.map((move, index) => <li key={`${move.game_id}-${move.ply}`}>
-              <a href={`/games/${encodeURIComponent(move.game_id)}/analysis?ply=${move.ply}`}>Review supporting move {index + 1} at ply {move.ply}</a>
-              {move.loss === null ? ' · unscored' : ` · ${(move.loss * 100).toFixed(1)} percentage points loss`}
-            </li>)}</ul>
-            <button className="btn btn--primary" disabled={pending} onClick={() => void practice()}>{pending ? 'Finding related practice…' : 'Start pattern practice'}</button>
-            <p>Try eligible same-pattern Your mistakes first, then related unrated Theme practice. Themes do not measure diagnosis mastery; existing attempt limits apply.</p>
+            <LongList items={pattern.supporting_moves ?? []} limit={3} noun="moves">{shown =>
+              <ul className="support-list">{shown.map((move, index) => {
+                const skillMove = report.skill_moves?.[pattern.diagnosis]?.find(item => item.game_id === move.game_id && item.ply === move.ply);
+                const loss = lossText(move.loss);
+                return <li key={`${move.game_id}-${move.ply}`}>
+                  <a href={movePath(move)}>{skillMove ? moveLabel(skillMove) : `Move in game ${index + 1}`}{loss ? ` · ${loss}` : null}</a>
+                </li>;
+              })}</ul>
+            }</LongList>
+            <button className="btn btn--primary" disabled={pending} onClick={() => void practice()}>{pending ? 'Finding practice…' : 'Practise this pattern'}</button>
+            <p>Starts with your own positions from these games, then similar puzzles.</p>
             {message ? <p role="status">{message}</p> : null}
             {dailyFallback ? <a href="/puzzles">Daily puzzles — may be unrelated</a> : null}
             {children}
           </> : null}
         </>}
-    <Rules title="What this can and cannot show"><p>Only trusted, visible retained lessons count. Retention limits and missing scores leave gaps: this is not all errors, a causal explanation, statistical significance, or proof of a habit or cure. Missing loss is unavailable, not zero. Review explanations and retries are limited to eligible key moments.</p></Rules>
+    <Rules title="What this can and cannot show">
+      {pattern ? <>
+        <p>{pattern.observed_loss === null ? 'Loss unavailable: none of these moves have a score.'
+          : `This pattern had the largest total loss of winning chances: ${(pattern.observed_loss * 100).toFixed(1)} percentage points across its scored moves.`}</p>
+        <p>{pattern.scored_occurrences} of {pattern.total_occurrences} moves have a score.</p>
+      </> : null}
+      <p>Only mistakes saved as reliable lessons count. Some moves are not scored or saved, so this is not all errors, an explanation of why they happened, a statistically significant result, or proof of a habit or cure. A missing score does not mean no loss.</p>
+      <p>Review and retries are limited to eligible key moments. Existing attempt limits apply. Similar theme puzzles are unrated and do not measure mastery of this pattern.</p>
+    </Rules>
   </Panel>;
 }

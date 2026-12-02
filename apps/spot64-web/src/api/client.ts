@@ -8,7 +8,6 @@ import type {
   AttemptCreate,
   AttemptRead,
   CoachDashboard,
-  EvidenceReport,
   FamousGameRead,
   HabitSummaryRead,
   GameCreate,
@@ -966,10 +965,6 @@ export class ApiClient {
 
   static async getPlayerPatterns(playerId: string): Promise<PatternsReport> {
     return this.getPlayerResource<PatternsReport>(playerId, 'patterns');
-  }
-
-  static async getPlayerEvidence(playerId: string): Promise<EvidenceReport> {
-    return this.getPlayerResource<EvidenceReport>(playerId, 'evidence');
   }
 
   static async getCoachDashboard(coachId: string): Promise<CoachDashboard> {

@@ -11,7 +11,7 @@ Spot64 is a local-first chess practice and learning application. It records game
 - [Play a game](#play-a-game) and [use hints](#hints-during-play)
 - [Import and analyse a PGN](#import-and-analyse-a-pgn) and [review every move](#move-by-move-game-review)
 - [Delete games](#delete-games)
-- [Practise a repertoire](#practise-a-repertoire) and [save a coach packet](#progress-beforeafter-pattern-recurrence)
+- [Practise a repertoire](#practise-a-repertoire) and [save a coach packet](#before-and-after-practice)
 - [Train from diagnosed positions](#train-from-diagnosed-positions) and [inspect patterns](#the-pattern-with-its-evidence)
 - [Daily goals and tracked pattern evidence](#daily-goals-and-tracked-pattern-evidence)
 - [Use coach mode](#use-coach-mode), [optional local wording](#optional-local-explanation-wording) and [transfer measurement](#transfer-measurement)
@@ -125,14 +125,14 @@ The one-port source command is `uv run spot64-cli serve` after building the web 
 
 On your first visit, enter a display name and select **Start learning**. Spot64 creates a player identity once; its bearer token stays in that browser's local storage. Use a separate browser profile for a separate player. Returning visits keep the stored identity. To change your name, open **Settings → Display name**, enter the new name and select **Save**. Your existing games and progress stay with the same player.
 
-**Today** puts **Your starting point** first while your introduction is pending or in progress, followed by **Your next step**. Returning players who have completed or skipped the introduction see their next useful action first, then their latest game and progress when available. Puzzle practice, skills, recurring patterns and daily goals appear only when there is something to show. The navigation groups game history and **Import games** under **Review**, daily lessons under **Train**, and Opening Explorer and Famous Games under **Library**, which also links to Import games. **Profile** shows named skills and evidence; **Coach** opens the existing linked-student dashboard. The shell follows your system's light or dark colour scheme.
+**Today** puts **Your starting point** first while your introduction is pending or in progress, followed by **Your next step**. Returning players who have completed or skipped the introduction see their next useful action first, then their latest game and progress when available. Puzzle practice, skills, recurring patterns and daily goals appear only when there is something to show. The navigation groups game history and **Import games** under **Review**, daily lessons under **Train**, and Opening Explorer and Famous Games under **Library**, which also links to Import games. **Profile** shows your skills in plain words with the moves where they showed up; **Coach** opens the existing linked-student dashboard. The shell follows your system's light or dark colour scheme.
 
 Screen code loads when you first visit that screen. A loading status keeps navigation available, and a failed screen download offers **Reload screen**. Browser installs cache visited screen code for offline reuse rather than downloading every screen at startup; an uncached screen needs a connection. Cached code does not make live server operations available offline.
 
 ## Choose a starting point
 
-New registrations see **Your starting point** in Today and Profile. Existing players
-are not automatically enrolled: choose **Set up my starting point** in Profile to opt in.
+New registrations see **Your starting point** in Today. Existing players are not
+automatically enrolled: on Profile, select **Set your level** (or **Change**) next to **Your level** to opt in.
 Declare Beginner, Developing, Club, Advanced or Not sure, then select **Save level
 and show suggestion**. The server immediately suggests bot level **2, 3, 5, 6 or 1**
 respectively (`declared-level-v1`); puzzles are not required to obtain it. These are
@@ -159,13 +159,13 @@ automatically. Analysis Board and Famous Games keep their level-1 defaults.
 
 ## Read your strength record
 
-Profile separates your declared experience, starting bot suggestion, puzzle Elo
-event history and bot results. Coach shows the same separate values for
-explicitly linked students, including provisional puzzle status; it does not show
+Profile's **Your ratings** shows your level, the suggested bot level, your puzzle
+rating with its recent change and your results against the bot. Coach shows the same separate values for
+explicitly linked students, including whether the puzzle rating is still settling; it does not show
 the internal profile rating as a measured player rating.
 
 The **puzzle** scale starts at **1200**, uses **K=32**, and is provisional until
-**20 rated puzzles**. Events show before/after values and the recorded score. This
+**20 rated puzzles** (shown as **Still settling**). **Each rated puzzle** lists before/after values and whether it was solved. This
 is not chess/FIDE/site Elo, a bot-level conversion, theme mastery or a demonstrated
 improvement outcome. New skill states still use the provisional **(3, 2)** seed:
 it is a prior, not observed ability. Measured skill evidence is preserved, as is the
@@ -291,7 +291,7 @@ The analysis identifies the hanging queen as `board_awareness.hanging_piece`. Le
 
 ### Good move credit
 
-Review lists credited moves with a plain-language proof and a button selecting their ply on the board. Each owner move also shows credit or its exclusion reason. **Profile → Strengths and weaknesses** reflects the credited skill after analysis; reopen Profile to load its latest state.
+Review lists credited moves with a plain-language proof and a button selecting their ply on the board. Each owner move also shows credit or its exclusion reason. **Profile → Your skills** reflects the credited skill after analysis; reopen Profile to load its latest state.
 
 Credit is deliberately conservative: only a newly tracked, completed game's scored sound owner move that exactly matches the stored first engine line can qualify. Supported tactics are profitable captures (not while in check, not mere recaptures restoring material, with a known preceding move) and checks whose legal line proves material gain or a positive mate score. Capture takes precedence when both apply. Each player/game/canonical source/skill earns at most one +1 success update; repeated positions cannot farm credit. A player earns at most **two credits per skill per game**. When more qualify, proven mate comes first; otherwise higher proven net capture gain or checking-line material gain comes first, then the earliest ply. Other qualifying moves show **“per-game credit cap reached”**. Archives exceeding two credits for one player/game/skill are rejected rather than silently trimmed. Same-source lessons, attempts and failed observations exclude positive credit rather than changing existing failure or practice semantics.
 
@@ -338,7 +338,7 @@ Open **Train** after one or more owned games have generated eligible lessons. **
 
 Select **Safe or blunder** to choose between the move you actually played and a distinct engine-verified sound move from the same diagnosed position. Answer with one of the two move buttons; the board is read-only. Until you answer, the lesson names the game and move number but not the move you played. One answer ends the drill: with two choices, a wrong answer gives the other away. After the answer the buttons are labelled **Your game move** and **The good move**, and the explanation opens. Feedback, skill updates and the review schedule use the existing lesson-attempt path and its shared lifetime three-attempt limit, including attempts used in another training mode. Only positions whose saved analysis proves the played move loses more than the sound-move tolerance are eligible; missing scores or an incomplete sound-set bound cannot establish a blunder. Already-exhausted, retired, unsupported or ambiguous positions are not offered; no eligible positions shows an explanatory empty state. Creating a drill reads saved evidence without starting an engine search.
 
-Open **Profile** to inspect active mastery, evidence, and recurring diagnoses after completing an attempt.
+Open **Profile** after completing an attempt. **Your skills** lists every skill weakest first as **Needs work** (below 40%), **Improving** (below 70%) or **Solid**, with the number of your moves where it showed up; the exact estimates are under **How this works**. Under each skill that needs work, **Where … showed up** links to those moves in your games (for example "Move 22, Bxe5, against arion_6"), costliest first, and opens the game at that move. Famous Games skills (development, sacrifices, king safety, centre control, attacking the king, outposts, space) are named like the others. Profile no longer lists raw evidence records; they stay in the account export.
 
 ### FSRS review scheduling
 
@@ -356,9 +356,9 @@ Each supporting link opens your owned Review at that move. The pattern supplies 
 
 Pattern practice tries available same-code **Your mistakes** retries, then a mapped **Theme** puzzle run as unrated related practice, not diagnosis or mastery evidence. When related supply is unavailable or exhausted, the plain Daily link says **may be unrelated**. It does not select or reorder today's slots, regenerate the set, or extend retry budgets. Failure observations, practice results and capped positive game-move credit remain distinct.
 
-### Progress: before/after pattern recurrence
+### Before and after practice
 
-On **Profile**, the **Progress: before/after patterns** section compares saved online
+On **Profile**, the **Before and after practice** section compares saved online
 games around your first completed, server-verified lesson or mapped puzzle attempt
 for each currently trusted pattern. Incorrect completed attempts count as training;
 starts, abandoned puzzles and client-reported success do not. Resetting learning
@@ -383,16 +383,17 @@ incompletely joined candidate evidence excludes that game for that pattern, not 
 zero-occurrence denominator. A fully scored game with no threshold candidates can
 contribute zero occurrences.
 
-Qualifying comparisons show occurrences per **100 owner moves**, raw occurrence,
-game and move counts, and **95% Wilson intervals** on the same scale. Wilson assumes
+Qualifying comparisons show how often each practised pattern appears per **100 of your moves**,
+with game and move counts; patterns you have not practised are listed in one line. **How this is counted** holds the
+raw counts, exclusion coverage and **95% Wilson intervals** on the same scale. Wilson assumes
 independent moves, while moves within games are correlated. This is descriptive
 association, **not evidence that training caused a change**, permanent mastery or
 improved chess strength. Mapped puzzle themes are related recognition practice.
-Otherwise the section says **Not enough games**, gives available counts and
-exclusion coverage, and leaves rates unavailable rather than zero. Its retry
-button reloads only this section; other Profile panels remain usable.
+Otherwise the section says **Not enough games yet**, gives the counts so far, and
+leaves rates unavailable rather than zero. Its **Try again** and **Refresh**
+buttons reload only this section; other Profile panels remain usable.
 
-**Download coach packet** explicitly saves one local `spot64-coach-packet.zip` for
+**Download for your coach** explicitly saves one local `spot64-coach-packet.zip` for
 a human coach. In the desktop app, choose a new `.zip` filename in the save dialog;
 existing files are not overwritten. The packet contains only `summary.md` and
 `evidence.pgn`, not a personal archive. The summary preserves this report's
@@ -414,15 +415,15 @@ you intend to share it. A failed download can be retried without leaving Profile
 
 ## Daily goals and tracked pattern evidence
 
-Profile always shows a **daily qualifying-solve goal**, default **three**, on the
-server's UTC calendar; Today shows it once there is solve history, a streak or a changed goal. **Qualifying solves per day** accepts a positive whole number;
-**Save next-day goal** schedules every edit for the next UTC day. Today's goal and
-past day goals do not change. Supply shows unplayed daily slots, eligible lesson
+Profile shows a one-line **Daily goal** (today's solves against the goal and the day streak), default **three**, on the
+server's UTC calendar; Today shows the full **Your daily goal** panel once there is solve history, a streak or a changed goal. On Profile, **Edit goal** opens **Puzzles and lessons to solve each day**, which accepts a positive whole number;
+**Save goal** schedules every edit for the next UTC day. Today's goal and
+past day goals do not change. Today's panel also shows **Practice available**: unplayed daily puzzles, lesson
 retries and whether extra puzzle modes are available. This is not a promise that
 every retry will qualify: a prior attempt or repeated source can exclude it. Short
 or exhausted supply never silently lowers the goal, grants a solve or buys a streak.
 The panel refreshes at the server's UTC reset and when returning to a visible tab.
-Use **Refresh habit record** after practice to fetch current server evidence.
+On Today, use **Refresh daily goal and progress** after practice to fetch current server evidence.
 
 A puzzle counts only after a terminal, server-unhinted success with its matching
 persisted attempt. A legal alternative checkmate on the final solution move counts
@@ -839,10 +840,10 @@ The review retains the latest result and review date after restart and can resum
 
 ### Profile game insights
 
-Profile pools the same probability losses across your moves, rather than averaging
-game percentages. Overall, phase, colour and curated opening-family figures each
-show scored / eligible owner-move coverage. Unclassified openings are explicit;
-unknown owner colours are excluded. No scored moves means **Unavailable**, not 0%.
+Profile's **Accuracy in your games** pools the same probability losses across your moves, rather than averaging
+game percentages. Overall, phase, colour and curated opening figures each
+show how many of your moves count ("5 of 8" when some could not be scored); tables with no counted moves are left out. Unclassified openings are explicit;
+unknown owner colours are excluded. Rows without scored moves say **Not enough moves**, not 0%.
 Phase uses the position before the move: the first ten full moves are opening;
 after that combined non-pawn, non-king material ≤26 means endgame (Q=9, R=5,
 B=N=3), otherwise middlegame.

@@ -86,7 +86,7 @@ describe('Today', () => {
     vi.mocked(ApiClient.getPlayerHabit).mockResolvedValue({ ...habit, qualifying_solves: 1, remaining: 2 });
     vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'idle', run: null, daily: { ...daily, total: 10, remaining: 10 }, streak, message: '' });
     const navigate = await showToday();
-    expect(panelHeadings()).toEqual(['Your next step', 'Your latest game', 'Your puzzle practice', 'Skills to practise', 'Your daily qualifying solves', 'Recurring pattern']);
+    expect(panelHeadings()).toEqual(['Your next step', 'Your latest game', 'Your puzzle practice', 'Skills to practise', 'Your daily goal', 'Recurring pattern']);
     const figures = screen.getByLabelText('Today in figures');
     expect(screen.getByRole('heading', { name: 'Your latest game' }).compareDocumentPosition(figures) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(figures).toHaveTextContent('Games this week1');

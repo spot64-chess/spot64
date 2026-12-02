@@ -99,7 +99,10 @@ def test_coach_dashboard_aggregates_linked_student_public_contracts(
     assert len(students) == 1
     assert students[0]["student_id"] == "student-1"
     assert students[0]["profile"] == profile_response.json()
-    assert students[0]["patterns"] == patterns_response.json()
+    # The coach summary leaves out the links to the student's own moves.
+    student_patterns = patterns_response.json()
+    del student_patterns["skill_moves"]
+    assert students[0]["patterns"] == student_patterns
     assert students[0]["evidence"] == evidence_response.json()
     assert students[0]["strength"]["declared_level"] is None
     assert students[0]["strength"]["suggested_bot_level"] is None
