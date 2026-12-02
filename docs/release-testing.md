@@ -46,7 +46,7 @@ On `linux-5090` only, with Ollama running and the [recommended narrator model](u
 
 ## From the second release on
 
-Also test the upgrade. Install the candidate over the previous Stable release after that release has run at least once, then check:
+Also test the upgrade, on an install that is still on Stable (**Get Preview builds** cleared, so it hasn't already received the candidate). Install the candidate over the previous Stable release after that release has run at least once, then check:
 
 - **Settings → Updates** shows the new version.
 - `backups/` in the data directory holds a `spot64-*-before-X.Y.Z-*.db` copy.
