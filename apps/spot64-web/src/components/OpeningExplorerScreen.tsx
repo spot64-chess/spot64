@@ -65,6 +65,7 @@ export function OpeningExplorerScreen() {
   }, [latestCheck]);
 
   const retryLoad = async () => {
+    const checkBefore = latestCheck.version;
     setError(null);
     const loaded = await loadFamilies();
     if (loaded === null) {
@@ -73,8 +74,9 @@ export function OpeningExplorerScreen() {
     }
     if (!loaded.offline) setFamilies(loaded.families);
     setOffline(loaded.offline);
-    // Check the opening on the board again now that the server may be reachable.
-    if (selectedFamily !== null) updateMissions(selectedFamily);
+    // Check the opening on the board again now that the server may be reachable, unless
+    // another opening or move started its own check while the list was loading.
+    if (selectedFamily !== null && latestCheck.version === checkBefore) updateMissions(selectedFamily);
   };
 
   const updateMissions = (family: OpeningFamilyRead) => {

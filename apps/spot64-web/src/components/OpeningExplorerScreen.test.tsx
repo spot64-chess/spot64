@@ -159,4 +159,22 @@ describe('OpeningExplorerScreen', () => {
     expect(await screen.findByRole('button', { name: 'Italian Game' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
+
+  it('does not check the earlier opening when another is chosen during a slow reload', async () => {
+    localStorage.setItem(OPENING_FAMILIES_STORAGE_KEY, JSON.stringify(families));
+    vi.mocked(ApiClient.getOpeningFamilies).mockRejectedValueOnce(new Error('offline'));
+    render(<OpeningExplorerScreen />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Italian Game' }));
+    await screen.findByText('Not yet: Develop both minor pieces before starting an attack.');
+
+    let reconnect: (value: OpeningFamilyRead[]) => void = () => { throw new Error('Reload was not started'); };
+    vi.mocked(ApiClient.getOpeningFamilies).mockImplementationOnce(() => new Promise(resolve => { reconnect = resolve; }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Black opening from the server' }));
+    await screen.findByText('Maintain pawn tension.');
+    vi.mocked(ApiClient.checkOpeningMission).mockClear();
+    await act(async () => { reconnect(families); });
+    expect(ApiClient.checkOpeningMission).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Develop both minor pieces/)).not.toBeInTheDocument();
+  });
 });
