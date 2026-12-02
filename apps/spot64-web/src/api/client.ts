@@ -54,6 +54,7 @@ import type {
   PuzzleStartRead,
   PuzzleRunCreate,
   PuzzleModesRead,
+  PuzzleLibraryRead,
   PuzzleMistakesRead,
   PuzzleMistakeStartRead,
   PuzzleReviewRead,
@@ -313,6 +314,10 @@ export class ApiClient {
 
   static getPuzzleModes(): Promise<PuzzleModesRead> {
     return this.puzzleRequest('/modes', 'GET');
+  }
+
+  static getPuzzleLibrary(): Promise<PuzzleLibraryRead> {
+    return this.puzzleRequest('/library', 'GET');
   }
 
   static getPuzzleMistakes(offset = 0, limit = 20): Promise<PuzzleMistakesRead> {

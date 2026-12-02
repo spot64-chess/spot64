@@ -59,6 +59,31 @@ describe('Settings', () => {
     expect(within(screen.getByRole('region', { name: 'Display name' })).queryByRole('textbox')).not.toBeInTheDocument();
   });
 
+  it('names each index link after the heading of its section', () => {
+    render(<SettingsScreen />);
+    const links = within(screen.getByRole('navigation', { name: 'Settings sections' })).getAllByRole('link');
+    expect(links).toHaveLength(12);
+    for (const link of links) {
+      const section = document.getElementById(link.getAttribute('href')!.slice(1));
+      expect(section?.querySelector('h2')?.textContent, link.textContent!).toBe(link.textContent);
+    }
+  });
+
+  it('jumps to the chosen section only when Go is pressed', () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    render(<SettingsScreen />);
+    const jump = screen.getByRole('form', { name: 'Jump to a section' });
+    const select = within(jump).getByRole('combobox', { name: 'Jump to' });
+    expect(within(select).getAllByRole('option').map(option => option.textContent)).toEqual(
+      within(screen.getByRole('navigation', { name: 'Settings sections' })).getAllByRole('link').map(link => link.textContent));
+    fireEvent.change(select, { target: { value: 'settings-reset' } });
+    expect(scroll).not.toHaveBeenCalled();
+    fireEvent.click(within(jump).getByRole('button', { name: 'Go' }));
+    expect(document.getElementById('settings-reset')).toHaveFocus();
+    expect(scroll).toHaveBeenCalledTimes(1);
+  });
+
   it('loads and saves the existing player name, including the confirmed value on reopen', async () => {
     localStorage.setItem('spot64_player_id', 'player-1');
     const read = vi.spyOn(ApiClient, 'getPlayerProfile').mockResolvedValue({ player_id: 'player-1', rating: 1500, display_name: 'Alice' });

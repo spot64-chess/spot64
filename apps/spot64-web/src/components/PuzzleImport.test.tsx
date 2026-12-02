@@ -368,13 +368,53 @@ describe('Puzzle import', () => {
     expect(apiFetch).toHaveBeenCalledTimes(2);
     expect(vi.getTimerCount()).toBe(0);
   });
-  it('keeps CLI instructions and makes no desktop requests in browser installs', async () => {
-    vi.mocked(isDesktop).mockReturnValue(false);
-    render(<Harness />); await settle();
-    expect(screen.getByText(/uv run spot64-cli/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Download puzzles' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Choose a file…' })).toBeNull();
-    expect(apiFetch).not.toHaveBeenCalled();
-    expect(choosePuzzleFile).not.toHaveBeenCalled();
+  describe('browser puzzle library', () => {
+    beforeEach(() => {
+      vi.mocked(isDesktop).mockReturnValue(false);
+      localStorage.setItem('spot64_player_id', 'library-player');
+      localStorage.setItem('spot64_player_token:library-player', 'test-token');
+    });
+    afterEach(() => {
+      localStorage.removeItem('spot64_player_id');
+      localStorage.removeItem('spot64_player_token:library-player');
+    });
+    it('loads the installed count and folds the import command away from players', async () => {
+      const response = Promise.withResolvers<Response>();
+      vi.mocked(apiFetch).mockReturnValueOnce(response.promise);
+      render(<Harness />);
+      expect(screen.getByRole('status')).toHaveTextContent('Checking the puzzle library…');
+      await act(async () => { response.resolve(new Response(JSON.stringify({ puzzles: 12345 }))); });
+      expect(screen.getByRole('status')).toHaveTextContent('12,345 puzzles installed.');
+      const disclosure = screen.getByText('For whoever runs your Spot64 server').closest('details');
+      const command = screen.getByText('uv run spot64-cli puzzles import /path/to/lichess_db_puzzle.csv.zst --json');
+      expect(disclosure).not.toHaveAttribute('open');
+      expect(disclosure).toContainElement(command);
+      expect(command).not.toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Download puzzles' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Choose a file…' })).toBeNull();
+      expect(apiFetch).toHaveBeenCalledExactlyOnceWith('/v1/puzzles/library', {
+        method: 'GET', headers: { Authorization: 'Bearer test-token' },
+      });
+      expect(choosePuzzleFile).not.toHaveBeenCalled();
+    });
+    it('explains an empty library', async () => {
+      vi.mocked(apiFetch).mockResolvedValueOnce(new Response(JSON.stringify({ puzzles: 0 })));
+      render(<Harness />); await settle();
+      expect(screen.getByRole('status')).toHaveTextContent('No puzzles installed yet. Whoever runs your Spot64 server can import them.');
+    });
+    it('lets the player retry a failed check and replaces the error with the count', async () => {
+      vi.mocked(apiFetch).mockResolvedValueOnce(new Response('', { status: 503 }));
+      render(<Harness />); await settle();
+      expect(screen.getByRole('alert')).toHaveTextContent('Could not check the puzzle library.');
+      const response = Promise.withResolvers<Response>();
+      vi.mocked(apiFetch).mockReturnValueOnce(response.promise);
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(screen.getByRole('status')).toHaveTextContent('Checking the puzzle library…');
+      expect(screen.queryByRole('alert')).toBeNull();
+      await act(async () => { response.resolve(new Response(JSON.stringify({ puzzles: 1 }))); });
+      expect(screen.getByRole('status')).toHaveTextContent('1 puzzle installed.');
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+      expect(apiFetch).toHaveBeenCalledTimes(2);
+    });
   });
 });

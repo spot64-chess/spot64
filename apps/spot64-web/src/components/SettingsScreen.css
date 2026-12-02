@@ -18,18 +18,28 @@
 .settings-index a:hover { background: var(--wood-line); }
 .settings-index a:focus-visible { outline-offset: -2px; }
 
-/* Choices with a picture: the player sees the piece and the square before the choice. */
-.settings-board-appearance .ui-segmented__options { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(132px, 100%), 1fr)); gap: var(--space-3); }
+/* Choices with a picture: the player sees the piece and the square before the choice. Small tiles
+   with the preview beside them keep the whole section within about one screen. */
+.settings-board-appearance .ui-segmented__options { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(88px, 100%), 1fr)); gap: var(--space-2); }
 .settings-board-appearance .ui-segmented__options > label { align-content: space-between; min-height: 0; }
-.settings-board-appearance .ui-segmented__options span:last-child { min-height: 48px; padding: var(--space-1) var(--space-2) var(--space-2); font-size: 14px; line-height: 1.25; }
+.settings-board-appearance .ui-segmented__options span:last-child { min-height: 36px; padding: var(--space-1); font-size: 12px; line-height: 1.2; }
 .settings-board-appearance > .ui-segmented > legend { margin-bottom: 0; color: var(--ink); font: 700 var(--type-h4)/1.2 var(--heading); }
-.settings-board-appearance .ui-segmented .ui-segmented { margin-top: var(--space-4); }
-.settings-board-appearance > .board-picture { justify-self: center; width: 100%; max-width: 560px; margin-block: var(--space-2); }
-.ui-segmented__options > label > :is(.piece-swatch, .board-swatch) { height: 72px; padding: 0; border-bottom: 1px solid var(--border); }
+.settings-board-appearance .ui-segmented .ui-segmented { margin-top: var(--space-3); }
+.settings-board-appearance > .board-picture { justify-self: center; width: 100%; max-width: 360px; margin-block: var(--space-2); }
+.ui-segmented__options > label > :is(.piece-swatch, .board-swatch) { height: 44px; padding: 0; border-bottom: 1px solid var(--border); }
 .ui-segmented__options > label > .piece-swatch { display: grid; grid-template-columns: 1fr 1fr; background: linear-gradient(90deg, var(--board-dark) 50%, var(--board-light) 50%); }
-.piece-swatch img { justify-self: center; width: 60px; height: 60px; }
-.ui-segmented__options > label > .board-swatch { background: repeating-conic-gradient(var(--board-dark) 0 25%, var(--board-light) 0 50%) 0 0 / 72px 72px; }
-.ui-segmented__options > label > .board-swatch[style] { background-size: 144px 72px; }
+.piece-swatch img { justify-self: center; align-self: center; width: 36px; height: 36px; }
+.ui-segmented__options > label > .board-swatch { background: repeating-conic-gradient(var(--board-dark) 0 25%, var(--board-light) 0 50%) 0 0 / 44px 44px; }
+.ui-segmented__options > label > .board-swatch[style] { background-size: 88px 44px; }
+@media (min-width: 960px) {
+  .settings-panels .settings-board-appearance { grid-template-columns: minmax(200px, 280px) minmax(0, 1fr); column-gap: var(--space-6); }
+  .settings-board-appearance > * { grid-column: 1 / -1; }
+  .settings-board-appearance > .board-picture { grid-column: 1; grid-row: 3 / span 4; align-self: start; position: sticky; top: var(--space-4); margin: 0; }
+  .settings-board-appearance > :is(fieldset, .ui-status) { grid-column: 2; }
+}
+
+/* Phones only: Jump to replaces the index. */
+.settings-jump { display: none; }
 
 .settings-notes { border-top: 1px solid var(--line); }
 .settings-notes > p:last-child { margin-bottom: 0; }
@@ -64,6 +74,13 @@
   .settings-index > div + div { margin: 0; padding: 0; border: 0; }
   .settings-index > div:last-child { grid-column: 1 / -1; padding-top: var(--space-3); border-top: 1px solid var(--wood-line); }
   .settings-index > div:last-child ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 0 var(--space-3); }
+}
+@media (max-width: 640px) {
+  .settings-index { display: none; }
+  .settings-jump { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2) var(--space-3); }
+  .settings-jump > label { display: grid; flex: 1 1 12rem; gap: var(--space-1); color: var(--muted); font-size: var(--type-label); }
+  .settings-jump select { width: 100%; min-height: 44px; color: var(--ink); font-size: var(--type-body); }
+  .settings-jump > button { min-height: 44px; }
 }
 @media (max-width: 479px) {
   .settings-panels .ui-panel { padding: var(--space-4); }

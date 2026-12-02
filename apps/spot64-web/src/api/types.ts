@@ -207,6 +207,9 @@ export interface PuzzleModesRead {
   themes: string[];
   streak: PuzzleStreakRead;
 }
+export interface PuzzleLibraryRead {
+  puzzles: number;
+}
 export interface PuzzleRunCreate {
   mode: PuzzleMode;
   theme?: string;

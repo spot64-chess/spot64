@@ -105,7 +105,7 @@ When games are kept, historical games remain reviewable. Reanalysing or finishin
 
 Updates work in the desktop app. Browser and container installs do not update themselves.
 
-Open **Settings → Updates** for the installed version, last check time, **Check for updates**, and release notes. **Check for Updates…** is also in the Spot64 application menu on macOS and the Help menu on Windows/Linux. The app checks ten seconds after launch and every 24 hours while it stays open, except where it cannot update itself: Linux `.deb` installs, read-only installations and macOS App Translocation never check. There, **Check for updates** and the automatic switch are disabled, and the panel gives the reason and a download link; the menu item stays available but does not check.
+In the desktop app, open **Settings → Updates** for the installed version, last check time, **Check for updates**, and release notes. In a browser, Spot64 is updated by your Spot64 server, and the panel only links to the release notes. **Check for Updates…** is also in the Spot64 application menu on macOS and the Help menu on Windows/Linux. The app checks ten seconds after launch and every 24 hours while it stays open, except where it cannot update itself: Linux `.deb` installs, read-only installations and macOS App Translocation never check. There, **Check for updates** and the automatic switch are disabled, and the panel gives the reason and a download link; the menu item stays available but does not check.
 
 **Download updates automatically** is on by default and persists across launches. A signed update downloads in the background; the sidebar shows its version and percentage, then **Restart to update**. Turn the switch off to see **Version X is available** and download only when you press **Download**. Neither setting installs or restarts the app by itself: you must explicitly press **Restart to update**, which stops the local server before installation and relaunch.
 
@@ -515,7 +515,7 @@ An arbitrary mistake does not guarantee an interruption. Ordinary play, independ
 
 ### Optional local explanation wording
 
-In **Settings → Local explanation wording**, choose **Detect local Ollama**, select an installed local model, and confirm before enabling it. Spot64 does not download models or connect to a cloud provider from this setting. Detection lists the models at `127.0.0.1:11434` without sending chess evidence.
+In **Settings → Explanations**, choose **Look for a language model on this computer** (it looks for Ollama), select an installed local model, and confirm before enabling it. Spot64 does not download models or connect to a cloud provider from this setting. Detection lists the models at `127.0.0.1:11434` without sending chess evidence.
 
 Without a local model, or without a GPU that can run one, Spot64 uses its built-in template explanations. Nothing else changes.
 
@@ -538,7 +538,7 @@ Without a source checkout (the desktop app), do the same steps by hand:
 3. In the same folder, save the [Modelfile](../benchmarks/narrator/modelfiles/gemma4-e4b-q3km.Modelfile) as `narrator.Modelfile`, with `@GGUF@` replaced by `./gemma-4-E4B-it-Q3_K_M.gguf`, `@NUM_CTX@` by `4096` and `@NUM_PREDICT@` by `2048`.
 4. Run `ollama create spot64-narrator-gemma4-e4b-q3km -f narrator.Modelfile` in that folder.
 
-Then choose **Detect local Ollama**. Settings preselects the recommended model when it is installed, unless you already enabled another model; your saved choice stays until you change it. The model words engine facts only: Spot64 turns its thinking mode off (`think: false`) on every request. The model was measured with Ollama 0.40.18. If `ollama create` fails on an older Ollama, update Ollama and try again.
+Then choose **Look for a language model on this computer** in **Settings → Explanations**. Settings preselects the recommended model when it is installed, unless you already enabled another model; your saved choice stays until you change it. The model words engine facts only: Spot64 turns its thinking mode off (`think: false`) on every request. The model was measured with Ollama 0.40.18. If `ollama create` fails on an older Ollama, update Ollama and try again.
 
 When enabled, Spot64 sends evidence for new analysis and Coach explanations to the selected local service. Ollama is a separate process and can log or forward that evidence. Enable this setting only if you trust the service. Spot64 checks generated claims against their evidence references and verified lines, and checks every move, square, piece, evaluation and material statement in the wording against the engine evidence and the board; one unsupported statement rejects the whole generation. Missing, slow or rejected results use the built-in wording. Coach mode keeps its short response budget, so a cold or slow model falls back without delaying the move beyond that budget.
 
@@ -552,11 +552,11 @@ Before you enable local wording, you can choose a **Narrator voice**:
 
 The voice changes only the tone of the words around the engine facts. Every move, evaluation and other chess fact still comes from the engine, and the same checks apply to every voice. To change the voice, detect local Ollama again, choose the voice, and enable local wording again. An operator sets the voice with `voice` in the `[llm]` table of the configuration file.
 
-Disabling prevents new evidence requests from being dispatched; requests already dispatched cannot be recalled, and saved explanations do not change. The choice belongs to the current player on this installation. Resetting learning keeps it, exporting/restoring an account does not transfer it, and deleting the account removes it. In an operator-run installation with explicit explanation configuration, the operator's choice takes precedence.
+**Use built-in wording** turns it off; that prevents new evidence requests from being dispatched; requests already dispatched cannot be recalled, and saved explanations do not change. The choice belongs to the current player on this installation. Resetting learning keeps it, exporting/restoring an account does not transfer it, and deleting the account removes it. In an operator-run installation with explicit explanation configuration, the operator's choice takes precedence.
 
 ## Import a puzzle catalog
 
-An operator must import puzzles before players can practise them. Nothing downloads at startup.
+Whoever runs the Spot64 server must import puzzles before players can practise them; in a browser, **Settings → Puzzle library** shows how many are installed and folds these commands under **For whoever runs your Spot64 server**. Nothing downloads at startup.
 Use the application's database environment (`SPOT64_DATABASE_URL`) for these commands:
 
 ```sh
