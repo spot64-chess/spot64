@@ -74,7 +74,7 @@ export async function asDesktopApp(page: Page, options: { update?: object; failu
   await page.addInitScript(({ update, failure }) => {
     const status = {
       revision: 1, state: 'available', installedVersion: '1.2.0', availableVersion: '1.3.0', percent: null,
-      lastChecked: 1_790_000_000_000, automatic: true, reason: null,
+      lastChecked: 1_790_000_000_000, checkAutomatically: true, preview: false, reason: null,
       downloadUrl: 'https://example.invalid/', releaseNotesUrl: 'https://example.invalid/', ...update,
     };
     Object.assign(globalThis, {

@@ -21,23 +21,26 @@ afterEach(() => { vi.doUnmock('@tauri-apps/api/core'); vi.doUnmock('@tauri-apps/
 describe('update platform adapter', () => {
   it('passes the shell status through without inventing client state', async () => {
     const platform = await import('./platform');
-    const status = { ...platform.browserUpdateStatus, state: 'ready', installedVersion: '0.6.1', availableVersion: '0.6.2', automatic: true };
+    const status = { ...platform.browserUpdateStatus, state: 'ready', installedVersion: '0.6.1', availableVersion: '0.6.2', checkAutomatically: true, preview: true };
     invoke.mockResolvedValue(status);
     expect(await platform.updateStatus()).toBe(status);
     expect(invoke).toHaveBeenCalledWith('update_status');
   });
-  it('uses only the shared native commands, including both automatic preferences', async () => {
+  it('uses only the shared native commands, including both update preferences', async () => {
     const platform = await import('./platform');
     const status = { ...platform.browserUpdateStatus, revision: 7 };
     invoke.mockResolvedValue(status);
     expect(await platform.checkUpdates()).toBe(status);
     expect(await platform.downloadUpdate()).toBe(status);
     expect(await platform.restartToUpdate()).toBe(status);
-    expect(await platform.setAutomaticUpdates(false)).toBe(status);
-    expect(await platform.setAutomaticUpdates(true)).toBe(status);
+    expect(await platform.setCheckAutomatically(false)).toBe(status);
+    expect(await platform.setCheckAutomatically(true)).toBe(status);
+    expect(await platform.setPreviewUpdates(false)).toBe(status);
+    expect(await platform.setPreviewUpdates(true)).toBe(status);
     expect(invoke.mock.calls).toEqual([
       ['check_updates'], ['download_update'], ['restart_to_update'],
-      ['set_automatic_updates', { enabled: false }], ['set_automatic_updates', { enabled: true }],
+      ['set_check_automatically', { enabled: false }], ['set_check_automatically', { enabled: true }],
+      ['set_preview_updates', { enabled: false }], ['set_preview_updates', { enabled: true }],
     ]);
   });
   it('opens a user-selected release URL only through the native command', async () => {
@@ -65,7 +68,8 @@ describe('update platform adapter', () => {
     expect(await platform.checkUpdates()).toBe(platform.browserUpdateStatus);
     expect(await platform.downloadUpdate()).toBe(platform.browserUpdateStatus);
     expect(await platform.restartToUpdate()).toBe(platform.browserUpdateStatus);
-    expect(await platform.setAutomaticUpdates(true)).toBe(platform.browserUpdateStatus);
+    expect(await platform.setCheckAutomatically(true)).toBe(platform.browserUpdateStatus);
+    expect(await platform.setPreviewUpdates(true)).toBe(platform.browserUpdateStatus);
     await platform.openReleaseUrl(platform.browserUpdateStatus.releaseNotesUrl);
     expect(invoke).not.toHaveBeenCalled();
     expect(listen).not.toHaveBeenCalled();

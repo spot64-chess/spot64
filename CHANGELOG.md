@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- **Settings → Updates** lets desktop players choose automatic update checks and opt in to Preview builds; switching back to Stable never offers an older version.
 - Pull requests run Python on macOS only for code that touches the operating system, and installer dry runs only for desktop and packaging changes; a nightly run checks everything on every platform and opens an issue when it fails, a job that no GitHub runner picked up is retried once, and `scripts/check.sh --changed` runs locally the checks CI would select.
 - Releases come in two channels: **Preview** builds `main` each night when every check passed and ships without a hand test, and **Stable** keeps the hand-tested release candidate cycle; Preview builds ship no `.deb`, and the release testing guide covers getting candidates in the app and switching channels.
 - Pull requests that change the web client or the server now run automatic UI checks on every screen at desktop, wide and phone sizes: labels start with a capital, no grid leaves an empty block, and board pages use wide windows; each known failure is listed with the issue that fixes it.

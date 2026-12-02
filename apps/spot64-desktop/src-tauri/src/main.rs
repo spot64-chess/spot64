@@ -296,7 +296,8 @@ fn main() {
             updater::check_updates,
             updater::download_update,
             updater::restart_to_update,
-            updater::set_automatic_updates
+            updater::set_check_automatically,
+            updater::set_preview_updates
         ])
         .setup(|app| {
             // Release smoke may isolate CI data; ordinary releases always use the OS app directory.

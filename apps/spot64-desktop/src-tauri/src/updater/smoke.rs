@@ -272,7 +272,7 @@ async fn observe(app: AppHandle, receiver: Receiver<String>) -> Result<(), Strin
     });
     let result = async {
         let receiver = observation_stage(receiver, "ready").await?;
-        set_automatic_updates(app.clone(), false).await?;
+        set_check_automatically(app.clone(), false).await?;
         let terminal = check_updates(app.clone()).await?;
         if !matches!(terminal.state, Phase::UpToDate | Phase::Failed) {
             return Err(
@@ -356,7 +356,7 @@ async fn run(app: AppHandle, observation: Option<Receiver<String>>) -> Result<()
         }
         return complete(&app);
     }
-    set_automatic_updates(app.clone(), false).await?;
+    set_check_automatically(app.clone(), false).await?;
     let checked = check_updates(app.clone()).await?;
     if checked.state != Phase::Available {
         return Err("The smoke manifest did not produce an available update".to_owned());

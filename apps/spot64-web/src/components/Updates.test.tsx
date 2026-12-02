@@ -7,11 +7,11 @@ import { UpdatesFoot, UpdatesPanel, UpdatesProvider } from './Updates';
 vi.mock('../platform', async (original) => ({
   ...await original<typeof platform>(),
   isDesktop: vi.fn(() => true), updateStatus: vi.fn(), subscribeUpdateStatus: vi.fn(),
-  checkUpdates: vi.fn(), downloadUpdate: vi.fn(), restartToUpdate: vi.fn(), setAutomaticUpdates: vi.fn(), openReleaseUrl: vi.fn(),
+  checkUpdates: vi.fn(), downloadUpdate: vi.fn(), restartToUpdate: vi.fn(), setCheckAutomatically: vi.fn(), setPreviewUpdates: vi.fn(), openReleaseUrl: vi.fn(),
 }));
 const base: UpdateStatus = {
   revision: 0, state: 'idle', installedVersion: '0.6.1', availableVersion: '0.6.2', percent: null,
-  lastChecked: null, automatic: true, reason: null,
+  lastChecked: null, checkAutomatically: true, preview: false, reason: null,
   downloadUrl: 'https://github.com/spot64-chess/spot64/releases/latest',
   releaseNotesUrl: 'https://github.com/spot64-chess/spot64/releases/tag/v0.6.2',
 };
@@ -33,7 +33,8 @@ beforeEach(() => {
   vi.mocked(platform.checkUpdates).mockResolvedValue(base);
   vi.mocked(platform.downloadUpdate).mockResolvedValue(base);
   vi.mocked(platform.restartToUpdate).mockResolvedValue(base);
-  vi.mocked(platform.setAutomaticUpdates).mockResolvedValue({ ...base, revision: 1 });
+  vi.mocked(platform.setCheckAutomatically).mockImplementation(async (enabled) => ({ ...initialStatus, checkAutomatically: enabled, revision: 1 }));
+  vi.mocked(platform.setPreviewUpdates).mockImplementation(async (enabled) => ({ ...initialStatus, preview: enabled, revision: 1 }));
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers(); });
 function renderUpdates() {
@@ -56,27 +57,47 @@ describe('Updates', () => {
     expect(screen.getByRole('link', { name: 'Release notes' })).toHaveAttribute('href', base.releaseNotesUrl);
     if (state === 'idle') expect(screen.queryByLabelText('App update')).not.toBeInTheDocument();
   });
-  it('uses the persisted shell automatic setting and sends changes to the shell', async () => {
-    initialStatus = { ...base, automatic: false };
+  it('uses the persisted automatic check preference and sends changes to the shell', async () => {
+    initialStatus = { ...base, checkAutomatically: false };
     renderUpdates();
-    const toggle = await screen.findByRole('switch', { name: 'Download updates automatically' });
+    const toggle = await screen.findByRole('checkbox', { name: 'Automatically check for updates' });
     await waitFor(() => expect(toggle).toBeEnabled());
     expect(toggle).not.toBeChecked();
     fireEvent.click(toggle);
-    await waitFor(() => expect(platform.setAutomaticUpdates).toHaveBeenCalledWith(true));
+    await waitFor(() => expect(platform.setCheckAutomatically).toHaveBeenCalledWith(true));
     await waitFor(() => expect(toggle).toBeChecked());
+  });
+  it.each([true, false])('uses the persisted Preview setting and sends the opposite choice to the shell (%s)', async (preview) => {
+    initialStatus = { ...base, preview };
+    renderUpdates();
+    const toggle = await screen.findByRole('checkbox', { name: 'Get Preview builds' });
+    expect(toggle).toHaveAccessibleDescription('The newest features, usually every day or two. They may have rough edges, and your data is backed up before every update.');
+    expect((toggle as HTMLInputElement).checked).toBe(preview);
+    fireEvent.click(toggle);
+    await waitFor(() => expect(platform.setPreviewUpdates).toHaveBeenCalledWith(!preview));
+    await waitFor(() => expect((toggle as HTMLInputElement).checked).toBe(!preview));
+  });
+  it('shows why a newer Preview build stays installed when switching to Stable', async () => {
+    initialStatus = {
+      ...base, state: 'upToDate', installedVersion: '0.6.1-preview.20261203.1',
+      reason: "You'll stay on 0.6.1-preview.20261203.1 until a Stable release passes it.",
+    };
+    renderUpdates();
+    expect(await screen.findByRole('status')).toHaveTextContent(initialStatus.reason!);
+    expect(screen.queryByText('Spot64 is up to date.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Restart to update' })).not.toBeInTheDocument();
   });
   it.each([
     ['available', 'Download', 'downloadUpdate'], ['ready', 'Restart to update', 'restartToUpdate'],
     ['failed', 'Retry', 'checkUpdates'],
   ] as const)('invokes the explicit %s action', async (state, name, command) => {
-    initialStatus = { ...base, state, automatic: false };
+    initialStatus = { ...base, state, checkAutomatically: false };
     renderUpdates();
     fireEvent.click((await screen.findAllByRole('button', { name }))[0]);
     await waitFor(() => expect(platform[command]).toHaveBeenCalledOnce());
   });
   it('checks manually and shows the last check time', async () => {
-    initialStatus = { ...base, lastChecked: 1800000000000 };
+    initialStatus = { ...base, lastChecked: 1800000000000, checkAutomatically: false };
     renderUpdates();
     await screen.findByText('Installed version: 0.6.1');
     expect(document.querySelector('time')).toHaveAttribute('dateTime', new Date(1800000000000).toISOString());
@@ -89,6 +110,8 @@ describe('Updates', () => {
     expect(await screen.findByText(reason)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Download Spot64' })).toHaveAttribute('href', base.downloadUrl);
     expect(screen.getByRole('button', { name: 'Check for updates' })).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: 'Automatically check for updates' })).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: 'Get Preview builds' })).toBeDisabled();
   });
   it.each([
     ['Release notes', base.releaseNotesUrl], ['Download Spot64', base.downloadUrl],

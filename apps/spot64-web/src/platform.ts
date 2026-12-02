@@ -131,7 +131,8 @@ export interface UpdateStatus {
   availableVersion: string | null;
   percent: number | null;
   lastChecked: number | null;
-  automatic: boolean;
+  checkAutomatically: boolean;
+  preview: boolean;
   reason: string | null;
   downloadUrl: string;
   releaseNotesUrl: string;
@@ -139,7 +140,7 @@ export interface UpdateStatus {
 
 export const browserUpdateStatus: UpdateStatus = {
   revision: 0, state: 'unavailable', installedVersion: 'Browser version', availableVersion: null,
-  percent: null, lastChecked: null, automatic: false,
+  percent: null, lastChecked: null, checkAutomatically: false, preview: false,
   reason: 'In-app updates are available in the Spot64 desktop app. Your browser uses the version served by your Spot64 server.',
   downloadUrl: 'https://github.com/spot64-chess/spot64/releases/latest',
   releaseNotesUrl: 'https://github.com/spot64-chess/spot64/releases/latest',
@@ -203,8 +204,12 @@ export async function restartToUpdate(): Promise<UpdateStatus> {
   return isDesktop() ? invoke<UpdateStatus>('restart_to_update') : browserUpdateStatus;
 }
 
-export async function setAutomaticUpdates(enabled: boolean): Promise<UpdateStatus> {
-  return isDesktop() ? invoke<UpdateStatus>('set_automatic_updates', { enabled }) : browserUpdateStatus;
+export async function setCheckAutomatically(enabled: boolean): Promise<UpdateStatus> {
+  return isDesktop() ? invoke<UpdateStatus>('set_check_automatically', { enabled }) : browserUpdateStatus;
+}
+
+export async function setPreviewUpdates(enabled: boolean): Promise<UpdateStatus> {
+  return isDesktop() ? invoke<UpdateStatus>('set_preview_updates', { enabled }) : browserUpdateStatus;
 }
 
 /** Desktop links are opened by the shell; browser anchors retain their normal navigation. */

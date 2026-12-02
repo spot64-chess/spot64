@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { browserUpdateStatus, checkUpdates, downloadUpdate, isDesktop, openReleaseUrl, restartToUpdate, setAutomaticUpdates, subscribeUpdateStatus, type UpdateStatus } from '../platform';
+import { browserUpdateStatus, checkUpdates, downloadUpdate, isDesktop, openReleaseUrl, restartToUpdate, setCheckAutomatically, setPreviewUpdates, subscribeUpdateStatus, type UpdateStatus } from '../platform';
 import { Button, LoadingLine, Panel, StatusLine } from './Primitives';
 import './Updates.css';
 
@@ -62,7 +62,7 @@ function statusText(status: UpdateStatus): string {
   switch (status.state) {
     case 'idle': return 'Ready to check for updates.';
     case 'checking': return 'Checking for updates…';
-    case 'upToDate': return 'Spot64 is up to date.';
+    case 'upToDate': return status.reason ?? 'Spot64 is up to date.';
     case 'available': return `Version ${status.availableVersion} is available.`;
     case 'downloading': return `Downloading ${status.availableVersion}${status.percent === null ? '…' : ` · ${Math.round(status.percent)}%`}`;
     case 'ready': return `Version ${status.availableVersion} is ready. Restart when you are ready to update.`;
@@ -102,15 +102,17 @@ function UpdatesPanelContent({ updater }: { updater: Updater }) {
       <p>Last checked: {status.lastChecked === null ? 'Never' : <time dateTime={new Date(status.lastChecked).toISOString()}>{new Date(status.lastChecked).toLocaleString()}</time>}</p>
       </div>
       <p className="updates-state" data-state={status.state} role="status">{statusText(status)}</p>
-      {status.reason ? <p>{status.reason}</p> : null}
+      {status.reason && status.state !== 'upToDate' ? <p>{status.reason}</p> : null}
       {status.state === 'downloading' ? <progress aria-label="Update download" max={100} value={status.percent ?? undefined} /> : null}
     </> : <LoadingLine>Loading update settings…</LoadingLine>}
     <div className="updates-actions">
       <Button disabled={busy || pending || unavailable} onClick={() => { void act(checkUpdates); }}>Check for updates</Button>
       <UpdateActions updater={updater} />
     </div>
-    <label className="updates-automatic"><input type="checkbox" role="switch" checked={status?.automatic ?? false} disabled={!status || busy || unavailable} onChange={(event) => { const enabled = event.target.checked; void act(() => setAutomaticUpdates(enabled)); }} />Download updates automatically</label>
-    <p className="muted">Updates download in the background. Spot64 only restarts when you choose Restart to update.</p>
+    <label className="updates-automatic"><input type="checkbox" checked={status?.checkAutomatically ?? false} disabled={!status || busy || unavailable} onChange={(event) => { const enabled = event.target.checked; void act(() => setCheckAutomatically(enabled)); }} />Automatically check for updates</label>
+    <p className="muted">Checks at launch and daily, and downloads updates in the background. Spot64 only restarts when you choose Restart to update.</p>
+    <label className="updates-automatic"><input type="checkbox" checked={status?.preview ?? false} disabled={busy || pending || unavailable} aria-describedby="preview-updates-description" onChange={(event) => { const enabled = event.target.checked; void act(() => setPreviewUpdates(enabled)); }} />Get Preview builds</label>
+    <p className="muted" id="preview-updates-description">The newest features, usually every day or two. They may have rough edges, and your data is backed up before every update.</p>
     {status ? <p><a href={status.releaseNotesUrl} target="_blank" rel="noreferrer" onClick={openLink} onAuxClick={openLink}>Release notes</a>{unavailable ? <> · <a href={status.downloadUrl} target="_blank" rel="noreferrer" onClick={openLink} onAuxClick={openLink}>Download Spot64</a></> : null}</p> : null}
     {error ? <StatusLine kind="error">{error}</StatusLine> : null}
   </Panel>;
