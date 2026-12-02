@@ -189,7 +189,12 @@ for (const screen of SCREENS) {
         const unexpected = [...new Set(problems.filter(problem => !listed(problem, size.name)).map(problem => `${size.name}, ${problem.check}: ${problem.detail}`))];
         const stale = known.filter(entry => entry.sizes.includes(size.name) && !problems.some(problem => listed(problem, size.name) === entry))
           .map(entry => `${size.name}, ${entry.check} ${entry.detail} is listed for ${entry.issue} but no longer happens; remove this size or the entry from KNOWN`);
-        if (unexpected.length) await test.info().attach(size.name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+        if (unexpected.length) {
+          // A file in the test's output folder, so CI's artifact holds it whatever the reporter.
+          const picture = test.info().outputPath(`${size.name.replace(' ', '-')}.png`);
+          await page.screenshot({ path: picture, fullPage: true });
+          await test.info().attach(size.name, { path: picture, contentType: 'image/png' });
+        }
         failures.push(...unexpected, ...stale);
       } finally {
         await page.context().close();
