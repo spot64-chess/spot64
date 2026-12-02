@@ -61,6 +61,35 @@ def test_preview_gate_skips_without_planning_build(
     assert expected[failure] in (tmp_path / "summary").read_text()
 
 
+@pytest.mark.parametrize("mode", ["preview", "preview-dry-run"])
+def test_preview_waits_while_main_carries_a_released_version(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str
+) -> None:
+    head = "main-head"
+    responses: dict[str, Any] = {
+        "tags?per_page=100": [[{"name": "v0.7.0", "commit": {"sha": "candidate"}}]],
+        "releases?per_page=100": [[{"tag_name": "v0.7.0", "draft": False, "published_at": "d"}]],
+        f"actions/workflows/ci.yml/runs?head_sha={head}&per_page=1": {
+            "workflow_runs": [{"conclusion": "success"}]
+        },
+        f"actions/workflows/desktop.yml/runs?head_sha={head}&per_page=1": {
+            "workflow_runs": [{"conclusion": "success"}]
+        },
+    }
+    monkeypatch.setattr(
+        preview, "github", Mock(side_effect=lambda endpoint, **kw: responses[endpoint])
+    )
+    monkeypatch.setattr(preview, "ROOT", tmp_path)
+    config = tmp_path / preview.SHELL / "tauri.conf.json"
+    config.parent.mkdir(parents=True)
+    config.write_text('{"version":"0.7.0"}')
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary"))
+    preview.plan(mode, head)
+    assert not (tmp_path / "output").exists()
+    assert "v0.7.0 is already released" in (tmp_path / "summary").read_text()
+
+
 def test_successful_plan_keeps_latest_ten_and_notes_only_merged_main_prs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

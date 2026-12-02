@@ -164,10 +164,11 @@ It verifies every signature and its authenticated version, then creates
 write-permission job attaches that manifest, all installers, update bundles and
 signatures to the existing release.
 
-The same workflow runs Preview builds at about 04:30 UTC or with the `preview`
+The same workflow runs Preview builds at about 05:30 UTC or with the `preview`
 manual dispatch mode on `main`. It skips publication unless `main` has changed
 since the previous Preview and the latest CI and Desktop runs for that exact
-commit succeeded. It stamps `X.Y.Z-preview.YYYYMMDD.N` (Python uses the equivalent
+commit succeeded, and while `main` still carries a version that already has a tag
+(a release candidate under test or a Stable release). It stamps `X.Y.Z-preview.YYYYMMDD.N` (Python uses the equivalent
 development version) into the build checkout, signs and verifies the same
 three updater artifacts, and publishes a tagged GitHub pre-release with notes
 from merged pull requests. It retains the last ten Preview releases and their

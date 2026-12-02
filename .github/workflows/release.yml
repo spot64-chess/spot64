@@ -4,7 +4,7 @@ on:
   release:
     types: [published]
   schedule:
-    - cron: '30 4 * * *'
+    - cron: '30 5 * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -23,8 +23,10 @@ on:
 permissions:
   contents: read
 
+# Each Stable tag has its own group, so a later publication can never replace a pending
+# Stable run. Preview runs share one group: a pending Preview may be replaced by a newer one.
 concurrency:
-  group: ${{ (github.event_name == 'release' || github.event_name == 'schedule' || inputs.mode == 'preview') && 'release-publish' || format('release-dry-run-{0}', github.ref) }}
+  group: ${{ github.event_name == 'release' && format('release-stable-{0}', github.event.release.tag_name) || (github.event_name == 'schedule' || inputs.mode == 'preview') && 'release-preview' || format('release-dry-run-{0}', github.ref) }}
   cancel-in-progress: false
 
 env:

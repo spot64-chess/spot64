@@ -80,15 +80,22 @@ read-only repository permissions. Published-release signing jobs do not restore
 shared uv, pnpm or Rust build caches. Only the Tauri build step receives the two
 signing secrets; no step prints environment values or writes signing keys to
 artifacts. Signed dry-run workflow artifacts expire after one day (14 days for
-published-release workflow artifacts). A separate, secret-free runner uses pinned
+published-release and Preview workflow artifacts). A separate, secret-free runner uses pinned
 minisign to verify every
 update signature and its authenticated version against the committed public key,
 then creates `latest.json`. On published releases it also requires the tag,
-Python, Tauri, crate and crate-lock versions to match. Only the final upload job
+Python, Tauri, crate and crate-lock versions to match; for Preview builds it requires the
+stamped Preview version. Only the final upload job
 has `contents: write`; it downloads the verified assets without executing
-repository or artifact code and attaches them to the existing published release.
-Pull-request runs (same-repository heads only) and manual dispatches build and
-verify identically but **never upload to a release**. Review workflow changes
+repository or artifact code. For a published Stable release it attaches them to
+that release. For a Preview build it creates the `vX.Y.Z-preview.YYYYMMDD.N` tag on
+the exact tested `main` commit and its pre-release, and deletes Preview releases and
+tags beyond the newest ten, refusing any tag that is not a Preview tag. Both paths
+replace `latest.json` on the rolling `preview` pre-release unless it already
+announces a newer version. Only `release: published`, the nightly schedule and the
+`preview` dispatch mode on `main` reach that job. Pull-request runs (same-repository
+heads only) and the `dry-run` and `preview-dry-run` dispatch modes build and
+verify identically but **never create tags or releases or change either feed**. Review workflow changes
 carefully: a same-repository author able to modify the signing step is inside
 the Actions-secret trust boundary. Fork pull requests never receive this job.
 
