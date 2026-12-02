@@ -1,17 +1,19 @@
 import { defineConfig } from '@playwright/test';
 
-// Design captures; not part of `pnpm test:e2e`. From apps/spot64-web, with
+// Design captures and checks; not part of `pnpm test:e2e`. From apps/spot64-web, with
 // Stockfish on PATH:
 //   SCREENS_SET=<name> pnpm exec playwright test -c tests/design/playwright.config.ts
-// Writes whole-page pictures and measurements.json to docs/design/screens/<name>/
-// against a real server with a fresh database in the system temporary folder.
+// writes whole-page pictures and measurements.json to docs/design/screens/<name>/;
+//   pnpm exec playwright test -c tests/design/playwright.config.ts [--project layout]
+// runs the access checks (access.ts) and the UI standard's layout checks (layout.ts, in CI).
+// Each run uses a real server with a fresh database in the system temporary folder.
 const port = Number(process.env.SCREENS_PORT ?? 8064);
 const desktop = { width: 1440, height: 900 };
 const phone = { width: 390, height: 844 };
+const photos = Boolean(process.env.SCREENS_SET);
 
 export default defineConfig({
   testDir: '.',
-  testMatch: process.env.SCREENS_SET ? 'screens.ts' : 'access.ts',
   workers: 1,
   timeout: 120_000,
   reporter: 'list',
@@ -21,10 +23,14 @@ export default defineConfig({
     serviceWorkers: 'block',
     actionTimeout: 20_000,
   },
-  projects: (['light', 'dark'] as const).flatMap(colorScheme => [
-    { name: `${colorScheme}-desktop`, use: { colorScheme, viewport: desktop } },
-    { name: `${colorScheme}-phone`, use: { colorScheme, viewport: phone, hasTouch: true } },
-  ]),
+  projects: [
+    ...(['light', 'dark'] as const).flatMap(colorScheme => [
+      { name: `${colorScheme}-desktop`, testMatch: photos ? 'screens.ts' : 'access.ts', use: { colorScheme, viewport: desktop } },
+      { name: `${colorScheme}-phone`, testMatch: photos ? 'screens.ts' : 'access.ts', use: { colorScheme, viewport: phone, hasTouch: true } },
+    ]),
+    // Sizes are set per check (layout.ts), so one project covers desktop, wide and phone windows.
+    ...(photos ? [] : [{ name: 'layout', testMatch: 'layout.ts', use: { colorScheme: 'light' as const, viewport: desktop, screenshot: 'only-on-failure' as const } }]),
+  ],
   webServer: {
     command: `bash serve.sh ${port}`,
     cwd: import.meta.dirname,

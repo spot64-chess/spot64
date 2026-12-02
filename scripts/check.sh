@@ -3,7 +3,7 @@
 # and desktop shell. With no arguments it runs every section; otherwise it runs
 # the named sections in the order given:
 #
-#   scripts/check.sh [python-tests] [python-static] [web] [desktop]
+#   scripts/check.sh [python-tests] [python-static] [web] [ui] [desktop]
 #
 # CI runs each section as its own job, selected by scripts/ci_areas.py.
 set -euo pipefail
@@ -59,6 +59,16 @@ web() {
   (cd apps/spot64-web && pnpm test:e2e)
 }
 
+ui() {
+  # The UI standard's layout checks on every screen, against a real server
+  # (apps/spot64-web/tests/design/layout.ts). Needs Stockfish on PATH.
+  echo "== frontend: install =="
+  (cd apps/spot64-web && pnpm install --frozen-lockfile)
+
+  echo "== frontend: UI layout checks =="
+  (cd apps/spot64-web && pnpm exec playwright test -c tests/design/playwright.config.ts --project layout)
+}
+
 desktop() {
   # The shell embeds the web client's production build (frontendDist).
   if [ "$web_built" -eq 0 ]; then
@@ -79,7 +89,7 @@ desktop() {
 }
 
 if [ "$#" -eq 0 ]; then
-  set -- python-tests python-static web desktop
+  set -- python-tests python-static web ui desktop
 fi
 
 for section in "$@"; do
@@ -87,9 +97,10 @@ for section in "$@"; do
     python-tests) python_tests ;;
     python-static) python_static ;;
     web) web ;;
+    ui) ui ;;
     desktop) desktop ;;
     *)
-      echo "check.sh: unknown section '$section' (expected python-tests, python-static, web or desktop)" >&2
+      echo "check.sh: unknown section '$section' (expected python-tests, python-static, web, ui or desktop)" >&2
       exit 2
       ;;
   esac
