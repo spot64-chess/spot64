@@ -73,7 +73,7 @@ async function readReviewState(gameId: string) {
     const cause: unknown = result.reason;
     error = cause instanceof ApiRequestError && cause.status === 404
       ? 'Game analysis was not found.'
-      : errorNotice(cause, 'load game review');
+      : errorNotice(cause, 'load the game review');
     break;
   }
   return {
@@ -174,7 +174,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
       // Backfill writes no learning state. Only GET may restore the owned retry session.
       setReview(await ApiClient.getGameReview(gameId));
     } catch (caught) {
-      setError(errorNotice(caught, 'backfill review'));
+      setError(errorNotice(caught, 'complete the game review'));
     } finally { setBusy(null); }
   };
 
@@ -220,7 +220,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     setBusy('play');
     setError(null);
     try { onPlayFromHere(await startPlayFromPosition(selectedFen), selectedFen); }
-    catch (caught) { setError(errorNotice(caught, 'start game')); }
+    catch (caught) { setError(errorNotice(caught, 'start the game')); }
     finally { setBusy(null); }
   };
 

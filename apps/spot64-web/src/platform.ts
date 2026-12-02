@@ -1,6 +1,7 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { createActivePlayer } from './api/client';
+import { fetchResponse } from './api/networkError';
 
 interface DesktopConnection {
   port: number;
@@ -24,14 +25,14 @@ export function apiBase(): string {
 
 /** Keep player bearer authorization separate from the desktop shell credential. */
 export function apiFetch(url: string, options?: RequestInit): Promise<Response> {
-  if (!isDesktop()) return options === undefined ? fetch(url) : fetch(url, options);
+  if (!isDesktop()) return fetchResponse(url, options, false);
   const base = apiBase();
   if (url !== base && !url.startsWith(`${base}/`) && !url.startsWith(`${base}?`)) {
     throw new Error('Desktop API requests must use the connected loopback server');
   }
   const headers = new Headers(options?.headers);
   headers.set('X-Spot64-Shell-Token', connection!.token);
-  return fetch(url, { ...options, headers });
+  return fetchResponse(url, { ...options, headers }, true);
 }
 
 async function connect(command: 'desktop_connection' | 'restart_server'): Promise<void> {

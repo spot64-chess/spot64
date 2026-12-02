@@ -1,4 +1,6 @@
-export type StartupFailureKind = 'could_not_launch' | 'port_in_use' | 'timed_out' | 'stopped' | 'database';
+import { NetworkError } from './api/networkError';
+
+export type StartupFailureKind = 'could_not_launch' | 'port_in_use' | 'timed_out' | 'stopped' | 'database' | 'unknown';
 export interface StartupFailure {
   kind: StartupFailureKind;
   message: string;
@@ -11,6 +13,7 @@ export const startupWords: Record<StartupFailureKind, { sentence: string; sugges
   timed_out: { sentence: 'Spot64 did not finish starting within 30 seconds.', suggestion: 'Close other programs and try again.' },
   stopped: { sentence: 'Part of Spot64 stopped before it was ready.', suggestion: 'Restart your computer and try again.' },
   database: { sentence: 'Spot64 could not open or upgrade your saved games and progress.', suggestion: 'Check that you have free disk space and that Spot64 can access its data folder.' },
+  unknown: { sentence: "Spot64 couldn't start.", suggestion: 'Try again; if it keeps happening, report the problem.' },
 };
 
 export function technicalText(error: unknown): string {
@@ -25,11 +28,16 @@ export function technicalText(error: unknown): string {
 export function startupFailure(error: unknown): StartupFailure {
   if (typeof error === 'object' && error !== null) {
     const kind = 'kind' in error && typeof error.kind === 'string' && Object.hasOwn(startupWords, error.kind)
-      ? error.kind as StartupFailureKind : 'could_not_launch';
+      ? error.kind as StartupFailureKind : 'unknown';
     const logPath = 'logPath' in error && typeof error.logPath === 'string' ? error.logPath : '';
-    return { kind, message: technicalText(error), logPath };
+    let message = technicalText(error);
+    if (!(error instanceof Error) && !('message' in error && typeof error.message === 'string')) {
+      try { message = JSON.stringify(error) ?? message; }
+      catch { /* A local rejection can be cyclic; retain its string representation. */ }
+    }
+    return { kind, message, logPath };
   }
-  return { kind: 'could_not_launch', message: technicalText(error), logPath: '' };
+  return { kind: 'unknown', message: technicalText(error), logPath: '' };
 }
 
 export function startupDetails(failure: StartupFailure): string {
@@ -44,11 +52,27 @@ const codeAdvice: Record<string, string> = {
   bot_play_unavailable: 'Switch to the Stockfish engine profile to play a bot.',
 };
 
+/** A successfully read position whose meters must stay hidden until the hint is recorded. */
+export class HealthHintRecordingError extends Error {
+  constructor(cause: unknown) {
+    super('The meters stay hidden because this position could not be counted as a hint.', { cause });
+  }
+}
+
 export function errorWords(error: unknown, action?: string): string {
+  if (error instanceof HealthHintRecordingError) {
+    return `${error.message} ${recoveryAdvice(error.cause)}`;
+  }
+  const requestAction = error instanceof Error && 'action' in error && typeof error.action === 'string' ? error.action : null;
+  return `Couldn't ${action ?? requestAction ?? 'complete this action'}. ${recoveryAdvice(error)}`;
+}
+
+function recoveryAdvice(error: unknown): string {
   const request = error instanceof Error && 'status' in error && typeof error.status === 'number' ? error : null;
   const code = request && 'code' in request && typeof request.code === 'string' ? request.code : null;
-  const requestAction = request && 'action' in request && typeof request.action === 'string' ? request.action : null;
-  const prefix = `Couldn't ${action ?? requestAction ?? 'complete this action'}.`;
+  if (error instanceof NetworkError) {
+    return error.desktop ? 'Try again; if it keeps happening, restart Spot64.' : 'Check your connection and try again.';
+  }
   let advice: string;
   if (code === 'bot_play_unavailable' && request && 'kind' in request) {
     advice = request.kind === 'policy_mismatch' ? 'Start a new game; this one uses a different bot ladder.'
@@ -68,10 +92,10 @@ export function errorWords(error: unknown, action?: string): string {
     advice = 'Check that you are using the right player profile and try again.';
   } else if (request && typeof request.status === 'number' && request.status >= 500) {
     advice = 'Try again in a moment.';
-  } else if (error instanceof TypeError || request?.status === 0 || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+  } else if (request?.status === 0) {
     advice = 'Check your connection and try again.';
   } else {
     advice = 'Try again.';
   }
-  return `${prefix} ${advice}`;
+  return advice;
 }

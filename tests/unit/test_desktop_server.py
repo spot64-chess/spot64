@@ -82,6 +82,33 @@ def test_environment_is_configured_before_database_import(
     assert not (configuration.data_dir / "spot64.db").exists()
 
 
+@pytest.mark.parametrize("failure_stage", ["prepare_install", "configure_environment"])
+def test_startup_marks_only_database_preparation_failures(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    failure_stage: str,
+) -> None:
+    configuration = desktop_server.configuration_from_environment(environment(tmp_path))
+    monkeypatch.setattr(desktop_server, "_configure_process_cleanup", Mock())
+    monkeypatch.setattr(desktop_server, "_parent_stream", Mock(return_value=io.BytesIO()))
+    monkeypatch.setattr(threading, "Thread", Mock())
+    monkeypatch.setattr(
+        desktop_server, "configuration_from_environment", Mock(return_value=configuration)
+    )
+    monkeypatch.setattr(desktop_server, "configure_environment", Mock())
+    monkeypatch.setattr(desktop_server, "prepare_install", Mock())
+    monkeypatch.setattr(
+        desktop_server, failure_stage, Mock(side_effect=OSError("startup test failure"))
+    )
+    monkeypatch.setattr(desktop_server, "_exit_process_tree", Mock(side_effect=SystemExit(1)))
+    with pytest.raises(SystemExit):
+        desktop_server.main()
+    output = capsys.readouterr().err.splitlines()
+    assert ("SPOT64_STARTUP_FAILURE=database" in output) is (failure_stage == "prepare_install")
+    assert any("startup test failure" in line for line in output)
+
+
 @pytest.mark.parametrize("contents", [b"", b"bytes-before-parent-closes-stdin"])
 def test_eof_arms_independent_deadline_before_requesting_graceful_stop(
     contents: bytes, monkeypatch: pytest.MonkeyPatch

@@ -1,6 +1,7 @@
 import { apiBase, apiFetch } from '../platform';
 import { readProgress } from './progress';
 import { discardDeletedSessionState } from './playSessionStorage';
+import { NetworkError } from './networkError';
 import type {
   AnalysisJobRead,
   HealthHintRead,
@@ -260,7 +261,7 @@ export async function createActivePlayer(displayName: string): Promise<string> {
   if (!name) throw new Error('Enter a display name');
   const id = crypto.randomUUID();
   const registration = await registerPlayer({ id, display_name: name });
-  if (!registration.issuedToken) throw new ApiRequestError('Could not create a new player identity', 409, null, 'create your player profile');
+  if (!registration.issuedToken) throw new Error('Could not create a new player identity');
   setActivePlayerId(id);
   return id;
 }
@@ -277,7 +278,7 @@ export async function ensurePlayerAuthorization(playerId: string): Promise<strin
     const freshPlayerId = crypto.randomUUID();
     const freshRegistration = await registerPlayer({ id: freshPlayerId, display_name: 'Anonymous' });
     if (!freshRegistration.issuedToken) {
-      throw new ApiRequestError(`Could not authorize a new player identity for ${playerId}`, 409, null, 'authorize your player profile');
+      throw new Error(`Could not authorize a new player identity for ${playerId}`);
     }
     setActivePlayerId(freshPlayerId);
     return freshPlayerId;
@@ -312,7 +313,7 @@ function getActivePlayerAuthorizationHeader(): Record<string, string> {
   try {
     return getPlayerAuthorizationHeader(getActivePlayerId());
   } catch {
-    throw new ApiRequestError('Player authorization is required', 401, null, 'authorize your player profile');
+    throw new ApiRequestError('Player authorization is required', 401, null, 'authorise your player profile');
   }
 }
 
@@ -394,7 +395,7 @@ export class ApiClient {
     if (!response.ok) {
       const body = await readErrorBody(response);
       const detail = body !== null && typeof body === 'object' && 'detail' in body ? body.detail : null;
-      throw await requestFailure(response, 'reset progress', typeof detail === 'string' ? detail : `Progress reset failed (${response.status}).`, body);
+      throw await requestFailure(response, 'reset your progress', typeof detail === 'string' ? detail : `Progress reset failed (${response.status}).`, body);
     }
     const result = await response.json() as ProgressResetRead;
     await this.discardDeletedPlayState(result.deleted_session_ids ?? []);
@@ -455,7 +456,7 @@ export class ApiClient {
       const body: unknown = await response.json().catch(() => null);
       const detail = body !== null && typeof body === 'object' && 'detail' in body && typeof body.detail === 'string'
         ? body.detail : response.statusText;
-      throw await requestFailure(response, 'read position health', `Failed to read position health: ${detail}`, body);
+      throw await requestFailure(response, 'read the health of this position', `Failed to read position health: ${detail}`, body);
     }
     return await response.json() as PositionHealthRead;
   }
@@ -507,8 +508,8 @@ export class ApiClient {
         body: JSON.stringify(data),
       });
     } catch (error) {
-      if (error instanceof ApiRequestError) throw error;
-      throw new ApiRequestError(`Could not reach Spot64 to import from ${sourceName}. Check the connection and try again.`, 0, null, `import games from ${sourceName}`);
+      if (error instanceof NetworkError) throw new NetworkError(error.cause, error.desktop, `import games from ${sourceName}`);
+      throw error;
     }
     if (!response.ok) {
       const body: unknown = await response.json().catch(() => null);
@@ -793,7 +794,7 @@ export class ApiClient {
       headers: getPlayerAuthorizationHeader(getActivePlayerId()),
     });
     if (!response.ok) {
-      throw await requestFailure(response, 'resign', `Failed to resign: ${response.statusText}`);
+      throw await requestFailure(response, 'resign from the game', `Failed to resign: ${response.statusText}`);
     }
     return await response.json() as PlaySessionRead;
   }
@@ -894,18 +895,19 @@ export class ApiClient {
   private static async getPlayerResource<T>(
     playerId: string,
     resource: string,
+    action: string,
   ): Promise<T> {
     const response = await apiFetch(`${apiBase()}/players/${playerId}/${resource}`, {
       headers: getPlayerAuthorizationHeader(playerId),
     });
     if (!response.ok) {
-      throw await requestFailure(response, `load your ${resource}`, `Failed to fetch player ${resource}: ${response.statusText}`);
+      throw await requestFailure(response, action, `Failed to fetch player ${resource}: ${response.statusText}`);
     }
     return await response.json() as T;
   }
 
   static async getPlayerProfile(playerId: string): Promise<PlayerProfileRead> {
-    return this.getPlayerResource<PlayerProfileRead>(playerId, 'profile');
+    return this.getPlayerResource<PlayerProfileRead>(playerId, 'profile', 'load your profile');
   }
 
   static async updatePlayerDisplayName(playerId: string, displayName: string): Promise<PlayerProfileRead> {
@@ -921,11 +923,11 @@ export class ApiClient {
   }
 
   static getPlayerOnboarding(playerId: string): Promise<PlayerOnboardingRead> {
-    return this.getPlayerResource<PlayerOnboardingRead>(playerId, 'onboarding');
+    return this.getPlayerResource<PlayerOnboardingRead>(playerId, 'onboarding', 'load your introduction');
   }
 
   static getPlayerStrength(playerId: string): Promise<StrengthRead> {
-    return this.getPlayerResource<StrengthRead>(playerId, 'strength');
+    return this.getPlayerResource<StrengthRead>(playerId, 'strength', 'load your strength');
   }
 
   private static async habitRequest(
@@ -975,7 +977,7 @@ export class ApiClient {
       body: JSON.stringify(data),
     });
     if (!response.ok) {
-      throw await requestFailure(response, `save your ${resource}`, `Could not save ${resource}: ${response.statusText}`);
+      throw await requestFailure(response, resource === 'bot-choice' ? 'save your bot choice' : 'save your introduction choice', `Could not save ${resource}: ${response.statusText}`);
     }
     return await response.json() as PlayerOnboardingRead;
   }
@@ -989,11 +991,11 @@ export class ApiClient {
   }
 
   static async getPlayerProgress(playerId: string): Promise<PlayerProgressReport> {
-    return this.getPlayerResource<PlayerProgressReport>(playerId, 'progress');
+    return this.getPlayerResource<PlayerProgressReport>(playerId, 'progress', 'load your progress');
   }
 
   static getPatternRecurrence(playerId: string): Promise<PatternRecurrenceReport> {
-    return this.getPlayerResource<PatternRecurrenceReport>(playerId, 'progress/pattern-recurrence');
+    return this.getPlayerResource<PatternRecurrenceReport>(playerId, 'progress/pattern-recurrence', 'load your pattern progress');
   }
 
   static async getCoachPacket(playerId: string, signal?: AbortSignal): Promise<Blob> {
@@ -1008,7 +1010,7 @@ export class ApiClient {
   }
 
   static async getPlayerInsights(playerId: string): Promise<ProfileInsightsRead> {
-    return this.getPlayerResource<ProfileInsightsRead>(playerId, 'insights');
+    return this.getPlayerResource<ProfileInsightsRead>(playerId, 'insights', 'load your accuracy');
   }
 
   static async getWeeklyReport(playerId: string): Promise<WeeklyReport> {
@@ -1021,7 +1023,7 @@ export class ApiClient {
   }
 
   static async getPlayerPatterns(playerId: string): Promise<PatternsReport> {
-    return this.getPlayerResource<PatternsReport>(playerId, 'patterns');
+    return this.getPlayerResource<PatternsReport>(playerId, 'patterns', 'load your patterns');
   }
 
   /** The coach's students, one summary each. */

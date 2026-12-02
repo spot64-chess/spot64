@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ApiClient, ApiRequestError, BotPlayUnavailableError, BOT_PLAY_UNAVAILABLE_MESSAGE, LessonAttemptLimitError, createActivePlayer, getPlayerAuthorizationHeader, getStoredPlayerId } from './client';
+import { NetworkError } from './networkError';
 import { onboardingFixture, strengthFixture } from '../components/strength.test-fixtures';
 
 describe('ApiClient', () => {
@@ -239,8 +240,9 @@ describe('ApiClient', () => {
     localStorage.setItem('spot64_player_id', 'player-1');
     localStorage.setItem('spot64_player_token:player-1', 'token-1');
     mockFetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
-    await expect(ApiClient.importOnlineGames({ source: 'chesscom', username: 'Alice', max_games: 3 }))
-      .rejects.toThrow('Could not reach Spot64 to import from Chess.com');
+    const request = ApiClient.importOnlineGames({ source: 'chesscom', username: 'Alice', max_games: 3 });
+    await expect(request).rejects.toBeInstanceOf(NetworkError);
+    await expect(request).rejects.toMatchObject({ action: 'import games from Chess.com', cause: new TypeError('Failed to fetch') });
   });
 
   it('getGame calls GET /v1/games/{id}', async () => {

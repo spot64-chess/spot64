@@ -167,7 +167,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       setBotLevel(String(result.manual_bot_level ?? result.suggested_bot_level ?? 1));
       setBotChoiceReady(true);
     }).catch(cause => {
-      if (!cancelled) setBotChoiceError(errorNotice(cause, 'load bot choice'));
+      if (!cancelled) setBotChoiceError(errorNotice(cause, 'load your bot choice'));
     });
     return () => { cancelled = true; };
   }, [playerId, initialSession, botChoiceRequest, session?.sparring]);
@@ -181,7 +181,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       const result = await ApiClient.setPlayerBotChoice(playerId, Number(value));
       setBotLevel(String(result.manual_bot_level ?? result.preferred_bot_level));
     } catch (cause) {
-      setBotChoiceError(errorNotice(cause, 'save bot choice'));
+      setBotChoiceError(errorNotice(cause, 'save your bot choice'));
     } finally { botChoiceBusy.current = false; setBotChoicePending(false); }
   };
   const [playerColor, setPlayerColor] = useState<'white' | 'black' | 'random'>('white');
@@ -425,7 +425,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
     } catch (caught) {
       if (sessionRef.current?.id !== sessionId) return;
       setConversionRefreshFailed(true);
-      setError(errorNotice(caught, 'load conversion result'));
+      setError(errorNotice(caught, 'load the conversion practice result'));
     } finally {
       if (sessionRef.current?.id === sessionId) setConversionRefreshing(false);
     }
@@ -542,7 +542,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
           setRefreshSessionId(currentSession.id);
         }
         setError(
-          errorNotice(error, 'apply the opponent move'),
+          errorNotice(error, 'play the opponent move'),
         );
         return false;
       }
@@ -662,7 +662,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
     } catch (error: unknown) {
       if (!canRefreshQueuedSession(sessionId, generation, ownerId)) return false;
       setRefreshSessionId(sessionId);
-      setError(errorNotice(error, 'refresh the synchronized game'));
+      setError(errorNotice(error, 'refresh the synchronised game'));
       return false;
     } finally {
       if (refreshGenerationRef.current === generation) setRefreshing(false);
@@ -699,7 +699,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       await ApiClient.resumePlaySessionOpponentMove(current.id, current.clock.version);
     } catch (cause) {
       conflict = cause instanceof ApiRequestError && cause.status === 409;
-      failure = errorNotice(cause, 'resume opponent move');
+      failure = errorNotice(cause, 'resume the opponent move');
       failedOpponentVersions.current.add(versionKey);
     }
     let refreshed = await refreshQueuedSession(current.id);
@@ -773,7 +773,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
         if (!canRefreshQueuedSession(sessionId, generation, ownerId)) return;
         setSyncRetrySessionId(sessionId);
         setError(
-          errorNotice(error, 'synchronize queued moves'),
+          errorNotice(error, 'synchronise queued moves'),
         );
       }
     })();
@@ -923,7 +923,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
         setBotPlayNotice(errorNotice(caught, 'play the opponent move'));
         return;
       }
-      setAssistanceError(errorNotice(caught, 'save your move', 'No move was queued. Refresh if needed, then check again.'));
+      setAssistanceError(errorNotice(caught, 'save your move', 'No move was queued. Refresh the game if needed.'));
     } finally {
       movePendingRef.current = false;
       setMovePending(false);
@@ -1131,7 +1131,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
         queuedMoveNeedsRefreshRef.current.add(activeSession.id);
         setRefreshSessionId(activeSession.id);
       }
-      setError(errorNotice(caught, 'take back'));
+      setError(errorNotice(caught, 'take back the move'));
     } finally {
       takebackPendingRef.current = false;
       setTakingBack(false);
@@ -1184,7 +1184,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       if (!activeSession.clock) setError(null);
     } catch (caught) {
       if (activeSession.clock) await refreshQueuedSession(activeSession.id);
-      setError(errorNotice(caught, 'resign'));
+      setError(errorNotice(caught, 'resign from the game'));
     } finally {
       setResigning(false);
     }
@@ -1243,7 +1243,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
             if (cancelled || sessionRef.current) return;
             hasQueuedMove = queuedMoves.some((queuedMove) => queuedMove.sessionId === resumedSession.id);
           } catch (error: unknown) {
-            queuedMoveError = errorNotice(error, 'inspect queued moves');
+            queuedMoveError = errorNotice(error, 'check queued moves');
           }
         }
         if (cancelled || sessionRef.current) return;
@@ -1342,7 +1342,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
         if (queuedMove && queuedMoveNeedsRefreshRef.current.has(queuedMove.sessionId)) {
           setSyncRetrySessionId(queuedMove.sessionId);
         }
-        setError(errorNotice(error, 'synchronize the queued move', 'Reconnect to retry.'));
+        setError(errorNotice(error, 'synchronise the queued move', 'Reconnect before sending the move.'));
       }
     };
 

@@ -186,7 +186,7 @@ export function PuzzleRound({ run, baseline, pending, needsRefresh, next, onMove
       if (failure instanceof PuzzleConflictError) {
         onRunChange(failure.run); setAttempt(null); setReplay(null);
       }
-      setError(errorNotice(failure, 'analyze this move'));
+      setError(errorNotice(failure, 'analyse this move'));
     } finally {
       working.current = false;
       if (alive.current) setLoading(false);

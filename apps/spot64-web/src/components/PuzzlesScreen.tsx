@@ -89,7 +89,7 @@ export function PuzzlesScreen() {
     } catch (failure) {
       if (request === generation.current) {
         setNotice('');
-        setError({ content: errorNotice(failure, 'load puzzle'), retry: () => start(body, related) });
+        setError({ content: errorNotice(failure, 'load the puzzle'), retry: () => start(body, related) });
         if (related) setPatternUnavailable(true);
       }
     } finally {
@@ -155,7 +155,7 @@ export function PuzzlesScreen() {
       setRun(next); setNeedsRefresh(false);
       setNotice('Latest puzzle state loaded. Choose your next action.');
     } catch (failure) {
-      if (request === generation.current) setError({ content: errorNotice(failure, 'refresh puzzle'), retry: refresh });
+      if (request === generation.current) setError({ content: errorNotice(failure, 'refresh the puzzle'), retry: refresh });
     } finally {
       if (request === generation.current) { busy.current = false; setPending(false); }
     }
@@ -188,7 +188,7 @@ export function PuzzlesScreen() {
       }
     } catch (failure) {
       if (request === generation.current) {
-        setError({ content: errorNotice(failure, 'start this mistake'), retry: () => startMistake(item) });
+        setError({ content: errorNotice(failure, 'start practising this mistake'), retry: () => startMistake(item) });
         if (practiceRequest.get('lesson') === item.lesson_id) {
           try {
             const available = await ApiClient.getPuzzleModes();
@@ -261,7 +261,7 @@ export function PuzzlesScreen() {
     ? <p key={index}>{errorNotice(notice, 'update the puzzle', 'Latest puzzle state loaded; your action was not replayed.')}</p>
     : <p key={index} aria-hidden="true">{message}</p>)}</div>;
   const recovery = error ? <div role="alert" className="puzzles-recovery">
-    <p>{error.content} Please retry to continue.</p>
+    <p>{error.content}</p>
     <Button disabled={pending} onClick={() => void error.retry()}>Retry</Button>
   </div> : null;
   return <section className="puzzles-screen working-screen" aria-labelledby="puzzles-title" aria-busy={pending}>

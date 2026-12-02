@@ -27,6 +27,7 @@ pub enum FailureKind {
     TimedOut,
     Stopped,
     Database,
+    Unknown,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -611,6 +612,7 @@ mod tests {
             (TimedOut, "timed_out"),
             (Stopped, "stopped"),
             (Database, "database"),
+            (Unknown, "unknown"),
         ] {
             let value = serde_json::to_value(server.error(kind, "detail")).unwrap();
             assert_eq!(value["kind"], wire);

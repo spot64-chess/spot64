@@ -69,7 +69,7 @@ export function PositionHealthPanel({ fen, previousFen, learner, beforeReveal, s
         if (!request.signal.aborted) { setView({ state: 'ready', health }); setBusy(false); }
       } catch (error) {
         if (!request.signal.aborted) {
-          setView({ state: 'error', message: errorNotice(error, 'read position health') });
+          setView({ state: 'error', message: errorNotice(error, 'read the health of this position') });
           setBusy(false);
         }
       }

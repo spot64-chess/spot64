@@ -68,7 +68,7 @@ export function CriticalMomentReview({ lesson, opportunityId, sessionId, onCompl
         );
       }
     } catch (caught) {
-      setFeedback(errorNotice(caught, 'record critical-moment attempt'));
+      setFeedback(errorNotice(caught, 'record your answer'));
     } finally {
       setSubmitting(false);
     }

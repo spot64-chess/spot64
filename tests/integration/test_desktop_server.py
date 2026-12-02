@@ -51,6 +51,34 @@ def test_fixture_url_is_only_used_by_shell_import_lifespan(
     assert not hasattr(application.state, "puzzle_import_job")
 
 
+@pytest.mark.parametrize("desktop", [False, True])
+@pytest.mark.parametrize("failure_stage", ["create_db_and_tables", "max_concurrent_calls"])
+def test_lifespan_marks_only_desktop_database_migration_failures(
+    desktop: bool,
+    failure_stage: str,
+    db_session: Session,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.delenv("SPOT64_SHELL_TOKEN", raising=False)
+    monkeypatch.setenv("SPOT64_DATA_DIR", str(tmp_path))
+    if desktop:
+        monkeypatch.setenv("SPOT64_SHELL_TOKEN", TOKEN)
+    namespace = runpy.run_path(str(Path(web.__file__).with_name("app.py")))
+
+    def fail(*_args: object) -> None:
+        raise RuntimeError("lifespan test failure")
+
+    monkeypatch.setitem(namespace["lifespan"].__wrapped__.__globals__, failure_stage, fail)
+    with pytest.raises(RuntimeError, match="lifespan test failure"):
+        with TestClient(namespace["app"]):
+            pass
+    assert ("SPOT64_STARTUP_FAILURE=database" in capsys.readouterr().err.splitlines()) is (
+        desktop and failure_stage == "create_db_and_tables"
+    )
+
+
 def server_environment(tmp_path: Path, port: int) -> dict[str, str]:
     source = str(Path(desktop_server.__file__).resolve().parent.parent)
     return {

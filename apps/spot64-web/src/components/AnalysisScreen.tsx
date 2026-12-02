@@ -196,8 +196,8 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
       } else {
         setStatus('');
         setError(caught instanceof ApiRequestError && caught.status === 422
-          ? errorNotice(caught, 'load this position', 'Invalid FEN. Check the position and try again.')
-          : errorNotice(caught, 'validate this fen'));
+          ? errorNotice(caught, 'check this FEN', 'Invalid FEN.')
+          : errorNotice(caught, 'check this FEN'));
         fenField.current?.focus();
       }
     }
@@ -211,7 +211,7 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
     try {
       onPlayFromHere(await startPlayFromPosition(fen), fen);
     } catch (caught) {
-      setError(errorNotice(caught, 'start game'));
+      setError(errorNotice(caught, 'start the game'));
     } finally { setLoading(false); }
   };
 

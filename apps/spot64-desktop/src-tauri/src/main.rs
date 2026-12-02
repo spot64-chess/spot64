@@ -171,10 +171,31 @@ async fn restart_server(
 
 fn startup_task_failure(message: &str) -> ServerFailure {
     ServerFailure {
-        kind: FailureKind::CouldNotLaunch,
+        kind: FailureKind::Unknown,
         message: message.to_owned(),
         log_path: Default::default(),
     }
+}
+
+/// Explorer parses `/select,` itself, rather than using the usual C argv rules.
+/// Quote the filename (not the switch), and pass the resulting command line
+/// fragment directly to CreateProcess. Windows filenames cannot contain quotes.
+#[cfg(any(windows, test))]
+fn explorer_select_argument(path: &std::path::Path) -> std::ffi::OsString {
+    let mut argument = std::ffi::OsString::from("/select,\"");
+    argument.push(path);
+    argument.push("\"");
+    argument
+}
+
+#[cfg(test)]
+#[test]
+fn explorer_select_keeps_the_switch_outside_the_quoted_filename() {
+    let path = std::path::Path::new(r"C:\Users\Test User\Spot64\server.log");
+    assert_eq!(
+        explorer_select_argument(path),
+        r#"/select,"C:\Users\Test User\Spot64\server.log""#
+    );
 }
 
 #[tauri::command]
@@ -197,10 +218,9 @@ async fn show_server_log(state: tauri::State<'_, SharedServer>) -> Result<(), St
         };
         #[cfg(windows)]
         let mut command = {
+            use std::os::windows::process::CommandExt;
             let mut command = std::process::Command::new("explorer.exe");
-            let mut argument = std::ffi::OsString::from("/select,");
-            argument.push(&path);
-            command.arg(argument);
+            command.raw_arg(explorer_select_argument(&path));
             command
         };
         #[cfg(all(unix, not(target_os = "macos")))]

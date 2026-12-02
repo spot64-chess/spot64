@@ -87,11 +87,19 @@ describe('desktop failure screen', () => {
     render(<DesktopHost initialError={stopped} />);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(screen.getByRole('button', { name: 'Trying again…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Show log file' })).toBeDisabled();
     expect(screen.getByRole('status')).toHaveTextContent('up to 30 seconds');
     await act(async () => { pendingRestart.reject({ kind: 'database', message: 'Restart failed', logPath: '/tmp/spot64/new-server.log' }); });
     expect(screen.getByRole('alert')).toHaveTextContent('could not open or upgrade');
     expect(screen.getByText(/new-server.log/)).not.toBeVisible();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
+    expect(screen.getByRole('heading', { name: "Spot64 couldn't start" })).toHaveFocus();
+  });
+
+  it('shows neutral advice and keeps the unknown rejection in technical details', () => {
+    render(<DesktopHost initialError={{ kind: 'unknown', message: 'Unrecognised error', logPath: '' }} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Try again; if it keeps happening, report the problem.');
+    expect(screen.getByText(/Unrecognised error/)).not.toBeVisible();
   });
 
   it('stops polling when the desktop host is unmounted', async () => {

@@ -935,7 +935,11 @@ describe('PlayScreen', () => {
       vi.mocked(ApiClient.recordHealthHint).mockRejectedValue(new ApiRequestError('PlaySession position changed', 409));
       vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue({ opponent_move: 'e7e5', status: 'active' });
       render(<PlayScreen initialSession={assistanceSession} />);
-      expect(await screen.findByTestId('position-health-error')).toHaveTextContent('PlaySession position changed');
+      const failure = await screen.findByTestId('position-health-error');
+      expect(failure).toHaveTextContent('The meters stay hidden because this position could not be counted as a hint. Refresh to get the latest information before trying again.');
+      expect(screen.getByText(/PlaySession position changed/)).not.toBeVisible();
+      fireEvent.click(within(failure).getByRole('button', { name: 'Details' }));
+      expect(screen.getByText(/PlaySession position changed/)).toBeVisible();
       expect(screen.queryByRole('img', { name: /^You overall/ })).not.toBeInTheDocument();
       await act(async () => { await getRegisteredMoveHandler()('e2', 'e4'); });
       await waitFor(() => expect(ApiClient.makePlaySessionMove).toHaveBeenCalledWith('assisted-game', { move: 'e2e4' }));

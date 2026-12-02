@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiBase, apiFetch, choosePuzzleFile, initializeDesktop, isDesktop, refreshDesktopConnection, restartDesktopServer } from './platform';
+import { NetworkError } from './api/networkError';
 
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock('@tauri-apps/api/core', () => ({ invoke, isTauri: () => false }));
@@ -45,9 +46,11 @@ describe('browser platform', () => {
     expect(new Headers(options.headers).has('X-Spot64-Shell-Token')).toBe(false);
   });
 
-  it('preserves browser network failures', async () => {
+  it('marks rejected fetch TypeErrors and preserves the original cause', async () => {
     const error = new TypeError('Network unavailable');
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(error));
-    await expect(apiFetch(`${apiBase()}/bots`)).rejects.toBe(error);
+    const request = apiFetch(`${apiBase()}/bots`);
+    await expect(request).rejects.toBeInstanceOf(NetworkError);
+    await expect(request).rejects.toMatchObject({ cause: error, desktop: false });
   });
 });

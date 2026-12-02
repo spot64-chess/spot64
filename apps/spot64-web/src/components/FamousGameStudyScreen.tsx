@@ -50,14 +50,14 @@ export function FamousGameStudyScreen({ onPlayFromHere }: FamousGameStudyScreenP
     void ApiClient.getFamousGames()
       .then((loadedGames) => { if (active) setGames(loadedGames); })
       .catch((caughtError: unknown) => {
-        if (active) setError(errorNotice(caughtError, 'load famous games'));
+        if (active) setError(errorNotice(caughtError, 'load the famous games'));
       })
       .finally(() => { if (active) setLoading(false); });
 
     void ensurePlayerAuthorization(getOrCreatePlayerId())
       .then((authorizedPlayerId) => { if (active) setPlayerId(authorizedPlayerId); })
       .catch((caughtError: unknown) => {
-        if (active) setAuthorizationError(errorNotice(caughtError, 'authorize player'));
+        if (active) setAuthorizationError(errorNotice(caughtError, 'authorise your player profile'));
       });
     return () => { active = false; };
   }, []);
@@ -113,7 +113,7 @@ export function FamousGameStudyScreen({ onPlayFromHere }: FamousGameStudyScreenP
       });
       onPlayFromHere(session, boardPosition.fen);
     } catch (caughtError: unknown) {
-      setError(errorNotice(caughtError, 'start a play session'));
+      setError(errorNotice(caughtError, 'start a game'));
     } finally {
       setSubmitting(false);
       busy.current = false;

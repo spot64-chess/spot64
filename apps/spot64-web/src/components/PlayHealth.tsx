@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { ApiClient } from '../api/client';
 import type { AssistanceMode } from '../api/types';
 import { readPlayHealth, readPlayHealthCounts, savePlayHealth, savePlayHealthCounts } from '../healthPanel';
+import { HealthHintRecordingError } from '../errorWords';
 import { PositionHealthPanel } from './PositionHealthPanel';
 import { Panel, StatusLine } from './Primitives';
 
@@ -39,7 +40,7 @@ export function PlayHealth({ playerId, sessionId, fen, previousFen, learner, lea
       read => { onAssistance(sessionId, read.assistance_modes); },
       (error: unknown) => {
         writes.current.delete(key);
-        throw new Error('The meters stay hidden because this position could not be counted as a hint.', { cause: error });
+        throw new HealthHintRecordingError(error);
       });
     writes.current.set(key, write);
     return write;

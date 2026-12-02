@@ -18,7 +18,7 @@ function useUpdater() {
     mounted.current = true;
     const controller = new AbortController();
     void subscribeUpdateStatus(receive, controller.signal).catch((failure: unknown) => {
-      if (!controller.signal.aborted) setError({ failure, action: 'read update status' });
+      if (!controller.signal.aborted) setError({ failure, action: 'read the update status' });
     });
     return () => { mounted.current = false; controller.abort(); };
   }, []);
@@ -41,7 +41,7 @@ function useUpdater() {
     try {
       await openReleaseUrl(url);
     } catch (failure) {
-      if (mounted.current) setError({ failure, action: 'open release information' });
+      if (mounted.current) setError({ failure, action: 'open the release information' });
     }
   }
   return { status, busy, error, act, openRelease };

@@ -77,7 +77,7 @@ export function PuzzleImportProvider({ children, onStartPuzzles }: { children: R
       }, next => !activeJob(next));
     } catch (failure) {
       if (!controller.signal.aborted && mounted.current && stream.current === controller) {
-        setStreamError(errorNotice(failure, 'read puzzle import progress'));
+        setStreamError(errorNotice(failure, 'read the puzzle import progress'));
       }
     } finally {
       if (stream.current === controller) stream.current = null;

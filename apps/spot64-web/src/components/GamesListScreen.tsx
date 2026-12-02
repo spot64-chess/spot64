@@ -79,7 +79,7 @@ export function GamesListScreen({ onOpenGame, onImportGames, onGamesDeleted }: G
       setGames(current => cursor ? [...current, ...page.items] : page.items);
       setNextCursor(page.next_cursor);
     } catch (caught) {
-      if (alive.current) setError(errorNotice(caught, 'load games'));
+      if (alive.current) setError(errorNotice(caught, 'load your games'));
     } finally {
       if (alive.current) setLoading(false);
     }

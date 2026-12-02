@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import App from '../App';
 import { refreshDesktopConnection, restartDesktopServer, showServerLog } from '../platform';
 import { startupDetails, startupFailure, startupWords, type StartupFailure } from '../errorWords';
@@ -12,6 +12,7 @@ export function DesktopHost({ initialError }: { initialError: StartupFailure | n
   const [restarting, setRestarting] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [notice, setNotice] = useState<ReactNode>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     if (error !== null) return;
@@ -45,6 +46,7 @@ export function DesktopHost({ initialError }: { initialError: StartupFailure | n
       setReporting(false);
     } catch (failure) {
       setError(startupFailure(failure));
+      heading.current?.focus();
     } finally {
       setRestarting(false);
     }
@@ -62,14 +64,14 @@ export function DesktopHost({ initialError }: { initialError: StartupFailure | n
     <main className="desktop-failure">
       <Panel>
         <div className="desktop-failure__brand app-brand"><BrandMark /><span>Spot64</span></div>
-        <h1>Spot64 couldn't start</h1>
+        <h1 ref={heading} tabIndex={-1}>Spot64 couldn't start</h1>
         <p>Your games and progress are safe on this computer. Try again. If Spot64 still won't start, send us the log so we can fix it.</p>
-        <div role="alert"><p>{words.sentence} {words.suggestion}</p></div>
+        <div role="alert"><p>{error.kind === 'unknown' ? words.suggestion : `${words.sentence} ${words.suggestion}`}</p></div>
         <div className="desktop-failure__actions">
           <Button variant="primary" disabled={restarting} onClick={() => { void restart(); }}>
             {restarting ? 'Trying again…' : 'Try again'}
           </Button>
-          <Button onClick={() => { void perform('show the log file', showServerLog); }}>Show log file</Button>
+          <Button disabled={restarting} onClick={() => { void perform('show the log file', showServerLog); }}>Show log file</Button>
           <Button onClick={() => { setReporting(true); }}>Report a problem</Button>
         </div>
         {restarting && <p role="status">Starting Spot64. This can take up to 30 seconds.</p>}

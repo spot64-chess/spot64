@@ -9,10 +9,6 @@ function readPlayer(): string | null {
   try { return getActivePlayerId(); } catch { return null; }
 }
 
-function errorMessage(cause: unknown, fallback: string): ReactNode {
-  return errorNotice(cause, fallback.replace(/^(Could not|Cannot|Failed to) /, '').replace(/\.$/, '').toLowerCase());
-}
-
 function sharedDateText(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
@@ -68,7 +64,7 @@ function PlayerCoachSharing({ playerId }: { playerId: string }) {
         }
       } catch (cause) {
         if (cancelled) return;
-        setLoadError(errorMessage(cause, 'Could not load your coaches.'));
+        setLoadError(errorNotice(cause, 'load your coaches'));
         if (loadRequest.sharedCode) setNotice({ kind: 'status', message: 'Now sharing with this coach.' });
       }
     };
@@ -99,7 +95,7 @@ function PlayerCoachSharing({ playerId }: { playerId: string }) {
       setCode('');
       refresh(trimmed);
     } catch (cause) {
-      setNotice({ kind: 'error', message: errorMessage(cause, 'Could not share with this coach.') });
+      setNotice({ kind: 'error', message: errorNotice(cause, 'share with this coach') });
     } finally {
       setPending(false);
       locked.current = false;
@@ -118,7 +114,7 @@ function PlayerCoachSharing({ playerId }: { playerId: string }) {
       setConfirming(null);
       setNotice({ kind: 'status', message: `Stopped sharing with ${coach.display_name || 'Unnamed coach'}.` });
     } catch (cause) {
-      setNotice({ kind: 'error', message: errorMessage(cause, 'Could not stop sharing.') });
+      setNotice({ kind: 'error', message: errorNotice(cause, 'stop sharing your progress') });
     } finally {
       setPending(false);
       locked.current = false;

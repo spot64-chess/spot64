@@ -60,7 +60,7 @@ export function RepertoireStudy() {
         if (current() && owner === getStoredPlayerId()) setRepertoires(items);
       } catch (caught) {
         if (current() && owner === getStoredPlayerId()) {
-          setError(errorNotice(caught, 'load repertoires'));
+          setError(errorNotice(caught, 'load your repertoires'));
         }
       } finally {
         refreshing = false;
@@ -119,7 +119,7 @@ export function RepertoireStudy() {
       setStatus(`Added ${imported.length} ${imported.length === 1 ? 'repertoire' : 'repertoires'} with all ${imported.length === 1 ? 'its' : 'their'} lines.`);
       setPgn('');
     } catch (caught) {
-      setError(errorNotice(caught, 'import repertoire'));
+      setError(errorNotice(caught, 'import the repertoire'));
     } finally {
       pending.current = false;
       setBusy(false);
