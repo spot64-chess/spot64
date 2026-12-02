@@ -395,6 +395,53 @@ def test_deletion_removes_coach_student_links_when_coach_is_deleted(
     assert db_session.get(CoachStudentLink, (coach_id, student_id)) is None
 
 
+def test_import_restores_a_coach_link_only_for_its_student(
+    client: TestClient, db_session: Session
+) -> None:
+    coach_id = "test-import-coach"
+    student_id = "test-import-student"
+    coach = authorization_header(create_player_token(client, coach_id, "Coach"))
+    student = authorization_header(create_player_token(client, student_id, "Student"))
+    shared = client.post(f"/v1/coaches/{coach_id}/students/{student_id}", headers=student)
+    assert shared.status_code == 201
+    coach_archive = client.post("/v1/exports", json={"player_id": coach_id}, headers=coach).json()
+    student_archive = client.post(
+        "/v1/exports", json={"player_id": student_id}, headers=student
+    ).json()
+    assert coach_archive["coach_student_links"]
+    assert student_archive["coach_student_links"]
+
+    # The student stops sharing; the coach's older export must not undo it.
+    stopped = client.delete(f"/v1/coaches/{coach_id}/students/{student_id}", headers=student)
+    assert stopped.status_code == 204
+    deleted = client.request(
+        "DELETE",
+        f"/v1/players/{coach_id}/data",
+        json={"dry_run": False, "confirmation": f"delete-{coach_id}"},
+        headers=coach,
+    )
+    assert deleted.status_code == 200
+    assert client.post("/v1/imports", json=coach_archive, headers=coach).status_code == 200
+    db_session.expire_all()
+    assert db_session.get(CoachStudentLink, (coach_id, student_id)) is None
+    assert (
+        client.get(f"/v1/coaches/{coach_id}/students/{student_id}", headers=coach).status_code
+        == 404
+    )
+
+    # The student's own archive restores their choice to share.
+    deleted = client.request(
+        "DELETE",
+        f"/v1/players/{student_id}/data",
+        json={"dry_run": False, "confirmation": f"delete-{student_id}"},
+        headers=student,
+    )
+    assert deleted.status_code == 200
+    assert client.post("/v1/imports", json=student_archive, headers=student).status_code == 200
+    db_session.expire_all()
+    assert db_session.get(CoachStudentLink, (coach_id, student_id)) is not None
+
+
 def test_deletion_preserves_shared_game_for_other_player(client: TestClient, db_session: Session):
     deleting_player_id = "test-delete-shared"
     remaining_player_id = "test-keep-shared"

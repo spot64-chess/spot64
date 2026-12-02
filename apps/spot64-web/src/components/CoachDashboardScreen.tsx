@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ApiClient, getOrCreatePlayerId } from '../api/client';
+import { ApiClient, ApiRequestError, getOrCreatePlayerId } from '../api/client';
 import type { CoachDashboard, CoachStudentDetail, CoachStudentSummary, EvidenceItemRead } from '../api/types';
 import { PatternCard } from './PatternCard';
 import { RecurrenceReportBody } from './PatternRecurrencePanel';
@@ -18,11 +18,6 @@ function dateText(iso: string): string {
 
 function percent(share: number): string {
   return `${Math.round(share * 100)}%`;
-}
-
-/** The student opened in the page address, so that Back returns to the list. */
-function studentInAddress(): string | null {
-  return new URLSearchParams(window.location.search).get('student');
 }
 
 function weakestSkill(student: CoachStudentSummary): string {
@@ -99,7 +94,9 @@ function EvidenceRecords({ items }: { items: EvidenceItemRead[] }) {
   </Panel>;
 }
 
-function StudentView({ coachId, student, onBack }: { coachId: string; student: CoachStudentSummary; onBack: () => void }) {
+function StudentView({ coachId, student, onBack, onGone }: {
+  coachId: string; student: CoachStudentSummary; onBack: () => void; onGone: () => void;
+}) {
   const [detail, setDetail] = useState<CoachStudentDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [request, setRequest] = useState(0);
@@ -109,10 +106,13 @@ function StudentView({ coachId, student, onBack }: { coachId: string; student: C
     ApiClient.getCoachStudent(coachId, student.student_id).then(result => {
       if (!cancelled) setDetail(result);
     }).catch((cause: unknown) => {
-      if (!cancelled) setError(cause instanceof Error ? cause.message : 'Could not load this student.');
+      if (cancelled) return;
+      // The student stopped sharing since the list loaded.
+      if (cause instanceof ApiRequestError && cause.status === 404) onGone();
+      else setError(cause instanceof Error ? cause.message : 'Could not load this student.');
     });
     return () => { cancelled = true; };
-  }, [coachId, student.student_id, request]);
+  }, [coachId, student.student_id, request, onGone]);
   const failed = error ? <div role="alert"><p>{error}</p><button onClick={() => setRequest(value => value + 1)}>Try again</button></div> : null;
   return <>
     <div className="working-actions"><button onClick={onBack}>Back to all students</button></div>
@@ -129,12 +129,16 @@ function StudentView({ coachId, student, onBack }: { coachId: string; student: C
   </>;
 }
 
-export function CoachDashboardScreen() {
+export function CoachDashboardScreen({ studentId, onNavigate }: {
+  /** The student opened in the page address (`/coach?student=…`), so that Back returns to the list. */
+  studentId: string | null;
+  onNavigate: (path: string) => void;
+}) {
   const coachId = getOrCreatePlayerId();
   const [dashboard, setDashboard] = useState<CoachDashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [request, setRequest] = useState(0);
-  const [openId, setOpenId] = useState(studentInAddress);
+  const openId = studentId;
   const heading = useRef<HTMLHeadingElement>(null);
   const returnTo = useRef<string | null>(null);
 
@@ -149,21 +153,13 @@ export function CoachDashboardScreen() {
     return () => { cancelled = true; };
   }, [coachId, request]);
 
-  useEffect(() => {
-    const follow = () => setOpenId(studentInAddress());
-    window.addEventListener('popstate', follow);
-    return () => window.removeEventListener('popstate', follow);
-  }, []);
-
-  const open = useCallback((studentId: string) => {
-    returnTo.current = studentId;
-    window.history.pushState({}, '', `/coach?student=${encodeURIComponent(studentId)}`);
-    setOpenId(studentId);
-  }, []);
-  const back = useCallback(() => {
-    window.history.pushState({}, '', '/coach');
-    setOpenId(null);
-  }, []);
+  const open = useCallback((id: string) => {
+    returnTo.current = id;
+    onNavigate(`/coach?student=${encodeURIComponent(id)}`);
+  }, [onNavigate]);
+  const back = useCallback(() => onNavigate('/coach'), [onNavigate]);
+  // Reload the list without the student; the address keeps them, so the list says they left.
+  const gone = useCallback(() => setRequest(value => value + 1), []);
 
   const student = openId ? dashboard?.students.find(item => item.student_id === openId) ?? null : null;
 
@@ -181,7 +177,7 @@ export function CoachDashboardScreen() {
     </header>
     {error ? <Panel role="alert" title="Your students"><p>{error}</p><button onClick={() => setRequest(value => value + 1)}>Try again</button></Panel>
       : !dashboard ? <p role="status" data-testid="coach-dashboard-loading">Loading your students…</p>
-        : student ? <StudentView key={student.student_id} coachId={coachId} student={student} onBack={back} />
+        : student ? <StudentView key={student.student_id} coachId={coachId} student={student} onBack={back} onGone={gone} />
           : <>
             {openId ? <p role="alert">This student no longer shares with you.</p> : null}
             <StudentList students={dashboard.students} onOpen={open} />

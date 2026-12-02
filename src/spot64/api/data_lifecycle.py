@@ -3044,8 +3044,12 @@ def import_player_data(
         if session.get(TransferMeasurement, measurement.id) is None:
             session.add(measurement)
 
+    # Only the student can grant sharing: a coach's own archive must not undo
+    # a student's Stop sharing, so links restore only for their student.
     for link in coach_student_links:
-        if session.get(CoachStudentLink, (link.coach_id, link.student_id)) is None:
+        if link.student_id == player_id and (
+            session.get(CoachStudentLink, (link.coach_id, link.student_id)) is None
+        ):
             session.add(link)
 
     for play_session in play_sessions:

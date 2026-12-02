@@ -87,6 +87,7 @@ function App() {
   useState(initializeAppearance);
   const [puzzleLibraryRevision, setPuzzleLibraryRevision] = useState(0);
   const [pathname, setPathname] = useState(() => window.location.pathname);
+  const [search, setSearch] = useState(() => window.location.search);
   const [activePlaySession, setActivePlaySession] = useState<{session: PlaySessionRead, fen: string} | null>(null);
   const [activeAnalysisGameId, setActiveAnalysisGameId] = useState<string | undefined>();
   const [hasIdentity, setHasIdentity] = useState(() => getStoredPlayerId() !== null);
@@ -246,6 +247,7 @@ function App() {
       setMoreOpen(false);
       if (window.location.pathname !== '/play') setActivePlaySession(null);
       setPathname(window.location.pathname);
+      setSearch(window.location.search);
     };
     const handleStorage = () => {
       if (getStoredPlayerId() !== null) setHasIdentity(true);
@@ -260,10 +262,12 @@ function App() {
 
   const navigate = useCallback((nextPathname: string) => {
     if (drawerWasOpen.current) dismissDrawer('main');
-    if (nextPathname === window.location.pathname) return;
+    // A link to the same page with a different query (Coach's open student) still navigates.
+    if (nextPathname === window.location.pathname + window.location.search) return;
     if (nextPathname !== '/play') setActivePlaySession(null);
     window.history.pushState({}, '', nextPathname);
     setPathname(window.location.pathname);
+    setSearch(window.location.search);
   }, [dismissDrawer]);
   const clearDeletedGames = (ids: string[]) => {
     const deleted = new Set(ids);
@@ -365,7 +369,7 @@ function App() {
       screen = <ProfileScreen onNavigate={navigate} />;
       break;
     case '/coach':
-      screen = <CoachDashboardScreen />;
+      screen = <CoachDashboardScreen studentId={new URLSearchParams(search).get('student')} onNavigate={navigate} />;
       break;
     case '/style-guide':
       screen = <StyleGuideScreen />;

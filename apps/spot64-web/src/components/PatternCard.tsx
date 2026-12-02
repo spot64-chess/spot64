@@ -61,7 +61,7 @@ export function PatternCard({ report, owner = true, onNavigate, children }: {
           {owner ? <>
             <LongList items={pattern.supporting_moves ?? []} limit={3} noun="moves">{shown =>
               <ul className="support-list">{shown.map((move, index) => {
-                const skillMove = 'skill_moves' in report ? report.skill_moves[pattern.diagnosis]?.find(item => item.game_id === move.game_id && item.ply === move.ply) : undefined;
+                const skillMove = 'skill_moves' in report ? report.skill_moves?.[pattern.diagnosis]?.find(item => item.game_id === move.game_id && item.ply === move.ply) : undefined;
                 const loss = lossText(move.loss);
                 return <li key={`${move.game_id}-${move.ply}`}>
                   <a href={movePath(move)}>{skillMove ? moveLabel(skillMove) : `Move in game ${index + 1}`}{loss ? ` · ${loss}` : null}</a>

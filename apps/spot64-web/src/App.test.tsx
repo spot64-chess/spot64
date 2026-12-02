@@ -36,6 +36,7 @@ vi.mock('./api/client', async (importOriginal) => {
       getWeeklyReport: vi.fn(),
       getFamousGames: vi.fn().mockResolvedValue([]),
       getCoachDashboard: vi.fn().mockResolvedValue({ coach_id: 'player-1', students: [] }),
+      getCoachStudent: vi.fn(),
       createGame: vi.fn(),
       importOnlineGames: vi.fn(),
       createAnalysisJob: vi.fn(),
@@ -298,6 +299,23 @@ describe('App', () => {
     fireEvent.click(within(nav).getByRole('button', { name: 'Play' }));
 
     expect(pushState).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves an open Coach student through Coach in the navigation, and Back reopens them', async () => {
+    vi.mocked(ApiClient.getCoachDashboard).mockResolvedValue({ coach_id: 'player-1', students: [{
+      student_id: 'student-1', profile: { player_id: 'student-1', rating: 1500, display_name: 'Ana' }, linked_at: '2026-11-20T09:00:00Z',
+      skills: [], strength: strengthFixture,
+      patterns: { player_id: 'student-1', minimum_occurrences: 3, eligible_game_count: 0, status: 'insufficient_data', recurring_diagnoses: [] },
+    }] });
+    vi.mocked(ApiClient.getCoachStudent).mockReturnValue(new Promise(() => {}));
+    window.history.replaceState(null, '', '/coach?student=student-1');
+    render(<App />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ana' })).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('button', { name: 'Coach' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Coach' })).toBeInTheDocument();
+    expect(window.location.search).toBe('');
+    window.history.back();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ana' })).toBeInTheDocument();
   });
 
   it('renders an explicit missing-route state', () => {

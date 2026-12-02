@@ -1,17 +1,28 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiClient } from '../api/client';
+import { ApiClient, ApiRequestError } from '../api/client';
 import type { CoachDashboard, CoachStudentDetail, CoachStudentSummary, PatternRecurrenceReport } from '../api/types';
 import { CoachDashboardScreen } from './CoachDashboardScreen';
 import { strengthFixture } from './strength.test-fixtures';
 
-vi.mock('../api/client', () => ({
+vi.mock('../api/client', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../api/client')>(),
   ApiClient: {
     getCoachDashboard: vi.fn(),
     getCoachStudent: vi.fn(),
   },
   getOrCreatePlayerId: vi.fn(() => 'coach-1'),
 }));
+
+const navigations: string[] = [];
+
+/** App's part: the address holds the open student. */
+function Coach({ initial = '/coach' }: { initial?: string }) {
+  const [path, setPath] = useState(initial);
+  return <CoachDashboardScreen studentId={new URL(path, 'http://spot64.test').searchParams.get('student')}
+    onNavigate={next => { navigations.push(next); setPath(next); }} />;
+}
 
 const student: CoachStudentSummary = {
   student_id: 'student-1',
@@ -57,14 +68,14 @@ const detail: CoachStudentDetail = {
 };
 
 async function openAna() {
-  render(<CoachDashboardScreen />);
+  render(<Coach />);
   fireEvent.click(await screen.findByRole('button', { name: 'Ana' }));
   return screen.findByRole('heading', { level: 1, name: 'Ana' });
 }
 
 describe('CoachDashboardScreen', () => {
   beforeEach(() => {
-    window.history.replaceState({}, '', '/coach');
+    navigations.length = 0;
     vi.mocked(ApiClient.getCoachDashboard).mockResolvedValue(dashboard);
     vi.mocked(ApiClient.getCoachStudent).mockResolvedValue(detail);
   });
@@ -76,7 +87,7 @@ describe('CoachDashboardScreen', () => {
   });
 
   it('lists each student in one row and loads no student details', async () => {
-    render(<CoachDashboardScreen />);
+    render(<Coach />);
     expect(screen.getByRole('heading', { level: 1, name: 'Coach' })).toBeInTheDocument();
     const list = await screen.findByRole('region', { name: 'Your students' });
     expect(ApiClient.getCoachDashboard).toHaveBeenCalledWith('coach-1');
@@ -94,7 +105,7 @@ describe('CoachDashboardScreen', () => {
   it('shows the coach code with a copy button', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
-    render(<CoachDashboardScreen />);
+    render(<Coach />);
     const code = await screen.findByRole('region', { name: 'Your coach code' });
     expect(code).toHaveTextContent('coach-1');
     expect(code).toHaveTextContent('Settings → Share with a coach');
@@ -105,7 +116,7 @@ describe('CoachDashboardScreen', () => {
 
   it('says how students arrive when none share yet', async () => {
     vi.mocked(ApiClient.getCoachDashboard).mockResolvedValue({ coach_id: 'coach-1', students: [] });
-    render(<CoachDashboardScreen />);
+    render(<Coach />);
     expect(await screen.findByText('No students share with you yet. A student appears here once they enter your coach code.')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Your coach code' })).toBeInTheDocument();
   });
@@ -113,7 +124,7 @@ describe('CoachDashboardScreen', () => {
   it('opens one student, worded about them, with before and after practice and folded evidence', async () => {
     const heading = await openAna();
     expect(heading).toHaveFocus();
-    expect(window.location.search).toBe('?student=student-1');
+    expect(navigations).toEqual(['/coach?student=student-1']);
     expect(ApiClient.getCoachStudent).toHaveBeenCalledWith('coach-1', 'student-1');
     expect(screen.queryByRole('region', { name: 'Your students' })).not.toBeInTheDocument();
     expect(screen.getByRole('row', { name: /Hanging piece Needs work 20%/ })).toBeInTheDocument();
@@ -130,28 +141,29 @@ describe('CoachDashboardScreen', () => {
     expect(screen.getByTestId('coach-dashboard').textContent).not.toMatch(/\byour\b/i);
   });
 
-  it('returns to the list with Back to all students and with the browser Back button', async () => {
+  it('returns to the list with Back to all students, focus on the student\'s row', async () => {
     await openAna();
     fireEvent.click(screen.getByRole('button', { name: 'Back to all students' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Coach' })).toBeInTheDocument();
-    expect(window.location.search).toBe('');
+    expect(navigations.at(-1)).toBe('/coach');
     expect(screen.getByRole('button', { name: 'Ana' })).toHaveFocus();
-    fireEvent.click(screen.getByRole('button', { name: 'Ana' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Ana' })).toBeInTheDocument();
-    act(() => {
-      window.history.replaceState({}, '', '/coach');
-      window.dispatchEvent(new PopStateEvent('popstate'));
-    });
+  });
+
+  it('says so when an open student has stopped sharing, and reloads the list', async () => {
+    vi.mocked(ApiClient.getCoachStudent).mockRejectedValueOnce(new ApiRequestError('Could not load this student: This player does not share with you', 404));
+    vi.mocked(ApiClient.getCoachDashboard).mockResolvedValueOnce(dashboard).mockResolvedValueOnce({ coach_id: 'coach-1', students: [newcomer] });
+    await openAna();
+    expect(await screen.findByRole('alert')).toHaveTextContent('This student no longer shares with you.');
     expect(screen.getByRole('heading', { level: 1, name: 'Coach' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ana' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });
 
   it('opens the student named in the address, and says when they no longer share', async () => {
-    window.history.replaceState({}, '', '/coach?student=student-1');
-    const { unmount } = render(<CoachDashboardScreen />);
+    const { unmount } = render(<Coach initial="/coach?student=student-1" />);
     expect(await screen.findByRole('heading', { level: 1, name: 'Ana' })).toBeInTheDocument();
     unmount();
-    window.history.replaceState({}, '', '/coach?student=gone');
-    render(<CoachDashboardScreen />);
+    render(<Coach initial="/coach?student=gone" />);
     expect(await screen.findByRole('alert')).toHaveTextContent('This student no longer shares with you.');
     expect(screen.getByRole('region', { name: 'Your students' })).toBeInTheDocument();
   });
@@ -168,7 +180,7 @@ describe('CoachDashboardScreen', () => {
 
   it('reports a failed student list and retries it', async () => {
     vi.mocked(ApiClient.getCoachDashboard).mockRejectedValueOnce(new Error('Could not load your students: Forbidden'));
-    render(<CoachDashboardScreen />);
+    render(<Coach />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load your students: Forbidden');
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('button', { name: 'Ana' })).toBeInTheDocument();
