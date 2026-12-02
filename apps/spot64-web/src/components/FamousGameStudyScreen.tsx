@@ -97,17 +97,19 @@ export function FamousGameStudyScreen({ onPlayFromHere }: FamousGameStudyScreenP
   };
 
   const playFromHere = async () => {
-    if (!currentDecision || !playerId || busy.current) return;
+    if (!currentDecision || !boardPosition || !playerId || busy.current) return;
     busy.current = true;
     setSubmitting(true);
     setError('');
     try {
+      // Continue from the board as shown, keeping the side the question asked about.
       const session = await ApiClient.createPlaySession({
         player_id: playerId,
         opponent_config: { provider: 'stockfish', bot_level: DEFAULT_BOT_LEVEL },
-        initial_fen: currentDecision.fen,
+        initial_fen: boardPosition.fen,
+        player_color: new Chess(currentDecision.fen).turn() === 'w' ? 'white' : 'black',
       });
-      onPlayFromHere(session, currentDecision.fen);
+      onPlayFromHere(session, boardPosition.fen);
     } catch (caughtError: unknown) {
       setError(caughtError instanceof Error ? caughtError.message : 'Failed to start a play session');
     } finally {

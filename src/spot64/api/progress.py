@@ -21,7 +21,12 @@ from spot64.api.game_deletion import (
 from spot64.api.middleware import LEARNING_CACHE_PREFIXES, IdempotencyRecord
 from spot64.api.models import PlayerProfile
 from spot64.api.onboarding import owned_player
-from spot64.content.models import ContentAttempt, LessonAttempt, StudySession
+from spot64.content.models import (
+    ContentAttempt,
+    LessonAttempt,
+    StudySession,
+    UncountedContentAttempt,
+)
 from spot64.content.puzzle_mode_models import PuzzleModeBinding
 from spot64.content.puzzle_practice import lock_puzzle_player
 from spot64.content.puzzle_practice_models import (
@@ -68,6 +73,7 @@ CLEARED_MODELS: tuple[tuple[str, type[SQLModel]], ...] = (
     ("puzzle_daily_slots", PuzzleDailySlot),
     ("puzzle_daily_sets", PuzzleDailySet),
     ("puzzle_rating", PuzzleRating),
+    ("uncounted_content_attempts", UncountedContentAttempt),
     ("content_attempts", ContentAttempt),
     ("lesson_attempts", LessonAttempt),
     ("transfer_measurements", TransferMeasurement),

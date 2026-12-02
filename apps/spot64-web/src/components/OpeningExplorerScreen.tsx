@@ -8,8 +8,25 @@ import { Button, Panel } from './Primitives';
 import './Study.css';
 import './WorkingScreens.css';
 
+// The last curated list the server sent, so a returning player can still explore the
+// lines offline. Mission checks stay server-only.
+export const OPENING_FAMILIES_STORAGE_KEY = 'spot64.openingFamilies';
+
+function savedFamilies(): OpeningFamilyRead[] | null {
+  const saved = localStorage.getItem(OPENING_FAMILIES_STORAGE_KEY);
+  if (saved === null) return null;
+  try {
+    const parsed: unknown = JSON.parse(saved);
+    return Array.isArray(parsed) ? parsed as OpeningFamilyRead[] : null;
+  } catch {
+    return null;
+  }
+}
+
 export function OpeningExplorerScreen() {
   const [families, setFamilies] = useState<OpeningFamilyRead[] | null>(null);
+  const [offline, setOffline] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [selectedFamily, setSelectedFamily] = useState<OpeningFamilyRead | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [missionResults, setMissionResults] = useState<Record<string, boolean>>({});
@@ -23,10 +40,30 @@ export function OpeningExplorerScreen() {
   useEffect(() => {
     let active = true;
     void ApiClient.getOpeningFamilies()
-      .then(items => { if (active) setFamilies(items); })
-      .catch(() => { if (active) setError('Could not load opening families.'); });
+      .then(items => {
+        if (!active) return;
+        localStorage.setItem(OPENING_FAMILIES_STORAGE_KEY, JSON.stringify(items));
+        setFamilies(items);
+        setOffline(false);
+        setError(null);
+      })
+      .catch(() => {
+        if (!active) return;
+        const saved = savedFamilies();
+        if (saved === null) {
+          setError('Could not load opening families.');
+          return;
+        }
+        setFamilies(current => current ?? saved);
+        setOffline(true);
+      });
     return () => { active = false; latestCheck.version++; };
-  }, [latestCheck]);
+  }, [latestCheck, loadAttempt]);
+
+  const retryLoad = () => {
+    setError(null);
+    setLoadAttempt(attempt => attempt + 1);
+  };
 
   const updateMissions = (family: OpeningFamilyRead) => {
     const request = ++latestCheck.version;
@@ -87,7 +124,9 @@ export function OpeningExplorerScreen() {
           <section className="working-controls__section">
             <h2>Families</h2>
             {families === null && error === null && <p role="status">Loading openings…</p>}
+            {offline && <p role="status">Not connected: these are the openings from your last visit. Missions are checked when you are connected again.</p>}
             {error && <p role="alert">{error}</p>}
+            {(offline || families === null && error !== null) && <Button onClick={retryLoad}>Try again</Button>}
             <ul className="family-list">
               {families?.map(family => (
                 <li key={family.id}>

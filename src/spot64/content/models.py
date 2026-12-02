@@ -81,6 +81,17 @@ class ContentAttempt(SQLModel, table=True):
     response_payload: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))
 
 
+class UncountedContentAttempt(SQLModel, table=True):
+    """A repeat answer: recorded, but not counted towards skills.
+
+    Every attempt without a row here counted, including all attempts saved before
+    this table existed.
+    """
+
+    attempt_id: str = Field(foreign_key="contentattempt.id", primary_key=True)
+    player_id: str = Field(index=True)
+
+
 class LessonAttempt(SQLModel, table=True):
     """A player submission against a generated lesson or local opening mission."""
 

@@ -37,6 +37,7 @@ from spot64.content.models import (
     LessonAttempt,
     PuzzleTheme,
     StudySession,
+    UncountedContentAttempt,
 )
 from spot64.content.puzzle_mode_models import PuzzleModeBinding
 from spot64.content.puzzle_practice_models import (
@@ -100,6 +101,7 @@ PLAYER_LIFECYCLE_TABLES = frozenset(
         ScheduleReviewObservation.__tablename__,
         StudySession.__tablename__,
         ContentAttempt.__tablename__,
+        UncountedContentAttempt.__tablename__,
         PuzzleRun.__tablename__,
         PuzzleModeBinding.__tablename__,
         PuzzleRating.__tablename__,
@@ -158,6 +160,7 @@ ARCHIVE_FIELDS = {
     ScheduleReviewObservation.__tablename__: "schedule_review_observations",
     StudySession.__tablename__: "study_sessions",
     ContentAttempt.__tablename__: "content_attempts",
+    UncountedContentAttempt.__tablename__: "uncounted_content_attempts",
     PuzzleRun.__tablename__: "puzzle_runs",
     PuzzleModeBinding.__tablename__: "puzzle_mode_bindings",
     PuzzleRating.__tablename__: "puzzle_rating",
@@ -352,10 +355,12 @@ def _seed_player_lifecycle_records(
     session.add_all(
         [
             ContentAttempt(
+                id="lifecycle-content-attempt",
                 session_id="lifecycle-study-session",
                 item_id="lifecycle-content-item",
                 player_id=player_id,
             ),
+            UncountedContentAttempt(attempt_id="lifecycle-content-attempt", player_id=player_id),
             LessonAttempt(
                 session_id="lifecycle-study-session",
                 player_id=player_id,
@@ -591,6 +596,7 @@ def test_complete_lifecycle_roundtrip_has_no_player_residual_rows(
         "study_sessions": 3,
         "puzzle_runs": 2,
         "content_attempts": 3,
+        "uncounted_content_attempts": 1,
         "puzzle_mode_bindings": 1,
         "puzzle_rating": 1,
         "puzzle_daily_sets": 1,

@@ -11,7 +11,12 @@ from spot64.api.onboarding import utc
 from spot64.chess.analysis.credit_models import PositiveMoveCredit
 from spot64.chess.analysis.models import PersistedLessonOpportunity
 from spot64.chess.games.models import Game
-from spot64.content.models import ContentAttempt, ContentItem, LessonAttempt
+from spot64.content.models import (
+    ContentAttempt,
+    ContentItem,
+    LessonAttempt,
+    UncountedContentAttempt,
+)
 from spot64.learning.profiling.models import ProfileObservation, SkillState
 from spot64.learning.profiling.priors import get_prior_for_rating
 from spot64.learning.progress import progress_reset_at
@@ -110,16 +115,21 @@ def _observations(
 
     # Famous-game content uses skill_mapping in apply_content_attempt. Puzzle
     # runs also persist ContentAttempt rows, but update puzzle Elo/FSRS only.
+    # Repeat answers were recorded without counting, so they are not replayed.
+    uncounted = select(UncountedContentAttempt.attempt_id).where(
+        UncountedContentAttempt.player_id == player_id
+    )
     content = session.exec(
         select(ContentAttempt, ContentItem)
         .join(ContentItem, col(ContentItem.id) == ContentAttempt.item_id)
-        .where(ContentAttempt.player_id == player_id, ContentItem.domain == "famous_games")
+        .where(
+            ContentAttempt.player_id == player_id,
+            ContentItem.domain == "famous_games",
+            col(ContentAttempt.id).not_in(uncounted),
+        )
     ).all()
     for content_attempt, item in content:
-        if (
-            content_attempt.completed_at is None
-            or content_attempt.response_payload.get("scored") is False
-        ):
+        if content_attempt.completed_at is None:
             continue
         for skill_id, weight in item.skill_mapping.items():
             if weight > 0:

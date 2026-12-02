@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import io
 import sqlite3
+import time
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from typing import Any
@@ -11,9 +14,10 @@ from zipfile import ZipFile
 import chess
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import event, func, insert
+from sqlalchemy import Engine, event, func, insert
 from sqlmodel import Session, select
 
+from spot64.api.app import app
 from spot64.api.game_deletion import delete_owned_games
 from spot64.api.middleware import IdempotencyRecord
 from spot64.api.models import PlayerProfile
@@ -37,6 +41,7 @@ from spot64.learning.profiling.models import ProfileObservation, SkillState
 from spot64.learning.profiling.profile_update import apply_analysis_observation
 from spot64.learning.progress import progress_generation
 from spot64.learning.scheduling.spaced_repetition import ReviewSchedule, ScheduleReviewObservation
+from spot64.persistence.database import get_session
 from tests.integration.test_data_lifecycle import create_game_records
 from tests.integration.test_lesson_attempts import create_persisted_lesson
 from tests.integration.test_pattern_recurrence import (
@@ -76,7 +81,7 @@ def test_pasting_the_same_game_again_points_to_the_saved_copy(client: TestClient
     first = import_game(client, owner)
 
     again = client.post(
-        "/v1/games", headers=owner, json={"player_id": OWNER, "owner_color": "black", "pgn": PGN}
+        "/v1/games", headers=owner, json={"player_id": OWNER, "owner_color": "white", "pgn": PGN}
     )
     assert again.status_code == 409
     assert again.json()["detail"] == {
@@ -85,10 +90,57 @@ def test_pasting_the_same_game_again_points_to_the_saved_copy(client: TestClient
         "game_id": first,
     }
     assert game_ids(client, owner) == {first}
-    # Another player's copy, and a game with the same moves on another date, are new games.
+    # Another player's copy is theirs. The same moves from the other side, at another event
+    # or on another date are new games for the owner.
     import_game(client, other, OTHER)
+    black_side = client.post(
+        "/v1/games", headers=owner, json={"player_id": OWNER, "owner_color": "black", "pgn": PGN}
+    )
+    assert black_side.status_code == 200, black_side.text
+    import_game(client, owner, pgn=PGN.replace("Deletion test", "Rematch"))
     import_game(client, owner, pgn=PGN.replace('[Result "*"]', '[Date "2026.01.02"]\n[Result "*"]'))
-    assert len(game_ids(client, owner)) == 2
+    assert len(game_ids(client, owner)) == 4
+
+
+def test_simultaneous_pastes_of_the_same_game_save_one_copy(
+    client: TestClient, db_session: Session
+) -> None:
+    owner = register(client, OWNER)
+    engine = db_session.get_bind()
+    assert isinstance(engine, Engine)
+    previous = app.dependency_overrides[get_session]
+
+    def independent_session() -> Iterator[Session]:
+        with Session(engine) as session:
+            yield session
+
+    def slow_game_insert(*args: Any) -> None:
+        # Hold every request between its duplicate check and its insert, so an unfenced
+        # check lets all of them pass before any copy is saved.
+        if args[2].startswith("INSERT INTO game "):
+            time.sleep(0.2)
+
+    app.dependency_overrides[get_session] = independent_session
+    event.listen(engine, "before_cursor_execute", slow_game_insert)
+    try:
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            statuses = list(
+                pool.map(
+                    lambda _: (
+                        client.post(
+                            "/v1/games",
+                            headers=owner,
+                            json={"player_id": OWNER, "owner_color": "white", "pgn": PGN},
+                        ).status_code
+                    ),
+                    range(8),
+                )
+            )
+    finally:
+        event.remove(engine, "before_cursor_execute", slow_game_insert)
+        app.dependency_overrides[get_session] = previous
+    assert sorted(statuses) == [200] + [409] * 7
+    assert len(game_ids(client, owner)) == 1
 
 
 def game_ids(client: TestClient, auth: dict[str, str], player: str = OWNER) -> set[str]:

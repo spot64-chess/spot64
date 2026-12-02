@@ -212,13 +212,16 @@ describe('FamousGameStudyScreen', () => {
     expect(ApiClient.recordFamousGameAttempt).toHaveBeenLastCalledWith(game.id, expect.objectContaining({ decision_id: 'next', response_payload: { move: 'Bb5' } }));
   });
 
-  it('starts a server-backed play session from the question position even after the answer', async () => {
+  it('plays on from the position on the board as the side the question asked about', async () => {
     const onPlayFromHere = vi.fn();
     await openGame(onPlayFromHere);
     pointerMove('g1', 'f3');
     await screen.findByText('Correct.');
     fireEvent.click(screen.getByRole('button', { name: 'Play on from here' }));
-    await waitFor(() => expect(onPlayFromHere).toHaveBeenCalledWith(expect.objectContaining({ id: 'session-1' }), question.fen));
-    expect(ApiClient.createPlaySession).toHaveBeenCalledWith(expect.objectContaining({ player_id: 'player-1', initial_fen: question.fen }));
+    const shown = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2';
+    await waitFor(() => expect(onPlayFromHere).toHaveBeenCalledWith(expect.objectContaining({ id: 'session-1' }), shown));
+    expect(ApiClient.createPlaySession).toHaveBeenCalledWith(expect.objectContaining({
+      player_id: 'player-1', initial_fen: shown, player_color: 'white',
+    }));
   });
 });

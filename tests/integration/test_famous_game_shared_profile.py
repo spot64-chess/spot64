@@ -9,7 +9,7 @@ from sqlmodel import select
 
 from spot64.api.app import app
 from spot64.api.models import Player, PlayerCredential, PlayerProfile, issue_player_token
-from spot64.content.models import ContentAttempt, ContentItem
+from spot64.content.models import ContentAttempt, ContentItem, UncountedContentAttempt
 from spot64.learning.profiling.models import SkillState
 from spot64.persistence.database import create_db_and_tables, get_session
 
@@ -137,11 +137,13 @@ def test_only_first_famous_game_outcome_updates_skills(first_payload: dict[str, 
         assert len(attempts) == 2
         assert attempts[first.json()["id"]].response_payload == {
             **first_payload,
-            "scored": True,
             "decision_id": "opera-open-lines",
         }
         assert attempts[second.json()["id"]].response_payload["move"] == "Nxb5"
-        assert attempts[second.json()["id"]].response_payload["scored"] is False
+        uncounted = session.exec(
+            select(UncountedContentAttempt).where(UncountedContentAttempt.player_id == player_id)
+        ).all()
+        assert [row.attempt_id for row in uncounted] == [second.json()["id"]]
 
 
 def test_simultaneous_famous_game_attempts_score_once() -> None:

@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { OpeningExplorerScreen } from './OpeningExplorerScreen';
+import { OPENING_FAMILIES_STORAGE_KEY, OpeningExplorerScreen } from './OpeningExplorerScreen';
 import { ApiClient } from '../api/client';
 import type { MissionCheckRead, OpeningFamilyRead } from '../api/types';
 
@@ -24,6 +24,7 @@ const families: OpeningFamilyRead[] = [
 
 beforeEach(() => {
   vi.restoreAllMocks();
+  localStorage.clear();
   vi.spyOn(ApiClient, 'getOpeningFamilies').mockResolvedValue(families);
   vi.spyOn(ApiClient, 'checkOpeningMission').mockImplementation(async (_family, _mission, moves) => ({
     met: moves.length > italianLine.length,
@@ -118,5 +119,35 @@ describe('OpeningExplorerScreen', () => {
     await act(async () => { complete({ met: true, moves_after_line: 1 }); });
     expect(screen.queryByText('Mission met.')).not.toBeInTheDocument();
     expect(screen.getByText('Not yet: Develop both minor pieces before starting an attack.')).toBeInTheDocument();
+  });
+
+  it('keeps the openings from the last visit for exploring while not connected', async () => {
+    const first = render(<OpeningExplorerScreen />);
+    await screen.findByRole('button', { name: 'Italian Game' });
+    expect(JSON.parse(localStorage.getItem(OPENING_FAMILIES_STORAGE_KEY) ?? 'null')).toEqual(families);
+    first.unmount();
+
+    vi.mocked(ApiClient.getOpeningFamilies).mockRejectedValue(new Error('offline'));
+    vi.mocked(ApiClient.checkOpeningMission).mockRejectedValue(new Error('offline'));
+    render(<OpeningExplorerScreen />);
+    expect(await screen.findByText(/Not connected: these are the openings from your last visit/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Italian Game' }));
+    expect(await screen.findByText('Could not check the missions.')).toBeInTheDocument();
+    expect(screen.getByText(/The Italian Game line ends here/)).toBeInTheDocument();
+    expect(screen.queryByText('Mission met.')).not.toBeInTheDocument();
+
+    vi.mocked(ApiClient.getOpeningFamilies).mockResolvedValue(families);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByText(/Not connected/)).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
+  it('offers to try again when no openings were saved', async () => {
+    vi.mocked(ApiClient.getOpeningFamilies).mockRejectedValueOnce(new Error('offline'));
+    render(<OpeningExplorerScreen />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load opening families.');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('button', { name: 'Italian Game' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

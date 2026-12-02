@@ -52,7 +52,13 @@ from spot64.chess.games.participants import player_color
 from spot64.chess.games.pgn import build_pgn
 from spot64.chess.positions.models import Position
 from spot64.coach.models import CoachStudentLink
-from spot64.content.models import ContentAttempt, ContentItem, LessonAttempt, StudySession
+from spot64.content.models import (
+    ContentAttempt,
+    ContentItem,
+    LessonAttempt,
+    StudySession,
+    UncountedContentAttempt,
+)
 from spot64.content.puzzle_mode_models import PuzzleModeBinding
 from spot64.content.puzzle_practice import lock_puzzle_player
 from spot64.content.puzzle_practice_models import (
@@ -138,6 +144,8 @@ class ExportArchive(BaseModel):
     schedule_review_observations: list[dict[str, Any]] = Field(default_factory=list)
     study_sessions: list[dict[str, Any]] = Field(default_factory=list)
     content_attempts: list[dict[str, Any]] = Field(default_factory=list)
+    # Archives from before repeat answers were recorded omit this: every attempt counted.
+    uncounted_content_attempts: list[dict[str, Any]] = Field(default_factory=list)
     puzzle_runs: list[dict[str, Any]] = Field(default_factory=list)
     puzzle_mode_bindings: list[dict[str, Any]] = Field(default_factory=list)
     puzzle_content_items: list[dict[str, Any]] = Field(default_factory=list)
@@ -2200,6 +2208,9 @@ def export_player_data(
     content_attempts = session.exec(
         select(ContentAttempt).where(col(ContentAttempt.player_id) == player_id)
     ).all()
+    uncounted_content_attempts = session.exec(
+        select(UncountedContentAttempt).where(col(UncountedContentAttempt.player_id) == player_id)
+    ).all()
     puzzle_runs = session.exec(select(PuzzleRun).where(col(PuzzleRun.player_id) == player_id)).all()
     puzzle_mode_bindings = session.exec(
         select(PuzzleModeBinding).where(col(PuzzleModeBinding.player_id) == player_id)
@@ -2318,6 +2329,9 @@ def export_player_data(
         study_sessions=[study_session.model_dump(mode="json") for study_session in study_sessions],
         content_attempts=[
             content_attempt.model_dump(mode="json") for content_attempt in content_attempts
+        ],
+        uncounted_content_attempts=[
+            uncounted.model_dump(mode="json") for uncounted in uncounted_content_attempts
         ],
         puzzle_runs=[run.model_dump(mode="json") for run in puzzle_runs],
         puzzle_mode_bindings=[binding.model_dump(mode="json") for binding in puzzle_mode_bindings],
@@ -2612,6 +2626,10 @@ def import_player_data(
         content_attempts = [
             ContentAttempt.model_validate(data) for data in archive.content_attempts
         ]
+        uncounted_content_attempts = [
+            UncountedContentAttempt.model_validate(data)
+            for data in archive.uncounted_content_attempts
+        ]
         session_hint_reveals = [
             SessionHintReveal.model_validate(data) for data in archive.session_hint_reveals
         ]
@@ -2784,6 +2802,7 @@ def import_player_data(
     analyses_by_id = {analysis.id: analysis for analysis in engine_analyses}
     lesson_opportunity_ids = {opportunity.id for opportunity in lesson_opportunities}
     transfer_position_ids = {position.id for position in transfer_positions}
+    content_attempt_ids = {attempt.id for attempt in content_attempts}
     has_foreign_owner = (
         player.id != player_id
         or profile is not None
@@ -2867,6 +2886,13 @@ def import_player_data(
             and content_attempt.session_id not in study_session_ids
             for content_attempt in content_attempts
         )
+        # A repeat answer belongs to one of the player's own archived attempts, once.
+        or any(
+            uncounted.player_id != player_id or uncounted.attempt_id not in content_attempt_ids
+            for uncounted in uncounted_content_attempts
+        )
+        or len({uncounted.attempt_id for uncounted in uncounted_content_attempts})
+        != len(uncounted_content_attempts)
     )
     if has_foreign_owner:
         raise HTTPException(
@@ -3096,6 +3122,7 @@ def import_player_data(
         session.add(event)
     for content_attempt in content_attempts:
         session.add(content_attempt)
+    session.add_all(uncounted_content_attempts)
 
     for lesson_attempt in lesson_attempts:
         session.add(lesson_attempt)
@@ -3313,6 +3340,13 @@ def delete_player_data(
                 select(ContentAttempt).where(col(ContentAttempt.player_id) == player_id)
             ).all()
         ),
+        "uncounted_content_attempts": len(
+            session.exec(
+                select(UncountedContentAttempt).where(
+                    col(UncountedContentAttempt.player_id) == player_id
+                )
+            ).all()
+        ),
         "puzzle_runs": len(
             session.exec(select(PuzzleRun).where(col(PuzzleRun.player_id) == player_id)).all()
         ),
@@ -3417,6 +3451,9 @@ def delete_player_data(
     if owned_game_ids:
         session.exec(delete(AnalysisJob).where(col(AnalysisJob.game_id).in_(owned_game_ids)))
         session.exec(delete(Position).where(col(Position.game_id).in_(owned_game_ids)))
+    session.exec(
+        delete(UncountedContentAttempt).where(col(UncountedContentAttempt.player_id) == player_id)
+    )
     session.exec(delete(ContentAttempt).where(col(ContentAttempt.player_id) == player_id))
     session.exec(delete(PuzzleRun).where(col(PuzzleRun.player_id) == player_id))
     session.exec(delete(StudySession).where(col(StudySession.player_id) == player_id))

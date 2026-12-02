@@ -12,7 +12,7 @@ from spot64.api.auth import require_authenticated_player
 from spot64.api.models import PlayerProfile
 from spot64.content.famous_games.curated import FAMOUS_GAMES
 from spot64.content.famous_games.models import FamousGamePayload
-from spot64.content.models import ContentAttempt, ContentItem
+from spot64.content.models import ContentAttempt, ContentItem, UncountedContentAttempt
 from spot64.learning.profiling.models import SkillState
 from spot64.learning.profiling.profile_update import apply_content_attempt
 from spot64.persistence.database import get_session
@@ -169,7 +169,6 @@ def record_famous_game_attempt(
         response_payload={
             **({"revealed": True} if revealed else {"move": move}),
             "decision_id": attempt_in.decision_id,
-            "scored": scored,
         },
         started_at=datetime.now(UTC),
         completed_at=datetime.now(UTC),
@@ -188,6 +187,8 @@ def record_famous_game_attempt(
         )
         for skill in updated_skills:
             session.add(skill)
+    else:
+        session.add(UncountedContentAttempt(attempt_id=attempt.id, player_id=attempt.player_id))
 
     result = AttemptRead(
         id=attempt.id,

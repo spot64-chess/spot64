@@ -285,6 +285,7 @@ def test_deletion_dry_run_reports_complete_owned_data(client: TestClient, db_ses
         "schedule_review_observations": 0,
         "study_sessions": 0,
         "content_attempts": 0,
+        "uncounted_content_attempts": 0,
         "puzzle_runs": 0,
         "puzzle_mode_bindings": 0,
         "repertoires": 0,
