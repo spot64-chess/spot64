@@ -44,7 +44,7 @@ test.describe('without data', () => {
     ['games-empty', '/games', 'No games yet'],
     ['training-empty', '/training', 'No training lessons available'],
     ['profile-empty', '/profile', 'Your skills'],
-    ['coach-empty', '/coach', 'Pattern ledger'],
+    ['coach-empty', '/coach', 'No students share with you yet'],
     ['not-found', '/no-such-page', 'Page not found'],
   ] as const) {
     test(name, async ({ page, data }, info) => {
@@ -372,8 +372,12 @@ test.describe('study, progress and settings', () => {
 test('coach', async ({ page, data }, info) => {
   await signIn(page, data.coach);
   await page.goto('/coach');
-  await shows(page, 'Evidence trail');
+  await shows(page, 'Weakest skill');
   await photograph(page, info, 'coach');
+  await page.getByRole('region', { name: 'Your students' }).getByRole('button').first().click();
+  await shows(page, 'Back to all students');
+  await shows(page, 'Show all');
+  await photograph(page, info, 'coach-student');
 });
 
 test.describe('desktop app', () => {

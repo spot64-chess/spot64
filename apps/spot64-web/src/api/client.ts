@@ -8,6 +8,8 @@ import type {
   AttemptCreate,
   AttemptRead,
   CoachDashboard,
+  CoachStudentDetail,
+  SharedCoachesRead,
   FamousGameRead,
   HabitSummaryRead,
   GameCreate,
@@ -967,14 +969,37 @@ export class ApiClient {
     return this.getPlayerResource<PatternsReport>(playerId, 'patterns');
   }
 
+  /** The coach's students, one summary each. */
   static async getCoachDashboard(coachId: string): Promise<CoachDashboard> {
-    const response = await apiFetch(`${apiBase()}/coaches/${coachId}/dashboard`, {
-      headers: getPlayerAuthorizationHeader(coachId),
-    });
-    if (!response.ok) {
-      throw new Error(`Failed to fetch coach dashboard: ${response.statusText}`);
-    }
-    const json = await response.json();
-    return json as unknown as CoachDashboard;
+    return this.coachRequest<CoachDashboard>(coachId, `/coaches/${encodeURIComponent(coachId)}/dashboard`, 'Could not load your students');
+  }
+
+  /** One linked student's details, loaded only when the coach opens them. */
+  static async getCoachStudent(coachId: string, studentId: string): Promise<CoachStudentDetail> {
+    return this.coachRequest<CoachStudentDetail>(coachId,
+      `/coaches/${encodeURIComponent(coachId)}/students/${encodeURIComponent(studentId)}`, 'Could not load this student');
+  }
+
+  /** The coaches this player shares their progress with. */
+  static async getSharedCoaches(playerId: string): Promise<SharedCoachesRead> {
+    return this.coachRequest<SharedCoachesRead>(playerId, `/players/${encodeURIComponent(playerId)}/coaches`, 'Could not load your coaches');
+  }
+
+  /** Share this player's progress with the coach whose code (player id) they entered. */
+  static async shareWithCoach(playerId: string, coachCode: string): Promise<void> {
+    await this.coachRequest<unknown>(playerId,
+      `/coaches/${encodeURIComponent(coachCode)}/students/${encodeURIComponent(playerId)}`, 'Could not share with this coach', 'POST');
+  }
+
+  static async stopSharingWithCoach(playerId: string, coachId: string): Promise<void> {
+    await this.coachRequest<unknown>(playerId,
+      `/coaches/${encodeURIComponent(coachId)}/students/${encodeURIComponent(playerId)}`, 'Could not stop sharing', 'DELETE');
+  }
+
+  private static async coachRequest<T>(playerId: string, path: string, failure: string, method: 'GET' | 'POST' | 'DELETE' = 'GET'): Promise<T> {
+    const response = await apiFetch(`${apiBase()}${path}`, { method, headers: getPlayerAuthorizationHeader(playerId) });
+    const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
+    if (!response.ok) throw new ApiRequestError(`${failure}: ${errorDetailText(body, response.statusText)}`, response.status);
+    return body as T;
   }
 }

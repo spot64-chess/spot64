@@ -41,6 +41,7 @@
 
 .settings-stack { display: grid; gap: var(--space-4); justify-items: start; }
 .settings-stack > :is(h2, .ui-field, .ui-status, .settings-stack) { width: 100%; }
+.settings-coaches { padding: 0; }
 .settings-reset__scope { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
 .settings-reset__scope > p { margin: 0; padding: var(--space-4); background: var(--surface-2); border: 1px solid var(--line); border-top: 3px solid var(--danger); border-radius: var(--radius-sm); }
 .settings-reset__scope > p + p { border-top-color: var(--success); }

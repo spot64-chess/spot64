@@ -11,7 +11,7 @@ Spot64 is a local-first chess practice and learning application. It records game
 - [Play a game](#play-a-game) and [use hints](#hints-during-play)
 - [Import and analyse a PGN](#import-and-analyse-a-pgn) and [review every move](#move-by-move-game-review)
 - [Delete games](#delete-games)
-- [Practise a repertoire](#practise-a-repertoire) and [save a coach packet](#before-and-after-practice)
+- [Practise a repertoire](#practise-a-repertoire), [save a coach packet](#before-and-after-practice) or [share with a coach](#share-with-a-coach)
 - [Train from diagnosed positions](#train-from-diagnosed-positions) and [inspect patterns](#the-pattern-with-its-evidence)
 - [Daily goals and tracked pattern evidence](#daily-goals-and-tracked-pattern-evidence)
 - [Use coach mode](#use-coach-mode), [optional local wording](#optional-local-explanation-wording) and [transfer measurement](#transfer-measurement)
@@ -732,7 +732,13 @@ historical awards under new policy or refreshed catalog ratings.
 - **Library → Opening Explorer** supplies opening-family missions and your [saved repertoires](#practise-a-repertoire).
 - **Library → Famous Games** provides guided historical-game study. Recording a prediction requires the studying player's bearer token; another player cannot submit attempts or change that player's skills.
 - **Library → Community lesson packs** installs a local JSON file and verifies lessons before play. See [the format, provenance and verification guide](lesson-packs.md). Pack play never changes progress, schedules, skills or diagnosis. Exported player archives exclude packs: keep the original file to reinstall and verify after restore.
-- **Coach** opens the Coach workspace (its pattern ledger) with linked-student information for coach identities with relationships.
+- **Coach** lists the students who share their progress with you, one row each with their weakest skill, recurring pattern and puzzle rating. Open a student to see their skills, recurring pattern, ratings, before and after practice and evidence records; **Back to all students** (or the browser's Back) returns to the list. **Your coach code** is what a student enters to share with you.
+
+### Share with a coach
+
+In **Settings → Share with a coach**, enter your coach's code (shown under **Your coach code** on their **Coach** page) and select **Share**. Your coach then sees your skills, your recurring pattern, your ratings, before and after practice and your evidence records. They cannot open or replay your games, practise for you or change anything. **Coaches you share with** lists each coach; select **Stop sharing** and confirm to remove one, and they lose access at once.
+
+Sharing works when you and your coach use the same Spot64 server. To share from your own computer instead, use **Download for your coach** on Profile and send the ZIP.
 
 ### Practise a repertoire
 

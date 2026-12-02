@@ -1,6 +1,10 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+import asyncio
+from datetime import datetime
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
@@ -11,25 +15,47 @@ from spot64.api.reports import (
     PatternsSummaryReport,
     read_player_evidence,
     read_player_patterns,
+    read_player_progress,
 )
 from spot64.api.strength import StrengthRead, read_strength
 from spot64.coach.models import CoachStudentLink
+from spot64.learning.pattern_recurrence import PatternRecurrenceReport, read_pattern_recurrence
 from spot64.persistence.database import get_session
 
 router = APIRouter(prefix="/v1/coaches", tags=["coaches"])
 
 
-class CoachStudentDashboard(BaseModel):
+class CoachStudentSummary(BaseModel):
     student_id: str
     profile: PlayerProfileRead
+    linked_at: datetime
+    skills: list[dict[str, Any]]
     patterns: PatternsSummaryReport
-    evidence: EvidenceReport
     strength: StrengthRead
+
+
+class CoachStudentDetail(CoachStudentSummary):
+    recurrence: PatternRecurrenceReport
+    evidence: EvidenceReport
 
 
 class CoachDashboard(BaseModel):
     coach_id: str
-    students: list[CoachStudentDashboard]
+    students: list[CoachStudentSummary]
+
+
+def _read_student_summary(link: CoachStudentLink, session: Session) -> CoachStudentSummary:
+    student_id = link.student_id
+    return CoachStudentSummary(
+        student_id=student_id,
+        profile=read_player_profile(student_id, session),
+        linked_at=link.created_at,
+        skills=read_player_progress(student_id, session).skills,
+        patterns=PatternsSummaryReport.model_validate(
+            read_player_patterns(student_id, session), from_attributes=True
+        ),
+        strength=read_strength(student_id, session),
+    )
 
 
 @router.get("/{coach_id}/dashboard", response_model=CoachDashboard)
@@ -40,20 +66,34 @@ def get_coach_dashboard(
 ) -> CoachDashboard:
     require_player_token(request, coach_id, session)
     links = session.exec(
-        select(CoachStudentLink)
-        .where(CoachStudentLink.coach_id == coach_id)
-        .order_by(CoachStudentLink.student_id)
+        select(CoachStudentLink).where(CoachStudentLink.coach_id == coach_id)
     ).all()
-    students = [
-        CoachStudentDashboard(
-            student_id=link.student_id,
-            profile=read_player_profile(link.student_id, session),
-            patterns=PatternsSummaryReport.model_validate(
-                read_player_patterns(link.student_id, session).model_dump()
-            ),
-            evidence=read_player_evidence(link.student_id, session),
-            strength=read_strength(link.student_id, session),
+    students = [_read_student_summary(link, session) for link in links]
+    students.sort(
+        key=lambda student: (
+            student.profile.display_name is None,
+            (student.profile.display_name or "").casefold(),
+            student.student_id,
         )
-        for link in links
-    ]
+    )
     return CoachDashboard(coach_id=coach_id, students=students)
+
+
+@router.get("/{coach_id}/students/{student_id}", response_model=CoachStudentDetail)
+def get_coach_student(
+    coach_id: str,
+    student_id: str,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> CoachStudentDetail:
+    require_player_token(request, coach_id, session)
+    link = session.get(CoachStudentLink, (coach_id, student_id))
+    if link is None:
+        raise HTTPException(status_code=404, detail="This player does not share with you")
+
+    summary = _read_student_summary(link, session)
+    return CoachStudentDetail(
+        **dict(summary),
+        recurrence=asyncio.run(read_pattern_recurrence(student_id, session)),
+        evidence=read_player_evidence(student_id, session),
+    )

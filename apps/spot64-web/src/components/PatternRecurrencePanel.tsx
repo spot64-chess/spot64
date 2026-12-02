@@ -11,11 +11,11 @@ function Coverage({ values }: { values: Record<string, number> }) {
   </li>)}</ul>;
 }
 
-function Period({ name, period }: { name: string; period: RecurrencePeriod }) {
+function Period({ name, period, forCoach }: { name: string; period: RecurrencePeriod; forCoach: boolean }) {
   return <section aria-label={name}>
     <h4>{name}</h4>
     <p>{period.occurrences === null || period.per_100_moves === null ? 'Not enough games'
-      : `${period.games} games, ${period.owner_moves} of your moves: ${period.occurrences} times (${period.per_100_moves.toFixed(2)} per 100 moves)`}</p>
+      : `${period.games} games, ${period.owner_moves} of ${forCoach ? 'their' : 'your'} moves: ${period.occurrences} times (${period.per_100_moves.toFixed(2)} per 100 moves)`}</p>
   </section>;
 }
 
@@ -98,31 +98,7 @@ export function PatternRecurrencePanel({ playerId }: { playerId: string }) {
     <p>How often a mistake shows up in your imported online games before and after you first practised it.</p>
     {error ? <div role="alert"><p>Pattern comparison unavailable: {error}</p></div> : null}
     {!report && !error ? <p role="status">Loading pattern comparison…</p> : null}
-    {report ? <>
-      {report.patterns.length === 0 ? <p>Practise a recurring pattern to see whether it shows up less in your games.</p> : null}
-      {report.patterns.flatMap(pattern => pattern.first_training_at ? [<section key={pattern.code} aria-label={pattern.name}>
-        <h3>{pattern.name}</h3>
-        <p><strong>{pattern.status === 'comparison' ? 'Compared' : `Not enough games yet: needs ${report.minimum_games_per_period} games on each side with at least ${report.minimum_owner_moves_per_game} of your moves; so far ${pattern.before.games} before and ${pattern.after.games} after.`}</strong></p>
-        <p>First practised <time dateTime={pattern.first_training_at}>{new Date(pattern.first_training_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</time></p>
-        <div className="period-grid"><Period name="Before practice" period={pattern.before} />
-          <Period name="After practice" period={pattern.after} /></div>
-      </section>] : [])}
-      {report.patterns.some(pattern => !pattern.first_training_at)
-        ? <p>Not practised yet: {report.patterns.filter(pattern => !pattern.first_training_at).map(pattern => pattern.name).join(', ')}.</p>
-        : null}
-      <Rules title="How this is counted">
-        <p>Games are grouped by the first completed practice attempt for each pattern since the learning reset, whether correct or incorrect. We use when games started (PGN UTC), not when you imported them.</p>
-        <p>Each side needs {report.minimum_games_per_period} finished, fully analysed games with at least {report.minimum_owner_moves_per_game} of your moves in each game. Missing evidence is unavailable, not zero.</p>
-        <p>{report.caveat}</p>
-        <p><strong>Library coverage and exclusions</strong></p>
-        <Coverage values={report.coverage} />
-        {report.patterns.map(pattern => <div key={pattern.code}>
-          <p><strong>{pattern.name}</strong>: {pattern.reason}</p>
-          <PeriodDetails name="Before practice" period={pattern.before} />
-          <PeriodDetails name="After practice" period={pattern.after} />
-        </div>)}
-      </Rules>
-    </> : null}
+    {report ? <RecurrenceReportBody report={report} /> : null}
     <p>Download for your coach: a ZIP with these patterns and the positions from your games. Anyone you share it with sees those positions.</p>
     <div className="working-actions"><button onClick={() => void downloadPacket()} disabled={downloading}>
       {downloading ? 'Preparing…' : 'Download for your coach'}
@@ -132,3 +108,34 @@ export function PatternRecurrencePanel({ playerId }: { playerId: string }) {
     {downloadError ? <p role="alert">Coach packet unavailable: {downloadError}</p> : null}
   </Panel>;
 }
+
+/** The comparison itself; `forCoach` words it about the student. */
+export function RecurrenceReportBody({ report, forCoach = false }: { report: PatternRecurrenceReport; forCoach?: boolean }) {
+  const your = forCoach ? 'their' : 'your';
+  return <>
+    {report.patterns.length === 0 ? <p>{forCoach ? 'No recurring pattern practised yet.' : 'Practise a recurring pattern to see whether it shows up less in your games.'}</p> : null}
+    {report.patterns.flatMap(pattern => pattern.first_training_at ? [<section key={pattern.code} aria-label={pattern.name}>
+      <h3>{pattern.name}</h3>
+      <p><strong>{pattern.status === 'comparison' ? 'Compared' : `Not enough games yet: needs ${report.minimum_games_per_period} games on each side with at least ${report.minimum_owner_moves_per_game} of ${your} moves; so far ${pattern.before.games} before and ${pattern.after.games} after.`}</strong></p>
+      <p>First practised <time dateTime={pattern.first_training_at}>{new Date(pattern.first_training_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</time></p>
+      <div className="period-grid"><Period name="Before practice" period={pattern.before} forCoach={forCoach} />
+        <Period name="After practice" period={pattern.after} forCoach={forCoach} /></div>
+    </section>] : [])}
+    {report.patterns.some(pattern => !pattern.first_training_at)
+      ? <p>Not practised yet: {report.patterns.filter(pattern => !pattern.first_training_at).map(pattern => pattern.name).join(', ')}.</p>
+      : null}
+    <Rules title="How this is counted">
+      <p>Games are grouped by the first completed practice attempt for each pattern since the learning reset, whether correct or incorrect. We use when games started (PGN UTC), {forCoach ? 'not when they were imported' : 'not when you imported them'}.</p>
+      <p>Each side needs {report.minimum_games_per_period} finished, fully analysed games with at least {report.minimum_owner_moves_per_game} of {your} moves in each game. Missing evidence is unavailable, not zero.</p>
+      <p>{report.caveat}</p>
+      <p><strong>Library coverage and exclusions</strong></p>
+      <Coverage values={report.coverage} />
+      {report.patterns.map(pattern => <div key={pattern.code}>
+        <p><strong>{pattern.name}</strong>: {pattern.reason}</p>
+        <PeriodDetails name="Before practice" period={pattern.before} />
+        <PeriodDetails name="After practice" period={pattern.after} />
+      </div>)}
+    </Rules>
+  </>;
+}
+

@@ -137,7 +137,7 @@ for (const width of [1280, 390]) {
         ['Play', '/play', 'Play against Spot64'],
         ['Review', '/games', 'Your games'],
         ['Train', '/training', 'Train'],
-        ['Coach', '/coach', 'Pattern ledger'],
+        ['Coach', '/coach', 'Coach'],
         ['Today', '/', 'Today'],
       ]) {
         await openPlace(label);

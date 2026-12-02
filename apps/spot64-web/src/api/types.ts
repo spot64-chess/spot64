@@ -860,17 +860,40 @@ export interface EvidenceReport {
   evidence_items: EvidenceItemRead[];
 }
 
-export interface CoachStudentDashboard {
+/** A student's recurring patterns as their coach sees them: no links into the student's games. */
+export type PatternsSummaryReport = Omit<PatternsReport, 'skill_moves'>;
+
+/** One row of the coach's student list. */
+export interface CoachStudentSummary {
   student_id: string;
   profile: PlayerProfileRead;
+  linked_at: string;
+  skills: ProgressSkillRead[];
+  patterns: PatternsSummaryReport;
   strength: StrengthRead;
-  patterns: PatternsReport;
-  evidence: EvidenceReport;
 }
 
 export interface CoachDashboard {
   coach_id: string;
-  students: CoachStudentDashboard[];
+  students: CoachStudentSummary[];
+}
+
+/** One opened student: the summary plus before and after practice and the evidence records. */
+export interface CoachStudentDetail extends CoachStudentSummary {
+  recurrence: PatternRecurrenceReport;
+  evidence: EvidenceReport;
+}
+
+/** A coach the player shares their progress with. */
+export interface SharedCoachRead {
+  coach_id: string;
+  display_name: string | null;
+  linked_at: string;
+}
+
+export interface SharedCoachesRead {
+  player_id: string;
+  coaches: SharedCoachRead[];
 }
 
 export interface ProgressSkillRead {

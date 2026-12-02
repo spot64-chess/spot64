@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { ApiClient } from '../api/client';
-import type { PatternsReport } from '../api/types';
+import type { PatternsReport, PatternsSummaryReport } from '../api/types';
 import { Panel } from './Primitives';
 import { LongList, Rules } from './Study';
 import { lossText, moveLabel, movePath } from './moveLabel';
 
+/** The top recurring pattern; `owner={false}` is a coach's read-only view of a student's. */
 export function PatternCard({ report, owner = true, onNavigate, children }: {
-  report: PatternsReport;
+  report: PatternsReport | PatternsSummaryReport;
   owner?: boolean;
   onNavigate?: (path: string) => void;
   children?: ReactNode;
@@ -50,7 +51,8 @@ export function PatternCard({ report, owner = true, onNavigate, children }: {
   return <Panel aria-label="Recurring pattern">
     <h2>Recurring pattern</h2>
     <p className="meta">From {report.eligible_game_count} analysed games. A pattern is the same mistake in {report.minimum_occurrences} different games.</p>
-    {report.status === 'insufficient_data' ? <p>Analyse at least {report.minimum_occurrences} of your games to look for patterns.</p>
+    {report.status === 'insufficient_data' ? <p>{owner ? `Analyse at least ${report.minimum_occurrences} of your games to look for patterns.`
+      : `Not enough analysed games yet: a pattern needs ${report.minimum_occurrences}.`}</p>
       : !pattern ? <p>No mistake repeats across {report.minimum_occurrences} games yet.</p>
         : <>
           <h3>{pattern.name}</h3>
@@ -59,7 +61,7 @@ export function PatternCard({ report, owner = true, onNavigate, children }: {
           {owner ? <>
             <LongList items={pattern.supporting_moves ?? []} limit={3} noun="moves">{shown =>
               <ul className="support-list">{shown.map((move, index) => {
-                const skillMove = report.skill_moves?.[pattern.diagnosis]?.find(item => item.game_id === move.game_id && item.ply === move.ply);
+                const skillMove = 'skill_moves' in report ? report.skill_moves[pattern.diagnosis]?.find(item => item.game_id === move.game_id && item.ply === move.ply) : undefined;
                 const loss = lossText(move.loss);
                 return <li key={`${move.game_id}-${move.ply}`}>
                   <a href={movePath(move)}>{skillMove ? moveLabel(skillMove) : `Move in game ${index + 1}`}{loss ? ` · ${loss}` : null}</a>

@@ -110,6 +110,20 @@ def test_dashboard_excludes_an_unlinked_students_patterns_and_evidence(
     dashboard = response.json()
     assert [student["student_id"] for student in dashboard["students"]] == ["linked-student"]
     assert dashboard["students"][0]["patterns"]["player_id"] == "linked-student"
-    assert [
-        item["evidence_id"] for item in dashboard["students"][0]["evidence"]["evidence_items"]
-    ] == ["linked-evidence"]
+    assert "evidence" not in dashboard["students"][0]
+
+    linked_detail = client.get(
+        "/v1/coaches/coach-1/students/linked-student",
+        headers=authorization_header(coach_token),
+    )
+    assert linked_detail.status_code == 200
+    assert [item["evidence_id"] for item in linked_detail.json()["evidence"]["evidence_items"]] == [
+        "linked-evidence"
+    ]
+
+    unlinked_detail = client.get(
+        "/v1/coaches/coach-1/students/unlinked-student",
+        headers=authorization_header(coach_token),
+    )
+    assert unlinked_detail.status_code == 404
+    assert unlinked_detail.json() == {"detail": "This player does not share with you"}

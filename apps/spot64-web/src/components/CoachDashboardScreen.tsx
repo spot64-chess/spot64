@@ -1,112 +1,191 @@
-import { PatternCard } from './PatternCard';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiClient, getOrCreatePlayerId } from '../api/client';
-import type { CoachDashboard } from '../api/types';
-import { EmptyState, Panel } from './Primitives';
-import { LongList } from './Study';
+import type { CoachDashboard, CoachStudentDetail, CoachStudentSummary, EvidenceItemRead } from '../api/types';
+import { PatternCard } from './PatternCard';
+import { RecurrenceReportBody } from './PatternRecurrencePanel';
+import { Panel } from './Primitives';
+import { skillLevel } from './skillLevel';
 import { StrengthSummary } from './StrengthSummary';
+import { LongList, MeterTable, Rules } from './Study';
 
+function studentName(student: CoachStudentSummary): string {
+  return student.profile.display_name ?? 'Unnamed student';
+}
 
-function evidenceSourceLabel(producer: Record<string, unknown>): string | null {
-  const name = producer.name;
-  const version = producer.version;
-  if (typeof name !== 'string') return null;
-  return typeof version === 'string' ? `${name} · ${version}` : name;
+function dateText(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function percent(share: number): string {
+  return `${Math.round(share * 100)}%`;
+}
+
+/** The student opened in the page address, so that Back returns to the list. */
+function studentInAddress(): string | null {
+  return new URLSearchParams(window.location.search).get('student');
+}
+
+function weakestSkill(student: CoachStudentSummary): string {
+  const weakest = [...student.skills].sort((a, b) => a.mastery - b.mastery)[0];
+  return weakest ? `${weakest.name} (${skillLevel(weakest.mastery).toLowerCase()})` : 'No skills yet';
+}
+
+function patternText(student: CoachStudentSummary): string {
+  const pattern = student.patterns.recurring_diagnoses[0];
+  if (pattern) return `${pattern.name}, in ${pattern.occurrence_count} games`;
+  return student.patterns.status === 'insufficient_data' ? 'Not enough analysed games' : 'None yet';
+}
+
+function ratingText(student: CoachStudentSummary): string {
+  return `${Math.round(student.strength.puzzle_rating)}${student.strength.puzzle_provisional ? ', still settling' : ''}`;
+}
+
+function evidenceKind(item: EvidenceItemRead): string {
+  const words = item.kind.replaceAll('_', ' ').replaceAll('-', ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+function CoachCode({ coachId }: { coachId: string }) {
+  const [status, setStatus] = useState('');
+  return <Panel title="Your coach code" className="coach-code">
+    <p>Give this code to a student. They enter it in <strong>Settings → Share with a coach</strong>, and can stop sharing there at any time.</p>
+    <p><code>{coachId}</code></p>
+    <button onClick={() => {
+      void navigator.clipboard.writeText(coachId)
+        .then(() => setStatus('Coach code copied.'))
+        .catch(() => setStatus('Could not copy the code. Select it and copy it instead.'));
+    }}>Copy code</button>
+    <p role="status">{status}</p>
+  </Panel>;
+}
+
+function StudentList({ students, onOpen }: { students: CoachStudentSummary[]; onOpen: (studentId: string) => void }) {
+  return <Panel title="Your students" className="coach-students">
+    {students.length === 0 ? <p>No students share with you yet. A student appears here once they enter your coach code.</p>
+      : <ul>
+        {students.map(student => <li key={student.student_id}>
+          <h3><button className="coach-students__open" data-student={student.student_id} onClick={() => onOpen(student.student_id)}>
+            {studentName(student)}</button></h3>
+          <dl>
+            <div><dt>Weakest skill</dt><dd>{weakestSkill(student)}</dd></div>
+            <div><dt>Recurring pattern</dt><dd>{patternText(student)}</dd></div>
+            <div><dt>Puzzle rating</dt><dd>{ratingText(student)}</dd></div>
+          </dl>
+        </li>)}
+      </ul>}
+  </Panel>;
+}
+
+function StudentSkills({ student }: { student: CoachStudentSummary }) {
+  const skills = [...student.skills].sort((a, b) => a.mastery - b.mastery);
+  return <Panel title="Skills">
+    {skills.length === 0 ? <p>No skills yet. They appear once the student analyses a game or answers a lesson.</p> : <>
+      <MeterTable caption="Skills, weakest first" columns={['Skill', 'Level', 'Estimate']}
+        rows={skills.map(skill => ({ label: skill.name, share: skill.mastery, value: skillLevel(skill.mastery), sample: percent(skill.mastery) }))} />
+      <Rules><p>Each skill starts as a guess and moves with the student's lesson answers, puzzles, Famous Games answers and the good moves in their analysed games. Needs work is below 40%, Improving below 70% and Solid from 70%. Spot64 cannot tell whether they had outside help.</p>
+        <ul>{skills.map(skill => <li key={skill.concept}>{skill.name}: {percent(skill.mastery)}, give or take {percent(skill.uncertainty)}</li>)}</ul></Rules>
+    </>}
+  </Panel>;
+}
+
+function EvidenceRecords({ items }: { items: EvidenceItemRead[] }) {
+  return <Panel title="Evidence records">
+    {items.length === 0 ? <p>No evidence records yet.</p> : <Rules title={`Show ${items.length === 1 ? 'the evidence record' : `all ${items.length} evidence records`}`}>
+      <p>What Spot64 recorded from the student's analysed games and practice, in the engine's own words.</p>
+      <LongList items={items} noun="evidence records" limit={20}>{shown => <ul className="coach-student__evidence">
+        {shown.map(item => <li key={item.evidence_id}><p>{item.claim}</p><p className="meta">{evidenceKind(item)}</p></li>)}
+      </ul>}</LongList>
+    </Rules>}
+  </Panel>;
+}
+
+function StudentView({ coachId, student, onBack }: { coachId: string; student: CoachStudentSummary; onBack: () => void }) {
+  const [detail, setDetail] = useState<CoachStudentDetail | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [request, setRequest] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    setDetail(null); setError(null);
+    ApiClient.getCoachStudent(coachId, student.student_id).then(result => {
+      if (!cancelled) setDetail(result);
+    }).catch((cause: unknown) => {
+      if (!cancelled) setError(cause instanceof Error ? cause.message : 'Could not load this student.');
+    });
+    return () => { cancelled = true; };
+  }, [coachId, student.student_id, request]);
+  const failed = error ? <div role="alert"><p>{error}</p><button onClick={() => setRequest(value => value + 1)}>Try again</button></div> : null;
+  return <>
+    <div className="working-actions"><button onClick={onBack}>Back to all students</button></div>
+    <p className="meta">Sharing with you since {dateText(student.linked_at)}.</p>
+    <StudentSkills student={student} />
+    <PatternCard report={student.patterns} owner={false} />
+    <Panel title="Ratings"><StrengthSummary strength={student.strength} forCoach /></Panel>
+    <Panel title="Before and after practice" className="pattern-progress">
+      <p>How often a mistake shows up in the student's imported online games before and after they first practised it.</p>
+      {failed ?? (detail ? <RecurrenceReportBody report={detail.recurrence} forCoach /> : <p role="status">Loading before and after practice…</p>)}
+    </Panel>
+    {failed ? null : detail ? <EvidenceRecords items={detail.evidence.evidence_items} />
+      : <Panel title="Evidence records"><p role="status">Loading evidence records…</p></Panel>}
+  </>;
 }
 
 export function CoachDashboardScreen() {
   const coachId = getOrCreatePlayerId();
   const [dashboard, setDashboard] = useState<CoachDashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [request, setRequest] = useState(0);
+  const [openId, setOpenId] = useState(studentInAddress);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const returnTo = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    setError(null);
+    ApiClient.getCoachDashboard(coachId).then(response => {
+      if (!cancelled) setDashboard(response);
+    }).catch((cause: unknown) => {
+      if (!cancelled) setError(cause instanceof Error ? cause.message : 'Could not load your students.');
+    });
+    return () => { cancelled = true; };
+  }, [coachId, request]);
 
-    void ApiClient.getCoachDashboard(coachId)
-      .then((response) => {
-        if (!cancelled) setDashboard(response);
-      })
-      .catch((cause: unknown) => {
-        if (!cancelled) {
-          setError(cause instanceof Error ? cause.message : 'Coach dashboard request failed');
-        }
-      });
+  useEffect(() => {
+    const follow = () => setOpenId(studentInAddress());
+    window.addEventListener('popstate', follow);
+    return () => window.removeEventListener('popstate', follow);
+  }, []);
 
-    return () => {
-      cancelled = true;
-    };
-  }, [coachId]);
+  const open = useCallback((studentId: string) => {
+    returnTo.current = studentId;
+    window.history.pushState({}, '', `/coach?student=${encodeURIComponent(studentId)}`);
+    setOpenId(studentId);
+  }, []);
+  const back = useCallback(() => {
+    window.history.pushState({}, '', '/coach');
+    setOpenId(null);
+  }, []);
 
-  if (error) {
-    return (
-      <Panel className="coach-dashboard--error" role="alert">
-        <p className="meta">Coach workspace</p>
-        <h1>Dashboard unavailable</h1>
-        <p>{error}</p>
-      </Panel>
-    );
-  }
+  const student = openId ? dashboard?.students.find(item => item.student_id === openId) ?? null : null;
 
-  if (!dashboard) {
-    return <div role="status" data-testid="coach-dashboard-loading">Loading coach dashboard...</div>;
-  }
+  // Opening a student moves focus to their name; closing returns it to their row.
+  useEffect(() => {
+    if (!dashboard) return;
+    if (student) heading.current?.focus();
+    else if (returnTo.current) [...document.querySelectorAll<HTMLButtonElement>('[data-student]')].find(button => button.dataset.student === returnTo.current)?.focus();
+  }, [dashboard, student]);
 
-  return (
-    <section className="coach-dashboard working-screen" data-testid="coach-dashboard">
-      <header className="coach-dashboard__header">
-        <div>
-          <p className="eyebrow">Coach workspace</p>
-          <h1>Pattern ledger</h1>
-          <p>Evidence-backed observations from students who chose to share their study record.</p>
-        </div>
-      </header>
-
-      {dashboard.students.length === 0 ? (
-        <EmptyState title="No linked students">
-          <p>Students appear here after they explicitly link their account to this coach.</p>
-        </EmptyState>
-      ) : (
-        <div className="coach-dashboard__students">
-          {dashboard.students.map((student) => (
-            <Panel className="coach-student" key={student.student_id}>
-              <header className="coach-student__header">
-                <div>
-                  <p className="eyebrow">Student dossier</p>
-                  <h2>{student.profile.display_name ?? 'Unnamed student'}</h2>
-                </div>
-              </header>
-              <StrengthSummary strength={student.strength} forCoach />
-
-              <section className="coach-student__section" aria-labelledby={`${student.student_id}-patterns`}>
-                <h3 id={`${student.student_id}-patterns`}>Recurring diagnoses</h3>
-                <PatternCard report={student.patterns} owner={false} />
-              </section>
-
-              <section className="coach-student__section" aria-labelledby={`${student.student_id}-evidence`}>
-                <h3 id={`${student.student_id}-evidence`}>Evidence trail</h3>
-                {student.evidence.evidence_items.length === 0 ? (
-                  <p className="coach-student__muted">No verified evidence has been recorded yet.</p>
-                ) : (
-                  <LongList items={student.evidence.evidence_items} noun="evidence records">{shown => <ul className="coach-student__evidence">
-                    {shown.map((item) => {
-                      const source = evidenceSourceLabel(item.producer);
-                      return (
-                        <li key={item.evidence_id}>
-                          <p>{item.claim}</p>
-                          <div>
-                            <span>{item.kind.replaceAll('_', ' ')}</span>
-                            {source ? <span>{source}</span> : null}
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>}</LongList>
-                )}
-              </section>
-            </Panel>
-          ))}
-        </div>
-      )}
-    </section>
-  );
+  return <section className="coach-dashboard working-screen" data-testid="coach-dashboard">
+    <header>
+      <p className="eyebrow">{student ? 'Coach · student' : 'Students who share with you'}</p>
+      <h1 ref={heading} tabIndex={-1}>{student ? studentName(student) : 'Coach'}</h1>
+    </header>
+    {error ? <Panel role="alert" title="Your students"><p>{error}</p><button onClick={() => setRequest(value => value + 1)}>Try again</button></Panel>
+      : !dashboard ? <p role="status" data-testid="coach-dashboard-loading">Loading your students…</p>
+        : student ? <StudentView key={student.student_id} coachId={coachId} student={student} onBack={back} />
+          : <>
+            {openId ? <p role="alert">This student no longer shares with you.</p> : null}
+            <StudentList students={dashboard.students} onOpen={open} />
+            <CoachCode coachId={coachId} />
+          </>}
+  </section>;
 }
