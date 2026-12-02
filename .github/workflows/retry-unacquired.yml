@@ -1,0 +1,40 @@
+name: Retry unacquired jobs
+
+# A hosted runner shortage ("The job was not acquired by Runner of type hosted")
+# fails a job before any step runs, and with it the Gate. Rerun such a run's
+# failed jobs once; a second shortage stays failed for a person to look at.
+# Reads job metadata only: no checkout, so no pull request code runs here.
+on:
+  workflow_run:
+    workflows: [CI, Desktop]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  retry:
+    name: Retry jobs no runner picked up
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Rerun failed jobs when a job never reached a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          unacquired=0
+          for job in $(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" \
+            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | .id'); do
+            if gh api "repos/$GITHUB_REPOSITORY/check-runs/$job/annotations" --jq '.[].message' | grep -q 'was not acquired by Runner'; then
+              echo "Job $job never reached a runner."
+              unacquired=1
+            fi
+          done
+          if [ "$unacquired" = 1 ]; then
+            gh run rerun "$RUN_ID" --failed --repo "$GITHUB_REPOSITORY"
+          else
+            echo "Every failed job ran on a runner; nothing to retry."
+          fi

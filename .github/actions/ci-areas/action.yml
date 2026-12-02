@@ -1,12 +1,15 @@
 name: CI areas
 description: >-
   Select the CI areas the changed files can affect, with scripts/ci_areas.py.
-  Pushes and manual runs select every area. Requires a
+  Pushes, nightly and manual runs select every area. Requires a
   checkout and the pull-requests read permission.
 outputs:
   python:
-    description: Backend tests, static checks and the macOS run
+    description: Backend tests and static checks on Linux
     value: ${{ steps.select.outputs.python }}
+  macos:
+    description: The Python suite on macOS (code that touches the operating system)
+    value: ${{ steps.select.outputs.macos }}
   web:
     description: Web client build, lint, unit tests and Playwright
     value: ${{ steps.select.outputs.web }}

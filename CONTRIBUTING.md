@@ -32,9 +32,10 @@ export SPOT64_DATA_DIR=/tmp/spot64-contributing-data
 
 ## Checks and documentation
 
-CI runs the jobs that a pull request's changed files can affect, as chosen by `scripts/ci_areas.py`: Python tests on Linux and macOS, Python static checks, the web client, the UI layout checks (for web or Python changes), and the desktop shell. A file that no rule recognises runs every job. Every push to `main`, which happens once per merge, runs all of them. The `Gate` job reports the result as the one required check. Locally, run the checks that cover your change ([rule 9](https://github.com/spot64-chess/.github/blob/main/CONTRIBUTING.md#rules)). `scripts/check.sh` has the same sections as CI. Name the ones you need, and run all of them only before a release or when no narrower check covers the change:
+CI runs the jobs that a pull request's changed files can affect, as chosen by `scripts/ci_areas.py`: Python tests and static checks on Linux, the web client, the UI layout checks (for web or Python changes), and the desktop shell. Python on macOS runs on a pull request only for code that touches the operating system (desktop server, persistence, engine and model providers, puzzle import, data export and import, the command line and the Python locks), and the Desktop workflow's installer dry runs and smoke tests only for desktop and packaging changes. A file that no rule recognises runs every job. Every push to `main`, which happens once per merge, and a nightly run on `main` run all of them on every platform; a failed nightly run opens or updates one issue. A job that no hosted runner picked up is rerun once automatically. The `Gate` job reports the result as the one required check. Locally, run the checks that cover your change ([rule 9](https://github.com/spot64-chess/.github/blob/main/CONTRIBUTING.md#rules)). `scripts/check.sh --changed` runs the sections CI would select for your branch, uncommitted files included; or name the sections you need, and run all of them only before a release or when no narrower check covers the change:
 
 ```sh
+scripts/check.sh --changed                    # the sections CI would select for this branch
 scripts/check.sh python-tests python-static   # sections: python-tests, python-static, web, ui, desktop; none runs all
 ```
 

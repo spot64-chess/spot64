@@ -4,24 +4,29 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Nightly: every job, on every platform, against main (scripts/ci_areas.py --all).
+  schedule:
+    - cron: '17 3 * * *'
 
 permissions:
   contents: read
   pull-requests: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # Nightly runs share main's ref but must not cancel a push run, or be cancelled by one.
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   areas:
     # Pull requests run only the jobs their files can affect
-    # (scripts/ci_areas.py). Every push to main runs all of them.
+    # (scripts/ci_areas.py). Every push to main and every nightly run runs all of them.
     name: Select areas
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       python: ${{ steps.areas.outputs.python }}
+      macos: ${{ steps.areas.outputs.macos }}
       web: ${{ steps.areas.outputs.web }}
       desktop: ${{ steps.areas.outputs.desktop }}
     steps:
@@ -77,11 +82,12 @@ jobs:
         run: scripts/check.sh python-tests
 
   python-macos:
-    # The Python suite and static checks on macOS, so pull requests need no
-    # manual Mac run for platform differences those checks can catch.
+    # The Python suite and static checks on macOS. Pull requests run it for code
+    # that touches the operating system (the macos area); pushes to main and
+    # nightly runs always do.
     name: Python (macos-15)
     needs: areas
-    if: needs.areas.outputs.python == 'true'
+    if: needs.areas.outputs.macos == 'true'
     runs-on: macos-15
     timeout-minutes: 45
     steps:
@@ -237,3 +243,17 @@ jobs:
                 ;;
             esac
           done
+
+  nightly-report:
+    # A failed nightly run opens one issue, or comments on the open one.
+    name: Report nightly failure
+    if: always() && github.event_name == 'schedule' && contains(needs.*.result, 'failure')
+    needs: [areas, python-static, python-tests, python-macos, web, ui, desktop, gate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: ./.github/actions/nightly-failure-issue

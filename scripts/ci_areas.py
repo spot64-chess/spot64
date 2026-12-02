@@ -2,11 +2,15 @@
 
 Reads changed paths, one per line, on stdin and prints one ``<area>=true|false``
 line per area, in the format of ``$GITHUB_OUTPUT``. ``--all`` selects every
-area without reading stdin; CI uses it for pushes to ``main`` and manual runs.
+area without reading stdin; CI uses it for pushes to ``main``, nightly and manual runs.
 
 The first rule whose pattern matches a path decides that path's areas. A path
 that no rule matches selects every area, so a new kind of file can never skip a
 check: add a rule for it instead. ``*`` in a pattern also matches ``/``.
+
+``macos`` is the Python suite on macOS. Pull requests run it only for code that
+touches the operating system (processes, files, SQLite, packaging); every other
+Python change runs on Linux and meets macOS on the next push to ``main`` or nightly.
 """
 
 from __future__ import annotations
@@ -14,14 +18,16 @@ from __future__ import annotations
 import sys
 from fnmatch import fnmatchcase
 
-AREAS = ("python", "web", "desktop")
+AREAS = ("python", "macos", "web", "desktop")
 
 ALL = frozenset(AREAS)
 NONE: frozenset[str] = frozenset()
 PYTHON = frozenset({"python"})
+PYTHON_MACOS = frozenset({"python", "macos"})
 WEB = frozenset({"web"})
 DESKTOP = frozenset({"desktop"})
 PYTHON_DESKTOP = frozenset({"python", "desktop"})
+PYTHON_MACOS_DESKTOP = frozenset({"python", "macos", "desktop"})
 PYTHON_WEB = frozenset({"python", "web"})
 WEB_DESKTOP = frozenset({"web", "desktop"})
 
@@ -36,23 +42,30 @@ RULES: tuple[tuple[str, frozenset[str]], ...] = (
     (".github/*", NONE),
     # Desktop shell, frozen server and the files bundled into installers.
     ("apps/spot64-desktop/*", DESKTOP),
-    ("src/spot64/desktop_*", PYTHON_DESKTOP),
-    ("src/spot64/api/desktop_security.py", PYTHON_DESKTOP),
-    ("scripts/build-server.py", PYTHON_DESKTOP),
-    ("scripts/desktop-*", PYTHON_DESKTOP),
+    ("src/spot64/desktop_*", PYTHON_MACOS_DESKTOP),
+    ("src/spot64/api/desktop_security.py", PYTHON_MACOS_DESKTOP),
+    ("scripts/build-server.py", PYTHON_MACOS_DESKTOP),
+    ("scripts/desktop-*", PYTHON_MACOS_DESKTOP),
     ("spot64-server.spec", DESKTOP),
     ("Dockerfile", DESKTOP),
     ("LICENSE", PYTHON_DESKTOP),
     ("THIRD_PARTY_NOTICES.md", PYTHON_DESKTOP),
     # Dependency locks shared with the desktop build.
-    ("pyproject.toml", PYTHON_DESKTOP),
-    ("uv.lock", PYTHON_DESKTOP),
-    (".python-version", PYTHON_DESKTOP),
+    ("pyproject.toml", PYTHON_MACOS_DESKTOP),
+    ("uv.lock", PYTHON_MACOS_DESKTOP),
+    (".python-version", PYTHON_MACOS_DESKTOP),
     ("pnpm-lock.yaml", WEB_DESKTOP),
     ("pnpm-workspace.yaml", WEB_DESKTOP),
     # Web client; its API types follow the JSON schemas.
     ("apps/spot64-web/*", WEB),
     ("schemas/*", PYTHON_WEB),
+    # Backend code that touches the operating system: engine and model
+    # processes, SQLite files and migrations, archives, downloads and imports.
+    ("src/spot64/persistence/*", PYTHON_MACOS),
+    ("src/spot64/providers/*", PYTHON_MACOS),
+    ("src/spot64/puzzle_import_job.py", PYTHON_MACOS),
+    ("src/spot64/api/data_lifecycle.py", PYTHON_MACOS),
+    ("src/spot64/cli/*", PYTHON_MACOS),
     # Backend, its tests, benchmarks and tools.
     ("src/*", PYTHON),
     ("tests/*", PYTHON),
@@ -85,11 +98,32 @@ def select(paths: list[str]) -> frozenset[str]:
     return frozenset(selected)
 
 
+def sections_for(selected: frozenset[str]) -> list[str]:
+    """Return the ``scripts/check.sh`` sections that cover the selected areas, as CI runs them.
+
+    The UI layout checks run for web and Python changes alike (``ui`` in ci.yml). ``macos``
+    adds no local section: ``python-tests`` already runs on the machine's own system.
+    """
+    sections: list[str] = []
+    if "python" in selected:
+        sections += ["python-tests", "python-static"]
+    if "web" in selected:
+        sections.append("web")
+    if "python" in selected or "web" in selected:
+        sections.append("ui")
+    if "desktop" in selected:
+        sections.append("desktop")
+    return sections
+
+
+USAGE = "usage: ci_areas.py [--all | --sections] < changed-paths"
+
+
 def main(argv: list[str]) -> int:
     if argv == ["--all"]:
         selected = ALL
-    elif argv:
-        print("usage: ci_areas.py [--all] < changed-paths", file=sys.stderr)
+    elif argv and argv != ["--sections"]:
+        print(USAGE, file=sys.stderr)
         return 2
     else:
         paths = [line.strip() for line in sys.stdin if line.strip()]
@@ -97,6 +131,9 @@ def main(argv: list[str]) -> int:
             print("ci_areas.py: no changed paths on stdin", file=sys.stderr)
             return 1
         selected = select(paths)
+    if argv == ["--sections"]:
+        print(" ".join(sections_for(selected)))
+        return 0
     for area in AREAS:
         print(f"{area}={'true' if area in selected else 'false'}")
     return 0

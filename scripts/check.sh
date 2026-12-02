@@ -4,8 +4,11 @@
 # the named sections in the order given:
 #
 #   scripts/check.sh [python-tests] [python-static] [web] [ui] [desktop]
+#   scripts/check.sh --changed
 #
-# CI runs each section as its own job, selected by scripts/ci_areas.py.
+# --changed runs the sections CI would select for this branch: every file that
+# differs from its merge base with origin/main, committed or not, plus untracked
+# files, through scripts/ci_areas.py. CI runs each section as its own job.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -88,7 +91,21 @@ desktop() {
   cargo test --locked --manifest-path apps/spot64-desktop/src-tauri/Cargo.toml
 }
 
-if [ "$#" -eq 0 ]; then
+if [ "$#" -eq 1 ] && [ "$1" = --changed ]; then
+  base="$(git merge-base HEAD origin/main)"
+  changed="$( { git diff --name-only --no-renames "$base"; git ls-files --others --exclude-standard; } | sort -u)"
+  if [ -z "$changed" ]; then
+    echo "check.sh --changed: nothing differs from origin/main"
+    exit 0
+  fi
+  read -r -a sections <<< "$(printf '%s\n' "$changed" | python3 scripts/ci_areas.py --sections)"
+  if [ "${#sections[@]}" -eq 0 ]; then
+    echo "check.sh --changed: the changes are prose only; no section covers them"
+    exit 0
+  fi
+  echo "check.sh --changed: ${sections[*]}"
+  set -- "${sections[@]}"
+elif [ "$#" -eq 0 ]; then
   set -- python-tests python-static web ui desktop
 fi
 
