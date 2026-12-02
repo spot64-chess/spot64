@@ -75,10 +75,17 @@ const pendingPlayerAuthorizations = new Map<string, Promise<string>>();
 
 export class ApiRequestError extends Error {
   readonly status: number;
+  readonly code: string | null;
+  readonly action?: string;
 
-  constructor(message: string, status: number) {
+  readonly technicalDetail?: string;
+
+  constructor(message: string, status: number, code: string | null = null, action?: string, technicalDetail?: string) {
     super(message);
     this.status = status;
+    this.code = code;
+    this.action = action;
+    this.technicalDetail = technicalDetail;
   }
 }
 
@@ -87,7 +94,7 @@ export class DuplicateGameError extends ApiRequestError {
   readonly gameId: string;
 
   constructor(gameId: string) {
-    super('This game is already in your games.', 409);
+    super('This game is already in your games.', 409, 'duplicate_game', 'import your game');
     this.gameId = gameId;
   }
 }
@@ -110,7 +117,7 @@ export class BotPlayUnavailableError extends ApiRequestError {
   readonly kind: BotPlayUnavailableKind;
 
   constructor(reason: string | null, kind: BotPlayUnavailableKind = 'missing_capability') {
-    super(kind === 'missing_capability' || !reason ? BOT_PLAY_ADVICE[kind] : `${BOT_PLAY_ADVICE[kind]} ${reason}`, 503);
+    super(kind === 'missing_capability' || !reason ? BOT_PLAY_ADVICE[kind] : `${BOT_PLAY_ADVICE[kind]} ${reason}`, 503, 'bot_play_unavailable', 'play the bot', kind === 'missing_capability' ? reason ?? undefined : undefined);
     this.reason = reason;
     this.kind = kind;
   }
@@ -121,19 +128,32 @@ function botPlayUnavailable(detail: unknown): BotPlayUnavailableError | null {
   if (detail === null || typeof detail !== 'object' || !('code' in detail) || detail.code !== 'bot_play_unavailable') return null;
   const reason = 'reason' in detail && typeof detail.reason === 'string' ? detail.reason : null;
   const kind = 'kind' in detail ? detail.kind : 'missing_capability';
-  if (typeof kind !== 'string' || !(kind in BOT_PLAY_ADVICE)) throw new Error(`Unknown bot_play_unavailable kind: ${String(kind)}`);
+  if (typeof kind !== 'string' || !Object.hasOwn(BOT_PLAY_ADVICE, kind)) throw new Error(`Unknown bot_play_unavailable kind: ${String(kind)}`);
   return new BotPlayUnavailableError(reason, kind as BotPlayUnavailableKind);
 }
 
-async function playRequestError(response: Response, fallback: string): Promise<ApiRequestError> {
+async function playRequestError(response: Response, action: string, fallback: string): Promise<ApiRequestError> {
+  const body = await readErrorBody(response);
+  const detail = body !== null && typeof body === 'object' && 'detail' in body ? body.detail : null;
   if (response.status === 503) {
-    let body: unknown = null;
-    try { body = await response.json(); } catch { body = null; }
-    const detail = body !== null && typeof body === 'object' && 'detail' in body ? body.detail : null;
     const unavailable = botPlayUnavailable(detail);
     if (unavailable) return unavailable;
   }
-  return new ApiRequestError(`${fallback}: ${response.statusText}`, response.status);
+  return requestFailure(response, action, `${fallback}: ${response.statusText}`, body);
+}
+
+async function readErrorBody(response: Response): Promise<unknown> {
+  try { return await response.json(); }
+  catch { return null; }
+}
+
+/** Preserve the server's machine-readable reason independently of its display text. */
+export async function requestFailure(response: Response, action: string, fallback = response.statusText, body?: unknown): Promise<ApiRequestError> {
+  if (body === undefined) body = await readErrorBody(response);
+  const detail = body !== null && typeof body === 'object' && 'detail' in body ? body.detail : null;
+  const code = detail !== null && typeof detail === 'object' && 'code' in detail && typeof detail.code === 'string' ? detail.code : null;
+  const text = errorDetailText(body, detail === null ? fallback : JSON.stringify(detail));
+  return new ApiRequestError(fallback, response.status, code, action, fallback.includes(text) ? undefined : text);
 }
 
 /**
@@ -158,7 +178,7 @@ export function errorDetailText(body: unknown, fallback: string): string {
 /** The active engine cannot serve a feature (503 ``engine_capability_unavailable``): retrying never helps. */
 export class EngineUnavailableError extends ApiRequestError {
   constructor(message: string) {
-    super(message, 503);
+    super(message, 503, 'engine_capability_unavailable', 'analyse this position');
   }
 }
 
@@ -171,7 +191,7 @@ export class LessonAttemptLimitError extends ApiRequestError {
   readonly attemptsUsed: number;
 
   constructor(attemptsUsed: number) {
-    super('No scored attempts remain for this lesson.', 409);
+    super('No scored attempts remain for this lesson.', 409, 'lesson_attempt_limit_reached', 'record the lesson attempt');
     this.attemptsUsed = attemptsUsed;
   }
 }
@@ -179,8 +199,8 @@ export class LessonAttemptLimitError extends ApiRequestError {
 export class PuzzleConflictError extends ApiRequestError {
   readonly run: PuzzleRunRead;
 
-  constructor(message: string, run: PuzzleRunRead) {
-    super(message, 409);
+  constructor(message: string, run: PuzzleRunRead, action = 'update the puzzle', code: string | null = null) {
+    super(message, 409, code, action);
     this.run = run;
   }
 }
@@ -221,7 +241,7 @@ async function registerPlayer(data: PlayerCreate): Promise<PlayerRegistration> {
     return { player: { id: data.id, preferences: {} }, issuedToken: false };
   }
   if (!response.ok) {
-    throw new Error(`Failed to create player: ${response.statusText}`);
+    throw await requestFailure(response, 'create your player profile', `Failed to create player: ${response.statusText}`);
   }
   const json = await response.json() as PlayerRead & { access_token?: unknown };
   if (typeof json.access_token !== 'string') {
@@ -240,7 +260,7 @@ export async function createActivePlayer(displayName: string): Promise<string> {
   if (!name) throw new Error('Enter a display name');
   const id = crypto.randomUUID();
   const registration = await registerPlayer({ id, display_name: name });
-  if (!registration.issuedToken) throw new Error('Could not create a new player identity');
+  if (!registration.issuedToken) throw new ApiRequestError('Could not create a new player identity', 409, null, 'create your player profile');
   setActivePlayerId(id);
   return id;
 }
@@ -257,7 +277,7 @@ export async function ensurePlayerAuthorization(playerId: string): Promise<strin
     const freshPlayerId = crypto.randomUUID();
     const freshRegistration = await registerPlayer({ id: freshPlayerId, display_name: 'Anonymous' });
     if (!freshRegistration.issuedToken) {
-      throw new Error(`Could not authorize a new player identity for ${playerId}`);
+      throw new ApiRequestError(`Could not authorize a new player identity for ${playerId}`, 409, null, 'authorize your player profile');
     }
     setActivePlayerId(freshPlayerId);
     return freshPlayerId;
@@ -292,12 +312,12 @@ function getActivePlayerAuthorizationHeader(): Record<string, string> {
   try {
     return getPlayerAuthorizationHeader(getActivePlayerId());
   } catch {
-    throw new ApiRequestError('Player authorization is required', 401);
+    throw new ApiRequestError('Player authorization is required', 401, null, 'authorize your player profile');
   }
 }
 
 export class ApiClient {
-  private static async puzzleRequest<T>(path: string, method: 'GET' | 'POST', data?: object): Promise<T> {
+  private static async puzzleRequest<T>(path: string, method: 'GET' | 'POST', action: string, data?: object): Promise<T> {
     const response = await apiFetch(`${apiBase()}/puzzles${path}`, {
       method,
       headers: { ...getActivePlayerAuthorizationHeader(), ...(data ? { 'Content-Type': 'application/json' } : {}) },
@@ -309,59 +329,59 @@ export class ApiClient {
       if (response.status === 409 && detail !== null && typeof detail === 'object'
         && 'message' in detail && typeof detail.message === 'string' && 'run' in detail
         && detail.run !== null && typeof detail.run === 'object' && 'run_id' in detail.run) {
-        throw new PuzzleConflictError(detail.message, detail.run as PuzzleRunRead);
+        throw new PuzzleConflictError(detail.message, detail.run as PuzzleRunRead, action, 'code' in detail && typeof detail.code === 'string' ? detail.code : null);
       }
-      throw new ApiRequestError(typeof detail === 'string' ? detail : `Puzzle request failed: ${response.statusText}`, response.status);
+      throw await requestFailure(response, action, typeof detail === 'string' ? detail : `Puzzle request failed: ${response.statusText}`, body);
     }
     return body as T;
   }
 
   static getActivePuzzleRun(): Promise<PuzzleStartRead> {
-    return this.puzzleRequest('/active', 'GET');
+    return this.puzzleRequest('/active', 'GET', 'load the active puzzle');
   }
 
   static startPuzzleRun(body?: PuzzleRunCreate): Promise<PuzzleStartRead> {
-    return this.puzzleRequest('/runs', 'POST', body);
+    return this.puzzleRequest('/runs', 'POST', 'start the puzzle', body);
   }
 
   static getPuzzleModes(): Promise<PuzzleModesRead> {
-    return this.puzzleRequest('/modes', 'GET');
+    return this.puzzleRequest('/modes', 'GET', 'load practice modes');
   }
 
   static getPuzzleLibrary(): Promise<PuzzleLibraryRead> {
-    return this.puzzleRequest('/library', 'GET');
+    return this.puzzleRequest('/library', 'GET', 'load your puzzle library');
   }
 
   static getPuzzleMistakes(offset = 0, limit = 20): Promise<PuzzleMistakesRead> {
-    return this.puzzleRequest(`/mistakes?offset=${offset}&limit=${limit}`, 'GET');
+    return this.puzzleRequest(`/mistakes?offset=${offset}&limit=${limit}`, 'GET', 'load your mistakes');
   }
 
   static startPuzzleMistake(lessonId: string): Promise<PuzzleMistakeStartRead> {
-    return this.puzzleRequest(`/mistakes/${encodeURIComponent(lessonId)}/start`, 'POST');
+    return this.puzzleRequest(`/mistakes/${encodeURIComponent(lessonId)}/start`, 'POST', 'start practice on this mistake');
   }
 
   static getPuzzleRun(runId: string): Promise<PuzzleRunRead> {
-    return this.puzzleRequest(`/runs/${encodeURIComponent(runId)}`, 'GET');
+    return this.puzzleRequest(`/runs/${encodeURIComponent(runId)}`, 'GET', 'load the puzzle');
   }
 
   static submitPuzzleMove(runId: string, body: PuzzleExpectedState & { move: string }): Promise<PuzzleRunRead> {
-    return this.puzzleRequest(`/runs/${encodeURIComponent(runId)}/moves`, 'POST', body);
+    return this.puzzleRequest(`/runs/${encodeURIComponent(runId)}/moves`, 'POST', 'check your puzzle move', body);
   }
 
   static revealPuzzleHint(runId: string, body: PuzzleExpectedState & { step: 1 | 2 | 3 }): Promise<PuzzleRunRead> {
-    return this.puzzleRequest(`/runs/${encodeURIComponent(runId)}/hints`, 'POST', body);
+    return this.puzzleRequest(`/runs/${encodeURIComponent(runId)}/hints`, 'POST', 'get a puzzle hint', body);
   }
 
   static abandonPuzzleRun(runId: string, body: PuzzleExpectedState): Promise<PuzzleRunRead> {
-    return this.puzzleRequest(`/runs/${encodeURIComponent(runId)}/abandon`, 'POST', body);
+    return this.puzzleRequest(`/runs/${encodeURIComponent(runId)}/abandon`, 'POST', 'leave the puzzle', body);
   }
 
   static getPuzzleReview(runId: string): Promise<PuzzleReviewRead> {
-    return this.puzzleRequest(`/runs/${encodeURIComponent(runId)}/review`, 'GET');
+    return this.puzzleRequest(`/runs/${encodeURIComponent(runId)}/review`, 'GET', 'load the puzzle solution');
   }
 
   static explainPuzzleMove(runId: string, body: PuzzleExpectedState & { move: string; review_cursor?: number }): Promise<PuzzleMoveExplanationRead> {
-    return this.puzzleRequest(`/runs/${encodeURIComponent(runId)}/explanations`, 'POST', body);
+    return this.puzzleRequest(`/runs/${encodeURIComponent(runId)}/explanations`, 'POST', 'explain the puzzle move', body);
   }
 
   static async resetProgress(confirmation: string, deleteAllGames = false): Promise<ProgressResetRead> {
@@ -371,12 +391,12 @@ export class ApiClient {
       headers: { ...getPlayerAuthorizationHeader(playerId), 'Content-Type': 'application/json' },
       body: JSON.stringify({ confirmation, delete_all_games: deleteAllGames }),
     });
-    const body: unknown = await response.json();
     if (!response.ok) {
+      const body = await readErrorBody(response);
       const detail = body !== null && typeof body === 'object' && 'detail' in body ? body.detail : null;
-      throw new ApiRequestError(typeof detail === 'string' ? detail : `Progress reset failed (${response.status}).`, response.status);
+      throw await requestFailure(response, 'reset progress', typeof detail === 'string' ? detail : `Progress reset failed (${response.status}).`, body);
     }
-    const result = body as ProgressResetRead;
+    const result = await response.json() as ProgressResetRead;
     await this.discardDeletedPlayState(result.deleted_session_ids ?? []);
     return result;
   }
@@ -390,7 +410,7 @@ export class ApiClient {
     if (!response.ok) {
       const body: unknown = await response.json().catch(() => null);
       const detail = errorDetailText(body, response.statusText);
-      throw new ApiRequestError(`Failed to get hint: ${detail}`, response.status);
+      throw await requestFailure(response, 'get a hint', `Failed to get hint: ${detail}`, body);
     }
     return await response.json() as PositionInsight;
   }
@@ -403,7 +423,7 @@ export class ApiClient {
     });
     if (!response.ok) {
       const body: unknown = await response.json().catch(() => null);
-      throw new ApiRequestError(errorDetailText(body, response.statusText), response.status);
+      throw await requestFailure(response, 'read this position', errorDetailText(body, response.statusText), body);
     }
     return await response.json() as VariantPositionRead;
   }
@@ -418,7 +438,7 @@ export class ApiClient {
       const body: unknown = await response.json().catch(() => null);
       const detail = errorDetailText(body, response.statusText);
       if (response.status === 503 && engineUnavailable(body)) throw new EngineUnavailableError(`Failed to analyse position: ${detail}`);
-      throw new ApiRequestError(`Failed to analyse position: ${detail}`, response.status);
+      throw await requestFailure(response, 'analyse this position', `Failed to analyse position: ${detail}`, body);
     }
     return await response.json() as PositionAnalysisRead;
   }
@@ -435,7 +455,7 @@ export class ApiClient {
       const body: unknown = await response.json().catch(() => null);
       const detail = body !== null && typeof body === 'object' && 'detail' in body && typeof body.detail === 'string'
         ? body.detail : response.statusText;
-      throw new ApiRequestError(`Failed to read position health: ${detail}`, response.status);
+      throw await requestFailure(response, 'read position health', `Failed to read position health: ${detail}`, body);
     }
     return await response.json() as PositionHealthRead;
   }
@@ -450,7 +470,7 @@ export class ApiClient {
     if (!response.ok) {
       const body: unknown = await response.json().catch(() => null);
       const detail = errorDetailText(body, response.statusText);
-      throw new ApiRequestError(`Failed to explain engine lines: ${detail}`, response.status);
+      throw await requestFailure(response, 'explain engine lines', `Failed to explain engine lines: ${detail}`, body);
     }
     return await response.json() as PositionExplanationRead;
   }
@@ -471,7 +491,7 @@ export class ApiClient {
         if (!('game_id' in detail) || typeof detail.game_id !== 'string') throw new Error('The server did not name the saved copy of a duplicate game');
         throw new DuplicateGameError(detail.game_id);
       }
-      throw new ApiRequestError(`Failed to create game: ${errorDetailText(body, response.statusText)}`, response.status);
+      throw await requestFailure(response, 'import your game', `Failed to create game: ${errorDetailText(body, response.statusText)}`, body);
     }
     const json = await response.json();
     return json as unknown as GameRead;
@@ -488,13 +508,13 @@ export class ApiClient {
       });
     } catch (error) {
       if (error instanceof ApiRequestError) throw error;
-      throw new Error(`Could not reach Spot64 to import from ${sourceName}. Check the connection and try again.`);
+      throw new ApiRequestError(`Could not reach Spot64 to import from ${sourceName}. Check the connection and try again.`, 0, null, `import games from ${sourceName}`);
     }
     if (!response.ok) {
       const body: unknown = await response.json().catch(() => null);
       const detail = body !== null && typeof body === 'object' && 'detail' in body && typeof body.detail === 'string'
         ? body.detail : `Import failed (${response.status}). Please try again.`;
-      throw new ApiRequestError(detail, response.status);
+      throw await requestFailure(response, `import games from ${sourceName}`, detail, body);
     }
     return await response.json() as OnlineGameImportResponse;
   }
@@ -504,7 +524,7 @@ export class ApiClient {
       headers: getActivePlayerAuthorizationHeader(),
     });
     if (!response.ok) {
-      throw new ApiRequestError(`Failed to get game: ${response.statusText}`, response.status);
+      throw await requestFailure(response, 'load the game', `Failed to get game: ${response.statusText}`);
     }
     return await response.json() as GameRead;
   }
@@ -525,7 +545,7 @@ export class ApiClient {
     });
     const body: unknown = await response.json().catch(() => null);
     if (!response.ok) {
-      throw new ApiRequestError(`Failed to delete games: ${errorDetailText(body, response.statusText)}`, response.status);
+      throw await requestFailure(response, 'delete games', `Failed to delete games: ${errorDetailText(body, response.statusText)}`, body);
     }
     const result = body as GameDeletionRead;
     await this.discardDeletedPlayState(result.deleted_session_ids ?? []);
@@ -547,7 +567,7 @@ export class ApiClient {
     const response = await apiFetch(`${apiBase()}/players/${encodeURIComponent(playerId)}/games${query}`,
     { headers: getPlayerAuthorizationHeader(playerId) },);
     if (!response.ok) {
-      throw new ApiRequestError(`Failed to get player games: ${response.statusText}`, response.status);
+      throw await requestFailure(response, 'load your games', `Failed to get player games: ${response.statusText}`);
     }
     return await response.json() as PlayerGamesPage;
   }
@@ -557,7 +577,7 @@ export class ApiClient {
       headers: getActivePlayerAuthorizationHeader(),
     });
     if (!response.ok) {
-      throw new ApiRequestError(`Failed to get positions: ${response.statusText}`, response.status);
+      throw await requestFailure(response, 'load positions', `Failed to get positions: ${response.statusText}`);
     }
     const json = await response.json();
     return json as unknown as PositionRead[];
@@ -569,10 +589,7 @@ export class ApiClient {
       signal,
     });
     if (!response.ok) {
-      throw new ApiRequestError(
-        `Failed to get game analysis status: ${response.statusText}`,
-        response.status,
-      );
+      throw await requestFailure(response, 'load analysis status');
     }
     return await response.json() as GameAnalysisStatusRead;
   }
@@ -583,7 +600,7 @@ export class ApiClient {
     });
     if (!response.ok) {
       const body: unknown = await response.json().catch(() => null);
-      throw new ApiRequestError(`Failed to get game review: ${errorDetailText(body, response.statusText)}`, response.status);
+      throw await requestFailure(response, 'load the game review', `Failed to get game review: ${errorDetailText(body, response.statusText)}`, body);
     }
     return await response.json() as GameReviewRead;
   }
@@ -596,7 +613,7 @@ export class ApiClient {
     if (!response.ok) {
       const body: unknown = await response.json().catch(() => null);
       const detail = errorDetailText(body, response.statusText);
-      throw new ApiRequestError(`Failed to backfill game review: ${detail}`, response.status);
+      throw await requestFailure(response, 'complete the game review', `Failed to backfill game review: ${detail}`, body);
     }
     return await response.json() as GameReviewRead;
   }
@@ -607,7 +624,7 @@ export class ApiClient {
     const response = await apiFetch(`${apiBase()}/games/${gameId}/learning-opportunities?player_id=${encodeURIComponent(playerId)}`,
     { headers: getPlayerAuthorizationHeader(playerId) },);
     if (!response.ok) {
-      throw new Error(`Failed to fetch learning opportunities: ${response.statusText}`);
+      throw await requestFailure(response, 'load learning opportunities', `Failed to fetch learning opportunities: ${response.statusText}`);
     }
     return await response.json() as GameLearningSessionRead;
   }
@@ -619,7 +636,7 @@ export class ApiClient {
     });
     if (!response.ok) {
       const error: unknown = await response.json().catch(() => null);
-      throw new ApiRequestError(`Failed to create analysis job: ${errorDetailText(error, response.statusText)}`, response.status);
+      throw await requestFailure(response, 'start analysis', `Failed to create analysis job: ${errorDetailText(error, response.statusText)}`, error);
     }
     const json = await response.json();
     return json as unknown as AnalysisJobRead;
@@ -630,7 +647,7 @@ export class ApiClient {
       headers: getActivePlayerAuthorizationHeader(),
     });
     if (!response.ok) {
-      throw new ApiRequestError(`Failed to get analysis job: ${response.statusText}`, response.status);
+      throw await requestFailure(response, 'load analysis', `Failed to get analysis job: ${response.statusText}`);
     }
     const json = await response.json();
     return json as unknown as AnalysisJobRead;
@@ -646,7 +663,7 @@ export class ApiClient {
       signal,
     });
     if (!response.ok) {
-      throw new ApiRequestError(`Failed to watch analysis job: ${response.statusText}`, response.status);
+      throw await requestFailure(response, 'watch analysis progress', `Failed to watch analysis job: ${response.statusText}`);
     }
     return readProgress<AnalysisJobRead>(response, signal, job => {
       if (!['pending', 'running', 'completed', 'failed'].includes(job.status)) throw new Error('Malformed analysis progress.');
@@ -656,7 +673,7 @@ export class ApiClient {
 
   static async getBots(): Promise<BotRead[]> {
     const response = await apiFetch(`${apiBase()}/bots`);
-    if (!response.ok) throw new ApiRequestError(`Failed to fetch bots: ${response.statusText}`, response.status);
+    if (!response.ok) throw await requestFailure(response, 'load bots', `Failed to fetch bots: ${response.statusText}`);
     return await response.json() as BotRead[];
   }
 
@@ -665,7 +682,7 @@ export class ApiClient {
       method: 'POST',
       headers: getPlayerAuthorizationHeader(getActivePlayerId()),
     });
-    if (!response.ok) throw new ApiRequestError(`Failed to take back: ${response.statusText}`, response.status);
+    if (!response.ok) throw await requestFailure(response, 'take back the move', `Failed to take back: ${response.statusText}`);
     return await response.json() as PlaySessionRead;
   }
 
@@ -683,7 +700,7 @@ export class ApiClient {
       const detail = body !== null && typeof body === 'object' && 'detail' in body ? body.detail : null;
       const unavailable = response.status === 503 ? botPlayUnavailable(detail) : null;
       if (unavailable) throw unavailable;
-      throw new ApiRequestError(typeof detail === 'string' ? detail : `Failed to create play session: ${response.statusText}`, response.status);
+      throw await requestFailure(response, 'start a game', typeof detail === 'string' ? detail : `Failed to create play session: ${response.statusText}`, body);
     }
     const json = await response.json();
     return json as unknown as PlaySessionRead;
@@ -695,7 +712,7 @@ export class ApiClient {
       headers: getPlayerAuthorizationHeader(getActivePlayerId()),
     });
     if (!response.ok) {
-      throw new ApiRequestError(`Failed to get play session: ${response.statusText}`, response.status);
+      throw await requestFailure(response, 'load the game', `Failed to get play session: ${response.statusText}`);
     }
     return await response.json() as PlaySessionRead;
   }
@@ -712,7 +729,7 @@ export class ApiClient {
       const error: unknown = await response.json().catch(() => null);
       const detail = error !== null && typeof error === 'object' && 'detail' in error && typeof error.detail === 'string'
         ? error.detail : response.statusText;
-      throw new ApiRequestError(`Could not grade moves: ${detail}`, response.status);
+      throw await requestFailure(response, 'check moves', `Could not grade moves: ${detail}`, error);
     }
     return await response.json() as PlayAssistanceRead;
   }
@@ -724,7 +741,7 @@ export class ApiClient {
       headers: { 'Content-Type': 'application/json', ...getPlayerAuthorizationHeader(playerId) },
       body: JSON.stringify({ player_id: playerId, fen }),
     });
-    if (!response.ok) throw await playRequestError(response, 'Could not record the health reading as a hint');
+    if (!response.ok) throw await playRequestError(response, 'record the health reading as a hint', 'Could not record the health reading as a hint');
     return await response.json() as HealthHintRead;
   }
 
@@ -738,7 +755,7 @@ export class ApiClient {
       body: JSON.stringify({ expected_clock_version: expectedClockVersion }),
     });
     if (!response.ok) {
-      throw await playRequestError(response, 'Failed to resume opponent move');
+      throw await playRequestError(response, 'resume the opponent move', 'Failed to resume opponent move');
     }
     return await response.json() as PlayMoveResponse;
   }
@@ -753,7 +770,7 @@ export class ApiClient {
       body: JSON.stringify(move),
     });
     if (!response.ok) {
-      throw await playRequestError(response, 'Failed to make move');
+      throw await playRequestError(response, 'save your move', 'Failed to make move');
     }
     const json = await response.json();
     return json as unknown as PlayMoveResponse;
@@ -766,7 +783,7 @@ export class ApiClient {
       headers: getPlayerAuthorizationHeader(playerId),
     });
     if (!response.ok) {
-      throw await playRequestError(response, 'Failed to resume bot turn');
+      throw await playRequestError(response, 'resume the bot turn', 'Failed to resume bot turn');
     }
     return await response.json() as PlayMoveResponse;
   }
@@ -776,7 +793,7 @@ export class ApiClient {
       headers: getPlayerAuthorizationHeader(getActivePlayerId()),
     });
     if (!response.ok) {
-      throw new ApiRequestError(`Failed to resign: ${response.statusText}`, response.status);
+      throw await requestFailure(response, 'resign', `Failed to resign: ${response.statusText}`);
     }
     return await response.json() as PlaySessionRead;
   }
@@ -788,7 +805,7 @@ export class ApiClient {
   static async getFamousGames(): Promise<FamousGameRead[]> {
     const response = await apiFetch(`${apiBase()}/content/famous-games`);
     if (!response.ok) {
-      throw new Error(`Failed to fetch famous games: ${response.statusText}`);
+      throw await requestFailure(response, 'load the famous games', `Failed to fetch famous games: ${response.statusText}`);
     }
     const json = await response.json();
     return json as unknown as FamousGameRead[];
@@ -797,7 +814,7 @@ export class ApiClient {
   static async getFamousGame(id: string): Promise<FamousGameRead> {
     const response = await apiFetch(`${apiBase()}/content/famous-games/${id}`);
     if (!response.ok) {
-      throw new Error(`Failed to fetch famous game: ${response.statusText}`);
+      throw await requestFailure(response, 'load the famous game', `Failed to fetch famous game: ${response.statusText}`);
     }
     const json = await response.json();
     return json as unknown as FamousGameRead;
@@ -813,7 +830,7 @@ export class ApiClient {
       body: JSON.stringify(attempt),
     });
     if (!response.ok) {
-      throw new Error(`Failed to record attempt: ${response.statusText}`);
+      throw await requestFailure(response, 'record your answer', `Failed to record attempt: ${response.statusText}`);
     }
     const json = await response.json();
     return json as unknown as AttemptRead;
@@ -822,7 +839,7 @@ export class ApiClient {
   static async getOpeningFamilies(): Promise<OpeningFamilyRead[]> {
     const response = await apiFetch(`${apiBase()}/content/opening-families`);
     if (!response.ok) {
-      throw new ApiRequestError('Could not load opening families.', response.status);
+      throw await requestFailure(response, 'load opening families', 'Could not load opening families.');
     }
     return await response.json() as OpeningFamilyRead[];
   }
@@ -830,7 +847,7 @@ export class ApiClient {
   static async checkOpeningMission(familyId: string, missionId: string, moves: string[]): Promise<MissionCheckRead> {
     const response = await apiFetch(`${apiBase()}/content/opening-families/${encodeURIComponent(familyId)}/missions/${encodeURIComponent(missionId)}/check?moves=${encodeURIComponent(moves.join(','))}`);
     if (!response.ok) {
-      throw new ApiRequestError('Could not check the mission.', response.status);
+      throw await requestFailure(response, 'check the mission', 'Could not check the mission.');
     }
     return await response.json() as MissionCheckRead;
   }
@@ -842,7 +859,7 @@ export class ApiClient {
       headers: getPlayerAuthorizationHeader(playerId),
     });
     if (!response.ok) {
-      throw new Error(`Failed to fetch training session: ${response.statusText}`);
+      throw await requestFailure(response, 'load the training session', `Failed to fetch training session: ${response.statusText}`);
     }
     return await response.json() as TrainingSessionRead;
   }
@@ -857,9 +874,9 @@ export class ApiClient {
       body: JSON.stringify(attempt),
     });
     if (!response.ok) {
+      const body = await readErrorBody(response);
       if (response.status === 409) {
-        const body = await response.json() as { detail?: unknown };
-        const detail = body.detail;
+        const detail = body !== null && typeof body === 'object' && 'detail' in body ? body.detail : null;
         if (typeof detail === 'object' && detail !== null && 'code' in detail
           && detail.code === 'lesson_attempt_limit_reached') {
           const used = 'attempts_used' in detail ? detail.attempts_used : undefined;
@@ -869,7 +886,7 @@ export class ApiClient {
           throw new LessonAttemptLimitError(used);
         }
       }
-      throw new ApiRequestError(`Failed to record lesson attempt: ${response.statusText}`, response.status);
+      throw await requestFailure(response, 'record the lesson attempt', `Failed to record lesson attempt: ${response.statusText}`, body);
     }
     return await response.json() as LessonAttemptRead;
   }
@@ -882,7 +899,7 @@ export class ApiClient {
       headers: getPlayerAuthorizationHeader(playerId),
     });
     if (!response.ok) {
-      throw new Error(`Failed to fetch player ${resource}: ${response.statusText}`);
+      throw await requestFailure(response, `load your ${resource}`, `Failed to fetch player ${resource}: ${response.statusText}`);
     }
     return await response.json() as T;
   }
@@ -898,7 +915,7 @@ export class ApiClient {
       body: JSON.stringify({ display_name: displayName }),
     });
     if (!response.ok) {
-      throw new ApiRequestError(`Failed to save display name: ${response.statusText}`, response.status);
+      throw await requestFailure(response, 'save your display name', `Failed to save display name: ${response.statusText}`);
     }
     return await response.json() as PlayerProfileRead;
   }
@@ -925,7 +942,7 @@ export class ApiClient {
     if (!response.ok) {
       const body: unknown = await response.json().catch(() => null);
       const detail = errorDetailText(body, response.statusText);
-      throw new ApiRequestError(`Habit request failed: ${detail}`, response.status);
+      throw await requestFailure(response, 'update your habits', `Habit request failed: ${detail}`, body);
     }
     return await response.json() as HabitSummaryRead;
   }
@@ -958,7 +975,7 @@ export class ApiClient {
       body: JSON.stringify(data),
     });
     if (!response.ok) {
-      throw new ApiRequestError(`Could not save ${resource}: ${response.statusText}`, response.status);
+      throw await requestFailure(response, `save your ${resource}`, `Could not save ${resource}: ${response.statusText}`);
     }
     return await response.json() as PlayerOnboardingRead;
   }
@@ -985,7 +1002,7 @@ export class ApiClient {
       ...(signal ? { signal } : {}),
     });
     if (!response.ok) {
-      throw new ApiRequestError(`Coach packet download failed (${response.status}). Please try again.`, response.status);
+      throw await requestFailure(response, 'download the coach packet', `Coach packet download failed (${response.status}). Please try again.`);
     }
     return response.blob();
   }
@@ -998,7 +1015,7 @@ export class ApiClient {
     const response = await apiFetch(`${apiBase()}/reports/weekly?player_id=${encodeURIComponent(playerId)}`,
     { headers: getPlayerAuthorizationHeader(playerId) },);
     if (!response.ok) {
-      throw new Error(`Failed to fetch weekly report: ${response.statusText}`);
+      throw await requestFailure(response, 'load the weekly report', `Failed to fetch weekly report: ${response.statusText}`);
     }
     return await response.json() as WeeklyReport;
   }
@@ -1009,35 +1026,35 @@ export class ApiClient {
 
   /** The coach's students, one summary each. */
   static async getCoachDashboard(coachId: string): Promise<CoachDashboard> {
-    return this.coachRequest<CoachDashboard>(coachId, `/coaches/${encodeURIComponent(coachId)}/dashboard`, 'Could not load your students');
+    return this.coachRequest<CoachDashboard>(coachId, `/coaches/${encodeURIComponent(coachId)}/dashboard`, 'load your students');
   }
 
   /** One linked student's details, loaded only when the coach opens them. */
   static async getCoachStudent(coachId: string, studentId: string): Promise<CoachStudentDetail> {
     return this.coachRequest<CoachStudentDetail>(coachId,
-      `/coaches/${encodeURIComponent(coachId)}/students/${encodeURIComponent(studentId)}`, 'Could not load this student');
+      `/coaches/${encodeURIComponent(coachId)}/students/${encodeURIComponent(studentId)}`, 'load this student');
   }
 
   /** The coaches this player shares their progress with. */
   static async getSharedCoaches(playerId: string): Promise<SharedCoachesRead> {
-    return this.coachRequest<SharedCoachesRead>(playerId, `/players/${encodeURIComponent(playerId)}/coaches`, 'Could not load your coaches');
+    return this.coachRequest<SharedCoachesRead>(playerId, `/players/${encodeURIComponent(playerId)}/coaches`, 'load your coaches');
   }
 
   /** Share this player's progress with the coach whose code (player id) they entered. */
   static async shareWithCoach(playerId: string, coachCode: string): Promise<void> {
     await this.coachRequest<unknown>(playerId,
-      `/coaches/${encodeURIComponent(coachCode)}/students/${encodeURIComponent(playerId)}`, 'Could not share with this coach', 'POST');
+      `/coaches/${encodeURIComponent(coachCode)}/students/${encodeURIComponent(playerId)}`, 'share with this coach', 'POST');
   }
 
   static async stopSharingWithCoach(playerId: string, coachId: string): Promise<void> {
     await this.coachRequest<unknown>(playerId,
-      `/coaches/${encodeURIComponent(coachId)}/students/${encodeURIComponent(playerId)}`, 'Could not stop sharing', 'DELETE');
+      `/coaches/${encodeURIComponent(coachId)}/students/${encodeURIComponent(playerId)}`, 'stop sharing', 'DELETE');
   }
 
-  private static async coachRequest<T>(playerId: string, path: string, failure: string, method: 'GET' | 'POST' | 'DELETE' = 'GET'): Promise<T> {
+  private static async coachRequest<T>(playerId: string, path: string, action: string, method: 'GET' | 'POST' | 'DELETE' = 'GET'): Promise<T> {
     const response = await apiFetch(`${apiBase()}${path}`, { method, headers: getPlayerAuthorizationHeader(playerId) });
     const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
-    if (!response.ok) throw new ApiRequestError(`${failure}: ${errorDetailText(body, response.statusText)}`, response.status);
+    if (!response.ok) throw await requestFailure(response, action, `Could not ${action}: ${errorDetailText(body, response.statusText)}`, body);
     return body as T;
   }
 }

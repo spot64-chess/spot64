@@ -1,3 +1,5 @@
+import { errorNotice } from './ErrorNotice';
+import type { ReactNode } from 'react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { linePosition } from './linePosition';
 import { ApiClient } from '../api/client';
@@ -14,7 +16,7 @@ export function HintPanel({ playerId, sessionId, fen, disabled = false, onPrevie
 }) {
   const [result, setResult] = useState<PositionInsight | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const [selection, setSelection] = useState<{ candidate: number; step: number } | null>(null);
   const generation = useRef(0);
   const hintButton = useRef<HTMLButtonElement>(null);
@@ -70,7 +72,7 @@ export function HintPanel({ playerId, sessionId, fen, disabled = false, onPrevie
       setResult(insight); setSelection(null);
       onPreview({ sourceFen: fen, fen, visualizations: insight.step === 3 ? arrows(insight) : insight.visualizations });
     } catch (failure) {
-      if (requestGeneration === generation.current) setError(failure instanceof Error ? failure.message : 'Hint unavailable');
+      if (requestGeneration === generation.current) setError(errorNotice(failure, 'get a hint'));
     } finally { if (requestGeneration === generation.current) setBusy(false); }
   };
   const preview = (candidate: number, step: number) => {

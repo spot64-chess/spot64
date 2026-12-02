@@ -286,7 +286,7 @@ describe('AnalysisScreen', () => {
       render(<AnalysisScreen />);
       await waitFor(() => expect(ApiClient.analyzePosition).toHaveBeenCalledTimes(1));
       for (const delay of BUSY_RETRY_DELAYS_MS) await act(() => vi.advanceTimersByTimeAsync(delay));
-      expect(await screen.findByRole('alert')).toHaveTextContent('The engine is still busy or unavailable. All search slots are occupied. Retry shortly.');
+      expect(await screen.findByRole('alert')).toHaveTextContent("The engine is still busy or unavailable. Couldn't analyse this position. Try again in a moment.");
       expect(ApiClient.analyzePosition).toHaveBeenCalledTimes(BUSY_RETRY_DELAYS_MS.length + 1);
       fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(await screen.findByLabelText('Line 1 evaluation +0.20')).toBeInTheDocument();

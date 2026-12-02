@@ -1,3 +1,5 @@
+import { errorNotice } from './ErrorNotice';
+import type { ReactNode } from 'react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, MouseEvent } from 'react';
 import { ApiClient, getActivePlayerId } from '../api/client';
@@ -34,7 +36,7 @@ function AppLink({ path, onNavigate, children }: { path: string; onNavigate?: (p
 function SkillsPanel({ progress, patterns, error, onRetry, onNavigate }: {
   progress: PlayerProgressReport | null;
   patterns: PatternsReport | null;
-  error: string | null;
+  error: ReactNode | null;
   onRetry: () => void;
   onNavigate?: (path: string) => void;
 }) {
@@ -83,7 +85,7 @@ function AccuracyTable({ title, column, figures }: { title: string; column: stri
   </section>;
 }
 
-function InsightsPanel({ insights, error, onRetry }: { insights: ProfileInsightsRead | null; error: string | null; onRetry: () => void }) {
+function InsightsPanel({ insights, error, onRetry }: { insights: ProfileInsightsRead | null; error: ReactNode | null; onRetry: () => void }) {
   return <Panel title="Accuracy in your games">
     {error ? <div role="alert"><p>Accuracy unavailable: {error}</p><button onClick={onRetry}>Try again</button></div>
       : !insights ? <p role="status">Loading accuracy…</p>
@@ -112,7 +114,7 @@ function LevelLine({ strength, onChange }: { strength: StrengthRead; onChange: (
   const [editing, setEditing] = useState(false);
   const [level, setLevel] = useState<DeclaredLevel>(strength.declared_level ?? 'not_sure');
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const [notice, setNotice] = useState('');
   const selected = useRef<HTMLInputElement>(null);
   useEffect(() => { if (editing) selected.current?.focus(); }, [editing]);
@@ -125,7 +127,7 @@ function LevelLine({ strength, onChange }: { strength: StrengthRead; onChange: (
       setNotice(`Saved. Suggested bot level: ${result.suggested_bot_level ?? 'none'}.`);
       onChange();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not save your level.');
+      setError(errorNotice(cause, 'save your level'));
     } finally { setPending(false); }
   };
   return <div className="profile-level">
@@ -152,17 +154,17 @@ function LevelLine({ strength, onChange }: { strength: StrengthRead; onChange: (
 export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => void } = {}) {
   const playerId = getActivePlayerId();
   const [progress, setProgress] = useState<PlayerProgressReport | null>(null);
-  const [progressError, setProgressError] = useState<string | null>(null);
+  const [progressError, setProgressError] = useState<ReactNode>(null);
   const [progressRequest, setProgressRequest] = useState(0);
   const [patterns, setPatterns] = useState<PatternsReport | null>(null);
-  const [patternsError, setPatternsError] = useState<string | null>(null);
+  const [patternsError, setPatternsError] = useState<ReactNode>(null);
   const [patternsRequest, setPatternsRequest] = useState(0);
   const [strength, setStrength] = useState<StrengthRead | null>(null);
-  const [strengthError, setStrengthError] = useState<string | null>(null);
+  const [strengthError, setStrengthError] = useState<ReactNode>(null);
   const [strengthRequest, setStrengthRequest] = useState(0);
   const refreshStrength = useCallback(() => setStrengthRequest(value => value + 1), []);
   const [insights, setInsights] = useState<ProfileInsightsRead | null>(null);
-  const [insightsError, setInsightsError] = useState<string | null>(null);
+  const [insightsError, setInsightsError] = useState<ReactNode>(null);
   const [insightsRequest, setInsightsRequest] = useState(0);
 
   // Each section loads on its own and shows as soon as its data arrives.
@@ -172,7 +174,7 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
     void ApiClient.getPlayerProgress(playerId).then(result => {
       if (!cancelled) setProgress(result);
     }).catch(cause => {
-      if (!cancelled) setProgressError(cause instanceof Error ? cause.message : 'Please try again.');
+      if (!cancelled) setProgressError(errorNotice(cause, 'load your skills'));
     });
     return () => { cancelled = true; };
   }, [playerId, progressRequest]);
@@ -183,7 +185,7 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
     void ApiClient.getPlayerPatterns(playerId).then(result => {
       if (!cancelled) setPatterns(result);
     }).catch(cause => {
-      if (!cancelled) setPatternsError(cause instanceof Error ? cause.message : 'Please try again.');
+      if (!cancelled) setPatternsError(errorNotice(cause, 'load your patterns'));
     });
     return () => { cancelled = true; };
   }, [playerId, patternsRequest]);
@@ -194,7 +196,7 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
     void ApiClient.getPlayerStrength(playerId).then(result => {
       if (!cancelled) setStrength(result);
     }).catch(cause => {
-      if (!cancelled) setStrengthError(cause instanceof Error ? cause.message : 'Please try again.');
+      if (!cancelled) setStrengthError(errorNotice(cause, 'load your strength'));
     });
     return () => { cancelled = true; };
   }, [playerId, strengthRequest]);
@@ -206,7 +208,7 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
     void ApiClient.getPlayerInsights(playerId).then(result => {
       if (!cancelled) setInsights(result);
     }).catch(cause => {
-      if (!cancelled) setInsightsError(cause instanceof Error ? cause.message : 'Please try again.');
+      if (!cancelled) setInsightsError(errorNotice(cause, 'load your accuracy'));
     });
     return () => { cancelled = true; };
   }, [playerId, insightsRequest]);

@@ -1,3 +1,5 @@
+import { errorNotice } from './ErrorNotice';
+import type { ReactNode } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
@@ -25,13 +27,13 @@ type Position =
   | { state: 'loading' }
   // ``prefix``: the moves this read is the position after, joined by spaces.
   | { state: 'ready'; read: VariantPositionRead; prefix: string }
-  | { state: 'error'; message: string };
+  | { state: 'error'; message: ReactNode };
 
 type Evaluation =
   | { state: 'idle' }
   | { state: 'loading' }
   | { state: 'ready'; fen: string; lines: PositionAnalysisLine[] }
-  | { state: 'error'; message: string }
+  | { state: 'error'; message: ReactNode }
   // The active engine does not play this variant: retrying never helps.
   | { state: 'unsupported' };
 
@@ -87,7 +89,7 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
   const [pocketPiece, setPocketPiece] = useState<string | null>(null);
   const [promotions, setPromotions] = useState<string[] | null>(null);
   const [moveInput, setMoveInput] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const [attempt, setAttempt] = useState(0);
 
   // Only the read of the moves now selected may take a move: while the next
@@ -138,7 +140,7 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
         setEvaluation({ state: 'ready', fen: next.fen, lines: result.lines });
       } catch (caught) {
         if (!current()) return;
-        const message = caught instanceof Error ? caught.message : 'Could not read this position.';
+        const message = errorNotice(caught, 'read this position');
         if (positioned) {
           setEvaluation(caught instanceof EngineUnavailableError ? { state: 'unsupported' } : { state: 'error', message });
         } else {

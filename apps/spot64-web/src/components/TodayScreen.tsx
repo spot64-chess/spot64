@@ -1,3 +1,5 @@
+import { errorNotice } from './ErrorNotice';
+import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { HabitPanel } from './HabitPanel';
 import { ApiClient, ensurePlayerAuthorization, getActivePlayerId } from '../api/client';
@@ -14,12 +16,12 @@ interface TodayData {
   patterns: PatternsReport;
   puzzles: PuzzleStartRead;
   onboarding: PlayerOnboardingRead | null;
-  onboardingError: string | null;
+  onboardingError: ReactNode | null;
 }
 
 export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void }) {
   const [data, setData] = useState<TodayData | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const [request, setRequest] = useState(0);
   const [onboardingNotice, setOnboardingNotice] = useState('');
   const nextStepButton = useRef<HTMLButtonElement>(null);
@@ -35,12 +37,12 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
           ApiClient.getActivePuzzleRun(),
           ApiClient.getPlayerOnboarding(playerId)
             .then(record => ({ record, error: null }))
-            .catch((cause: unknown) => ({ record: null, error: cause instanceof Error ? cause.message : 'Introduction unavailable' })),
+            .catch((cause: unknown) => ({ record: null, error: errorNotice(cause, 'load your introduction') })),
         ]);
         if (!cancelled) setData({ games, weekly, patterns, puzzles, onboarding: onboarding.record, onboardingError: onboarding.error });
       })
       .catch((cause: unknown) => {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : 'Reports unavailable');
+        if (!cancelled) setError(errorNotice(cause, 'load your reports'));
       });
     return () => { cancelled = true; };
   }, [request]);

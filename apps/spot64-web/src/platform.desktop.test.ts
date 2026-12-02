@@ -84,13 +84,19 @@ describe('desktop platform', () => {
 
   it('preserves the log path on startup and later server failures and invalidates the old connection', async () => {
     const platform = await import('./platform');
-    const failure = 'Server exited. Log: /tmp/spot64/server.log';
+    const failure = { kind: 'stopped', message: 'Server exited', logPath: '/tmp/spot64/server.log' };
     invoke.mockRejectedValueOnce(failure);
     await expect(platform.initializeDesktop()).rejects.toBe(failure);
     await platform.initializeDesktop();
     invoke.mockRejectedValueOnce(failure);
     await expect(platform.refreshDesktopConnection()).rejects.toBe(failure);
     expect(() => platform.apiBase()).toThrow('not connected');
+  });
+
+  it('reveals only the shell-owned log without accepting a client-supplied path', async () => {
+    const platform = await import('./platform');
+    await platform.showServerLog();
+    expect(invoke).toHaveBeenLastCalledWith('show_server_log');
   });
 
   it('records a successful tokened create-player request from the bundled page origin', async () => {

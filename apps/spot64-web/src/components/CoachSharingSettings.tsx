@@ -1,3 +1,5 @@
+import { errorNotice } from './ErrorNotice';
+import type { ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ApiClient, getActivePlayerId } from '../api/client';
 import type { SharedCoachRead } from '../api/types';
@@ -7,8 +9,8 @@ function readPlayer(): string | null {
   try { return getActivePlayerId(); } catch { return null; }
 }
 
-function errorMessage(cause: unknown, fallback: string): string {
-  return cause instanceof Error ? cause.message : fallback;
+function errorMessage(cause: unknown, fallback: string): ReactNode {
+  return errorNotice(cause, fallback.replace(/^(Could not|Cannot|Failed to) /, '').replace(/\.$/, '').toLowerCase());
 }
 
 function sharedDateText(value: string): string {
@@ -40,11 +42,11 @@ function PlayerCoachSharing({ playerId }: { playerId: string }) {
   const [code, setCode] = useState('');
   const [fieldError, setFieldError] = useState<string>();
   const [coaches, setCoaches] = useState<SharedCoachRead[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<ReactNode>(null);
   const [loadRequest, setLoadRequest] = useState<{ sharedCode?: string }>({});
   const [confirming, setConfirming] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState<{ kind: 'status' | 'error'; message: string } | null>(null);
+  const [notice, setNotice] = useState<{ kind: 'status' | 'error'; message: ReactNode } | null>(null);
   const locked = useRef(false);
   const codeField = useRef<HTMLInputElement>(null);
   const listHeading = useRef<HTMLHeadingElement>(null);

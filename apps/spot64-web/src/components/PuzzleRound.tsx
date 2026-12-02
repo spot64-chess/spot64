@@ -1,3 +1,4 @@
+import { errorNotice } from './ErrorNotice';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Chess } from 'chess.js';
@@ -63,7 +64,7 @@ export function PuzzleRound({ run, baseline, pending, needsRefresh, next, onMove
   const [practice, setPractice] = useState<Practice | null>(null);
   const [storedReplay, setReplay] = useState<Replay | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<ReactNode>('');
   const [message, setMessage] = useState('');
   const alive = useRef(true);
   const working = useRef(false);
@@ -161,7 +162,7 @@ export function PuzzleRound({ run, baseline, pending, needsRefresh, next, onMove
         setPractice(null); setReplay(line); setMessage('');
       }
     } catch (failure) {
-      if (alive.current) setError(failure instanceof Error ? failure.message : 'Could not load the solution.');
+      if (alive.current) setError(errorNotice(failure, 'load the solution'));
     } finally {
       working.current = false;
       if (alive.current) setLoading(false);
@@ -185,7 +186,7 @@ export function PuzzleRound({ run, baseline, pending, needsRefresh, next, onMove
       if (failure instanceof PuzzleConflictError) {
         onRunChange(failure.run); setAttempt(null); setReplay(null);
       }
-      setError(failure instanceof Error ? failure.message : 'Could not analyze this move.');
+      setError(errorNotice(failure, 'analyze this move'));
     } finally {
       working.current = false;
       if (alive.current) setLoading(false);

@@ -162,7 +162,10 @@ describe('PgnImportScreen', () => {
     render(<PgnImportScreen />);
     fillOnline('chesscom');
     fireEvent.click(screen.getByRole('button', { name: 'Import online games' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(`Chess.com: ${message}`);
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't import games from Chess.com.");
+    expect(screen.getByText(message)).not.toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    expect(screen.getByText(message)).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Import online games' }));
     await screen.findByText(emptyImport.message);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();

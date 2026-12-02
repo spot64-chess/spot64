@@ -175,7 +175,7 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     await waitFor(() => expectBoard(SETUP));
     expect(method).toHaveBeenCalledTimes(1);
     expect(screen.getByText('2 wrong attempts remaining')).toBeInTheDocument();
-    expect(screen.getByRole('status', { name: 'Puzzle progress' })).toHaveTextContent(/Server state changed/);
+    expect(screen.getByRole('status', { name: 'Puzzle progress' })).toHaveTextContent(/Latest puzzle state loaded; your action was not replayed/);
     expect(ApiClient.submitPuzzleMove).not.toHaveBeenCalled();
   });
 

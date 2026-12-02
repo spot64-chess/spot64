@@ -1,3 +1,5 @@
+import { errorNotice } from './ErrorNotice';
+import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { ApiClient } from '../api/client';
 import type { PatternRecurrenceReport, RecurrencePeriod } from '../api/types';
@@ -31,10 +33,10 @@ function PeriodDetails({ name, period }: { name: string; period: RecurrencePerio
 
 export function PatternRecurrencePanel({ playerId }: { playerId: string }) {
   const [report, setReport] = useState<PatternRecurrenceReport | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const [request, setRequest] = useState(0);
   const [downloading, setDownloading] = useState(false);
-  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<ReactNode>(null);
   const downloadRequest = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -72,7 +74,7 @@ export function PatternRecurrencePanel({ playerId }: { playerId: string }) {
       }
     } catch (cause) {
       if (!controller.signal.aborted) {
-        setDownloadError(cause instanceof Error ? cause.message : 'Please try again.');
+        setDownloadError(errorNotice(cause, 'download the coach packet'));
       }
     } finally {
       if (!controller.signal.aborted) setDownloading(false);
@@ -88,7 +90,7 @@ export function PatternRecurrencePanel({ playerId }: { playerId: string }) {
         const result = await ApiClient.getPatternRecurrence(playerId);
         if (!cancelled) setReport(result);
       } catch (cause) {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : 'Please try again.');
+        if (!cancelled) setError(errorNotice(cause, 'load your pattern progress'));
       }
     }
     void load();

@@ -1,3 +1,5 @@
+import { errorNotice } from './ErrorNotice';
+import type { ReactNode } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiClient, ApiRequestError, getOrCreatePlayerId } from '../api/client';
 import type { CoachDashboard, CoachStudentDetail, CoachStudentSummary, EvidenceItemRead } from '../api/types';
@@ -98,7 +100,7 @@ function StudentView({ coachId, student, onBack, onGone }: {
   coachId: string; student: CoachStudentSummary; onBack: () => void; onGone: () => void;
 }) {
   const [detail, setDetail] = useState<CoachStudentDetail | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const [request, setRequest] = useState(0);
   useEffect(() => {
     let cancelled = false;
@@ -109,7 +111,7 @@ function StudentView({ coachId, student, onBack, onGone }: {
       if (cancelled) return;
       // The student stopped sharing since the list loaded.
       if (cause instanceof ApiRequestError && cause.status === 404) onGone();
-      else setError(cause instanceof Error ? cause.message : 'Could not load this student.');
+      else setError(errorNotice(cause, 'load this student'));
     });
     return () => { cancelled = true; };
   }, [coachId, student.student_id, request, onGone]);
@@ -136,7 +138,7 @@ export function CoachDashboardScreen({ studentId, onNavigate }: {
 }) {
   const coachId = getOrCreatePlayerId();
   const [dashboard, setDashboard] = useState<CoachDashboard | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const [request, setRequest] = useState(0);
   const openId = studentId;
   const heading = useRef<HTMLHeadingElement>(null);
@@ -148,7 +150,7 @@ export function CoachDashboardScreen({ studentId, onNavigate }: {
     ApiClient.getCoachDashboard(coachId).then(response => {
       if (!cancelled) setDashboard(response);
     }).catch((cause: unknown) => {
-      if (!cancelled) setError(cause instanceof Error ? cause.message : 'Could not load your students.');
+      if (!cancelled) setError(errorNotice(cause, 'load your students'));
     });
     return () => { cancelled = true; };
   }, [coachId, request]);

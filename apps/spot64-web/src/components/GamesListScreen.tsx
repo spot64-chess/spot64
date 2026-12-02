@@ -1,3 +1,5 @@
+import { errorNotice } from './ErrorNotice';
+import type { ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ApiClient, ensurePlayerAuthorization, getOrCreatePlayerId } from '../api/client';
 import type { PlayerGameRead } from '../api/types';
@@ -53,7 +55,7 @@ interface GamesListScreenProps {
 export function GamesListScreen({ onOpenGame, onImportGames, onGamesDeleted }: GamesListScreenProps) {
   const [games, setGames] = useState<PlayerGameRead[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const [loading, setLoading] = useState(true);
   const [order, setOrder] = useState(DEFAULT_ORDER);
   const [filter, setFilter] = useState<GameFilter>(NO_FILTER);
@@ -77,7 +79,7 @@ export function GamesListScreen({ onOpenGame, onImportGames, onGamesDeleted }: G
       setGames(current => cursor ? [...current, ...page.items] : page.items);
       setNextCursor(page.next_cursor);
     } catch (caught) {
-      if (alive.current) setError(caught instanceof Error ? caught.message : 'Unable to load games');
+      if (alive.current) setError(errorNotice(caught, 'load games'));
     } finally {
       if (alive.current) setLoading(false);
     }

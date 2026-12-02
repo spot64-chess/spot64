@@ -9,8 +9,12 @@
   },
   "overrides": [
     {
+      "files": ["src/**/*.tsx", "src/components/useEngine.ts"],
+      "rules": { "spot64-ui/no-raw-errors": "error" }
+    },
+    {
       "files": ["src/labels.ts", "**/*.test.ts", "**/*.test.tsx", "tests/**", "lint/**", "scripts/**"],
-      "rules": { "spot64-ui/no-code-words": "off" }
+      "rules": { "spot64-ui/no-code-words": "off", "spot64-ui/no-raw-errors": "off" }
     }
   ]
 }

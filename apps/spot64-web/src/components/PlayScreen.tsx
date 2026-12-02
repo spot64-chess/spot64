@@ -1,3 +1,5 @@
+import { errorNotice } from './ErrorNotice';
+import type { ReactNode } from 'react';
 import {
   getQueuedMoves,
   QUEUED_MOVE_SYNC_FAILED,
@@ -151,7 +153,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
   const [botLevel, setBotLevel] = useState(initialSession?.opponent_config.bot_level ?? DEFAULT_BOT_LEVEL);
   const [botChoiceReady, setBotChoiceReady] = useState(() => !getStoredPlayerId());
   const [botChoicePending, setBotChoicePending] = useState(false);
-  const [botChoiceError, setBotChoiceError] = useState<string | null>(null);
+  const [botChoiceError, setBotChoiceError] = useState<ReactNode>(null);
   const [botChoiceRequest, setBotChoiceRequest] = useState(0);
   const botChoiceBusy = useRef(false);
   const startPendingRef = useRef(false);
@@ -165,7 +167,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       setBotLevel(String(result.manual_bot_level ?? result.suggested_bot_level ?? 1));
       setBotChoiceReady(true);
     }).catch(cause => {
-      if (!cancelled) setBotChoiceError(cause instanceof Error ? cause.message : 'Could not load bot choice.');
+      if (!cancelled) setBotChoiceError(errorNotice(cause, 'load bot choice'));
     });
     return () => { cancelled = true; };
   }, [playerId, initialSession, botChoiceRequest, session?.sparring]);
@@ -179,7 +181,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       const result = await ApiClient.setPlayerBotChoice(playerId, Number(value));
       setBotLevel(String(result.manual_bot_level ?? result.preferred_bot_level));
     } catch (cause) {
-      setBotChoiceError(cause instanceof Error ? cause.message : 'Could not save bot choice.');
+      setBotChoiceError(errorNotice(cause, 'save bot choice'));
     } finally { botChoiceBusy.current = false; setBotChoicePending(false); }
   };
   const [playerColor, setPlayerColor] = useState<'white' | 'black' | 'random'>('white');
@@ -188,7 +190,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
   useEffect(() => {
     let cancelled = false;
     void ApiClient.getBots().then(result => { if (!cancelled) setBots(result); })
-      .catch(caught => { if (!cancelled) setError(caught instanceof Error ? caught.message : 'Unable to load bots'); });
+      .catch(caught => { if (!cancelled) setError(errorNotice(caught, 'load bots')); });
     return () => { cancelled = true; };
   }, []);
   const [syncRetrySessionId, setSyncRetrySessionId] = useState<string | null>(null);
@@ -204,9 +206,9 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
   const timedInterruptionRef = useRef<{
     sessionId: string; playerId: string; clockVersion: number; interruption: CriticalInterruptionRead;
   } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   // Survives board refreshes, which clear `error`; a new game clears it.
-  const [botPlayNotice, setBotPlayNotice] = useState<string | null>(null);
+  const [botPlayNotice, setBotPlayNotice] = useState<ReactNode>(null);
   const [conversionRefreshing, setConversionRefreshing] = useState(false);
   const [conversionRefreshFailed, setConversionRefreshFailed] = useState(false);
   const [conversionRetrying, setConversionRetrying] = useState(false);
@@ -255,7 +257,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
   const assistanceRequest = useRef(0);
   const [assistance, setAssistance] = useState<AssistanceState | null>(null);
   const assistanceRef = useRef<AssistanceState | null>(null);
-  const [assistanceError, setAssistanceError] = useState<string | null>(null);
+  const [assistanceError, setAssistanceError] = useState<ReactNode>(null);
   const [candidateMoves, setCandidateMoves] = useState<string[]>([]);
   const [guardEnabled, setGuardEnabled] = useState(false);
   const guardEnabledRef = useRef(guardEnabled);
@@ -423,7 +425,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
     } catch (caught) {
       if (sessionRef.current?.id !== sessionId) return;
       setConversionRefreshFailed(true);
-      setError(caught instanceof Error ? caught.message : 'Could not load conversion result.');
+      setError(errorNotice(caught, 'load conversion result'));
     } finally {
       if (sessionRef.current?.id === sessionId) setConversionRefreshing(false);
     }
@@ -466,7 +468,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       setCriticalInterruption(null);
       updateBoard();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not retry conversion practice.');
+      setError(errorNotice(caught, 'retry conversion practice'));
     } finally {
       conversionRetryPending.current = false;
       setConversionRetrying(false);
@@ -511,7 +513,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       updateBoard();
       if (newSession.clock) await refreshQueuedSession(newSession.id);
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Unknown error');
+      setError(errorNotice(e, 'start the game'));
     } finally {
       startPendingRef.current = false;
       setStartingGame(false);
@@ -540,9 +542,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
           setRefreshSessionId(currentSession.id);
         }
         setError(
-          `Unable to apply the synchronized opponent move: ${
-            error instanceof Error ? error.message : 'Unknown error'
-          }`,
+          errorNotice(error, 'apply the opponent move'),
         );
         return false;
       }
@@ -562,9 +562,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
             setSession(terminalSession);
           } catch (caught) {
             if (sessionRef.current?.id !== updatedSession.id) return;
-            setError(`Game ended, but its review could not be loaded: ${
-              caught instanceof Error ? caught.message : 'Unknown error'
-            }`);
+            setError(errorNotice(caught, 'load the completed game review'));
           }
         })();
       }
@@ -664,7 +662,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
     } catch (error: unknown) {
       if (!canRefreshQueuedSession(sessionId, generation, ownerId)) return false;
       setRefreshSessionId(sessionId);
-      setError(`Unable to refresh the synchronized game: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      setError(errorNotice(error, 'refresh the synchronized game'));
       return false;
     } finally {
       if (refreshGenerationRef.current === generation) setRefreshing(false);
@@ -695,13 +693,13 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
     setOpponentPending(true);
     setOpponentRetry(false);
     setError(null);
-    let failure: string | null = null;
+    let failure: ReactNode | null = null;
     let conflict = false;
     try {
       await ApiClient.resumePlaySessionOpponentMove(current.id, current.clock.version);
     } catch (cause) {
       conflict = cause instanceof ApiRequestError && cause.status === 409;
-      failure = cause instanceof Error ? cause.message : 'Could not resume opponent move.';
+      failure = errorNotice(cause, 'resume opponent move');
       failedOpponentVersions.current.add(versionKey);
     }
     let refreshed = await refreshQueuedSession(current.id);
@@ -775,9 +773,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
         if (!canRefreshQueuedSession(sessionId, generation, ownerId)) return;
         setSyncRetrySessionId(sessionId);
         setError(
-          `Unable to synchronize queued moves: ${
-            error instanceof Error ? error.message : 'Unknown error'
-          }`,
+          errorNotice(error, 'synchronize queued moves'),
         );
       }
     })();
@@ -822,7 +818,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       setLegacyDiscard(null);
     } catch (cause) {
       if (stillCurrent()) setError(
-        `Unable to discard queued moves: ${cause instanceof Error ? cause.message : 'Unknown error'}`,
+        errorNotice(cause, 'discard queued moves'),
       );
       return;
     } finally {
@@ -909,7 +905,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
     } catch (caught) {
       if (graded.source.clockVersion !== undefined) {
         await refreshQueuedSession(graded.source.sessionId);
-        setAssistanceError(`${caught instanceof Error ? caught.message : 'Move could not be committed.'} No move was queued.`);
+        setAssistanceError(errorNotice(caught, 'save your move', 'No move was queued.'));
         return;
       }
       if (!sourceIsCurrent(graded.source)) {
@@ -924,10 +920,10 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       if (caught instanceof BotPlayUnavailableError) {
         // The server saved the player's move before the bot failed; the refresh shows it.
         setAssistanceError(null);
-        setBotPlayNotice(caught.message);
+        setBotPlayNotice(errorNotice(caught, 'play the opponent move'));
         return;
       }
-      setAssistanceError(`${caught instanceof Error ? caught.message : 'Move could not be committed.'} No move was queued. Refresh if needed, then check again.`);
+      setAssistanceError(errorNotice(caught, 'save your move', 'No move was queued. Refresh if needed, then check again.'));
     } finally {
       movePendingRef.current = false;
       setMovePending(false);
@@ -961,8 +957,8 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
     } catch (caught) {
       requireProtectedRefresh(source);
       if (getStoredPlayerId() === source.playerId) {
-        if (caught instanceof BotPlayUnavailableError) setBotPlayNotice(caught.message);
-        else setError(`${caught instanceof Error ? caught.message : 'Bot turn failed.'} Refresh the game before retrying; your move was not replayed.`);
+        if (caught instanceof BotPlayUnavailableError) setBotPlayNotice(errorNotice(caught, 'play the opponent move'));
+        else setError(errorNotice(caught, 'play the opponent move', 'Refresh the game before retrying; your move was not replayed.'));
       }
     } finally {
       movePendingRef.current = false;
@@ -1028,7 +1024,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       }
       setAssistanceError(caught instanceof ApiRequestError && caught.status === 503
         ? 'The engine is busy or could not grade this position. No move was played. Try checking again.'
-        : `${caught instanceof Error ? caught.message : 'Move checking failed.'} No move was played.`);
+        : errorNotice(caught, 'check your move', 'No move was played.'));
     }
   }, [clearAssistance, commitProtectedMove, resigning, sourceIsCurrent]);
 
@@ -1090,7 +1086,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
         }
         updateBoard();
       }
-      setError(error instanceof Error ? error.message : 'Unknown error');
+      setError(errorNotice(error, 'save your move'));
     } finally {
       movePendingRef.current = false;
       setMovePending(false);
@@ -1135,7 +1131,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
         queuedMoveNeedsRefreshRef.current.add(activeSession.id);
         setRefreshSessionId(activeSession.id);
       }
-      setError(caught instanceof Error ? caught.message : 'Could not take back.');
+      setError(errorNotice(caught, 'take back'));
     } finally {
       takebackPendingRef.current = false;
       setTakingBack(false);
@@ -1188,7 +1184,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       if (!activeSession.clock) setError(null);
     } catch (caught) {
       if (activeSession.clock) await refreshQueuedSession(activeSession.id);
-      setError(caught instanceof Error ? caught.message : 'Could not resign.');
+      setError(errorNotice(caught, 'resign'));
     } finally {
       setResigning(false);
     }
@@ -1240,16 +1236,14 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
           resumedChess.loadPgn(game.pgn);
         }
         let hasQueuedMove = false;
-        let queuedMoveError: string | null = null;
+        let queuedMoveError: ReactNode = null;
         if (resumedSession.status === 'active' && !resumedSession.clock) {
           try {
             const queuedMoves = await getQueuedMoves();
             if (cancelled || sessionRef.current) return;
             hasQueuedMove = queuedMoves.some((queuedMove) => queuedMove.sessionId === resumedSession.id);
           } catch (error: unknown) {
-            queuedMoveError = `Unable to inspect queued moves: ${
-              error instanceof Error ? error.message : 'Unknown error'
-            }`;
+            queuedMoveError = errorNotice(error, 'inspect queued moves');
           }
         }
         if (cancelled || sessionRef.current) return;
@@ -1294,7 +1288,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
           return;
         }
         setRefreshSessionId(activeSessionId);
-        setError(`Unable to resume game: ${error instanceof Error ? error.message : 'Unknown error'}`);
+        setError(errorNotice(error, 'resume the game'));
       } finally {
         if (!cancelled) setResuming(false);
       }
@@ -1339,16 +1333,16 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       if (currentSession.clock) return;
       queuedMoveNeedsRefreshRef.current.add(queuedMove.sessionId);
       if (response !== null) applyMoveResponse(response);
-      if (botPlayUnavailable !== undefined) setBotPlayNotice(botPlayUnavailable);
+      if (botPlayUnavailable !== undefined) setBotPlayNotice(errorNotice(botPlayUnavailable, 'play the opponent move'));
     };
     const handleSyncFailure = (event: Event) => {
-      const { queuedMove, message } =
+      const { queuedMove, error } =
         (event as CustomEvent<QueuedMoveSyncFailure>).detail;
       if (!queuedMove || queuedMove.sessionId === sessionRef.current?.id) {
         if (queuedMove && queuedMoveNeedsRefreshRef.current.has(queuedMove.sessionId)) {
           setSyncRetrySessionId(queuedMove.sessionId);
         }
-        setError(`Queued move could not be synchronized: ${message}. Reconnect to retry.`);
+        setError(errorNotice(error, 'synchronize the queued move', 'Reconnect to retry.'));
       }
     };
 

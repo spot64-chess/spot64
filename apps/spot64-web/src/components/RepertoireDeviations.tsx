@@ -1,9 +1,11 @@
+import { errorNotice } from './ErrorNotice';
+import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { getStoredPlayerId } from '../api/client';
 import { RepertoireApi, type RepertoireDeviationReport } from '../api/repertoire';
 import { Button } from './Primitives';
 
-type Result = { report: RepertoireDeviationReport } | { error: string };
+type Result = { report: RepertoireDeviationReport } | { error: ReactNode };
 
 export function RepertoireDeviations({ repertoireId, blocked, practise }: {
   repertoireId: string;
@@ -23,7 +25,7 @@ export function RepertoireDeviations({ repertoireId, blocked, practise }: {
       if (owner === getStoredPlayerId()) setResult({ owner, value: { report: comparison } });
     } catch (caught) {
       if (owner === getStoredPlayerId()) {
-        setResult({ owner, value: { error: caught instanceof Error ? caught.message : 'Could not compare your games.' } });
+        setResult({ owner, value: { error: errorNotice(caught, 'compare your games') } });
       }
     } finally {
       setLoading(false);

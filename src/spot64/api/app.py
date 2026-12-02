@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import sys
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -72,7 +73,12 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     # A mistyped limit stops the start, not each explanation.
     max_concurrent_calls(os.environ)
-    create_db_and_tables()
+    try:
+        create_db_and_tables()
+    except Exception:
+        if shell_token is not None:
+            print("SPOT64_STARTUP_FAILURE=database", file=sys.stderr, flush=True)
+        raise
     fail_interrupted_packs(database.engine)
     app.state.lesson_pack_tasks = {}
     app.state.lesson_pack_lock = asyncio.Lock()

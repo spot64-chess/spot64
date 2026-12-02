@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+import { errorNotice } from './ErrorNotice';
 import { useEffect, useId, useRef, useState } from 'react';
 import { LessonPacksApi, type LessonRead, type PackCheckRead } from '../api/lessonPacks';
 import { CoachBoard } from './CoachBoard';
@@ -8,7 +10,7 @@ export function PackLessonPlayer({ lesson, onClose }: { lesson: LessonRead; onCl
   const [position, setPosition] = useState<PackCheckRead>({ accepted: false, fen: lesson.fen, ply: 0, reply: null, complete: false, hints: [], explanation: null });
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState<ReactNode>('');
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, []);
@@ -21,7 +23,7 @@ export function PackLessonPlayer({ lesson, onClose }: { lesson: LessonRead; onCl
       const result = await LessonPacksApi.check(lesson.pack_id, lesson.id, { ply: position.ply, ...input });
       setPosition(previous => ({ ...result, hints: result.hints.length > 0 ? result.hints : previous.hints }));
       if (input.move) setMessage(result.accepted ? result.complete ? 'Lesson complete.' : 'Correct. Keep going.' : 'That is not the lesson’s move. Try again.');
-    } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not check the move. Try again.'); }
+    } catch (error) { setMessage(errorNotice(error, 'check the move')); }
     finally { locked.current = false; setBusy(false); }
   }
   return <Panel aria-labelledby={headingId}>

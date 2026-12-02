@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+import { errorNotice } from './ErrorNotice';
 import { useEffect, useId, useRef, useState } from 'react';
 import { LessonPacksApi, MAX_PACK_BYTES, type LessonRead, type PackRead } from '../api/lessonPacks';
 import { Button, Panel } from './Primitives';
@@ -20,7 +22,7 @@ export function LessonPacksPanel() {
   const [lesson, setLesson] = useState<LessonRead | null>(null);
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<ReactNode>('');
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
   const headingId = useId();
@@ -52,7 +54,7 @@ export function LessonPacksPanel() {
         if (!active) return;
         setPacks(result);
         if (result.some(pack => pack.state === 'pending' || pack.state === 'verifying')) timer = setTimeout(() => { void load(); }, 1500);
-      } catch (cause) { if (active) setError(cause instanceof Error ? cause.message : 'Could not load lesson packs.'); }
+      } catch (cause) { if (active) setError(errorNotice(cause, 'load lesson packs')); }
     }
     void load();
     return () => { active = false; clearTimeout(timer); };
@@ -63,7 +65,7 @@ export function LessonPacksPanel() {
     setBusy(true);
     setError('');
     try { await action(); if (reload) setRefresh(value => value + 1); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Lesson pack request failed.'); }
+    catch (cause) { setError(errorNotice(cause, 'update lesson packs')); }
     finally { locked.current = false; setBusy(false); }
   }
   // An open lesson takes the place of the list, so it appears where the player is looking.

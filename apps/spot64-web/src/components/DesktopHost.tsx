@@ -1,12 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import App from '../App';
-import { refreshDesktopConnection, restartDesktopServer } from '../platform';
+import { refreshDesktopConnection, restartDesktopServer, showServerLog } from '../platform';
+import { startupDetails, startupFailure, startupWords, type StartupFailure } from '../errorWords';
 import { BrandMark } from './BrandMark';
-import { Button, Panel } from './Primitives';
+import { Button, Panel, StatusLine } from './Primitives';
+import { FeedbackPanel } from './FeedbackPanel';
+import { errorNotice } from './ErrorNotice';
 
-export function DesktopHost({ initialError }: { initialError: string | null }) {
+export function DesktopHost({ initialError }: { initialError: StartupFailure | null }) {
   const [error, setError] = useState(initialError);
   const [restarting, setRestarting] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [notice, setNotice] = useState<ReactNode>(null);
 
   useEffect(() => {
     if (error !== null) return;
@@ -17,7 +22,7 @@ export function DesktopHost({ initialError }: { initialError: string | null }) {
         await refreshDesktopConnection();
         if (!stopped) timer = window.setTimeout(() => { void poll(); }, 1_000);
       } catch (failure) {
-        if (!stopped) setError(String(failure));
+        if (!stopped) setError(startupFailure(failure));
       }
     };
     timer = window.setTimeout(() => { void poll(); }, 1_000);
@@ -27,33 +32,54 @@ export function DesktopHost({ initialError }: { initialError: string | null }) {
     };
   }, [error]);
 
+  useEffect(() => {
+    if (reporting) document.getElementById('settings-feedback')?.focus();
+  }, [reporting]);
+
   async function restart() {
     setRestarting(true);
+    setNotice(null);
     try {
       await restartDesktopServer();
       setError(null);
+      setReporting(false);
     } catch (failure) {
-      setError(String(failure));
+      setError(startupFailure(failure));
     } finally {
       setRestarting(false);
     }
   }
 
   if (error === null) return <App />;
+  const words = startupWords[error.kind];
+  const technical = startupDetails(error);
+  async function perform(action: string, operation: () => Promise<void>) {
+    setNotice(null);
+    try { await operation(); }
+    catch (failure) { setNotice(errorNotice(failure, action)); }
+  }
   return (
     <main className="desktop-failure">
       <Panel>
         <div className="desktop-failure__brand app-brand"><BrandMark /><span>Spot64</span></div>
-        <h1>Spot64 could not connect to its server</h1>
-        <p>Your saved games and player profile stay on this device. Restart the server to continue.</p>
-        <div role="alert">
-          <h2>Server details and log location</h2>
-          <pre>{error}</pre>
+        <h1>Spot64 couldn't start</h1>
+        <p>Your games and progress are safe on this computer. Try again. If Spot64 still won't start, send us the log so we can fix it.</p>
+        <div role="alert"><p>{words.sentence} {words.suggestion}</p></div>
+        <div className="desktop-failure__actions">
+          <Button variant="primary" disabled={restarting} onClick={() => { void restart(); }}>
+            {restarting ? 'Trying again…' : 'Try again'}
+          </Button>
+          <Button onClick={() => { void perform('show the log file', showServerLog); }}>Show log file</Button>
+          <Button onClick={() => { setReporting(true); }}>Report a problem</Button>
         </div>
-        <Button variant="primary" disabled={restarting} onClick={() => { void restart(); }}>
-          {restarting ? 'Restarting…' : 'Restart'}
-        </Button>
-        {restarting && <p role="status">Starting the server. This can take up to 30 seconds.</p>}
+        {restarting && <p role="status">Starting Spot64. This can take up to 30 seconds.</p>}
+        <details>
+          <summary>Technical details</summary>
+          <pre>{technical}</pre>
+          <Button onClick={() => { void perform('copy technical details', async () => { await navigator.clipboard.writeText(technical); setNotice('Technical details copied.'); }); }}>Copy</Button>
+        </details>
+        {notice && <StatusLine kind={typeof notice === 'string' ? 'status' : 'error'}>{notice}</StatusLine>}
+        {reporting && <FeedbackPanel key={error.kind} initialSummary="Spot64 couldn't start" initialDetails={`Start-up failure: ${error.kind}`} />}
       </Panel>
     </main>
   );

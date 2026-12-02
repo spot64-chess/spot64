@@ -1,15 +1,23 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { refreshDesktopConnection, restartDesktopServer } from '../platform';
+import { refreshDesktopConnection, restartDesktopServer, showServerLog } from '../platform';
+import { type StartupFailure, type StartupFailureKind } from '../errorWords';
 import { DesktopHost } from './DesktopHost';
 
 vi.mock('../App', () => ({ default: () => <div>Application connected</div> }));
-vi.mock('../platform', () => ({ refreshDesktopConnection: vi.fn(), restartDesktopServer: vi.fn() }));
+vi.mock('../platform', () => ({
+  refreshDesktopConnection: vi.fn(), restartDesktopServer: vi.fn(), showServerLog: vi.fn(),
+  isDesktop: () => true, FEEDBACK_URL_LIMIT: 8000, feedbackIssueUrl: () => 'https://example.test',
+  openFeedbackIssue: vi.fn(), updateStatus: async () => ({ installedVersion: '1.2.3' }),
+}));
+
+const stopped: StartupFailure = { kind: 'stopped', message: 'Process exited', logPath: '/tmp/spot64/server.log' };
 
 beforeEach(() => {
   vi.useFakeTimers();
   vi.mocked(refreshDesktopConnection).mockReset().mockResolvedValue(undefined);
   vi.mocked(restartDesktopServer).mockReset().mockResolvedValue(undefined);
+  vi.mocked(showServerLog).mockReset().mockResolvedValue(undefined);
 });
 afterEach(() => {
   cleanup();
@@ -17,37 +25,73 @@ afterEach(() => {
 });
 
 describe('desktop failure screen', () => {
-  it('shows the startup failure log path and restarts before mounting application screens', async () => {
-    render(<DesktopHost initialError="Server failed. Log: /tmp/spot64/server.log" />);
-    expect(screen.getByRole('alert')).toHaveTextContent('/tmp/spot64/server.log');
+  it.each<[StartupFailureKind, string]>([
+    ['could_not_launch', 'Spot64 could not open a file it needs to start.'],
+    ['port_in_use', 'Another program is using the port Spot64 needs.'],
+    ['timed_out', 'Spot64 did not finish starting within 30 seconds.'],
+    ['stopped', 'Part of Spot64 stopped before it was ready.'],
+    ['database', 'Spot64 could not open or upgrade your saved games and progress.'],
+  ])('shows plain wording for %s and hides technical details', (kind, sentence) => {
+    render(<DesktopHost initialError={{ ...stopped, kind }} />);
+    expect(screen.getByRole('heading', { name: "Spot64 couldn't start" })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(sentence);
+    expect(screen.getByText('Technical details').closest('details')).not.toHaveAttribute('open');
+    expect(screen.getByText(/Process exited/)).not.toBeVisible();
+  });
+
+  it('reveals logs, prefills a private review of the feedback, and retries', async () => {
+    render(<DesktopHost initialError={stopped} />);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Show log file' })); });
+    expect(showServerLog).toHaveBeenCalledOnce();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Report a problem' })); });
+    expect(screen.getByLabelText('Summary')).toHaveValue("Spot64 couldn't start");
+    expect(screen.getByLabelText('Details (optional)')).toHaveValue('Start-up failure: stopped');
+    expect(screen.getByRole('region', { name: 'Issue preview' })).toHaveTextContent('Spot64 1.2.3');
     expect(screen.queryByText('Application connected')).not.toBeInTheDocument();
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Restart' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Try again' })); });
     expect(restartDesktopServer).toHaveBeenCalledOnce();
     expect(screen.getByText('Application connected')).toBeInTheDocument();
   });
 
+  it('copies both the raw message and the log path on request', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    try {
+      render(<DesktopHost initialError={stopped} />);
+      fireEvent.click(screen.getByText('Technical details'));
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Copy' })); });
+      expect(writeText).toHaveBeenCalledWith('Process exited\nLog file: /tmp/spot64/server.log');
+      expect(screen.getByRole('status')).toHaveTextContent('Technical details copied.');
+    } finally {
+      if (original) Object.defineProperty(navigator, 'clipboard', original);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
   it('replaces application screens when the server dies later', async () => {
-    vi.mocked(refreshDesktopConnection).mockRejectedValueOnce('Server exited. Log: /tmp/spot64/server.log');
+    vi.mocked(refreshDesktopConnection).mockRejectedValueOnce(stopped);
     render(<DesktopHost initialError={null} />);
     expect(screen.getByText('Application connected')).toBeInTheDocument();
     await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
-    expect(screen.getByRole('alert')).toHaveTextContent('/tmp/spot64/server.log');
+    expect(screen.getByRole('alert')).toHaveTextContent('Part of Spot64 stopped');
     expect(screen.queryByText('Application connected')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Restart' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
     await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
     expect(refreshDesktopConnection).toHaveBeenCalledOnce();
   });
 
-  it('disables restart while startup is pending and keeps a failed restart visible with its log path', async () => {
+  it('disables restart while pending and keeps the new failure details', async () => {
     const pendingRestart = Promise.withResolvers<void>();
     vi.mocked(restartDesktopServer).mockReturnValueOnce(pendingRestart.promise);
-    render(<DesktopHost initialError="Server exited. Log: /tmp/spot64/server.log" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Restart' }));
-    expect(screen.getByRole('button', { name: 'Restarting…' })).toBeDisabled();
+    render(<DesktopHost initialError={stopped} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(screen.getByRole('button', { name: 'Trying again…' })).toBeDisabled();
     expect(screen.getByRole('status')).toHaveTextContent('up to 30 seconds');
-    await act(async () => { pendingRestart.reject('Restart failed. Log: /tmp/spot64/new-server.log'); });
-    expect(screen.getByRole('alert')).toHaveTextContent('/tmp/spot64/new-server.log');
-    expect(screen.getByRole('button', { name: 'Restart' })).toBeEnabled();
+    await act(async () => { pendingRestart.reject({ kind: 'database', message: 'Restart failed', logPath: '/tmp/spot64/new-server.log' }); });
+    expect(screen.getByRole('alert')).toHaveTextContent('could not open or upgrade');
+    expect(screen.getByText(/new-server.log/)).not.toBeVisible();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
   });
 
   it('stops polling when the desktop host is unmounted', async () => {

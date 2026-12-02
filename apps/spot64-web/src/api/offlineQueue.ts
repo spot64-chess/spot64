@@ -19,17 +19,12 @@ export interface QueuedMoveSyncSuccess {
   queuedMove: QueuedMove;
   response: PlayMoveResponse | null;
   /** Set when the move committed but the server's engine profile cannot play the bot. */
-  botPlayUnavailable?: string;
+  botPlayUnavailable?: BotPlayUnavailableError;
 }
 
 export interface QueuedMoveSyncFailure {
   queuedMove: QueuedMove | null;
-  message: string;
-}
-
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'Unknown synchronization error';
+  error: unknown;
 }
 
 function dispatchSyncEvent<T>(name: string, detail: T): void {
@@ -110,7 +105,7 @@ async function drainQueuedMoves(): Promise<void> {
   } catch (error: unknown) {
     dispatchSyncEvent<QueuedMoveSyncFailure>(QUEUED_MOVE_SYNC_FAILED, {
       queuedMove: null,
-      message: errorMessage(error),
+      error,
     });
     return;
   }
@@ -121,7 +116,7 @@ async function drainQueuedMoves(): Promise<void> {
     try {
       const saved = await inspectQueuedMove(queuedMove);
       let response: PlayMoveResponse | null = null;
-      let botPlayUnavailable: string | undefined;
+      let botPlayUnavailable: BotPlayUnavailableError | undefined;
       if (!saved.committed) {
         try {
           response = await ApiClient.makePlaySessionMove(queuedMove.sessionId, {
@@ -132,7 +127,7 @@ async function drainQueuedMoves(): Promise<void> {
           // Bot failure or response loss can follow an accepted human move.
           // Reconcile the replay prefix, never retry the human submission.
           if (!(await inspectQueuedMove(queuedMove)).committed) throw error;
-          if (error instanceof BotPlayUnavailableError) botPlayUnavailable = error.message;
+          if (error instanceof BotPlayUnavailableError) botPlayUnavailable = error;
         }
       }
       await removeQueuedMove(queuedMove.sessionId, queuedMove.move, queuedMove.timestamp);
@@ -145,7 +140,7 @@ async function drainQueuedMoves(): Promise<void> {
       blockedSessions.add(queuedMove.sessionId);
       dispatchSyncEvent<QueuedMoveSyncFailure>(QUEUED_MOVE_SYNC_FAILED, {
         queuedMove,
-        message: errorMessage(error),
+        error,
       });
     }
   }

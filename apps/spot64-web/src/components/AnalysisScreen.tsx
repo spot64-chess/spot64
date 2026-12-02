@@ -1,3 +1,5 @@
+import { errorNotice } from './ErrorNotice';
+import type { ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import { ApiClient, ApiRequestError, EngineUnavailableError, ensurePlayerAuthorization, getOrCreatePlayerId } from '../api/client';
@@ -108,8 +110,8 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
   const replay = useMemo(() => analysisReplay(tree, selected), [tree, selected]);
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [lineError, setLineError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
+  const [lineError, setLineError] = useState<ReactNode>(null);
   const [annotating, setAnnotating] = useState(readAnnotateOpen);
   const [fenInput, setFenInput] = useState(fen);
   const [preview, setPreview] = useState<{ revision: number; moves: string[] } | null>(null);
@@ -170,7 +172,7 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
     const candidateFen = nextTree.nodes[0].fen;
     setError(null);
     setStatus('Validating FEN. The existing tree remains available.');
-    const accept = (result: { state: 'ready'; lines: PositionAnalysisLine[] } | { state: 'error'; message: string; busy: boolean }) => {
+    const accept = (result: { state: 'ready'; lines: PositionAnalysisLine[] } | { state: 'error'; message: ReactNode; busy: boolean }) => {
       selectPosition(nextTree, 0);
       engine.accept(revision.current, result);
       setStatus('Position loaded. Started a new variation tree.');
@@ -186,7 +188,7 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
       if (loadGeneration.current !== generation) return;
       // The endpoint validates the position before any pool/search 503.
       if (caught instanceof EngineUnavailableError) {
-        accept({ state: 'error', message: caught.message, busy: false });
+        accept({ state: 'error', message: errorNotice(caught, 'analyse this position'), busy: false });
       } else if (caught instanceof ApiRequestError && caught.status === 503) {
         // A busy engine: load the position and let the board ask the engine again, as after a move.
         selectPosition(nextTree, 0);
@@ -194,8 +196,8 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
       } else {
         setStatus('');
         setError(caught instanceof ApiRequestError && caught.status === 422
-          ? `Invalid FEN. ${caught.message}`
-          : caught instanceof Error ? caught.message : 'Could not validate this FEN.');
+          ? errorNotice(caught, 'load this position', 'Invalid FEN. Check the position and try again.')
+          : errorNotice(caught, 'validate this fen'));
         fenField.current?.focus();
       }
     }
@@ -209,7 +211,7 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
     try {
       onPlayFromHere(await startPlayFromPosition(fen), fen);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Failed to start game');
+      setError(errorNotice(caught, 'start game'));
     } finally { setLoading(false); }
   };
 

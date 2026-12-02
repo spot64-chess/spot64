@@ -1,7 +1,8 @@
+import { errorNotice } from './ErrorNotice';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { apiBase, apiFetch, choosePuzzleFile, isDesktop } from '../platform';
-import { ApiClient } from '../api/client';
+import { ApiClient, requestFailure } from '../api/client';
 import { readProgress } from '../api/progress';
 import { Button, Panel, ProgressBar, StatusLine } from './Primitives';
 import { Rules } from './Study';
@@ -14,7 +15,7 @@ export interface PuzzleImportState {
   total: number | null;
   unit: 'bytes' | 'puzzles';
   bytes_per_second: number | null;
-  error: string | null;
+  error: ReactNode | null;
   summary: { accepted: number; inserted: number; existing: number; read: number } | null;
 }
 const idle: PuzzleImportState = { revision: 0, status: 'idle', phase: null, done: 0, total: null, unit: 'puzzles', bytes_per_second: null, error: null, summary: null };
@@ -23,7 +24,7 @@ interface Controller {
   state: PuzzleImportState;
   desktop: boolean;
   pending: boolean;
-  error: string | null;
+  error: ReactNode | null;
   download: () => void;
   chooseFile: () => void;
   cancel: () => void;
@@ -36,8 +37,8 @@ export function PuzzleImportProvider({ children, onStartPuzzles }: { children: R
   const desktop = isDesktop();
   const [state, setState] = useState(idle);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [streamError, setStreamError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
+  const [streamError, setStreamError] = useState<ReactNode>(null);
   const busy = useRef(false);
   const latest = useRef(idle);
   const revision = useRef(-1);
@@ -60,8 +61,7 @@ export function PuzzleImportProvider({ children, onStartPuzzles }: { children: R
       ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
     });
     if (!response.ok) {
-      const detail: unknown = await response.json().catch(() => null);
-      throw new Error(detail && typeof detail === 'object' && 'detail' in detail && typeof detail.detail === 'string' ? detail.detail : `Puzzle import request failed (${response.status}).`);
+      throw await requestFailure(response, method === 'DELETE' ? 'cancel puzzle import' : 'start puzzle import');
     }
     return await response.json() as PuzzleImportState;
   }, []);
@@ -77,7 +77,7 @@ export function PuzzleImportProvider({ children, onStartPuzzles }: { children: R
       }, next => !activeJob(next));
     } catch (failure) {
       if (!controller.signal.aborted && mounted.current && stream.current === controller) {
-        setStreamError(failure instanceof Error ? failure.message : 'Could not read puzzle import progress.');
+        setStreamError(errorNotice(failure, 'read puzzle import progress'));
       }
     } finally {
       if (stream.current === controller) stream.current = null;
@@ -105,7 +105,7 @@ export function PuzzleImportProvider({ children, onStartPuzzles }: { children: R
         if (activeJob(latest.current) && (action !== 'cancel' || stream.current === null)) void connect();
       }
     } catch (failure) {
-      if (mounted.current) setError(failure instanceof Error ? failure.message : typeof failure === 'string' ? failure : 'Puzzle import failed. Try again.');
+      if (mounted.current) setError(errorNotice(failure, 'import puzzles'));
     } finally {
       busy.current = false;
       if (mounted.current) setPending(false);

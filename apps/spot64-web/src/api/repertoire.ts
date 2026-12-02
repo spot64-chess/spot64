@@ -1,5 +1,5 @@
 import { apiBase, apiFetch } from '../platform';
-import { ApiRequestError, ensurePlayerAuthorization, getOrCreatePlayerId, getPlayerAuthorizationHeader } from './client';
+import { requestFailure, ensurePlayerAuthorization, getOrCreatePlayerId, getPlayerAuthorizationHeader } from './client';
 import type { AnalysisTree } from '../components/analysisTree';
 
 export interface RepertoireDecision {
@@ -45,7 +45,7 @@ export interface RepertoireDeviationReport {
   }[];
 }
 
-async function request<T>(path: string, method: 'GET' | 'POST', body?: object): Promise<T> {
+async function request<T>(path: string, method: 'GET' | 'POST', action: string, body?: object): Promise<T> {
   const playerId = await ensurePlayerAuthorization(getOrCreatePlayerId());
   const response = await apiFetch(`${apiBase()}/repertoires${path}`, {
     method,
@@ -55,14 +55,14 @@ async function request<T>(path: string, method: 'GET' | 'POST', body?: object): 
   const result: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const detail = result && typeof result === 'object' && 'detail' in result ? result.detail : null;
-    throw new ApiRequestError(typeof detail === 'string' ? detail : `Repertoire request failed (${response.status})`, response.status);
+    throw await requestFailure(response, action, typeof detail === 'string' ? detail : `Repertoire request failed (${response.status})`, result);
   }
   return result as T;
 }
 
 export const RepertoireApi = {
-  list: () => request<RepertoireRead[]>('', 'GET'),
-  importPgn: (pgn: string) => request<RepertoireRead[]>('', 'POST', { pgn }),
-  deviations: (id: string) => request<RepertoireDeviationReport>(`/${encodeURIComponent(id)}/deviations`, 'GET'),
-  review: (id: string, attempt: RepertoireAttemptInput) => request<RepertoireAttemptRead>(`/${encodeURIComponent(id)}/attempts`, 'POST', attempt),
+  list: () => request<RepertoireRead[]>('', 'GET', 'load your repertoires'),
+  importPgn: (pgn: string) => request<RepertoireRead[]>('', 'POST', 'import the repertoire', { pgn }),
+  deviations: (id: string) => request<RepertoireDeviationReport>(`/${encodeURIComponent(id)}/deviations`, 'GET', 'compare your games'),
+  review: (id: string, attempt: RepertoireAttemptInput) => request<RepertoireAttemptRead>(`/${encodeURIComponent(id)}/attempts`, 'POST', 'save your practice move', attempt),
 };

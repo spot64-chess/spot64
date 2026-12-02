@@ -1,3 +1,6 @@
+import { errorNotice } from './ErrorNotice';
+import type { ReactNode } from 'react';
+import { errorWords } from '../errorWords';
 import { PuzzleLibraryControls, usePuzzleImport } from './PuzzleImport';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chess, type Square } from 'chess.js';
@@ -44,13 +47,13 @@ export function PuzzlesScreen() {
   const [run, setRun] = useState<PuzzleRunRead | null>(null);
   const [catalog, setCatalog] = useState<PuzzleStartRead | null>(null);
   const [pending, setPending] = useState(true);
-  const [error, setError] = useState<{ message: string; retry: () => Promise<void> } | null>(null);
-  const [notice, setNotice] = useState('Loading puzzle…');
+  const [error, setError] = useState<{ content: ReactNode; retry: () => Promise<void> } | null>(null);
+  const [notice, setNotice] = useState<string | PuzzleConflictError>('Loading puzzle…');
   const [needsRefresh, setNeedsRefresh] = useState(false);
   const [mode, setMode] = useState<PuzzleMode | 'mistakes'>('daily');
   const [theme, setTheme] = useState('');
   const [modes, setModes] = useState<PuzzleModesRead | null>(null);
-  const [modesError, setModesError] = useState<string | null>(null);
+  const [modesError, setModesError] = useState<ReactNode>(null);
   const [mistakes, setMistakes] = useState<PuzzleMistakesRead | null>(null);
   const [mistake, setMistake] = useState<(PuzzleMistakeStartRead & { game_id: string }) | null>(null);
   const [openedMistakes, setOpenedMistakes] = useState<(PuzzleMistakeStartRead & { game_id: string })[]>([]);
@@ -86,7 +89,7 @@ export function PuzzlesScreen() {
     } catch (failure) {
       if (request === generation.current) {
         setNotice('');
-        setError({ message: failure instanceof Error ? failure.message : 'Could not load puzzle.', retry: () => start(body, related) });
+        setError({ content: errorNotice(failure, 'load puzzle'), retry: () => start(body, related) });
         if (related) setPatternUnavailable(true);
       }
     } finally {
@@ -99,7 +102,7 @@ export function PuzzlesScreen() {
     void ApiClient.getPuzzleModes().then(result => {
       setModes(result);
       setTheme(current => current || result.themes[0] || '');
-    }).catch(failure => setModesError(failure instanceof Error ? failure.message : 'Could not load practice modes.'));
+    }).catch(failure => setModesError(errorNotice(failure, 'load practice modes')));
     return () => { generation.current += 1; busy.current = false; };
   }, [start]);
 
@@ -131,9 +134,9 @@ export function PuzzlesScreen() {
       if (request !== generation.current) return;
       if (failure instanceof PuzzleConflictError) {
         setRun(failure.run);
-        setNotice(`${failure.message} Latest puzzle state loaded; your action was not replayed.`);
+        setNotice(failure);
       } else {
-        setError({ message: failure instanceof Error ? failure.message : 'Puzzle request failed.', retry: refresh });
+        setError({ content: errorNotice(failure, 'update the puzzle'), retry: refresh });
         setNeedsRefresh(true);
       }
     } finally {
@@ -152,7 +155,7 @@ export function PuzzlesScreen() {
       setRun(next); setNeedsRefresh(false);
       setNotice('Latest puzzle state loaded. Choose your next action.');
     } catch (failure) {
-      if (request === generation.current) setError({ message: failure instanceof Error ? failure.message : 'Could not refresh puzzle.', retry: refresh });
+      if (request === generation.current) setError({ content: errorNotice(failure, 'refresh puzzle'), retry: refresh });
     } finally {
       if (request === generation.current) { busy.current = false; setPending(false); }
     }
@@ -166,7 +169,7 @@ export function PuzzlesScreen() {
       const result = await ApiClient.getPuzzleMistakes(offset);
       if (request === generation.current) setMistakes(result);
     } catch (failure) {
-      if (request === generation.current) setError({ message: failure instanceof Error ? failure.message : 'Could not load your mistakes.', retry: () => loadMistakes(offset) });
+      if (request === generation.current) setError({ content: errorNotice(failure, 'load your mistakes'), retry: () => loadMistakes(offset) });
     } finally {
       if (request === generation.current) { busy.current = false; setPending(false); }
     }
@@ -185,7 +188,7 @@ export function PuzzlesScreen() {
       }
     } catch (failure) {
       if (request === generation.current) {
-        setError({ message: failure instanceof Error ? failure.message : 'Could not start this mistake.', retry: () => startMistake(item) });
+        setError({ content: errorNotice(failure, 'start this mistake'), retry: () => startMistake(item) });
         if (practiceRequest.get('lesson') === item.lesson_id) {
           try {
             const available = await ApiClient.getPuzzleModes();
@@ -247,15 +250,18 @@ export function PuzzlesScreen() {
   const emptyLibrary = !run && catalog?.status === 'empty';
   const libraryShown = emptyLibrary && mode !== 'mistakes';
   const exhaustedMode = !run && catalog?.status === 'exhausted';
+  const noticeText = typeof notice === 'string' ? notice : `${errorWords(notice, 'update the puzzle')} Latest puzzle state loaded; your action was not replayed.`;
   const progressMessages = [
     pending ? 'Loading puzzle state…' : '',
-    notice,
+    noticeText,
     showRun && active ? remaining(Math.max(0, run.maximum_wrong_attempts - run.wrong_attempts), 'wrong attempt') : '',
     showRun && run.state === 'abandoned' ? `You gave up this puzzle.${run.rated ? ' It counts as a loss for your puzzle rating.' : run.mode === 'streak' ? ' Your streak starts again.' : ''}` : '',
   ].filter(Boolean);
-  const progress = <div aria-hidden="true">{progressMessages.map((message, index) => <p key={index}>{message}</p>)}</div>;
+  const progress = <div>{progressMessages.map((message, index) => typeof notice !== 'string' && message === noticeText
+    ? <p key={index}>{errorNotice(notice, 'update the puzzle', 'Latest puzzle state loaded; your action was not replayed.')}</p>
+    : <p key={index} aria-hidden="true">{message}</p>)}</div>;
   const recovery = error ? <div role="alert" className="puzzles-recovery">
-    <p>{error.message} Please retry to continue.</p>
+    <p>{error.content} Please retry to continue.</p>
     <Button disabled={pending} onClick={() => void error.retry()}>Retry</Button>
   </div> : null;
   return <section className="puzzles-screen working-screen" aria-labelledby="puzzles-title" aria-busy={pending}>

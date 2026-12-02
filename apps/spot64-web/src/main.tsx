@@ -5,6 +5,7 @@ import App from './App.tsx'
 import { registerSW } from 'virtual:pwa-register'
 import { initializeDesktop, isDesktop } from './platform'
 import { DesktopHost } from './components/DesktopHost'
+import { startupFailure, type StartupFailure } from './errorWords'
 import { initializeBoardAppearance } from './boardAppearance'
 import { applyNotationStyle, readNotationStyle } from './notationStyle'
 import { initializeBoardSounds } from './boardSounds'
@@ -49,13 +50,13 @@ const root = createRoot(rootElement)
 if (isDesktop()) {
   rootElement.textContent = 'Starting Spot64…'
   rootElement.setAttribute('role', 'status')
-  const renderDesktop = (initialError: string | null) => {
+  const renderDesktop = (initialError: StartupFailure | null) => {
     rootElement.removeAttribute('role')
     root.render(<StrictMode><DesktopHost initialError={initialError} /></StrictMode>)
   }
   void initializeDesktop().then(
     () => { renderDesktop(null) },
-    error => { renderDesktop(String(error)) },
+    error => { renderDesktop(startupFailure(error)) },
   )
 } else {
   root.render(<StrictMode><App /></StrictMode>)

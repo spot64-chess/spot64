@@ -473,7 +473,7 @@ it('keeps a failed registration on the name form without storing an identity', a
   render(<App />);
   fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Ada' } });
   fireEvent.click(screen.getByRole('button', { name: 'Start learning' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('Failed to create player');
+  expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't create your player profile.");
   expect(localStorage.getItem('spot64_player_id')).toBeNull();
   expect(screen.getByRole('button', { name: 'Start learning' })).toBeEnabled();
 });

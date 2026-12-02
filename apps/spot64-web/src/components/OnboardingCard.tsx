@@ -1,3 +1,5 @@
+import { errorNotice } from './ErrorNotice';
+import type { ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ApiClient, getActivePlayerId } from '../api/client';
 import type { DeclaredLevel, OnboardingAction, PlayerOnboardingRead } from '../api/types';
@@ -20,7 +22,7 @@ export function OnboardingCard({ onNavigate, onChange, initialRecord }: {
   const [editing, setEditing] = useState(false);
   const [deferred, setDeferred] = useState(false);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const [request, setRequest] = useState(0);
   const [notice, setNotice] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
@@ -39,7 +41,7 @@ export function OnboardingCard({ onNavigate, onChange, initialRecord }: {
       setRecord(result);
       setLevel(result.declared_level ?? 'not_sure');
     }).catch(cause => {
-      if (!cancelled) setError(cause instanceof Error ? cause.message : 'Could not load your introduction.');
+      if (!cancelled) setError(errorNotice(cause, 'load your introduction'));
     });
     return () => { cancelled = true; };
   }, [playerId, request, initialRecord]);
@@ -58,7 +60,7 @@ export function OnboardingCard({ onNavigate, onChange, initialRecord }: {
       heading.current?.focus();
       onChange?.(result);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not save your choice.');
+      setError(errorNotice(cause, 'save your choice'));
     } finally { busy.current = false; setPending(false); }
   };
   const showChoices = record && !deferred && (editing || record.status === 'pending');

@@ -1,3 +1,5 @@
+import { errorNotice } from './ErrorNotice';
+import type { ReactNode } from 'react';
 import { useEffect, useId, useState } from 'react';
 import { FEEDBACK_URL_LIMIT, feedbackIssueUrl, isDesktop, openFeedbackIssue, updateStatus } from '../platform';
 import { Button, Panel, StatusLine } from './Primitives';
@@ -20,17 +22,17 @@ function operatingSystem(userAgent: string): string {
   return 'unknown OS';
 }
 
-export function FeedbackPanel() {
+export function FeedbackPanel({ initialSummary = '', initialDetails = '' }: { initialSummary?: string; initialDetails?: string } = {}) {
   const desktop = isDesktop();
   const ids = { kind: useId(), summary: useId(), details: useId(), preview: useId() };
   const [kind, setKind] = useState<Kind>('Bug');
-  const [summary, setSummary] = useState('');
-  const [details, setDetails] = useState('');
+  const [summary, setSummary] = useState(initialSummary);
+  const [details, setDetails] = useState(initialDetails);
   const [includeEnvironment, setIncludeEnvironment] = useState(true);
   // Browser installs have no shell-reported version; the server build is not identified here.
   const [version, setVersion] = useState<string | null>(desktop ? null : '');
   const [opening, setOpening] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
 
   useEffect(() => {
     if (!desktop) return;
@@ -61,7 +63,7 @@ export function FeedbackPanel() {
     try {
       await openFeedbackIssue(title, body);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Cannot open the feedback form');
+      setError(errorNotice(caught, 'open the feedback form'));
     } finally {
       setOpening(false);
     }

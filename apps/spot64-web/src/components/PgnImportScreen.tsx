@@ -1,3 +1,5 @@
+import { errorNotice } from './ErrorNotice';
+import type { ReactNode } from 'react';
 import { useState, useRef, useEffect } from 'react';
 import { ApiClient, DuplicateGameError, ensurePlayerAuthorization, getOrCreatePlayerId, getStoredPlayerId } from '../api/client';
 import type { LessonSpec, OnlineGameImportResponse, OnlineGameSource } from '../api/types';
@@ -19,7 +21,7 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
   const [maxGames, setMaxGames] = useState('10');
   const [onlinePending, setOnlinePending] = useState(false);
   const onlineInFlight = useRef(false);
-  const [onlineError, setOnlineError] = useState<string | null>(null);
+  const [onlineError, setOnlineError] = useState<ReactNode>(null);
   const [onlineResult, setOnlineResult] = useState<OnlineGameImportResponse | null>(null);
   const handleOnlineImport = async () => {
     if (onlineInFlight.current) return;
@@ -41,7 +43,7 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
       await ensurePlayerAuthorization(getOrCreatePlayerId());
       setOnlineResult(await ApiClient.importOnlineGames({ source, username, max_games: count }));
     } catch (error: unknown) {
-      setOnlineError(`${sourceName}: ${error instanceof Error ? error.message : 'Import failed. Please try again.'}`);
+      setOnlineError(errorNotice(error, `import games from ${sourceName}`));
     } finally {
       onlineInFlight.current = false;
       setOnlinePending(false);
@@ -70,12 +72,12 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
     });
     setOwnerColor(matches.length === 1 ? matches[0] : 'white');
   }, [pgn, displayName]);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   // The saved copy when the pasted game is already in Your games.
   const [duplicateGameId, setDuplicateGameId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [statusText, setStatusText] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<ReactNode>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -154,7 +156,7 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
     } catch (e: unknown) {
       if (!signal.aborted) {
         if (e instanceof DuplicateGameError) setDuplicateGameId(e.gameId);
-        setError(e instanceof Error ? e.message : 'Unknown error occurred');
+        setError(errorNotice(e, 'import the game'));
       }
     } finally {
       if (!signal.aborted) {

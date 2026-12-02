@@ -112,7 +112,7 @@ describe('Today', () => {
     vi.mocked(ApiClient.getWeeklyReport).mockRejectedValueOnce(new Error('Offline'));
     const navigate = vi.fn();
     render(<TodayScreen onNavigate={navigate} />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Today’s reports could not load: Offline');
+    expect(await screen.findByRole('alert')).toHaveTextContent("Today’s reports could not load: Couldn't load your reports.");
     const actions = within(screen.getByRole('group', { name: 'Choose your next step' }));
     for (const [label, path] of [[/^Play/, '/play'], [/^Train/, '/training'], [/^Review/, '/games']] as const) {
       fireEvent.click(actions.getByRole('button', { name: label }));
@@ -130,7 +130,7 @@ describe('Today', () => {
     await showToday();
     expect(panelHeadings()).toEqual(['Your next step', 'Your latest game']);
     expect(screen.getByLabelText('Today in figures')).toHaveTextContent('Games this week1');
-    expect(screen.getByRole('alert')).toHaveTextContent('Introduction could not load: Unavailable');
+    expect(screen.getByRole('alert')).toHaveTextContent("Introduction could not load: Couldn't load your introduction.");
     fireEvent.click(screen.getByRole('button', { name: 'Retry introduction' }));
     expect(await screen.findByRole('heading', { name: 'Your starting point' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();

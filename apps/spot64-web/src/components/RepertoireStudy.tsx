@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+import { errorNotice } from './ErrorNotice';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ApiRequestError, getStoredPlayerId } from '../api/client';
 import { RepertoireApi, type RepertoireAttemptInput, type RepertoireRead } from '../api/repertoire';
@@ -17,7 +19,7 @@ export function RepertoireStudy() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [drilling, setDrilling] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<ReactNode>('');
   const [status, setStatus] = useState('');
   const [retry, setRetry] = useState<RepertoireAttemptInput | null>(null);
   const pending = useRef(false);
@@ -58,7 +60,7 @@ export function RepertoireStudy() {
         if (current() && owner === getStoredPlayerId()) setRepertoires(items);
       } catch (caught) {
         if (current() && owner === getStoredPlayerId()) {
-          setError(caught instanceof Error ? caught.message : 'Could not load repertoires.');
+          setError(errorNotice(caught, 'load repertoires'));
         }
       } finally {
         refreshing = false;
@@ -117,7 +119,7 @@ export function RepertoireStudy() {
       setStatus(`Added ${imported.length} ${imported.length === 1 ? 'repertoire' : 'repertoires'} with all ${imported.length === 1 ? 'its' : 'their'} lines.`);
       setPgn('');
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not import repertoire.');
+      setError(errorNotice(caught, 'import repertoire'));
     } finally {
       pending.current = false;
       setBusy(false);
@@ -149,7 +151,7 @@ export function RepertoireStudy() {
         }
         setRefreshRequested(true);
       }
-      setError(caught instanceof Error ? caught.message : 'Could not save this practice move. Send it again.');
+      setError(errorNotice(caught, 'save this practice move'));
     } finally {
       pending.current = false;
       setBusy(false);

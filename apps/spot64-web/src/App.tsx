@@ -1,3 +1,4 @@
+import { errorNotice } from './components/ErrorNotice';
 import { PuzzleImportProvider, PuzzleImportFoot } from './components/PuzzleImport';
 import { UpdatesProvider, UpdatesFoot } from './components/Updates';
 import { Component, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -37,14 +38,13 @@ class RouteErrorBoundary extends Component<{ children: ReactNode }, { error: Err
   override state = { error: null as Error | null };
 
   static getDerivedStateFromError(error: unknown) {
-    return { error: error instanceof Error ? error : new Error('Screen failed to load.') };
+    return { error: error instanceof Error ? error : new Error('Screen failed to load.', { cause: error }) };
   }
 
   override render() {
     if (this.state.error) {
       return <EmptyState title="Screen unavailable" piece="wR" action={<Button variant="primary" onClick={() => window.location.reload()}>Reload screen</Button>}>
-        <p role="alert" className="ui-plain-alert">This screen could not be loaded. Your games and progress are safe.</p>
-        <details><summary>Technical details</summary><p>{this.state.error.message}</p></details>
+        <p role="alert" className="ui-plain-alert">{errorNotice(this.state.error, 'load this screen', 'Your games and progress are safe.')}</p>
       </EmptyState>;
     }
     return this.props.children;
@@ -94,7 +94,7 @@ function App() {
   const [hasIdentity, setHasIdentity] = useState(() => getStoredPlayerId() !== null);
   const [displayName, setDisplayName] = useState('');
   const [creatingPlayer, setCreatingPlayer] = useState(false);
-  const [identityError, setIdentityError] = useState<string | null>(null);
+  const [identityError, setIdentityError] = useState<ReactNode>(null);
   const trimmedDisplayName = displayName.trim();
   const nameTooLong = Array.from(trimmedDisplayName).length > 128;
   const nameError = nameTooLong ? 'Enter at most 128 characters.'
@@ -497,7 +497,7 @@ function App() {
               setIdentityError(null);
               void createActivePlayer(displayName)
                 .then(() => setHasIdentity(true))
-                .catch((error: unknown) => setIdentityError(error instanceof Error ? error.message : 'Player creation failed'))
+                .catch((error: unknown) => setIdentityError(errorNotice(error, 'create your player profile')))
                 .finally(() => setCreatingPlayer(false));
             }}>
               <Field id="display-name" label="Display name" autoComplete="nickname" required

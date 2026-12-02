@@ -1,3 +1,5 @@
+import { errorNotice } from './ErrorNotice';
+import type { ReactNode } from 'react';
 import { useEffect, useId, useState } from 'react';
 import { ApiClient, ensurePlayerAuthorization, getOrCreatePlayerId } from '../api/client';
 import type { HealthMeterRead, PositionHealthRead } from '../api/types';
@@ -21,7 +23,7 @@ function Meter({ name, side, meter, large = false }: { name: string; side: strin
   </div>;
 }
 
-type State = { state: 'loading' } | { state: 'ready'; health: PositionHealthRead } | { state: 'error'; message: string };
+type State = { state: 'loading' } | { state: 'ready'; health: PositionHealthRead } | { state: 'error'; message: ReactNode };
 
 const OUTCOME_TEXT: Record<NonNullable<PositionHealthRead['outcome']>, string> = {
   checkmate: 'Checkmate',
@@ -67,7 +69,7 @@ export function PositionHealthPanel({ fen, previousFen, learner, beforeReveal, s
         if (!request.signal.aborted) { setView({ state: 'ready', health }); setBusy(false); }
       } catch (error) {
         if (!request.signal.aborted) {
-          setView({ state: 'error', message: error instanceof Error ? error.message : 'Position health is unavailable.' });
+          setView({ state: 'error', message: errorNotice(error, 'read position health') });
           setBusy(false);
         }
       }

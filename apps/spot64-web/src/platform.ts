@@ -106,6 +106,10 @@ export async function restartDesktopServer(): Promise<void> {
   if (isDesktop()) await connect('restart_server');
 }
 
+export async function showServerLog(): Promise<void> {
+  await invoke('show_server_log');
+}
+
 /** Native paths never enter browser installs; cancellation is not an error. */
 export async function choosePuzzleFile(): Promise<string | null> {
   if (!isDesktop()) return null;

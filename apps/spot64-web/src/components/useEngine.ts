@@ -1,3 +1,5 @@
+import { errorNotice } from './ErrorNotice';
+import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import { ApiClient, ApiRequestError, EngineUnavailableError, ensurePlayerAuthorization, getOrCreatePlayerId } from '../api/client';
@@ -6,10 +8,10 @@ import type { EngineLine } from './evaluation';
 
 /** `waiting`: the engine is busy with another position, and this one is asked again shortly. */
 export type Evaluation = { state: 'off' } | { state: 'loading'; waiting?: boolean } | { state: 'ready'; lines: EngineLine[] }
-  | { state: 'error'; message: string; busy: boolean };
+  | { state: 'error'; message: ReactNode; busy: boolean };
 
 export type LineExplanation = { state: 'idle' } | { state: 'loading' } | { state: 'ready'; result: PositionExplanationRead }
-  | { state: 'error'; message: string };
+  | { state: 'error'; message: ReactNode };
 
 /** A burst of steps through a game asks for the last position only. */
 const STEP_DELAY_MS = 150;
@@ -76,7 +78,7 @@ export function useEngine(fen: string, revision: number, initiallyOn = true) {
             }
             finish({
               state: 'error',
-              message: caught instanceof Error ? caught.message : 'Could not analyse this position.',
+              message: errorNotice(caught, 'analyse this position'),
               busy,
             });
           }
@@ -105,7 +107,7 @@ export function useEngine(fen: string, revision: number, initiallyOn = true) {
       setResult({ revision, evaluation: { state: 'ready', lines: read.lines } });
       show({ state: 'ready', result: read });
     } catch (caught) {
-      show({ state: 'error', message: caught instanceof Error ? caught.message : 'Could not explain the engine lines.' });
+      show({ state: 'error', message: errorNotice(caught, 'explain the engine lines') });
     } finally {
       if (explanationRequest.current === controller) explanationRequest.current = null;
     }

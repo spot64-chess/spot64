@@ -39,8 +39,7 @@ export function PlayHealth({ playerId, sessionId, fen, previousFen, learner, lea
       read => { onAssistance(sessionId, read.assistance_modes); },
       (error: unknown) => {
         writes.current.delete(key);
-        const reason = error instanceof Error ? error.message : 'Could not record the health reading as a hint.';
-        throw new Error(`The meters stay hidden because this position could not be counted as a hint. ${reason}`);
+        throw new Error('The meters stay hidden because this position could not be counted as a hint.', { cause: error });
       });
     writes.current.set(key, write);
     return write;

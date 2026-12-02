@@ -92,13 +92,13 @@ describe('HabitPanel', () => {
     expect(screen.getByText(/Enter a positive whole-number goal/)).toBeInTheDocument();
     fireEvent.change(input, { target: { value: '5' } });
     expect(screen.queryByText(/Enter a positive whole-number goal/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Puzzle solve streak unavailable/)).toBeInTheDocument();
+    expect(screen.getByText(/Couldn't load your puzzle streak/)).toBeInTheDocument();
     fireEvent.submit(input.closest('form')!);
     expect(await screen.findByText(/Save offline/)).toBeInTheDocument();
     fireEvent.submit(input.closest('form')!);
     await screen.findByText(/Goal saved for tomorrow/);
     expect(screen.queryByText(/Save offline/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Puzzle solve streak unavailable/)).toBeInTheDocument();
+    expect(screen.getByText(/Couldn't load your puzzle streak/)).toBeInTheDocument();
   });
 
   it('identifies an unfinished blocking game with an explicit resume-or-resign link', async () => {
@@ -272,7 +272,7 @@ describe('HabitPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save goal' }));
     await screen.findByRole('alert');
     await waitFor(() => expect(screen.getByRole('alert')).toHaveFocus());
-    expect(screen.getByText(/Habit change could not be saved: Connection lost/)).toBeInTheDocument();
+    expect(screen.getByText(/Couldn't save your habit change/)).toBeInTheDocument();
     expect(screen.getByText('Today: 1 of 3 solved')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save goal' })).toBeEnabled();
   });
@@ -295,7 +295,7 @@ describe('HabitPanel', () => {
     await screen.findByRole('spinbutton', { name: 'Puzzles and lessons to solve each day' });
     await screen.findByRole('alert');
     await waitFor(() => expect(screen.getByRole('alert')).toHaveFocus());
-    expect(screen.getByText(/Puzzle solve streak unavailable: Mode service unavailable/)).toBeInTheDocument();
+    expect(screen.getByText(/Couldn't load your puzzle streak/)).toBeInTheDocument();
     expect(screen.getByText(/1 of 3 solved · 2 remaining/)).toBeInTheDocument();
   });
 

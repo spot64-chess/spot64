@@ -1,3 +1,5 @@
+import { errorNotice } from './ErrorNotice';
+import type { ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnalysisDesk } from './AnalysisDesk';
 import { analysisMoveLabel, analysisPath, analysisReplay, commitAnalysisMoves, createAnalysisTree, type AnalysisTree } from './analysisTree';
@@ -65,13 +67,13 @@ async function readReviewState(gameId: string) {
   const [review, status] = await Promise.allSettled([
     ApiClient.getGameReview(gameId), ApiClient.getGameAnalysisStatus(gameId),
   ]);
-  let error: string | null = null;
+  let error: ReactNode | null = null;
   for (const result of [review, status]) {
     if (result.status === 'fulfilled') continue;
     const cause: unknown = result.reason;
     error = cause instanceof ApiRequestError && cause.status === 404
       ? 'Game analysis was not found.'
-      : cause instanceof Error ? cause.message : 'Failed to load game review.';
+      : errorNotice(cause, 'load game review');
     break;
   }
   return {
@@ -92,7 +94,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   const [busy, setBusy] = useState<'load' | 'refresh' | 'analysis' | 'backfill' | 'play' | 'sparring' | 'delete-title' | null>('load');
   const [bots, setBots] = useState<BotRead[]>([]);
   const [botLevel, setBotLevel] = useState(DEFAULT_BOT_LEVEL);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const [deleteTitle, setDeleteTitle] = useState<string | null>(null);
   const [deleted, setDeleted] = useState(false);
   const retryPanel = useRef<HTMLDivElement>(null);
@@ -159,7 +161,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
       const job = await ApiClient.createAnalysisJob(gameId);
       setStatus({ status: job.status });
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Failed to start analysis.');
+      setError(errorNotice(caught, 'start analysis'));
     } finally { setBusy(null); }
   };
 
@@ -172,7 +174,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
       // Backfill writes no learning state. Only GET may restore the owned retry session.
       setReview(await ApiClient.getGameReview(gameId));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Failed to backfill review.');
+      setError(errorNotice(caught, 'backfill review'));
     } finally { setBusy(null); }
   };
 
@@ -190,7 +192,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     if (!sparringEligible) return;
     let cancelled = false;
     void ApiClient.getBots().then(result => { if (!cancelled) setBots(result); })
-      .catch(caught => { if (!cancelled) setError(caught instanceof Error ? caught.message : 'Unable to load bots.'); });
+      .catch(caught => { if (!cancelled) setError(errorNotice(caught, 'load bots')); });
     return () => { cancelled = true; };
   }, [sparringEligible, review]);
 
@@ -210,7 +212,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
       if (!session.sparring) throw new Error('Conversion practice metadata is unavailable. Refresh review before retrying.');
       onPlayFromHere(session, session.sparring.source_fen);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Failed to start conversion practice.');
+      setError(errorNotice(caught, 'start conversion practice'));
     } finally { setBusy(null); }
   };
   const playFromHere = async () => {
@@ -218,7 +220,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     setBusy('play');
     setError(null);
     try { onPlayFromHere(await startPlayFromPosition(selectedFen), selectedFen); }
-    catch (caught) { setError(caught instanceof Error ? caught.message : 'Failed to start game.'); }
+    catch (caught) { setError(errorNotice(caught, 'start game')); }
     finally { setBusy(null); }
   };
 
@@ -230,7 +232,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
       const game = await ApiClient.getGame(gameId);
       setDeleteTitle(gamePlayers(game, getActivePlayerId()).players);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Failed to load the game before deletion.');
+      setError(errorNotice(cause, 'load the game before deletion'));
     } finally { setBusy(null); }
   };
 

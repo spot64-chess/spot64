@@ -117,7 +117,7 @@ describe('syncQueuedMoves', () => {
       await syncQueuedMoves();
       expect(await getQueuedMoves()).toEqual([]);
       expect(acknowledged.mock.calls[0][0].detail).toMatchObject({
-        response: null, botPlayUnavailable: 'Bot play is unavailable under the active engine profile.',
+        response: null, botPlayUnavailable: { status: 503, reason: 'no Skill Level' },
       });
     } finally {
       window.removeEventListener(QUEUED_MOVE_SYNC_SUCCEEDED, acknowledged);

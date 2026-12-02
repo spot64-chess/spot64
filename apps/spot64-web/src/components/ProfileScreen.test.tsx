@@ -146,7 +146,7 @@ describe('ProfileScreen', () => {
     vi.mocked(ApiClient.getPlayerProgress).mockRejectedValueOnce(new Error('Progress request failed')).mockResolvedValue(progress);
     render(<ProfileScreen />);
     expect(screen.getByRole('heading', { level: 1, name: 'Profile' })).toBeInTheDocument();
-    expect(await screen.findByTestId('profile-error')).toHaveTextContent('Skills unavailable: Progress request failed');
+    expect(await screen.findByTestId('profile-error')).toHaveTextContent("Skills unavailable: Couldn't load your skills.");
     expect(await screen.findByText(/Overall 86\.0%/)).toBeInTheDocument();
     fireEvent.click(within(screen.getByTestId('profile-error')).getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('row', { name: /Hanging piece Needs work/ })).toBeInTheDocument();
@@ -176,7 +176,7 @@ describe('ProfileScreen', () => {
     vi.mocked(ApiClient.getPlayerInsights).mockRejectedValueOnce(new Error('Insights request failed'));
     vi.mocked(ApiClient.getPlayerPatterns).mockResolvedValue({ ...sparse, eligible_game_count: 3, status: 'no_recurring_diagnosis' });
     render(<ProfileScreen />);
-    expect(await screen.findByText('Accuracy unavailable: Insights request failed')).toBeInTheDocument();
+    expect(await screen.findByText(/Couldn't load your accuracy/ )).toBeInTheDocument();
     expect(await screen.findByRole('row', { name: /Hanging piece Needs work/ })).toBeInTheDocument();
     expect(screen.getByText('No mistake repeats across 3 games yet.')).toBeInTheDocument();
     vi.mocked(ApiClient.getPlayerInsights).mockResolvedValue(insightsFixture);

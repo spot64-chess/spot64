@@ -5,7 +5,7 @@ mod release_links;
 mod server;
 mod updater;
 
-use server::{Connection, Server};
+use server::{Connection, FailureKind, Server, ServerFailure};
 use std::{
     env, fs,
     io::{self, Write},
@@ -140,29 +140,91 @@ async fn save_coach_packet(
 type SharedServer = Arc<Mutex<Server>>;
 
 #[tauri::command]
-async fn desktop_connection(state: tauri::State<'_, SharedServer>) -> Result<Connection, String> {
+async fn desktop_connection(
+    state: tauri::State<'_, SharedServer>,
+) -> Result<Connection, ServerFailure> {
     let server = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let mut guard = server
             .lock()
-            .map_err(|_| "Server state unavailable".to_owned())?;
+            .map_err(|_| startup_task_failure("Server state unavailable"))?;
         guard.connection()
     })
     .await
-    .map_err(|_| "Server startup task failed".to_owned())?
+    .map_err(|_| startup_task_failure("Server startup task failed"))?
 }
 
 #[tauri::command]
-async fn restart_server(state: tauri::State<'_, SharedServer>) -> Result<Connection, String> {
+async fn restart_server(
+    state: tauri::State<'_, SharedServer>,
+) -> Result<Connection, ServerFailure> {
     let server = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let mut guard = server
             .lock()
-            .map_err(|_| "Server state unavailable".to_owned())?;
+            .map_err(|_| startup_task_failure("Server state unavailable"))?;
         guard.restart()
     })
     .await
-    .map_err(|_| "Server restart task failed".to_owned())?
+    .map_err(|_| startup_task_failure("Server restart task failed"))?
+}
+
+fn startup_task_failure(message: &str) -> ServerFailure {
+    ServerFailure {
+        kind: FailureKind::CouldNotLaunch,
+        message: message.to_owned(),
+        log_path: Default::default(),
+    }
+}
+
+#[tauri::command]
+async fn show_server_log(state: tauri::State<'_, SharedServer>) -> Result<(), String> {
+    let server = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = server
+            .lock()
+            .map_err(|_| "Server state unavailable")?
+            .log_path
+            .clone();
+        if !path.is_file() {
+            return Err("The log file has not been created".to_owned());
+        }
+        #[cfg(target_os = "macos")]
+        let mut command = {
+            let mut command = std::process::Command::new("/usr/bin/open");
+            command.arg("-R").arg(&path);
+            command
+        };
+        #[cfg(windows)]
+        let mut command = {
+            let mut command = std::process::Command::new("explorer.exe");
+            let mut argument = std::ffi::OsString::from("/select,");
+            argument.push(&path);
+            command.arg(argument);
+            command
+        };
+        #[cfg(all(unix, not(target_os = "macos")))]
+        let mut command = {
+            let mut command = std::process::Command::new("xdg-open");
+            command.arg(path.parent().ok_or("Log folder unavailable")?);
+            command
+        };
+        #[cfg(target_os = "macos")]
+        if !command
+            .status()
+            .map_err(|error| format!("Cannot show the log file: {error}"))?
+            .success()
+        {
+            return Err("Finder could not reveal the log file".to_owned());
+        }
+        #[cfg(not(target_os = "macos"))]
+        command
+            .spawn()
+            .map_err(|error| format!("Cannot show the log file: {error}"))?;
+        Ok(())
+    })
+    .await
+    .map_err(|_| "Cannot show the log file".to_owned())?
 }
 
 #[cfg(feature = "updater-test")]
@@ -284,6 +346,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             desktop_connection,
             restart_server,
+            show_server_log,
             choose_puzzle_file,
             save_coach_packet,
             release_links::open_release_url,
@@ -312,7 +375,6 @@ fn main() {
                 None
             }
             .unwrap_or(app.path().app_data_dir()?);
-            server::private_directory(&data_dir)?;
             let updates = updater::Controller::new(app.handle(), &data_dir);
             app.manage(Arc::new(Mutex::new(
                 Server::new(data_dir, app.path().resource_dir()?)

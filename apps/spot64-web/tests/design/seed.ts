@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { APIRequestContext, Page } from '@playwright/test';
+import type { StartupFailure } from '../../src/errorWords';
 
 const ROOT = resolve(import.meta.dirname, '../../../..');
 
@@ -70,7 +71,7 @@ export async function signIn(page: Page, player: Player): Promise<void> {
 }
 
 /** The desktop app's page, without the native window. `invoke` answers come from here. */
-export async function asDesktopApp(page: Page, options: { update?: object; failure?: string } = {}): Promise<void> {
+export async function asDesktopApp(page: Page, options: { update?: object; failure?: StartupFailure } = {}): Promise<void> {
   await page.addInitScript(({ update, failure }) => {
     const status = {
       revision: 1, state: 'available', installedVersion: '1.2.0', availableVersion: '1.3.0', percent: null,

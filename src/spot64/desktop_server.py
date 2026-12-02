@@ -259,7 +259,11 @@ def main() -> NoReturn:
             if sys.stderr is None:
                 sys.stderr = log
 
-        backup = prepare_install(configuration)
+        try:
+            backup = prepare_install(configuration)
+        except Exception:
+            print("SPOT64_STARTUP_FAILURE=database", file=sys.stderr, flush=True)
+            raise
 
         # Backup precedes all API imports; migrations run in uvicorn's lifespan.
         # Commit the version only after that lifespan and server binding succeed.

@@ -401,9 +401,9 @@ test.describe('desktop app', () => {
   });
 
   test('desktop-failure', async ({ page }, info) => {
-    await asDesktopApp(page, { failure: 'The server stopped before it was ready. Log: spot64-server.log' });
+    await asDesktopApp(page, { failure: { kind: 'stopped', message: 'The server stopped before it was ready.', logPath: 'spot64-server.log' } });
     await page.goto('/');
-    await shows(page, 'Spot64 could not connect to its server');
+    await shows(page, "Spot64 couldn't start");
     await photograph(page, info, 'desktop-failure');
   });
 });

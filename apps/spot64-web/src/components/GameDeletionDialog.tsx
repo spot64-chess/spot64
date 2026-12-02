@@ -1,3 +1,5 @@
+import { errorNotice } from './ErrorNotice';
+import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import type { GameDeletionRead } from '../api/types';
 import { Button, Dialog, StatusLine } from './Primitives';
@@ -12,7 +14,7 @@ interface Props {
 
 export function GameDeletionDialog({ title, description, onDelete, onDeleted, onClose }: Props) {
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const locked = useRef(false);
 
   async function confirm() {
@@ -24,7 +26,7 @@ export function GameDeletionDialog({ title, description, onDelete, onDeleted, on
     try {
       result = await onDelete();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The server did not confirm deletion.');
+      setError(errorNotice(cause, 'delete your games'));
       setPending(false);
       locked.current = false;
       return;

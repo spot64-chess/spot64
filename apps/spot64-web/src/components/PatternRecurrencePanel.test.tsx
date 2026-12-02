@@ -119,7 +119,7 @@ describe('before/after Progress', () => {
     expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:coach-packet');
     expect(document.querySelector('a[download]')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Download for your coach' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Coach packet unavailable: local server unavailable');
+    expect(await screen.findByRole('alert')).toHaveTextContent("Coach packet unavailable: Couldn't download the coach packet.");
     expect(screen.getByText('Compared')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Download for your coach' }));
     await waitFor(() => expect(clicked).toHaveLength(2));

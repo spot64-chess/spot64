@@ -1,3 +1,5 @@
+import { errorNotice } from './ErrorNotice';
+import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { ApiClient } from '../api/client';
 import { CoachBoard } from './CoachBoard';
@@ -24,7 +26,7 @@ export function CriticalMomentReview({ lesson, opportunityId, sessionId, onCompl
   const [hintIndex, setHintIndex] = useState(Math.min(initialAttemptsUsed - 1, lesson.hints.length - 1));
   const [submittedMove, setSubmittedMove] = useState<string | null>(null);
   const [attemptCount, setAttemptCount] = useState(initialAttemptsUsed);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<ReactNode>(null);
   const [submitting, setSubmitting] = useState(false);
   const startedAt = useRef(performance.now());
   const heading = useRef<HTMLHeadingElement>(null);
@@ -66,7 +68,7 @@ export function CriticalMomentReview({ lesson, opportunityId, sessionId, onCompl
         );
       }
     } catch (caught) {
-      setFeedback(caught instanceof Error ? caught.message : 'Could not record critical-moment attempt.');
+      setFeedback(errorNotice(caught, 'record critical-moment attempt'));
     } finally {
       setSubmitting(false);
     }

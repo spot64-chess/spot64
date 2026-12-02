@@ -2,7 +2,7 @@ use serde::Serialize;
 use std::{
     env,
     fs::{self, OpenOptions},
-    io::{Read, Write},
+    io::{Read, Seek, SeekFrom, Write},
     net::{Ipv4Addr, SocketAddrV4, TcpListener, TcpStream},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
@@ -19,10 +19,62 @@ pub struct Connection {
     pub smoke_engine: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FailureKind {
+    CouldNotLaunch,
+    PortInUse,
+    TimedOut,
+    Stopped,
+    Database,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerFailure {
+    pub kind: FailureKind,
+    pub message: String,
+    pub log_path: PathBuf,
+}
+
+impl From<ServerFailure> for String {
+    fn from(error: ServerFailure) -> Self {
+        format!(
+            "{}. Server log: {}",
+            error.message,
+            error.log_path.display()
+        )
+    }
+}
+
+fn classify_exit(log: &Path, offset: u64) -> FailureKind {
+    let mut text = String::new();
+    if let Ok(mut file) = fs::File::open(log) {
+        if file.seek(SeekFrom::Start(offset)).is_ok() {
+            let _ = file.take(1024 * 1024).read_to_string(&mut text);
+        }
+    }
+    if text
+        .lines()
+        .any(|line| line == "SPOT64_STARTUP_FAILURE=database")
+    {
+        FailureKind::Database
+    } else if text.contains("error while attempting to bind")
+        && (text.contains("Address already in use")
+            || text.contains("[Errno 10048]")
+            || text.contains("[Errno 98]")
+            || text.contains("[Errno 48]"))
+    {
+        FailureKind::PortInUse
+    } else {
+        FailureKind::Stopped
+    }
+}
+
 pub struct Server {
     child: Option<Child>,
     connection: Option<Connection>,
-    failure: Option<String>,
+    failure: Option<ServerFailure>,
     data_dir: PathBuf,
     resource_dir: PathBuf,
     pub log_path: PathBuf,
@@ -50,9 +102,12 @@ impl Server {
         self
     }
 
-    pub fn connection(&mut self) -> Result<Connection, String> {
+    pub fn connection(&mut self) -> Result<Connection, ServerFailure> {
         if self.updating {
-            return Err("The server is stopped while an update is installed".to_owned());
+            return Err(self.error(
+                FailureKind::Stopped,
+                "The server is stopped while an update is installed",
+            ));
         }
         if let Some(child) = self.child.as_mut() {
             match child.try_wait() {
@@ -60,10 +115,11 @@ impl Server {
                     return self
                         .connection
                         .clone()
-                        .ok_or_else(|| self.error("Server is starting"));
+                        .ok_or_else(|| self.error(FailureKind::Stopped, "Server is starting"));
                 }
                 Ok(Some(_)) | Err(_) => {
-                    self.failure = Some(self.error("The server stopped unexpectedly"));
+                    self.failure =
+                        Some(self.error(FailureKind::Stopped, "The server stopped unexpectedly"));
                     self.connection = None;
                     self.child = None;
                 }
@@ -75,20 +131,28 @@ impl Server {
         self.start()
     }
 
-    pub fn restart(&mut self) -> Result<Connection, String> {
+    pub fn restart(&mut self) -> Result<Connection, ServerFailure> {
         if self.updating {
-            return Err("The server cannot restart while an update is installed".to_owned());
+            return Err(self.error(
+                FailureKind::Stopped,
+                "The server cannot restart while an update is installed",
+            ));
         }
-        self.stop_checked()?;
+        self.stop_checked()
+            .map_err(|message| self.error(FailureKind::Stopped, &message))?;
         self.failure = None;
         self.start()
     }
 
-    fn error(&self, message: &str) -> String {
-        format!("{message}. Server log: {}", self.log_path.display())
+    fn error(&self, kind: FailureKind, message: &str) -> ServerFailure {
+        ServerFailure {
+            kind,
+            message: message.to_owned(),
+            log_path: self.log_path.clone(),
+        }
     }
 
-    fn start(&mut self) -> Result<Connection, String> {
+    fn start(&mut self) -> Result<Connection, ServerFailure> {
         let result = self.start_inner();
         if let Err(error) = &result {
             self.failure = Some(error.clone());
@@ -96,18 +160,27 @@ impl Server {
         result
     }
 
-    fn start_inner(&mut self) -> Result<Connection, String> {
+    fn start_inner(&mut self) -> Result<Connection, ServerFailure> {
+        use FailureKind::*;
         private_directory(&self.data_dir)
             .and_then(|()| private_directory(self.log_path.parent().expect("log parent")))
-            .map_err(|_| self.error("Cannot create the private log directory"))?;
-        // Retry early exits (including a bind race) with a fresh ephemeral port.
+            .map_err(|error| {
+                self.error(
+                    CouldNotLaunch,
+                    &format!("Cannot create the private log directory: {error}"),
+                )
+            })?;
+        // Retry early bind races, not failed migrations or unrelated exits.
         let deadline = Instant::now() + Duration::from_secs(30);
         for _ in 0..=3 {
-            if Instant::now() >= deadline {
-                break;
-            }
-            let port = free_port().map_err(|_| self.error("Cannot reserve a loopback port"))?;
-            let token = new_token().map_err(|_| self.error("Cannot generate a shell token"))?;
+            let port = free_port().map_err(|error| {
+                self.error(
+                    PortInUse,
+                    &format!("Cannot reserve a loopback port: {error}"),
+                )
+            })?;
+            let token = new_token()
+                .map_err(|_| self.error(CouldNotLaunch, "Cannot generate a shell token"))?;
             let mut command = self.command()?;
             command.env_clear();
             for key in [
@@ -146,31 +219,57 @@ impl Server {
                 .create(true)
                 .append(true)
                 .open(&self.log_path)
-                .map_err(|_| self.error("Cannot open the server log"))?;
-            let stderr = log
-                .try_clone()
-                .map_err(|_| self.error("Cannot open the server log"))?;
+                .map_err(|error| {
+                    self.error(
+                        CouldNotLaunch,
+                        &format!("Cannot open the server log: {error}"),
+                    )
+                })?;
+            let log_offset = log
+                .metadata()
+                .map_err(|error| {
+                    self.error(
+                        CouldNotLaunch,
+                        &format!("Cannot read server log metadata: {error}"),
+                    )
+                })?
+                .len();
+            let stderr = log.try_clone().map_err(|error| {
+                self.error(
+                    CouldNotLaunch,
+                    &format!("Cannot open the server log: {error}"),
+                )
+            })?;
             command.stdout(Stdio::from(log)).stderr(Stdio::from(stderr));
             #[cfg(windows)]
             {
                 use std::os::windows::process::CommandExt;
                 command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
             }
-            self.child = Some(
-                command
-                    .spawn()
-                    .map_err(|_| self.error("Cannot launch the server"))?,
-            );
+            self.child = Some(command.spawn().map_err(|error| {
+                self.error(
+                    CouldNotLaunch,
+                    &format!("Cannot launch the server: {error}"),
+                )
+            })?);
             while Instant::now() < deadline {
                 let exited = self
                     .child
                     .as_mut()
                     .expect("spawned child")
                     .try_wait()
-                    .map_err(|_| self.error("Cannot monitor the server"))?
-                    .is_some();
-                if exited {
-                    break;
+                    .map_err(|error| {
+                        self.error(Stopped, &format!("Cannot monitor the server: {error}"))
+                    })?;
+                if let Some(status) = exited {
+                    self.stop();
+                    let kind = classify_exit(&self.log_path, log_offset);
+                    if kind == PortInUse && Instant::now() < deadline {
+                        break;
+                    }
+                    return Err(
+                        self.error(kind, &format!("The server stopped during start: {status}"))
+                    );
                 }
                 if healthy(port) {
                     let connection = Connection {
@@ -187,21 +286,33 @@ impl Server {
                 }
                 thread::sleep(Duration::from_millis(100));
             }
-            self.stop();
+            if self.child.is_some() {
+                self.stop();
+                return Err(self.error(
+                    TimedOut,
+                    "The server did not become ready within 30 seconds",
+                ));
+            }
         }
-        Err(self.error("The server did not become ready within 30 seconds (three retries)"))
+        Err(self.error(PortInUse, "The server could not bind after three retries"))
     }
 
-    fn command(&self) -> Result<Command, String> {
+    fn command(&self) -> Result<Command, ServerFailure> {
         // Debug-only source-server override. Release builds never execute an env-selected program.
         if cfg!(debug_assertions) {
             if let Some(value) = env::var_os("SPOT64_SERVER_COMMAND") {
                 let args: Vec<String> =
                     serde_json::from_str(&value.to_string_lossy()).map_err(|_| {
-                        self.error("SPOT64_SERVER_COMMAND must be a JSON argument array")
+                        self.error(
+                            FailureKind::CouldNotLaunch,
+                            "SPOT64_SERVER_COMMAND must be a JSON argument array",
+                        )
                     })?;
                 if args.is_empty() || !Path::new(&args[0]).is_absolute() {
-                    return Err(self.error("The debug server executable must be an absolute path"));
+                    return Err(self.error(
+                        FailureKind::CouldNotLaunch,
+                        "The debug server executable must be an absolute path",
+                    ));
                 }
                 let mut command = Command::new(&args[0]);
                 command.args(&args[1..]);
@@ -233,7 +344,7 @@ impl Server {
 
     pub fn recover_after_update(&mut self) -> Result<Connection, String> {
         self.updating = false;
-        self.restart()
+        self.restart().map_err(String::from)
     }
 
     fn stop_checked(&mut self) -> Result<(), String> {
@@ -259,11 +370,11 @@ impl Server {
             // Do not install over an executable that might still own the database.
             if child.kill().is_err() && !matches!(child.try_wait(), Ok(Some(_))) {
                 self.child = Some(child);
-                return Err(self.error("Cannot stop the server for an update"));
+                return Err("Cannot stop the server for an update".to_owned());
             }
             if child.wait().is_err() {
                 self.child = Some(child);
-                return Err(self.error("Cannot confirm the server stopped"));
+                return Err("Cannot confirm the server stopped".to_owned());
             }
         }
         Ok(())
@@ -368,8 +479,13 @@ mod tests {
             Server::new("unused".into(), "unused".into()).with_app_version("0.6.2".to_owned());
         assert_eq!(server.app_version, "0.6.2");
         server.stop_for_update().unwrap();
-        assert!(server.connection().err().unwrap().contains("update"));
-        assert!(server.restart().err().unwrap().contains("update"));
+        assert!(server
+            .connection()
+            .err()
+            .unwrap()
+            .message
+            .contains("update"));
+        assert!(server.restart().err().unwrap().message.contains("update"));
         assert!(server.pid().is_none());
     }
 
@@ -460,7 +576,47 @@ mod tests {
     #[test]
     fn failure_identifies_log_without_credentials() {
         let server = Server::new(PathBuf::from("data"), PathBuf::from("resources"));
-        assert!(server.error("Stopped").contains("server.log"));
+        let failure = server.error(FailureKind::Stopped, "Stopped");
+        assert!(failure.log_path.ends_with("server.log"));
+        assert_eq!(failure.kind, FailureKind::Stopped);
+        assert_eq!(failure.message, "Stopped");
+    }
+
+    #[test]
+    fn classifies_only_the_current_launch_log() {
+        let directory = env::temp_dir().join(new_token().unwrap());
+        fs::create_dir_all(&directory).unwrap();
+        let log = directory.join("server.log");
+        let previous = "SPOT64_STARTUP_FAILURE=database\n";
+        fs::write(&log, previous).unwrap();
+        let offset = previous.len() as u64;
+        assert_eq!(classify_exit(&log, offset), FailureKind::Stopped);
+        let mut output = OpenOptions::new().append(true).open(&log).unwrap();
+        writeln!(output, "ERROR: [Errno 48] error while attempting to bind").unwrap();
+        assert_eq!(classify_exit(&log, offset), FailureKind::PortInUse);
+        let next_offset = output.metadata().unwrap().len();
+        writeln!(output, "SPOT64_STARTUP_FAILURE=database").unwrap();
+        assert_eq!(classify_exit(&log, next_offset), FailureKind::Database);
+        drop(output);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn startup_failure_serializes_all_kinds() {
+        use FailureKind::*;
+        let server = Server::new(PathBuf::from("data"), PathBuf::from("resources"));
+        for (kind, wire) in [
+            (CouldNotLaunch, "could_not_launch"),
+            (PortInUse, "port_in_use"),
+            (TimedOut, "timed_out"),
+            (Stopped, "stopped"),
+            (Database, "database"),
+        ] {
+            let value = serde_json::to_value(server.error(kind, "detail")).unwrap();
+            assert_eq!(value["kind"], wire);
+            assert_eq!(value["message"], "detail");
+            assert!(value["logPath"].as_str().unwrap().ends_with("server.log"));
+        }
     }
 
     #[test]
@@ -479,8 +635,11 @@ mod tests {
             .err()
             .expect("Restart must report the failure");
         fs::remove_file(data_dir).unwrap();
-        assert!(initial.contains("Cannot create the private log directory"));
-        assert!(initial.contains("server.log"));
+        assert!(initial
+            .message
+            .contains("Cannot create the private log directory"));
+        assert!(initial.log_path.ends_with("server.log"));
+        assert_eq!(initial.kind, FailureKind::CouldNotLaunch);
         assert_eq!(initial, retry);
     }
 

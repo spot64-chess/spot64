@@ -444,7 +444,7 @@ describe('DailyTrainingScreen', () => {
     });
     render(<DailyTrainingScreen />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load your training.');
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load your training.");
     expect(screen.queryByTestId('submit-daily-move')).not.toBeInTheDocument();
     expect(ApiClient.recordLessonAttempt).not.toHaveBeenCalled();
   });
@@ -649,7 +649,7 @@ describe('DailyTrainingScreen', () => {
         });
       });
       expect(screen.getByTestId('lesson-feedback')).toHaveTextContent(
-        outcome === 'success' ? 'Correct' : outcome === 'failure' ? 'd4 is the move from your game.' : 'Could not save this try.',
+        outcome === 'success' ? 'Correct' : outcome === 'failure' ? 'd4 is the move from your game.' : "Couldn't save this try.",
       );
       // A finished lesson offers its next step beside the feedback, in place of Skip.
       const after = screen.getByTestId('next-lesson-button');

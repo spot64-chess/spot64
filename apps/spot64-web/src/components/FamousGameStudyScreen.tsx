@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+import { errorNotice } from './ErrorNotice';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import { ApiClient, ensurePlayerAuthorization, getOrCreatePlayerId } from '../api/client';
@@ -27,8 +29,8 @@ export function FamousGameStudyScreen({ onPlayFromHere }: FamousGameStudyScreenP
   const [hintsUsed, setHintsUsed] = useState(0);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
-  const [authorizationError, setAuthorizationError] = useState('');
+  const [error, setError] = useState<ReactNode>('');
+  const [authorizationError, setAuthorizationError] = useState<ReactNode>('');
   const [answer, setAnswer] = useState<{ move?: string; result: AttemptRead } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const feedbackBlock = useRef<HTMLDivElement>(null);
@@ -48,14 +50,14 @@ export function FamousGameStudyScreen({ onPlayFromHere }: FamousGameStudyScreenP
     void ApiClient.getFamousGames()
       .then((loadedGames) => { if (active) setGames(loadedGames); })
       .catch((caughtError: unknown) => {
-        if (active) setError(caughtError instanceof Error ? caughtError.message : 'Failed to load famous games');
+        if (active) setError(errorNotice(caughtError, 'load famous games'));
       })
       .finally(() => { if (active) setLoading(false); });
 
     void ensurePlayerAuthorization(getOrCreatePlayerId())
       .then((authorizedPlayerId) => { if (active) setPlayerId(authorizedPlayerId); })
       .catch((caughtError: unknown) => {
-        if (active) setAuthorizationError(caughtError instanceof Error ? caughtError.message : 'Failed to authorize player');
+        if (active) setAuthorizationError(errorNotice(caughtError, 'authorize player'));
       });
     return () => { active = false; };
   }, []);
@@ -89,7 +91,7 @@ export function FamousGameStudyScreen({ onPlayFromHere }: FamousGameStudyScreenP
       });
       setAnswer({ move: response_payload.move, result });
     } catch (caughtError: unknown) {
-      setError(caughtError instanceof Error ? caughtError.message : 'Failed to record your answer');
+      setError(errorNotice(caughtError, 'record your answer'));
     } finally {
       setSubmitting(false);
       busy.current = false;
@@ -111,7 +113,7 @@ export function FamousGameStudyScreen({ onPlayFromHere }: FamousGameStudyScreenP
       });
       onPlayFromHere(session, boardPosition.fen);
     } catch (caughtError: unknown) {
-      setError(caughtError instanceof Error ? caughtError.message : 'Failed to start a play session');
+      setError(errorNotice(caughtError, 'start a play session'));
     } finally {
       setSubmitting(false);
       busy.current = false;

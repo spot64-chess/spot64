@@ -1,3 +1,5 @@
+import { errorNotice } from './ErrorNotice';
+import type { ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ApiClient } from '../api/client';
 import type { HabitSummaryRead, HabitTargetRead, PatternsReport, PuzzleStreakRead } from '../api/types';
@@ -59,10 +61,10 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
 }) {
   const [summary, setSummary] = useState<HabitSummaryRead | null>(null);
   const [streak, setStreak] = useState<PuzzleStreakRead | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [streakError, setStreakError] = useState<string | null>(null);
-  const [goalError, setGoalError] = useState<string | null>(null);
-  const [changeError, setChangeError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
+  const [streakError, setStreakError] = useState<ReactNode>(null);
+  const [goalError, setGoalError] = useState<ReactNode>(null);
+  const [changeError, setChangeError] = useState<ReactNode>(null);
   const refreshedReset = useRef<string | null>(null);
   const [goalInput, setGoalInput] = useState('3');
   const [editingGoal, setEditingGoal] = useState(false);
@@ -91,13 +93,13 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
       setSummary(result);
       setGoalInput(String(result.pending_goal ?? result.goal));
     }).catch((cause: unknown) => {
-      if (generation.current === current) setError(`Daily goal and progress unavailable: ${cause instanceof Error ? cause.message : 'Please try again.'}`);
+      if (generation.current === current) setError(errorNotice(cause, 'load your daily goal and progress'));
     });
     if (today) {
       void ApiClient.getPuzzleModes().then(result => {
         if (generation.current === current) setStreak(result.streak);
       }).catch((cause: unknown) => {
-        if (generation.current === current) setStreakError(`Puzzle solve streak unavailable: ${cause instanceof Error ? cause.message : 'Please try again.'}`);
+        if (generation.current === current) setStreakError(errorNotice(cause, 'load your puzzle streak'));
       });
     }
     return () => { generation.current += 1; };
@@ -138,7 +140,7 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
       setMessage(success);
     } catch (cause: unknown) {
       if (generation.current === current) {
-        (isGoal ? setGoalError : setChangeError)(`Habit change could not be saved: ${cause instanceof Error ? cause.message : 'Please try again.'}`);
+        (isGoal ? setGoalError : setChangeError)(errorNotice(cause, 'save your habit change'));
       }
     } finally {
       if (generation.current === current) setPending(false);

@@ -1,3 +1,5 @@
+import { errorNotice } from './ErrorNotice';
+import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { ApiClient } from '../api/client';
 import { clearStoredAnalysis } from './analysisStorage';
@@ -11,7 +13,7 @@ export function ProgressReset({ reload = reloadApplication }: { reload?: () => v
   const [confirmation, setConfirmation] = useState('');
   const [deleteAllGames, setDeleteAllGames] = useState(false);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const locked = useRef(false);
 
   async function reset() {
@@ -25,7 +27,7 @@ export function ProgressReset({ reload = reloadApplication }: { reload?: () => v
       clearStoredAnalysis();
       setStage('complete');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The server did not confirm the reset.');
+      setError(errorNotice(cause, 'reset your progress'));
       locked.current = false;
     } finally {
       setPending(false);

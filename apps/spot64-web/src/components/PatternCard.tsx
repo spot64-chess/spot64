@@ -1,3 +1,4 @@
+import { errorNotice } from './ErrorNotice';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { ApiClient } from '../api/client';
@@ -15,7 +16,7 @@ export function PatternCard({ report, owner = true, onNavigate, children }: {
 }) {
   const pattern = report.recurring_diagnoses[0];
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState<ReactNode>('');
   const [dailyFallback, setDailyFallback] = useState(false);
   const practice = async () => {
     setPending(true); setMessage(''); setDailyFallback(false);
@@ -44,7 +45,7 @@ export function PatternCard({ report, owner = true, onNavigate, children }: {
       setMessage('No more practice is available for this pattern right now.');
       setDailyFallback(true);
     } catch (failure) {
-      setMessage(`Practice for this pattern could not be loaded: ${failure instanceof Error ? failure.message : 'Please try again.'}`);
+      setMessage(errorNotice(failure, 'load practice for this pattern'));
       setDailyFallback(true);
     } finally { setPending(false); }
   };

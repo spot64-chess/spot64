@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { errorNotice } from './ErrorNotice';
 import { Chess } from 'chess.js';
 
 import { ApiClient, LessonAttemptLimitError } from '../api/client';
@@ -56,12 +57,12 @@ export const DailyTrainingScreen: React.FC = () => {
   const [moveChoices, setMoveChoices] = useState<Record<string, SafeOrBlunderChoice[]>>({});
   const [contexts, setContexts] = useState<Record<string, LessonContext>>({});
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<React.ReactNode>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [sessionLessons, setSessionLessons] = useState<LessonSpec[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [hintIndex, setHintIndex] = useState(-1);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<React.ReactNode>(null);
   const [submitting, setSubmitting] = useState(false);
   const [attemptsUsed, setAttemptsUsed] = useState<Record<string, number>>({});
   const [held, setHeld] = useState<HeldMove | null>(null);
@@ -101,8 +102,7 @@ export const DailyTrainingScreen: React.FC = () => {
         startedAt.current = performance.now();
       } catch (caught) {
         if (cancelled) return;
-        console.error('Failed to load training session:', caught);
-        setError('Could not load your training. Check that Spot64 is running, then reload the page.');
+        setError(errorNotice(caught, 'load your training'));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -230,8 +230,7 @@ export const DailyTrainingScreen: React.FC = () => {
         setFeedback(`All ${caught.attemptsUsed} tries are used. Read the explanation before you go on.`);
         return;
       }
-      console.error('Failed to record lesson attempt:', caught);
-      setFeedback('Could not save this try. Check that Spot64 is running, then try the move again.');
+      setFeedback(errorNotice(caught, 'save this try'));
     } finally {
       if (activeAttempt.current === attempt) {
         activeAttempt.current = null;
