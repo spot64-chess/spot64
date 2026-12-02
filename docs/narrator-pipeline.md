@@ -260,7 +260,7 @@ The settings probe (`detect_local_ollama`) sends no evidence and keeps a fixed 4
   - `PUT` takes `{model, consent}` and an optional `voice`. `consent` must equal `model is not None`. A `voice` without a model is rejected (422). An absent `voice` keeps the saved voice; a new grant without one gets the default. The model must be in the current local listing (503 if Ollama is unreachable, 422 if the model is not installed). The handler re-authorises under `lock_puzzle_player`, then inserts, updates (new `revision`) or deletes the row (`set_explanation_settings`).
   - Both write endpoints return 409 while `SPOT64_LLM_CONFIG` is set (`_require_settings_control`).
 - Job fence: `_execute_analysis_job_async` selects `local_explanation_owner_generation` (deletion-audit count) in the same query as the game (`jobs.py:550`). `read_local_explanation_provider` (`settings.py:81-98`) returns a provider only if the committed grant's generation matches. It wraps the provider in `LocalNarratorProvider`, which carries the voice read with the grant. Its `still_authorized` closure requires the same `(model, revision)` at chat dispatch; a voice change does not revoke the grant.
-- Client: `LocalExplanationSettings.tsx` in `SettingsScreen.tsx:91` (model and **Narrator voice** selects), API calls in `apps/spot64-web/src/api/explanationSettings.ts`.
+- Client: `LocalExplanationSettings.tsx` in `SettingsScreen.tsx:91` (**Language model** and **Explanation voice** selects), API calls in `apps/spot64-web/src/api/explanationSettings.ts`.
 
 ## 8. Validator (`src/spot64/explanations/validator.py`)
 
@@ -549,7 +549,7 @@ A voice sets the tone and sentence style of the plain words around the slots. It
 |---|---|---|
 | `voice=` argument | `resolve_explanation`, `resolve_board_lines_explanation` (benchmark, tests) | next source |
 | operator | `voice` in the `[llm]` table of `SPOT64_LLM_CONFIG` | `coach` |
-| local grant | `OwnerExplanationSettings.voice`, set in **Settings → Local explanation wording** | `coach` |
+| local grant | `OwnerExplanationSettings.voice`, set in **Settings → Explanations** | `coach` |
 
 Example operator file:
 

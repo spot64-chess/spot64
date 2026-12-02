@@ -1,7 +1,8 @@
 .settings-screen { grid-template-columns: 220px minmax(0, 1fr); gap: var(--space-4) var(--space-8); max-width: 1100px; }
 .settings-screen > h1 { grid-column: 1 / -1; }
 .settings-panels, .settings-panels .ui-panel { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-4); }
-.settings-panels { gap: var(--space-6); }
+/* The panels' width, not the window's, decides how Chessboard lays out its pickers. */
+.settings-panels { gap: var(--space-6); container: settings-panels / inline-size; }
 .settings-panels .ui-panel { scroll-margin-top: var(--space-4); padding: var(--space-8); }
 .settings-panels .ui-panel > :is(h2, h3, p, ul, pre) { margin: 0; }
 .settings-panels .ui-panel > h2 { padding-bottom: var(--space-3); border-bottom: 1px solid var(--line); box-shadow: 0 1px 0 var(--edge-light); }
@@ -18,24 +19,37 @@
 .settings-index a:hover { background: var(--wood-line); }
 .settings-index a:focus-visible { outline-offset: -2px; }
 
-/* Choices with a picture: the player sees the piece and the square before the choice. Small tiles
-   with the preview beside them keep the whole section within about one screen. */
-.settings-board-appearance .ui-segmented__options { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(88px, 100%), 1fr)); gap: var(--space-2); }
+/* Choices with a picture: the player sees the piece and the square before the choice. Small tiles,
+   with the piece sets and board palettes side by side when there is room, keep the section near
+   one screen tall. */
+.settings-board-appearance .ui-segmented__options { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(64px, 100%), 1fr)); gap: 6px; }
 .settings-board-appearance .ui-segmented__options > label { align-content: space-between; min-height: 0; }
-.settings-board-appearance .ui-segmented__options span:last-child { min-height: 36px; padding: var(--space-1); font-size: 12px; line-height: 1.2; }
+.settings-board-appearance .ui-segmented__options span:last-child { min-height: 30px; padding: 2px var(--space-1); font-size: 11.5px; line-height: 1.2; overflow-wrap: normal; hyphens: auto; }
 .settings-board-appearance > .ui-segmented > legend { margin-bottom: 0; color: var(--ink); font: 700 var(--type-h4)/1.2 var(--heading); }
-.settings-board-appearance .ui-segmented .ui-segmented { margin-top: var(--space-3); }
-.settings-board-appearance > .board-picture { justify-self: center; width: 100%; max-width: 360px; margin-block: var(--space-2); }
-.ui-segmented__options > label > :is(.piece-swatch, .board-swatch) { height: 44px; padding: 0; border-bottom: 1px solid var(--border); }
+.settings-board-appearance .ui-segmented .ui-segmented { margin-top: var(--space-2); }
+.settings-board-appearance > .board-picture { justify-self: center; width: 100%; max-width: 320px; margin-block: var(--space-1); }
+.ui-segmented__options > label > :is(.piece-swatch, .board-swatch) { height: 36px; padding: 0; border-bottom: 1px solid var(--border); }
 .ui-segmented__options > label > .piece-swatch { display: grid; grid-template-columns: 1fr 1fr; background: linear-gradient(90deg, var(--board-dark) 50%, var(--board-light) 50%); }
-.piece-swatch img { justify-self: center; align-self: center; width: 36px; height: 36px; }
-.ui-segmented__options > label > .board-swatch { background: repeating-conic-gradient(var(--board-dark) 0 25%, var(--board-light) 0 50%) 0 0 / 44px 44px; }
-.ui-segmented__options > label > .board-swatch[style] { background-size: 88px 44px; }
-@media (min-width: 960px) {
-  .settings-panels .settings-board-appearance { grid-template-columns: minmax(200px, 280px) minmax(0, 1fr); column-gap: var(--space-6); }
+.piece-swatch img { justify-self: center; align-self: center; width: 30px; height: 30px; }
+.ui-segmented__options > label > .board-swatch { background: repeating-conic-gradient(var(--board-dark) 0 25%, var(--board-light) 0 50%) 0 0 / 36px 36px; }
+.ui-segmented__options > label > .board-swatch[style] { background-size: 72px 36px; }
+/* Medium panels: the preview above, piece sets and board palettes side by side. */
+@container settings-panels (min-width: 540px) {
+  .settings-panels .settings-board-appearance { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-6); }
   .settings-board-appearance > * { grid-column: 1 / -1; }
-  .settings-board-appearance > .board-picture { grid-column: 1; grid-row: 3 / span 4; align-self: start; position: sticky; top: var(--space-4); margin: 0; }
-  .settings-board-appearance > :is(fieldset, .ui-status) { grid-column: 2; }
+  .settings-board-appearance > .settings-piece-sets { grid-column: 1; grid-row: 4; }
+  .settings-board-appearance > .settings-board-themes { grid-column: 2; grid-row: 4; }
+  .settings-board-appearance > .settings-piece-sets + .ui-status { grid-column: 1; grid-row: 5; }
+  .settings-board-appearance > .settings-board-themes + .ui-status { grid-column: 2; grid-row: 5; }
+}
+/* Wide panels: the preview beside both pickers. */
+@container settings-panels (min-width: 760px) {
+  .settings-panels .settings-board-appearance { grid-template-columns: minmax(180px, 220px) repeat(2, minmax(0, 1fr)); }
+  .settings-board-appearance > .board-picture { grid-column: 1; grid-row: 3; align-self: start; position: sticky; top: var(--space-4); margin: 0; }
+  .settings-board-appearance > .settings-piece-sets { grid-column: 2; grid-row: 3; }
+  .settings-board-appearance > .settings-board-themes { grid-column: 3; grid-row: 3; }
+  .settings-board-appearance > .settings-piece-sets + .ui-status { grid-column: 2; grid-row: 4; }
+  .settings-board-appearance > .settings-board-themes + .ui-status { grid-column: 3; grid-row: 4; }
 }
 
 /* Phones only: Jump to replaces the index. */

@@ -39,7 +39,7 @@ Work in order, and stop at the first step that blocks the rest. A step that need
 12. **Relaunch.** Quit and reopen Spot64. Games, progress and settings are all still there.
 13. **Logs.** `logs/server.log` in the [data directory](user-guide.md#desktop-first-run-and-data) contains no tracebacks.
 
-On `linux-5090` only, with Ollama running and the [recommended narrator model](user-guide.md#the-recommended-narrator-model) installed: turn on optional local wording in **Settings → Local explanation wording**, analyse a new game, and check that its explanations use the model's wording rather than the built-in template.
+On `linux-5090` only, with Ollama running and the [recommended narrator model](user-guide.md#the-recommended-narrator-model) installed: turn on optional local wording in **Settings → Explanations**, analyse a new game, and check that its explanations use the model's wording rather than the built-in template.
 
 ## From the second release on
 

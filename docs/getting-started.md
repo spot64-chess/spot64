@@ -127,4 +127,4 @@ The download is about 310 MB. See [Import a puzzle catalog](user-guide.md#import
 ## Optional extras
 
 - **Maia weights.** Spot64 never bundles, downloads or hosts Maia weights. If you have the right to use a checkpoint, follow the [Maia guide](maia.md).
-- **Local wording.** Opt into an installed Ollama model in **Settings → Local explanation wording**. It can reword new explanations, not change engine verdicts; unavailable or rejected wording falls back to built-in templates. See the [privacy boundary](user-guide.md#optional-local-explanation-wording).
+- **Local wording.** Opt into an installed Ollama model in **Settings → Explanations**. It can reword new explanations, not change engine verdicts; unavailable or rejected wording falls back to built-in templates. See the [privacy boundary](user-guide.md#optional-local-explanation-wording).

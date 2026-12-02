@@ -146,8 +146,8 @@ def install_narrator_model(
         gguf.unlink()
         modelfile.unlink()
     out(
-        f"Installed {DEFAULT_NARRATOR_MODEL}. In Settings, open Local explanation wording, "
-        "choose Detect local Ollama, and enable it."
+        f"Installed {DEFAULT_NARRATOR_MODEL}. In Settings, open Explanations, "
+        "choose Look for a language model on this computer, and turn it on."
     )
 
 
