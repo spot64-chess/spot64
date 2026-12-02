@@ -23,15 +23,21 @@ export function LocalExplanationSettings() {
   }, []);
   const playerId = storedExplanationOwner();
   return <Panel id="settings-explanations" tabIndex={-1} className="settings-stack" title="Explanations">
-    <p>Spot64 words its explanations from built-in templates. You can let a language model running on this computer word them instead.</p>
     {playerId ? <OwnerSettings key={playerId} playerId={playerId} refreshGeneration={refreshGeneration} /> : <>
+      <Intro />
       <StatusLine>Sign in to change how Spot64 words its explanations.</StatusLine>
       <ExplanationDetails />
     </>}
   </Panel>;
 }
 
+function Intro() {
+  return <p>Spot64 words its explanations from built-in templates. You can let a language model running on this computer word them instead.</p>;
+}
+
 function ExplanationDetails({ settings, probe }: { settings?: ExplanationSettings | null; probe?: LocalExplanationProbe | null }) {
+  // On a server whose operator chose the wording, the player's own options do not apply.
+  if (settings?.mode === 'operator') return null;
   return <Rules>
     <p>This is off by default. Spot64 looks for Ollama on this computer without sending any chess data or downloading models. If Ollama is not running, start it and look again. If no compatible models are installed, install one in Ollama first.</p>
     {settings?.mode === 'local' ? <p>Model in use: {settings.model}{settings.voice ? ` with the ${settings.voice} voice` : ''}.</p> : null}
@@ -126,7 +132,8 @@ function OwnerSettings({ playerId, refreshGeneration }: { playerId: string; refr
 
   if (storedExplanationOwner() !== playerId) return <StatusLine>Reopen Settings with your current player.</StatusLine>;
   return <>
-    {uncertain ? <StatusLine>Spot64 could not confirm which wording is in use. Choose Use built-in wording to turn off the language model.</StatusLine> : settings ? <StatusLine>{settings.mode === 'operator' ? 'The person who runs your Spot64 server manages these settings.' : settings.mode === 'local' ? 'Using the language model on this computer.' : 'Using built-in wording.'}</StatusLine> : null}
+    {settings?.mode !== 'operator' ? <Intro /> : null}
+    {uncertain ? <StatusLine>Spot64 could not confirm which wording is in use. Choose Use built-in wording to turn off the language model.</StatusLine> : settings ? <StatusLine>{settings.mode === 'operator' ? 'The person who runs your Spot64 server chooses how explanations are worded.' : settings.mode === 'local' ? 'Using the language model on this computer.' : 'Using built-in wording.'}</StatusLine> : null}
     {busy ? <StatusLine>Loading explanation settings…</StatusLine> : null}
     {error ? <StatusLine kind="error">{error}</StatusLine> : null}
     {(settings || uncertain) && settings?.mode !== 'operator' ? <>

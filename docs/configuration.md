@@ -41,7 +41,7 @@ The file format and the checks are in [Maia opponents](maia.md#configure-spot64)
 
 ## Explanation wording
 
-Built-in explanations need no model. Local wording is turned on by the learner under **Settings → Local explanation wording** ([user guide](user-guide.md#optional-local-explanation-wording)); an operator can instead fix the provider for every player.
+Built-in explanations need no model. Local wording is turned on by the learner under **Settings → Explanations** ([user guide](user-guide.md#optional-local-explanation-wording)); an operator can instead fix the provider for every player.
 
 | Variable | Default | Effect | Read in |
 | --- | --- | --- | --- |

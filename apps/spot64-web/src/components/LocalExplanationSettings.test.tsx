@@ -307,8 +307,11 @@ describe('Local explanation settings', () => {
     owner();
     fetchMock.mockResolvedValue(response({ mode: 'operator', model: 'managed' }));
     render(<LocalExplanationSettings />);
-    await screen.findByText('The person who runs your Spot64 server manages these settings.');
+    await screen.findByText('The person who runs your Spot64 server chooses how explanations are worded.');
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    // The player's own options do not apply, so neither their offer nor the Ollama details show.
+    expect(screen.queryByText(/You can let a language model/)).not.toBeInTheDocument();
+    expect(screen.queryByText('How this works')).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 

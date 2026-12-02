@@ -105,7 +105,7 @@ When games are kept, historical games remain reviewable. Reanalysing or finishin
 
 Updates work in the desktop app. Browser and container installs do not update themselves.
 
-In the desktop app, open **Settings → Updates** for the installed version, last check time, **Check for updates**, and release notes. In a browser, Spot64 is updated by your Spot64 server, and the panel only links to the release notes. **Check for Updates…** is also in the Spot64 application menu on macOS and the Help menu on Windows/Linux. The app checks ten seconds after launch and every 24 hours while it stays open, except where it cannot update itself: Linux `.deb` installs, read-only installations and macOS App Translocation never check. There, **Check for updates** and the automatic switch are disabled, and the panel gives the reason and a download link; the menu item stays available but does not check.
+In the desktop app, open **Settings → Updates** for the installed version, last check time, **Check for updates**, and release notes. In a browser, Spot64 is updated by your Spot64 server, and the panel only links to the release notes and the Spot64 download. **Check for Updates…** is also in the Spot64 application menu on macOS and the Help menu on Windows/Linux. The app checks ten seconds after launch and every 24 hours while it stays open, except where it cannot update itself: Linux `.deb` installs, read-only installations and macOS App Translocation never check. There, **Check for updates** and the automatic switch are disabled, and the panel gives the reason and a download link; the menu item stays available but does not check.
 
 **Download updates automatically** is on by default and persists across launches. A signed update downloads in the background; the sidebar shows its version and percentage, then **Restart to update**. Turn the switch off to see **Version X is available** and download only when you press **Download**. Neither setting installs or restarts the app by itself: you must explicitly press **Restart to update**, which stops the local server before installation and relaunch.
 
@@ -542,7 +542,7 @@ Then choose **Look for a language model on this computer** in **Settings → Exp
 
 When enabled, Spot64 sends evidence for new analysis and Coach explanations to the selected local service. Ollama is a separate process and can log or forward that evidence. Enable this setting only if you trust the service. Spot64 checks generated claims against their evidence references and verified lines, and checks every move, square, piece, evaluation and material statement in the wording against the engine evidence and the board; one unsupported statement rejects the whole generation. Missing, slow or rejected results use the built-in wording. Coach mode keeps its short response budget, so a cold or slow model falls back without delaying the move beyond that budget.
 
-Before you enable local wording, you can choose a **Narrator voice**:
+Before you turn on the language model, you can choose an **Explanation voice**:
 
 | Voice | Tone |
 |---|---|
@@ -550,7 +550,7 @@ Before you enable local wording, you can choose a **Narrator voice**:
 | Terse | few words, no filler |
 | Playful | light and cheerful |
 
-The voice changes only the tone of the words around the engine facts. Every move, evaluation and other chess fact still comes from the engine, and the same checks apply to every voice. To change the voice, detect local Ollama again, choose the voice, and enable local wording again. An operator sets the voice with `voice` in the `[llm]` table of the configuration file.
+The voice changes only the tone of the words around the engine facts. Every move, evaluation and other chess fact still comes from the engine, and the same checks apply to every voice. To change the voice, choose **Look for a language model on this computer** again, choose the voice, and select **Use this language model** again. An operator sets the voice with `voice` in the `[llm]` table of the configuration file.
 
 **Use built-in wording** turns it off; that prevents new evidence requests from being dispatched; requests already dispatched cannot be recalled, and saved explanations do not change. The choice belongs to the current player on this installation. Resetting learning keeps it, exporting/restoring an account does not transfer it, and deleting the account removes it. In an operator-run installation with explicit explanation configuration, the operator's choice takes precedence.
 
