@@ -9,8 +9,13 @@ describe('labels', () => {
 
   it('starts a label with a capital and leaves the rest as written', () => {
     expect(codeLabel('owned_saved_games')).toBe('Owned saved games');
-    expect(sentenceCase('mpchess bot')).toBe('Mpchess bot');
     expect(sentenceCase('')).toBe('');
+  });
+
+  it('keeps a proper name as written at the start of a label', () => {
+    expect(sentenceCase('mpchess pieces')).toBe('mpchess pieces');
+    expect(codeLabel('mpchess')).toBe('mpchess');
+    expect(sentenceCase('mpchessboard')).toBe('Mpchessboard');
   });
 
   it('names a skill from its response and refuses a code the response does not name', () => {

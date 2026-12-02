@@ -50,7 +50,7 @@ test.describe('Lesson Review Flow', () => {
     await page.route('**/v1/games/test-game-id/learning-opportunities?*', async route => {
       const verifiedSpec = { ...lessonSpec, verification: { status: 'verified' } };
       await route.fulfill({
-        json: { session_id: 'study-1', lessons: [verifiedSpec], next_cursor: null },
+        json: { session_id: 'study-1', lessons: [verifiedSpec], next_cursor: null, skill_names: { [lessonSpec.diagnosis.primary]: 'Reply to 1.e4' } },
       });
     });
 
@@ -64,7 +64,8 @@ test.describe('Lesson Review Flow', () => {
     await page.getByTestId('import-btn').click();
 
     // Verify learning opportunity appeared
-    await expect(page.getByTestId('lessons-list')).toContainText(lessonSpec.diagnosis.primary);
+    // The lesson is listed by the name the server sends for its diagnosis, not by the code.
+    await expect(page.getByTestId('lessons-list')).toContainText('Reply to 1.e4');
 
     // Click Review button
     await page.getByTestId(`review-btn-${lessonSpec.lesson_id}`).click();

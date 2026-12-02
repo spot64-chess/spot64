@@ -6,8 +6,12 @@ export function codeWords(code: string): string {
   return code.replace(/[_-]+/g, ' ').trim();
 }
 
-/** Text with its first letter capitalised, as every label and heading starts. */
+/** Names that keep their own case, even at the start of a label. */
+export const PROPER_NAMES: readonly string[] = ['mpchess'];
+
+/** Text with its first letter capitalised, as every label and heading starts, unless it starts with a proper name. */
 export function sentenceCase(text: string): string {
+  if (PROPER_NAMES.some(name => text === name || text.startsWith(`${name} `))) return text;
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 

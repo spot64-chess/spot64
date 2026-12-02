@@ -64,7 +64,8 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 640, height: 320 }
       await page.route('**/v1/games', route => route.fulfill({ json: { id: 'import-game', white: long, black: long, result: '*', pgn: '1. e4 *', variant: 'chess' } }));
       await page.route('**/v1/games/import-game/analysis-jobs', route => route.fulfill({ json: { id: 'analysis-1', game_id: 'import-game', status: 'completed' } }));
       await page.route('**/v1/analysis-jobs/analysis-1', route => route.fulfill({ json: { id: 'analysis-1', game_id: 'import-game', status: 'completed' } }));
-      await page.route('**/v1/games/import-game/learning-opportunities?*', route => route.fulfill({ json: { session_id: 'study-1', lessons: [lesson], next_cursor: null } }));
+      await page.route('**/v1/games/import-game/learning-opportunities?*', route => route.fulfill({ json: {
+        session_id: 'study-1', lessons: [lesson], next_cursor: null, skill_names: { [lesson.diagnosis.primary]: 'Fork' } } }));
 
       await page.goto('/profile');
       await expect(page.getByTestId('profile-screen')).toBeVisible();
