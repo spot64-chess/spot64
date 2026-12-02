@@ -122,7 +122,7 @@ The download is about 310 MB. See [Import a puzzle catalog](user-guide.md#import
 
 ## Development
 
-`scripts/run.sh` starts the development setup: the API on `http://127.0.0.1:8001` and the hot-reloading Vite client on `http://127.0.0.1:5173`. The API does not reload, so restart the script after Python changes. `scripts/check.sh` runs the full local gate (Ruff, mypy, pytest, the web build and tests, and Playwright); it needs `stockfish` on `PATH` and port 5173 free.
+`scripts/run.sh` starts the development setup: the API on `http://127.0.0.1:8001` and the hot-reloading Vite client on `http://127.0.0.1:5173`. The API does not reload, so restart the script after Python changes. `scripts/check.sh` runs the full local gate (Ruff, mypy, pytest, the web build and tests, Playwright, and the UI layout checks); it needs `stockfish` on `PATH`, Playwright's Chromium (`pnpm --dir apps/spot64-web exec playwright install chromium`), and ports 5173 and 8064 free.
 
 ## Optional extras
 

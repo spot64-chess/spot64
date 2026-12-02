@@ -6,9 +6,11 @@
    - Empty blocks: in a grid of two or more columns, no item ends far above the tallest item in its row.
    - Wide windows: board pages use the wide canvas; text keeps a readable line length.
 
-   A known failure is listed in KNOWN with the issue that fixes it. A listed failure that no longer
-   happens fails too, so the fix removes it from the list. */
-import { expect, test as base, type Page } from '@playwright/test';
+   A known failure is listed in KNOWN with the issue that fixes it, for the sizes where it happens. A listed
+   failure that no longer happens at one of its sizes fails too, so a fix removes the entry or that size.
+   Each size with an unexpected failure attaches a picture of the screen at that size. */
+import { expect, test as base, type Browser, type Page } from '@playwright/test';
+import { PROPER_NAMES } from '../../src/labels';
 import { settle } from './photo';
 import { seed, signIn, type Player, type Seed } from './seed';
 
@@ -19,14 +21,13 @@ const test = base.extend<object, { data: Seed }>({
     await request.dispose();
   }, { scope: 'worker', timeout: 600_000 }],
 });
-test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
 const SIZES = [
   { name: 'small', width: 1000, height: 800 },
   { name: 'desktop', width: 1440, height: 900 },
   { name: 'wide', width: 1920, height: 1080 },
   { name: 'very wide', width: 2560, height: 1300 },
-  { name: 'phone', width: 390, height: 844 },
+  { name: 'phone', width: 390, height: 844, touch: true },
 ] as const;
 type Size = (typeof SIZES)[number]['name'];
 
@@ -38,8 +39,6 @@ const WIDE_WINDOW = 1920;
 const WIDE_CANVAS = 1600;
 /** The longest readable line of text, in characters. */
 const MEASURE = 80;
-/** Names that keep their own case wherever they appear. */
-const PROPER_NAMES = ['mpchess'];
 
 interface Screen {
   name: string;
@@ -70,6 +69,7 @@ const SCREENS: Screen[] = [
   { name: 'explorer', path: () => '/explorer', board: true },
   { name: 'famous', path: () => '/famous', board: true },
   { name: 'settings', path: () => '/settings' },
+  { name: 'repertoires', path: () => '/repertoires' },
   { name: 'coach', path: () => '/coach', as: data => data.coach },
 ];
 
@@ -80,9 +80,9 @@ interface Known { screen: string; check: Check; sizes: Size[]; detail: RegExp; i
 const KNOWN: Known[] = [
   { screen: 'puzzles', check: 'empty block', sizes: ['small'], detail: /Solve streak/, issue: '#78' },
   { screen: 'explorer', check: 'empty block', sizes: ['desktop', 'wide', 'very wide'], detail: /Families/, issue: '#79' },
-  // The panel's heading is the lesson's instruction, so any text matches.
-  { screen: 'training', check: 'empty block', sizes: ['desktop', 'wide', 'very wide'], detail: /./, issue: '#79' },
-  { screen: 'review', check: 'empty block', sizes: ['small'], detail: /./, issue: '#85' },
+  // The panel's heading is the lesson's instruction, so its class names it.
+  { screen: 'training', check: 'empty block', sizes: ['desktop', 'wide', 'very wide'], detail: /board-workspace__side/, issue: '#79' },
+  { screen: 'review', check: 'empty block', sizes: ['small'], detail: /analysis-desk/, issue: '#85' },
   { screen: 'settings', check: 'empty block', sizes: ['small', 'desktop', 'wide', 'very wide'], detail: /Piece set/, issue: '#85' },
   ...['play', 'training', 'puzzles', 'explorer', 'famous'].map(screen =>
     ({ screen, check: 'wide window' as const, sizes: ['wide', 'very wide'] as Size[], detail: /canvas/, issue: '#80' })),
@@ -99,7 +99,9 @@ function inspect({ emptyBlock, measure, properNames }: { emptyBlock: number; mea
   };
   const words = (element: Element) => (element as HTMLElement).innerText.trim().replace(/\s+/g, ' ');
   const where = (element: Element) => (element.querySelector('h1, h2, h3, h4, legend')?.textContent ?? element.getAttribute('aria-label')
-    ?? element.closest('[aria-label]')?.getAttribute('aria-label') ?? element.className).toString().trim().slice(0, 40);
+    ?? element.closest('[aria-label]')?.getAttribute('aria-label') ?? '').toString().trim().slice(0, 40);
+  // The class names a grid item steadily where its heading is content, such as a lesson's instruction.
+  const kind = (element: Element) => `${element.tagName.toLowerCase()}${[...element.classList].map(name => `.${name}`).join('')}`;
 
   // Text case. A chess move or square (e4, Nf3, exd5, O-O) and listed proper names keep their own case.
   const move = /^(?:O-O(?:-O)?|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?)(?:\W|$)/;
@@ -134,7 +136,7 @@ function inspect({ emptyBlock, measure, properNames }: { emptyBlock: number; mea
       const lowest = Math.max(...row.map(item => item.bottom));
       for (const { item, bottom: end } of row) {
         if (lowest - end > emptyBlock) {
-          problems.push({ check: 'empty block', detail: `${Math.round(lowest - end)}px under "${where(item)}"` });
+          problems.push({ check: 'empty block', detail: `${Math.round(lowest - end)}px under "${where(item)}" (${kind(item)} in ${kind(grid)})` });
         }
       }
     }
@@ -155,29 +157,44 @@ function inspect({ emptyBlock, measure, properNames }: { emptyBlock: number; mea
   return problems;
 }
 
+/** A fresh page at one size: phones get a touch screen, as in the access checks. */
+async function open(browser: Browser, size: (typeof SIZES)[number], player: Player): Promise<Page> {
+  const context = await browser.newContext({
+    baseURL: test.info().project.use.baseURL, colorScheme: 'light', serviceWorkers: 'block', reducedMotion: 'reduce',
+    viewport: { width: size.width, height: size.height }, hasTouch: 'touch' in size,
+  });
+  const page = await context.newPage();
+  await signIn(page, player);
+  return page;
+}
+
 for (const screen of SCREENS) {
-  test(screen.name, async ({ page, data }) => {
+  test(screen.name, async ({ browser, data }) => {
     test.slow();
-    await signIn(page, (screen.as ?? (() => data.player))(data));
-    const found: (Problem & { size: Size })[] = [];
-    for (const size of SIZES) {
-      await page.setViewportSize(size);
-      await page.goto(screen.path(data));
-      await settle(page);
-      await screen.open?.(page);
-      const problems = await page.evaluate(inspect, { emptyBlock: EMPTY_BLOCK, measure: MEASURE, properNames: PROPER_NAMES });
-      if (screen.board && size.width >= WIDE_WINDOW) {
-        const canvas = await page.locator('.app-canvas').first().evaluate(element => element.getBoundingClientRect().width);
-        if (canvas < WIDE_CANVAS) problems.push({ check: 'wide window', detail: `board page canvas ${Math.round(canvas)}px of ${size.width}px` });
-      }
-      found.push(...problems.map(problem => ({ ...problem, size: size.name })));
-    }
     const known = KNOWN.filter(entry => entry.screen === screen.name);
-    const listed = (problem: Problem & { size: Size }) => known.find(entry =>
-      entry.check === problem.check && entry.sizes.includes(problem.size) && entry.detail.test(problem.detail));
-    const unexpected = [...new Set(found.filter(problem => !listed(problem)).map(problem => `${problem.size}, ${problem.check}: ${problem.detail}`))];
-    const stale = known.filter(entry => !found.some(problem => listed(problem) === entry))
-      .map(entry => `${entry.check} ${entry.detail} is listed for ${entry.issue} but no longer happens; remove it from KNOWN`);
-    expect([...unexpected, ...stale]).toEqual([]);
+    const listed = (problem: Problem, size: Size) => known.find(entry =>
+      entry.check === problem.check && entry.sizes.includes(size) && entry.detail.test(problem.detail));
+    const failures: string[] = [];
+    for (const size of SIZES) {
+      const page = await open(browser, size, (screen.as ?? (() => data.player))(data));
+      try {
+        await page.goto(screen.path(data));
+        await settle(page);
+        await screen.open?.(page);
+        const problems = await page.evaluate(inspect, { emptyBlock: EMPTY_BLOCK, measure: MEASURE, properNames: [...PROPER_NAMES] });
+        if (screen.board && size.width >= WIDE_WINDOW) {
+          const canvas = await page.locator('.app-canvas').first().evaluate(element => element.getBoundingClientRect().width);
+          if (canvas < WIDE_CANVAS) problems.push({ check: 'wide window', detail: `board page canvas ${Math.round(canvas)}px of ${size.width}px` });
+        }
+        const unexpected = [...new Set(problems.filter(problem => !listed(problem, size.name)).map(problem => `${size.name}, ${problem.check}: ${problem.detail}`))];
+        const stale = known.filter(entry => entry.sizes.includes(size.name) && !problems.some(problem => listed(problem, size.name) === entry))
+          .map(entry => `${size.name}, ${entry.check} ${entry.detail} is listed for ${entry.issue} but no longer happens; remove this size or the entry from KNOWN`);
+        if (unexpected.length) await test.info().attach(size.name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+        failures.push(...unexpected, ...stale);
+      } finally {
+        await page.context().close();
+      }
+    }
+    expect(failures).toEqual([]);
   });
 }

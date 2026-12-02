@@ -28,8 +28,8 @@ export default defineConfig({
       { name: `${colorScheme}-desktop`, testMatch: photos ? 'screens.ts' : 'access.ts', use: { colorScheme, viewport: desktop } },
       { name: `${colorScheme}-phone`, testMatch: photos ? 'screens.ts' : 'access.ts', use: { colorScheme, viewport: phone, hasTouch: true } },
     ]),
-    // Sizes are set per check (layout.ts), so one project covers desktop, wide and phone windows.
-    ...(photos ? [] : [{ name: 'layout', testMatch: 'layout.ts', use: { colorScheme: 'light' as const, viewport: desktop, screenshot: 'only-on-failure' as const } }]),
+    // Each check opens its own window per size (layout.ts), so one project covers desktop, wide and phone sizes.
+    ...(photos ? [] : [{ name: 'layout', testMatch: 'layout.ts', use: { colorScheme: 'light' as const, viewport: desktop } }]),
   ],
   webServer: {
     command: `bash serve.sh ${port}`,

@@ -32,13 +32,13 @@ export SPOT64_DATA_DIR=/tmp/spot64-contributing-data
 
 ## Checks and documentation
 
-CI runs the jobs that a pull request's changed files can affect, as chosen by `scripts/ci_areas.py`: Python tests on Linux and macOS, Python static checks, the web client, and the desktop shell. A file that no rule recognises runs every job. Every push to `main`, which happens once per merge, runs all of them. The `Gate` job reports the result as the one required check. Locally, run the checks that cover your change ([rule 9](https://github.com/spot64-chess/.github/blob/main/CONTRIBUTING.md#rules)). `scripts/check.sh` has the same sections as CI. Name the ones you need, and run all of them only before a release or when no narrower check covers the change:
+CI runs the jobs that a pull request's changed files can affect, as chosen by `scripts/ci_areas.py`: Python tests on Linux and macOS, Python static checks, the web client, the UI layout checks (for web or Python changes), and the desktop shell. A file that no rule recognises runs every job. Every push to `main`, which happens once per merge, runs all of them. The `Gate` job reports the result as the one required check. Locally, run the checks that cover your change ([rule 9](https://github.com/spot64-chess/.github/blob/main/CONTRIBUTING.md#rules)). `scripts/check.sh` has the same sections as CI. Name the ones you need, and run all of them only before a release or when no narrower check covers the change:
 
 ```sh
-scripts/check.sh python-tests python-static   # sections: python-tests, python-static, web, desktop; none runs all
+scripts/check.sh python-tests python-static   # sections: python-tests, python-static, web, ui, desktop; none runs all
 ```
 
-It covers backend tests excluding `real_model` (in four pytest-xdist workers), Ruff, strict typing, package layers, recorded diagnosis precision, dependency licences, the production web build, frontend lint/unit tests and Playwright, and the desktop shell's cargo format, Clippy and tests. The checkpoint-dependent [Maia operator gate](docs/maia.md#verify) and the web client's Lighthouse report are separate.
+It covers backend tests excluding `real_model` (in four pytest-xdist workers), Ruff, strict typing, package layers, recorded diagnosis precision, dependency licences, the production web build, frontend lint/unit tests and Playwright, the UI layout checks on every screen against a real server (`ui`: labels start with a capital, no empty blocks, wide windows used; known failures and their issues are listed in `apps/spot64-web/tests/design/layout.ts`), and the desktop shell's cargo format, Clippy and tests. The checkpoint-dependent [Maia operator gate](docs/maia.md#verify) and the web client's Lighthouse report are separate.
 
 Keep board coverage based on real pointer interaction, alongside keyboard UCI/SAN, readable-position, promotion, focus and responsive controls; do not replace it with test-only move hooks. Human macOS Safari/VoiceOver acceptance is still pending owner observation, not an automated pass. Record actual versions and observations when completing that acceptance.
 
