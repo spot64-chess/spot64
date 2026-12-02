@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- Releases come in two channels: **Preview** builds `main` each night when every check passed and ships without a hand test, and **Stable** keeps the hand-tested release candidate cycle; Preview builds ship no `.deb`, and the release testing guide covers getting candidates in the app and switching channels.
 - Pull requests that change the web client or the server now run automatic UI checks on every screen at desktop, wide and phone sizes: labels start with a capital, no grid leaves an empty block, and board pages use wide windows; each known failure is listed with the issue that fixes it.
 - **Settings → Chessboard** and the welcome picture default to **Sophia (GNOME Chess)** pieces on the **Green and buff** board for better contrast; saved choices and their existing companion defaults stay unchanged.
 - Every pull request now adds its own line to this change log, so `[Unreleased]` always lists what the next release contains.

@@ -1,8 +1,11 @@
-# Testing a pre-release
+# Testing a release candidate
 
-This is the **Test** step of [rule 32](../CONTRIBUTING.md#pull-requests-ci-and-releases). After Tom publishes `vX.Y.Z` as a GitHub pre-release, each tester installs that pre-release on their machines and works through this list. Tom also runs the integration test. A version is promoted to a release only when every machine below reports it clean.
+This is the **Test** step of [rule 32](../CONTRIBUTING.md#pull-requests-ci-and-releases) for the **Stable** channel. After Tom publishes `vX.Y.Z` as a GitHub pre-release, each tester installs it on their machines and works through this list. Tom also runs the integration test. A version is promoted to Stable only when every machine below reports it clean. **Preview** builds (`vX.Y.Z-preview.YYYYMMDD.N`) skip this list: CI decides whether they ship.
 
-The in-app updater never offers a pre-release, so testers download it from its release page: `https://github.com/spot64-chess/spot64/releases/tag/vX.Y.Z`.
+Testers get the candidate either way:
+
+- **In the app:** tick **Get Preview builds** in **Settings → Updates**, then **Check for updates**. Preview players receive every release candidate, because `X.Y.Z` is newer than every `X.Y.Z-preview` build.
+- **By hand:** download it from its release page, `https://github.com/spot64-chess/spot64/releases/tag/vX.Y.Z`. Use this for the `.deb`, which never updates itself, and for a first install.
 
 ## Who tests where
 
@@ -15,17 +18,17 @@ The in-app updater never offers a pre-release, so testers download it from its r
 
 ## Tracking
 
-When he publishes the pre-release, Tom opens an issue titled `Test vX.Y.Z` on the [Spot64 board](https://github.com/orgs/spot64-chess/projects/1). It has one checkbox per machine and links to this page.
+When he publishes the release candidate, Tom opens an issue titled `Test vX.Y.Z` on the [Spot64 board](https://github.com/orgs/spot64-chess/projects/1). It has one checkbox per machine and links to this page.
 
 - Each tester comments one line per machine: `vX.Y.Z on <machine>: clean`, or `vX.Y.Z on <machine>: #N, #M` listing the defects found.
 - Every defect is its own issue, labelled `bug`, with the version, machine, installer, steps, what happened and what should have happened. Attach `logs/server.log` from the data directory only after reading it for anything private.
-- A fix merges through a normal pull request. The next patch version is published as a new pre-release and tested again from the top of this list. The failed pre-release keeps its version and stays a pre-release.
+- A fix merges through a normal pull request. The next patch version is published as a new release candidate and tested again from the top of this list. The failed candidate keeps its version and stays a GitHub pre-release.
 
 ## On every machine
 
 Work in order, and stop at the first step that blocks the rest. A step that needs the network says so.
 
-1. **Download and check.** Download the installer from the pre-release page and compare its SHA-256 digest with the one shown on that page ([how](getting-started.md#open-an-unsigned-installer-safely)).
+1. **Download and check.** Download the installer from the release candidate's page and compare its SHA-256 digest with the one shown on that page ([how](getting-started.md#open-an-unsigned-installer-safely)). A tester who received the candidate in the app skips the download but installs the `.deb` by hand on `linux-5090`.
 2. **Install** as the [user guide](user-guide.md#install-on-your-os) describes for your OS. Note every warning the OS shows and whether the guide's steps got you past it.
 3. **First run.** One Spot64 window opens. Create a player. **Settings → Updates** shows version `X.Y.Z`. A second launch focuses the same window.
 4. **Play.** Play an untimed game against level 3: take back a pair of moves, use all three hint steps, make a premove while the bot thinks, then resign. Start a timed game, check that both clocks run, and resign it.
@@ -43,13 +46,20 @@ On `linux-5090` only, with Ollama running and the [recommended narrator model](u
 
 ## From the second release on
 
-Also test the upgrade. Install the pre-release over the previous release after that release has run at least once, then check:
+Also test the upgrade. Install the candidate over the previous Stable release after that release has run at least once, then check:
 
 - **Settings → Updates** shows the new version.
 - `backups/` in the data directory holds a `spot64-*-before-X.Y.Z-*.db` copy.
 - Earlier games and progress are still there, and the bot answers a move.
 
-After promotion, Tom checks the in-app update from the previous release on his Mac: **Settings → Updates → Check for updates**, then **Restart to update**.
+After promotion, Tom checks the in-app update from the previous Stable release on his Mac, with **Get Preview builds** cleared: **Settings → Updates → Check for updates**, then **Restart to update**.
+
+## Switching channels
+
+On one machine per release, check both directions:
+
+- **Stable to Preview:** tick **Get Preview builds**. The app checks at once and offers the newest Preview build, or the candidate.
+- **Preview to Stable:** clear the box while a Preview build newer than Stable is installed. The app offers nothing and says it stays on that build until a Stable release passes it. It never installs an older version.
 
 ## Tom's integration test
 
