@@ -41,11 +41,32 @@ const FLAT_BOARDS = BOARD_THEMES.filter((option) => option.material === 'flat');
 const WOOD_BOARDS = BOARD_THEMES.filter((option) => option.material === 'wood');
 const STONE_BOARDS = BOARD_THEMES.filter((option) => option.material === 'stone');
 
+// Each label is its section's heading, so the index and the page use the same words.
 const SECTIONS: [group: string, links: [label: string, id: string][]][] = [
-  ['Your table', [['Appearance', 'settings-appearance'], ['Chessboard', 'settings-chessboard'], ['Moves and notation', 'settings-moves'], ['Sound and health', 'settings-play']]],
+  ['Your table', [['Appearance', 'settings-appearance'], ['Chessboard', 'settings-chessboard'], ['Moves and notation', 'settings-moves'], ['Sound and position health', 'settings-play']]],
   ['The app', [['Puzzle library', 'puzzle-library'], ['Updates', 'app-updates'], ['Explanations', 'settings-explanations']]],
-  ['Your record', [['Display name', 'settings-name'], ['Share with a coach', 'settings-coach-sharing'], ['Reset progress', 'settings-reset'], ['Feedback', 'settings-feedback'], ['About and licences', 'settings-about']]],
+  ['Your record', [['Display name', 'settings-name'], ['Share with a coach', 'settings-coach-sharing'], ['Reset learning progress', 'settings-reset'], ['Send feedback', 'settings-feedback'], ['About and licences', 'settings-about']]],
 ];
+
+/** Move to a section without a history entry, so Back leaves Settings. */
+function goToSection(id: string) {
+  const panel = document.getElementById(id);
+  panel?.focus({ preventScroll: true });
+  panel?.scrollIntoView();
+}
+
+/** Phones: one control instead of a screen of links. A button moves, so choosing alone changes nothing. */
+function JumpTo() {
+  const [section, setSection] = useState(SECTIONS[0][1][0][1]);
+  return <form className="settings-jump" aria-label="Jump to a section" onSubmit={event => { event.preventDefault(); goToSection(section); }}>
+    <label>Jump to <select value={section} onChange={event => setSection(event.target.value)}>
+      {SECTIONS.map(([group, links]) => <optgroup key={group} label={group}>
+        {links.map(([label, id]) => <option key={id} value={id}>{label}</option>)}
+      </optgroup>)}
+    </select></label>
+    <button type="submit">Go</button>
+  </form>;
+}
 
 export function SettingsScreen() {
   const [appearance, setAppearance] = useState<Appearance>(readAppearance);
@@ -99,14 +120,12 @@ export function SettingsScreen() {
         {SECTIONS.map(([group, links]) => <div key={group}>
           <p>{group}</p>
           <ul>{links.map(([label, id]) => <li key={id}><a href={`#${id}`} onClick={(event) => {
-            // Move there without a history entry, so Back leaves Settings.
             event.preventDefault();
-            const panel = document.getElementById(id);
-            panel?.focus({ preventScroll: true });
-            panel?.scrollIntoView();
+            goToSection(id);
           }}>{label}</a></li>)}</ul>
         </div>)}
       </nav>
+      <JumpTo />
       <div className="settings-panels">
       <Panel id="settings-appearance" tabIndex={-1} title="Appearance">
         <p>Choose a light or dark appearance, or follow your device setting.</p>
@@ -167,7 +186,7 @@ export function SettingsScreen() {
             setHealthPanel(event.target.checked);
             setHealthSaveError(!saveHealthPanel(event.target.checked));
           }} data-testid="health-panel-setting" /> Position health panel</label>
-          <p id={`${switchId}-health`}>Meters for king safety, material, threats, pieces, mobility, pawn structure, passed pawns and space, from Spot64's evaluation factors. No engine search or language model.</p>
+          <p id={`${switchId}-health`}>Bars beside the board for king safety, material, threats, piece activity, pawn structure, passed pawns and space, worked out straight from the position without the engine.</p>
           {healthSaveError ? <StatusLine kind="error">Position health changed for this session. Your browser did not allow saving the preference.</StatusLine> : null}
         </div>
       </Panel>

@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ApiClient, getActivePlayerId } from '../api/client';
 import type { SharedCoachRead } from '../api/types';
 import { Button, Field, ListRow, Panel, StatusLine } from './Primitives';
-import { utcText } from './dateText';
 
 function readPlayer(): string | null {
   try { return getActivePlayerId(); } catch { return null; }
@@ -10,6 +9,12 @@ function readPlayer(): string | null {
 
 function errorMessage(cause: unknown, fallback: string): string {
   return cause instanceof Error ? cause.message : fallback;
+}
+
+function sharedDateText(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 
 export function CoachSharingSettings() {
@@ -25,7 +30,7 @@ export function CoachSharingSettings() {
   }, []);
 
   return <Panel id="settings-coach-sharing" tabIndex={-1} title="Share with a coach">
-    <p>Your coach sees your skills, your recurring pattern, your ratings, before and after practice and your evidence records. They cannot open or replay your games.</p>
+    <p>Your coach sees your skills, your recurring pattern, your ratings before and after practice, and records of your progress. They cannot open or replay your games.</p>
     {playerId ? <PlayerCoachSharing key={playerId} playerId={playerId} />
       : <StatusLine>Create your player from Today to share with a coach.</StatusLine>}
   </Panel>;
@@ -135,7 +140,7 @@ function PlayerCoachSharing({ playerId }: { playerId: string }) {
       {coaches.map(coach => {
         const name = coach.display_name || 'Unnamed coach';
         const isConfirming = confirming === coach.coach_id;
-        return <ListRow key={coach.coach_id} label={name} description={<>Shared <time dateTime={coach.linked_at}>{utcText(coach.linked_at)}</time></>}
+        return <ListRow key={coach.coach_id} label={name} description={<>Shared <time dateTime={coach.linked_at}>{sharedDateText(coach.linked_at)}</time></>}
           trailing={<div className="settings-stack">
             <Button ref={isConfirming ? confirmButton : undefined} disabled={busy} aria-label={isConfirming ? undefined : `Stop sharing with ${name}`} onClick={() => {
               if (isConfirming) void stopSharing(coach);

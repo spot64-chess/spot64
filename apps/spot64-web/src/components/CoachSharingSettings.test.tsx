@@ -72,7 +72,7 @@ describe('Coach sharing settings', () => {
     expect(read).toHaveBeenCalledTimes(1);
   });
 
-  it('lists names and linked dates without exposing coach codes', async () => {
+  it('lists names and date-only sharing dates without exposing coach codes', async () => {
     vi.spyOn(ApiClient, 'getSharedCoaches').mockResolvedValue(coaches(ana, unnamed));
     render(<CoachSharingSettings />);
     expect(screen.getByRole('region', { name: 'Share with a coach' })).toBeInTheDocument();
@@ -80,8 +80,12 @@ describe('Coach sharing settings', () => {
     const [first, second] = within(screen.getByRole('list', { name: 'Coaches you share with' })).getAllByRole('listitem');
     expect(first).toHaveTextContent('Ana');
     expect(first).toHaveTextContent('Shared 1 Dec 2026');
+    expect(within(first).getByText('1 Dec 2026', { exact: true })).toHaveAttribute('dateTime', ana.linked_at);
     expect(second).toHaveTextContent('Unnamed coach');
     expect(second).toHaveTextContent('Shared 2 Dec 2026');
+    expect(within(second).getByText('2 Dec 2026', { exact: true })).toHaveAttribute('dateTime', unnamed.linked_at);
+    expect(first).not.toHaveTextContent('UTC');
+    expect(second).not.toHaveTextContent('UTC');
     expect(within(second).getByRole('button', { name: 'Stop sharing with Unnamed coach' })).toBeInTheDocument();
     expect(screen.queryByText('You do not share with a coach.')).not.toBeInTheDocument();
   });

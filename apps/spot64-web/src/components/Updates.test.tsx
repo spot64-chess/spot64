@@ -148,10 +148,16 @@ describe('Updates', () => {
     expect(preventedByApp).toBe(false);
     expect(platform.openReleaseUrl).not.toHaveBeenCalled();
   });
-  it('does not poll or invoke native commands in browser installs', () => {
+  it('shows only server-update information and release links in browsers, with no native controls', () => {
     vi.mocked(platform.isDesktop).mockReturnValue(false);
     renderUpdates();
-    expect(screen.getByText(platform.browserUpdateStatus.reason!)).toBeInTheDocument();
+    expect(screen.getByText('Spot64 in your browser is updated by your Spot64 server.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Release notes' })).toHaveAttribute('href', platform.browserUpdateStatus.releaseNotesUrl);
+    expect(screen.getByRole('link', { name: 'Download Spot64' })).toHaveAttribute('href', platform.browserUpdateStatus.downloadUrl);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Installed version:|Last checked:|In-app updates are unavailable/)).not.toBeInTheDocument();
     expect(platform.updateStatus).not.toHaveBeenCalled();
     expect(screen.queryByLabelText('App update')).not.toBeInTheDocument();
   });

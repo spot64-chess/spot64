@@ -9,7 +9,7 @@ import chess.engine
 from chess_lesson_spec import LessonSpec
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from sqlalchemy import update
+from sqlalchemy import func, update
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
@@ -86,6 +86,10 @@ class PuzzleStartRead(BaseModel):
 class PuzzleModesRead(BaseModel):
     themes: list[str]
     streak: PuzzleStreakRead
+
+
+class PuzzleLibraryRead(BaseModel):
+    puzzles: int
 
 
 class PuzzleStartCreate(BaseModel):
@@ -239,6 +243,17 @@ def read_puzzle_daily(request: Request, session: Session = Depends(get_session))
 def read_puzzle_modes(request: Request, session: Session = Depends(get_session)) -> PuzzleModesRead:
     player_id = require_authenticated_player(request, session)
     return PuzzleModesRead(themes=source_themes(session), streak=streak_for(player_id, session))
+
+
+@router.get("/library", response_model=PuzzleLibraryRead)
+def read_puzzle_library(
+    request: Request, session: Session = Depends(get_session)
+) -> PuzzleLibraryRead:
+    require_authenticated_player(request, session)
+    count = session.exec(
+        select(func.count()).select_from(ContentItem).where(ContentItem.domain == "puzzles")
+    ).one()
+    return PuzzleLibraryRead(puzzles=count)
 
 
 def _ready(run: PuzzleRun, session: Session, message: str) -> PuzzleStartRead:

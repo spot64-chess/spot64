@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { apiBase, apiFetch, choosePuzzleFile, isDesktop } from '../platform';
+import { ApiClient } from '../api/client';
 import { readProgress } from '../api/progress';
 import { Button, Panel, ProgressBar, StatusLine } from './Primitives';
+import { Rules } from './Study';
 
 export interface PuzzleImportState {
   revision: number;
@@ -137,6 +139,30 @@ export function PuzzleImportFoot({ onOpenSettings }: { onOpenSettings?: () => vo
     <span className="puzzle-import-text">{progress}</span>
   </a>;
 }
+function BrowserPuzzleLibrary() {
+  const [count, setCount] = useState<number | 'loading' | 'error'>('loading');
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let current = true;
+    void ApiClient.getPuzzleLibrary().then(result => {
+      if (current) setCount(result.puzzles);
+    }).catch(() => {
+      if (current) setCount('error');
+    });
+    return () => { current = false; };
+  }, [attempt]);
+  return <>
+    {count === 'loading' ? <StatusLine>Checking the puzzle library…</StatusLine>
+      : count === 'error' ? <>
+        <p role="alert">Could not check the puzzle library.</p>
+        <Button onClick={() => { setCount('loading'); setAttempt(value => value + 1); }}>Try again</Button>
+      </>
+      : <StatusLine>{count === 0 ? 'No puzzles installed yet. Whoever runs your Spot64 server can import them.'
+        : `${count.toLocaleString()} ${count === 1 ? 'puzzle' : 'puzzles'} installed.`}</StatusLine>}
+    <Rules title="For whoever runs your Spot64 server"><code className="command-line">uv run spot64-cli puzzles import /path/to/lichess_db_puzzle.csv.zst --json</code></Rules>
+  </>;
+}
+
 export function PuzzleLibraryControls() {
   const controller = usePuzzleImport();
   const controlsRef = useRef<HTMLDivElement>(null);
@@ -159,7 +185,7 @@ export function PuzzleLibraryControls() {
   useEffect(() => {
     if (requestError && (document.activeElement === document.body || controlsRef.current?.contains(document.activeElement))) errorRef.current?.focus();
   }, [requestError]);
-  if (!controller?.desktop) return <><p>Ask the operator to import puzzles into the application database:</p><code className="command-line">uv run spot64-cli puzzles import /path/to/lichess_db_puzzle.csv.zst --json</code></>;
+  if (!controller?.desktop) return <BrowserPuzzleLibrary />;
   const { state, pending, error } = controller;
   const active = activeJob(state);
   const ready = state.status === 'succeeded' && accepted > 0;

@@ -24,7 +24,7 @@ afterEach(cleanup);
 describe('Local explanation settings', () => {
   it('does not create an identity or request anything without an existing bearer', () => {
     const view = render(<LocalExplanationSettings />);
-    expect(screen.getByText(/Disabled. Sign in/)).toBeInTheDocument();
+    expect(screen.getByText('Sign in to change how Spot64 words its explanations.')).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
     localStorage.setItem('spot64_player_id', 'no-token');
     view.rerender(<LocalExplanationSettings />);
@@ -38,27 +38,37 @@ describe('Local explanation settings', () => {
       .mockResolvedValueOnce(response({ available: true, models: ['local:a', 'local:b'] }))
       .mockResolvedValueOnce(response({ mode: 'local', model: 'local:b' }));
     render(<LocalExplanationSettings />);
-    const detect = await screen.findByRole('button', { name: 'Detect local Ollama' });
+    const detect = await screen.findByRole('button', { name: 'Look for a language model on this computer' });
+    expect(screen.getByRole('region', { name: 'Explanations' })).toBeInTheDocument();
+    expect(screen.getByText('Spot64 words its explanations from built-in templates. You can let a language model running on this computer word them instead.')).toBeVisible();
+    expect(screen.getByText('Using built-in wording.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Use built-in wording' })).not.toBeInTheDocument();
+    const details = screen.getByText('How this works').closest('details');
+    expect(details).not.toHaveAttribute('open');
+    expect(details).toHaveTextContent('This is off by default.');
+    expect(details).toHaveTextContent('Ollama on this computer without sending any chess data or downloading models.');
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe('/v1/players/player%2Fone/explanation-settings');
     expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'GET', headers: { Authorization: ['Bearer', 'test-token-player/one'].join(' ') } });
     fireEvent.click(detect);
     const consent = await screen.findByRole('checkbox');
     expect(consent).not.toBeChecked();
-    expect(screen.getByRole('button', { name: 'Enable local wording' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Use this language model' })).toBeDisabled();
     expect(fetchMock.mock.calls[1][1]).toMatchObject({ method: 'POST' });
     expect(fetchMock.mock.calls[1][0]).toBe('/v1/players/player%2Fone/explanation-settings/probe');
     expect(fetchMock.mock.calls[1][1]).not.toHaveProperty('body');
     fireEvent.click(consent);
-    fireEvent.change(screen.getByRole('combobox', { name: 'Local model' }), { target: { value: 'local:b' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Language model' }), { target: { value: 'local:b' } });
     expect(consent).not.toBeChecked();
-    expect(screen.getByRole('button', { name: 'Enable local wording' })).toBeDisabled();
-    const disclosure = screen.getByText(/can log or forward this evidence/);
+    expect(screen.getByRole('button', { name: 'Use this language model' })).toBeDisabled();
+    const disclosure = screen.getByText(/can store or forward these facts/);
     expect(disclosure).toBeVisible();
     expect(disclosure).toHaveTextContent('Existing lessons are not rewritten');
     fireEvent.click(consent);
-    fireEvent.click(screen.getByRole('button', { name: 'Enable local wording' }));
-    expect(await screen.findByText('Enabled for new explanations using local:b.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Use this language model' }));
+    expect(await screen.findByText('Using the language model on this computer.')).toBeVisible();
+    expect(screen.getByText('Model in use: local:b.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Use built-in wording' })).toBeEnabled();
     expect(fetchMock.mock.calls[2][1]).toMatchObject({ method: 'PUT', body: JSON.stringify({ model: 'local:b', consent: true, voice: 'coach' }) });
     expect(consent).not.toBeChecked();
   });
@@ -69,14 +79,14 @@ describe('Local explanation settings', () => {
       .mockResolvedValueOnce(response({ available: true, models: ['local:a'] }))
       .mockResolvedValueOnce(response({ mode: 'local', model: 'local:a', voice: 'terse' }));
     render(<LocalExplanationSettings />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Detect local Ollama' }));
-    const voice = await screen.findByRole('combobox', { name: 'Narrator voice' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Look for a language model on this computer' }));
+    const voice = await screen.findByRole('combobox', { name: 'Explanation voice' });
     expect(voice).toHaveValue('coach');
     expect(screen.getAllByRole('option').map(option => option.getAttribute('value'))).toEqual(['local:a', 'coach', 'terse', 'playful']);
     fireEvent.change(voice, { target: { value: 'terse' } });
     fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.click(screen.getByRole('button', { name: 'Enable local wording' }));
-    expect(await screen.findByText('Enabled for new explanations using local:a with the terse voice.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Use this language model' }));
+    expect(await screen.findByText('Model in use: local:a with the terse voice.')).toBeInTheDocument();
     expect(fetchMock.mock.calls[2][1]).toMatchObject({ method: 'PUT', body: JSON.stringify({ model: 'local:a', consent: true, voice: 'terse' }) });
   });
 
@@ -86,13 +96,14 @@ describe('Local explanation settings', () => {
       .mockResolvedValueOnce(response({ mode: 'local', model: 'local:a' }))
       .mockResolvedValueOnce(response({ mode: 'disabled', model: null }));
     const first = render(<LocalExplanationSettings />);
-    await screen.findByText('Enabled for new explanations using local:a.');
+    await screen.findByText('Model in use: local:a.');
     first.unmount();
     render(<LocalExplanationSettings />);
-    await screen.findByText('Enabled for new explanations using local:a.');
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Disable local wording' })).toBeEnabled());
-    fireEvent.click(screen.getByRole('button', { name: 'Disable local wording' }));
-    await screen.findByText('Disabled. Explanations use the built-in templates.');
+    await screen.findByText('Model in use: local:a.');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Use built-in wording' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Use built-in wording' }));
+    await screen.findByText('Using built-in wording.');
+    expect(screen.queryByRole('button', { name: 'Use built-in wording' })).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.map(call => call[1]?.method)).toEqual(['GET', 'GET', 'PUT']);
     expect(fetchMock.mock.calls[2][1]?.body).toBe(JSON.stringify({ model: null, consent: false }));
   });
@@ -103,19 +114,19 @@ describe('Local explanation settings', () => {
     fetchMock.mockResolvedValueOnce(response({ mode: 'disabled', model: null }))
       .mockReturnValueOnce(pendingRefresh);
     render(<LocalExplanationSettings />);
-    await screen.findByText('Disabled. Explanations use the built-in templates.');
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Detect local Ollama' })).toBeEnabled());
+    await screen.findByText('Using built-in wording.');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Look for a language model on this computer' })).toBeEnabled());
 
     fireEvent(window, new Event(eventType));
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(screen.getByText('Disabled. Explanations use the built-in templates.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Detect local Ollama' })).toBeDisabled();
+    expect(screen.getByText('Using built-in wording.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Look for a language model on this computer' })).toBeDisabled();
     expect(fetchMock.mock.calls[1][0]).toBe('/v1/players/player%2Fone/explanation-settings');
     expect(fetchMock.mock.calls[1][1]).toMatchObject({ method: 'GET' });
 
     await act(async () => { finishRefresh(response({ mode: 'local', model: 'local:external' })); });
-    expect(await screen.findByText('Enabled for new explanations using local:external.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Disable local wording' })).toBeEnabled();
+    expect(await screen.findByText('Model in use: local:external.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Use built-in wording' })).toBeEnabled();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.map(call => call[1]?.method)).toEqual(['GET', 'GET']);
   });
@@ -128,7 +139,7 @@ describe('Local explanation settings', () => {
       .mockResolvedValueOnce(response({ mode: 'local', model: 'local:refreshed' }))
       .mockResolvedValueOnce(response({ mode: 'disabled', model: null }));
     render(<LocalExplanationSettings />);
-    const revocation = await screen.findByRole('button', { name: 'Disable local wording' });
+    const revocation = await screen.findByRole('button', { name: 'Use built-in wording' });
     await waitFor(() => expect(revocation).toBeEnabled());
 
     fireEvent(window, new Event('focus'));
@@ -139,10 +150,10 @@ describe('Local explanation settings', () => {
     owner();
     fireEvent(window, new StorageEvent('storage', { key: 'spot64_player_id' }));
 
-    expect(await screen.findByText('Enabled for new explanations using local:refreshed.')).toBeInTheDocument();
+    expect(await screen.findByText('Model in use: local:refreshed.')).toBeInTheDocument();
     expect(screen.queryByText(/local:stale/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Disable local wording' }));
-    expect(await screen.findByText('Disabled. Explanations use the built-in templates.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Use built-in wording' }));
+    expect(await screen.findByText('Using built-in wording.')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenLastCalledWith('/v1/players/player%2Fone/explanation-settings', expect.objectContaining({
       method: 'PUT', body: JSON.stringify({ model: null, consent: false }),
     }));
@@ -157,10 +168,10 @@ describe('Local explanation settings', () => {
       .mockReturnValueOnce(pendingSave)
       .mockReturnValueOnce(pendingRefresh);
     render(<LocalExplanationSettings />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Detect local Ollama' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Look for a language model on this computer' }));
     const consent = await screen.findByRole('checkbox');
     fireEvent.click(consent);
-    fireEvent.click(screen.getByRole('button', { name: 'Enable local wording' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use this language model' }));
     const saveSignal = fetchMock.mock.calls[2][1]?.signal;
 
     fireEvent(window, new Event('focus'));
@@ -168,15 +179,15 @@ describe('Local explanation settings', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(saveSignal?.aborted).toBe(false);
     expect(consent).not.toBeChecked();
-    expect(screen.getByRole('button', { name: 'Enable local wording' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Use this language model' })).toBeDisabled();
 
     await act(async () => { finishSave(response({ mode: 'local', model: 'local:a' })); });
-    expect(await screen.findByText('Enabled for new explanations using local:a.')).toBeInTheDocument();
-    expect(screen.queryByText('Disabled. Explanations use the built-in templates.')).not.toBeInTheDocument();
+    expect(await screen.findByText('Model in use: local:a.')).toBeInTheDocument();
+    expect(screen.queryByText('Using built-in wording.')).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.map(call => call[1]?.method)).toEqual(['GET', 'POST', 'PUT', 'GET']);
     await act(async () => { finishRefresh(response({ mode: 'local', model: 'local:other' })); });
-    expect(await screen.findByText('Enabled for new explanations using local:other.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Disable local wording' })).toBeEnabled();
+    expect(await screen.findByText('Model in use: local:other.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Use built-in wording' })).toBeEnabled();
     expect(saveSignal?.aborted).toBe(false);
   });
 
@@ -187,25 +198,25 @@ describe('Local explanation settings', () => {
       .mockRejectedValueOnce(new Error('save response lost'))
       .mockResolvedValueOnce(response({ mode: 'disabled', model: null }));
     render(<LocalExplanationSettings />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Detect local Ollama' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Look for a language model on this computer' }));
     const consent = await screen.findByRole('checkbox');
     fireEvent.click(consent);
-    fireEvent.click(screen.getByRole('button', { name: 'Enable local wording' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use this language model' }));
 
-    expect(await screen.findByText(/Persisted wording status is unknown/)).toBeInTheDocument();
+    expect(await screen.findByText(/Spot64 could not confirm which wording is in use/)).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('Could not confirm saved settings');
-    expect(screen.queryByText('Disabled. Explanations use the built-in templates.')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Enabled for new explanations using/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Using built-in wording.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Using the language model on this computer.')).not.toBeInTheDocument();
     expect(consent).not.toBeChecked();
-    expect(screen.getByRole('button', { name: 'Enable local wording' })).toBeDisabled();
-    const disable = screen.getByRole('button', { name: 'Disable local wording' });
+    expect(screen.getByRole('button', { name: 'Use this language model' })).toBeDisabled();
+    const disable = screen.getByRole('button', { name: 'Use built-in wording' });
     expect(disable).toBeEnabled();
     fireEvent.click(disable);
 
-    expect(await screen.findByText('Disabled. Explanations use the built-in templates.')).toBeInTheDocument();
-    expect(screen.queryByText(/Persisted wording status is unknown/)).not.toBeInTheDocument();
+    expect(await screen.findByText('Using built-in wording.')).toBeInTheDocument();
+    expect(screen.queryByText(/Spot64 could not confirm which wording is in use/)).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(disable).toBeDisabled();
+    expect(disable).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.map(call => call[1]?.method)).toEqual(['GET', 'POST', 'PUT', 'PUT']);
     expect(fetchMock.mock.calls[3][1]?.body).toBe(JSON.stringify({ model: null, consent: false }));
   });
@@ -219,8 +230,8 @@ describe('Local explanation settings', () => {
       .mockReturnValueOnce(pendingRefresh)
       .mockResolvedValueOnce(response({ mode: 'disabled', model: null }));
     render(<LocalExplanationSettings />);
-    await screen.findByText('Enabled for new explanations using local:a.');
-    const disable = screen.getByRole('button', { name: 'Disable local wording' });
+    await screen.findByText('Model in use: local:a.');
+    const disable = screen.getByRole('button', { name: 'Use built-in wording' });
     await waitFor(() => expect(disable).toBeEnabled());
     fireEvent.click(disable);
     const saveSignal = fetchMock.mock.calls[1][1]?.signal;
@@ -229,9 +240,9 @@ describe('Local explanation settings', () => {
     expect(saveSignal?.aborted).toBe(false);
     await act(async () => { failSave(new Error('revoke response lost')); });
 
-    expect(await screen.findByText(/Persisted wording status is unknown/)).toBeInTheDocument();
-    expect(screen.queryByText(/Enabled for new explanations using/)).not.toBeInTheDocument();
-    expect(screen.queryByText('Disabled. Explanations use the built-in templates.')).not.toBeInTheDocument();
+    expect(await screen.findByText(/Spot64 could not confirm which wording is in use/)).toBeInTheDocument();
+    expect(screen.queryByText('Using the language model on this computer.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Using built-in wording.')).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(disable).toBeEnabled();
     fireEvent.click(disable);
@@ -239,21 +250,21 @@ describe('Local explanation settings', () => {
     await act(async () => { finishRefresh(response({ mode: 'local', model: 'local:a' })); });
     expect(refreshSignal?.aborted).toBe(true);
 
-    expect(await screen.findByText('Disabled. Explanations use the built-in templates.')).toBeInTheDocument();
-    expect(screen.queryByText(/Persisted wording status is unknown/)).not.toBeInTheDocument();
+    expect(await screen.findByText('Using built-in wording.')).toBeInTheDocument();
+    expect(screen.queryByText(/Spot64 could not confirm which wording is in use/)).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.map(call => call[1]?.method)).toEqual(['GET', 'PUT', 'GET', 'PUT']);
     expect(fetchMock.mock.calls[3][1]?.body).toBe(JSON.stringify({ model: null, consent: false }));
   });
 
   it.each([
-    [{ available: false, models: [] }, 'Local Ollama is unavailable.'],
-    [{ available: true, models: [] }, 'No compatible local models found.'],
+    [{ available: false, models: [] }, 'No language model is running.'],
+    [{ available: true, models: [] }, 'No compatible language models found.'],
   ])('explains detection state without offering consent: %j', async (probe, message) => {
     owner();
     fetchMock.mockResolvedValueOnce(response({ mode: 'disabled', model: null })).mockResolvedValueOnce(response(probe));
     render(<LocalExplanationSettings />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Detect local Ollama' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Look for a language model on this computer' }));
     await screen.findByText(new RegExp(message));
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -265,8 +276,8 @@ describe('Local explanation settings', () => {
     owner();
     fetchMock.mockResolvedValueOnce(response({ mode: 'disabled', model: null })).mockResolvedValueOnce(response(probe));
     const view = render(<LocalExplanationSettings />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Detect local Ollama' }));
-    expect(await screen.findByRole('combobox', { name: 'Local model' })).toHaveValue(recommended);
+    fireEvent.click(await screen.findByRole('button', { name: 'Look for a language model on this computer' }));
+    expect(await screen.findByRole('combobox', { name: 'Language model' })).toHaveValue(recommended);
     expect(screen.getByRole('option', { name: `${recommended} (recommended)` })).toBeInTheDocument();
     expect(screen.queryByText(/is not installed/)).not.toBeInTheDocument();
     view.unmount();
@@ -274,8 +285,8 @@ describe('Local explanation settings', () => {
     fetchMock.mockReset();
     fetchMock.mockResolvedValueOnce(response({ mode: 'local', model: 'local:b', voice: 'coach' })).mockResolvedValueOnce(response(probe));
     render(<LocalExplanationSettings />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Detect local Ollama' }));
-    expect(await screen.findByRole('combobox', { name: 'Local model' })).toHaveValue('local:b');
+    fireEvent.click(await screen.findByRole('button', { name: 'Look for a language model on this computer' }));
+    expect(await screen.findByRole('combobox', { name: 'Language model' })).toHaveValue('local:b');
   });
 
   it('names the install step when the recommended model is missing', async () => {
@@ -283,17 +294,20 @@ describe('Local explanation settings', () => {
     fetchMock.mockResolvedValueOnce(response({ mode: 'disabled', model: null }))
       .mockResolvedValueOnce(response({ available: true, models: ['local:a'], recommended_model: 'spot64-narrator-gemma4-e4b-q3km:latest' }));
     render(<LocalExplanationSettings />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Detect local Ollama' }));
-    expect(await screen.findByRole('combobox', { name: 'Local model' })).toHaveValue('local:a');
-    expect(screen.getByText(/is not installed/)).toHaveTextContent('spot64-cli narrator install');
-    expect(screen.getByText(/is not installed/)).toHaveTextContent('built-in templates');
+    fireEvent.click(await screen.findByRole('button', { name: 'Look for a language model on this computer' }));
+    expect(await screen.findByRole('combobox', { name: 'Language model' })).toHaveValue('local:a');
+    expect(screen.getByText('The recommended language model is not installed. See How this works.')).toBeVisible();
+    const details = screen.getByText('How this works').closest('details');
+    expect(details).not.toHaveAttribute('open');
+    expect(details).toHaveTextContent('spot64-cli narrator install');
+    expect(details).toHaveTextContent('built-in templates');
   });
 
   it('keeps operator configuration read-only', async () => {
     owner();
     fetchMock.mockResolvedValue(response({ mode: 'operator', model: 'managed' }));
     render(<LocalExplanationSettings />);
-    await screen.findByText(/Managed by the operator/);
+    await screen.findByText('The person who runs your Spot64 server manages these settings.');
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
@@ -305,7 +319,7 @@ describe('Local explanation settings', () => {
       .mockReturnValueOnce(pendingProbe)
       .mockResolvedValueOnce(response({ mode: 'disabled', model: null }));
     const view = render(<LocalExplanationSettings />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Detect local Ollama' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Look for a language model on this computer' }));
     const oldSignal = fetchMock.mock.calls[1][1]?.signal;
     owner('two');
     fireEvent(window, new Event('storage'));
@@ -328,8 +342,8 @@ describe('Local explanation settings', () => {
     owner();
     fetchMock.mockResolvedValueOnce(response({ mode: 'disabled', model: null })).mockRejectedValueOnce(new Error('offline'));
     render(<LocalExplanationSettings />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Detect local Ollama' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Start local Ollama');
+    fireEvent.click(await screen.findByRole('button', { name: 'Look for a language model on this computer' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Check that it is running and that Spot64 is connected, then look again.');
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

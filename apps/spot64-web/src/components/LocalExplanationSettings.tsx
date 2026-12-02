@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Button, Panel, StatusLine } from './Primitives';
+import { Rules } from './Study';
 import { DEFAULT_NARRATOR_VOICE, NARRATOR_VOICES, initialModel, probeLocalExplanations, readExplanationSettings, saveExplanationSettings, storedExplanationOwner } from '../api/explanationSettings';
 import type { ExplanationSettings, LocalExplanationProbe, NarratorVoice } from '../api/explanationSettings';
 
@@ -21,9 +22,21 @@ export function LocalExplanationSettings() {
     };
   }, []);
   const playerId = storedExplanationOwner();
-  return <Panel id="settings-explanations" tabIndex={-1} className="settings-stack" title="Local explanation wording">
-    {playerId ? <OwnerSettings key={playerId} playerId={playerId} refreshGeneration={refreshGeneration} /> : <StatusLine>Disabled. Sign in with a player identity to manage optional local wording.</StatusLine>}
+  return <Panel id="settings-explanations" tabIndex={-1} className="settings-stack" title="Explanations">
+    <p>Spot64 words its explanations from built-in templates. You can let a language model running on this computer word them instead.</p>
+    {playerId ? <OwnerSettings key={playerId} playerId={playerId} refreshGeneration={refreshGeneration} /> : <>
+      <StatusLine>Sign in to change how Spot64 words its explanations.</StatusLine>
+      <ExplanationDetails />
+    </>}
   </Panel>;
+}
+
+function ExplanationDetails({ settings, probe }: { settings?: ExplanationSettings | null; probe?: LocalExplanationProbe | null }) {
+  return <Rules>
+    <p>This is off by default. Spot64 looks for Ollama on this computer without sending any chess data or downloading models. If Ollama is not running, start it and look again. If no compatible models are installed, install one in Ollama first.</p>
+    {settings?.mode === 'local' ? <p>Model in use: {settings.model}{settings.voice ? ` with the ${settings.voice} voice` : ''}.</p> : null}
+    {probe?.available && probe.recommended_model && !probe.models.includes(probe.recommended_model) ? <p>The recommended model is {probe.recommended_model}. It needs a GPU with 4 GiB free. To install it, run <code>spot64-cli narrator install</code> (see the user guide), then look again. Without a language model, explanations use the built-in templates.</p> : null}
+  </Rules>;
 }
 
 function OwnerSettings({ playerId, refreshGeneration }: { playerId: string; refreshGeneration: number }) {
@@ -80,7 +93,7 @@ function OwnerSettings({ playerId, refreshGeneration }: { playerId: string; refr
     void readExplanationSettings(playerId, request.signal).then(value => {
       if (request.current()) { setSettings(value); setUncertain(false); if (value.voice) setVoice(value.voice); }
     }).catch(() => {
-      if (request.current()) setError('Could not read wording settings. Check your player sign-in and Spot64 connection, then refocus Settings.');
+      if (request.current()) setError('Could not read explanation settings. Check that you are signed in and connected to Spot64, then return to Settings.');
     }).finally(request.finish);
   }, [activity, beginRequest, playerId, refreshGeneration]);
 
@@ -103,40 +116,40 @@ function OwnerSettings({ playerId, refreshGeneration }: { playerId: string; refr
       if (request.current()) {
         if (action !== 'probe') { setSettings(null); setUncertain(true); }
         setError(action === 'probe'
-          ? 'Detection failed. Start local Ollama and check the Spot64 connection, then choose Detect local Ollama again.'
-          : 'Could not confirm saved settings. Disable local wording to revoke consent, or refocus Settings to check the persisted status before generating explanations.');
+          ? 'Could not look for a language model. Check that it is running and that Spot64 is connected, then look again.'
+          : 'Could not confirm saved settings. Choose Use built-in wording to turn off the language model, or return to Settings to check what was saved before generating explanations.');
       }
     } finally {
       request.finish();
     }
   }
 
-  if (storedExplanationOwner() !== playerId) return <StatusLine>Disabled. Reopen Settings with your active player identity.</StatusLine>;
+  if (storedExplanationOwner() !== playerId) return <StatusLine>Reopen Settings with your current player.</StatusLine>;
   return <>
-    {uncertain ? <StatusLine>Persisted wording status is unknown. Disable local wording to revoke consent.</StatusLine> : settings ? <StatusLine>{settings.mode === 'operator' ? 'Managed by the operator. Local wording settings are read-only.' : settings.mode === 'local' ? `Enabled for new explanations using ${settings.model}${settings.voice ? ` with the ${settings.voice} voice` : ''}.` : 'Disabled. Explanations use the built-in templates.'}</StatusLine> : null}
-    {busy ? <StatusLine>Loading wording settings…</StatusLine> : null}
+    {uncertain ? <StatusLine>Spot64 could not confirm which wording is in use. Choose Use built-in wording to turn off the language model.</StatusLine> : settings ? <StatusLine>{settings.mode === 'operator' ? 'The person who runs your Spot64 server manages these settings.' : settings.mode === 'local' ? 'Using the language model on this computer.' : 'Using built-in wording.'}</StatusLine> : null}
+    {busy ? <StatusLine>Loading explanation settings…</StatusLine> : null}
     {error ? <StatusLine kind="error">{error}</StatusLine> : null}
     {(settings || uncertain) && settings?.mode !== 'operator' ? <>
-      <p>Optional and off by default. Detection checks the local service without sending chess evidence; it does not enable wording or download models.</p>
-      <Button disabled={busy} onClick={() => { void act('probe'); }}>Detect local Ollama</Button>
-      {probe && !probe.available ? <StatusLine>Local Ollama is unavailable. Start Ollama on this device, then detect again.</StatusLine> : null}
-      {probe?.available && probe.models.length === 0 ? <StatusLine>No compatible local models found. Install a local model in Ollama, then detect again.</StatusLine> : null}
-      {probe?.available && probe.recommended_model && !probe.models.includes(probe.recommended_model) ? <p>The recommended narrator model, {probe.recommended_model}, is not installed. It needs a GPU with 4 GiB free. To install it, run <code>spot64-cli narrator install</code> (see the user guide), then detect again. Without a local model, explanations use the built-in templates.</p> : null}
+      <Button disabled={busy} onClick={() => { void act('probe'); }}>Look for a language model on this computer</Button>
+      {probe && !probe.available ? <StatusLine>No language model is running. Start it, then look again.</StatusLine> : null}
+      {probe?.available && probe.models.length === 0 ? <StatusLine>No compatible language models found. Install one, then look again.</StatusLine> : null}
+      {probe?.available && probe.recommended_model && !probe.models.includes(probe.recommended_model) ? <p>The recommended language model is not installed. See How this works.</p> : null}
       {probe?.available && probe.models.length > 0 ? <>
-        <label htmlFor={selectId}>Local model</label>
+        <label htmlFor={selectId}>Language model</label>
         <select id={selectId} value={model} disabled={busy} onChange={event => { setModel(event.target.value); setConsent(false); }}>
           {probe.models.map(name => <option key={name} value={name}>{name === probe.recommended_model ? `${name} (recommended)` : name}</option>)}
         </select>
-        <label htmlFor={voiceId}>Narrator voice</label>
+        <label htmlFor={voiceId}>Explanation voice</label>
         <select id={voiceId} value={voice} disabled={busy} onChange={event => setVoice(event.target.value as NarratorVoice)}>
           {NARRATOR_VOICES.map(name => <option key={name} value={name}>{VOICE_LABELS[name]}</option>)}
         </select>
-        <p>The voice changes only the tone of the words around the engine facts. Every fact still comes from the engine, and the same checks apply to every voice.</p>
-        <p>The chosen <strong>local model service</strong> ({model}) receives verified chess evidence for new explanations. Ollama runs separately and can log or forward this evidence. Enable only if you trust the local service. Existing lessons are not rewritten. Timeouts or invalid results use the built-in template.</p>
-        <label><input type="checkbox" checked={consent} disabled={busy} onChange={event => setConsent(event.target.checked)} /> I consent to sending verified chess evidence to this local model service.</label>
-        <Button disabled={busy || !consent || !model} onClick={() => { void act('enable'); }}>Enable local wording</Button>
+        <p>The voice changes the tone, not the chess facts. All facts come from the chess engine and are checked whatever voice you choose.</p>
+        <p>The chosen language model ({model}) receives checked chess facts for new explanations. It can store or forward these facts. Only use a model you trust. Existing lessons are not rewritten. If the model takes too long or gives an invalid answer, Spot64 uses built-in wording.</p>
+        <label><input type="checkbox" checked={consent} disabled={busy} onChange={event => setConsent(event.target.checked)} /> I agree to send checked chess facts to this language model.</label>
+        <Button disabled={busy || !consent || !model} onClick={() => { void act('enable'); }}>Use this language model</Button>
       </> : null}
-      <Button disabled={uncertain ? activity === 'action' : busy || settings?.mode !== 'local'} onClick={() => { void act('disable'); }}>Disable local wording</Button>
+      {uncertain || settings?.mode === 'local' ? <Button disabled={uncertain ? activity === 'action' : busy} onClick={() => { void act('disable'); }}>Use built-in wording</Button> : null}
     </> : null}
+    <ExplanationDetails settings={settings} probe={probe} />
   </>;
 }

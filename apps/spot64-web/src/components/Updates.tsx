@@ -83,6 +83,10 @@ function UpdateActions({ updater }: { updater: Updater }) {
 
 function UpdatesPanelContent({ updater }: { updater: Updater }) {
   const { status, busy, error, act, openRelease } = updater;
+  if (!isDesktop()) return <Panel title="Updates" id="app-updates" tabIndex={-1}>
+    <p>Spot64 in your browser is updated by your Spot64 server.</p>
+    <p><a href={browserUpdateStatus.releaseNotesUrl} target="_blank" rel="noreferrer">Release notes</a> · <a href={browserUpdateStatus.downloadUrl} target="_blank" rel="noreferrer">Download Spot64</a></p>
+  </Panel>;
   const unavailable = status?.state === 'unavailable';
   const pending = !status || ['checking', 'downloading', 'installing'].includes(status.state);
   function openLink(event: MouseEvent<HTMLAnchorElement>) {
