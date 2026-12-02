@@ -4,9 +4,11 @@ name: CI follow-up
 # - A hosted runner shortage ("The job was not acquired by Runner of type hosted")
 #   fails a job before any step runs, and with it the Gate. On the first attempt,
 #   rerun the failed jobs; a second shortage stays failed for a person to look at.
-# - A nightly run that still failed, after any retry, opens one issue, or comments on
-#   the open one. Reporting here, not in the nightly run, keeps a runner shortage
-#   that the retry fixes from opening an issue.
+# - A nightly run with a real failure (a job that ran and failed) opens one issue, or
+#   comments on the open one, at once. A nightly run whose only failures are runner
+#   shortages is reported only if it fails again after the retry, so a shortage the
+#   retry fixes opens no issue. A rerun started with the workflow token may not start
+#   this workflow again, so real failures are never left to the retry to report.
 # Reads job metadata only: no checkout, so no pull request code runs here, and no
 # text from the run is interpolated into the scripts.
 on:
@@ -38,19 +40,29 @@ jobs:
         run: |
           set -euo pipefail
           unacquired=0
-          for job in $(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" \
-            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | .id'); do
+          ran_and_failed=0
+          while IFS=$'\t' read -r job name; do
             if gh api "repos/$GITHUB_REPOSITORY/check-runs/$job/annotations" --jq '.[].message' | grep -q 'was not acquired by Runner'; then
-              echo "Job $job never reached a runner."
+              echo "Job $job ($name) never reached a runner."
               unacquired=1
+            elif [ "$name" != Gate ]; then
+              # Gate only summarises the other jobs; it fails whenever any of them does.
+              ran_and_failed=1
             fi
-          done
+          # The jobs of the attempt that just finished, not of a later rerun.
+          done < <(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs" \
+            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | [.id, .name] | @tsv')
+          retried=0
           if [ "$unacquired" = 1 ] && [ "$RUN_ATTEMPT" = 1 ]; then
             gh run rerun "$RUN_ID" --failed --repo "$GITHUB_REPOSITORY"
-            exit 0
+            retried=1
           fi
           if [ "$RUN_EVENT" != schedule ]; then
             echo "Not a nightly run; nothing to report."
+            exit 0
+          fi
+          if [ "$retried" = 1 ] && [ "$ran_and_failed" = 0 ]; then
+            echo "Only runner shortages; the retry decides."
             exit 0
           fi
           title="Nightly $WORKFLOW run failed on main"
