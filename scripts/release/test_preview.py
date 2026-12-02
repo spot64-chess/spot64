@@ -62,7 +62,7 @@ def test_preview_gate_skips_without_planning_build(
 
 
 @pytest.mark.parametrize("mode", ["preview", "preview-dry-run"])
-def test_preview_waits_while_main_carries_a_released_version(
+def test_publication_waits_while_main_carries_a_released_version(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str
 ) -> None:
     head = "main-head"
@@ -86,8 +86,14 @@ def test_preview_waits_while_main_carries_a_released_version(
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary"))
     preview.plan(mode, head)
-    assert not (tmp_path / "output").exists()
-    assert "v0.7.0 is already released" in (tmp_path / "summary").read_text()
+    if mode == "preview":
+        assert not (tmp_path / "output").exists()
+        assert "v0.7.0 is already released" in (tmp_path / "summary").read_text()
+    else:
+        # A dry run publishes nothing, so it still proves the build at the current version.
+        result = dict(line.split("=", 1) for line in (tmp_path / "output").read_text().splitlines())
+        assert result["ready"] == "true"
+        assert result["tag"].startswith("v0.7.0-preview.")
 
 
 def test_successful_plan_keeps_latest_ten_and_notes_only_merged_main_prs(

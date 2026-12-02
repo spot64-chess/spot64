@@ -175,8 +175,8 @@ from merged pull requests. It retains the last ten Preview releases and their
 tags. Each successful publication, including a Stable release candidate, also
 updates `latest.json` on the rolling `preview` pre-release.
 
-The `preview-dry-run` dispatch mode builds and verifies with a Preview version
-without publishing or updating either feed. Verified artifacts remain available
+The `preview-dry-run` dispatch mode builds and verifies with a Preview version,
+even while `main` carries an already tagged version, without publishing or updating either feed. Verified artifacts remain available
 for one day on dry runs and 14 days on published-release runs. Signing jobs for
 publication do not restore shared uv, pnpm or Rust build caches.
 

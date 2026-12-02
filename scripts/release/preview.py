@@ -149,8 +149,8 @@ def plan(mode: str, head: str) -> None:
                 summary(f"Preview skipped: the latest {name} run for {head} has not succeeded.")
                 return
     config = json.loads((ROOT / SHELL / "tauri.conf.json").read_text(encoding="utf-8"))
-    if f"v{config['version']}" in tags:
-        # A candidate or Stable release already owns this version; Preview waits for the bump.
+    if mode == "preview" and f"v{config['version']}" in tags:
+        # A candidate or Stable release already owns this version; publication waits for the bump.
         summary(
             f"Preview skipped: v{config['version']} is already released; "
             "main must move to the next version first."
