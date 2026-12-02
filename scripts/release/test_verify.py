@@ -9,6 +9,7 @@ import subprocess
 from pathlib import Path
 from unittest.mock import Mock
 
+import preview
 import pytest
 
 SPEC = importlib.util.spec_from_file_location(
@@ -22,8 +23,11 @@ SPEC.loader.exec_module(verify)
 def package(root: Path, version: str = "0.7.0") -> None:
     shell = root / verify.SHELL
     shell.mkdir(parents=True)
-    (root / "pyproject.toml").write_text(f'[project]\nversion = "{version}"\n')
-    (shell / "Cargo.toml").write_text(f'[package]\nversion = "{version}"\n')
+    (root / "pyproject.toml").write_text(f'[project]\nname = "spot64"\nversion = "{version}"\n')
+    (root / "uv.lock").write_text(f'[[package]]\nname = "spot64"\nversion = "{version}"\n')
+    (shell / "Cargo.toml").write_text(
+        f'[package]\nname = "spot64-desktop"\nversion = "{version}"\n'
+    )
     (shell / "Cargo.lock").write_text(
         f'[[package]]\nname = "spot64-desktop"\nversion = "{version}"\n'
     )
@@ -66,6 +70,27 @@ def test_release_versions_and_tag_must_all_match(tmp_path: Path) -> None:
         path.write_text(previous)
 
 
+def test_preview_versions_and_tag_must_all_match(tmp_path: Path) -> None:
+    package(tmp_path)
+    tag = "v0.7.0-preview.20261203.2"
+    preview.stamp(tmp_path, tag)
+    assert verify.release_identity(tmp_path, "preview", tag) == (tag[1:], tag)
+    assert 'version = "0.7.0.dev2026120302"' in (tmp_path / "uv.lock").read_text()
+    with pytest.raises(ValueError, match="must match"):
+        verify.release_identity(tmp_path, "preview", "v0.7.0-preview.20261203.1")
+    for relative, correct, incorrect in (
+        (Path("pyproject.toml"), preview.python_version(tag), "0.7.0.dev2026120301"),
+        (verify.SHELL / "Cargo.toml", tag[1:], "0.7.0-preview.20261203.1"),
+        (verify.SHELL / "Cargo.lock", tag[1:], "0.7.0-preview.20261203.1"),
+    ):
+        path = tmp_path / relative
+        original = path.read_text()
+        path.write_text(original.replace(correct, incorrect))
+        with pytest.raises(ValueError, match="must match"):
+            verify.release_identity(tmp_path, "preview", tag)
+        path.write_text(original)
+
+
 def test_dry_run_uses_shell_version_without_mutating_sources(tmp_path: Path) -> None:
     package(tmp_path, "0.0.0")
     (tmp_path / "pyproject.toml").write_text('[project]\nversion = "0.6.1"\n')
@@ -100,6 +125,16 @@ def test_inventory_rejects_every_incomplete_or_unexpected_set(tmp_path: Path, da
 def test_inventory_requires_all_three_signed_platforms_and_installers(tmp_path: Path) -> None:
     files, platforms = verify.artifact_inventory(artifacts(tmp_path))
     assert len(files) == 8
+    assert set(platforms) == {"darwin-aarch64", "windows-x86_64", "linux-x86_64"}
+
+
+def test_preview_inventory_rejects_deb(tmp_path: Path) -> None:
+    source = artifacts(tmp_path)
+    with pytest.raises(ValueError, match="Unexpected"):
+        verify.artifact_inventory(source, preview=True)
+    next(source.rglob("*.deb")).unlink()
+    files, platforms = verify.artifact_inventory(source, preview=True)
+    assert len(files) == 7
     assert set(platforms) == {"darwin-aarch64", "windows-x86_64", "linux-x86_64"}
 
 

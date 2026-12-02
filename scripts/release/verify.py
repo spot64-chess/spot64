@@ -19,6 +19,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import quote
 
+from preview import python_version
+
 ROOT = Path(__file__).resolve().parents[2]
 SHELL = Path("apps/spot64-desktop/src-tauri")
 REPOSITORY = "spot64-chess/spot64"
@@ -39,14 +41,15 @@ def release_identity(root: Path, event: str, tag: str) -> tuple[str, str]:
         version,
     ):
         raise ValueError("Invalid Tauri version")
-    if event == "release":
+    if event in {"release", "preview"}:
         python = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
         crate = tomllib.loads((root / SHELL / "Cargo.toml").read_text(encoding="utf-8"))
         lock = tomllib.loads((root / SHELL / "Cargo.lock").read_text(encoding="utf-8"))
         locked = [p["version"] for p in lock["package"] if p["name"] == "spot64-desktop"]
         if (
             tag != f"v{version}"
-            or python["project"]["version"] != version
+            or python["project"]["version"]
+            != (python_version(tag) if event == "preview" else version)
             or crate["package"]["version"] != version
             or locked != [version]
         ):
@@ -60,7 +63,9 @@ def release_identity(root: Path, event: str, tag: str) -> tuple[str, str]:
     return version, tag
 
 
-def artifact_inventory(source: Path) -> tuple[list[Path], dict[str, Path]]:
+def artifact_inventory(
+    source: Path, *, preview: bool = False
+) -> tuple[list[Path], dict[str, Path]]:
     files = []
     for path in source.rglob("*"):
         if path.is_symlink():
@@ -73,6 +78,8 @@ def artifact_inventory(source: Path) -> tuple[list[Path], dict[str, Path]]:
     platforms = {}
     for runner, (platform, bundle_pattern, installers) in LAYOUT.items():
         directory = source / f"release-bundles-{runner}"
+        if preview and platform == "linux-x86_64":
+            installers = ()
         for pattern in (bundle_pattern, *installers):
             matches = [path for path in directory.rglob(pattern) if path.is_file()]
             if len(matches) != 1:
@@ -132,7 +139,7 @@ def prepare(source: Path, output: Path) -> dict[str, object]:
     version, tag = release_identity(ROOT, os.environ["RELEASE_EVENT"], os.getenv("RELEASE_TAG", ""))
     if os.environ["RELEASE_REPOSITORY"] != REPOSITORY:
         raise ValueError("Unexpected release repository")
-    files, bundles = artifact_inventory(source)
+    files, bundles = artifact_inventory(source, preview=os.environ["RELEASE_EVENT"] == "preview")
     config = json.loads((ROOT / SHELL / "tauri.conf.json").read_text(encoding="utf-8"))
     public_key = config["plugins"]["updater"]["pubkey"]
     platforms = {}

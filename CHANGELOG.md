@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- New Preview builds are available automatically when the latest checks on the main branch pass; Stable builds also reach players who choose Preview.
 - README and documentation pictures: the Spot64 banner, demo GIFs and screenshots, and position health images in the user guide.
 - The Spot64 wordmark banner (`assets/banner.svg`) and the social preview image rendered from it (`assets/social-preview.png`).
 - Delete individual or multiple selected games, including their exclusive learning evidence, or opt to delete all games when resetting learning progress.

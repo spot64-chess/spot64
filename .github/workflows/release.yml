@@ -3,7 +3,18 @@ name: Release
 on:
   release:
     types: [published]
+  schedule:
+    - cron: '30 4 * * *'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Release workflow mode
+        type: choice
+        default: dry-run
+        options:
+          - dry-run
+          - preview
+          - preview-dry-run
   pull_request:
     paths:
       - '.github/workflows/release.yml'
@@ -13,16 +24,81 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: ${{ (github.event_name == 'release' || github.event_name == 'schedule' || inputs.mode == 'preview') && 'release-publish' || format('release-dry-run-{0}', github.ref) }}
   cancel-in-progress: false
 
 env:
   BROWSER: /usr/bin/true
 
 jobs:
+  plan:
+    name: Select exact commit and release version
+    if: |
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
+      (github.event_name != 'release' || (github.event.release.tag_name != 'preview' && !contains(github.event.release.tag_name, '-preview.')))
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      mode: ${{ steps.source.outputs.mode }}
+      sha: ${{ steps.source.outputs.sha }}
+      preview: ${{ steps.source.outputs.preview }}
+      tag: ${{ steps.identity.outputs.tag }}
+      ready: ${{ steps.identity.outputs.ready }}
+      prune: ${{ steps.identity.outputs.prune }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ (github.event_name == 'schedule' || inputs.mode == 'preview') && 'refs/heads/main' || github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Select source
+        id: source
+        env:
+          MODE: ${{ github.event_name == 'schedule' && 'preview' || github.event_name == 'release' && 'stable' || inputs.mode || 'dry-run' }}
+        run: |
+          set -euo pipefail
+          if [[ "$MODE" == preview && "$GITHUB_REF" != refs/heads/main ]]; then
+            echo 'Preview publication must run from main.' >&2
+            exit 1
+          fi
+          printf 'mode=%s\nsha=%s\n' "$MODE" "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if [[ "$MODE" == preview || "$MODE" == preview-dry-run ]]; then
+            echo 'preview=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        if: steps.source.outputs.preview == 'true'
+        with:
+          python-version-file: .python-version
+      - name: Gate and plan build
+        id: identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          MODE: ${{ steps.source.outputs.mode }}
+          SHA: ${{ steps.source.outputs.sha }}
+          STABLE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$MODE" == preview || "$MODE" == preview-dry-run ]]; then
+            python scripts/release/preview.py plan "$MODE" "$SHA"
+          else
+            printf 'ready=true\ntag=%s\n' "$STABLE_TAG" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: steps.source.outputs.mode == 'preview' && steps.identity.outputs.ready == 'true'
+        with:
+          name: preview-notes
+          path: preview-notes.md
+          if-no-files-found: error
+          retention-days: 14
+
   build:
     name: Signed build (${{ matrix.os }})
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    needs: plan
+    if: needs.plan.outputs.ready == 'true'
     permissions:
       contents: read
     runs-on: ${{ matrix.os }}
@@ -36,7 +112,7 @@ jobs:
           - os: windows-latest
             bundles: nsis
           - os: ubuntu-22.04
-            bundles: appimage,deb
+            bundles: ${{ needs.plan.outputs.preview == 'true' && 'appimage' || 'appimage,deb' }}
     defaults:
       run:
         shell: bash
@@ -47,18 +123,23 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
       - uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
         with:
-          enable-cache: ${{ github.event_name != 'release' }}
+          enable-cache: ${{ needs.plan.outputs.mode == 'dry-run' }}
+      - name: Stamp the Preview version in this checkout
+        if: needs.plan.outputs.preview == 'true'
+        env:
+          RELEASE_TAG: ${{ needs.plan.outputs.tag }}
+        run: uv run --no-project --python-preference only-managed python scripts/release/preview.py stamp "$RELEASE_TAG"
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 10.33.3
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
-          cache: ${{ github.event_name != 'release' && 'pnpm' || '' }}
+          cache: ${{ needs.plan.outputs.mode == 'dry-run' && 'pnpm' || '' }}
           cache-dependency-path: pnpm-lock.yaml
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
         with:
@@ -78,7 +159,7 @@ jobs:
         if: runner.os == 'Windows'
         run: echo '${{ steps.msys2.outputs.msys2-location }}/mingw64/bin' >> "$GITHUB_PATH"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        if: github.event_name != 'release'
+        if: needs.plan.outputs.mode == 'dry-run'
         with:
           workspaces: apps/spot64-desktop/src-tauri
       - name: Install locked dependencies and pinned licence generator
@@ -111,11 +192,11 @@ jobs:
             apps/spot64-desktop/src-tauri/target/release/bundle/appimage/*.AppImage.sig
             apps/spot64-desktop/src-tauri/target/release/bundle/deb/*.deb
           if-no-files-found: error
-          retention-days: ${{ github.event_name == 'release' && 14 || 1 }}
+          retention-days: ${{ (needs.plan.outputs.mode == 'stable' || needs.plan.outputs.mode == 'preview') && 14 || 1 }}
 
   verify:
     name: Verify signatures and updater manifest
-    needs: build
+    needs: [plan, build]
     permissions:
       contents: read
     runs-on: ubuntu-24.04
@@ -123,11 +204,16 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version-file: .python-version
+      - name: Stamp the exact Preview version for verification
+        if: needs.plan.outputs.preview == 'true'
+        env:
+          RELEASE_TAG: ${{ needs.plan.outputs.tag }}
+        run: python scripts/release/preview.py stamp "$RELEASE_TAG"
       - name: Install pinned signature verifier (no build caches or secrets)
         run: |
           sudo apt-get update
@@ -138,8 +224,8 @@ jobs:
           path: release-input
       - name: Verify every signature and write latest.json
         env:
-          RELEASE_EVENT: ${{ github.event_name }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_EVENT: ${{ needs.plan.outputs.preview == 'true' && 'preview' || github.event_name }}
+          RELEASE_TAG: ${{ needs.plan.outputs.tag }}
           RELEASE_PUBLISHED_AT: ${{ github.event.release.published_at }}
           RELEASE_REPOSITORY: ${{ github.repository }}
         run: python scripts/release/verify.py release-input verified-release-assets
@@ -148,12 +234,12 @@ jobs:
           name: verified-release-assets
           path: verified-release-assets/
           if-no-files-found: error
-          retention-days: ${{ github.event_name == 'release' && 14 || 1 }}
+          retention-days: ${{ (needs.plan.outputs.mode == 'stable' || needs.plan.outputs.mode == 'preview') && 14 || 1 }}
 
   upload:
-    name: Attach verified assets to published release
-    needs: verify
-    if: github.event_name == 'release' && github.event.action == 'published'
+    name: Publish verified assets and update the Preview feed
+    needs: [plan, verify]
+    if: needs.plan.outputs.mode == 'preview' || (github.event_name == 'release' && github.event.action == 'published')
     permissions:
       contents: write
     runs-on: ubuntu-22.04
@@ -164,13 +250,82 @@ jobs:
         with:
           name: verified-release-assets
           path: assets
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: needs.plan.outputs.mode == 'preview'
+        with:
+          name: preview-notes
+          path: notes
       - name: Upload verified installers, bundles, signatures and manifest
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_TAG: ${{ needs.plan.outputs.tag }}
+          HEAD_SHA: ${{ needs.plan.outputs.sha }}
+          MODE: ${{ needs.plan.outputs.mode }}
+          PRUNE_TAGS: ${{ needs.plan.outputs.prune }}
         run: |
           set -euo pipefail
           set +x
-          gh release upload "$RELEASE_TAG" assets/* --clobber
+          if [[ "$MODE" == preview ]]; then
+            # A retry may find its tag/release already created; verify the exact tested commit.
+            if ref=$(gh api "repos/$GH_REPO/git/ref/tags/$RELEASE_TAG"); then
+              jq -e --arg sha "$HEAD_SHA" '.object.type == "commit" and .object.sha == $sha' \
+                <<< "$ref" >/dev/null
+            else
+              gh api --method POST "repos/$GH_REPO/git/refs" \
+                -f "ref=refs/tags/$RELEASE_TAG" -f "sha=$HEAD_SHA" >/dev/null
+            fi
+            if release=$(gh release view "$RELEASE_TAG" --json isPrerelease,isDraft); then
+              jq -e '.isPrerelease' <<< "$release" >/dev/null
+              gh release upload "$RELEASE_TAG" assets/* --clobber
+              if jq -e '.isDraft' <<< "$release" >/dev/null; then
+                gh release edit "$RELEASE_TAG" --draft=false --prerelease --latest=false
+              fi
+            else
+              gh release create "$RELEASE_TAG" --verify-tag --prerelease --latest=false \
+                --title "$RELEASE_TAG" --notes-file notes/preview-notes.md assets/*
+            fi
+          else
+            gh release upload "$RELEASE_TAG" assets/* --clobber
+          fi
           printf 'Attached verified assets to %s.\n' "$RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"
+
+          # The rolling feed is not an installer release. Only its manifest is replaced.
+          if feed=$(gh release view preview --json isPrerelease,isDraft,assets); then
+            jq -e '.isPrerelease and (.isDraft | not) and all(.assets[]; .name == "latest.json")' \
+              <<< "$feed" >/dev/null
+            # Retrying an older publication must not move the feed backwards.
+            keep=false
+            if jq -e '.assets | length > 0' <<< "$feed" >/dev/null; then
+              gh release download preview --pattern latest.json --dir previous-feed
+              keep=$(jq -r --slurpfile next assets/latest.json '
+                def order:
+                  (capture("^(?<major>[0-9]+)\\.(?<minor>[0-9]+)\\.(?<patch>[0-9]+)(-preview\\.(?<day>[0-9]{8})\\.(?<sequence>[0-9]+))?$")
+                    // error("Invalid version in Preview feed"))
+                  | ([.major, .minor, .patch] | map(tonumber))
+                    + (if .day == null then [1] else [0, (.day | tonumber), (.sequence | tonumber)] end);
+                (.version | order) > ($next[0].version | order)
+              ' previous-feed/latest.json)
+            fi
+            if [[ "$keep" == true ]]; then
+              echo 'Kept the newer build in the Preview feed.' >> "$GITHUB_STEP_SUMMARY"
+            else
+              gh release upload preview assets/latest.json --clobber
+              echo 'Updated the Preview feed.' >> "$GITHUB_STEP_SUMMARY"
+            fi
+          else
+            gh release create preview --target "$HEAD_SHA" --prerelease --latest=false \
+              --title "Preview update feed" --notes "Update manifest for the Preview channel." \
+              assets/latest.json
+            echo 'Created the Preview feed.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          if [[ "$MODE" == preview ]]; then
+            for tag in $(jq -r '.[]' <<< "$PRUNE_TAGS"); do
+              if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]{8}\.[1-9][0-9]?$ ]]; then
+                echo "Refusing to prune non-Preview tag: $tag" >&2
+                exit 1
+              fi
+              gh release delete "$tag" --cleanup-tag --yes
+            done
+          fi

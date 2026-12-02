@@ -146,29 +146,42 @@ signed, not notarized.
 The `Release` workflow builds the macOS arm64 `.dmg` and `.app.tar.gz`, Windows
 x64 NSIS `-setup.exe`, and Linux x64 `.AppImage` and `.deb`. Updater artifacts
 (`.app.tar.gz`, NSIS installer, AppImage) carry `.sig` files. Linux `.deb`
-installations use manual replacement rather than the in-app updater.
+installations use manual replacement and are available only in Stable builds.
 
 Changes to `.github/workflows/release.yml` or `scripts/release/**` trigger a
 same-repository pull-request dry run. After the workflow is on the default
-branch, `workflow_dispatch` also builds and verifies without publishing. Both
-use the project's Actions signing secrets and the committed production public
-key, not the update end-to-end test overlay. The release build guard is not
-bypassed. Before release preparation, dry runs use the current Tauri version
-(`0.0.0` initially), even if the Python version differs; their generated download
-URLs are evidence only, not published assets.
+branch, manual dispatch with the default `dry-run` mode also builds and verifies
+without publishing. Both use the project's Actions signing secrets and the
+committed production public key, not the update end-to-end test overlay. The
+release build guard is not bypassed. Stable dry runs use the current Tauri
+version, even if the Python version differs; their generated download URLs are
+evidence only, not published assets.
 
 On `release: published`, the isolated verifier requires `v<version>` to match
 `pyproject.toml`, `tauri.conf.json`, `Cargo.toml` and the desktop `Cargo.lock`.
 It verifies every signature and its authenticated version, then creates
 `latest.json` with three platform download URLs and inline signatures. The only
 write-permission job attaches that manifest, all installers, update bundles and
-signatures to the existing release. CI artifacts retain the verified files for
-one day on dry runs and 14 days on published-release runs. Published-release
-signing jobs do not restore shared uv, pnpm or Rust build caches. No dispatch or
-pull-request event can run the upload job.
+signatures to the existing release.
 
-Releases follow [rule 32](#pull-requests-ci-and-releases), and [Testing a pre-release](docs/release-testing.md) lists the checks for its Test step. This workflow does not
-create tags or releases. Keep signing keys out of source and logs, and follow
+The same workflow runs Preview builds at about 04:30 UTC or with the `preview`
+manual dispatch mode on `main`. It skips publication unless `main` has changed
+since the previous Preview and the latest CI and Desktop runs for that exact
+commit succeeded. It stamps `X.Y.Z-preview.YYYYMMDD.N` (Python uses the equivalent
+development version) into the build checkout, signs and verifies the same
+three updater artifacts, and publishes a tagged GitHub pre-release with notes
+from merged pull requests. It retains the last ten Preview releases and their
+tags. Each successful publication, including a Stable release candidate, also
+updates `latest.json` on the rolling `preview` pre-release.
+
+The `preview-dry-run` dispatch mode builds and verifies with a Preview version
+without publishing or updating either feed. Verified artifacts remain available
+for one day on dry runs and 14 days on published-release runs. Signing jobs for
+publication do not restore shared uv, pnpm or Rust build caches.
+
+Stable releases follow [rule 32](#pull-requests-ci-and-releases), and
+[Testing a release candidate](docs/release-testing.md) lists the checks for its
+Test step. Keep signing keys out of source and logs, and follow
 the [signing and key-rotation policy](SECURITY.md#desktop-update-signing).
 
 ## Working across machines
