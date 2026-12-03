@@ -763,11 +763,13 @@ def test_coach_patterns_keep_cost_support_coverage_but_not_owner_actions_or_game
         headers={"Authorization": f"Bearer {student_token}"},
     )
     assert link.status_code == 201
-    student_links: list[str] = []
+    student_games: list[str] = []
+    student_evidence: list[str] = []
     for index in range(3):
         game = create_report_game(db_session, player_id)
         evidence_ref = f"student-evidence-{index}"
-        student_links += [str(game.id), evidence_ref]
+        student_games.append(str(game.id))
+        student_evidence.append(evidence_ref)
         create_report_lesson(
             db_session, game, "threat_processing.missed_capture", evidence_ref, with_review=True
         )
@@ -787,9 +789,11 @@ def test_coach_patterns_keep_cost_support_coverage_but_not_owner_actions_or_game
     assert owner.status_code == dashboard.status_code == detail.status_code == 200
     owner_pattern = owner.json()["recurring_diagnoses"][0]
     # The student's own report links each occurrence to their games and evidence.
-    assert set(owner_pattern["game_ids"]) | set(owner_pattern["evidence_references"]) == set(
-        student_links
-    )
+    assert sorted(owner_pattern["game_ids"]) == sorted(student_games)
+    assert sorted(owner_pattern["evidence_references"]) == sorted(student_evidence)
+    # The coach cannot open the student's games, so no response links to one anywhere.
+    for response in (dashboard.json(), detail.json()):
+        assert not [game_id for game_id in student_games if game_id in json.dumps(response)]
     for summary in (dashboard.json()["students"][0]["patterns"], detail.json()["patterns"]):
         assert summary["eligible_game_count"] == 3
         pattern = summary["recurring_diagnoses"][0]
@@ -812,8 +816,8 @@ def test_coach_patterns_keep_cost_support_coverage_but_not_owner_actions_or_game
             "practice_actions",
         ):
             assert key not in pattern
-        # The coach cannot open the student's games, so no link to them appears anywhere.
-        assert not [value for value in student_links if value in json.dumps(summary)]
+        # The one-student view lists evidence records on its own; the pattern does not link to them.
+        assert not [ref for ref in student_evidence if ref in json.dumps(summary)]
     assert (
         client.get(
             f"/v1/players/{player_id}/patterns",
