@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+
+- **Puzzles** shows the solve streak as one line in **Daily puzzle practice** instead of a half-empty card beside it. In **Review** below 1280 px wide, **Play from here**, **Copy FEN** and **Download PGN** sit in a row above **Position health**, and **Settings → Chessboard** lists the piece sets above the board palettes, so no column ends far above its neighbour.
+
 ## [0.2.0] - 2026-12-03
 
 ### Added

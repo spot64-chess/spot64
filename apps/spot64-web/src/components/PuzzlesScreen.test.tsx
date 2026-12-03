@@ -489,7 +489,9 @@ describe('PuzzlesScreen server-authoritative practice', () => {
       streak: { current: 0, best: 4, reset_reason: 'abandoned' } }));
     fireEvent.click(screen.getByRole('button', { name: 'Abandon puzzle' }));
     expect(await screen.findByText('Your last streak ended when you gave up a puzzle.')).toBeInTheDocument();
-    expect(screen.getByText('Current: 0 · Best: 4')).toBeInTheDocument();
+    const practice = screen.getByLabelText('Daily puzzle practice');
+    expect(practice).toHaveTextContent('Solve streak: 0 · best 4');
+    expect(practice).toHaveTextContent('Your last streak ended when you gave up a puzzle.');
     expect(screen.getByRole('radio', { name: 'Your mistakes' })).toBeEnabled();
   });
 

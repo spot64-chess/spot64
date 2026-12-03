@@ -39,7 +39,6 @@
 .puzzles-hints li + li { margin-top: var(--space-3); }
 .puzzles-retry { min-width: 0; scroll-margin-block: var(--space-4); }
 .puzzles-retry > button { margin-bottom: var(--space-3); }
-.puzzles-summary-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--layout-gap); align-items: start; }
 .puzzles-summary h2,
 .puzzles-summary p { margin: 0; }
 .puzzles-summary h2 { font-size: 20px; }
@@ -53,5 +52,4 @@
   .puzzles-setup > .puzzles-modes .mode-rail { margin-inline: calc(var(--space-2) * -1); width: calc(100% + var(--space-4)); max-width: none; }
   .puzzles-setup--running > .puzzles-modes .mode-rail { margin-inline: 0; width: 100%; }
   .puzzles-mistake-list > li { grid-template-columns: minmax(0, 1fr); justify-items: start; }
-  .puzzles-summary-row { grid-template-columns: minmax(0, 1fr); }
 }

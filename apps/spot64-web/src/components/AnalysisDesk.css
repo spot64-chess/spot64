@@ -47,12 +47,15 @@
 @media (hover: none) and (pointer: coarse) { .key-help { display: none; } }
 
 .key-help label { font-size: var(--type-label); }
-/* Board first, on two columns. The panel follows below. */
+/* Board first, on two columns. The panel follows below in one column, with the position's actions
+   in a row above Position health, so neither ends in empty space. */
 @media (min-width: 960px) {
   .app-canvas .analysis-desk.board-workspace { grid-template-columns: minmax(0, calc(max(380px, min(var(--board-max), calc(var(--board-available-height, 800px) - var(--under-board)))) + var(--bar) + var(--space-2))) minmax(340px, 1fr); }
   .analysis-desk__panel { grid-column: 1 / -1; }
-  .analysis-desk__panel:has(> .analysis-health) { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-items: start; }
-  .analysis-desk__panel > :not(.analysis-health, .analysis-desk__tools) { grid-column: 1 / -1; }
+  .analysis-desk:not([data-panel='beside']) > .analysis-desk__panel { grid-template-columns: minmax(0, 1fr); }
+  .analysis-desk:not([data-panel='beside']) > .analysis-desk__panel > .analysis-health { order: 1; }
+  .analysis-desk[data-panel='beside'] .analysis-desk__panel:has(> .analysis-health) { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-items: start; }
+  .analysis-desk[data-panel='beside'] .analysis-desk__panel > :not(.analysis-health, .analysis-desk__tools) { grid-column: 1 / -1; }
 }
 /* The Analysis Board keeps two columns at every desktop width: its panel is short, so it follows the
    panes beside the board, and the board takes the height of the window. Nothing scrolls on its own;
@@ -75,6 +78,7 @@
   .app-canvas .analysis-desk.board-workspace:not([data-panel='beside'], :has([aria-label^='Retry key moment']:not([hidden]))) { grid-template-columns: minmax(248px, 1fr) minmax(0, calc(max(380px, min(var(--board-max), calc(var(--board-available-height, 800px) - var(--under-board)), calc(100vw - 840px))) + var(--bar) + var(--space-2))) minmax(344px, 1.5fr); }
   .analysis-desk:not([data-panel='beside'], :has([aria-label^='Retry key moment']:not([hidden]))) > .analysis-desk__panel { grid-column: 1; grid-row: 1; grid-template-columns: minmax(0, 1fr); max-height: var(--desk-panes); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border) var(--transparent); padding-inline-end: 4px; }
   .analysis-desk > .analysis-desk__panel > * { min-width: 0; }
+  .analysis-desk:not([data-panel='beside'], :has([aria-label^='Retry key moment']:not([hidden]))) > .analysis-desk__panel > .analysis-health { order: 0; }
   .app-canvas:has(.analysis-desk) > .section-nav { margin-bottom: calc(-48px); position: relative; z-index: 1; }
   .app-canvas:has(.analysis-desk) > .section-nav button { min-height: 36px; }
   .analysis-screen:has(.analysis-desk) > .analysis-header { min-height: 48px; }

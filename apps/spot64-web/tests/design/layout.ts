@@ -78,12 +78,9 @@ interface Known { screen: string; check: Check; sizes: Size[]; detail: RegExp; i
 
 /** Failures with an open issue each. Remove an entry with the fix; a stale entry fails the check. */
 const KNOWN: Known[] = [
-  { screen: 'puzzles', check: 'empty block', sizes: ['small'], detail: /Solve streak/, issue: '#78' },
   { screen: 'explorer', check: 'empty block', sizes: ['desktop', 'wide', 'very wide'], detail: /Families/, issue: '#79' },
   // The panel's heading is the lesson's instruction, so its class names it.
   { screen: 'training', check: 'empty block', sizes: ['desktop', 'wide', 'very wide'], detail: /board-workspace__side/, issue: '#79' },
-  { screen: 'review', check: 'empty block', sizes: ['small'], detail: /analysis-desk/, issue: '#85' },
-  { screen: 'settings', check: 'empty block', sizes: ['small', 'desktop', 'wide', 'very wide'], detail: /Piece set/, issue: '#85' },
   ...['play', 'training', 'puzzles', 'explorer', 'famous'].map(screen =>
     ({ screen, check: 'wide window' as const, sizes: ['wide', 'very wide'] as Size[], detail: /canvas/, issue: '#80' })),
 ];

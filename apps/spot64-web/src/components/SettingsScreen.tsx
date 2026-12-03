@@ -142,19 +142,21 @@ export function SettingsScreen() {
       <Panel id="settings-chessboard" tabIndex={-1} title="Chessboard" className="settings-board-appearance">
         <p>Piece graphics and square colours apply to every board, independently of the app colour scheme.</p>
         <BoardPicture pieceSet={boardAppearance.pieceSet} ranks="1bPPn3/2N2N2/PPQ1PPPP/R1B1KB1R" />
-        <fieldset className="ui-segmented settings-piece-sets">
-          <legend>Piece set</legend>
-          <SegmentedControl label="Staunton pattern" name={pieceSetName} value={boardAppearance.pieceSet} options={STAUNTON_PIECE_SETS} onChange={changePieceSet} />
-          <SegmentedControl label="Other designs" name={pieceSetName} value={boardAppearance.pieceSet} options={OTHER_PIECE_SETS} onChange={changePieceSet} />
-        </fieldset>
-        {pieceSaveError ? <StatusLine kind="error">Piece set changed for this session. Your browser did not allow saving the preference.</StatusLine> : null}
-        <fieldset className="ui-segmented settings-board-themes">
-          <legend>Board palette</legend>
-          <SegmentedControl label="Flat colours" name={boardThemeName} value={boardAppearance.boardTheme} options={FLAT_BOARDS} onChange={changeBoardTheme} />
-          <SegmentedControl label="Wood" name={boardThemeName} value={boardAppearance.boardTheme} options={WOOD_BOARDS} onChange={changeBoardTheme} />
-          <SegmentedControl label="Stone" name={boardThemeName} value={boardAppearance.boardTheme} options={STONE_BOARDS} onChange={changeBoardTheme} />
-        </fieldset>
-        {boardSaveError ? <StatusLine kind="error">Board palette changed for this session. Your browser did not allow saving the preference.</StatusLine> : null}
+        <div className="settings-board-pickers">
+          <fieldset className="ui-segmented settings-piece-sets">
+            <legend>Piece set</legend>
+            <SegmentedControl label="Staunton pattern" name={pieceSetName} value={boardAppearance.pieceSet} options={STAUNTON_PIECE_SETS} onChange={changePieceSet} />
+            <SegmentedControl label="Other designs" name={pieceSetName} value={boardAppearance.pieceSet} options={OTHER_PIECE_SETS} onChange={changePieceSet} />
+          </fieldset>
+          {pieceSaveError ? <StatusLine kind="error">Piece set changed for this session. Your browser did not allow saving the preference.</StatusLine> : null}
+          <fieldset className="ui-segmented settings-board-themes">
+            <legend>Board palette</legend>
+            <SegmentedControl label="Flat colours" name={boardThemeName} value={boardAppearance.boardTheme} options={FLAT_BOARDS} onChange={changeBoardTheme} />
+            <SegmentedControl label="Wood" name={boardThemeName} value={boardAppearance.boardTheme} options={WOOD_BOARDS} onChange={changeBoardTheme} />
+            <SegmentedControl label="Stone" name={boardThemeName} value={boardAppearance.boardTheme} options={STONE_BOARDS} onChange={changeBoardTheme} />
+          </fieldset>
+          {boardSaveError ? <StatusLine kind="error">Board palette changed for this session. Your browser did not allow saving the preference.</StatusLine> : null}
+        </div>
         <details className="settings-notes"><summary>Standards and licences of these sets</summary>
           <p>Staunton-pattern sets follow the piece form that the FIDE equipment standard requires for tournament play (FIDE Handbook C.02: Staunton style, light and dark sets, matte finish). Sophia (GNOME Chess) pieces on the Green and buff board are the default for players who have not saved a choice.</p>
           <p>California, Maestro and Staunty are licensed for non-commercial use only (CC BY-NC-SA 4.0). Other artwork has separate licences; see the artwork notices below.</p>

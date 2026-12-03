@@ -66,7 +66,7 @@ test('keyboard chooses modes, finishes before switching, resumes binding and exp
   await expect(page.getByRole('button', { name: 'Abandon puzzle', exact: true })).toBeEnabled();
   const move = page.getByRole('textbox', { name: 'Move (UCI or SAN)' });
   await move.focus(); await page.keyboard.type('e5'); await page.keyboard.press('Enter');
-  await expect(page.getByText('Current: 1 · Best: 1')).toBeVisible();
+  await expect(page.getByText('Solve streak: 1 · best 1')).toBeVisible();
   const mistakesRadio = page.getByRole('radio', { name: 'Your mistakes', exact: true });
   await mistakesRadio.focus(); await page.keyboard.press('Space');
   await expect(page.getByRole('link', { name: /ply 7/ })).toHaveAttribute('href', /analysis\?ply=7$/);
