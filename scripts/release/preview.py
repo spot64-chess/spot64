@@ -1,4 +1,4 @@
-"""Plan and stamp a Preview build without writing to GitHub or the checkout's history."""
+"""Plan and stamp a Preview build, and write release notes, without writing to GitHub or history."""
 
 from __future__ import annotations
 
@@ -111,26 +111,68 @@ def merged_pr_notes(previous: str | None, head: str) -> str:
     )
 
 
-def changelog_notes(changelog: str, version: str) -> str:
-    """The change log entries for the version a build carries, as a `## Change log` section.
+def previous_stable(releases: list[dict[str, Any]], version: str) -> str | None:
+    """The newest Stable release older than `version`, as `X.Y.Z`, or None before the first."""
+    order = version_order(f"v{version}")
+    stable = [
+        r["tag_name"]
+        for r in releases
+        if not r["draft"]
+        and r["published_at"]
+        and not r["prerelease"]
+        and re.fullmatch(rf"v{STABLE_VERSION}", r["tag_name"])
+        and version_order(r["tag_name"]) < order
+    ]
+    newest = max(stable, key=version_order, default=None)
+    return newest[1:] if newest else None
 
-    After release prep the version has its own `## [X.Y.Z]` section; before it, its entries
-    are under `## [Unreleased]`. An empty section gives no notes.
+
+def changelog_notes(changelog: str, start: str | None, previous: str | None) -> str:
+    """Every change log entry since the previous Stable release, as a `## Change log` section.
+
+    The entries run from the `## [start]` section (a Stable release) or from the top of the
+    file (a Preview build of `main`, whose newest entries are under `## [Unreleased]`) down to
+    the first version that is not newer than `previous`; without a previous Stable release, to
+    the end. Each version keeps its own heading; versions without entries are left out.
     """
     lines = changelog.splitlines()
     starts = [index for index, line in enumerate(lines) if line.startswith("## [")]
+    if start:
+        first = next((i for i in starts if lines[i].startswith(f"## [{start}]")), None)
+        if first is None:
+            raise ValueError(f"CHANGELOG.md has no [{start}] section")
+    else:
+        first = starts[0] if starts else len(lines)
 
-    def section(name: str) -> int | None:
-        return next((index for index in starts if lines[index].startswith(f"## [{name}]")), None)
+    def released(index: int) -> bool:
+        match = re.match(rf"## \[({STABLE_VERSION})\]", lines[index])
+        return bool(
+            previous and match and version_order(f"v{match[1]}") <= version_order(f"v{previous}")
+        )
 
-    start = section(version)
-    if start is None:
-        start = section("Unreleased")
-    if start is None:
-        raise ValueError(f"CHANGELOG.md has no [{version}] or [Unreleased] section")
-    end = next((index for index in starts if index > start), len(lines))
-    body = "\n".join(lines[start + 1 : end]).strip()
-    return f"## Change log\n\n{body}\n\n" if body else ""
+    stop = next((index for index in starts if index >= first and released(index)), len(lines))
+    parts: list[str] = []
+    for index in [index for index in starts if first <= index < stop]:
+        end = next((later for later in starts if later > index), len(lines))
+        body = "\n".join(lines[index + 1 : end]).strip()
+        if body:
+            heading = lines[index].removeprefix("## [").replace("]", "", 1)
+            demoted = "\n".join(
+                f"#{line}" if line.startswith("#") else line for line in body.splitlines()
+            )
+            parts.append(f"### {heading}\n\n{demoted}\n\n")
+    return "## Change log\n\n" + "".join(parts) if parts else ""
+
+
+def stable_notes(tag: str) -> None:
+    """Writes a Stable release's notes: the change log since the previous Stable release."""
+    if not re.fullmatch(rf"v{STABLE_VERSION}", tag):
+        raise ValueError(f"Invalid Stable tag: {tag}")
+    pages = github("releases?per_page=100", paginate=True)
+    releases = [release for page in pages for release in page]
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    notes = changelog_notes(changelog, tag[1:], previous_stable(releases, tag[1:]))
+    Path("release-notes.md").write_text(notes, encoding="utf-8")
 
 
 def output(**values: str) -> None:
@@ -214,9 +256,11 @@ def plan(mode: str, head: str) -> None:
         stable_tags = [name for name in tags if re.fullmatch(rf"v{STABLE_VERSION}", name)]
         previous = published[0] if published else max(stable_tags, key=version_order, default=None)
         changelog = changelog_notes(
-            (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), config["version"]
+            (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"),
+            None,
+            previous_stable(releases, config["version"]),
         )
-        Path("preview-notes.md").write_text(
+        Path("release-notes.md").write_text(
             changelog + merged_pr_notes(tags[previous] if previous else None, head),
             encoding="utf-8",
         )
@@ -230,5 +274,7 @@ if __name__ == "__main__":
         stamp(ROOT, sys.argv[2])
     elif sys.argv[1] == "plan" and sys.argv[2] in {"preview", "preview-dry-run"}:
         plan(sys.argv[2], sys.argv[3])
+    elif sys.argv[1] == "notes":
+        stable_notes(sys.argv[2])
     else:
-        raise ValueError("Usage: preview.py stamp TAG | plan MODE SHA")
+        raise ValueError("Usage: preview.py stamp TAG | plan MODE SHA | notes TAG")

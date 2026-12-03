@@ -169,7 +169,16 @@ On `release: published`, the isolated verifier requires `v<version>` to match
 It verifies every signature and its authenticated version, then creates
 `latest.json` with three platform download URLs and inline signatures. The only
 write-permission job attaches that manifest, all installers, update bundles and
-signatures to the existing release.
+signatures to the existing release, and puts the release notes first in its
+description, above any text written when publishing it.
+
+Release notes, for Stable releases and Preview builds alike, list every change log
+entry since the previous Stable release, each version under its own heading. A
+Stable release `vX.Y.Z` takes them from its tagged commit's `CHANGELOG.md`, from
+`## [X.Y.Z]` down to the previous Stable version, so failed candidates' fixes are
+included; a Preview build takes them from the top of `main`'s change log, starting
+with `## [Unreleased]`. Before the first Stable release, the notes run to the end
+of the file.
 
 The same workflow runs Preview builds at 02:00 UTC, after the nightly CI and Desktop runs that start at 00:00 UTC, or with the `preview`
 manual dispatch mode on `main`. It skips publication unless `main` has changed
@@ -180,9 +189,8 @@ release is a pre-release, its `release/X.Y` branch exists and no Preview build i
 newer). It stamps `X.Y.Z-preview.YYYYMMDD.N` (Python uses the equivalent
 development version) into the build checkout, signs and verifies the same
 three updater artifacts, and publishes a tagged GitHub pre-release whose notes
-start with the change log for its version (`## [X.Y.Z]` after release prep,
-otherwise `## [Unreleased]`), followed by the pull requests merged since the
-previous build. It retains the last ten Preview releases and their
+are the change log entries since the previous Stable release, followed by the
+pull requests merged since the previous build. It retains the last ten Preview releases and their
 tags. Each successful publication, including a Stable release candidate, also
 updates `latest.json` on the rolling `preview` pre-release.
 
