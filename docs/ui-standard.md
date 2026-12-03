@@ -36,7 +36,13 @@ Items side by side end level: none ends more than 160 px above the tallest item 
 
 ### Building blocks
 
-Shared layout components for a single column, a row of cards and a board with its side panel come with [#82](https://github.com/spot64-chess/spot64/issues/82), which names them here. Until then, start from the page layouts above and the `Panel` primitive.
+Pages build on three layouts from `src/components/Layout.tsx`, shown under **Layouts** on `/style-guide`:
+
+- **`Column`**: a page in one column: its heading, then its sections one below the other. Today, Puzzles and the style guide use it.
+- **`CardRow`**: cards two to a row that end level with each other, one column on phones. A card without a neighbour, or one that would end far above it, takes the whole row with `data-span="row"`. Today's cards use it.
+- **`BoardWithPanel`**: a board with its side panel, beside the board from 960 px and below it on narrower windows. Beside the board, the panel ends with the board and its content stays at the top. Puzzles, Train and Opening Explorer use it.
+
+A new page or a page you rework uses these instead of its own grid. Review asks for the reason when a pull request adds a hand-written page grid instead. Pages that still have their own grids move to them as they are touched.
 
 ## Empty and loading states
 

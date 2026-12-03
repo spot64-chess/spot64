@@ -1,5 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { applyAppearance, readAppearance, type Appearance } from '../appearance';
+import { BoardWithPanel, CardRow, Column } from './Layout';
 import { Button, Dialog, EmptyState, Field, ListRow, Panel, ProgressBar, SegmentedControl, StatusLine } from './Primitives';
 import './StyleGuideScreen.css';
 
@@ -53,7 +54,7 @@ export function StyleGuideScreen() {
   const [tab, setTab] = useState<'moves' | 'lines' | 'notes'>('moves');
   const [dialogOpen, setDialogOpen] = useState(false);
   return (
-    <section className="style-guide working-screen">
+    <Column className="style-guide">
       <header>
         <h1>Style guide</h1>
         <p>The tournament-set design system: every token and shared component. All values come from tokens.css.</p>
@@ -166,6 +167,20 @@ export function StyleGuideScreen() {
           <Button variant="primary" onClick={() => setDialogOpen(false)}>Offer draw</Button>
         </Dialog>
       </Panel>
-    </section>
+      <Panel title="Layouts">
+        <p>Pages build on three layouts from <code>Layout.tsx</code>. <code>Column</code> holds a page: its heading, then its sections one below the other (this page is one).</p>
+        <p><code>CardRow</code> puts cards two to a row and ends them level; a card with <code>data-span="row"</code> takes the whole row. Phones get one column.</p>
+        <CardRow>
+          <Panel title="Short card"><p>Ends level with its neighbour.</p></Panel>
+          <Panel title="Longer card"><p>Two cards in a row end at the same line, however much each holds.</p><p>No card ends far above the other.</p></Panel>
+          <Panel title="Whole row" data-span="row"><p>A card without a neighbour spans the row.</p></Panel>
+        </CardRow>
+        <p><code>BoardWithPanel</code> puts a side panel beside the board from 960 px, ending with the board, and below it on narrower windows.</p>
+        <BoardWithPanel panelLabel="Example side panel" board={<div className="style-guide__board" aria-hidden="true" />}>
+          <h2>Side panel</h2>
+          <p>Its content stays at the top; the panel ends with the board.</p>
+        </BoardWithPanel>
+      </Panel>
+    </Column>
   );
 }

@@ -1,0 +1,14 @@
+/* Shared page layouts (Layout.tsx, docs/ui-standard.md#building-blocks). */
+
+/* Cards two to a row, ending level; a card with data-span="row" takes the whole row. */
+.layout-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: var(--layout-gap); }
+.layout-cards > * { min-width: 0; }
+.layout-cards > [data-span='row'] { grid-column: 1 / -1; }
+@media (max-width: 767px) {
+  .layout-cards { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+}
+
+/* Beside the board, the side panel ends with the board; its content stays at the top. */
+@media (min-width: 960px) {
+  .layout-board > .board-workspace__side { align-self: stretch; }
+}

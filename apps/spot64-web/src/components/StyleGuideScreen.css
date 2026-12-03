@@ -14,6 +14,7 @@
 .style-guide caption { padding-block: var(--space-4) var(--space-2); font-family: var(--heading); font-size: var(--type-h3); font-weight: 700; text-align: start; }
 .style-guide .ui-panel table { overflow-wrap: anywhere; }
 .style-guide .ui-panel table tbody th { font-weight: 400; }
+.style-guide__board { aspect-ratio: 1; background: var(--board-checkerboard) 0 0 / 25% 25%; border: 1px solid var(--border); }
 @media (max-width: 767px) {
   .style-guide__form { grid-template-columns: minmax(0, 1fr); }
 }

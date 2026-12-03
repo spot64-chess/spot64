@@ -3,8 +3,9 @@ import { Chess } from 'chess.js';
 import { ApiClient } from '../api/client';
 import type { OpeningFamilyRead } from '../api/types';
 import { CoachBoard } from './CoachBoard';
+import { BoardWithPanel } from './Layout';
 import { resolveMove } from './moveEntry';
-import { Button, Panel } from './Primitives';
+import { Button } from './Primitives';
 import './Study.css';
 import './WorkingScreens.css';
 
@@ -129,49 +130,46 @@ export function OpeningExplorerScreen() {
   return (
     <div className="opening-explorer working-screen" data-testid="opening-explorer">
       <header><p className="eyebrow">Library</p><h1>Opening Explorer</h1></header>
-      <div className="board-workspace">
-        <div className="board-workspace__board">
-          <CoachBoard fen={position.fen} pgn={position.pgn} orientation={selectedFamily?.learner_colour}
-            statusLabel={status} onMove={selectedFamily === null ? undefined : handleMove} testId="chessground-board" />
-        </div>
-        <Panel className="board-workspace__side working-controls" aria-label="Opening study controls">
-          <section className="working-controls__section">
-            <h2>Families</h2>
-            {families === null && error === null && <p role="status">Loading openings…</p>}
-            {offline && <p role="status">Not connected: these are the openings from your last visit. Missions are checked when you are connected again.</p>}
-            {error && <p role="alert">{error}</p>}
-            {(offline || families === null && error !== null) && <Button onClick={() => void retryLoad()}>Try again</Button>}
-            <ul className="family-list">
-              {families?.map(family => (
-                <li key={family.id}>
-                  <Button aria-pressed={selectedFamily?.id === family.id} onClick={() => loadFamily(family)}>{family.name}</Button>
-                  <p>{family.moves.map((move, index) => index % 2 ? move : `${index / 2 + 1}. ${move}`).join(' ')}</p>
+      <BoardWithPanel panelLabel="Opening study controls" board={
+        <CoachBoard fen={position.fen} pgn={position.pgn} orientation={selectedFamily?.learner_colour}
+          statusLabel={status} onMove={selectedFamily === null ? undefined : handleMove} testId="chessground-board" />
+      }>
+        <section className="working-controls__section">
+          <h2>Families</h2>
+          {families === null && error === null && <p role="status">Loading openings…</p>}
+          {offline && <p role="status">Not connected: these are the openings from your last visit. Missions are checked when you are connected again.</p>}
+          {error && <p role="alert">{error}</p>}
+          {(offline || families === null && error !== null) && <Button onClick={() => void retryLoad()}>Try again</Button>}
+          <ul className="family-list">
+            {families?.map(family => (
+              <li key={family.id}>
+                <Button aria-pressed={selectedFamily?.id === family.id} onClick={() => loadFamily(family)}>{family.name}</Button>
+                <p>{family.moves.map((move, index) => index % 2 ? move : `${index / 2 + 1}. ${move}`).join(' ')}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+        {selectedFamily === null ? <p>Choose an opening family to study its moves and try its missions.</p> : (
+          <section className="working-controls__section family-details" data-testid="family-details">
+            <h3>{selectedFamily.name}</h3>
+            <h4>What this opening teaches</h4>
+            <p>{selectedFamily.instructional_purpose}</p>
+            <Button onClick={() => loadFamily(selectedFamily)}>Back to the start of the line</Button>
+            <h4>Missions</h4>
+            <ul className="working-list">
+              {selectedFamily.missions.map(mission => (
+                <li key={mission.id}>
+                  {missionResults[mission.id] === false ? <p role="status">Not yet: {mission.description}</p> : <>
+                    <p>{mission.description}</p>
+                    {missionResults[mission.id] === true && <p role="status">Mission met.</p>}
+                    {missionResults[mission.id] === undefined && error === null && <p role="status">Checking mission…</p>}
+                  </>}
                 </li>
               ))}
             </ul>
           </section>
-          {selectedFamily === null ? <p>Choose an opening family to study its moves and try its missions.</p> : (
-            <section className="working-controls__section family-details" data-testid="family-details">
-              <h3>{selectedFamily.name}</h3>
-              <h4>What this opening teaches</h4>
-              <p>{selectedFamily.instructional_purpose}</p>
-              <Button onClick={() => loadFamily(selectedFamily)}>Back to the start of the line</Button>
-              <h4>Missions</h4>
-              <ul className="working-list">
-                {selectedFamily.missions.map(mission => (
-                  <li key={mission.id}>
-                    {missionResults[mission.id] === false ? <p role="status">Not yet: {mission.description}</p> : <>
-                      <p>{mission.description}</p>
-                      {missionResults[mission.id] === true && <p role="status">Mission met.</p>}
-                      {missionResults[mission.id] === undefined && error === null && <p role="status">Checking mission…</p>}
-                    </>}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </Panel>
-      </div>
+        )}
+      </BoardWithPanel>
     </div>
   );
 }

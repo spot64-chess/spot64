@@ -7,6 +7,7 @@ import type { PatternsReport, PlayerGamesPage, PlayerOnboardingRead, PuzzleStart
 import { OnboardingCard } from './OnboardingCard';
 import { latestGameLabel, resultText } from './gameLabel';
 import { PieceMark } from './PieceMark';
+import { CardRow, Column } from './Layout';
 import { Button, Panel } from './Primitives';
 import { FeltPlate, Rules, type Figure } from './Study';
 
@@ -80,8 +81,11 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
     }
   }
 
+  // A card without its neighbour takes the whole row.
+  const pairedProgress = Boolean(latestGame && figures.length);
+  const pairedPractice = hasPuzzlePractice && weakestSkills.length > 0;
   return (
-    <section className="today-screen working-screen" aria-labelledby="today-title">
+    <Column className="today-screen" aria-labelledby="today-title">
       <header className="today-heading">
         <p className="eyebrow">Your study table</p>
         <h1 id="today-title">Today</h1>
@@ -100,10 +104,10 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
           </div>
         </>
       ) : !data ? <p className="ui-loading" role="status">Loading your study table…</p> : (
-        <div className="today-panels" data-paired-progress={Boolean(latestGame && figures.length)} data-paired-practice={hasPuzzlePractice && weakestSkills.length > 0}>
+        <CardRow className="today-panels" data-paired-progress={pairedProgress}>
           {data.onboarding && (data.onboarding.status === 'pending' || data.onboarding.status === 'in_progress')
             ? <OnboardingCard initialRecord={data.onboarding} onNavigate={onNavigate} onChange={updateOnboarding} /> : null}
-          <Panel title="Your next step" className="today-next">
+          <Panel title="Your next step" className="today-next" data-span="row">
             {onboardingNotice ? <p role="status">{onboardingNotice}</p> : null}
             <Button ref={nextStepButton} className="study-card" variant="primary" onClick={() => onNavigate(nextStep.path)}>
               <PieceMark piece={nextStep.piece} /><strong>{nextStep.label}</strong><span>{nextStep.description}</span>
@@ -114,7 +118,7 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
             </div> : null}
           </Panel>
           {latestGame ? (
-            <Panel className="today-recent" title="Your latest game">
+            <Panel className="today-recent" title="Your latest game" data-span={pairedProgress ? undefined : 'row'}>
               {recentGames.map(game => <div key={game.id} className="today-game">
                 <p>{latestGameLabel(game, getActivePlayerId())}</p>
                 <p className="muted">{resultText(game.result)}{game.diagnosis_count > 0 ? ` · ${game.diagnosis_count} ${game.diagnosis_count === 1 ? 'lesson' : 'lessons'}` : ''}</p>
@@ -128,7 +132,7 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
           ) : null}
           {figures.length > 0 ? <FeltPlate label="Today in figures" figures={figures} /> : null}
           {hasPuzzlePractice && daily ? (
-            <Panel className="today-practice" title="Your puzzle practice">
+            <Panel className="today-practice" title="Your puzzle practice" data-span={pairedPractice ? undefined : 'row'}>
               <p>{daily.completed} of {daily.total} completed · {daily.remaining} remaining · {daily.overdue_count} overdue reviews</p>
               <a className="study-link" href="/puzzles" onClick={(event) => {
                 if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -139,13 +143,13 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
             </Panel>
           ) : null}
           {weakestSkills.length > 0 ? (
-            <Panel className="today-skill-panel" title="Skills to practise">
+            <Panel className="today-skill-panel" title="Skills to practise" data-span={pairedPractice ? undefined : 'row'}>
               <ul className="today-skills">{weakestSkills.map(skill => <li key={skill.concept_code}>{skill.name}</li>)}</ul>
             </Panel>
           ) : null}
           <HabitPanel playerId={getActivePlayerId()} patterns={data.patterns} onNavigate={onNavigate} today />
-        </div>
+        </CardRow>
       )}
-    </section>
+    </Column>
   );
 }

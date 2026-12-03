@@ -5,6 +5,7 @@ import { Chess } from 'chess.js';
 import { ApiClient, LessonAttemptLimitError } from '../api/client';
 import type { LessonContext, LessonSpec, SafeOrBlunderChoice, TrainingMode, Visualization } from '../api/types';
 import { CoachBoard } from './CoachBoard';
+import { BoardWithPanel } from './Layout';
 import { Button, EmptyState, Panel } from './Primitives';
 import './Study.css';
 import './WorkingScreens.css';
@@ -261,53 +262,50 @@ export const DailyTrainingScreen: React.FC = () => {
     : choice.san === context.played_san ? 'Your game move' : 'The good move';
   const revealGameMove = !drill || finished;
 
-  return renderScreen(<div className="board-workspace">
-    <div className="board-workspace__board">
-      <CoachBoard key={lesson.lesson_id} fen={held?.after ?? (ideaShown ? lesson.source.fen : ending?.fen ?? lesson.source.fen)}
-        orientation={lesson.source.fen.split(' ')[1] === 'b' ? 'black' : 'white'}
-        lastMove={held?.move ?? (ideaShown ? undefined : ending?.lastMove)}
-        statusLabel={held ? `Your move ${held.san} is shown.` : ideaShown || !ending ? undefined
-          : ending.correct ? `You played ${ending.san}.${ending.replySan ? ` The best reply is ${ending.replySan}.` : ''}`
-          : `Your move ${ending.san} is shown.`}
-        resetAfterAttempt testId="lesson-board" disabled={submitting || finished || drill || held !== null}
-        visualizations={heldMarks ?? (ideaShown ? lesson.explanation?.visualizations : finished ? undefined : hint?.visualizations)}
-        onMove={submitMove} />
+  return renderScreen(<BoardWithPanel panelLabel="Training controls" board={
+    <CoachBoard key={lesson.lesson_id} fen={held?.after ?? (ideaShown ? lesson.source.fen : ending?.fen ?? lesson.source.fen)}
+      orientation={lesson.source.fen.split(' ')[1] === 'b' ? 'black' : 'white'}
+      lastMove={held?.move ?? (ideaShown ? undefined : ending?.lastMove)}
+      statusLabel={held ? `Your move ${held.san} is shown.` : ideaShown || !ending ? undefined
+        : ending.correct ? `You played ${ending.san}.${ending.replySan ? ` The best reply is ${ending.replySan}.` : ''}`
+        : `Your move ${ending.san} is shown.`}
+      resetAfterAttempt testId="lesson-board" disabled={submitting || finished || drill || held !== null}
+      visualizations={heldMarks ?? (ideaShown ? lesson.explanation?.visualizations : finished ? undefined : hint?.visualizations)}
+      onMove={submitMove} />
+  }>
+    <p className="eyebrow" role="status" aria-label="Lesson progress">Lesson {currentIndex + 1} of {sessionLessons.length}</p>
+    {context ? <p data-testid="lesson-context">From your game against {context.opponent}, move {Math.ceil(context.ply / 2)}.
+      {revealGameMove ? <> You played {gameMove(context)}.{' '}
+        <a className="study-link" href={`/games/${encodeURIComponent(context.game_id)}/analysis?ply=${context.ply}`}>Open the game</a></> : null}</p> : null}
+    <h2 className="lesson-instruction study-task" data-testid="lesson-instruction">
+      {drill ? 'One of these is the move you played. Choose the good one.' : instruction(lesson, context)}
+    </h2>
+    {drill && <div role="group" aria-label="Move choices" className="study-choices">
+      {moveChoices[lesson.lesson_id].map(choice => <Button key={choice.uci} aria-pressed={chosen === choice.uci}
+        disabled={submitting || finished} onClick={() => void submitMove(choice.uci)}>
+        {choice.san}{choiceLabel(choice) ? <> <small>{choiceLabel(choice)}</small></> : null}
+      </Button>)}
+    </div>}
+    <div ref={feedbackBlock} className="study-feedback">
+      <div role="status" aria-atomic="true">{feedback !== null && <p data-testid="lesson-feedback">{feedback}</p>}</div>
+      {held ? <Button variant="primary" onClick={tryAgain}>Try again</Button>
+        : finished ? <Button variant="primary" data-testid="next-lesson-button" disabled={submitting}
+          onClick={nextLesson}>{last ? 'Finish session' : 'Next lesson'}</Button> : null}
     </div>
-    <Panel className="board-workspace__side working-controls" aria-label="Training controls">
-      <p className="eyebrow" role="status" aria-label="Lesson progress">Lesson {currentIndex + 1} of {sessionLessons.length}</p>
-      {context ? <p data-testid="lesson-context">From your game against {context.opponent}, move {Math.ceil(context.ply / 2)}.
-        {revealGameMove ? <> You played {gameMove(context)}.{' '}
-          <a className="study-link" href={`/games/${encodeURIComponent(context.game_id)}/analysis?ply=${context.ply}`}>Open the game</a></> : null}</p> : null}
-      <h2 className="lesson-instruction study-task" data-testid="lesson-instruction">
-        {drill ? 'One of these is the move you played. Choose the good one.' : instruction(lesson, context)}
-      </h2>
-      {drill && <div role="group" aria-label="Move choices" className="study-choices">
-        {moveChoices[lesson.lesson_id].map(choice => <Button key={choice.uci} aria-pressed={chosen === choice.uci}
-          disabled={submitting || finished} onClick={() => void submitMove(choice.uci)}>
-          {choice.san}{choiceLabel(choice) ? <> <small>{choiceLabel(choice)}</small></> : null}
-        </Button>)}
-      </div>}
-      <div ref={feedbackBlock} className="study-feedback">
-        <div role="status" aria-atomic="true">{feedback !== null && <p data-testid="lesson-feedback">{feedback}</p>}</div>
-        {held ? <Button variant="primary" onClick={tryAgain}>Try again</Button>
-          : finished ? <Button variant="primary" data-testid="next-lesson-button" disabled={submitting}
-            onClick={nextLesson}>{last ? 'Finish session' : 'Next lesson'}</Button> : null}
-      </div>
-      <div role="status" aria-atomic="true">{hint !== undefined && <p className="study-hint" data-testid="lesson-hint">Hint: {hint.text}</p>}</div>
-      <p className="meta">{attemptCount} of {lesson.interaction.maximum_attempts} tries used</p>
-      {drill || finished ? null : <Button data-testid="request-hint-button"
-        disabled={submitting || hintIndex >= lesson.hints.length - 1}
-        onClick={() => setHintIndex(value => Math.min(value + 1, lesson.hints.length - 1))}>
-        {hintIndex < 0 ? 'Show hint' : 'Next hint'}
-      </Button>}
-      {finished && <section data-testid="lesson-explanation"><h3>Explanation</h3><p>{lesson.explanation?.text}</p>
-        {ending ? <Button onClick={() => setShowIdea(value => !value)}>
-          {showIdea ? 'Show your move' : 'Show the engine’s idea'}</Button> : null}
-      </section>}
-      {finished ? null : <div className="study-next">
-        <Button data-testid="next-lesson-button" disabled={submitting} onClick={nextLesson}>Skip this lesson</Button>
-        <p className="meta">A skipped lesson comes back in a later session.</p>
-      </div>}
-    </Panel>
-  </div>);
+    <div role="status" aria-atomic="true">{hint !== undefined && <p className="study-hint" data-testid="lesson-hint">Hint: {hint.text}</p>}</div>
+    <p className="meta">{attemptCount} of {lesson.interaction.maximum_attempts} tries used</p>
+    {drill || finished ? null : <Button data-testid="request-hint-button"
+      disabled={submitting || hintIndex >= lesson.hints.length - 1}
+      onClick={() => setHintIndex(value => Math.min(value + 1, lesson.hints.length - 1))}>
+      {hintIndex < 0 ? 'Show hint' : 'Next hint'}
+    </Button>}
+    {finished && <section data-testid="lesson-explanation"><h3>Explanation</h3><p>{lesson.explanation?.text}</p>
+      {ending ? <Button onClick={() => setShowIdea(value => !value)}>
+        {showIdea ? 'Show your move' : 'Show the engine’s idea'}</Button> : null}
+    </section>}
+    {finished ? null : <div className="study-next">
+      <Button data-testid="next-lesson-button" disabled={submitting} onClick={nextLesson}>Skip this lesson</Button>
+      <p className="meta">A skipped lesson comes back in a later session.</p>
+    </div>}
+  </BoardWithPanel>);
 };

@@ -71,11 +71,9 @@
 .welcome-paths li { --felt-mark: 56px; --ink: var(--mark-ink); display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4); color: var(--mark-ink); background: linear-gradient(180deg, var(--wood-sheen), var(--transparent)), var(--maple) var(--tex-maple) center / 600px 300px; border: 1px solid var(--oak); border-radius: var(--radius-panel); box-shadow: inset 0 1px 0 var(--wood-sheen), var(--shadow); }
 .welcome-paths strong { font-family: var(--heading); font-size: var(--type-h3); }
 .welcome-paths p { margin: 0; font-size: 15px; line-height: 1.45; }
-.today-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: var(--layout-gap); }
-.today-panels > * { min-width: 0; }
-.today-panels > :is(.onboarding-card, .today-next) { grid-column: 1 / -1; }
-.today-panels[data-paired-progress='false'] > :is(.today-recent, .felt-plate),
-.today-panels[data-paired-practice='false'] > :is(.today-practice, .today-skill-panel) { grid-column: 1 / -1; }
+/* Today's cards are a CardRow; the onboarding card and an unpaired figures plate take the whole row. */
+.today-panels > .onboarding-card,
+.today-panels[data-paired-progress='false'] > .felt-plate { grid-column: 1 / -1; }
 .today-panels[data-paired-progress='true'] > .felt-plate { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .today-panels[data-paired-progress='true'] > .felt-plate > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .today-next > .study-card { width: 100%; }
@@ -130,7 +128,6 @@
   .welcome-paths { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
 }
 @media (max-width: 767px) {
-  .today-panels { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
   .today-next > .study-card { padding: var(--space-4); }
 }
 /* The Welcome picture always shows the default flat palette, even if a previous player chose a texture. */

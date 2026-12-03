@@ -11,6 +11,7 @@ import { PuzzleRound, type RoundBaseline } from './PuzzleRound';
 import { CriticalMomentReview } from './CriticalMomentReview';
 import './PuzzlesScreen.css';
 import { skillLabel } from '../labels';
+import { Column } from './Layout';
 import { Button, Panel } from './Primitives';
 import { FeltPlate } from './Study';
 import { themeGroups, themeLabel } from './puzzleThemes';
@@ -273,7 +274,7 @@ export function PuzzlesScreen() {
     <summary>Solve streak rules</summary>
     <p>Each Solve streak puzzle you solve without a hint adds one. A hint, three wrong moves or giving up ends the streak; a wrong move before the third does not. Daily and Theme puzzles do not change it.</p>
   </details> : null;
-  return <section className="puzzles-screen working-screen" aria-labelledby="puzzles-title" aria-busy={pending}>
+  return <Column className="puzzles-screen" aria-labelledby="puzzles-title" aria-busy={pending}>
     <h1 id="puzzles-title">Puzzles</h1>
     <div className="visually-hidden" role="status" aria-label="Puzzle progress" aria-live="polite">{progressMessages.length ? `Puzzle progress: ${progressMessages.join(' ')}` : ''}</div>
     {showRun || libraryShown ? null : <p>Find the best move in positions from real games. Your opponent’s last move is marked on the board.</p>}
@@ -422,5 +423,5 @@ export function PuzzlesScreen() {
       <p>Theme, Your mistakes and Solve streak never change your rating. A puzzle you play there does not come back as a rated Daily puzzle, so Daily may offer fewer new puzzles.</p>
     </details>
     </>}
-  </section>;
+  </Column>;
 }
