@@ -14,6 +14,7 @@ The line this pull request adds under `[Unreleased]` in `CHANGELOG.md`, and its 
 
 - Run locally (spot64-chess/.github CONTRIBUTING.md rule 9):
 - Left to CI:
+- [ ] Follows the UI standard (`docs/ui-standard.md`); automatic UI checks pass or exceptions are listed:
 
 ## Review
 
