@@ -742,6 +742,8 @@ In **Settings → Share with a coach**, enter your coach's code (shown under **Y
 
 Sharing works when you and your coach use the same Spot64 server. To share from your own computer instead, use **Download for your coach** on Profile and send the ZIP.
 
+Deleting your data ends sharing both ways: your coaches lose access to you, and your students stop sharing with you. When you import your exported archive afterwards, it brings back sharing only where you are the student, so an old archive can never undo a student's **Stop sharing**. A student who restores their own archive keeps sharing with the coaches in it. A coach who deletes their data and imports their own archive comes back with no students: each student who still wants to share enters the coach code again.
+
 ### Practise a repertoire
 
 Open **Library → Your repertoires**. Under **Add a repertoire**, paste the lines you play as PGN or choose a PGN file, then select **Add repertoire**; side lines (variations) are kept. Each saved repertoire says how many of its positions you have practised and how many are due ("3 of 6 positions practised, 2 due now"); a position at the end of a line has nothing to practise and is not counted. Select a repertoire to browse its lines, then choose **Practise this position** or **Practise next due** and play the move for the side to move. One of your saved moves advances that position's review schedule; a different legal move counts as a miss, and the position comes back sooner.
@@ -900,7 +902,7 @@ The desktop app does not use system proxies or custom certificate authorities; i
 
 All player-reachable game, play-session, position, analysis-job, and lesson-attempt paths are bearer-token owner-authorized. Missing, malformed, ownerless, and non-owned resources use the same not-found response.
 
-The API supports player-scoped export, import, account deletion and [game deletion](#delete-games). Treat deletion as destructive; existing exports, downloaded coach packets and database backups are separate files and do not change when you delete a game. Use a disposable player and database before testing deletion.
+The API supports player-scoped export, import, account deletion and [game deletion](#delete-games). Treat deletion as destructive; existing exports, downloaded coach packets and database backups are separate files and do not change when you delete a game. Use a disposable player and database before testing deletion. Deleting a player ends their coach sharing, and importing their archive brings back sharing only where they are the student: a coach comes back with no students, and each student enters the coach code again ([Share with a coach](#share-with-a-coach)).
 
 The generated API reference at `http://127.0.0.1:8001/docs` documents browser/source request and response schemas; `/openapi.json` is the machine-readable contract. Substitute your chosen browser-server port. The desktop server additionally requires its private per-launch shell token, which must not be copied into logs or shared.
 
