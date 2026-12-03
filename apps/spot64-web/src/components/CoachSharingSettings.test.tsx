@@ -90,6 +90,22 @@ describe('Coach sharing settings', () => {
     expect(screen.queryByText('You do not share with a coach.')).not.toBeInTheDocument();
   });
 
+  it('shows the sharing day in the player’s own time zone, not the UTC day', async () => {
+    const zone = process.env.TZ;
+    process.env.TZ = 'Pacific/Kiritimati'; // UTC+14: 14:34 UTC on 2 Dec is already 3 Dec there.
+    try {
+      // The server's format: microseconds and an offset.
+      const late = { coach_id: 'late-code', display_name: 'Lee', linked_at: '2026-12-02T14:34:20.577106Z' };
+      vi.spyOn(ApiClient, 'getSharedCoaches').mockResolvedValue(coaches(late));
+      render(<CoachSharingSettings />);
+      await screen.findByRole('button', { name: 'Stop sharing with Lee' });
+      const [row] = within(screen.getByRole('list', { name: 'Coaches you share with' })).getAllByRole('listitem');
+      expect(row).toHaveTextContent('Shared 3 Dec 2026');
+    } finally {
+      if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
+    }
+  });
+
   it('requires confirmation, supports cancellation, then removes the row and restores focus', async () => {
     vi.spyOn(ApiClient, 'getSharedCoaches').mockResolvedValue(coaches(ana));
     const stop = vi.spyOn(ApiClient, 'stopSharingWithCoach').mockResolvedValue(undefined);
