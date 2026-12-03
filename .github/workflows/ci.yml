@@ -84,8 +84,8 @@ jobs:
 
   python-macos:
     # The Python suite and static checks on macOS. Pull requests run it for code
-    # that touches the operating system (the macos area); pushes to main and
-    # nightly runs always do.
+    # that touches the operating system (the macos area); pushes to main or a
+    # release branch and nightly runs always do.
     name: Python (macos-15)
     needs: areas
     if: needs.areas.outputs.macos == 'true'

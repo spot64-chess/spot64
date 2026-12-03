@@ -122,6 +122,25 @@ def summary(line: str) -> None:
         handle.write(line + "\n")
 
 
+def candidate_under_test(releases: list[dict[str, Any]], published: list[str]) -> str | None:
+    """The Stable candidate that Preview players receive while it is tested, if any.
+
+    It is the newest `vX.Y.Z` release, still a pre-release, with its `release/X.Y` branch
+    (a pre-release from before release branches is never under test), and newer than every
+    published Preview build, which would otherwise keep Preview players from receiving it.
+    """
+    stable = [r for r in releases if re.fullmatch(rf"v{STABLE_VERSION}", r["tag_name"])]
+    newest = max(stable, key=lambda r: version_order(r["tag_name"]), default=None)
+    if newest is None or not newest["prerelease"]:
+        return None
+    tag = newest["tag_name"]
+    if published and version_order(published[0]) > version_order(tag):
+        return None
+    branch = "refs/heads/release/" + ".".join(tag[1:].split(".")[:2])
+    refs = github(f"git/matching-refs/{branch.removeprefix('refs/')}")
+    return tag if any(ref["ref"] == branch for ref in refs) else None
+
+
 def plan(mode: str, head: str) -> None:
     pages = github("tags?per_page=100", paginate=True)
     tags = {tag["name"]: tag["commit"]["sha"] for page in pages for tag in page}
@@ -162,18 +181,12 @@ def plan(mode: str, head: str) -> None:
             "main must move to the next version first."
         )
         return
-    if mode == "preview":
-        stable_releases = [
-            r for r in releases if re.fullmatch(rf"v{STABLE_VERSION}", r["tag_name"])
-        ]
-        newest = max(stable_releases, key=lambda r: version_order(r["tag_name"]), default=None)
-        if newest is not None and newest["prerelease"]:
-            # Preview players receive the candidate; a newer Preview build would take them off it.
-            summary(
-                f"Preview skipped: {newest['tag_name']} is a release candidate under test; "
-                "publication resumes when it is promoted to Stable."
-            )
-            return
+    if mode == "preview" and (candidate := candidate_under_test(releases, published)):
+        summary(
+            f"Preview skipped: {candidate} is a release candidate under test; "
+            "publication resumes when it is promoted to Stable."
+        )
+        return
     tag = next_tag(config["version"], list(tags), datetime.now(UTC))
     if mode == "preview":
         stable_tags = [name for name in tags if re.fullmatch(rf"v{STABLE_VERSION}", name)]

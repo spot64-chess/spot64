@@ -154,73 +154,99 @@ def test_successful_plan_keeps_latest_ten_and_notes_only_merged_main_prs(
 
 
 @pytest.mark.parametrize(
-    ("releases", "skipped_by"),
+    ("releases", "previews", "branches", "skipped_by"),
     [
-        # The first candidate of 0.7 is under test while main already carries 0.8.0.
-        ({"v0.6.0": False, "v0.7.0": True}, "v0.7.0"),
-        # 0.7.0 failed and keeps its pre-release; its fix 0.7.1 is under test.
-        ({"v0.6.0": False, "v0.7.0": True, "v0.7.1": True}, "v0.7.1"),
+        # The first 0.7 candidate is under test; main already carries the next version.
+        (
+            {"v0.6.0": "stable", "v0.7.0": "candidate"},
+            ["v0.7.0-preview.20261201.1"],
+            ["0.7"],
+            "v0.7.0",
+        ),
+        # 0.7.0 failed and stays a pre-release; its fix 0.7.1 is under test.
+        (
+            {"v0.6.0": "stable", "v0.7.0": "candidate", "v0.7.1": "candidate"},
+            ["v0.7.0-preview.20261201.1"],
+            ["0.7"],
+            "v0.7.1",
+        ),
         # 0.7.1 was promoted; the failed 0.7.0 candidate no longer holds Preview back.
-        ({"v0.6.0": False, "v0.7.0": True, "v0.7.1": False}, None),
+        ({"v0.6.0": "stable", "v0.7.0": "candidate", "v0.7.1": "stable"}, [], ["0.7"], None),
+        # A later patch candidate of a Stable version is older than the Preview builds,
+        # so Preview players never receive it and Preview carries on.
+        (
+            {"v0.7.0": "stable", "v0.7.1": "candidate"},
+            ["v0.8.0-preview.20261210.1"],
+            ["0.7"],
+            None,
+        ),
+        # A pre-release from before release branches (v0.1.0) is not under test, even
+        # when a longer branch name starts with its own (release/0.10).
+        ({"v0.1.0": "candidate"}, [], ["0.10"], None),
+        # Versions compare as numbers: v0.10.0 is newer than v0.9.0.
+        ({"v0.9.0": "stable", "v0.10.0": "candidate"}, [], ["0.10"], "v0.10.0"),
+        # A draft is not a published candidate.
+        ({"v0.7.0": "stable", "v0.7.1": "draft"}, [], ["0.7"], None),
     ],
 )
-def test_publication_waits_while_a_release_candidate_is_under_test(
+def test_publication_waits_while_preview_players_receive_a_candidate_under_test(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    releases: dict[str, bool],
+    releases: dict[str, str],
+    previews: list[str],
+    branches: list[str],
     skipped_by: str | None,
 ) -> None:
     head = "main-head"
-    responses: dict[str, Any] = {
-        "tags?per_page=100": [
-            [{"name": tag, "commit": {"sha": f"sha-for-{tag}"}} for tag in releases]
-        ],
-        "releases?per_page=100": [
-            [
-                {"tag_name": tag, "draft": False, "published_at": "d", "prerelease": prerelease}
-                for tag, prerelease in releases.items()
+    rows = [
+        {
+            "tag_name": tag,
+            "draft": kind == "draft",
+            "published_at": "d" if kind != "draft" else None,
+        }
+        | {"prerelease": kind != "stable"}
+        for tag, kind in releases.items()
+    ] + [
+        {"tag_name": tag, "draft": False, "published_at": "d", "prerelease": True}
+        for tag in previews
+    ]
+
+    def api(endpoint: str, **kwargs: Any) -> Any:
+        if endpoint == "tags?per_page=100":
+            return [
+                [
+                    {"name": row["tag_name"], "commit": {"sha": f"sha-{row['tag_name']}"}}
+                    for row in rows
+                ]
             ]
-        ],
-        f"actions/workflows/ci.yml/runs?head_sha={head}&per_page=1": {
-            "workflow_runs": [{"conclusion": "success"}]
-        },
-        f"actions/workflows/desktop.yml/runs?head_sha={head}&per_page=1": {
-            "workflow_runs": [{"conclusion": "success"}]
-        },
-        # v0.7.1 is tagged on release/0.7, so main has diverged from it.
-        f"compare/sha-for-v0.7.1...{head}?per_page=100": [
-            {"status": "diverged", "commits": [{"sha": "abc"}]}
-        ],
-        "commits/abc/pulls?per_page=100": [
-            [
-                {
-                    "number": 7,
-                    "title": "Improve training",
-                    "merged_at": "date",
-                    "base": {"ref": "main"},
-                }
-            ]
-        ],
-    }
-    monkeypatch.setattr(
-        preview, "github", Mock(side_effect=lambda endpoint, **kw: responses[endpoint])
-    )
+        if endpoint == "releases?per_page=100":
+            return [rows]
+        if endpoint.startswith("actions/workflows/"):
+            return {"workflow_runs": [{"conclusion": "success"}]}
+        if endpoint.startswith("git/matching-refs/heads/release/"):
+            prefix = "refs/" + endpoint.removeprefix("git/matching-refs/")
+            refs = [f"refs/heads/release/{name}" for name in branches]
+            return [{"ref": ref} for ref in refs if ref.startswith(prefix)]
+        if endpoint.startswith("compare/"):
+            # A Stable tag on its release branch has diverged from main.
+            return [{"status": "diverged", "commits": [{"sha": "abc"}]}]
+        assert endpoint == "commits/abc/pulls?per_page=100"
+        return [[{"number": 7, "title": "Fix clock", "merged_at": "d", "base": {"ref": "main"}}]]
+
+    monkeypatch.setattr(preview, "github", api)
     monkeypatch.setattr(preview, "ROOT", tmp_path)
     monkeypatch.chdir(tmp_path)
     config = tmp_path / preview.SHELL / "tauri.conf.json"
     config.parent.mkdir(parents=True)
-    config.write_text('{"version":"0.8.0"}')
+    config.write_text('{"version":"0.11.0"}')
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary"))
     preview.plan("preview", head)
+    summary = (tmp_path / "summary").read_text()
     if skipped_by:
         assert not (tmp_path / "output").exists()
-        assert (
-            f"{skipped_by} is a release candidate under test" in (tmp_path / "summary").read_text()
-        )
+        assert f"{skipped_by} is a release candidate under test" in summary
     else:
         result = dict(line.split("=", 1) for line in (tmp_path / "output").read_text().splitlines())
-        assert result["tag"].startswith("v0.8.0-preview.")
-        assert (
-            tmp_path / "preview-notes.md"
-        ).read_text() == "## Changes\n\n- Improve training (#7)\n"
+        assert result["tag"].startswith("v0.11.0-preview.")
+        assert (tmp_path / "preview-notes.md").read_text() == "## Changes\n\n- Fix clock (#7)\n"
