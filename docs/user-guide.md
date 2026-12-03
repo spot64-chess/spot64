@@ -143,7 +143,9 @@ overridable starting choices, not measured strength, placement results or human 
 **Skip introduction** and **Continue later** keep your identity and any recorded
 progress. Returning or reloading uses the same stored browser identity and server
 record; no second registration is needed. A later declaration does not reset the
-introduction's original start time or erase a manual bot choice.
+introduction's original start time or erase a manual bot choice. After **Skip
+introduction**, changing your level on Profile changes only your level and suggested
+bot level; the introduction stays skipped.
 
 After declaring, **Start/resume daily puzzles** opens the existing Puzzles screen:
 resume the active run or use its Daily **Start** action. The introduction counts the

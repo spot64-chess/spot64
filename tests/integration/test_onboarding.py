@@ -87,11 +87,17 @@ def test_skip_continue_later_and_existing_opt_in_preserve_identity(
         )
         assert result.status_code == 200
         assert result.json()["player_id"] == initial["player_id"]
-    assert state(client, auth)["status"] == "skipped"
-    assert state(client, auth)["intro_started_at"] is None
-    declare(client, auth, "beginner")
-    assert state(client, auth)["status"] == "in_progress"
-    assert state(client, auth)["skipped_at"] is None
+    skipped = state(client, auth)
+    assert skipped["status"] == "skipped"
+    assert skipped["intro_started_at"] is None
+    # Changing the level after skipping changes only the level and its suggestion.
+    changed = declare(client, auth, "beginner")
+    assert changed["declared_level"] == "beginner"
+    assert changed["suggested_bot_level"] == LEVEL_MAPPING["beginner"]
+    assert {key: changed[key] for key in ("status", "skipped_at", "intro_started_at")} == {
+        key: skipped[key] for key in ("status", "skipped_at", "intro_started_at")
+    }
+    assert state(client, auth) == changed
     row = db_session.get(PlayerOnboarding, "puzzle-player")
     db_session.delete(row)
     player = db_session.get(Player, "puzzle-player")
@@ -100,7 +106,11 @@ def test_skip_continue_later_and_existing_opt_in_preserve_identity(
     db_session.commit()
     assert state(client, auth)["status"] == "not_offered"
     assert state(client, auth)["preferred_bot_level"] == 1
-    assert declare(client, auth, "club")["suggested_bot_level"] == 5
+    # An existing player who was never offered the introduction starts it by declaring.
+    opted_in = declare(client, auth, "club")
+    assert opted_in["suggested_bot_level"] == 5
+    assert opted_in["status"] == "in_progress"
+    assert opted_in["intro_started_at"] is not None
 
 
 @pytest.mark.parametrize("choice", [True, "3", 0, 9, 3.5, None])
