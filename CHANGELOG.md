@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- Each Stable release is tested from its own `release/X.Y` branch, so `main` stays open while a candidate is tested: fixes are cherry-picked onto the branch, every push to it runs the full CI and Desktop checks, and Preview builds wait until the candidate is promoted.
 - Nightly CI and Desktop runs now start at 00:00 UTC, and the nightly Preview build follows at 02:00 UTC once both have passed.
 - The project's governance now lives in the organisation repository, [`spot64-chess/.github`](https://github.com/spot64-chess/.github/blob/main/GOVERNANCE.md), and the contribution guide, README and security policy link there.
 - `main` now carries version 0.2.0, the next Stable release, so nightly Preview builds are numbered `0.2.0-preview.YYYYMMDD.N`.

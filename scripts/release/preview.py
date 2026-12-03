@@ -92,8 +92,10 @@ def merged_pr_notes(previous: str | None, head: str) -> str:
         commits = [commit for page in pages for commit in page]
     else:
         pages = github(f"compare/{previous}...{head}?per_page=100", paginate=True)
-        if pages[0]["status"] not in {"ahead", "identical"}:
-            raise ValueError("Previous release is not an ancestor of main")
+        # A Stable patch release is tagged on its release/X.Y branch, so main has diverged
+        # from it; the comparison then lists main's commits since the branch was cut.
+        if pages[0]["status"] not in {"ahead", "identical", "diverged"}:
+            raise ValueError("Previous release is not an ancestor of main or of its release branch")
         commits = [commit for page in pages for commit in page["commits"]]
     prs: dict[int, str] = {}
     for commit in commits:
@@ -124,16 +126,20 @@ def plan(mode: str, head: str) -> None:
     pages = github("tags?per_page=100", paginate=True)
     tags = {tag["name"]: tag["commit"]["sha"] for page in pages for tag in page}
     published: list[str] = []
+    releases: list[dict[str, Any]] = []
     if mode == "preview":
         pages = github("releases?per_page=100", paginate=True)
+        releases = [
+            release
+            for page in pages
+            for release in page
+            if not release["draft"] and release["published_at"]
+        ]
         published = sorted(
             (
                 release["tag_name"]
-                for page in pages
-                for release in page
-                if not release["draft"]
-                and release["published_at"]
-                and PREVIEW_TAG.fullmatch(release["tag_name"])
+                for release in releases
+                if PREVIEW_TAG.fullmatch(release["tag_name"])
             ),
             key=version_order,
             reverse=True,
@@ -156,6 +162,18 @@ def plan(mode: str, head: str) -> None:
             "main must move to the next version first."
         )
         return
+    if mode == "preview":
+        stable_releases = [
+            r for r in releases if re.fullmatch(rf"v{STABLE_VERSION}", r["tag_name"])
+        ]
+        newest = max(stable_releases, key=lambda r: version_order(r["tag_name"]), default=None)
+        if newest is not None and newest["prerelease"]:
+            # Preview players receive the candidate; a newer Preview build would take them off it.
+            summary(
+                f"Preview skipped: {newest['tag_name']} is a release candidate under test; "
+                "publication resumes when it is promoted to Stable."
+            )
+            return
     tag = next_tag(config["version"], list(tags), datetime.now(UTC))
     if mode == "preview":
         stable_tags = [name for name in tags if re.fullmatch(rf"v{STABLE_VERSION}", name)]

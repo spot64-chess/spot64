@@ -2,8 +2,9 @@ name: CI
 
 on:
   pull_request:
+  # Every push to main or a release/X.Y branch (rule 32) runs every job.
   push:
-    branches: [main]
+    branches: [main, 'release/**']
   # Nightly: every job, on every platform, against main (scripts/ci_areas.py --all).
   schedule:
     - cron: '0 0 * * *'
@@ -19,8 +20,8 @@ concurrency:
 
 jobs:
   areas:
-    # Pull requests run only the jobs their files can affect
-    # (scripts/ci_areas.py). Every push to main and every nightly run runs all of them.
+    # Pull requests run only the jobs their files can affect (scripts/ci_areas.py).
+    # Every push to main or a release branch and every nightly run runs all of them.
     name: Select areas
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -7,7 +7,7 @@
 | 0.1.x | :white_check_mark: |
 | Main | :white_check_mark: |
 
-Security fixes ship as new releases from `main` through the in-app updater: Stable players receive the fix in the next Stable release, and Preview players in the next Preview build or release candidate. Supported installations receive them by updating; there are no maintenance branches for older lines.
+Security fixes ship as new releases through the in-app updater. A fix merges into `main`, so Preview players receive it in the next Preview build or release candidate. Stable players receive it in the next Stable release, or sooner in a patch release from the current version's `release/X.Y` branch ([rule 32](CONTRIBUTING.md#pull-requests-ci-and-releases)). Supported installations receive them by updating; there are no maintenance branches for older lines.
 
 ## Reporting a Vulnerability
 

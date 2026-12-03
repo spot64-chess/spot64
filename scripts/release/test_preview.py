@@ -113,7 +113,15 @@ def test_successful_plan_keeps_latest_ten_and_notes_only_merged_main_prs(
     responses: dict[str, Any] = {
         "tags?per_page=100": [tag_rows[:6], tag_rows[6:]],
         "releases?per_page=100": [
-            [{"tag_name": tag, "draft": False, "published_at": "date"} for tag in releases]
+            [
+                {
+                    "tag_name": tag,
+                    "draft": False,
+                    "published_at": "date",
+                    "prerelease": tag != stable,
+                }
+                for tag in releases
+            ]
         ],
         f"actions/workflows/ci.yml/runs?head_sha={head}&per_page=1": {
             "workflow_runs": [{"conclusion": "success"}]
@@ -143,3 +151,76 @@ def test_successful_plan_keeps_latest_ten_and_notes_only_merged_main_prs(
     assert result["ready"] == "true"
     assert json.loads(result["prune"]) == [tags[1], tags[0]]
     assert (tmp_path / "preview-notes.md").read_text() == "## Changes\n\n- Improve training (#7)\n"
+
+
+@pytest.mark.parametrize(
+    ("releases", "skipped_by"),
+    [
+        # The first candidate of 0.7 is under test while main already carries 0.8.0.
+        ({"v0.6.0": False, "v0.7.0": True}, "v0.7.0"),
+        # 0.7.0 failed and keeps its pre-release; its fix 0.7.1 is under test.
+        ({"v0.6.0": False, "v0.7.0": True, "v0.7.1": True}, "v0.7.1"),
+        # 0.7.1 was promoted; the failed 0.7.0 candidate no longer holds Preview back.
+        ({"v0.6.0": False, "v0.7.0": True, "v0.7.1": False}, None),
+    ],
+)
+def test_publication_waits_while_a_release_candidate_is_under_test(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    releases: dict[str, bool],
+    skipped_by: str | None,
+) -> None:
+    head = "main-head"
+    responses: dict[str, Any] = {
+        "tags?per_page=100": [
+            [{"name": tag, "commit": {"sha": f"sha-for-{tag}"}} for tag in releases]
+        ],
+        "releases?per_page=100": [
+            [
+                {"tag_name": tag, "draft": False, "published_at": "d", "prerelease": prerelease}
+                for tag, prerelease in releases.items()
+            ]
+        ],
+        f"actions/workflows/ci.yml/runs?head_sha={head}&per_page=1": {
+            "workflow_runs": [{"conclusion": "success"}]
+        },
+        f"actions/workflows/desktop.yml/runs?head_sha={head}&per_page=1": {
+            "workflow_runs": [{"conclusion": "success"}]
+        },
+        # v0.7.1 is tagged on release/0.7, so main has diverged from it.
+        f"compare/sha-for-v0.7.1...{head}?per_page=100": [
+            {"status": "diverged", "commits": [{"sha": "abc"}]}
+        ],
+        "commits/abc/pulls?per_page=100": [
+            [
+                {
+                    "number": 7,
+                    "title": "Improve training",
+                    "merged_at": "date",
+                    "base": {"ref": "main"},
+                }
+            ]
+        ],
+    }
+    monkeypatch.setattr(
+        preview, "github", Mock(side_effect=lambda endpoint, **kw: responses[endpoint])
+    )
+    monkeypatch.setattr(preview, "ROOT", tmp_path)
+    monkeypatch.chdir(tmp_path)
+    config = tmp_path / preview.SHELL / "tauri.conf.json"
+    config.parent.mkdir(parents=True)
+    config.write_text('{"version":"0.8.0"}')
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary"))
+    preview.plan("preview", head)
+    if skipped_by:
+        assert not (tmp_path / "output").exists()
+        assert (
+            f"{skipped_by} is a release candidate under test" in (tmp_path / "summary").read_text()
+        )
+    else:
+        result = dict(line.split("=", 1) for line in (tmp_path / "output").read_text().splitlines())
+        assert result["tag"].startswith("v0.8.0-preview.")
+        assert (
+            tmp_path / "preview-notes.md"
+        ).read_text() == "## Changes\n\n- Improve training (#7)\n"

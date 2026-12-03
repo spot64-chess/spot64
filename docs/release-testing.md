@@ -1,10 +1,10 @@
 # Testing a release candidate
 
-This is the **Test** step of [rule 32](../CONTRIBUTING.md#pull-requests-ci-and-releases) for the **Stable** channel. After Tom publishes `vX.Y.Z` as a GitHub pre-release, each tester installs it on their machines and works through this list. Tom also runs the integration test. A version is promoted to Stable only when every machine below reports it clean. **Preview** builds (`vX.Y.Z-preview.YYYYMMDD.N`) skip this list: CI decides whether they ship.
+This is the **Test** step of [rule 32](../CONTRIBUTING.md#pull-requests-ci-and-releases) for the **Stable** channel. After Tom publishes `vX.Y.Z` from its `release/X.Y` branch as a GitHub pre-release, each tester installs it on their machines and works through this list. Tom also runs the integration test. A version is promoted to Stable only when every machine below reports it clean. **Preview** builds (`vX.Y.Z-preview.YYYYMMDD.N`) skip this list: CI decides whether they ship.
 
 Testers get the candidate either way:
 
-- **In the app:** tick **Get Preview builds** in **Settings → Updates**; the app checks at once. Preview players receive every release candidate, because `X.Y.Z` is newer than every `X.Y.Z-preview` build. While a candidate is being tested, no Preview builds are published, so Preview players stay on the candidate until it is promoted and `main` moves to the next version.
+- **In the app:** tick **Get Preview builds** in **Settings → Updates**; the app checks at once. Preview players receive every release candidate, because `X.Y.Z` is newer than every `X.Y.Z-preview` build. While a candidate is being tested, no Preview builds are published, so Preview players stay on the candidate until it is promoted to Stable, even though `main` already carries the next version.
 - **By hand:** download it from its release page, `https://github.com/spot64-chess/spot64/releases/tag/vX.Y.Z`. Use this for the `.deb`, which never updates itself, and for a first install.
 
 ## Who tests where
@@ -22,7 +22,7 @@ When he publishes the release candidate, Tom opens an issue titled `Test vX.Y.Z`
 
 - Each tester comments one line per machine: `vX.Y.Z on <machine>: clean`, or `vX.Y.Z on <machine>: #N, #M` listing the defects found.
 - Every defect is its own issue, labelled `bug`, with the version, machine, installer, steps, what happened and what should have happened. Attach `logs/server.log` from the data directory only after reading it for anything private.
-- A fix merges through a normal pull request. The next patch version is published as a new release candidate and tested again from the top of this list. The failed candidate keeps its version and stays a GitHub pre-release.
+- A fix merges into `main` through a normal pull request, and a second pull request cherry-picks it onto `release/X.Y` ([rule 32](../CONTRIBUTING.md#pull-requests-ci-and-releases)). The next patch version is published from `release/X.Y` as a new release candidate and tested again from the top of this list. The failed candidate keeps its version and stays a GitHub pre-release.
 
 ## On every machine
 
@@ -64,5 +64,5 @@ On `mac`, for every release, check both directions:
 ## Tom's integration test
 
 - `scripts/check.sh` with every section passes on the commit that `vX.Y.Z` tags.
-- On that commit, CI's desktop jobs (the smoke test and installer builds on all three OSes, including the signed-update test) and the Release workflow run for the tag are all green.
+- On that commit, CI's desktop jobs (the smoke test and installer builds on all three OSes, including the signed-update test), which every push to `release/X.Y` runs, and the Release workflow run for the tag are all green.
 - The release page has every installer, update bundle and `.sig` file plus `latest.json`, and `latest.json` names version `X.Y.Z`.
