@@ -46,9 +46,10 @@
 .app-canvas { width: 100%; max-width: var(--canvas-max); margin-inline: auto; }
 .app-canvas > :is(.working-screen, .identity-screen, .ui-panel) { margin-inline: auto; }
 /* A page that shows a board (a board workspace, or Play's table before a game) takes the board canvas,
-   so the board and its panel use a wide window. Text pages keep --canvas-max. */
-.app-canvas:has(.board-workspace, .play-setup) { max-width: var(--canvas-board); }
-.app-canvas:has(.board-workspace, .play-setup) > .working-screen { max-width: none; }
+   so the board and its panel use a wide window. Text pages keep --canvas-max. A board kept in the page
+   but hidden, such as a closed mistake retry on Puzzles, does not count. */
+.app-canvas:has(.board-workspace:not([hidden], [hidden] *), .play-setup) { max-width: var(--canvas-board); }
+.app-canvas:has(.board-workspace:not([hidden], [hidden] *), .play-setup) > .working-screen { max-width: none; }
 .skip-link { border: 1px solid var(--border); border-radius: var(--radius-sm); position: fixed; top: var(--space-2); left: var(--space-2); transform: translateY(-200%); color: var(--ink); background: var(--ground); padding: var(--space-3); z-index: 10; }
 .skip-link:focus { transform: translateY(0); }
 /* The board takes the height of the window, and the controls take the rest of the width. */

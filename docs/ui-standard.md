@@ -28,8 +28,8 @@ Every screen of the web client follows these rules, and so does the desktop app,
 
 - `.app-canvas` holds every page. Its width is one of two tokens in `src/tokens.css`, chosen by the page's layout rather than by the page:
   - **`--canvas-max` (1,360 px):** text pages (Today, Profile, Settings, Coach, the Library and Famous Games lists, Import, the Puzzles setup screen). On every page, no paragraph is wider than 80 characters, so text keeps a readable line in wide windows.
-  - **`--canvas-board` (1,720 px):** any page that shows a board, through `BoardWithPanel` or another `.board-workspace`, or Play's table before a game. One rule in `src/App.css` widens the canvas; a page needs no width rule of its own. A text page that opens a board, such as a lesson in Library or Import, or the style guide's layout example, widens with it.
-- Board pages (Play, Review, Analysis, a puzzle round, Train, Explorer, a famous game, an open lesson) put the panel beside the board from 960 px and below it on narrower windows. In a window 1,920 px or wider they use at least 1,600 px of it.
+  - **`--canvas-board` (1,720 px):** any page that shows a board, through `BoardWithPanel` or another `.board-workspace`, or Play's table before a game. One rule in `src/App.css` widens the canvas; a page needs no width rule of its own. A text page that opens a board, such as a lesson in Library or Import, repertoire practice, or the style guide's layout example, widens with it. A board kept in the page but `hidden`, such as a closed mistake retry on Puzzles, does not count.
+- Board pages (Play, Review, Analysis, a puzzle round, Train, Explorer, a famous game, an open lesson, repertoire practice) put the panel beside the board from 960 px and below it on narrower windows. In a window 1,920 px or wider they use at least 1,600 px of it.
 - Widths, gaps and spacing are tokens in `src/tokens.css`.
 
 ### No empty blocks
@@ -59,7 +59,7 @@ A new page or a page you rework uses these instead of its own grid. Review asks 
 |---|---|---|
 | `spot64-ui/no-code-words` (oxlint) | A code spelled as words outside `src/labels.ts` | `pnpm lint`; CI's web job |
 | `spot64-ui/no-raw-errors` (oxlint) | Raw error text shown from client code in `src/` | `pnpm lint`; CI's web job |
-| UI layout checks (`apps/spot64-web/tests/design/layout.ts`) | A label that starts with a lowercase letter; an item ending more than 160 px above the tallest item in its grid row; a board page narrower than 1,600 px in a window 1,920 px or wider; a paragraph wider than 80 characters | CI's **UI layout checks** job for web or Python changes; locally `scripts/check.sh ui` |
+| UI layout checks (`apps/spot64-web/tests/design/layout.ts`) | A label that starts with a lowercase letter; an item ending more than 160 px above the tallest item in its grid row; in a window 1,920 px or wider, a board page narrower than 1,600 px or a text page wider than 1,360 px; a paragraph wider than 80 characters | CI's **UI layout checks** job for web or Python changes; locally `scripts/check.sh ui` |
 
 The layout checks open each screen listed in `SCREENS` in `layout.ts` against a real seeded server at 1000 × 800, 1440 × 900, 1920 × 1080, 2560 × 1300 and as a 390 × 844 phone, and attach a picture of each size that fails. A new screen gets an entry there: `board: true` for a board page, and `open` for content that sits behind a button.
 
