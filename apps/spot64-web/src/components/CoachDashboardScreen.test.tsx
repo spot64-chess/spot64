@@ -131,8 +131,11 @@ describe('CoachDashboardScreen', () => {
     expect(screen.getByRole('region', { name: 'Recurring pattern' })).toHaveTextContent('Found in 3 games (4 moves).');
     expect(screen.queryByRole('button', { name: 'Practise this pattern' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Ratings in figures')).toHaveTextContent(/From their level: Developing/);
-    const before = await screen.findByRole('region', { name: 'Before practice' });
-    expect(before).toHaveTextContent('3 games, 60 of their moves: 21 times (35.00 per 100 moves)');
+    const comparison = await screen.findByRole('region', { name: 'Before and after practice' });
+    expect(within(comparison).getByText('35 → 5 times per 100 moves')).toBeVisible();
+    fireEvent.click(within(comparison).getByText('How this is counted'));
+    expect(within(comparison).getByText('3 games, 60 of their moves: 21 times.')).toBeVisible();
+    expect(within(comparison).queryByRole('link', { name: 'Practise a recurring pattern' })).not.toBeInTheDocument();
     const evidence = screen.getByRole('region', { name: 'Evidence records' });
     const summary = within(evidence).getByText('Show the evidence record');
     expect(summary.closest('details')).not.toHaveAttribute('open');
@@ -174,7 +177,7 @@ describe('CoachDashboardScreen', () => {
     expect(await screen.findByText('Could not load this student: Server error')).toBeInTheDocument();
     expect(screen.getByRole('row', { name: /Hanging piece/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('region', { name: 'Before practice' })).toBeInTheDocument();
+    expect(await screen.findByText('35 → 5 times per 100 moves')).toBeVisible();
     expect(ApiClient.getCoachStudent).toHaveBeenCalledTimes(2);
   });
 

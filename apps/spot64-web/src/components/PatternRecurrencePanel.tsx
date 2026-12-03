@@ -1,10 +1,9 @@
 import { errorNotice } from './ErrorNotice';
 import type { ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ApiClient } from '../api/client';
 import type { PatternRecurrenceReport, RecurrencePeriod } from '../api/types';
 import { codeLabel } from '../labels';
-import { isDesktop, saveCoachPacket } from '../platform';
 import { Panel } from './Primitives';
 import { Rules } from './Study';
 
@@ -14,17 +13,21 @@ function Coverage({ values }: { values: Record<string, number> }) {
   </li>)}</ul>;
 }
 
-function Period({ name, period, forCoach }: { name: string; period: RecurrencePeriod; forCoach: boolean }) {
-  return <section aria-label={name}>
-    <h4>{name}</h4>
-    <p>{period.occurrences === null || period.per_100_moves === null ? 'Not enough games'
-      : `${period.games} games, ${period.owner_moves} of ${forCoach ? 'their' : 'your'} moves: ${period.occurrences} times (${period.per_100_moves.toFixed(2)} per 100 moves)`}</p>
-  </section>;
+function rateText(rate: number): string {
+  return rate > 0 && rate < 0.01 ? '<0.01' : String(Number(rate.toFixed(2)));
 }
 
-function PeriodDetails({ name, period }: { name: string; period: RecurrencePeriod }) {
+function RateBar({ name, rate, max }: { name: string; rate: number; max: number }) {
+  return <div className="recurrence-bar">
+    <span aria-hidden="true">{name}</span>
+    <meter aria-label={`${name} practice`} aria-valuetext={`${rateText(rate)} times per 100 moves`} value={rate} max={max} />
+  </div>;
+}
+
+function PeriodDetails({ name, period, forCoach }: { name: string; period: RecurrencePeriod; forCoach: boolean }) {
   return <div>
     <p><strong>{name}</strong></p>
+    <p>{period.games} games, {period.owner_moves} of {forCoach ? 'their' : 'your'} moves{period.occurrences === null ? '. Occurrence count unavailable.' : `: ${period.occurrences} times.`}</p>
     {period.wilson_95_per_100 ? <p>95% Wilson interval: {period.wilson_95_per_100[0].toFixed(2)}–{period.wilson_95_per_100[1].toFixed(2)} per 100 moves</p> : null}
     <p>Coverage: {period.games} / {period.candidate_games} dated finished online games eligible.</p>
     <Coverage values={period.excluded} />
@@ -35,52 +38,6 @@ export function PatternRecurrencePanel({ playerId }: { playerId: string }) {
   const [report, setReport] = useState<PatternRecurrenceReport | null>(null);
   const [error, setError] = useState<ReactNode>(null);
   const [request, setRequest] = useState(0);
-  const [downloading, setDownloading] = useState(false);
-  const [downloadError, setDownloadError] = useState<ReactNode>(null);
-  const downloadRequest = useRef<AbortController | null>(null);
-
-  useEffect(() => {
-    setDownloading(false);
-    setDownloadError(null);
-    return () => { downloadRequest.current?.abort(); };
-  }, [playerId]);
-
-  async function downloadPacket() {
-    const controller = new AbortController();
-    downloadRequest.current = controller;
-    setDownloading(true);
-    setDownloadError(null);
-    try {
-      const blob = await ApiClient.getCoachPacket(playerId, controller.signal);
-      if (controller.signal.aborted) return;
-      if (isDesktop()) {
-        const packet = await blob.arrayBuffer();
-        if (!controller.signal.aborted) await saveCoachPacket(packet);
-        return;
-      }
-      const url = URL.createObjectURL(blob);
-      try {
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = 'spot64-coach-packet.zip';
-        document.body.append(link);
-        try {
-          link.click();
-        } finally {
-          link.remove();
-        }
-      } finally {
-        URL.revokeObjectURL(url);
-      }
-    } catch (cause) {
-      if (!controller.signal.aborted) {
-        setDownloadError(errorNotice(cause, 'download the coach packet'));
-      }
-    } finally {
-      if (!controller.signal.aborted) setDownloading(false);
-    }
-  }
-
   useEffect(() => {
     let cancelled = false;
     setReport(null);
@@ -98,46 +55,51 @@ export function PatternRecurrencePanel({ playerId }: { playerId: string }) {
   }, [playerId, request]);
 
   return <Panel className="pattern-progress" title="Before and after practice" aria-label="Before and after practice">
-    <p>How often a mistake shows up in your imported online games before and after you first practised it.</p>
-    {error ? <div role="alert"><p>Pattern comparison unavailable: {error}</p></div> : null}
+    {error ? <div role="alert"><p>Pattern comparison unavailable: {error}</p>
+      <button onClick={() => setRequest(value => value + 1)}>Try again</button></div> : null}
     {!report && !error ? <p role="status">Loading pattern comparison…</p> : null}
-    {report ? <RecurrenceReportBody report={report} /> : null}
-    <p>Download for your coach: a ZIP with these patterns and the positions from your games. Anyone you share it with sees those positions.</p>
-    <div className="working-actions"><button onClick={() => void downloadPacket()} disabled={downloading}>
-      {downloading ? 'Preparing…' : 'Download for your coach'}
-    </button>
-    <button onClick={() => setRequest(value => value + 1)}>{error ? 'Try again' : 'Refresh'}</button></div>
-    {downloading ? <p role="status">Preparing your download…</p> : null}
-    {downloadError ? <p role="alert">Coach packet unavailable: {downloadError}</p> : null}
+    {report ? <RecurrenceReportBody report={report} onRefresh={() => setRequest(value => value + 1)} /> : null}
   </Panel>;
 }
 
 /** The comparison itself; `forCoach` words it about the student. */
-export function RecurrenceReportBody({ report, forCoach = false }: { report: PatternRecurrenceReport; forCoach?: boolean }) {
+export function RecurrenceReportBody({ report, forCoach = false, onRefresh }: {
+  report: PatternRecurrenceReport; forCoach?: boolean; onRefresh?: () => void;
+}) {
   const your = forCoach ? 'their' : 'your';
+  const practised = report.patterns.filter(pattern => pattern.first_training_at !== null);
+  if (practised.length === 0) return forCoach ? <p>No recurring pattern practised yet.</p>
+    : <p><a href="#recurring-pattern">Practise a recurring pattern</a> to see whether it shows up less in your games.</p>;
+
+  const minimum = report.minimum_games_per_period;
   return <>
-    {report.patterns.length === 0 ? <p>{forCoach ? 'No recurring pattern practised yet.' : 'Practise a recurring pattern to see whether it shows up less in your games.'}</p> : null}
-    {report.patterns.flatMap(pattern => pattern.first_training_at ? [<section key={pattern.code} aria-label={pattern.name}>
-      <h3>{pattern.name}</h3>
-      <p><strong>{pattern.status === 'comparison' ? 'Compared' : `Not enough games yet: needs ${report.minimum_games_per_period} games on each side with at least ${report.minimum_owner_moves_per_game} of ${your} moves; so far ${pattern.before.games} before and ${pattern.after.games} after.`}</strong></p>
-      <p>First practised <time dateTime={pattern.first_training_at}>{new Date(pattern.first_training_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</time></p>
-      <div className="period-grid"><Period name="Before practice" period={pattern.before} forCoach={forCoach} />
-        <Period name="After practice" period={pattern.after} forCoach={forCoach} /></div>
-    </section>] : [])}
-    {report.patterns.some(pattern => !pattern.first_training_at)
-      ? <p>Not practised yet: {report.patterns.filter(pattern => !pattern.first_training_at).map(pattern => pattern.name).join(', ')}.</p>
-      : null}
+    {practised.map(pattern => {
+      const before = pattern.before.per_100_moves;
+      const after = pattern.after.per_100_moves;
+      // The two bars share a scale; a positive fallback leaves two zero rates empty.
+      const max = Math.max(before ?? 0, after ?? 0) || 1;
+      return <section key={pattern.code} aria-label={pattern.name}>
+        {pattern.status === 'comparison' && before !== null && after !== null ? <>
+          <h3>{pattern.name}</h3>
+          <p className="recurrence-rate">{rateText(before)} → {rateText(after)} times per 100 moves</p>
+          <RateBar name="Before" rate={before} max={max} />
+          <RateBar name="After" rate={after} max={max} />
+        </> : <p className="recurrence-status"><strong>{pattern.name}</strong> · Before: {Math.min(pattern.before.games, minimum)} of {minimum} games · After: {Math.min(pattern.after.games, minimum)} of {minimum} games</p>}
+      </section>;
+    })}
     <Rules title="How this is counted">
       <p>Games are grouped by the first completed practice attempt for each pattern since the learning reset, whether correct or incorrect. We use when games started (PGN UTC), {forCoach ? 'not when they were imported' : 'not when you imported them'}.</p>
       <p>Each side needs {report.minimum_games_per_period} finished, fully analysed games with at least {report.minimum_owner_moves_per_game} of {your} moves in each game. Missing evidence is unavailable, not zero.</p>
       <p>{report.caveat}</p>
       <p><strong>Library coverage and exclusions</strong></p>
       <Coverage values={report.coverage} />
-      {report.patterns.map(pattern => <div key={pattern.code}>
+      {practised.map(pattern => <div key={pattern.code}>
         <p><strong>{pattern.name}</strong>: {pattern.reason}</p>
-        <PeriodDetails name="Before practice" period={pattern.before} />
-        <PeriodDetails name="After practice" period={pattern.after} />
+        <p>First practised <time dateTime={pattern.first_training_at!}>{new Date(pattern.first_training_at!).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</time></p>
+        <PeriodDetails name="Before practice" period={pattern.before} forCoach={forCoach} />
+        <PeriodDetails name="After practice" period={pattern.after} forCoach={forCoach} />
       </div>)}
+      {onRefresh ? <button onClick={onRefresh}>Refresh</button> : null}
     </Rules>
   </>;
 }

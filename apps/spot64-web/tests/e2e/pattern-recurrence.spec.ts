@@ -33,18 +33,20 @@ test('Progress comparison, local retry and insufficient evidence preserve Profil
   await expect(page.getByRole('heading', { name: 'Profile', level: 1 })).toBeVisible();
   state = 'comparison';
   await progress.getByRole('button', { name: 'Try again' }).click();
-  await expect(progress.getByText('3 games, 60 of your moves: 21 times (35.00 per 100 moves)')).toBeVisible();
+  await expect(progress.getByText('35 → 5 times per 100 moves')).toBeVisible();
+  await expect(progress.getByRole('meter', { name: 'Before practice' })).toBeVisible();
+  await expect(progress.getByRole('meter', { name: 'After practice' })).toBeVisible();
   const interval = progress.getByText('95% Wilson interval: 24.16–47.63 per 100 moves');
   await expect(interval).toBeHidden();
   await progress.getByText('How this is counted').click();
   await expect(interval).toBeVisible();
-  await expect(progress.getByText('ambiguous played time: 2')).toBeVisible();
+  await expect(progress.getByText('Ambiguous played time: 2')).toBeVisible();
   state = 'insufficient';
   await progress.getByRole('button', { name: 'Refresh' }).click();
-  await expect(progress.getByText('Not enough games yet: needs 3 games on each side with at least 20 of your moves; so far 2 before and 3 after.')).toBeVisible();
-  await expect(progress.getByText('Not enough games', { exact: true })).toHaveCount(2);
+  await expect(progress.getByRole('region', { name: 'Missed capture' })).toHaveText('Missed capture · Before: 2 of 3 games · After: 3 of 3 games');
+  await expect(progress.getByRole('meter')).toHaveCount(0);
   await progress.getByText('How this is counted').click();
-  await expect(progress.getByText('unsupported candidate evidence: 1')).toHaveCount(2);
+  await expect(progress.getByText('Unsupported candidate evidence: 1')).toHaveCount(2);
   await expect(page.getByRole('heading', { name: 'Profile', level: 1 })).toBeVisible();
 });
 
@@ -65,7 +67,7 @@ test('recurrence retries without requesting the Profile evidence list', async ({
   await expect(progress.getByRole('alert')).toContainText('Pattern comparison unavailable');
   recurrenceFailed = false;
   await progress.getByRole('button', { name: 'Try again' }).click();
-  await expect(progress.getByText('3 games, 60 of your moves: 21 times (35.00 per 100 moves)')).toBeVisible();
+  await expect(progress.getByText('35 → 5 times per 100 moves')).toBeVisible();
   await expect(progress).toHaveCount(1);
   expect(evidenceRequests).toBe(0);
 });

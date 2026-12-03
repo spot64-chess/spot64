@@ -387,18 +387,24 @@ incompletely joined candidate evidence excludes that game for that pattern, not 
 zero-occurrence denominator. A fully scored game with no threshold candidates can
 contribute zero occurrences.
 
-Qualifying comparisons show how often each practised pattern appears per **100 of your moves**,
-with game and move counts; patterns you have not practised are listed in one line. **How this is counted** holds the
-raw counts, exclusion coverage and **95% Wilson intervals** on the same scale. Wilson assumes
+Until you practise a recurring pattern, this section links to **Recurring pattern**,
+where you can select **Practise this pattern**. Once you have practised a pattern,
+it shows the progress towards the required games on each side, for example
+"Before: 3 of 3 games · After: 1 of 3 games". It does not show a rate until both
+sides have enough games.
+
+Qualifying comparisons show how often the pattern appears before and after per
+**100 of your moves**, for example "21 → 5 times per 100 moves", with two bars.
+**How this is counted** holds the first practice date, raw counts, exclusion
+coverage and **95% Wilson intervals** on the same scale. Wilson assumes
 independent moves, while moves within games are correlated. This is descriptive
 association, **not evidence that training caused a change**, permanent mastery or
 improved chess strength. Mapped puzzle themes are related recognition practice.
-Otherwise the section says **Not enough games yet**, gives the counts so far, and
-leaves rates unavailable rather than zero. Its **Try again** and **Refresh**
-buttons reload only this section; other Profile panels remain usable.
+Use **Refresh** under the disclosure or **Try again** if loading failed; other
+Profile panels remain usable.
 
-**Download for your coach** explicitly saves one local `spot64-coach-packet.zip` for
-a human coach. In the desktop app, choose a new `.zip` filename in the save dialog;
+In **Settings → Share with a coach**, **Download for your coach** explicitly saves one local
+`spot64-coach-packet.zip` for a human coach. In the desktop app, choose a new `.zip` filename in the save dialog;
 existing files are not overwritten. The packet contains only `summary.md` and
 `evidence.pgn`, not a personal archive. The summary preserves this report's
 coverage, denominators, raw counts, insufficient-sample status, Wilson intervals
@@ -415,7 +421,7 @@ references locate PGN entries; **G** references identify games within this packe
 with source ply indices to distinguish positions. Original names, online links,
 game metadata and credentials are omitted. Sharing the ZIP deliberately exposes
 those chess positions, training times and pattern statistics. Save it only where
-you intend to share it. A failed download can be retried without leaving Profile.
+you intend to share it. A failed download can be retried without leaving Settings.
 
 ## Daily goals and tracked pattern evidence
 
@@ -742,7 +748,7 @@ historical awards under new policy or refreshed catalog ratings.
 
 In **Settings → Share with a coach**, enter your coach's code (shown under **Your coach code** on their **Coach** page) and select **Share**. Your coach then sees your skills, your recurring pattern, your ratings, before and after practice and your evidence records. They cannot open or replay your games, practise for you or change anything. **Coaches you share with** lists each coach; select **Stop sharing** and confirm to remove one, and they lose access at once.
 
-Sharing works when you and your coach use the same Spot64 server. To share from your own computer instead, use **Download for your coach** on Profile and send the ZIP.
+Sharing works when you and your coach use the same Spot64 server. To share from your own computer instead, use **Download for your coach** in this section and send the ZIP.
 
 Deleting your data ends sharing both ways: your coaches lose access to you, and your students stop sharing with you. When you import your exported archive afterwards, it brings back sharing only where you are the student, so an old archive can never undo a student's **Stop sharing**. A student who restores their own archive keeps sharing with the coaches in it. A coach who deletes their data and imports their own archive comes back with no students: each student who still wants to share enters the coach code again.
 

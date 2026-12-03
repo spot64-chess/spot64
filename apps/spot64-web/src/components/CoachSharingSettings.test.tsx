@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../api/client';
 import type { SharedCoachRead } from '../api/types';
@@ -16,9 +16,72 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('Coach sharing settings', () => {
+  it('downloads the ZIP only on click, shows loading and recovers locally from failure', async () => {
+    vi.spyOn(ApiClient, 'getSharedCoaches').mockResolvedValue(coaches());
+    const pending = Promise.withResolvers<Blob>();
+    const packet = new Blob(['packet bytes'], { type: 'application/zip' });
+    const download = vi.spyOn(ApiClient, 'getCoachPacket')
+      .mockReturnValueOnce(pending.promise)
+      .mockRejectedValueOnce(new Error('local server unavailable'))
+      .mockResolvedValueOnce(packet);
+    const create = vi.fn().mockReturnValue('blob:coach-packet');
+    const revoke = vi.fn();
+    vi.stubGlobal('URL', { createObjectURL: create, revokeObjectURL: revoke });
+    const clicked: Array<{ href: string; filename: string }> = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push({ href: this.href, filename: this.download });
+    });
+    render(<CoachSharingSettings />);
+    const sharing = screen.getByRole('region', { name: 'Share with a coach' });
+    await within(sharing).findByText('You do not share with a coach.');
+    expect(download).not.toHaveBeenCalled();
+    fireEvent.click(within(sharing).getByRole('button', { name: 'Download for your coach' }));
+    expect(within(sharing).getByRole('button', { name: 'Preparing…' })).toBeDisabled();
+    expect(create).not.toHaveBeenCalled();
+    await act(async () => { pending.resolve(packet); });
+    expect(download).toHaveBeenCalledExactlyOnceWith('player-1', expect.any(AbortSignal));
+    expect(create).toHaveBeenCalledExactlyOnceWith(packet);
+    expect(clicked).toEqual([{ href: 'blob:coach-packet', filename: 'spot64-coach-packet.zip' }]);
+    expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:coach-packet');
+    expect(document.querySelector('a[download]')).toBeNull();
+    fireEvent.click(within(sharing).getByRole('button', { name: 'Download for your coach' }));
+    expect(await within(sharing).findByRole('alert')).toHaveTextContent("Coach packet unavailable: Couldn't download the coach packet.");
+    expect(within(sharing).getByText('You do not share with a coach.')).toBeVisible();
+    fireEvent.click(within(sharing).getByRole('button', { name: 'Download for your coach' }));
+    await waitFor(() => expect(clicked).toHaveLength(2));
+    expect(within(sharing).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('aborts and discards old-player and unmounted downloads even when they resolve late', async () => {
+    vi.spyOn(ApiClient, 'getSharedCoaches').mockResolvedValue(coaches());
+    const old = Promise.withResolvers<Blob>();
+    const unmounted = Promise.withResolvers<Blob>();
+    const download = vi.spyOn(ApiClient, 'getCoachPacket')
+      .mockReturnValueOnce(old.promise).mockReturnValueOnce(unmounted.promise);
+    const create = vi.fn();
+    vi.stubGlobal('URL', { createObjectURL: create, revokeObjectURL: vi.fn() });
+    const view = render(<CoachSharingSettings />);
+    await screen.findByText('You do not share with a coach.');
+    fireEvent.click(screen.getByRole('button', { name: 'Download for your coach' }));
+    const oldSignal = download.mock.calls[0][1]!;
+    localStorage.setItem('spot64_player_id', 'player-2');
+    fireEvent(window, new Event('storage'));
+    expect(oldSignal.aborted).toBe(true);
+    expect(screen.getByRole('button', { name: 'Download for your coach' })).toBeEnabled();
+    await act(async () => { old.resolve(new Blob(['old owner'])); });
+    expect(create).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Download for your coach' }));
+    const currentSignal = download.mock.calls[1][1]!;
+    view.unmount();
+    expect(currentSignal.aborted).toBe(true);
+    await act(async () => { unmounted.resolve(new Blob(['unmounted owner'])); });
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it('shares with the trimmed code, refreshes the list and announces the coach by name', async () => {
     const read = vi.spyOn(ApiClient, 'getSharedCoaches').mockResolvedValueOnce(coaches()).mockResolvedValueOnce(coaches(ana));
     const share = vi.spyOn(ApiClient, 'shareWithCoach').mockResolvedValue(undefined);

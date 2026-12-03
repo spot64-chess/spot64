@@ -49,7 +49,7 @@ export function PatternCard({ report, owner = true, onNavigate, children }: {
       setDailyFallback(true);
     } finally { setPending(false); }
   };
-  return <Panel aria-label="Recurring pattern">
+  return <Panel id={owner ? 'recurring-pattern' : undefined} aria-label="Recurring pattern">
     <h2>Recurring pattern</h2>
     <p className="meta">From {report.eligible_game_count} analysed games. A pattern is the same mistake in {report.minimum_occurrences} different games.</p>
     {report.status === 'insufficient_data' ? <p>{owner ? `Analyse at least ${report.minimum_occurrences} of your games to look for patterns.`

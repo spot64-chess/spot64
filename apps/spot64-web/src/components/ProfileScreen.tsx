@@ -219,10 +219,10 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
       <section aria-label="Profile reports" className="profile-sections">
         <SkillsPanel progress={progress} patterns={patterns} error={progressError}
           onRetry={() => setProgressRequest(value => value + 1)} onNavigate={onNavigate} />
-        {patternsError ? <Panel title="Recurring pattern"><div role="alert"><p>Patterns unavailable: {patternsError}</p>
+        {patternsError ? <Panel id="recurring-pattern" title="Recurring pattern"><div role="alert"><p>Patterns unavailable: {patternsError}</p>
           <button onClick={() => setPatternsRequest(value => value + 1)}>Try again</button></div></Panel>
           : patterns ? <HabitPanel playerId={playerId} patterns={patterns} onNavigate={onNavigate} />
-            : <Panel title="Recurring pattern"><p role="status">Loading patterns…</p></Panel>}
+            : <Panel id="recurring-pattern" title="Recurring pattern"><p role="status">Loading patterns…</p></Panel>}
         <Panel title="Your ratings">
           {strengthError ? <div role="alert"><p>Ratings unavailable: {strengthError}</p><button onClick={refreshStrength}>Try again</button></div>
             : strength ? <>

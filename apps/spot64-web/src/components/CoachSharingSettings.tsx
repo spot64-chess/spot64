@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ApiClient, getActivePlayerId } from '../api/client';
 import type { SharedCoachRead } from '../api/types';
+import { isDesktop, saveCoachPacket } from '../platform';
 import { Button, Field, ListRow, Panel, StatusLine } from './Primitives';
 
 function readPlayer(): string | null {
@@ -32,6 +33,60 @@ export function CoachSharingSettings() {
     {playerId ? <PlayerCoachSharing key={playerId} playerId={playerId} />
       : <StatusLine>Create your player from Today to share with a coach.</StatusLine>}
   </Panel>;
+}
+
+function CoachPacketDownload({ playerId }: { playerId: string }) {
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState<ReactNode>(null);
+  const downloadRequest = useRef<AbortController | null>(null);
+
+  useEffect(() => () => { downloadRequest.current?.abort(); }, []);
+
+  async function downloadPacket() {
+    if (readPlayer() !== playerId) return;
+    const controller = new AbortController();
+    downloadRequest.current = controller;
+    setDownloading(true);
+    setDownloadError(null);
+    try {
+      const blob = await ApiClient.getCoachPacket(playerId, controller.signal);
+      if (controller.signal.aborted) return;
+      if (isDesktop()) {
+        const packet = await blob.arrayBuffer();
+        if (!controller.signal.aborted) await saveCoachPacket(packet);
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      try {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'spot64-coach-packet.zip';
+        document.body.append(link);
+        try {
+          link.click();
+        } finally {
+          link.remove();
+        }
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    } catch (cause) {
+      if (!controller.signal.aborted) {
+        setDownloadError(errorNotice(cause, 'download the coach packet'));
+      }
+    } finally {
+      if (!controller.signal.aborted) setDownloading(false);
+    }
+  }
+
+  return <>
+    <p>Download a ZIP with your patterns and positions from your games. Anyone you send it to sees those positions.</p>
+    <Button onClick={() => void downloadPacket()} disabled={downloading}>
+      {downloading ? 'Preparing…' : 'Download for your coach'}
+    </Button>
+    {downloading ? <StatusLine>Preparing your download…</StatusLine> : null}
+    {downloadError ? <StatusLine kind="error">Coach packet unavailable: {downloadError}</StatusLine> : null}
+  </>;
 }
 
 function PlayerCoachSharing({ playerId }: { playerId: string }) {
@@ -149,5 +204,6 @@ function PlayerCoachSharing({ playerId }: { playerId: string }) {
       })}
     </ul> : null}
     {notice ? <StatusLine kind={notice.kind}>{notice.message}</StatusLine> : null}
+    <CoachPacketDownload playerId={playerId} />
   </>;
 }

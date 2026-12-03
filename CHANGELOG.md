@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- **Profile → Before and after practice** now shows one link to practise, the games you still need, or a before-and-after comparison with two bars; **Download for your coach** is in **Settings → Share with a coach**.
 - In wide windows, pages with a board (**Play**, **Review**, **Analysis Board**, **Train**, a puzzle in **Puzzles**, **Opening Explorer** and a game in **Famous games**) widen to 1,720 px so the board and its panel use the space, and the panel beside a famous game's board now ends with the board. Text pages keep their readable width. For contributors, the two widths are the `--canvas-max` and `--canvas-board` tokens, and a page that shows a board takes the wider one without a rule of its own.
 - For contributors, the UI layout checks now also open a Daily puzzle, so a **Puzzles** round is checked for empty blocks, label case and line length like the other screens.
 - On **Opening Explorer**, **Train** and **Puzzles**, the panel beside the board now ends with the board on desktop instead of stopping short of it. For contributors, `Column`, `CardRow` and `BoardWithPanel` in `src/components/Layout.tsx` are the shared page layouts, shown on the style guide and named in the UI standard.

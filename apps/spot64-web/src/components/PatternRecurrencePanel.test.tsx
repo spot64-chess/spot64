@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../api/client';
 import type { PatternRecurrenceReport } from '../api/types';
@@ -19,29 +19,68 @@ export const recurrenceFixture: PatternRecurrenceReport = {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('before/after Progress', () => {
-  it('shows plain period counts, with intervals and coverage in one disclosure', async () => {
+  it('shows the rates and bars, with interval, coverage and sample details folded away', async () => {
     vi.spyOn(ApiClient, 'getPatternRecurrence').mockResolvedValue(recurrenceFixture);
     render(<PatternRecurrencePanel playerId="owner" />);
     const pattern = await screen.findByRole('region', { name: 'Missed capture' });
-    expect(within(pattern).getByText('Compared')).toBeInTheDocument();
-    const before = within(pattern).getByRole('region', { name: 'Before practice' });
-    expect(before).toHaveTextContent('3 games, 60 of your moves: 21 times (35.00 per 100 moves)');
-    expect(within(pattern).getByRole('region', { name: 'After practice' })).toHaveTextContent('3 games, 60 of your moves: 3 times (5.00 per 100 moves)');
-    expect(within(pattern).getByText(/First practised/)).toHaveTextContent(/First practised .*2026/);
-    expect(pattern.querySelector('time')).toHaveAttribute('datetime', '2026-10-10T12:00:00Z');
-    expect(within(pattern).queryByText(/Wilson interval/)).not.toBeInTheDocument();
+    expect(within(pattern).getByText('35 → 5 times per 100 moves')).toBeVisible();
+    const before = within(pattern).getByRole('meter', { name: 'Before practice' });
+    const after = within(pattern).getByRole('meter', { name: 'After practice' });
+    expect(before).toHaveAttribute('aria-valuetext', '35 times per 100 moves');
+    expect(after).toHaveAttribute('aria-valuetext', '5 times per 100 moves');
+    expect(before).toHaveAttribute('max', '35');
+    expect(after).toHaveAttribute('max', '35');
+    expect(before).toHaveAttribute('value', '35');
+    expect(after).toHaveAttribute('value', '5');
+    expect(screen.queryByRole('button', { name: 'Download for your coach' })).not.toBeInTheDocument();
     const summary = screen.getByText('How this is counted');
     const rules = summary.closest('details')!;
     expect(rules).not.toHaveAttribute('open');
+    expect(within(rules).getByText('3 games, 60 of your moves: 21 times.')).not.toBeVisible();
     fireEvent.click(summary);
     expect(rules).toHaveAttribute('open');
+    expect(within(rules).getByText('3 games, 60 of your moves: 21 times.')).toBeVisible();
+    expect(within(rules).getByText('3 games, 60 of your moves: 3 times.')).toBeVisible();
+    expect(within(rules).getByText(/First practised/)).toHaveTextContent(/First practised .*2026/);
     expect(within(rules).getByText('95% Wilson interval: 24.16–47.63 per 100 moves')).toBeVisible();
     expect(within(rules).getByText(/assume independent owner moves/)).toHaveTextContent('correlated');
     expect(within(rules).getByText('Unsupported candidate evidence: 1')).toBeVisible();
     expect(within(rules).getByText('Ambiguous played time: 2')).toBeVisible();
   });
 
-  it('collapses unpractised patterns into a single line, without extra sections', async () => {
+  it('keeps fractional rates readable and distinguishes a very small positive rate from zero', async () => {
+    const row = recurrenceFixture.patterns[0];
+    vi.spyOn(ApiClient, 'getPatternRecurrence').mockResolvedValue({ ...recurrenceFixture, patterns: [{
+      ...row,
+      before: { ...row.before, per_100_moves: 100 / 9 },
+      after: { ...row.after, per_100_moves: 0.006 },
+    }] });
+    render(<PatternRecurrencePanel playerId="owner" />);
+    expect(await screen.findByText('11.11 → <0.01 times per 100 moves')).toBeVisible();
+    expect(screen.getByRole('meter', { name: 'After practice' })).toHaveAttribute('aria-valuetext', '<0.01 times per 100 moves');
+  });
+
+  it.each([
+    { before: 5, after: 35, max: 35 },
+    { before: 0, after: 0, max: 1 },
+  ])('scales both bars together when rates are $before and $after', async ({ before, after, max }) => {
+    const row = recurrenceFixture.patterns[0];
+    vi.spyOn(ApiClient, 'getPatternRecurrence').mockResolvedValue({ ...recurrenceFixture, patterns: [{
+      ...row,
+      before: { ...row.before, per_100_moves: before },
+      after: { ...row.after, per_100_moves: after },
+    }] });
+    render(<PatternRecurrencePanel playerId="owner" />);
+    expect(await screen.findByText(`${before} → ${after} times per 100 moves`)).toBeVisible();
+    const beforeBar = screen.getByRole('meter', { name: 'Before practice' });
+    const afterBar = screen.getByRole('meter', { name: 'After practice' });
+    expect(beforeBar).toHaveAttribute('max', String(max));
+    expect(afterBar).toHaveAttribute('max', String(max));
+    expect(beforeBar).toHaveAttribute('value', String(before));
+    expect(afterBar).toHaveAttribute('value', String(after));
+  });
+
+  it('does not list unpractised patterns alongside practised patterns', async () => {
     const row = recurrenceFixture.patterns[0];
     vi.spyOn(ApiClient, 'getPatternRecurrence').mockResolvedValue({ ...recurrenceFixture, patterns: [
       row,
@@ -49,29 +88,44 @@ describe('before/after Progress', () => {
       { ...row, code: 'b', name: 'Allowed checkmate', first_training_at: null, status: 'not_enough_games' },
     ] });
     render(<PatternRecurrencePanel playerId="owner" />);
-    expect(await screen.findByText('Not practised yet: Knight fork, Allowed checkmate.')).toBeVisible();
+    expect(await screen.findByText('35 → 5 times per 100 moves')).toBeVisible();
+    expect(screen.queryByText('Knight fork')).not.toBeInTheDocument();
+    expect(screen.queryByText('Allowed checkmate')).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Knight fork' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Allowed checkmate' })).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Missed capture' })).toBeVisible();
   });
 
-  it('leaves insufficient rates unavailable and gives the required and actual game counts', async () => {
+  it('shows one progress line per practised pattern, without invented rates', async () => {
     const row = recurrenceFixture.patterns[0];
     vi.spyOn(ApiClient, 'getPatternRecurrence').mockResolvedValue({ ...recurrenceFixture, patterns: [{
       ...row, status: 'not_enough_games',
-      before: { ...row.before, games: 2, owner_moves: 40, occurrences: null, per_100_moves: null, wilson_95_per_100: null },
+      before: { ...row.before, games: 4, owner_moves: 80, occurrences: null, per_100_moves: null, wilson_95_per_100: null },
       after: { ...row.after, games: 1, owner_moves: 20, occurrences: null, per_100_moves: null, wilson_95_per_100: null },
+    }, {
+      ...row, code: 'fork', name: 'Knight fork', status: 'not_enough_games',
+      before: { ...row.before, games: 2, owner_moves: 40, per_100_moves: null, wilson_95_per_100: null },
+      after: { ...row.after, games: 0, owner_moves: 0, occurrences: null, per_100_moves: null, wilson_95_per_100: null },
     }] });
     render(<PatternRecurrencePanel playerId="owner" />);
-    expect(await screen.findByText('Not enough games yet: needs 3 games on each side with at least 20 of your moves; so far 2 before and 1 after.')).toBeVisible();
-    expect(screen.getAllByText('Not enough games')).toHaveLength(2);
-    expect(screen.queryByText(/0 times/)).not.toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Missed capture' })).toHaveTextContent('Missed capture · Before: 3 of 3 games · After: 1 of 3 games');
+    expect(screen.getByRole('region', { name: 'Knight fork' })).toHaveTextContent('Knight fork · Before: 2 of 3 games · After: 0 of 3 games');
+    expect(screen.queryByRole('meter')).not.toBeInTheDocument();
+    expect(screen.queryByText(/times per 100 moves/)).not.toBeInTheDocument();
   });
 
-  it('explains an empty report in one line', async () => {
-    vi.spyOn(ApiClient, 'getPatternRecurrence').mockResolvedValue({ ...recurrenceFixture, patterns: [] });
+  it.each([
+    { patterns: [] },
+    { patterns: [{ ...recurrenceFixture.patterns[0], first_training_at: null, status: 'not_enough_games' as const }] },
+  ])('shows only an invitation to practise when nothing has been practised', async ({ patterns }) => {
+    vi.spyOn(ApiClient, 'getPatternRecurrence').mockResolvedValue({ ...recurrenceFixture, patterns });
     render(<PatternRecurrencePanel playerId="owner" />);
-    expect(await screen.findByText('Practise a recurring pattern to see whether it shows up less in your games.')).toBeVisible();
+    const link = await screen.findByRole('link', { name: 'Practise a recurring pattern' });
+    expect(link.closest('p')).toHaveTextContent('Practise a recurring pattern to see whether it shows up less in your games.');
+    expect(link).toHaveAttribute('href', '#recurring-pattern');
+    expect(screen.queryByText('How this is counted')).not.toBeInTheDocument();
+    expect(screen.queryByRole('meter')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('keeps failure and retry local and discards another owner’s late response', async () => {
@@ -86,67 +140,9 @@ describe('before/after Progress', () => {
     old.resolve({ ...recurrenceFixture, player_id: 'old-owner' });
     expect(screen.getByText('Other Profile panel')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText('Compared')).toBeInTheDocument();
+    expect(await screen.findByText('35 → 5 times per 100 moves')).toBeInTheDocument();
     expect(read).toHaveBeenLastCalledWith('owner');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('downloads exactly one ZIP only on click, shows loading and recovers locally from failure', async () => {
-    vi.spyOn(ApiClient, 'getPatternRecurrence').mockResolvedValue(recurrenceFixture);
-    const pending = Promise.withResolvers<Blob>();
-    const packet = new Blob(['packet bytes'], { type: 'application/zip' });
-    const download = vi.spyOn(ApiClient, 'getCoachPacket')
-      .mockReturnValueOnce(pending.promise)
-      .mockRejectedValueOnce(new Error('local server unavailable'))
-      .mockResolvedValueOnce(packet);
-    const create = vi.fn().mockReturnValue('blob:coach-packet');
-    const revoke = vi.fn();
-    vi.stubGlobal('URL', { createObjectURL: create, revokeObjectURL: revoke });
-    const clicked: Array<{ href: string; filename: string }> = [];
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
-      clicked.push({ href: this.href, filename: this.download });
-    });
-    render(<PatternRecurrencePanel playerId="owner" />);
-    await screen.findByText('Compared');
-    expect(download).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Download for your coach' }));
-    expect(screen.getByRole('button', { name: 'Preparing…' })).toBeDisabled();
-    expect(create).not.toHaveBeenCalled();
-    await act(async () => { pending.resolve(packet); });
-    expect(download).toHaveBeenCalledExactlyOnceWith('owner', expect.any(AbortSignal));
-    expect(create).toHaveBeenCalledExactlyOnceWith(packet);
-    expect(clicked).toEqual([{ href: 'blob:coach-packet', filename: 'spot64-coach-packet.zip' }]);
-    expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:coach-packet');
-    expect(document.querySelector('a[download]')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Download for your coach' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent("Coach packet unavailable: Couldn't download the coach packet.");
-    expect(screen.getByText('Compared')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Download for your coach' }));
-    await waitFor(() => expect(clicked).toHaveLength(2));
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  });
-
-  it('aborts and discards old-owner and unmounted downloads even if the transport resolves late', async () => {
-    vi.spyOn(ApiClient, 'getPatternRecurrence').mockResolvedValue(recurrenceFixture);
-    const old = Promise.withResolvers<Blob>();
-    const unmounted = Promise.withResolvers<Blob>();
-    const download = vi.spyOn(ApiClient, 'getCoachPacket')
-      .mockReturnValueOnce(old.promise).mockReturnValueOnce(unmounted.promise);
-    const create = vi.fn();
-    vi.stubGlobal('URL', { createObjectURL: create, revokeObjectURL: vi.fn() });
-    const view = render(<PatternRecurrencePanel playerId="old-owner" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Download for your coach' }));
-    const oldSignal = download.mock.calls[0][1]!;
-    view.rerender(<PatternRecurrencePanel playerId="owner" />);
-    expect(oldSignal.aborted).toBe(true);
-    expect(screen.getByRole('button', { name: 'Download for your coach' })).toBeEnabled();
-    await act(async () => { old.resolve(new Blob(['old owner'])); });
-    expect(create).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Download for your coach' }));
-    const currentSignal = download.mock.calls[1][1]!;
-    view.unmount();
-    expect(currentSignal.aborted).toBe(true);
-    await act(async () => { unmounted.resolve(new Blob(['unmounted owner'])); });
-    expect(create).not.toHaveBeenCalled();
-  });
 });
