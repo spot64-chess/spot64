@@ -54,6 +54,14 @@ const showFactors = async (page: Page) => {
   await page.getByRole('button', { name: 'Show factors' }).click({ timeout: 30_000 });
   await healthRows(page);
 };
+/** Starts a Daily puzzle, or keeps the one a smaller window already started: the round resumes on load. */
+const startPuzzle = async (page: Page) => {
+  const workspace = page.getByRole('region', { name: 'Puzzle workspace' });
+  const start = page.getByRole('button', { name: /^Start / });
+  await expect(workspace.or(start)).toBeVisible({ timeout: 30_000 });
+  if (!await workspace.isVisible()) await start.click();
+  await expect(page.getByRole('region', { name: 'Current puzzle' })).toBeVisible({ timeout: 30_000 });
+};
 
 const SCREENS: Screen[] = [
   { name: 'today', path: () => '/' },
@@ -64,6 +72,7 @@ const SCREENS: Screen[] = [
   { name: 'import', path: () => '/import' },
   { name: 'training', path: () => '/training', board: true },
   { name: 'puzzles', path: () => '/puzzles', board: true },
+  { name: 'puzzle round', path: () => '/puzzles', board: true, open: startPuzzle },
   { name: 'profile', path: () => '/profile' },
   { name: 'library', path: () => '/library' },
   { name: 'explorer', path: () => '/explorer', board: true },
@@ -78,7 +87,7 @@ interface Known { screen: string; check: Check; sizes: Size[]; detail: RegExp; i
 
 /** Failures with an open issue each. Remove an entry with the fix; a stale entry fails the check. */
 const KNOWN: Known[] = [
-  ...['play', 'training', 'puzzles', 'explorer', 'famous'].map(screen =>
+  ...['play', 'training', 'puzzles', 'puzzle round', 'explorer', 'famous'].map(screen =>
     ({ screen, check: 'wide window' as const, sizes: ['wide', 'very wide'] as Size[], detail: /canvas/, issue: '#80' })),
 ];
 
