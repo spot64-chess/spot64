@@ -36,8 +36,8 @@ const student: CoachStudentSummary = {
   patterns: {
     player_id: 'student-1', minimum_occurrences: 3, eligible_game_count: 3, status: 'recurring_diagnosis',
     recurring_diagnoses: [{
-      diagnosis: 'tactics.fork.knight', name: 'Knight fork', occurrence_count: 3, game_ids: ['game-1', 'game-2', 'game-3'],
-      evidence_references: ['evidence-1'], template: 'A knight forks two pieces.', total_occurrences: 4, scored_occurrences: 3, observed_loss: 0.6,
+      diagnosis: 'tactics.fork.knight', name: 'Knight fork', occurrence_count: 3,
+      template: 'A knight forks two pieces.', total_occurrences: 4, scored_occurrences: 3, observed_loss: 0.6,
     }],
   },
 };

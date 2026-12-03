@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, datetime
 from typing import Any, Literal
 from uuid import UUID
@@ -751,7 +752,7 @@ def test_patterns_report_partial_scored_coverage_without_imputing_missing_loss(
     assert sum(move["loss"] is None for move in pattern["supporting_moves"]) == 1
 
 
-def test_coach_patterns_keep_cost_support_coverage_but_not_owner_actions(
+def test_coach_patterns_keep_cost_support_coverage_but_not_owner_actions_or_game_links(
     client: TestClient, db_session: Session
 ) -> None:
     player_id = "pattern-student"
@@ -762,9 +763,14 @@ def test_coach_patterns_keep_cost_support_coverage_but_not_owner_actions(
         headers={"Authorization": f"Bearer {student_token}"},
     )
     assert link.status_code == 201
-    for _ in range(3):
+    student_links: list[str] = []
+    for index in range(3):
         game = create_report_game(db_session, player_id)
-        create_report_lesson(db_session, game, "threat_processing.missed_capture", with_review=True)
+        evidence_ref = f"student-evidence-{index}"
+        student_links += [str(game.id), evidence_ref]
+        create_report_lesson(
+            db_session, game, "threat_processing.missed_capture", evidence_ref, with_review=True
+        )
     db_session.commit()
     owner = client.get(
         f"/v1/players/{player_id}/patterns",
@@ -774,24 +780,40 @@ def test_coach_patterns_keep_cost_support_coverage_but_not_owner_actions(
         "/v1/coaches/pattern-coach/dashboard",
         headers={"Authorization": f"Bearer {coach_token}"},
     )
-    assert owner.status_code == dashboard.status_code == 200
-    summary = dashboard.json()["students"][0]["patterns"]
-    assert summary["eligible_game_count"] == 3
-    pattern = summary["recurring_diagnoses"][0]
+    detail = client.get(
+        f"/v1/coaches/pattern-coach/students/{player_id}",
+        headers={"Authorization": f"Bearer {coach_token}"},
+    )
+    assert owner.status_code == dashboard.status_code == detail.status_code == 200
     owner_pattern = owner.json()["recurring_diagnoses"][0]
-    for key in (
-        "diagnosis",
-        "name",
-        "template",
-        "occurrence_count",
-        "total_occurrences",
-        "scored_occurrences",
-        "observed_loss",
-    ):
-        assert pattern[key] == owner_pattern[key]
-    assert "supporting_moves" not in pattern
-    assert "practice_themes" not in pattern
-    assert "practice_actions" not in pattern
+    # The student's own report links each occurrence to their games and evidence.
+    assert set(owner_pattern["game_ids"]) | set(owner_pattern["evidence_references"]) == set(
+        student_links
+    )
+    for summary in (dashboard.json()["students"][0]["patterns"], detail.json()["patterns"]):
+        assert summary["eligible_game_count"] == 3
+        pattern = summary["recurring_diagnoses"][0]
+        for key in (
+            "diagnosis",
+            "name",
+            "template",
+            "occurrence_count",
+            "total_occurrences",
+            "scored_occurrences",
+            "observed_loss",
+        ):
+            assert pattern[key] == owner_pattern[key]
+        assert pattern["occurrence_count"] == 3
+        for key in (
+            "game_ids",
+            "evidence_references",
+            "supporting_moves",
+            "practice_themes",
+            "practice_actions",
+        ):
+            assert key not in pattern
+        # The coach cannot open the student's games, so no link to them appears anywhere.
+        assert not [value for value in student_links if value in json.dumps(summary)]
     assert (
         client.get(
             f"/v1/players/{player_id}/patterns",

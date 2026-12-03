@@ -71,18 +71,20 @@ class PatternMoveRead(BaseModel):
 
 
 class DiagnosisPatternSummaryRead(BaseModel):
+    """A recurring pattern as a coach sees it: no links to the student's own games or evidence."""
+
     diagnosis: str
     name: str
     template: str
     occurrence_count: int
-    game_ids: list[str]
-    evidence_references: list[str]
     total_occurrences: int
     scored_occurrences: int
     observed_loss: float | None
 
 
 class DiagnosisPatternRead(DiagnosisPatternSummaryRead):
+    game_ids: list[str]
+    evidence_references: list[str]
     supporting_moves: list[PatternMoveRead]
     practice_themes: list[str]
 

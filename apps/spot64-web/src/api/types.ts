@@ -889,8 +889,14 @@ export interface EvidenceReport {
   evidence_items: EvidenceItemRead[];
 }
 
+/** A recurring pattern as a coach sees it: no links to the student's own games or evidence. Its optional
+    supporting moves and practice themes are absent too. */
+export type DiagnosisPatternSummaryRead = Omit<DiagnosisPatternRead, 'game_ids' | 'evidence_references'>;
+
 /** A student's recurring patterns as their coach sees them: no links into the student's games. */
-export type PatternsSummaryReport = Omit<PatternsReport, 'skill_moves'>;
+export type PatternsSummaryReport = Omit<PatternsReport, 'skill_moves' | 'recurring_diagnoses'> & {
+  recurring_diagnoses: DiagnosisPatternSummaryRead[];
+};
 
 /** One row of the coach's student list. */
 export interface CoachStudentSummary {
