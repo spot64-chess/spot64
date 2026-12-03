@@ -367,7 +367,8 @@ function App() {
       screen = <DailyTrainingScreen />;
       break;
     case '/puzzles':
-      screen = <PuzzlesScreen key={puzzleLibraryRevision} />;
+      // Puzzles reads its themed or lesson practice from the address once, so a new query is a new screen.
+      screen = <PuzzlesScreen key={`${puzzleLibraryRevision}:${search}`} />;
       break;
     case '/profile':
       screen = <ProfileScreen onNavigate={navigate} />;

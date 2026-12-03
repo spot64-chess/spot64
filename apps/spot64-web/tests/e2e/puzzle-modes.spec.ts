@@ -74,3 +74,34 @@ test('keyboard chooses modes, finishes before switching, resumes binding and exp
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await testInfo.attach('mode-keyboard-tree', { body: await page.locator('main').ariaSnapshot(), contentType: 'text/plain' });
 });
+
+test('Puzzles in the phone navigation leaves themed practice, and Back returns to it', async ({ page }) => {
+  await prepareToday(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const starts: unknown[] = [];
+  const streak = { current: 0, best: 0, reset_reason: null };
+  await page.route('**/v1/puzzles/**', async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith('/modes')) return route.fulfill({ json: { themes: ['fork'], streak } });
+    if (path.endsWith('/active')) return route.fulfill({ json: { status: 'idle', run: null, daily, streak, message: 'Choose a practice mode, then Start.' } });
+    if (path.endsWith('/runs') && request.method() === 'POST') {
+      starts.push(request.postDataJSON());
+      return route.fulfill({ json: { status: 'exhausted', run: null, daily, streak, message: 'No unseen fork puzzles.' } });
+    }
+    throw new Error(`Unexpected puzzle request ${request.method()} ${path}`);
+  });
+  await page.goto('/puzzles?theme=fork');
+  await expect(page.getByRole('radio', { name: 'Theme', exact: true })).toBeChecked();
+  expect(starts).toEqual([{ mode: 'theme', theme: 'fork' }]);
+
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Puzzles', exact: true }).click();
+  await expect(page).toHaveURL(/\/puzzles$/);
+  await expect(page.getByRole('radio', { name: 'Daily', exact: true })).toBeChecked();
+  expect(starts).toHaveLength(1);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/puzzles\?theme=fork$/);
+  await expect(page.getByRole('radio', { name: 'Theme', exact: true })).toBeChecked();
+  expect(starts).toEqual([{ mode: 'theme', theme: 'fork' }, { mode: 'theme', theme: 'fork' }]);
+});

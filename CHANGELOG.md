@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- Changing your level on **Profile** after **Skip introduction** no longer brings the introduction back to **Today**, and selecting **Puzzles** in the navigation from a themed or lesson puzzle link now opens the Puzzles start page, with Back returning to that practice.
 - **Coach** no longer receives the IDs of a student's games and evidence with their recurring pattern, which a coach cannot open; the pattern and its counts are unchanged. The user guide now says that a coach who deletes and restores their data comes back with no students.
 
 ## [0.2.0] - 2026-12-03

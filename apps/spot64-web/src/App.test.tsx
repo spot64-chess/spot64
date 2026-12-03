@@ -319,6 +319,35 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Ana' })).toBeInTheDocument();
   });
 
+  it('leaves themed practice through Puzzles in the navigation, and Back returns to it', async () => {
+    const catalog = {
+      run: null, message: '',
+      daily: {
+        utc_day: '2026-11-13', rating: 1200, rated_count: 0, provisional: true,
+        overdue_count: 0, total: 10, completed: 0, remaining: 10,
+        actual_mix: { due: 0, weak: 0, exploration: 10 }, message: '',
+      },
+      streak: { current: 0, best: 0, reset_reason: null },
+    };
+    vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ ...catalog, status: 'idle' });
+    vi.mocked(ApiClient.startPuzzleRun).mockResolvedValue({ ...catalog, status: 'exhausted', message: 'No unseen fork puzzles.' });
+    window.history.replaceState(null, '', '/puzzles?theme=fork');
+    render(<App />);
+    await waitFor(() => expect(ApiClient.startPuzzleRun).toHaveBeenCalledWith({ mode: 'theme', theme: 'fork' }));
+    expect(await screen.findByRole('radio', { name: 'Theme' })).toBeChecked();
+
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('button', { name: 'Puzzles' }));
+    expect(window.location.search).toBe('');
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Daily' })).toBeChecked());
+    expect(ApiClient.startPuzzleRun).toHaveBeenCalledTimes(1);
+
+    window.history.back();
+    await waitFor(() => expect(ApiClient.startPuzzleRun).toHaveBeenCalledTimes(2));
+    expect(ApiClient.startPuzzleRun).toHaveBeenLastCalledWith({ mode: 'theme', theme: 'fork' });
+    expect(window.location.search).toBe('?theme=fork');
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Theme' })).toBeChecked());
+  });
+
   it('renders an explicit missing-route state', () => {
     window.history.replaceState(null, '', '/missing');
 
