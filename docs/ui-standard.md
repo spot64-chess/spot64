@@ -18,17 +18,17 @@ Every screen of the web client follows these rules, and so does the desktop app,
 
 ## Errors
 
-- Show every error through the wording layer in `src/errorWords.ts`: `ErrorNotice` or `errorNotice(error, action)` says what failed and what to do next ("Couldn't load the famous games. Check your connection and try again."), and puts the raw text under **Details**.
-- Components never render `error.message`, `String(error)` or an error in a template string. A new server error code that needs its own advice gets a line in `codeAdvice`.
+- Show every error with `ErrorNotice` or `errorNotice(error, action)` from `src/components/ErrorNotice.tsx`. Its words come from `errorWords` in `src/errorWords.ts`: what failed and what to do next ("Couldn't load the famous games. Check your connection and try again."), with the raw text under **Details**.
+- Client code never renders `error.message`, `String(error)` or an error in a template string. A new server error code that needs its own advice gets a line in `codeAdvice`.
 - No error is swallowed: every failure still shows, in words a player understands.
 
 ## Layout
 
 ### Canvas widths
 
-- `.app-canvas` holds every page and caps it at `--canvas-max` (1,360 px). Widths, gaps and spacing are tokens in `src/tokens.css`.
+- `.app-canvas` holds every page and caps it at `--canvas-max` (1,360 px). Analysis, game review and a game in progress on Play widen it to 1,720 px with their own rules; [#80](https://github.com/spot64-chess/spot64/issues/80) replaces these with canvas widths that pages choose by layout. Widths, gaps and spacing are tokens in `src/tokens.css`.
 - On every page, no paragraph is wider than 80 characters, so text pages (Today, Profile, Settings, Coach, Library) keep a readable line in wide windows.
-- Board pages (Play, Review, Analysis, Puzzles, Train, Explorer, Famous Games) put the panel beside the board from 900 px and below it on narrower windows (`.board-workspace`). In a window 1,920 px or wider they use at least 1,600 px of it. [#80](https://github.com/spot64-chess/spot64/issues/80) adds the wider canvas they need; until then, the automatic checks list the board pages that don't as known failures.
+- Board pages (Play, Review, Analysis, Puzzles, Train, Explorer, Famous Games) put the panel beside the board from 960 px and below it on narrower windows (`.board-workspace`). In a window 1,920 px or wider they use at least 1,600 px of it. Until #80 lands, the automatic checks list the board pages that don't as known failures.
 
 ### No empty blocks
 
@@ -41,8 +41,8 @@ Shared layout components for a single column, a row of cards and a board with it
 ## Empty and loading states
 
 - **Loading** is one line that names what is loading: `LoadingLine` from `src/components/Primitives.tsx` ("Loading lesson packs…").
-- **Nothing yet** is one line that says what will appear and how to get there, with the link or button that does it ("Practise a recurring pattern to see whether it shows up less in your games."). It is not a set of empty panels, empty tables or several blocks that each say "nothing yet".
-- **Not enough data yet** is one line per item with its progress ("Before: 3 of 3 games · After: 1 of 3 games").
+- **Nothing yet** is one line that says what will appear and how to get there, with the link or button that does it. It is not a set of empty panels, empty tables or several blocks that each say "nothing yet". [#81](https://github.com/spot64-chess/spot64/issues/81) brings Profile's **Before and after practice** to this: "Practise a recurring pattern to see whether it shows up less in your games.", with a link to practise.
+- **Not enough data yet** is one line per item with its progress, such as #81's "Before: 3 of 3 games · After: 1 of 3 games".
 - A screen with nothing to show at all (no games yet) uses `EmptyState` with one action.
 
 ## Automatic checks
@@ -50,10 +50,10 @@ Shared layout components for a single column, a row of cards and a board with it
 | Check | What it rejects | Where it runs |
 |---|---|---|
 | `spot64-ui/no-code-words` (oxlint) | A code spelled as words outside `src/labels.ts` | `pnpm lint`; CI's web job |
-| `spot64-ui/no-raw-errors` (oxlint) | Raw error text in a component | `pnpm lint`; CI's web job |
+| `spot64-ui/no-raw-errors` (oxlint) | Raw error text shown from client code in `src/` | `pnpm lint`; CI's web job |
 | UI layout checks (`apps/spot64-web/tests/design/layout.ts`) | A label that starts with a lowercase letter; an item ending more than 160 px above the tallest item in its grid row; a board page narrower than 1,600 px in a window 1,920 px or wider; a paragraph wider than 80 characters | CI's **UI layout checks** job for web or Python changes; locally `scripts/check.sh ui` |
 
-The layout checks open every screen against a real seeded server at 1000 × 800, 1440 × 900, 1920 × 1080, 2560 × 1300 and as a 390 × 844 phone, and attach a picture of each size that fails. A new screen gets an entry in `SCREENS` in `layout.ts`: `board: true` for a board page, and `open` for content that sits behind a button.
+The layout checks open each screen listed in `SCREENS` in `layout.ts` against a real seeded server at 1000 × 800, 1440 × 900, 1920 × 1080, 2560 × 1300 and as a 390 × 844 phone, and attach a picture of each size that fails. A new screen gets an entry there: `board: true` for a board page, and `open` for content that sits behind a button.
 
 The design picture suite's access checks (`tests/design/access.ts`: contrast, keyboard access, reduced motion) run by hand until [#83](https://github.com/spot64-chess/spot64/issues/83) puts them in CI.
 
@@ -61,5 +61,5 @@ The design picture suite's access checks (`tests/design/access.ts`: contrast, ke
 
 - **A proper name** that keeps its own case: add it to `PROPER_NAMES` in `src/labels.ts`. `sentenceCase` and the text-case check both read it.
 - **A known failure** of the layout checks: add an entry to `KNOWN` in `layout.ts` with the screen, the check, only the sizes where it happens, a `detail` pattern that matches the failure, and the open issue that fixes it. List the entry in the pull request. An entry that no longer fails at one of its sizes fails the check, so the fix removes it.
-- **The lint rules** are off only in the modules that do the work they protect (`src/labels.ts`, `src/errorWords.ts`, `src/api/`, `src/platform.ts`) and in tests. Other code goes through those modules instead.
+- **The lint rules** are off only where the work they protect is done: `no-code-words` in `src/labels.ts`; `no-raw-errors` in `src/labels.ts`, `src/errorWords.ts`, `src/api/` and `src/platform.ts`; both in tests, `lint/` and `scripts/`. Other code goes through those modules instead.
 - A sticky item, such as the Settings index, is not checked for empty blocks.
