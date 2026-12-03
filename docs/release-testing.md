@@ -4,7 +4,7 @@ This is the **Test** step of [rule 32](../CONTRIBUTING.md#pull-requests-ci-and-r
 
 Testers get the candidate either way:
 
-- **In the app:** tick **Get Preview builds** in **Settings → Updates**; the app checks at once. Preview players receive a version's release candidates, because `X.Y.Z` is newer than every `X.Y.Z-preview` build. While such a candidate is being tested, no Preview builds are published, so Preview players stay on the candidate until it is promoted to Stable, even though `main` already carries the next version. A later patch candidate of a version that is already Stable is older than the Preview builds, so install it by hand.
+- **In the app:** tick **Get Preview builds** in **Settings → Updates**; the app checks at once. Preview players receive a version's release candidates, because `X.Y.Z` is newer than every `X.Y.Z-preview` build. While such a candidate is being tested, no Preview builds are published, so Preview players stay on the candidate until it is promoted to Stable, even though `main` already carries the next version. Once a Preview build of the next version is out, a later patch candidate of a Stable version is older than it, so install that candidate by hand.
 - **By hand:** download it from its release page, `https://github.com/spot64-chess/spot64/releases/tag/vX.Y.Z`. Use this for the `.deb`, which never updates itself, and for a first install.
 
 ## Who tests where
