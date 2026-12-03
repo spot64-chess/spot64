@@ -735,6 +735,35 @@ def test_skipped_without_declaration_cannot_claim_historical_completion(
     _reject(client, db_session, archive, headers)
 
 
+def test_level_declared_after_skip_stays_skipped_and_restores_from_its_archive(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    _, headers = _owner_archive(client, db_session, status="skipped", placed=False)
+    declared = client.post(
+        f"/v1/players/{PLAYER_ID}/onboarding",
+        headers=headers,
+        json={"action": "declare", "declared_level": "club"},
+    )
+    assert declared.status_code == 200, declared.text
+    row = declared.json()
+    assert row["status"] == "skipped"
+    assert row["declared_level"] == "club"
+    assert row["intro_started_at"] == row["skipped_at"]
+    exported = client.post("/v1/exports", json={"player_id": PLAYER_ID}, headers=headers)
+    assert exported.status_code == 200, exported.text
+    _delete(client, headers)
+    restored = client.post("/v1/imports", json=exported.json(), headers=headers)
+    assert restored.status_code == 200, restored.text
+    after = client.get(f"/v1/players/{PLAYER_ID}/onboarding", headers=headers)
+    assert after.status_code == 200
+    assert {key: after.json()[key] for key in ("status", "declared_level", "skipped_at")} == {
+        "status": "skipped",
+        "declared_level": "club",
+        "skipped_at": row["skipped_at"],
+    }
+
+
 def test_introductory_archive_continues_across_daily_sets(
     client: TestClient,
     db_session: Session,

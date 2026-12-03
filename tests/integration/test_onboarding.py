@@ -90,13 +90,16 @@ def test_skip_continue_later_and_existing_opt_in_preserve_identity(
     skipped = state(client, auth)
     assert skipped["status"] == "skipped"
     assert skipped["intro_started_at"] is None
-    # Changing the level after skipping changes only the level and its suggestion.
+    # Changing the level after skipping keeps the introduction skipped; the level's clock
+    # starts at the skip, so the skip never precedes it.
     changed = declare(client, auth, "beginner")
     assert changed["declared_level"] == "beginner"
     assert changed["suggested_bot_level"] == LEVEL_MAPPING["beginner"]
-    assert {key: changed[key] for key in ("status", "skipped_at", "intro_started_at")} == {
-        key: skipped[key] for key in ("status", "skipped_at", "intro_started_at")
+    assert {key: changed[key] for key in ("status", "skipped_at")} == {
+        key: skipped[key] for key in ("status", "skipped_at")
     }
+    assert changed["intro_started_at"] == skipped["skipped_at"]
+    assert changed["intro_started"] == 0
     assert state(client, auth) == changed
     row = db_session.get(PlayerOnboarding, "puzzle-player")
     db_session.delete(row)

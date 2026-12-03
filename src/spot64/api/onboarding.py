@@ -157,9 +157,13 @@ def update_onboarding(
         row.declared_level = update.declared_level
         row.suggested_bot_level = LEVEL_MAPPING[update.declared_level]
         row.mapping_version = MAPPING_VERSION
-        # Changing the level after Skip introduction changes only the level and its
-        # suggestion; anyone else (including an existing player opting in) starts it.
-        if row.status != "skipped":
+        if row.status == "skipped":
+            # Changing the level after Skip introduction keeps it skipped. A level always
+            # comes with its clock (archives restore only both together); one declared after
+            # the skip starts at the skip, so the skip never precedes the start.
+            row.intro_started_at = row.intro_started_at or row.skipped_at
+        else:
+            # Anyone else, including an existing player opting in, starts the introduction.
             row.intro_started_at = row.intro_started_at or puzzle_practice.utc_now()
             row.status = "completed" if row.completed_at is not None else "in_progress"
     elif update.declared_level is not None:
