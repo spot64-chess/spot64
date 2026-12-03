@@ -264,6 +264,15 @@ export function PuzzlesScreen() {
     <p>{error.content}</p>
     <Button disabled={pending} onClick={() => void error.retry()}>Retry</Button>
   </div> : null;
+  // The streak comes from the practice modes too, so it still shows when the daily set fails to load.
+  const streakProgress = streak ? <>
+    <p>Solve streak: {streak.current} · best {streak.best}</p>
+    {streak.reset_reason ? <p>{STREAK_RESETS[streak.reset_reason] ?? 'Your last streak has ended.'}</p> : null}
+  </> : null;
+  const streakRules = streak ? <details className="puzzles-disclosure">
+    <summary>Solve streak rules</summary>
+    <p>Each Solve streak puzzle you solve without a hint adds one. A hint, three wrong moves or giving up ends the streak; a wrong move before the third does not. Daily and Theme puzzles do not change it.</p>
+  </details> : null;
   return <section className="puzzles-screen working-screen" aria-labelledby="puzzles-title" aria-busy={pending}>
     <h1 id="puzzles-title">Puzzles</h1>
     <div className="visually-hidden" role="status" aria-label="Puzzle progress" aria-live="polite">{progressMessages.length ? `Puzzle progress: ${progressMessages.join(' ')}` : ''}</div>
@@ -394,18 +403,17 @@ export function PuzzlesScreen() {
         { label: 'Spot64 puzzle rating', value: Math.round(daily.rating), note: `${daily.provisional ? 'Provisional, ' : ''}${daily.rated_count} rated ${daily.rated_count === 1 ? 'puzzle' : 'puzzles'}` },
         { label: 'Completed today', value: `${daily.completed} / ${daily.total}`, note: `${daily.remaining} remaining · ${daily.overdue_count} overdue reviews` },
       ]} />
-      {streak ? <p>Solve streak: {streak.current} · best {streak.best}</p> : null}
-      {streak?.reset_reason ? <p>{STREAK_RESETS[streak.reset_reason] ?? 'Your last streak has ended.'}</p> : null}
+      {streakProgress}
       <details className="puzzles-disclosure">
         <summary>Daily set details</summary>
         <p>Today’s set: {daily.actual_mix.due} to look at again, {daily.actual_mix.weak} linked to your mistakes, {daily.actual_mix.exploration} new.</p>
         <p>{daily.message}</p>
         <p>Up to 10 puzzles a day; a new set starts at midnight UTC. Reloading or choosing Next puzzle does not change the set, and an unfinished puzzle comes back first.</p>
       </details>
-      {streak ? <details className="puzzles-disclosure">
-        <summary>Solve streak rules</summary>
-        <p>Each Solve streak puzzle you solve without a hint adds one. A hint, three wrong moves or giving up ends the streak; a wrong move before the third does not. Daily and Theme puzzles do not change it.</p>
-      </details> : null}
+      {streakRules}
+    </Panel> : streak ? <Panel className="puzzles-summary" aria-label="Solve streak progress">
+      {streakProgress}
+      {streakRules}
     </Panel> : null}
     <details className="puzzles-disclosure puzzles-rules">
       <summary>Rating and practice rules</summary>

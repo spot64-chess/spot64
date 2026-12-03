@@ -126,6 +126,16 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     expect(screen.getByRole('status', { name: 'Puzzle progress' })).not.toHaveTextContent('Loading');
     expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
   });
+  it('still shows the solve streak from the practice modes when the daily set fails to load', async () => {
+    vi.mocked(ApiClient.getPuzzleModes).mockResolvedValue({ themes: ['fork'], streak: { current: 0, best: 5, reset_reason: 'hint' } });
+    vi.mocked(ApiClient.getActivePuzzleRun).mockRejectedValue(new Error('Puzzle service unavailable'));
+    render(<PuzzlesScreen />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Puzzle service unavailable');
+    const progress = await screen.findByLabelText('Solve streak progress');
+    expect(progress).toHaveTextContent('Solve streak: 0 · best 5');
+    expect(progress).toHaveTextContent('Your last streak ended when you used a hint.');
+    expect(screen.queryByLabelText('Daily puzzle practice')).not.toBeInTheDocument();
+  });
   it('resumes the post-setup position with solver orientation and no leaked future line', async () => {
     await mount();
     expect(ApiClient.getActivePuzzleRun).toHaveBeenCalledWith();
