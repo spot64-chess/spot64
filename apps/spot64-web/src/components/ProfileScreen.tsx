@@ -232,7 +232,7 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
         </Panel>
         <InsightsPanel insights={insights} error={insightsError} onRetry={() => setInsightsRequest(value => value + 1)} />
       </section>
-      <PatternRecurrencePanel key={playerId} playerId={playerId} />
+      <PatternRecurrencePanel key={playerId} playerId={playerId} canPractise={!!patterns?.recurring_diagnoses.length} />
     </div>
   );
 }

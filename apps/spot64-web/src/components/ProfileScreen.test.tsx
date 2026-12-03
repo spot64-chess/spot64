@@ -39,6 +39,15 @@ const sparse: PatternsReport = {
   status: 'insufficient_data', recurring_diagnoses: [], skill_moves: {},
 };
 
+const recurring: PatternsReport = {
+  ...sparse, eligible_game_count: 3, status: 'recurring_diagnosis',
+  recurring_diagnoses: [{
+    diagnosis: 'tactics.fork.knight', name: 'Knight fork', occurrence_count: 3,
+    game_ids: ['game-1', 'game-2', 'game-3'], evidence_references: ['evidence-1'],
+    template: 'A knight forks two pieces.', total_occurrences: 4, scored_occurrences: 3, observed_loss: 0.6,
+  }],
+};
+
 const progress: PlayerProgressReport = {
   player_id: 'profile-player',
   skills: [
@@ -225,14 +234,7 @@ describe('ProfileScreen', () => {
   });
 
   it('renders a recurring pattern by name, never by code', async () => {
-    renderProfile({
-      ...sparse, eligible_game_count: 3, status: 'recurring_diagnosis',
-      recurring_diagnoses: [{
-        diagnosis: 'tactics.fork.knight', name: 'Knight fork', occurrence_count: 3,
-        game_ids: ['game-1', 'game-2', 'game-3'], evidence_references: ['evidence-1'],
-        template: 'A knight forks two pieces.', total_occurrences: 4, scored_occurrences: 3, observed_loss: 0.6,
-      }],
-    });
+    renderProfile(recurring);
     expect(await screen.findByText(/Found in 3 games/)).toBeInTheDocument();
     expect(screen.queryByText(/board_awareness|tactics\.fork/)).not.toBeInTheDocument();
   });
@@ -240,7 +242,7 @@ describe('ProfileScreen', () => {
 
 describe('ProfileScreen before and after practice', () => {
   it('loads and retries the comparison on its own', async () => {
-    mockProfile();
+    mockProfile(recurring);
     vi.mocked(ApiClient.getPatternRecurrence).mockRejectedValueOnce(new Error('Recurrence request failed'));
     render(<ProfileScreen />);
     const retry = await screen.findByRole('button', { name: 'Try again' });
@@ -277,7 +279,8 @@ describe('ProfileScreen before and after practice', () => {
       coverage: {}, caveat: 'Next owner recurrence', patterns: [],
     });
     view.rerender(<ProfileScreen />);
-    expect(await screen.findByRole('link', { name: 'Practise a recurring pattern' })).toBeVisible();
+    expect(await screen.findByText('Once a mistake repeats in your games, practise it to see whether it shows up less.')).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Practise a recurring pattern' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Knight fork' })).not.toBeInTheDocument();
     resolvePrevious(trained);
     await waitFor(() => expect(ApiClient.getPatternRecurrence).toHaveBeenLastCalledWith('next-owner'));

@@ -11,7 +11,7 @@ Spot64 is a local-first chess practice and learning application. It records game
 - [Play a game](#play-a-game) and [use hints](#hints-during-play)
 - [Import and analyse a PGN](#import-and-analyse-a-pgn) and [review every move](#move-by-move-game-review)
 - [Delete games](#delete-games)
-- [Practise a repertoire](#practise-a-repertoire), [save a coach packet](#before-and-after-practice) or [share with a coach](#share-with-a-coach)
+- [Practise a repertoire](#practise-a-repertoire), or [save a coach packet or share with a coach](#share-with-a-coach)
 - [Train from diagnosed positions](#train-from-diagnosed-positions) and [inspect patterns](#the-pattern-with-its-evidence)
 - [Daily goals and tracked pattern evidence](#daily-goals-and-tracked-pattern-evidence)
 - [Use coach mode](#use-coach-mode), [optional local wording](#optional-local-explanation-wording) and [transfer measurement](#transfer-measurement)
@@ -387,8 +387,8 @@ incompletely joined candidate evidence excludes that game for that pattern, not 
 zero-occurrence denominator. A fully scored game with no threshold candidates can
 contribute zero occurrences.
 
-Until you practise a recurring pattern, this section links to **Recurring pattern**,
-where you can select **Practise this pattern**. Once you have practised a pattern,
+Until you practise a recurring pattern, this section is one line. When Profile has a
+**Recurring pattern** for you, the line links to it, where you can select **Practise this pattern**; until a mistake repeats in your games, it says so without a link. Once you have practised a pattern,
 it shows the progress towards the required games on each side, for example
 "Before: 3 of 3 games · After: 1 of 3 games". It does not show a rate until both
 sides have enough games.
@@ -400,7 +400,7 @@ coverage and **95% Wilson intervals** on the same scale. Wilson assumes
 independent moves, while moves within games are correlated. This is descriptive
 association, **not evidence that training caused a change**, permanent mastery or
 improved chess strength. Mapped puzzle themes are related recognition practice.
-Use **Refresh** under the disclosure or **Try again** if loading failed; other
+Once a pattern is practised, use **Refresh** under **How this is counted** to reload this section, or **Try again** if loading failed; other
 Profile panels remain usable.
 
 In **Settings → Share with a coach**, **Download for your coach** explicitly saves one local

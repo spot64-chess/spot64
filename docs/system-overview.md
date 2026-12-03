@@ -42,7 +42,7 @@ The first release is `0.1.0`; [Compatibility](about.md#compatibility) states its
 - Inspect evidence-linked recurring diagnoses, set a next-day qualifying-solve goal, and track UTC calendar streaks and pattern practice targets. Lesson hints remain app-reported; these records do not establish independent solving or measured improvement.
 - Use Today for daily actions and evidence, onboarding for an overridable starting-level suggestion, and Profile for named skills, puzzle-rating history and separate bot-result cohorts.
 - Read Profile accuracy by phase, colour and opening, plus clock-pressure coverage where clocks exist. Compare trusted-pattern recurrence before and after first verified training in imported games, with game/move counts, intervals and explicit insufficient-data states; the comparison does not establish a training effect.
-- Download a local coach packet from Profile: a pattern summary and annotated PGN of the same trusted evidence. Spot64 does not upload the packet.
+- Download a local coach packet from Settings → Share with a coach: a pattern summary and annotated PGN of the same trusted evidence. Spot64 does not upload the packet.
 
 ### Operational and privacy boundaries
 
