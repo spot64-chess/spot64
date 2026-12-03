@@ -10,8 +10,6 @@
 .analysis-desk__panel { position: relative; display: grid; align-content: start; gap: var(--space-4); min-width: 0; }
 .analysis-desk__tools { display: grid; align-content: start; gap: var(--space-3); min-width: 0; }
 .analysis-desk__tools > p { margin: 0; }
-.analysis-screen:has(.analysis-desk) { max-width: none; }
-.app-canvas:has(.analysis-desk) { max-width: 1720px; }
 
 /* The table beside the board is a walnut tray. Its panes end with the bar under the board. */
 .analysis-desk .analysis-table.ui-panel {
@@ -54,8 +52,8 @@
   .analysis-desk__panel { grid-column: 1 / -1; }
   .analysis-desk:not([data-panel='beside']) > .analysis-desk__panel { grid-template-columns: minmax(0, 1fr); }
   .analysis-desk:not([data-panel='beside']) > .analysis-desk__panel > .analysis-health { order: 1; }
-  .analysis-desk[data-panel='beside'] .analysis-desk__panel:has(> .analysis-health) { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-items: start; }
-  .analysis-desk[data-panel='beside'] .analysis-desk__panel > :not(.analysis-health, .analysis-desk__tools) { grid-column: 1 / -1; }
+  /* Beside the board, Position health and the tools stack: side by side, the tools end far above it. */
+  .analysis-desk[data-panel='beside'] .analysis-desk__panel:has(> .analysis-health) { grid-template-columns: minmax(0, 1fr); align-items: start; }
 }
 /* The Analysis Board keeps two columns at every desktop width: its panel is short, so it follows the
    panes beside the board, and the board takes the height of the window. Nothing scrolls on its own;

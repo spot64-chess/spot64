@@ -26,9 +26,11 @@ Every screen of the web client follows these rules, and so does the desktop app,
 
 ### Canvas widths
 
-- `.app-canvas` holds every page and caps it at `--canvas-max` (1,360 px). Analysis, game review and a game in progress on Play widen it to 1,720 px with their own rules; [#80](https://github.com/spot64-chess/spot64/issues/80) replaces these with canvas widths that pages choose by layout. Widths, gaps and spacing are tokens in `src/tokens.css`.
-- On every page, no paragraph is wider than 80 characters, so text pages (Today, Profile, Settings, Coach, Library) keep a readable line in wide windows.
-- Board pages (Play, Review, Analysis, Puzzles, Train, Explorer, Famous Games) put the panel beside the board from 960 px and below it on narrower windows (`.board-workspace`). In a window 1,920 px or wider they use at least 1,600 px of it. Until #80 lands, the automatic checks list the board pages that don't as known failures.
+- `.app-canvas` holds every page. Its width is one of two tokens in `src/tokens.css`, chosen by the page's layout rather than by the page:
+  - **`--canvas-max` (1,360 px):** text pages (Today, Profile, Settings, Coach, Library, the Famous Games list, the Puzzles setup screen). On every page, no paragraph is wider than 80 characters, so text keeps a readable line in wide windows.
+  - **`--canvas-board` (1,720 px):** any page that shows a board, through `BoardWithPanel` or another `.board-workspace`, or Play's table before a game. One rule in `src/App.css` widens the canvas; a page needs no width rule of its own.
+- Board pages (Play, Review, Analysis, a puzzle round, Train, Explorer, a famous game) put the panel beside the board from 960 px and below it on narrower windows. In a window 1,920 px or wider they use at least 1,600 px of it.
+- Widths, gaps and spacing are tokens in `src/tokens.css`.
 
 ### No empty blocks
 
@@ -38,9 +40,9 @@ Items side by side end level: none ends more than 160 px above the tallest item 
 
 Pages build on three layouts from `src/components/Layout.tsx`, shown under **Layouts** on `/style-guide`:
 
-- **`Column`**: a page in one column: its heading, then its sections one below the other. Today, Puzzles and the style guide use it.
+- **`Column`**: a page in one column: its heading, then its sections one below the other. It keeps the reading canvas, `--canvas-max`, unless it holds a board. Today, Puzzles and the style guide use it.
 - **`CardRow`**: cards two to a row that end level with each other, one column on phones. A card without a neighbour, or one that would end far above it, takes the whole row with `data-span="row"`. Today's cards use it.
-- **`BoardWithPanel`**: a board with its side panel, beside the board from 960 px and below it on narrower windows. Beside the board, the panel ends with the board and its content stays at the top. Puzzles, Train and Opening Explorer use it.
+- **`BoardWithPanel`**: a board with its side panel, beside the board from 960 px and below it on narrower windows. Beside the board, the panel ends with the board and its content stays at the top. A page that shows one takes the board canvas, `--canvas-board`. Puzzles, Train and Opening Explorer use it.
 
 A new page or a page you rework uses these instead of its own grid. Review asks for the reason when a pull request adds a hand-written page grid instead. Pages that still have their own grids move to them as they are touched.
 

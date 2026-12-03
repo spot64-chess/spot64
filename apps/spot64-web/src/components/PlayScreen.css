@@ -137,8 +137,6 @@
 .play-panel { position: relative; display: grid; align-content: start; gap: var(--space-4); min-width: 0; }
 .play-setup > .play-panel:empty { display: none; }
 .play-game .coach-board__frame { margin-bottom: var(--space-2); }
-.play-screen:has(> .play-game) { max-width: none; }
-.app-canvas:has(.play-game) { max-width: 1720px; }
 
 .play-screen:has(> .play-game) > h1 { font-size: var(--type-h2); }
 /* A coach interruption comes before the game, so its board is the first one on the page. */

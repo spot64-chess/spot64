@@ -6,6 +6,7 @@ import { ApiClient, ensurePlayerAuthorization, getOrCreatePlayerId } from '../ap
 import { DEFAULT_BOT_LEVEL } from '../api/opponent';
 import type { AttemptCreate, AttemptRead, FamousGameRead, PlaySessionRead } from '../api/types';
 import { CoachBoard } from './CoachBoard';
+import { BoardWithPanel } from './Layout';
 import { Button, Panel } from './Primitives';
 import './WorkingScreens.css';
 import './FamousGames.css';
@@ -153,52 +154,49 @@ export function FamousGameStudyScreen({ onPlayFromHere }: FamousGameStudyScreenP
         <h1 ref={heading} tabIndex={-1}>{selectedGame.payload.title}</h1>
         <p>{sideToMove(selectedGame.payload.title, currentDecision.fen)}: {currentDecision.prompt}</p>
       </header>
-      <div className="board-workspace">
-        <div className="board-workspace__board">
-          <CoachBoard key={currentDecision.id} fen={boardPosition.fen} pgn={boardPosition.pgn}
-            disabled={!!answer || submitting || !playerId}
-            deferMoveToParent
-            onMove={answer ? undefined : (uci) => submitAnswer({ move: new Chess(currentDecision.fen).move(uci).san })}
-            statusLabel={answer ? 'Game move shown.' : undefined}
-            testId="famous-game-board" />
-        </div>
-        <Panel className="board-workspace__side working-controls" aria-label="Famous game controls">
-          {error && <div role="alert">{error}</div>}
-          {accessError}
-          {submitting && <p role="status">Submitting...</p>}
-          {hintsUsed > 0 && <p role="status">{currentDecision.hints[hintsUsed - 1]}</p>}
-          {answer ? (
-            <div className="working-controls" ref={feedbackBlock}>
-              <p role="status">{correct ? 'Correct.' : answer.move ? `${answer.move} was not the game move.` : 'The answer is revealed.'}</p>
-              {!correct && alternative && <p>{alternative.explanation}</p>}
-              {!correct && <p>Game move: {currentDecision.played_move}</p>}
-              <p data-testid="move-comparison">{currentDecision.comparison}</p>
-              {!answer.result.scored && <p>This question has already counted towards your skills.</p>}
-              {!hasNextQuestion && <h2>Study finished</h2>}
-              {hasNextQuestion && <Button variant="primary" disabled={submitting} onClick={() => {
-                resetQuestion();
-                setDecisionIndex(index => index + 1);
-              }}>Next question</Button>}
-              <div className="working-actions">
-                <Button disabled={submitting || !playerId} onClick={() => void playFromHere()}>Play on from here</Button>
-                <Button disabled={submitting} onClick={() => setSelectedGame(null)}>Back to famous games</Button>
-              </div>
-            </div>
-          ) : (
+      <BoardWithPanel panelLabel="Famous game controls" board={
+        <CoachBoard key={currentDecision.id} fen={boardPosition.fen} pgn={boardPosition.pgn}
+          disabled={!!answer || submitting || !playerId}
+          deferMoveToParent
+          onMove={answer ? undefined : (uci) => submitAnswer({ move: new Chess(currentDecision.fen).move(uci).san })}
+          statusLabel={answer ? 'Game move shown.' : undefined}
+          testId="famous-game-board" />
+      }>
+        {error && <div role="alert">{error}</div>}
+        {accessError}
+        {submitting && <p role="status">Submitting...</p>}
+        {hintsUsed > 0 && <p role="status">{currentDecision.hints[hintsUsed - 1]}</p>}
+        {answer ? (
+          <div className="working-controls" ref={feedbackBlock}>
+            <p role="status">{correct ? 'Correct.' : answer.move ? `${answer.move} was not the game move.` : 'The answer is revealed.'}</p>
+            {!correct && alternative && <p>{alternative.explanation}</p>}
+            {!correct && <p>Game move: {currentDecision.played_move}</p>}
+            <p data-testid="move-comparison">{currentDecision.comparison}</p>
+            {!answer.result.scored && <p>This question has already counted towards your skills.</p>}
+            {!hasNextQuestion && <h2>Study finished</h2>}
+            {hasNextQuestion && <Button variant="primary" disabled={submitting} onClick={() => {
+              resetQuestion();
+              setDecisionIndex(index => index + 1);
+            }}>Next question</Button>}
             <div className="working-actions">
-              <Button disabled={submitting || hintsUsed >= currentDecision.hints.length} onClick={() => setHintsUsed(used => used + 1)}>{hintsUsed ? 'Next hint' : 'Show hint'}</Button>
-              <Button disabled={submitting || !playerId} onClick={() => void submitAnswer({ revealed: true })}>Show the move</Button>
               <Button disabled={submitting || !playerId} onClick={() => void playFromHere()}>Play on from here</Button>
               <Button disabled={submitting} onClick={() => setSelectedGame(null)}>Back to famous games</Button>
             </div>
-          )}
-          <div className="working-controls__section">
-            <h2>About the game</h2>
-            <p>{selectedGame.payload.historical_context}</p>
-            <p>{selectedGame.payload.strategic_context}</p>
           </div>
-        </Panel>
-      </div>
+        ) : (
+          <div className="working-actions">
+            <Button disabled={submitting || hintsUsed >= currentDecision.hints.length} onClick={() => setHintsUsed(used => used + 1)}>{hintsUsed ? 'Next hint' : 'Show hint'}</Button>
+            <Button disabled={submitting || !playerId} onClick={() => void submitAnswer({ revealed: true })}>Show the move</Button>
+            <Button disabled={submitting || !playerId} onClick={() => void playFromHere()}>Play on from here</Button>
+            <Button disabled={submitting} onClick={() => setSelectedGame(null)}>Back to famous games</Button>
+          </div>
+        )}
+        <div className="working-controls__section">
+          <h2>About the game</h2>
+          <p>{selectedGame.payload.historical_context}</p>
+          <p>{selectedGame.payload.strategic_context}</p>
+        </div>
+      </BoardWithPanel>
     </section>
   );
 }

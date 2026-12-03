@@ -54,13 +54,18 @@ const showFactors = async (page: Page) => {
   await page.getByRole('button', { name: 'Show factors' }).click({ timeout: 30_000 });
   await healthRows(page);
 };
-/** Starts a Daily puzzle, or keeps the one a smaller window already started: the round resumes on load. */
+/** Starts a Daily puzzle, or keeps the one an earlier size already started: the round resumes on load. */
 const startPuzzle = async (page: Page) => {
   const workspace = page.getByRole('region', { name: 'Puzzle workspace' });
   const start = page.getByRole('button', { name: /^Start / });
   await expect(workspace.or(start)).toBeVisible({ timeout: 30_000 });
   if (!await workspace.isVisible()) await start.click();
   await expect(page.getByRole('region', { name: 'Current puzzle' })).toBeVisible({ timeout: 30_000 });
+};
+/** Opens the first famous game, whose questions sit beside its board. */
+const openFamousGame = async (page: Page) => {
+  await page.getByRole('region', { name: 'Famous games' }).getByRole('button').first().click({ timeout: 30_000 });
+  await expect(page.getByTestId('famous-game-study').locator('.board-workspace')).toBeVisible({ timeout: 30_000 });
 };
 
 const SCREENS: Screen[] = [
@@ -71,12 +76,15 @@ const SCREENS: Screen[] = [
   { name: 'analysis', path: () => '/analysis', board: true, open: showFactors },
   { name: 'import', path: () => '/import' },
   { name: 'training', path: () => '/training', board: true },
-  { name: 'puzzles', path: () => '/puzzles', board: true },
+  // The setup screen shows no board, so it keeps the reading canvas; the round is the board page.
+  { name: 'puzzles', path: () => '/puzzles' },
   { name: 'puzzle round', path: () => '/puzzles', board: true, open: startPuzzle },
   { name: 'profile', path: () => '/profile' },
   { name: 'library', path: () => '/library' },
   { name: 'explorer', path: () => '/explorer', board: true },
-  { name: 'famous', path: () => '/famous', board: true },
+  // The catalogue is a list; a game's study is the board page.
+  { name: 'famous', path: () => '/famous' },
+  { name: 'famous game', path: () => '/famous', board: true, open: openFamousGame },
   { name: 'settings', path: () => '/settings' },
   { name: 'repertoires', path: () => '/repertoires' },
   { name: 'coach', path: () => '/coach', as: data => data.coach },
@@ -86,10 +94,7 @@ type Check = 'text case' | 'empty block' | 'wide window';
 interface Known { screen: string; check: Check; sizes: Size[]; detail: RegExp; issue: string }
 
 /** Failures with an open issue each. Remove an entry with the fix; a stale entry fails the check. */
-const KNOWN: Known[] = [
-  ...['play', 'training', 'puzzles', 'puzzle round', 'explorer', 'famous'].map(screen =>
-    ({ screen, check: 'wide window' as const, sizes: ['wide', 'very wide'] as Size[], detail: /canvas/, issue: '#80' })),
-];
+const KNOWN: Known[] = [];
 
 interface Problem { check: Check; detail: string }
 

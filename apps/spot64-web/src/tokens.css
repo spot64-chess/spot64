@@ -165,9 +165,11 @@
   --space-16: 64px;
   --sidebar-expanded: 208px;
   --sidebar-compact: 72px;
+  /* Canvas widths: text pages keep a readable column; a page that shows a board widens (App.css). */
   --canvas-max: 1360px;
+  --canvas-board: 1720px;
   --reading-max: 800px;
-  --workspace-max: var(--canvas-max);
+  --workspace-max: var(--canvas-board);
   --board-max: 880px;
   --controls-min: 320px;
   --controls-max: 360px;

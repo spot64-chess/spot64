@@ -28,7 +28,7 @@ const SHADOWS = ['--shadow-sm', '--shadow', '--shadow-lg'];
 const RADII = ['--radius-none', '--radius-sm', '--radius-md', '--radius-panel', '--radius-dialog', '--radius-round'];
 const SPACES = ['--space-1', '--space-2', '--space-3', '--space-4', '--space-6', '--space-8', '--space-12', '--space-16'];
 const MOTION = ['--motion-in', '--motion-out', '--motion-press', '--ease'];
-const LAYOUT = ['--sidebar-expanded', '--sidebar-compact', '--canvas-max', '--reading-max', '--workspace-max', '--board-max', '--controls-min', '--controls-max', '--layout-gap', '--page-padding'];
+const LAYOUT = ['--sidebar-expanded', '--sidebar-compact', '--canvas-max', '--canvas-board', '--reading-max', '--workspace-max', '--board-max', '--controls-min', '--controls-max', '--layout-gap', '--page-padding'];
 
 function tokenValue(token: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(token).trim();
