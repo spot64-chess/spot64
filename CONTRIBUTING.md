@@ -179,8 +179,10 @@ or Preview players have a release candidate under test (the newest `vX.Y.Z`
 release is a pre-release, its `release/X.Y` branch exists and no Preview build is
 newer). It stamps `X.Y.Z-preview.YYYYMMDD.N` (Python uses the equivalent
 development version) into the build checkout, signs and verifies the same
-three updater artifacts, and publishes a tagged GitHub pre-release with notes
-from merged pull requests. It retains the last ten Preview releases and their
+three updater artifacts, and publishes a tagged GitHub pre-release whose notes
+start with the change log for its version (`## [X.Y.Z]` after release prep,
+otherwise `## [Unreleased]`), followed by the pull requests merged since the
+previous build. It retains the last ten Preview releases and their
 tags. Each successful publication, including a Stable release candidate, also
 updates `latest.json` on the rolling `preview` pre-release.
 

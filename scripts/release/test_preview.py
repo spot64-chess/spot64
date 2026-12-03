@@ -144,13 +144,65 @@ def test_successful_plan_keeps_latest_ten_and_notes_only_merged_main_prs(
     config = tmp_path / preview.SHELL / "tauri.conf.json"
     config.parent.mkdir(parents=True)
     config.write_text('{"version":"0.7.0"}')
+    (tmp_path / "CHANGELOG.md").write_text(
+        "# Change Log\n\n## [Unreleased]\n\n### Added\n\n- Training plans.\n\n"
+        "## [0.6.0] - 2026-11-30\n\n- Old.\n"
+    )
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary"))
     preview.plan("preview", head)
     result = dict(line.split("=", 1) for line in (tmp_path / "output").read_text().splitlines())
     assert result["ready"] == "true"
     assert json.loads(result["prune"]) == [tags[1], tags[0]]
-    assert (tmp_path / "preview-notes.md").read_text() == "## Changes\n\n- Improve training (#7)\n"
+    assert (tmp_path / "preview-notes.md").read_text() == (
+        "## Change log\n\n### Added\n\n- Training plans.\n\n## Changes\n\n- Improve training (#7)\n"
+    )
+
+
+CHANGELOG = """# Change Log
+
+## [Unreleased]
+
+### Fixed
+
+- Next version's fix.
+
+## [0.7.0] - 2026-12-01
+
+### Added
+
+- Prepared for 0.7.0.
+
+## [0.6.0] - 2026-11-30
+
+- Old.
+"""
+
+
+@pytest.mark.parametrize(
+    ("version", "notes"),
+    [
+        # After release prep, the version's own section, not the next version's entries.
+        ("0.7.0", "## Change log\n\n### Added\n\n- Prepared for 0.7.0.\n\n"),
+        # Before release prep, the version's entries are under [Unreleased].
+        ("0.8.0", "## Change log\n\n### Fixed\n\n- Next version's fix.\n\n"),
+    ],
+)
+def test_preview_notes_take_the_change_log_section_for_the_build_version(
+    version: str, notes: str
+) -> None:
+    assert preview.changelog_notes(CHANGELOG, version) == notes
+
+
+def test_preview_notes_leave_out_an_empty_change_log_and_reject_a_missing_one() -> None:
+    assert (
+        preview.changelog_notes(
+            "# Change Log\n\n## [Unreleased]\n\n## [0.7.0]\n\n- Old.\n", "0.8.0"
+        )
+        == ""
+    )
+    with pytest.raises(ValueError, match=r"no \[0\.8\.0\] or \[Unreleased\]"):
+        preview.changelog_notes("# Change Log\n\n## [0.7.0]\n\n- Old.\n", "0.8.0")
 
 
 @pytest.mark.parametrize(
@@ -239,6 +291,7 @@ def test_publication_waits_while_preview_players_receive_a_candidate_under_test(
     config = tmp_path / preview.SHELL / "tauri.conf.json"
     config.parent.mkdir(parents=True)
     config.write_text('{"version":"0.11.0"}')
+    (tmp_path / "CHANGELOG.md").write_text("# Change Log\n\n## [Unreleased]\n")
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary"))
     preview.plan("preview", head)

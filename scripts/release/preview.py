@@ -111,6 +111,28 @@ def merged_pr_notes(previous: str | None, head: str) -> str:
     )
 
 
+def changelog_notes(changelog: str, version: str) -> str:
+    """The change log entries for the version a build carries, as a `## Change log` section.
+
+    After release prep the version has its own `## [X.Y.Z]` section; before it, its entries
+    are under `## [Unreleased]`. An empty section gives no notes.
+    """
+    lines = changelog.splitlines()
+    starts = [index for index, line in enumerate(lines) if line.startswith("## [")]
+
+    def section(name: str) -> int | None:
+        return next((index for index in starts if lines[index].startswith(f"## [{name}]")), None)
+
+    start = section(version)
+    if start is None:
+        start = section("Unreleased")
+    if start is None:
+        raise ValueError(f"CHANGELOG.md has no [{version}] or [Unreleased] section")
+    end = next((index for index in starts if index > start), len(lines))
+    body = "\n".join(lines[start + 1 : end]).strip()
+    return f"## Change log\n\n{body}\n\n" if body else ""
+
+
 def output(**values: str) -> None:
     with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as handle:
         for name, value in values.items():
@@ -191,8 +213,12 @@ def plan(mode: str, head: str) -> None:
     if mode == "preview":
         stable_tags = [name for name in tags if re.fullmatch(rf"v{STABLE_VERSION}", name)]
         previous = published[0] if published else max(stable_tags, key=version_order, default=None)
+        changelog = changelog_notes(
+            (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), config["version"]
+        )
         Path("preview-notes.md").write_text(
-            merged_pr_notes(tags[previous] if previous else None, head), encoding="utf-8"
+            changelog + merged_pr_notes(tags[previous] if previous else None, head),
+            encoding="utf-8",
         )
     output(tag=tag, ready="true", prune=json.dumps(published[9:]))
     action = "Preview publication" if mode == "preview" else "Preview dry run"
