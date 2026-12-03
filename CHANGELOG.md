@@ -10,7 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
-- **Preview builds:** desktop players can tick **Get Preview builds** in **Settings → Updates** to get a new build each night once every check on the main branch passed, and each release candidate before Stable players do; Stable builds also reach them, and switching back to Stable never offers an older version. **Settings → Updates** also lets you choose automatic update checks. Preview builds ship no `.deb`.
+- **Preview builds:** desktop players can tick **Get Preview builds** in **Settings → Updates** to get a new build each night once every check on the main branch passed, and a new version's release candidates before Stable players do; Stable builds also reach them, and switching back to Stable never offers an older version. **Settings → Updates** also lets you choose automatic update checks. Preview builds ship no `.deb`.
 - **Coach** has a way in: a student enters their coach's code in **Settings → Share with a coach**, sees who they share with and can **Stop sharing**; Coach lists one row per student (weakest skill, recurring pattern, puzzle rating) and opens one student at a time with their skills, pattern, ratings, before and after practice and folded evidence records, all worded about the student.
 - README and documentation pictures: the Spot64 wordmark banner (`assets/banner.svg`) and the social preview image rendered from it (`assets/social-preview.png`), demo GIFs and screenshots, and position health images in the user guide.
 - Delete individual or multiple selected games, including their exclusive learning evidence, or opt to delete all games when resetting learning progress.
@@ -31,8 +31,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - For contributors: nightly CI and Desktop runs start at 00:00 UTC, and the nightly Preview build follows at 02:00 UTC once both have passed.
 - For contributors: the project's governance now lives in the organisation repository, [`spot64-chess/.github`](https://github.com/spot64-chess/.github/blob/main/GOVERNANCE.md), and the contribution guide, README and security policy link there.
 - For contributors: pull requests run Python on macOS only for code that touches the operating system, and installer dry runs only for desktop and packaging changes; a nightly run checks everything on every platform and opens an issue when it fails, a job that no GitHub runner picked up is retried once, and `scripts/check.sh --changed` runs locally the checks CI would select.
+- For contributors: Preview builds ship with no hand test, Stable keeps the hand-tested release candidate cycle, and the release testing guide covers getting candidates in the app and switching channels.
 - For contributors: pull requests that change the web client or the server run automatic UI checks on every screen at desktop, wide and phone sizes: labels start with a capital, no grid leaves an empty block, and board pages use wide windows; each known failure is listed with the issue that fixes it.
-- For contributors: releases come in two channels, Preview (built from `main` each night when every check passed, with no hand test) and Stable (the hand-tested release candidate cycle), and the release testing guide covers getting candidates in the app and switching channels.
 - For contributors: every pull request adds its own line to this change log, so `[Unreleased]` always lists what the next release contains.
 
 ### Fixed
