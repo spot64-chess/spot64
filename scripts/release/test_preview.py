@@ -202,6 +202,11 @@ def versions(notes: str) -> list[str]:
     [
         # A Preview build of main: everything above the previous Stable release.
         (None, "0.7.0", ["Unreleased", "0.7.2 - 2026-12-09", "0.7.1 - 2026-12-05"]),
+        # After a patch is promoted to Stable, its fixes, moved into their own sections on
+        # main (rule 32), leave Preview notes: only main's new entries remain.
+        (None, "0.7.2", ["Unreleased"]),
+        # A newer patch (0.7.2) still a candidate, not yet Stable: its fixes stay in the notes.
+        (None, "0.7.1", ["Unreleased", "0.7.2 - 2026-12-09"]),
         # A Stable patch candidate after a failed one: both patch versions, not main's entries.
         ("0.7.2", "0.7.0", ["0.7.2 - 2026-12-09", "0.7.1 - 2026-12-05"]),
         # The first Stable release: every version down to the end of the file.

@@ -178,7 +178,10 @@ Stable release `vX.Y.Z` takes them from its tagged commit's `CHANGELOG.md`, from
 `## [X.Y.Z]` down to the previous Stable version, so failed candidates' fixes are
 included; a Preview build takes them from the top of `main`'s change log, starting
 with `## [Unreleased]`. Before the first Stable release, the notes run to the end
-of the file.
+of the file. A patch release's fixes leave Preview notes only once the pull
+request into `main` that moves their lines from `[Unreleased]` into
+`## [X.Y.Z]` (rule 32) has merged and `vX.Y.Z` is promoted to Stable; until that
+pull request merges, Preview notes still list them under `Unreleased`.
 
 The same workflow runs Preview builds at 02:00 UTC, after the nightly CI and Desktop runs that start at 00:00 UTC, or with the `preview`
 manual dispatch mode on `main`. It skips publication unless `main` has changed
