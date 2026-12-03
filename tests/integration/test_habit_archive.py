@@ -76,6 +76,11 @@ def _export(client: TestClient, headers: dict[str, str]) -> dict[str, Any]:
     return dict(response.json())
 
 
+def _iso(value: datetime) -> str:
+    """A UTC time as the export writes it."""
+    return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
+
+
 def _seed_archive(
     client: TestClient,
     session: Session,
@@ -788,7 +793,7 @@ def test_habit_archive_accepts_out_of_order_window_analysis_completion(
     )
     first_job["completed_at"] = last_completion.isoformat()
     archive["pattern_award_evidence"][0]["job_completed_at"] = last_completion.isoformat()
-    award["awarded_at"] = last_completion.isoformat()
+    award["awarded_at"] = _iso(last_completion)
     response = client.post("/v1/imports", json=archive, headers=headers)
     assert response.status_code == 200, response.text
     restored = _export(client, headers)
@@ -1282,9 +1287,7 @@ def test_habit_archive_accepts_award_after_required_analysis_completion(
 ) -> None:
     archive, headers = _seed_archive(client, db_session)
     award = archive["pattern_awards"][0]
-    award["awarded_at"] = (
-        datetime.fromisoformat(award["awarded_at"]) + timedelta(hours=1)
-    ).isoformat()
+    award["awarded_at"] = _iso(datetime.fromisoformat(award["awarded_at"]) + timedelta(hours=1))
     response = client.post("/v1/imports", json=archive, headers=headers)
     assert response.status_code == 200, response.text
     assert _export(client, headers)["pattern_awards"] == archive["pattern_awards"]

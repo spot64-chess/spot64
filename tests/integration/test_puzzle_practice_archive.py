@@ -514,8 +514,8 @@ def test_due_repeat_restores_unrated_without_replaying_first_exposure(
     run.update(
         id="review-run",
         session_id=study["id"],
-        started_at="2026-11-14T12:00:00",
-        completed_at="2026-11-14T12:00:01",
+        started_at="2026-11-14T12:00:00Z",
+        completed_at="2026-11-14T12:00:01Z",
     )
     archive["puzzle_runs"].append(run)
     attempt = deepcopy(
@@ -533,7 +533,7 @@ def test_due_repeat_restores_unrated_without_replaying_first_exposure(
     daily.update(
         id="review-set",
         utc_day="2026-11-14",
-        created_at="2026-11-14T00:00:00",
+        created_at="2026-11-14T00:00:00Z",
         player_rating=archive["puzzle_rating"]["rating"],
     )
     archive["puzzle_daily_sets"].append(daily)

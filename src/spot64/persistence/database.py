@@ -1,15 +1,17 @@
 from __future__ import annotations
 
-from collections.abc import Generator
+from collections.abc import Callable, Generator
+from datetime import UTC, datetime
 from os import environ
 from pathlib import Path
 from sqlite3 import Connection as SQLiteConnection
-from typing import Final
+from typing import Any, Final
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import event, inspect
-from sqlalchemy.engine import Connection, Engine, make_url
+from sqlalchemy import DateTime, event, inspect
+from sqlalchemy.dialects.sqlite import DATETIME as SQLiteDateTime
+from sqlalchemy.engine import Connection, Dialect, Engine, make_url
 from sqlalchemy.pool import ConnectionPoolEntry
 from sqlmodel import Session, create_engine
 
@@ -45,6 +47,27 @@ def _configure_sqlite(connection: SQLiteConnection, _: ConnectionPoolEntry) -> N
         cursor.close()
 
 
+class UTCDateTime(SQLiteDateTime):
+    """SQLite stores datetimes without an offset; Spot64 stores only UTC, so reads restore it.
+
+    Without this, a loaded datetime is naive and the API returns it without an offset, which a
+    browser reads as local time.
+    """
+
+    def result_processor(
+        self, dialect: Dialect, coltype: object
+    ) -> Callable[[Any], datetime | None]:
+        parse = super().result_processor(dialect, coltype)
+
+        def process(value: Any) -> datetime | None:
+            parsed = parse(value) if parse is not None else value
+            if isinstance(parsed, datetime) and parsed.tzinfo is None:
+                return parsed.replace(tzinfo=UTC)
+            return parsed
+
+        return process
+
+
 def create_database_engine(database_url: str) -> Engine:
     """Configure only SQLite; other database drivers retain their own defaults."""
     if make_url(database_url).get_backend_name() != "sqlite":
@@ -52,6 +75,11 @@ def create_database_engine(database_url: str) -> Engine:
     database_engine = create_engine(
         database_url, echo=False, connect_args={"check_same_thread": False}
     )
+    # Every DateTime column of this engine reads back as an aware UTC datetime.
+    database_engine.dialect.colspecs = {
+        **database_engine.dialect.colspecs,
+        DateTime: UTCDateTime,
+    }
     event.listen(database_engine, "connect", _configure_sqlite)
     return database_engine
 

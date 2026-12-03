@@ -336,7 +336,7 @@ def test_imported_clock_deadline_preserves_instant_across_timezone_offsets(
     db_session.expire_all()
     retained = db_session.get(PlayClock, play_id)
     assert retained is not None
-    assert retained.deadline_at == deadline.replace(tzinfo=None)
+    assert retained.deadline_at == deadline
     resumed = client.get(f"/v1/play-sessions/{play_id}", headers=headers)
     assert resumed.status_code == 200
     projected = resumed.json()["clock"]

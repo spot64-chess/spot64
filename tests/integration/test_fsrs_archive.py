@@ -149,8 +149,9 @@ def test_pre_fsrs_archive_preserves_due_retirement_and_unknown_history(
     for original in (legacy, retired):
         row = schedules[original["item_id"]]
         assert row == {
+            # The old archive's naive UTC times come back with their offset.
             **{
-                key: value
+                key: f"{value}Z" if key.endswith("_at") and value is not None else value
                 for key, value in original.items()
                 if key not in {"interval_days", "ease_factor"}
             },
