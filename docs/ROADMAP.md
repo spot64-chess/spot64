@@ -162,7 +162,7 @@ flowchart LR
 
 ## 6. Feature checklist
 
-One line per feature: `ID Title: outcome · Depends on · Size`. Sizes: **S** about one week of focused work; **M** about three weeks; **L** about six weeks; **XL** about twelve weeks. A box is ticked when the feature is merged and released.
+One line per feature: `ID Title: outcome · Depends on · Size`. A dependency marked (required) must be finished before the feature can start; one marked (helpful) makes the work easier but does not hold it up. Sizes: **S** about one week of focused work; **M** about three weeks; **L** about six weeks; **XL** about twelve weeks. A box is ticked when the feature is merged and released.
 
 ### P1 · Evidence core
 
@@ -173,8 +173,8 @@ Engine output, stored evidence and the checks that keep both correct.
 What the app asks of an analysis engine and what it stores from the answer.
 
 - [ ] **P1.M1.F01** Full engine output from any configured engine: Every stored line keeps its complete variation, score, depth, node count and line index, whichever engine the profile selects, so later features can cite exactly what the engine found. · Depends on: none · Size: M
-- [ ] **P1.M1.F02** Line provenance and replay: Each stored line records the position it starts from and the search that produced it, and the validator replays it from there, so any line can be cited and checked. · Depends on: P1.M1.F01 · Size: M
-- [ ] **P1.M1.F03** Expected score as the common unit: Review, hints, accuracy and reports express a loss as expected score instead of raw engine units, using the engine's own win, draw and loss estimate where it reports one. · Depends on: P1.M1.F01 · Size: M
+- [ ] **P1.M1.F02** Line provenance and replay: Each stored line records the position it starts from and the search that produced it, and the validator replays it from there, so any line can be cited and checked. · Depends on: P1.M1.F01 (required) · Size: M
+- [ ] **P1.M1.F03** Expected score as the common unit: Review, hints, accuracy and reports express a loss as expected score instead of raw engine units, using the engine's own win, draw and loss estimate where it reports one. · Depends on: P1.M1.F01 (required) · Size: M
 - [ ] **P1.M1.F04** Exact endgame results: An optional tablebase download gives review, drills and detectors the exact result of positions with few pieces. · Depends on: none · Size: M
 - [ ] **P1.M1.F05** Human-move model provider: An optional pack supplies how often players in a rating band choose each move, for opponents and difficulty estimates. · Depends on: none · Size: L · Waiting on a decision: a licence for the model weights
 
@@ -184,15 +184,15 @@ Keeping stored analysis bounded, resumable and re-checkable as game counts grow.
 
 - [ ] **P1.M2.F01** Evidence retention and compaction: Stored engine output follows a configurable retention policy, so the database stays bounded after large imports. · Depends on: none · Size: M
 - [ ] **P1.M2.F02** Background analysis queue: A resumable queue with priorities, progress, pause and cancel analyses thousands of games in the background without slowing play. · Depends on: none · Size: M
-- [ ] **P1.M2.F03** Replayable evidence check: One command re-runs any stored diagnosis from its recorded engine identity, options and limits, and reports whether the result still agrees. · Depends on: P1.M1.F01, P1.M1.F02 · Size: M
+- [ ] **P1.M2.F03** Replayable evidence check: One command re-runs any stored diagnosis from its recorded engine identity, options and limits, and reports whether the result still agrees. · Depends on: P1.M1.F01 (required), P1.M1.F02 (required) · Size: M
 
 #### P1.M3 · Correctness
 
 Written invariants and automated tests that make the deterministic core hard to get wrong.
 
-- [ ] **P1.M3.F01** Evidence invariants and conformance suite: The rules every stored analysis must satisfy are written down and shipped as a test suite that any engine profile or build can be run against. · Depends on: P1.M1.F01, P1.M1.F02 · Size: M
+- [ ] **P1.M3.F01** Evidence invariants and conformance suite: The rules every stored analysis must satisfy are written down and shipped as a test suite that any engine profile or build can be run against. · Depends on: P1.M1.F01 (required), P1.M1.F02 (helpful) · Size: M
 - [ ] **P1.M3.F02** Generated-input tests for the validator and detectors: Randomly generated positions, lines and claims exercise the explanation validator and every detector, so whole classes of error are caught before release. · Depends on: none · Size: M
-- [ ] **P1.M3.F03** Cross-engine and cross-platform agreement checks: The same positions run through several engines on all three operating systems, and a report shows where verdicts differ. · Depends on: P1.M1.F01, P1.M3.F01 · Size: M
+- [ ] **P1.M3.F03** Cross-engine and cross-platform agreement checks: The same positions run through several engines on all three operating systems, and a report shows where verdicts differ. · Depends on: P1.M1.F01 (required), P1.M3.F01 (helpful) · Size: M
 
 ### P2 · Review and analysis
 
@@ -202,24 +202,24 @@ Bringing games in, studying a position and reviewing a finished game.
 
 More ways to bring games in, and to find them again.
 
-- [ ] **P2.M1.F01** Bulk game file import: One file with hundreds or thousands of games imports with duplicate detection and visible background progress. · Depends on: P1.M2.F01, P1.M2.F02 · Size: M
-- [ ] **P2.M1.F02** Saved accounts and incremental sync: Saved online usernames fetch only new games on request, beyond today's limit of 50 games per import. · Depends on: P1.M2.F02 · Size: M
+- [ ] **P2.M1.F01** Bulk game file import: One file with hundreds or thousands of games imports with duplicate detection and visible background progress. · Depends on: P1.M2.F01 (required), P1.M2.F02 (required) · Size: M
+- [ ] **P2.M1.F02** Saved accounts and incremental sync: Saved online usernames fetch only new games on request, beyond today's limit of 50 games per import. · Depends on: P1.M2.F02 (helpful) · Size: M
 - [ ] **P2.M1.F03** Game library and position search: Games filter by opening, result, date, opponent, source and lesson status, and a position search finds every own game that reached it. · Depends on: none · Size: L
 
 #### P2.M2 · Analysis board
 
 Deeper engine detail on any position.
 
-- [ ] **P2.M2.F01** Deep lines and continuous analysis: Lines show at full length with per-line detail, and analysis keeps deepening inside a visible budget until paused. · Depends on: P1.M1.F01 · Size: M
-- [ ] **P2.M2.F02** Threats, exact endings and export with lines: A toggle shows what the opponent threatens, small endings show their exact result, and a saved game file carries engine lines and evaluations. · Depends on: P1.M1.F01, P1.M1.F04 · Size: M
+- [ ] **P2.M2.F01** Deep lines and continuous analysis: Lines show at full length with per-line detail, and analysis keeps deepening inside a visible budget until paused. · Depends on: P1.M1.F01 (required) · Size: M
+- [ ] **P2.M2.F02** Threats, exact endings and export with lines: A toggle shows what the opponent threatens, small endings show their exact result, and a saved game file carries engine lines and evaluations. · Depends on: P1.M1.F01 (required), P1.M1.F04 (helpful) · Size: M
 
 #### P2.M3 · Reviewing a game
 
 What a player takes away from one reviewed game.
 
-- [ ] **P2.M3.F01** Move labels with published definitions: Every move label has a written definition, including labels for strong moves such as the only move that holds. · Depends on: P1.M1.F03 · Size: M
-- [ ] **P2.M3.F02** Game takeaways: Each reviewed game ends with a short summary of what decided it, the top lesson and a link to practise it, with optional narration. · Depends on: P4.M1.F02 · Size: M
-- [ ] **P2.M3.F03** Guided walk-through and annotate-first review: Step through a game stopping only on chosen kinds of move, or mark the critical moments yourself before the engine's view is shown. · Depends on: P2.M3.F01 · Size: M
+- [ ] **P2.M3.F01** Move labels with published definitions: Every move label has a written definition, including labels for strong moves such as the only move that holds. · Depends on: P1.M1.F03 (helpful) · Size: M
+- [ ] **P2.M3.F02** Game takeaways: Each reviewed game ends with a short summary of what decided it, the top lesson and a link to practise it, with optional narration. · Depends on: P4.M1.F02 (helpful) · Size: M
+- [ ] **P2.M3.F03** Guided walk-through and annotate-first review: Step through a game stopping only on chosen kinds of move, or mark the critical moments yourself before the engine's view is shown. · Depends on: P2.M3.F01 (helpful) · Size: M
 
 ### P3 · Diagnosis and player model
 
@@ -230,31 +230,31 @@ Finding recurring mistakes, measuring how well they are found, and modelling wha
 Public measurements that decide which diagnoses players may see.
 
 - [ ] **P3.M1.F01** Public diagnosis benchmark: A published, versioned benchmark with fixed positions, protocols and precision per mistake type that anyone can re-run with one command. · Depends on: none · Size: M
-- [ ] **P3.M1.F02** Open labelled corpus: A reproducible pipeline samples public-domain games by rating band, analyses them deeply and publishes verified labelled positions with a data card. · Depends on: P3.M1.F01, P1.M2.F02 · Size: L
+- [ ] **P3.M1.F02** Open labelled corpus: A reproducible pipeline samples public-domain games by rating band, analyses them deeply and publishes verified labelled positions with a data card. · Depends on: P3.M1.F01 (required), P1.M2.F02 (required) · Size: L
 - [ ] **P3.M1.F03** Evaluation records on the main branch: The engine, narrator and factor studies are re-run and their result tables published beside their methods. · Depends on: none · Size: M
 
 #### P3.M2 · Detectors
 
 Widening the set of mistake types that become lessons.
 
-- [ ] **P3.M2.F01** More trusted tactical patterns: Pins, skewers, discovered attacks, back-rank weaknesses and overloaded defenders become lessons once each passes the planned measurement. · Depends on: P3.M1.F01, P3.M1.F02 · Size: L
-- [ ] **P3.M2.F02** Further tactical detectors: Double attack, removing the defender, deflection, trapped piece, in-between move, missed defence and promotion tactics gain detectors, each held to the same gate. · Depends on: P3.M1.F02 · Size: L
-- [ ] **P3.M2.F03** Diagnosis beyond tactics: Unpunished opponent mistakes, failed conversions, proved endgame errors and time-pressure collapses get working definitions and their own gates. · Depends on: P1.M1.F03, P1.M1.F04, P3.M1.F01 · Size: L
+- [ ] **P3.M2.F01** More trusted tactical patterns: Pins, skewers, discovered attacks, back-rank weaknesses and overloaded defenders become lessons once each passes the planned measurement. · Depends on: P3.M1.F01 (required), P3.M1.F02 (helpful) · Size: L
+- [ ] **P3.M2.F02** Further tactical detectors: Double attack, removing the defender, deflection, trapped piece, in-between move, missed defence and promotion tactics gain detectors, each held to the same gate. · Depends on: P3.M1.F02 (required) · Size: L
+- [ ] **P3.M2.F03** Diagnosis beyond tactics: Unpunished opponent mistakes, failed conversions, proved endgame errors and time-pressure collapses get working definitions and their own gates. · Depends on: P1.M1.F03 (required), P1.M1.F04 (helpful), P3.M1.F01 (required) · Size: L
 
 #### P3.M3 · Trainer report
 
 A report across all of a player's games.
 
-- [ ] **P3.M3.F01** Recurring-weakness report: Recurring errors across all imported games show counts, rates, intervals and not-enough-data states, each linked to practice. · Depends on: P2.M1.F01 · Size: M
-- [ ] **P3.M3.F02** Focus areas by cost, context and time: Focus areas rank by expected score lost and split by position type, advantage state and time use, with the change since the last report. · Depends on: P3.M3.F01, P1.M1.F03 · Size: L
+- [ ] **P3.M3.F01** Recurring-weakness report: Recurring errors across all imported games show counts, rates, intervals and not-enough-data states, each linked to practice. · Depends on: P2.M1.F01 (required) · Size: M
+- [ ] **P3.M3.F02** Focus areas by cost, context and time: Focus areas rank by expected score lost and split by position type, advantage state and time use, with the change since the last report. · Depends on: P3.M3.F01 (required), P1.M1.F03 (required) · Size: L
 
 #### P3.M4 · Skill model
 
 What a player has mastered, with uncertainty and peer context.
 
-- [ ] **P3.M4.F01** Mastery map with uncertainty: Mastery per concept shows with intervals, split by where the evidence came from, and recognises strong decisions as well as mistakes. · Depends on: P6.M1.F05 · Size: M
-- [ ] **P3.M4.F02** Knowledge tracing and calibrated priors: Mastery estimates account for slips and lucky guesses, handle items that test several concepts, and start from rating-band priors. · Depends on: P3.M4.F01, P3.M4.F03 · Size: L
-- [ ] **P3.M4.F03** Rating-band statistics pack: A downloadable aggregate of move frequencies, results and error rates by rating band gives peer context with no data leaving the machine. · Depends on: P1.M2.F02, P1.M1.F03 · Size: L
+- [ ] **P3.M4.F01** Mastery map with uncertainty: Mastery per concept shows with intervals, split by where the evidence came from, and recognises strong decisions as well as mistakes. · Depends on: P6.M1.F05 (required) · Size: M
+- [ ] **P3.M4.F02** Knowledge tracing and calibrated priors: Mastery estimates account for slips and lucky guesses, handle items that test several concepts, and start from rating-band priors. · Depends on: P3.M4.F01 (required), P3.M4.F03 (helpful) · Size: L
+- [ ] **P3.M4.F03** Rating-band statistics pack: A downloadable aggregate of move frequencies, results and error rates by rating band gives peer context with no data leaving the machine. · Depends on: P1.M2.F02 (helpful), P1.M1.F03 (helpful) · Size: L
 - [ ] **P3.M4.F04** Calibrated lesson difficulty: Lessons from a player's own games get a difficulty rating with uncertainty and are sequenced by it. · Depends on: none · Size: L
 
 ### P4 · Explanations
@@ -266,28 +266,28 @@ Explaining positions in words, with every claim traceable to evidence.
 The checks between engine facts and generated wording.
 
 - [ ] **P4.M1.F01** Grounded claim text: Every piece, square, move, evaluation and material statement in generated wording is checked against the evidence or the board. · Depends on: none · Size: M
-- [ ] **P4.M1.F02** Fact sheets: The wording model receives a structured fact sheet for each move, with an explicit size budget, instead of raw engine text. · Depends on: P1.M1.F01, P1.M1.F02 · Size: M
+- [ ] **P4.M1.F02** Fact sheets: The wording model receives a structured fact sheet for each move, with an explicit size budget, instead of raw engine text. · Depends on: P1.M1.F01 (required), P1.M1.F02 (required) · Size: M
 - [ ] **P4.M1.F03** Explanation source and acceptance rate: Each explanation records where its wording came from and why a fallback happened, and the acceptance rate shows in Settings. · Depends on: none · Size: S
-- [ ] **P4.M1.F04** Verified concept facts: Deterministic, engine-checked facts about piece roles, lasting threats, pawn structure and king safety are available to explanations. · Depends on: P6.M1.F05, P1.M1.F02 · Size: L
+- [ ] **P4.M1.F04** Verified concept facts: Deterministic, engine-checked facts about piece roles, lasting threats, pawn structure and king safety are available to explanations. · Depends on: P6.M1.F05 (required), P1.M1.F02 (required) · Size: L
 
 #### P4.M2 · Explanation surfaces
 
 Where a player meets explanations.
 
-- [ ] **P4.M2.F01** Evidence behind every sentence: Each sentence of an explanation links to its evidence, and cited lines play on the board. · Depends on: P4.M1.F01 · Size: M
-- [ ] **P4.M2.F02** Explain any position: On the Analysis Board a player asks for an explanation that compares the top engine lines. · Depends on: P4.M1.F01, P4.M1.F02 · Size: M
-- [ ] **P4.M2.F03** Why not my move: Every lesson shows the refutation of the move that was played next to the best line. · Depends on: P1.M1.F02, P4.M1.F02 · Size: M
-- [ ] **P4.M2.F04** Ask the coach: Free-form questions about a position are answered only through engine and board lookups, checked, and refused when they cannot be grounded. · Depends on: P4.M1.F01, P4.M1.F02, P4.M3.F02 · Size: L
+- [ ] **P4.M2.F01** Evidence behind every sentence: Each sentence of an explanation links to its evidence, and cited lines play on the board. · Depends on: P4.M1.F01 (required) · Size: M
+- [ ] **P4.M2.F02** Explain any position: On the Analysis Board a player asks for an explanation that compares the top engine lines. · Depends on: P4.M1.F01 (required), P4.M1.F02 (required) · Size: M
+- [ ] **P4.M2.F03** Why not my move: Every lesson shows the refutation of the move that was played next to the best line. · Depends on: P1.M1.F02 (required), P4.M1.F02 (helpful) · Size: M
+- [ ] **P4.M2.F04** Ask the coach: Free-form questions about a position are answered only through engine and board lookups, checked, and refused when they cannot be grounded. · Depends on: P4.M1.F01 (required), P4.M1.F02 (required), P4.M3.F02 (required) · Size: L
 - [ ] **P4.M2.F05** Read-aloud: Checked explanations, moves and positions are spoken using the operating system's voice. · Depends on: none · Size: M
 
 #### P4.M3 · Models and runtime
 
 Choosing, measuring and running the optional local language model.
 
-- [ ] **P4.M3.F01** Narrator benchmark: A public fixed benchmark reports how often generated wording passes the checks, false statements per explanation, notation correctness and speed. · Depends on: P4.M1.F01, P4.M1.F02 · Size: M
-- [ ] **P4.M3.F02** Recommended models by hardware tier: Settings recommends a tested model for the machine's class, from measured speed and memory on each tier. · Depends on: P4.M3.F01 · Size: M
-- [ ] **P4.M3.F03** Built-in model runtime: Spot64 downloads and runs a recommended model itself, with no separate runtime to install. · Depends on: P4.M3.F02 · Size: L
-- [ ] **P4.M3.F04** Open narrator model with its recipe: An open-weights narrator trained on evidence-to-explanation pairs is published with its training recipe and benchmark score. · Depends on: P4.M3.F01 · Size: XL · Waiting on a decision: results of the narrator benchmark
+- [ ] **P4.M3.F01** Narrator benchmark: A public fixed benchmark reports how often generated wording passes the checks, false statements per explanation, notation correctness and speed. · Depends on: P4.M1.F01 (required), P4.M1.F02 (required) · Size: M
+- [ ] **P4.M3.F02** Recommended models by hardware tier: Settings recommends a tested model for the machine's class, from measured speed and memory on each tier. · Depends on: P4.M3.F01 (required) · Size: M
+- [ ] **P4.M3.F03** Built-in model runtime: Spot64 downloads and runs a recommended model itself, with no separate runtime to install. · Depends on: P4.M3.F02 (required) · Size: L
+- [ ] **P4.M3.F04** Open narrator model with its recipe: An open-weights narrator trained on evidence-to-explanation pairs is published with its training recipe and benchmark score. · Depends on: P4.M3.F01 (required) · Size: XL · Waiting on a decision: results of the narrator benchmark
 
 ### P5 · Training and practice
 
@@ -298,8 +298,8 @@ Ways to practise, each of which records its attempts, and honest measurement of 
 What to work on today, this week and next.
 
 - [ ] **P5.M1.F01** Daily and weekly plan: A time-boxed session mixes due reviews, weakness drills, new material and play, gives a reason for each item, and rolls up into weekly targets with no backlog penalty. · Depends on: none · Size: L
-- [ ] **P5.M1.F02** Plan from report and curriculum: The plan draws from cost-ranked focus areas and curriculum units. · Depends on: P5.M1.F01, P3.M3.F02, P5.M1.F03 · Size: M
-- [ ] **P5.M1.F03** Foundations path with checkpoint tests: Concept units with introductions, guided examples and mixed tests on unseen positions form a path for developing players, and a diagnosed weakness opens its unit. · Depends on: P6.M1.F03, P6.M1.F05 · Size: XL
+- [ ] **P5.M1.F02** Plan from report and curriculum: The plan draws from cost-ranked focus areas and curriculum units. · Depends on: P5.M1.F01 (required), P3.M3.F02 (required), P5.M1.F03 (helpful) · Size: M
+- [ ] **P5.M1.F03** Foundations path with checkpoint tests: Concept units with introductions, guided examples and mixed tests on unseen positions form a path for developing players, and a diagnosed weakness opens its unit. · Depends on: P6.M1.F03 (required), P6.M1.F05 (required) · Size: XL
 
 #### P5.M2 · Practice modes
 
@@ -307,30 +307,30 @@ Puzzle, calculation and visualisation practice.
 
 - [ ] **P5.M2.F01** Custom puzzle sets, timed runs and repeat cycles: Sets are built by rating range, theme, missed and unseen, can run against the clock with a separate score, and can repeat as fixed cycles with accuracy and time per cycle. · Depends on: none · Size: L
 - [ ] **P5.M2.F02** Board-vision and calculation drills: Timed square and route drills, solving from an earlier position or with pieces hidden, listing forcing moves first, and predicting moves in model games. · Depends on: none · Size: L
-- [ ] **P5.M2.F03** Commit-your-line trainer: The player enters the whole variation before any feedback, and the app names what went wrong: a missed reply, a wrong evaluation or a visualisation slip. · Depends on: P1.M1.F02 · Size: L
+- [ ] **P5.M2.F03** Commit-your-line trainer: The player enters the whole variation before any feedback, and the app names what went wrong: a missed reply, a wrong evaluation or a visualisation slip. · Depends on: P1.M1.F02 (required) · Size: L
 
 #### P5.M3 · Endgames
 
 Exact endgame practice.
 
-- [ ] **P5.M3.F01** Endgame trainer: Basic mates, pawn endings and rook endings are graded exactly and played out against perfect defence, with a separate endgame rating, and proved endgame errors from own games become lessons. · Depends on: P1.M1.F04, P3.M2.F03 · Size: L
+- [ ] **P5.M3.F01** Endgame trainer: Basic mates, pawn endings and rook endings are graded exactly and played out against perfect defence, with a separate endgame rating, and proved endgame errors from own games become lessons. · Depends on: P1.M1.F04 (required), P3.M2.F03 (helpful) · Size: L
 
 #### P5.M4 · Openings
 
 Building, checking and practising a repertoire.
 
 - [ ] **P5.M4.F01** Repertoire editor: Moves are added, edited and annotated on the board across several repertoires, with one review state per position whatever the move order, and import and export of common file formats. · Depends on: none · Size: L
-- [ ] **P5.M4.F02** Deviation cost and real-game credit: Deviations in own games rank by expected score lost, and a correct repertoire move in a real game counts as a review. · Depends on: P1.M1.F03 · Size: M
-- [ ] **P5.M4.F03** Coverage by how often lines occur: Gaps in a repertoire rank by how often opponents at the player's level reach them, with candidate moves to fill each gap. · Depends on: P3.M4.F03, P5.M4.F01 · Size: L
-- [ ] **P5.M4.F04** Opening reference and model games: Any position shows move popularity and results at the player's rating band beside the player's own record, with plans and curated model games. · Depends on: P3.M4.F03 · Size: L
+- [ ] **P5.M4.F02** Deviation cost and real-game credit: Deviations in own games rank by expected score lost, and a correct repertoire move in a real game counts as a review. · Depends on: P1.M1.F03 (required) · Size: M
+- [ ] **P5.M4.F03** Coverage by how often lines occur: Gaps in a repertoire rank by how often opponents at the player's level reach them, with candidate moves to fill each gap. · Depends on: P3.M4.F03 (required), P5.M4.F01 (required) · Size: L
+- [ ] **P5.M4.F04** Opening reference and model games: Any position shows move popularity and results at the player's rating band beside the player's own record, with plans and curated model games. · Depends on: P3.M4.F03 (required) · Size: L
 
 #### P5.M5 · Play
 
 Playing against the app as practice.
 
-- [ ] **P5.M5.F01** Play and spar from any position: A game starts from the Analysis Board, a pasted position, a repertoire line or a themed library of starting positions, at any time control. · Depends on: P3.M4.F03 · Size: M
-- [ ] **P5.M5.F02** In-game coach with deeper evidence: Coaching at critical moments during a game uses fuller engine evidence than today's quick single line. · Depends on: P1.M1.F01, P4.M1.F02 · Size: M
-- [ ] **P5.M5.F03** Human-like opponents and practical difficulty: Opponents with measured strength play and pace like people at a chosen rating, and review shows how often players at that level find each missed move. · Depends on: P1.M1.F05 · Size: L
+- [ ] **P5.M5.F01** Play and spar from any position: A game starts from the Analysis Board, a pasted position, a repertoire line or a themed library of starting positions, at any time control. · Depends on: P3.M4.F03 (helpful) · Size: M
+- [ ] **P5.M5.F02** In-game coach with deeper evidence: Coaching at critical moments during a game uses fuller engine evidence than today's quick single line. · Depends on: P1.M1.F01 (required), P4.M1.F02 (required) · Size: M
+- [ ] **P5.M5.F03** Human-like opponents and practical difficulty: Opponents with measured strength play and pace like people at a chosen rating, and review shows how often players at that level find each missed move. · Depends on: P1.M1.F05 (required) · Size: L
 
 #### P5.M6 · Measuring learning
 
@@ -338,7 +338,7 @@ Separating recall, transfer and results in real games.
 
 - [ ] **P5.M6.F01** Blind transfer probes: Fresh, unprompted positions for each trained concept are mixed with safe positions to measure whether learning transfers. · Depends on: none · Size: M
 - [ ] **P5.M6.F02** Personal review schedule: Scheduler settings fit the player's own review history, with a chosen retention target and a workload forecast. · Depends on: none · Size: M
-- [ ] **P5.M6.F03** Learning results dashboard: Trained recall, fresh transfer, recurrence in real games and rating show as separate results. · Depends on: P5.M6.F01 · Size: M
+- [ ] **P5.M6.F03** Learning results dashboard: Trained recall, fresh transfer, recurrence in real games and rating show as separate results. · Depends on: P5.M6.F01 (required) · Size: M
 
 ### P6 · Open formats and ecosystem
 
@@ -350,33 +350,33 @@ Versioned, documented formats for everything a player or author creates.
 
 - [ ] **P6.M1.F01** Versioned player archive: The export archive carries a format name and schema version with a published schema, and earlier archives keep importing. · Depends on: none · Size: M
 - [ ] **P6.M1.F02** Lesson specification 1.0: A public specification, schema, conformance fixtures and versioning policy let other boards and tools render Spot64 lessons. · Depends on: none · Size: M
-- [ ] **P6.M1.F03** Course pack format: Packs carry chapters, prose pages, branching solutions with several accepted answers, concept IDs, prerequisites and a licence per asset. · Depends on: P6.M1.F02, P6.M1.F05 · Size: L
-- [ ] **P6.M1.F04** Portable training record: Review logs, attempts and schedules export and import in a documented schema. · Depends on: P6.M1.F01 · Size: M
+- [ ] **P6.M1.F03** Course pack format: Packs carry chapters, prose pages, branching solutions with several accepted answers, concept IDs, prerequisites and a licence per asset. · Depends on: P6.M1.F02 (required), P6.M1.F05 (required) · Size: L
+- [ ] **P6.M1.F04** Portable training record: Review logs, attempts and schedules export and import in a documented schema. · Depends on: P6.M1.F01 (required) · Size: M
 - [ ] **P6.M1.F05** Concept ontology: A public, versioned concept graph gives every concept an ID, a definition, prerequisites and a mapping to diagnosis codes and puzzle themes. · Depends on: none · Size: M
 
 #### P6.M2 · Interfaces
 
 Stable ways for other software to connect.
 
-- [ ] **P6.M2.F01** Stable local API: A versioned, contract-tested local interface with scoped tokens lets other tools on the same machine use a player's data. · Depends on: P6.M2.F04 · Size: M
+- [ ] **P6.M2.F01** Stable local API: A versioned, contract-tested local interface with scoped tokens lets other tools on the same machine use a player's data. · Depends on: P6.M2.F04 (helpful) · Size: M
 - [ ] **P6.M2.F02** External plugin loading: The existing provider kinds load from installed packages, off by default and limited in what they may do. · Depends on: none · Size: M
-- [ ] **P6.M2.F03** Third-party detectors held to the benchmark: Detector packages written by others load as plugins and reach trusted status only by passing the public benchmark. · Depends on: P3.M1.F01, P6.M2.F02 · Size: M
+- [ ] **P6.M2.F03** Third-party detectors held to the benchmark: Detector packages written by others load as plugins and reach trusted status only by passing the public benchmark. · Depends on: P3.M1.F01 (required), P6.M2.F02 (required) · Size: M
 - [ ] **P6.M2.F04** Client types generated from the server schema: The client's data types are generated from the server's published schema, so the two cannot drift apart. · Depends on: none · Size: S
 
 #### P6.M3 · Community content
 
 Writing, sharing and assigning lesson content.
 
-- [ ] **P6.M3.F01** Pack and course editor: Packs are written inside the app with live engine verification. · Depends on: P6.M1.F03 · Size: L
-- [ ] **P6.M3.F02** Community pack index: A signed, reviewed index of packs is browsable in the app behind an explicit network boundary. · Depends on: P6.M1.F03, P6.M4.F01 · Size: M
-- [ ] **P6.M3.F03** Coach assignments and workspace: A coach builds a pack from a student's coach packet, results return as a result packet, and many students are tracked from imported packets with no server. · Depends on: P6.M1.F03, P6.M1.F04 · Size: L
+- [ ] **P6.M3.F01** Pack and course editor: Packs are written inside the app with live engine verification. · Depends on: P6.M1.F03 (required) · Size: L
+- [ ] **P6.M3.F02** Community pack index: A signed, reviewed index of packs is browsable in the app behind an explicit network boundary. · Depends on: P6.M1.F03 (required), P6.M4.F01 (required) · Size: M
+- [ ] **P6.M3.F03** Coach assignments and workspace: A coach builds a pack from a student's coach packet, results return as a result packet, and many students are tracked from imported packets with no server. · Depends on: P6.M1.F03 (required), P6.M1.F04 (required) · Size: L
 
 #### P6.M4 · Project foundations
 
 Licences, marks and the openness of shipped models and data.
 
 - [ ] **P6.M4.F01** Licence manifest, marks policy and specification process: A licence manifest per asset type, a policy for the project's name and marks, and a written process for changing a specification. · Depends on: none · Size: S
-- [ ] **P6.M4.F02** Open models and data with recipes: Every shipped model and dataset has open weights or files, a card describing it, the script that produced it and a score on the public benchmarks. · Depends on: P4.M3.F01, P3.M1.F01 · Size: M
+- [ ] **P6.M4.F02** Open models and data with recipes: Every shipped model and dataset has open weights or files, a card describing it, the script that produced it and a score on the public benchmarks. · Depends on: P4.M3.F01 (required), P3.M1.F01 (required) · Size: M
 
 ### P7 · Platform and delivery
 
@@ -388,22 +388,22 @@ How builds reach players and how they can be verified.
 
 - [ ] **P7.M1.F01** Release pipeline: channels, attestations and component list: The Stable and Preview channels are complete, and every release publishes build attestations and a list of its components, with a documented reproducible build. · Depends on: none · Size: M
 - [ ] **P7.M1.F02** Signed installers: Installers carry operating-system signatures on macOS and Windows. · Depends on: none · Size: M · Waiting on a decision: funding for signing certificates
-- [ ] **P7.M1.F03** More build targets and package channels: Builds for more processor types and listings in common package managers. · Depends on: P7.M1.F02 · Size: M
+- [ ] **P7.M1.F03** More build targets and package channels: Builds for more processor types and listings in common package managers. · Depends on: P7.M1.F02 (helpful) · Size: M
 
 #### P7.M2 · Performance
 
 Measured speed and memory on every supported machine class.
 
 - [ ] **P7.M2.F01** Performance baseline on every platform: Start-up time, analysis throughput and memory use are measured on each supported operating system and tracked from release to release, and engine settings tune themselves to the machine. · Depends on: none · Size: M
-- [ ] **P7.M2.F02** Graphics-processor paths for local models and network engines: Local model and neural-engine workloads use the machine's graphics processor on each operating system where one is present, with the measured gain published. · Depends on: P7.M2.F01 · Size: L
+- [ ] **P7.M2.F02** Graphics-processor paths for local models and network engines: Local model and neural-engine workloads use the machine's graphics processor on each operating system where one is present, with the measured gain published. · Depends on: P7.M2.F01 (required) · Size: L
 
 #### P7.M3 · Devices
 
 More than one device and more than one learner.
 
 - [ ] **P7.M3.F01** Local-network companion: A phone or tablet on the same network pairs with the desktop install, installs to the home screen and keeps an offline queue of due reviews. · Depends on: none · Size: L
-- [ ] **P7.M3.F02** Account-free sync: Two installs sync through a folder the player chooses, encrypted end to end. · Depends on: P6.M1.F01, P6.M1.F04 · Size: L
-- [ ] **P7.M3.F03** Native phone and tablet app: A phone and tablet app on the same principles: data stays on the device, analysis runs on the device, no account. · Depends on: P6.M1.F01 · Size: XL
+- [ ] **P7.M3.F02** Account-free sync: Two installs sync through a folder the player chooses, encrypted end to end. · Depends on: P6.M1.F01 (required), P6.M1.F04 (required) · Size: L
+- [ ] **P7.M3.F03** Native phone and tablet app: A phone and tablet app on the same principles: data stays on the device, analysis runs on the device, no account. · Depends on: P6.M1.F01 (helpful) · Size: XL
 - [ ] **P7.M3.F04** Several learners on one install: Several learners share one install through a profile switcher. · Depends on: none · Size: M
 
 #### P7.M4 · Language, access and presentation
