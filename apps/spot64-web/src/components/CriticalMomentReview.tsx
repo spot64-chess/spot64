@@ -110,7 +110,7 @@ export function CriticalMomentReview({ lesson, opportunityId, sessionId, onCompl
   return (
     <Panel className="critical-moment-review working-screen" data-testid="critical-moment-review">
       <h2 ref={heading} tabIndex={-1}>Critical Moment Review</h2>
-      <BoardWithPanel panelLabel="Retry controls" board={
+      <BoardWithPanel panelLabel="Review controls" board={
         <CoachBoard
           key={lesson.lesson_id}
           fen={lesson.source.fen}
