@@ -4,7 +4,7 @@ We welcome contributions! To ensure compliance with our governance model, we req
 
 ## Choosing what to work on
 
-The [roadmap](docs/ROADMAP.md) lists the features Spot64 is expected to grow into, as a checklist grouped by pillar and module with each item's dependencies and size. An item whose required dependencies are all finished is ready to start. Comment on the item's issue, or open one titled with its ID, before starting, and follow the roadmap's steps for picking up an item.
+The [roadmap](docs/ROADMAP.md) lists the features Spot64 is expected to grow into, as a checklist grouped by pillar and module with each item's dependencies and size. An item is ready to start when its required dependencies are all finished and it is not waiting on a decision. Comment on the item's issue, or open one titled with its ID, before starting, and follow the roadmap's steps for picking up an item.
 
 ## Developer Certificate of Origin (DCO)
 
