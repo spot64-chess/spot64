@@ -34,6 +34,7 @@ for (const viewport of [
   { width: 960, height: 560 }, { width: 960, height: 820 },
   { width: 1199, height: 820 }, { width: 1200, height: 820 },
   { width: 1440, height: 900 }, { width: 1920, height: 1080 },
+  { width: 2560, height: 1300 }, { width: 2560, height: 1600 },
 ]) {
   test(`puzzle board and controls remain bounded at ${viewport.width} × ${viewport.height}`, async ({ page }, info) => {
     await page.setViewportSize(viewport);
@@ -56,6 +57,7 @@ for (const viewport of [
     expect(a.width).toBeGreaterThanOrEqual(400);
     // The board takes the window's height up to --board-max (1,120 px) and ends inside the window.
     expect(a.width).toBeLessThanOrEqual(1120);
+    if (viewport.height >= 1600) expect(Math.round(a.width)).toBe(1120);
     expect(a.y + a.height).toBeLessThanOrEqual(viewport.height);
     expect(b.width).toBeGreaterThanOrEqual(320);
     // The controls end at the canvas edge, in line with the panels above the board.

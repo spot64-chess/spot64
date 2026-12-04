@@ -144,12 +144,13 @@
 .play-screen:has(> .play-review) > h1 { order: -2; }
 
 /* Before the game: the set on the table, and the opponent across it. The table takes the window's height like other
-   boards and is sized first; the opponent form keeps a comfortable width (600 px) in a wide window instead of stretching. */
-.working-screen > .play-setup { max-width: none; display: grid; grid-template-columns: minmax(0, min(var(--board-max), calc(100svh - 120px))) minmax(var(--controls-min), 1fr); gap: var(--layout-gap); align-items: start; }
-.play-setup > .board-workspace__side { grid-column: 2; max-width: 600px; }
+   boards and is sized first; the opponent form keeps a comfortable width (600 px) in a wide window instead of stretching.
+   122 px is the page above the table (90 px), the table's margin (8 px) and the page's padding below it (24 px). */
+.working-screen > .play-setup { max-width: none; display: grid; grid-template-columns: minmax(0, min(var(--board-max), calc(100svh - 122px))) minmax(var(--controls-min), 1fr); gap: var(--layout-gap); align-items: start; }
+.play-setup > .board-workspace__side { grid-column: 2; }
 @media (min-width: 960px) {
   /* Beside the table, the opponent panel ends with it and its content stays at the top. */
-  .play-setup > .board-workspace__side { align-self: stretch; display: flex; flex-direction: column; }
+  .play-setup > .board-workspace__side { max-width: 600px; align-self: stretch; display: flex; flex-direction: column; }
   .play-setup > .board-workspace__side > .player-setup { flex: 1 0 auto; align-content: start; }
 }
 .play-setup__board { pointer-events: none; }
@@ -173,8 +174,8 @@
 .play-setup .player-setup > .btn--primary { min-height: 52px; font-size: var(--type-h4); }
 
 @media (min-width: 960px) {
-  /* The board leaves room for its bar and its line of state. The table ends with the bar. */
-  .app-canvas .play-screen .play-game { --play-board: max(380px, min(var(--board-max), calc(var(--board-available-height, var(--board-max)) - 94px), calc(100vw - 764px))); grid-template-columns: minmax(0, var(--play-board)) minmax(var(--controls-min), 1fr); }
+  /* The board leaves room for its bar and its line of state (96 px, so the column ends inside the window). The table ends with the bar. */
+  .app-canvas .play-screen .play-game { --play-board: max(380px, min(var(--board-max), calc(var(--board-available-height, var(--board-max)) - 96px), calc(100vw - 764px))); grid-template-columns: minmax(0, var(--play-board)) minmax(var(--controls-min), 1fr); }
   .play-game .play-table { height: calc(var(--play-board) + 52px); max-height: calc(100% + 52px); min-height: 420px; }
   .play-game > .play-panel { grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
   .app-canvas .play-screen:has(> .play-review) .play-game { grid-template-columns: minmax(0, 560px) minmax(var(--controls-min), 1fr); }

@@ -6,6 +6,8 @@
    - Empty blocks: in a grid of two or more columns, no item ends far above the tallest item in its row.
    - Wide windows: board pages use the wide canvas, text pages keep the reading canvas, and text keeps a
      readable line length.
+   - Board fit: on a desktop, a board page's first board and what its column holds under it (the status line,
+     the moves) end inside the window, so the board never makes the page scroll.
 
    A known failure is listed in KNOWN with the issue that fixes it, for the sizes where it happens. A listed
    failure that no longer happens at one of its sizes fails too, so a fix removes the entry or that size.
@@ -117,7 +119,7 @@ const SCREENS: Screen[] = [
   { name: 'coach', path: () => '/coach', as: data => data.coach },
 ];
 
-type Check = 'text case' | 'empty block' | 'wide window';
+type Check = 'text case' | 'empty block' | 'wide window' | 'board fit';
 interface Known { screen: string; check: Check; sizes: Size[]; detail: RegExp; issue: string }
 
 /** Failures with an open issue each. Remove an entry with the fix; a stale entry fails the check. */
@@ -216,11 +218,23 @@ for (const screen of SCREENS) {
         await page.goto(screen.path(data));
         await settle(page);
         await screen.open?.(page);
-        const problems = await page.evaluate(inspect, { emptyBlock: EMPTY_BLOCK, measure: MEASURE, properNames: [...PROPER_NAMES] });
+        const problems: Problem[] = await page.evaluate(inspect, { emptyBlock: EMPTY_BLOCK, measure: MEASURE, properNames: [...PROPER_NAMES] });
         if (size.width >= WIDE_WINDOW) {
           const canvas = await page.locator('.app-canvas').first().evaluate(element => element.getBoundingClientRect().width);
           if (screen.board && canvas < WIDE_CANVAS) problems.push({ check: 'wide window', detail: `board page canvas ${Math.round(canvas)}px of ${size.width}px` });
           if (!screen.board && canvas > TEXT_CANVAS) problems.push({ check: 'wide window', detail: `text page canvas ${Math.round(canvas)}px of ${size.width}px` });
+        }
+        if (screen.board && !('touch' in size)) {
+          const overflow = await page.evaluate(() => {
+            const frame = document.querySelector<HTMLElement>('main :is(.coach-board__frame, .play-setup__board)');
+            const column = frame?.closest<HTMLElement>('.board-workspace__board');
+            const end = column?.getClientRects().length ? column : frame;
+            if (!end) return 0;
+            const styles = getComputedStyle(end);
+            const below = (parseFloat(styles.getPropertyValue('--shell-clearance')) || 0) + (parseFloat(styles.getPropertyValue('--page-padding')) || 0);
+            return Math.round(end.getBoundingClientRect().bottom + window.scrollY + below - window.innerHeight);
+          });
+          if (overflow > 0) problems.push({ check: 'board fit', detail: `the board's column ends ${overflow}px too low for the window` });
         }
         const unexpected = [...new Set(problems.filter(problem => !listed(problem, size.name)).map(problem => `${size.name}, ${problem.check}: ${problem.detail}`))];
         const stale = known.filter(entry => entry.sizes.includes(size.name) && !problems.some(problem => listed(problem, size.name) === entry))

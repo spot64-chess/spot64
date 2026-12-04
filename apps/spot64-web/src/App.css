@@ -52,9 +52,10 @@
 .app-canvas:has(.board-workspace:not([hidden], [hidden] *), .play-setup) > .working-screen { max-width: none; }
 .skip-link { border: 1px solid var(--border); border-radius: var(--radius-sm); position: fixed; top: var(--space-2); left: var(--space-2); transform: translateY(-200%); color: var(--ink); background: var(--ground); padding: var(--space-3); z-index: 10; }
 .skip-link:focus { transform: translateY(0); }
-/* The board takes the height of the window, and the controls take the rest of the width. */
+/* The board takes the height of the window, less what its column holds under it (measured by useBoardFit),
+   and the controls take the rest of the width. */
 @media (min-width: 960px) {
-  .app-canvas .board-workspace { grid-template-columns: minmax(0, min(var(--board-max), max(400px, calc(var(--board-available-height, var(--board-max)) - 44px)))) minmax(var(--controls-min), 1fr); }
+  .app-canvas .board-workspace { grid-template-columns: minmax(0, min(var(--board-max), max(400px, calc(var(--board-available-height, var(--board-max)) - var(--board-column-rest, 44px))))) minmax(var(--controls-min), 1fr); }
   .app-canvas .board-workspace:has([data-testid='variant-analysis-board']) { grid-template-columns: minmax(0, min(var(--board-max), max(400px, calc(var(--board-available-height, var(--board-max)) - 90px)))) minmax(var(--controls-min), 1fr); }
 }
 /* Review pages: three squares on a walnut rail. */
