@@ -4,7 +4,7 @@ We welcome contributions! To ensure compliance with our governance model, we req
 
 ## Choosing what to work on
 
-The [roadmap](docs/roadmap.md) lists the features Spot64 is expected to grow into, as a checklist grouped by area and ordered in waves. Items marked **Ready** have no unfinished dependency. Comment on the item's issue, or open one titled with its ID, before starting, and follow the roadmap's steps for picking up an item.
+The [roadmap](docs/ROADMAP.md) lists the features Spot64 is expected to grow into, as a checklist grouped by pillar and module with each item's dependencies and size. An item whose dependencies are all finished is ready to start. Comment on the item's issue, or open one titled with its ID, before starting, and follow the roadmap's steps for picking up an item.
 
 ## Developer Certificate of Origin (DCO)
 
@@ -47,7 +47,7 @@ Update existing user and architecture documentation when behavior changes, and d
 
 ## Engineering guardrails
 
-Each rule below comes from a real failure, review finding or repair round in Spot64's development. Check a design against them before you start and a pull request against them before you ask for review. The [roadmap](docs/roadmap.md#principles-every-item-keeps) lists the product principles every change keeps; these rules are how the code keeps them.
+Each rule below comes from a real failure, review finding or repair round in Spot64's development. Check a design against them before you start and a pull request against them before you ask for review. The [roadmap](docs/ROADMAP.md#2-principles-every-item-keeps) lists the product principles every change keeps; these rules are how the code keeps them.
 
 ### Saved data and migrations
 

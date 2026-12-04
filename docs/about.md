@@ -70,7 +70,7 @@ The internal HTTP API, CLI flags and UI layout are not stable interfaces.
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome. The [roadmap](roadmap.md) lists features open for contributors, with items ready to start marked **Ready**. Read [CONTRIBUTING.md](../CONTRIBUTING.md) to set up and run the checks. Report security issues privately as described in [SECURITY.md](../SECURITY.md).
+Bug reports, ideas and pull requests are welcome. The [roadmap](ROADMAP.md) lists features open for contributors, with each item's dependencies and size. Read [CONTRIBUTING.md](../CONTRIBUTING.md) to set up and run the checks. Report security issues privately as described in [SECURITY.md](../SECURITY.md).
 
 ## More documentation
 
