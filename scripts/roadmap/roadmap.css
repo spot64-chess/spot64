@@ -792,6 +792,25 @@ footer {
   }
 }
 
+@media (max-width: 720px) {
+  .pillars {
+    grid-template-columns: 1fr;
+  }
+
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .row summary {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .tags {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}
+
 @media print {
   nav,
   #theme,
