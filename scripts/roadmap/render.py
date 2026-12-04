@@ -17,7 +17,8 @@ adding a private field to the plan needs no change here. Everything the full tie
 beyond the published fields is described by the plan's own ``local`` section.
 
 Before any file is written the plan is validated (identifiers, dependency targets, an
-acyclic graph) and the published text is searched for every term in the ``--deny`` files.
+acyclic graph, each earlier ID mapped once) and the published text is searched for every
+term in the ``--deny`` files.
 A failed check writes nothing and exits with status 1.
 
 Run from the repository root::
@@ -144,6 +145,15 @@ def validate(plan: Plan, feats: list[Feature]) -> None:
                 errors.append(f"{feature['id']}: depends on itself")
             if dep.get("kind") not in ("hard", "soft"):
                 errors.append(f"{feature['id']}: dependency kind must be hard or soft")
+    mapped: dict[str, list[str]] = defaultdict(list)
+    for feature in feats:
+        for old in feature.get("earlier_ids") or []:
+            mapped[old].append(feature.get("id", ""))
+    for item in plan.get("set_aside") or []:
+        mapped[item["earlier_id"]].append("set aside")
+    for old, places in mapped.items():
+        if len(places) > 1:
+            errors.append(f"{old}: earlier ID mapped more than once ({', '.join(places)})")
     if errors:
         raise PlanError("\n".join(errors))
     cycle = find_cycle({f["id"]: [d["id"] for d in f.get("depends_on") or []] for f in feats})
