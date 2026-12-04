@@ -237,3 +237,6 @@ pnpm-debug.log*
 
 # Operator-provided neural-network weights
 *.pb.gz
+
+# Local working notes
+.docs/
