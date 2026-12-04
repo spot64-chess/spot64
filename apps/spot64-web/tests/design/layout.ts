@@ -123,7 +123,11 @@ type Check = 'text case' | 'empty block' | 'wide window' | 'board fit';
 interface Known { screen: string; check: Check; sizes: Size[]; detail: RegExp; issue: string }
 
 /** Failures with an open issue each. Remove an entry with the fix; a stale entry fails the check. */
-const KNOWN: Known[] = [];
+const KNOWN: Known[] = [{
+  screen: 'puzzles retry', check: 'board fit', sizes: ['small', 'desktop', 'wide', 'very wide'],
+  detail: /^the board's column ends \d+px too low for the window$/,
+  issue: '#130',
+}];
 
 interface Problem { check: Check; detail: string }
 
