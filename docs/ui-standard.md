@@ -29,7 +29,7 @@ Every screen of the web client follows these rules, and so does the desktop app,
 - `.app-canvas` holds every page. Its width is one of two tokens in `src/tokens.css`, chosen by the page's layout rather than by the page:
   - **`--canvas-max` (1,360 px):** text pages (Today, Profile, Settings, Coach, the Library and Famous Games lists, Import, the Puzzles setup screen). On every page, no paragraph is wider than 80 characters, so text keeps a readable line in wide windows.
   - **`--canvas-board` (1,720 px):** any page that shows a board, through `BoardWithPanel` or another `.board-workspace`, or Play's table before a game. One rule in `src/App.css` widens the canvas; a page needs no width rule of its own. A text page that opens a board, such as a lesson in Library or Import, repertoire practice, or the style guide's layout example, widens with it. A board kept in the page but `hidden`, such as a closed mistake retry on Puzzles, does not count.
-- Board pages (Play, Review, Analysis, a puzzle round, Train, Explorer, a famous game, an open lesson, repertoire practice) put the panel beside the board from 960 px and below it on narrower windows. In a window 1,920 px or wider they use at least 1,600 px of it.
+- Board pages (Play, Review, Analysis, a puzzle round, Train, Explorer, a famous game, an open lesson, repertoire practice) put the panel beside the board from 960 px and below it on narrower windows. In a window 1,920 px or wider they use at least 1,600 px of it. The board takes the window's height, up to `--board-max` (1,120 px), so it ends inside the window; the panel beside it takes the rest of the width.
 - Widths, gaps and spacing are tokens in `src/tokens.css`.
 
 ### No empty blocks

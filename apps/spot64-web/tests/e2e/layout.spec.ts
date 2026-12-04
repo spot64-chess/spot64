@@ -54,7 +54,9 @@ for (const viewport of [
     const b = (await controls.boundingBox())!;
     expect(Math.abs(a.width - a.height)).toBeLessThanOrEqual(1);
     expect(a.width).toBeGreaterThanOrEqual(400);
-    expect(a.width).toBeLessThanOrEqual(880);
+    // The board takes the window's height up to --board-max (1,120 px) and ends inside the window.
+    expect(a.width).toBeLessThanOrEqual(1120);
+    expect(a.y + a.height).toBeLessThanOrEqual(viewport.height);
     expect(b.width).toBeGreaterThanOrEqual(320);
     // The controls end at the canvas edge, in line with the panels above the board.
     const canvas = (await page.locator('.app-canvas').boundingBox())!;

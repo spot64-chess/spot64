@@ -170,7 +170,8 @@
   --canvas-board: 1720px;
   --reading-max: 800px;
   --workspace-max: var(--canvas-board);
-  --board-max: 880px;
+  /* The board's largest size; the window's height limits it first (useBoardFit), so only tall windows reach it. */
+  --board-max: 1120px;
   --controls-min: 320px;
   --controls-max: 360px;
   --layout-gap: var(--space-6);
