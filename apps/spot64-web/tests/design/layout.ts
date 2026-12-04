@@ -7,7 +7,7 @@
    - Wide windows: board pages use the wide canvas, text pages keep the reading canvas, and text keeps a
      readable line length.
    - Board fit: on a desktop, a board page's first board and what its column holds under it (the status line,
-     the moves) end inside the window, so the board never makes the page scroll.
+     the moves) end inside the window, so a board page opens without scrolling.
 
    A known failure is listed in KNOWN with the issue that fixes it, for the sizes where it happens. A listed
    failure that no longer happens at one of its sizes fails too, so a fix removes the entry or that size.

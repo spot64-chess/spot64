@@ -23,16 +23,32 @@ export function useBoardFit(element: RefObject<HTMLElement | null>, board: RefOb
       const clearance = parseFloat(styles.getPropertyValue('--shell-clearance')) || 0;
       const padding = parseFloat(styles.getPropertyValue('--page-padding')) || 0;
       workspace.style.setProperty('--board-available-height', `${window.innerHeight - top - clearance - padding}px`);
-      // What the column holds besides the board grows taller as the board narrows and its lines wrap,
-      // so the board and that content settle together within a few resizes. A column laid out as
-      // `display: contents` has no box of its own, and its page sizes the board another way.
-      if (column?.getClientRects().length) {
-        workspace.style.setProperty('--board-column-rest', `${Math.ceil(column.getBoundingClientRect().height - frame.getBoundingClientRect().height)}px`);
+    };
+    // What the column holds besides the board is measured when the page opens and when its width changes,
+    // not as that content grows, so the board keeps its size while it is used. That content wraps more
+    // as the board narrows, so measure until the two settle. A column laid out as `display: contents`
+    // has no box of its own, and its page sizes the board another way.
+    const fitColumn = () => {
+      if (!workspace || !column?.getClientRects().length) return;
+      for (let pass = 0; pass < 4; pass += 1) {
+        const rest = `${Math.ceil(column.getBoundingClientRect().height - frame.getBoundingClientRect().height)}px`;
+        if (workspace.style.getPropertyValue('--board-column-rest') === rest) break;
+        workspace.style.setProperty('--board-column-rest', rest);
       }
     };
+    const fit = () => {
+      updateAvailableHeight();
+      fitColumn();
+    };
+    let width = main?.clientWidth;
     let redraw = 0;
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
       updateAvailableHeight();
+      // The shell's sidebar opening or closing changes the page's width as a window resize does.
+      if (main && main.clientWidth !== width) {
+        width = main.clientWidth;
+        fitColumn();
+      }
       cancelAnimationFrame(redraw);
       redraw = requestAnimationFrame(() => {
         board.current?.redrawAll();
@@ -43,14 +59,13 @@ export function useBoardFit(element: RefObject<HTMLElement | null>, board: RefOb
     });
     observer?.observe(frame);
     if (workspace) observer?.observe(workspace);
-    if (column) observer?.observe(column);
     if (main) observer?.observe(main);
-    updateAvailableHeight();
-    window.addEventListener('resize', updateAvailableHeight);
+    fit();
+    window.addEventListener('resize', fit);
     return () => {
       observer?.disconnect();
       cancelAnimationFrame(redraw);
-      window.removeEventListener('resize', updateAvailableHeight);
+      window.removeEventListener('resize', fit);
       workspace?.style.removeProperty('--board-available-height');
       workspace?.style.removeProperty('--board-column-rest');
     };
