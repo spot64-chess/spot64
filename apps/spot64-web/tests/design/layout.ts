@@ -77,10 +77,16 @@ const openFamousGame = async (page: Page) => {
   await page.getByRole('region', { name: 'Famous games' }).getByRole('button').first().click({ timeout: 30_000 });
   await expect(page.getByTestId('famous-game-study').locator('.board-workspace')).toBeVisible({ timeout: 30_000 });
 };
-/** Opens a mistake retry on Puzzles and closes it again: the setup screen keeps the reading canvas. */
-const closeMistakeRetry = async (page: Page) => {
+/** Opens a mistake retry without spending any of its lifetime attempts. */
+const openMistakeRetry = async (page: Page) => {
   await page.getByRole('radio', { name: 'Your mistakes', exact: true }).check({ timeout: 30_000 });
   await page.getByRole('button', { name: /^Start mistake at ply / }).first().click({ timeout: 30_000 });
+  await expect(page.getByRole('region', { name: /^Retry mistake at ply / })).toBeVisible();
+};
+
+/** Closing the retry restores the reading canvas on the setup screen. */
+const closeMistakeRetry = async (page: Page) => {
+  await openMistakeRetry(page);
   await page.getByRole('button', { name: 'Close retry' }).click({ timeout: 30_000 });
   await expect(page.getByRole('region', { name: /^Retry mistake at ply / })).toHaveCount(0);
 };
@@ -97,6 +103,7 @@ const SCREENS: Screen[] = [
   // The setup screen shows no board, so it keeps the reading canvas; the round is the board page.
   { name: 'puzzles', path: () => '/puzzles' },
   // Before the round below: an active round keeps mistakes from starting.
+  { name: 'puzzles retry', path: () => '/puzzles', board: true, open: openMistakeRetry },
   { name: 'puzzles after retry', path: () => '/puzzles', open: closeMistakeRetry },
   { name: 'puzzle round', path: () => '/puzzles', board: true, open: startPuzzle },
   { name: 'profile', path: () => '/profile' },
@@ -114,11 +121,7 @@ type Check = 'text case' | 'empty block' | 'wide window';
 interface Known { screen: string; check: Check; sizes: Size[]; detail: RegExp; issue: string }
 
 /** Failures with an open issue each. Remove an entry with the fix; a stale entry fails the check. */
-const KNOWN: Known[] = [{
-  screen: 'review retry', check: 'empty block', sizes: ['small', 'desktop', 'wide', 'very wide'],
-  detail: /^\d+px under "Retry key moment at ply \d+" \(div\.board-workspace__side\.working-controls in div\.board-workspace\)$/,
-  issue: '#125',
-}];
+const KNOWN: Known[] = [];
 
 interface Problem { check: Check; detail: string }
 

@@ -5,6 +5,7 @@ import { ApiClient } from '../api/client';
 import { CoachBoard } from './CoachBoard';
 import type { LessonSpec } from '../api/types';
 import { Panel } from './Primitives';
+import { BoardWithPanel } from './Layout';
 import './CriticalMomentReview.css';
 
 interface Props {
@@ -109,23 +110,21 @@ export function CriticalMomentReview({ lesson, opportunityId, sessionId, onCompl
   return (
     <Panel className="critical-moment-review working-screen" data-testid="critical-moment-review">
       <h2 ref={heading} tabIndex={-1}>Critical Moment Review</h2>
-      <div className="board-workspace">
-      <div className="board-workspace__board">
-      <CoachBoard
-        key={lesson.lesson_id}
-        fen={lesson.source.fen}
-        resetAfterAttempt
-        testId="lesson-board"
-        visualizations={finished || step >= 6 ? lesson.explanation?.visualizations : currentHint?.visualizations}
-        disabled={
-          submitting
-          || submittedMove !== null
-          || attemptCount >= attemptLimit
-        }
-        onMove={recordAttempt}
-      />
-      </div>
-      <div className="board-workspace__side working-controls">
+      <BoardWithPanel panelLabel="Retry controls" board={
+        <CoachBoard
+          key={lesson.lesson_id}
+          fen={lesson.source.fen}
+          resetAfterAttempt
+          testId="lesson-board"
+          visualizations={finished || step >= 6 ? lesson.explanation?.visualizations : currentHint?.visualizations}
+          disabled={
+            submitting
+            || submittedMove !== null
+            || attemptCount >= attemptLimit
+          }
+          onMove={recordAttempt}
+        />
+      }>
       <div className="objective">
         <strong>Objective:</strong> {lesson.objective.instruction}
         <p role="status" aria-atomic="true">Review step {step} of 7</p>
@@ -209,8 +208,7 @@ export function CriticalMomentReview({ lesson, opportunityId, sessionId, onCompl
           <button className="btn btn--primary" onClick={onComplete} data-testid="complete-btn">Finish Review</button>
         )}
       </div>
-      </div>
-      </div>
+      </BoardWithPanel>
     </Panel>
   );
 }
