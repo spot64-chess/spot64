@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ApiClient, getActivePlayerId } from '../api/client';
 import type { PatternRecurrenceReport, PatternsReport, PlayerProgressReport } from '../api/types';
 import type * as ClientModule from '../api/client';
@@ -251,6 +251,35 @@ describe('ProfileScreen before and after practice', () => {
     expect(practice).toHaveAttribute('href', '#recurring-pattern');
     expect(screen.getByRole('region', { name: 'Recurring pattern' })).toHaveAttribute('id', 'recurring-pattern');
     expect(screen.getAllByRole('region', { name: 'Before and after practice' })).toHaveLength(1);
+  });
+
+  it('waits for the patterns report before saying whether a mistake repeats', async () => {
+    mockProfile();
+    const patterns = Promise.withResolvers<PatternsReport>();
+    vi.mocked(ApiClient.getPlayerPatterns).mockReturnValueOnce(patterns.promise);
+    render(<ProfileScreen />);
+    const panel = await screen.findByRole('region', { name: 'Before and after practice' });
+    await waitFor(() => expect(ApiClient.getPatternRecurrence).toHaveBeenCalled());
+    // The comparison has arrived; only the patterns report is still out.
+    await act(async () => { await vi.mocked(ApiClient.getPatternRecurrence).mock.results[0]!.value; });
+    expect(within(panel).getByRole('status')).toHaveTextContent('Loading pattern comparison…');
+    expect(within(panel).queryByText(/Once a mistake repeats/)).not.toBeInTheDocument();
+    patterns.resolve(recurring);
+    expect(await within(panel).findByRole('link', { name: 'Practise a recurring pattern' })).toBeVisible();
+    expect(within(panel).queryByText(/Once a mistake repeats/)).not.toBeInTheDocument();
+  });
+
+  it('makes no claim about repeated mistakes while the patterns report has failed', async () => {
+    mockProfile();
+    vi.mocked(ApiClient.getPlayerPatterns).mockRejectedValueOnce(new Error('Patterns request failed'));
+    render(<ProfileScreen />);
+    const panel = await screen.findByRole('region', { name: 'Before and after practice' });
+    expect(await within(panel).findByText('Practise a recurring pattern to see whether it shows up less in your games.')).toBeVisible();
+    expect(within(panel).queryByRole('link')).not.toBeInTheDocument();
+    expect(within(panel).queryByText(/Once a mistake repeats/)).not.toBeInTheDocument();
+    vi.mocked(ApiClient.getPlayerPatterns).mockResolvedValueOnce(recurring);
+    fireEvent.click(within(screen.getByRole('region', { name: 'Recurring pattern' })).getByRole('button', { name: 'Try again' }));
+    expect(await within(panel).findByRole('link', { name: 'Practise a recurring pattern' })).toBeVisible();
   });
 
   it('clears the comparison on owner change and ignores the previous owner response', async () => {

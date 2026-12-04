@@ -232,7 +232,8 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
         </Panel>
         <InsightsPanel insights={insights} error={insightsError} onRetry={() => setInsightsRequest(value => value + 1)} />
       </section>
-      <PatternRecurrencePanel key={playerId} playerId={playerId} canPractise={!!patterns?.recurring_diagnoses.length} />
+      <PatternRecurrencePanel key={playerId} playerId={playerId} practice={patterns ? (patterns.recurring_diagnoses.length ? 'pattern' : 'none')
+        : patternsError ? 'unavailable' : 'loading'} />
     </div>
   );
 }

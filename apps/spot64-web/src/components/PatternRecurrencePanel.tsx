@@ -34,8 +34,13 @@ function PeriodDetails({ name, period, forCoach }: { name: string; period: Recur
   </div>;
 }
 
-/** `canPractise`: Profile's Recurring pattern card has a pattern to practise, so the empty state links to it. */
-export function PatternRecurrencePanel({ playerId, canPractise }: { playerId: string; canPractise: boolean }) {
+/**
+ * What Profile's Recurring pattern card knows: `pattern` has one to practise, `none` has none yet,
+ * `loading` and `unavailable` don't know yet, so the empty state makes no claim about repeated mistakes.
+ */
+export type PracticeState = 'pattern' | 'none' | 'loading' | 'unavailable';
+
+export function PatternRecurrencePanel({ playerId, practice }: { playerId: string; practice: PracticeState }) {
   const [report, setReport] = useState<PatternRecurrenceReport | null>(null);
   const [error, setError] = useState<ReactNode>(null);
   const [request, setRequest] = useState(0);
@@ -59,19 +64,21 @@ export function PatternRecurrencePanel({ playerId, canPractise }: { playerId: st
     {error ? <div role="alert"><p>Pattern comparison unavailable: {error}</p>
       <button onClick={() => setRequest(value => value + 1)}>Try again</button></div> : null}
     {!report && !error ? <p role="status">Loading pattern comparison…</p> : null}
-    {report ? <RecurrenceReportBody report={report} canPractise={canPractise} onRefresh={() => setRequest(value => value + 1)} /> : null}
+    {report ? <RecurrenceReportBody report={report} practice={practice} onRefresh={() => setRequest(value => value + 1)} /> : null}
   </Panel>;
 }
 
 /** The comparison itself; `forCoach` words it about the student. */
-export function RecurrenceReportBody({ report, forCoach = false, canPractise = false, onRefresh }: {
-  report: PatternRecurrenceReport; forCoach?: boolean; canPractise?: boolean; onRefresh?: () => void;
+export function RecurrenceReportBody({ report, forCoach = false, practice = 'none', onRefresh }: {
+  report: PatternRecurrenceReport; forCoach?: boolean; practice?: PracticeState; onRefresh?: () => void;
 }) {
   const your = forCoach ? 'their' : 'your';
   const practised = report.patterns.filter(pattern => pattern.first_training_at !== null);
   if (practised.length === 0) return forCoach ? <p>No recurring pattern practised yet.</p>
-    : canPractise ? <p><a href="#recurring-pattern">Practise a recurring pattern</a> to see whether it shows up less in your games.</p>
-      : <p>Once a mistake repeats in your games, practise it to see whether it shows up less.</p>;
+    : practice === 'pattern' ? <p><a href="#recurring-pattern">Practise a recurring pattern</a> to see whether it shows up less in your games.</p>
+      : practice === 'none' ? <p>Once a mistake repeats in your games, practise it to see whether it shows up less.</p>
+        : practice === 'loading' ? <p role="status">Loading pattern comparison…</p>
+          : <p>Practise a recurring pattern to see whether it shows up less in your games.</p>;
 
   const minimum = report.minimum_games_per_period;
   return <>
