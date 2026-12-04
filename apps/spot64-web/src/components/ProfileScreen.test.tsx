@@ -282,6 +282,20 @@ describe('ProfileScreen before and after practice', () => {
     expect(await within(panel).findByRole('link', { name: 'Practise a recurring pattern' })).toBeVisible();
   });
 
+  it('does not carry the previous player’s recurring pattern to the next player', async () => {
+    mockProfile(recurring);
+    const view = render(<ProfileScreen />);
+    expect(await screen.findByRole('link', { name: 'Practise a recurring pattern' })).toBeVisible();
+    vi.mocked(getActivePlayerId).mockReturnValue('next-owner');
+    vi.mocked(ApiClient.getPlayerPatterns).mockRejectedValueOnce(new Error('Patterns request failed'));
+    view.rerender(<ProfileScreen />);
+    const panel = await screen.findByRole('region', { name: 'Before and after practice' });
+    expect(await within(panel).findByText('Practise a recurring pattern to see whether it shows up less in your games.')).toBeVisible();
+    expect(within(panel).queryByRole('link')).not.toBeInTheDocument();
+    expect(within(panel).queryByText(/Once a mistake repeats/)).not.toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Recurring pattern' })).getByRole('alert')).toHaveTextContent('Patterns unavailable');
+  });
+
   it('clears the comparison on owner change and ignores the previous owner response', async () => {
     let resolvePrevious: (value: PatternRecurrenceReport) => void = () => { throw new Error('Not requested'); };
     mockProfile();

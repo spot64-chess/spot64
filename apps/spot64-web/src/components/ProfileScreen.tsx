@@ -181,6 +181,8 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
 
   useEffect(() => {
     let cancelled = false;
+    // A new player or a retry starts from nothing: the previous report no longer describes this player.
+    setPatterns(null);
     setPatternsError(null);
     void ApiClient.getPlayerPatterns(playerId).then(result => {
       if (!cancelled) setPatterns(result);
@@ -232,8 +234,8 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
         </Panel>
         <InsightsPanel insights={insights} error={insightsError} onRetry={() => setInsightsRequest(value => value + 1)} />
       </section>
-      <PatternRecurrencePanel key={playerId} playerId={playerId} practice={patterns ? (patterns.recurring_diagnoses.length ? 'pattern' : 'none')
-        : patternsError ? 'unavailable' : 'loading'} />
+      <PatternRecurrencePanel key={playerId} playerId={playerId} practice={patternsError ? 'unavailable'
+        : patterns ? (patterns.recurring_diagnoses.length ? 'pattern' : 'none') : 'loading'} />
     </div>
   );
 }
