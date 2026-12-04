@@ -143,9 +143,15 @@
 .play-review { order: -1; }
 .play-screen:has(> .play-review) > h1 { order: -2; }
 
-/* Before the game: the set on the table, and the opponent across it. */
-.working-screen > .play-setup { max-width: none; display: grid; grid-template-columns: minmax(0, min(720px, calc(100svh - 120px))) minmax(var(--controls-min), 1fr); gap: var(--layout-gap); align-items: start; }
-.play-setup > .board-workspace__side { grid-column: 2; }
+/* Before the game: the set on the table, and the opponent across it. The table takes the window's height like other
+   boards and is sized first; the opponent form keeps a comfortable width (600 px) in a wide window instead of stretching. */
+.working-screen > .play-setup { max-width: none; display: grid; grid-template-columns: minmax(0, min(var(--board-max), calc(100svh - 120px))) minmax(var(--controls-min), 1fr); gap: var(--layout-gap); align-items: start; }
+.play-setup > .board-workspace__side { grid-column: 2; max-width: 600px; }
+@media (min-width: 960px) {
+  /* Beside the table, the opponent panel ends with it and its content stays at the top. */
+  .play-setup > .board-workspace__side { align-self: stretch; display: flex; flex-direction: column; }
+  .play-setup > .board-workspace__side > .player-setup { flex: 1 0 auto; align-content: start; }
+}
 .play-setup__board { pointer-events: none; }
 .play-setup__board cg-container { position: absolute; width: 100%; height: 100%; }
 .play-setup__board cg-board piece { will-change: auto; }
