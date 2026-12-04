@@ -57,6 +57,13 @@ const showFactors = async (page: Page) => {
   await page.getByRole('button', { name: 'Show factors' }).click({ timeout: 30_000 });
   await healthRows(page);
 };
+/** Opening a key moment selects its move without spending any of its lifetime attempts. */
+const openReviewRetry = async (page: Page) => {
+  await page.getByRole('region', { name: 'Trusted key moments' })
+    .getByRole('button', { name: 'Retry this moment', exact: true }).first().click({ timeout: 30_000 });
+  await expect(page.getByRole('region', { name: /^Retry key moment at ply / })).toBeVisible();
+  await healthRows(page);
+};
 /** Starts a Daily puzzle, or keeps the one an earlier size already started: the round resumes on load. */
 const startPuzzle = async (page: Page) => {
   const workspace = page.getByRole('region', { name: 'Puzzle workspace' });
@@ -83,6 +90,7 @@ const SCREENS: Screen[] = [
   { name: 'play', path: () => '/play', board: true },
   { name: 'games', path: () => '/games' },
   { name: 'review', path: data => `/games/${data.games[0]}/analysis?ply=20`, board: true, open: healthRows },
+  { name: 'review retry', path: data => `/games/${data.games[0]}/analysis?ply=20`, board: true, open: openReviewRetry },
   { name: 'analysis', path: () => '/analysis', board: true, open: showFactors },
   { name: 'import', path: () => '/import' },
   { name: 'training', path: () => '/training', board: true },
@@ -106,7 +114,11 @@ type Check = 'text case' | 'empty block' | 'wide window';
 interface Known { screen: string; check: Check; sizes: Size[]; detail: RegExp; issue: string }
 
 /** Failures with an open issue each. Remove an entry with the fix; a stale entry fails the check. */
-const KNOWN: Known[] = [];
+const KNOWN: Known[] = [{
+  screen: 'review retry', check: 'empty block', sizes: ['small', 'desktop', 'wide', 'very wide'],
+  detail: /^\d+px under "Retry key moment at ply \d+" \(div\.board-workspace__side\.working-controls in div\.board-workspace\)$/,
+  issue: '#125',
+}];
 
 interface Problem { check: Check; detail: string }
 

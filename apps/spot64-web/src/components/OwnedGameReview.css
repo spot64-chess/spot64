@@ -19,7 +19,7 @@
 
 /* The score sheet of the game: the symbols carry the band. */
 .review-move__star { color: var(--meter-fair); }
-.review-move-note { flex: none; max-width: none; margin: 0; padding: 4px 12px; overflow: hidden; border-top: 1px solid var(--line); background: var(--surface) var(--tex-grain); text-overflow: ellipsis; white-space: nowrap; }
+.review-move-note { flex: none; max-width: 80ch; margin: 0; padding: 4px 12px; overflow: hidden; border-top: 1px solid var(--line); background: var(--surface) var(--tex-grain); text-overflow: ellipsis; white-space: nowrap; }
 
 .review-key-moments { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); align-items: stretch; gap: var(--space-4); }
 .review-key-moments > :is(h3, p, details) { grid-column: 1 / -1; margin: 0; }

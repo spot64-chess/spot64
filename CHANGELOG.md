@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- In **Review**, the note under the moves and the comments in the move list keep a readable line length in wide windows, even with a key-moment retry open; the note's bar again spans the move list.
 - **Profile → Before and after practice** no longer says a mistake hasn't repeated yet while your recurring pattern is still loading or couldn't be loaded, and its two bars are easier to see in the light theme.
 - Dates show your own day instead of the UTC day: the server now returns every saved date and time with its time zone, so **Settings → Share with a coach** and Coach's "Sharing with you since" no longer show the previous or next day far from UTC.
 - Changing your level on **Profile** after **Skip introduction** no longer brings the introduction back to **Today**, and selecting **Puzzles** in the navigation from a themed or lesson puzzle link now opens the Puzzles start page, with Back returning to that practice.
