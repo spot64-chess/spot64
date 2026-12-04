@@ -31,7 +31,9 @@
 
 /* Notation as text: the main line flows in bold, a comment follows its move, and a variation stands one step in. */
 .notation-body { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
-.notation-body[data-layout='notation'] > .notation-sheet { display: block; padding: 10px 14px; line-height: 1.75; }
+/* Comments flow inline with the moves, so the flow keeps a readable line (about 70 characters of comment text, under
+   the UI standard's 80 on every platform's fonts) in a wide pane; the cap follows the comment size, which A− and A+ change. */
+.notation-body[data-layout='notation'] > .notation-sheet { display: block; max-width: calc((var(--notation-size) - 2px) * 44 + 28px); padding: 10px 14px; line-height: 1.75; }
 .notation-body[data-layout='notation'] .notation-sheet > li { display: inline; }
 .analysis-screen .notation-body[data-layout='notation'] .notation-sheet > li > button { display: inline; min-height: 0; padding: 2px 4px; border: 0; border-radius: 3px; line-height: inherit; }
 .notation-body[data-layout='notation'] .notation-sheet > li > button > .notation-number, .notation-body[data-layout='notation'] .notation-sheet > li > .notation-gap { display: inline; min-width: 0; padding: 0; border: 0; font-size: .86em; }
