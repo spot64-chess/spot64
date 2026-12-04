@@ -40,13 +40,17 @@ export function useBoardFit(element: RefObject<HTMLElement | null>, board: RefOb
       updateAvailableHeight();
       fitColumn();
     };
-    let width = main?.clientWidth;
+    // The page's width without the window's scrollbar: a scrollbar that takes width appears when content
+    // under the board grows, and must not count as the page changing width.
+    const pageWidth = () => (main ? main.clientWidth + window.innerWidth - document.documentElement.clientWidth : 0);
+    let width = pageWidth();
     let redraw = 0;
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
       updateAvailableHeight();
       // The shell's sidebar opening or closing changes the page's width as a window resize does.
-      if (main && main.clientWidth !== width) {
-        width = main.clientWidth;
+      const current = pageWidth();
+      if (current !== width) {
+        width = current;
         fitColumn();
       }
       cancelAnimationFrame(redraw);
