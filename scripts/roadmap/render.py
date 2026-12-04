@@ -16,9 +16,9 @@ The published tier is built from ``public_view``, which copies only the fields n
 adding a private field to the plan needs no change here. Everything the full tier shows
 beyond the published fields is described by the plan's own ``local`` section.
 
-Before any file is written the plan is validated (identifiers, dependency targets, an
-acyclic graph, each earlier ID mapped once) and the published text is searched for every
-term in the ``--deny`` files.
+Before any file is written the plan is validated (identifiers, the shape of dependency,
+earlier-ID and set-aside entries, dependency targets, an acyclic graph, each earlier ID
+mapped once) and the published text is searched for every term in the ``--deny`` files.
 A failed check writes nothing and exits with status 1.
 
 Run from the repository root::
@@ -116,6 +116,26 @@ def features_of(plan: Plan) -> list[Feature]:
     return found
 
 
+def listed(value: Any, keys: tuple[str, ...] = ()) -> list[Any] | None:
+    """``value`` as a list when it has the expected shape, else ``None``.
+
+    Without ``keys`` every entry must be non-empty text. With ``keys`` every entry must be
+    a mapping that holds non-empty text under each key. A missing value is an empty list.
+    """
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        return None
+    for entry in value:
+        if keys:
+            fields = [entry.get(key) for key in keys] if isinstance(entry, dict) else [None]
+        else:
+            fields = [entry]
+        if any(not isinstance(field, str) or not field.strip() for field in fields):
+            return None
+    return value
+
+
 def validate(plan: Plan, feats: list[Feature]) -> None:
     errors: list[str] = []
     sizes = plan["sizes"]
@@ -139,18 +159,35 @@ def validate(plan: Plan, feats: list[Feature]) -> None:
             if not feature.get(key):
                 errors.append(f"{fid}: missing {key}")
     for feature in feats:
-        for dep in feature.get("depends_on") or []:
+        fid = feature.get("id", "")
+        deps = listed(feature.get("depends_on"), ("id",))
+        if deps is None:
+            errors.append(f"{fid}: depends_on must be a list of entries with an id and a kind")
+            continue
+        for dep in deps:
             if dep["id"] not in seen:
-                errors.append(f"{feature['id']}: depends on unknown {dep['id']}")
-            if dep["id"] == feature["id"]:
-                errors.append(f"{feature['id']}: depends on itself")
+                errors.append(f"{fid}: depends on unknown {dep['id']}")
+            if dep["id"] == fid:
+                errors.append(f"{fid}: depends on itself")
             if dep.get("kind") not in KIND_LABEL:
-                errors.append(f"{feature['id']}: dependency kind must be hard or soft")
+                errors.append(f"{fid}: dependency kind must be hard or soft")
     mapped: dict[str, list[str]] = defaultdict(list)
     for feature in feats:
-        for old in feature.get("earlier_ids") or []:
-            mapped[old].append(feature.get("id", ""))
-    for item in plan.get("set_aside") or []:
+        fid = feature.get("id", "")
+        olds = listed(feature.get("earlier_ids"))
+        if olds is None:
+            errors.append(f"{fid}: earlier_ids must be a list of IDs")
+            continue
+        for old in olds:
+            mapped[old].append(fid)
+    aside = plan.get("set_aside") or []
+    if not isinstance(aside, list):
+        errors.append("set_aside: must be a list of entries")
+        aside = []
+    for number, item in enumerate(aside, 1):
+        if listed([item], ("earlier_id", "title", "reason")) is None:
+            errors.append(f"set_aside entry {number}: needs an earlier_id, a title and a reason")
+            continue
         mapped[item["earlier_id"]].append("set aside")
     for old, places in mapped.items():
         if len(places) > 1:
