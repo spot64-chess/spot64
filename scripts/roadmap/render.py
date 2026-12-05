@@ -317,7 +317,12 @@ def derive(plan: Plan, feats: list[Feature]) -> dict[str, dict[str, Any]]:
             "slot": waves.get(fid),
         }
     weeks_left = reach[end] if end else 0.0
-    facts["_"] = {"critical_path": path, "critical_weeks": weeks_left}
+    no_chain = (
+        "Every item on a chain of required dependencies is finished."
+        if linked
+        else "No feature has a required dependency, so there is no chain."
+    )
+    facts["_"] = {"critical_path": path, "critical_weeks": weeks_left, "no_chain": no_chain}
     return facts
 
 
@@ -644,7 +649,7 @@ def md_public(plan: Plan, feats: list[Feature], facts: dict[str, dict[str, Any]]
             fenced("mermaid", mermaid_graph(feats, facts, set(path))),
         ]
     else:
-        out += ["Every item on a chain of required dependencies is finished.", ""]
+        out += [facts["_"]["no_chain"], ""]
     out += [
         "### Items that unblock the most work",
         "",
@@ -776,7 +781,7 @@ def md_local(plan: Plan, feats: list[Feature], facts: dict[str, dict[str, Any]])
         f"Longest chain of hard dependencies still to build: {facts['_']['critical_weeks']:g}"
         " person-weeks.",
         "",
-        " → ".join(path) or "None: every item on a chain is finished.",
+        " → ".join(path) or facts["_"]["no_chain"],
         "",
         fenced(
             "mermaid",
@@ -995,6 +1000,11 @@ def svg_workflow(flow: dict[str, Any]) -> str:
 def svg_graph(feats: list[Feature], facts: dict[str, dict[str, Any]], pillars: list[str]) -> str:
     """A layered drawing of every feature that has a dependency or a dependent."""
     nodes = [f for f in feats if not facts[f["id"]]["standalone"]]
+    if not nodes:
+        # No feature depends on another: an empty drawing keeps the page script's hooks.
+        return (
+            '<svg id="graph" width="0" height="0" role="img" aria-label="Dependency graph"></svg>'
+        )
     by_id = {f["id"]: f for f in nodes}
     columns: dict[int, list[str]] = defaultdict(list)
     for feature in nodes:
@@ -1261,7 +1271,7 @@ def html_page(
         "The longest chain of required dependencies still to be built is highlighted:"
         f" {esc(' → '.join(path))}."
         if path
-        else "Every item on a chain of required dependencies is finished."
+        else esc(facts["_"]["no_chain"])
     )
     body.append(
         '<section id="graph-section"><h2>Dependencies</h2><p>Every feature that depends on'
@@ -1486,8 +1496,10 @@ def main() -> int:
     path = facts["_"]["critical_path"]
     placed = sum(1 for f in feats if facts[f["id"]]["wave"])
     print(f"{len(feats)} features, {placed} placed in waves, {len(terms)} denied terms checked")
-    chain = " -> ".join(path) or "none, every item on a chain is finished"
-    print(f"longest chain: {chain} ({facts['_']['critical_weeks']:g} weeks)")
+    if path:
+        print(f"longest chain: {' -> '.join(path)} ({facts['_']['critical_weeks']:g} weeks)")
+    else:
+        print(f"longest chain: none. {facts['_']['no_chain']}")
     return 0
 
 
