@@ -17,10 +17,10 @@ adding a private field to the plan needs no change here. Everything the full tie
 beyond the published fields is described by the plan's own ``local`` section.
 
 Before any file is written the plan is validated (every field the renderer reads, checked
-against ``PLAN_SHAPE`` and, when the full plan is written, ``LOCAL_SHAPE``; each size's
-length and description; the shape of dependency, earlier-ID and set-aside entries;
-dependency targets; an acyclic graph; each earlier ID mapped once) and the published text is
-searched for every term in the ``--deny`` files.
+against ``PLAN_SHAPE`` and, when the full plan is written, ``LOCAL_SHAPE``; pillar and module
+IDs; architecture links; each size's length and description; the shape of dependency,
+earlier-ID and set-aside entries; dependency targets; an acyclic graph; each earlier ID
+mapped once) and the published text is searched for every term in the ``--deny`` files.
 A failed check writes nothing and exits with status 1.
 
 Run from the repository root::
@@ -110,16 +110,16 @@ class PlanError(Exception):
 
 # --- the plan's shape ----------------------------------------------------------------------
 # A shape is one of: TEXT (non-blank text), WORDS (text, which may be blank), NUMBER (a
-# positive number), VALUE (non-blank text, a number or a date), ANY (any value, as long as
-# the field is there), a ``Many`` list, or a mapping of field names to shapes. A field name
-# ending in "?" may be left out; when given it must match. Fields not named here are not
-# checked. A field is TEXT where a blank value cannot be rendered, and WORDS where the page
-# shows a blank value as nothing, such as a principle with only a title.
+# positive number), WHOLE (a positive whole number), VALUE (non-blank text, a number or a
+# date), a ``Many`` list, or a mapping of field names to shapes. A field name ending in "?"
+# may be left out or left empty (``null``); otherwise it must match. Fields not named here
+# are not checked. A field is WORDS only where the page shows a blank value as nothing, such
+# as a principle with only a title.
 TEXT = "text"
 WORDS = "words"
 NUMBER = "number"
+WHOLE = "whole"
 VALUE = "value"
-ANY = "any"
 
 
 @dataclass(frozen=True)
@@ -132,8 +132,19 @@ class Many:
 
 type Shape = str | Many | dict[str, Shape]
 
-TITLED: dict[str, Shape] = {"title": WORDS, "text": WORDS}
+TITLED: dict[str, Shape] = {"title": TEXT, "text": WORDS}
 GROUP: dict[str, Shape] = {"id": TEXT, "title": TEXT, "summary": TEXT}
+WAVES = Many({"number": VALUE, "theme": TEXT, "outcome": TEXT}, empty_ok=True)
+# The published waves come from the schedule, so capacity is read on every run that has it.
+CAPACITY: Shape = {
+    "people": Many({"id": TEXT, "name": TEXT, "hours_per_week": NUMBER}, empty_ok=True),
+    "weeks_per_year": NUMBER,
+    "wave_months": NUMBER,
+    "hours_per_person_week": NUMBER,
+    "horizon_waves": WHOLE,
+    "type_order?": Many(TEXT, empty_ok=True),
+    "velocity_factor?": NUMBER,
+}
 PLAN_SHAPE: Shape = {
     "meta": {"title": TEXT, "version": VALUE, "date": VALUE, "baseline": TEXT},
     "vision": TEXT,
@@ -143,9 +154,9 @@ PLAN_SHAPE: Shape = {
         "legend": WORDS,
         "groups": Many(
             {
-                "id": WORDS,
-                "title": WORDS,
-                "nodes": Many({"id": TEXT, "label": WORDS, "items?": Many(WORDS, True)}),
+                "id": TEXT,
+                "title": TEXT,
+                "nodes": Many({"id": TEXT, "label": TEXT, "items?": Many(TEXT, True)}),
             }
         ),
         "edges": Many({"from": TEXT, "to": TEXT}, empty_ok=True),
@@ -154,40 +165,42 @@ PLAN_SHAPE: Shape = {
         "intro": WORDS,
         "stages": Many(
             {
-                "id": WORDS,
-                "label": WORDS,
-                "planned?": Many({"label": WORDS, "items": Many(WORDS, True)}, True),
+                "id": TEXT,
+                "label": TEXT,
+                "planned?": Many({"label": TEXT, "items": Many(TEXT, True)}, True),
             }
         ),
     },
     "waves_intro": TEXT,
-    "waves": Many({"number": VALUE, "theme": TEXT, "outcome": TEXT}, empty_ok=True),
+    "waves?": WAVES,
     "pickup": Many(TITLED),
     "outside_intro": TEXT,
-    "outside_plan": Many(WORDS),
+    "outside_plan": Many(TEXT),
     "earlier_intro": TEXT,
-    "changes": Many({"version": ANY, "date": ANY, "change": ANY}),
+    "changes": Many({"version": VALUE, "date": VALUE, "change": TEXT}),
     "pillars": Many(
         {**GROUP, "modules": Many({**GROUP, "features": Many({}, True)}, True)}, empty_ok=True
     ),
+    "local?": {"capacity?": CAPACITY},
 }
-SECTION: Shape = {"title": WORDS, "body": WORDS}
-COLUMN: Shape = {"key": WORDS, "label": WORDS}
+SECTION: Shape = {"title": TEXT, "body": WORDS}
+COLUMN: Shape = {"key": TEXT, "label": TEXT}
 LOCAL_SHAPE: Shape = {
-    "meta": {"based_on_sha": WORDS},
+    "meta": {"based_on_sha": TEXT},
+    "waves": WAVES,
     "local": {
-        "title": WORDS,
+        "title": TEXT,
         "markdown": TEXT,
         "html": TEXT,
-        "banner": WORDS,
-        "count_by": WORDS,
+        "banner": TEXT,
+        "count_by": TEXT,
         "feature_fields": Many(COLUMN, empty_ok=True),
         "sections_before?": Many(SECTION, empty_ok=True),
         "sections_after?": Many(SECTION, empty_ok=True),
         "tables?": Many(
             {
-                "title": WORDS,
-                "nav": WORDS,
+                "title": TEXT,
+                "nav": TEXT,
                 "intro?": WORDS,
                 "outro?": WORDS,
                 "columns": Many(COLUMN, empty_ok=True),
@@ -195,15 +208,7 @@ LOCAL_SHAPE: Shape = {
             },
             empty_ok=True,
         ),
-        "capacity": {
-            "people": Many({"id": WORDS, "name": WORDS, "hours_per_week": NUMBER}, True),
-            "weeks_per_year": NUMBER,
-            "wave_months": NUMBER,
-            "hours_per_person_week": NUMBER,
-            "horizon_waves": NUMBER,
-            "type_order?": Many(WORDS, empty_ok=True),
-            "velocity_factor?": NUMBER,
-        },
+        "capacity": CAPACITY,
     },
 }
 
@@ -239,10 +244,12 @@ def check_shape(value: Any, shape: Shape, where: str, errors: list[str]) -> None
         for key, inner in shape.items():
             name = key.removesuffix("?")
             here = f"{where}, {name}" if where else name
-            if name in value:
+            optional = key.endswith("?")
+            if name not in value:
+                if not optional:
+                    errors.append(f"{here}: missing")
+            elif value[name] is not None or not optional:
                 check_shape(value[name], inner, here, errors)
-            elif not key.endswith("?"):
-                errors.append(f"{here}: missing")
     elif shape == TEXT:
         if not isinstance(value, str) or not value.strip():
             errors.append(f"{place}: must be text, found {described(value)}")
@@ -252,6 +259,9 @@ def check_shape(value: Any, shape: Shape, where: str, errors: list[str]) -> None
     elif shape == NUMBER:
         if not is_number(value) or not 0 < value < math.inf:
             errors.append(f"{place}: must be a positive number, found {described(value)}")
+    elif shape == WHOLE:
+        if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+            errors.append(f"{place}: must be a whole number above zero, found {described(value)}")
     elif shape == VALUE and not (
         isinstance(value, str)
         and value.strip()
@@ -329,7 +339,7 @@ def validate(plan: Any, *, local: bool) -> list[Feature]:
     if local and isinstance(plan, dict):
         check_shape(plan, LOCAL_SHAPE, "", errors)
     if errors:
-        raise PlanError("\n".join(errors))
+        raise PlanError("\n".join(dict.fromkeys(errors)))
     if local:
         check_bars(plan["local"].get("tables") or [], errors)
     arch = plan["architecture"]
@@ -339,6 +349,16 @@ def validate(plan: Any, *, local: bool) -> list[Feature]:
             if edge[end] not in nodes:
                 errors.append(
                     f"architecture, edges {number}, {end}: no node has the id {edge[end]!r}"
+                )
+    for p_number, pillar in enumerate(plan["pillars"], 1):
+        pid = pillar["id"]
+        if not re.fullmatch(r"P[1-9]", pid):
+            errors.append(f"pillars {p_number}, id: must look like P2, found {pid!r}")
+        for m_number, module in enumerate(pillar["modules"], 1):
+            if not re.fullmatch(rf"{re.escape(pid)}\.M[1-9]", module["id"]):
+                errors.append(
+                    f"pillars {p_number}, modules {m_number}, id: must look like {pid}.M3,"
+                    f" found {module['id']!r}"
                 )
     feats = features_of(plan)
     sizes = plan.get("sizes")
@@ -398,6 +418,15 @@ def validate(plan: Any, *, local: bool) -> list[Feature]:
         priority = feature.get("priority")
         if priority is not None and not is_number(priority):
             errors.append(f"{fid}: priority must be a number, found {described(priority)}")
+        issues = feature.get("issues")
+        if issues is not None and not (
+            isinstance(issues, list)
+            and all(isinstance(n, int) and not isinstance(n, bool) and n > 0 for n in issues)
+        ):
+            errors.append(f"{fid}: issues must be a list of issue numbers, found {issues!r}")
+        blocked = feature.get("blocked_on")
+        if blocked and not isinstance(blocked, str):
+            errors.append(f"{fid}: blocked_on must be text, found {described(blocked)}")
     for feature in feats:
         fid = name_of(feature)
         deps = listed(feature.get("depends_on"), ("id",))
@@ -611,11 +640,11 @@ def schedule(
         * capacity["wave_months"]
         / 12
         / capacity["hours_per_person_week"]
-        * capacity.get("velocity_factor", 1.0)
+        * (capacity.get("velocity_factor") or 1.0)
         for p in capacity["people"]
     }
     horizon = capacity["horizon_waves"]
-    type_order = capacity.get("type_order", [])
+    type_order = capacity.get("type_order") or []
 
     def rank(feature: Feature) -> tuple[float, int, int, str]:
         kind = feature.get("type")
@@ -1054,7 +1083,7 @@ def md_local(plan: Plan, feats: list[Feature], facts: dict[str, dict[str, Any]])
             f" | {facts[feature['id']]['weeks']:g} | {slot['start']:.2f} | {slot['finish']:.2f} |"
         )
     for table in local.get("tables") or []:
-        out += ["", f"## {table['title']}", "", table.get("intro", "").strip(), ""]
+        out += ["", f"## {table['title']}", "", (table.get("intro") or "").strip(), ""]
         out += md_table(table)
         if table.get("outro"):
             out += ["", table["outro"].strip()]
@@ -1577,7 +1606,7 @@ def html_page(
         for n, table in enumerate(local.get("tables") or []):
             body.append(
                 f'<section id="t{n}"><h2>{esc(table["title"])}</h2>'
-                f"<p>{esc(table.get('intro', '').strip())}</p>"
+                f"<p>{esc((table.get('intro') or '').strip())}</p>"
             )
             body.append(html_table(table))
             if table.get("outro"):
