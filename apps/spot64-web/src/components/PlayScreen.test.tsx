@@ -1829,7 +1829,11 @@ describe('PlayScreen', () => {
     render(<PlayScreen />);
     if (sameStoredGame) {
       expect(await screen.findByTestId('game-result')).toHaveTextContent('White wins. Time expired.');
-      expect(localStorage.getItem('spot64_active_play_session_id')).toBeNull();
+      // The stored game is cleared and the link consumed in an effect after the result is drawn.
+      await waitFor(() => {
+        expect(localStorage.getItem('spot64_active_play_session_id')).toBeNull();
+        expect(window.location.search).toBe('?mode=study');
+      });
       expect(ApiClient.getPlaySession).toHaveBeenCalledExactlyOnceWith('explicit-b');
       expect(screen.getByTestId('chessground-board-san-move-list')).toHaveTextContent('e4');
     } else {
