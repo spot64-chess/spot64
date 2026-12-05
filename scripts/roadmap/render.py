@@ -272,9 +272,12 @@ def derive(plan: Plan, feats: list[Feature]) -> dict[str, dict[str, Any]]:
         pred = max(open_deps, key=lambda d: (reach[d], d), default=None)
         best_pred[fid] = pred
         reach[fid] = weeks[fid] + (reach[pred] if pred else 0.0)
-    end = max(order, key=lambda fid: (reach[fid], fid))
+    # A chain runs through required dependencies, so a feature with none in either
+    # direction is not on one, however long it is.
+    linked = [fid for fid in order if hard[fid] or hard_out[fid]]
+    end = max(linked, key=lambda fid: (reach[fid], fid), default=None)
     path: list[str] = []
-    cursor: str | None = end if reach[end] else None
+    cursor: str | None = end if end and reach[end] else None
     while cursor:
         path.append(cursor)
         cursor = best_pred[cursor]
@@ -313,7 +316,8 @@ def derive(plan: Plan, feats: list[Feature]) -> dict[str, dict[str, Any]]:
             "wave": waves.get(fid, {}).get("wave"),
             "slot": waves.get(fid),
         }
-    facts["_"] = {"critical_path": path, "critical_weeks": reach[end]}
+    weeks_left = reach[end] if end else 0.0
+    facts["_"] = {"critical_path": path, "critical_weeks": weeks_left}
     return facts
 
 
