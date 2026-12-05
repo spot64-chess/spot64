@@ -35,6 +35,10 @@ def test_invalid_preview_identity_fails(tag: str) -> None:
         preview.python_version(tag)
 
 
+# The upload job's download steps, as the Actions jobs API names them.
+DOWNLOAD = "Run actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"
+
+
 class Actions:
     """GitHub's tags, releases and Actions runs for the gate, without GitHub.
 
@@ -54,8 +58,8 @@ class Actions:
         self.queries: list[str] = []
         # The CI follow-up re-runs the next run first, so the gate's own re-run fails.
         self.follow_up_first = False
-        # The job that failed in a run's attempts, by run.
-        self.failed_job: dict[int, str] = {}
+        # The job, and its step, that failed in a run's attempts, by run.
+        self.failed_job: dict[int, tuple[str, str]] = {}
 
     def add(
         self,
@@ -108,8 +112,14 @@ class Actions:
             ]
             return [{"workflow_runs": runs}]
         if path.endswith("/jobs"):
-            name = self.failed_job.get(int(parts[2]), "Signed build (macos-15)")
-            return [{"jobs": [{"name": name, "conclusion": "failure"}]}]
+            name, failed = self.failed_job.get(int(parts[2]), ("Signed build (macos-15)", "Build"))
+            names = [DOWNLOAD, preview.UPLOAD_STEP] if name == preview.UPLOAD_JOB else [failed]
+            reached = names.index(failed)
+            conclusions = ["success"] * reached + ["failure"] + ["skipped"] * len(names)
+            steps = [
+                {"name": step, "conclusion": c} for step, c in zip(names, conclusions, strict=False)
+            ]
+            return [{"jobs": [{"name": name, "conclusion": "failure", "steps": steps}]}]
         if path.endswith("/dispatches"):
             assert method == "POST" and fields == {"ref": "main", "return_run_details": True}
             self.dispatches.append(parts[2])
@@ -347,28 +357,39 @@ def test_retry_leaves_a_run_that_failed_before_publishing_to_a_later_scheduled_r
     assert f"https://runs/{later} takes over" in (tmp_path / "summary").read_text()
 
 
-def test_retry_finishes_a_publication_whose_upload_job_failed(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("failed_step", "re_run"),
+    [
+        # The upload step may have created the tag and release before failing on the feed.
+        # The later run would skip as main is unchanged, so only this run's re-run finishes it.
+        (preview.UPLOAD_STEP, True),
+        # Downloading the verified assets failed before anything was published.
+        (DOWNLOAD, False),
+    ],
+)
+def test_retry_re_runs_a_failed_upload_only_once_its_upload_step_ran(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failed_step: str, re_run: bool
 ) -> None:
-    # The upload job may have created the tag and release before failing on the feed. The
-    # later run would skip as main is unchanged, so only this run's re-run finishes them.
     actions = Actions("head", {}, [])
     run = actions.add("release.yml", "schedule", ["failure", "success"], done=True)
-    actions.failed_job[run] = preview.UPLOAD_JOB
-    actions.add("release.yml", "schedule", ["success"])
+    actions.failed_job[run] = (preview.UPLOAD_JOB, failed_step)
+    later = actions.add("release.yml", "schedule", ["success"])
     assert retry(tmp_path, monkeypatch, actions, run) == []
-    assert actions.reruns == [run]
+    assert actions.reruns == ([run] if re_run else [])
+    handed_over = f"https://runs/{later} takes over" in (tmp_path / "summary").read_text()
+    assert handed_over is not re_run
 
 
 @pytest.mark.parametrize(
     ("failed_job", "outcome"),
     [
-        ("Signed build (macos-15)", "so no Preview build was published"),
-        (preview.UPLOAD_JOB, "the rolling `preview` feed may not point to it"),
+        (("Signed build (macos-15)", "Build"), "so no Preview build was published"),
+        ((preview.UPLOAD_JOB, DOWNLOAD), "so no Preview build was published"),
+        ((preview.UPLOAD_JOB, preview.UPLOAD_STEP), "the rolling `preview` feed may not point"),
     ],
 )
 def test_retry_reports_a_third_failed_attempt_even_after_a_later_run_started(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failed_job: str, outcome: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failed_job: tuple[str, str], outcome: str
 ) -> None:
     actions = Actions("head", {}, [])
     run = actions.add("release.yml", "schedule", ["failure"] * 3, done=True, attempt=3)
@@ -385,7 +406,7 @@ def test_retry_reports_a_failed_gate_at_once(
     # The gate already retried its runs, and its own wait outlasts the follow-up job.
     actions = Actions("head", {}, [])
     run = actions.add("release.yml", "schedule", ["failure", "success"], done=True)
-    actions.failed_job[run] = preview.GATE_JOB
+    actions.failed_job[run] = (preview.GATE_JOB, "Wait for, start or re-run CI and Desktop")
     [(title, _)] = retry(tmp_path, monkeypatch, actions, run)
     assert title == preview.RELEASE_ISSUE
     assert actions.reruns == []

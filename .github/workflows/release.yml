@@ -312,6 +312,8 @@ jobs:
         with:
           name: release-notes
           path: notes
+      # The only step that writes tags, releases and the feed. The Release follow-up finds it by
+      # this name (UPLOAD_STEP in preview.py).
       - name: Upload verified installers, bundles, signatures and manifest
         env:
           GH_TOKEN: ${{ github.token }}
