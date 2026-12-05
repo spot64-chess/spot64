@@ -58,8 +58,9 @@ class Actions:
         self.queries: list[str] = []
         # The CI follow-up re-runs the next run first, so the gate's own re-run fails.
         self.follow_up_first = False
-        # The job, and its step, that failed in a run's attempts, by run.
-        self.failed_job: dict[int, tuple[str, str]] = {}
+        # The job, and its step, that failed in a run's attempts, by run: one for every
+        # attempt, or a list with one per attempt.
+        self.failed_job: dict[int, tuple[str, str] | list[tuple[str, str]]] = {}
 
     def add(
         self,
@@ -112,7 +113,10 @@ class Actions:
             ]
             return [{"workflow_runs": runs}]
         if path.endswith("/jobs"):
-            name, failed = self.failed_job.get(int(parts[2]), ("Signed build (macos-15)", "Build"))
+            failures = self.failed_job.get(int(parts[2]), ("Signed build (macos-15)", "Build"))
+            if isinstance(failures, list):
+                failures = failures[int(parts[4]) - 1]
+            name, failed = failures
             names = [DOWNLOAD, preview.UPLOAD_STEP] if name == preview.UPLOAD_JOB else [failed]
             reached = names.index(failed)
             conclusions = ["success"] * reached + ["failure"] + ["skipped"] * len(names)
@@ -406,10 +410,29 @@ def test_retry_reports_a_failed_gate_at_once(
     # The gate already retried its runs, and its own wait outlasts the follow-up job.
     actions = Actions("head", {}, [])
     run = actions.add("release.yml", "schedule", ["failure", "success"], done=True)
-    actions.failed_job[run] = (preview.GATE_JOB, "Wait for, start or re-run CI and Desktop")
+    gate_step = "Wait for, start or re-run CI and Desktop on main's head"
+    actions.failed_job[run] = (preview.GATE_JOB, gate_step)
     [(title, _)] = retry(tmp_path, monkeypatch, actions, run)
     assert title == preview.RELEASE_ISSUE
     assert actions.reruns == []
+
+
+@pytest.mark.parametrize("watched_from", [1, 3])
+def test_retry_remembers_an_attempt_that_reached_the_upload_step(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, watched_from: int
+) -> None:
+    # Attempt 1 may have created the tag and release before failing on the feed; attempts 2
+    # and 3 failed downloading. The run is never handed over, and the issue says the release
+    # may exist, whether the follow-up watched every attempt or only saw the last.
+    actions = Actions("head", {}, [])
+    run = actions.add("release.yml", "schedule", ["failure"] * 3, done=True, attempt=watched_from)
+    actions.failed_job[run] = [(preview.UPLOAD_JOB, preview.UPLOAD_STEP)] + [
+        (preview.UPLOAD_JOB, DOWNLOAD)
+    ] * 2
+    actions.add("release.yml", "schedule", ["success"])
+    [(title, body)] = retry(tmp_path, monkeypatch, actions, run)
+    assert title == preview.RELEASE_ISSUE and "may not point to it" in body
+    assert actions.reruns == [run] * (3 - watched_from)
 
 
 def retry(
