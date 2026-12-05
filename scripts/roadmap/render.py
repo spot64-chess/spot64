@@ -158,6 +158,8 @@ def validate(plan: Plan, feats: list[Feature]) -> None:
     for key, size in sizes.items() if isinstance(sizes, dict) else ():
         if not isinstance(key, str):
             errors.append(f"size {key!r}: the name must be text, such as M")
+        elif not key.strip():
+            errors.append(f"size {key!r}: the name is empty; use a name such as M")
         if not isinstance(size, dict):
             errors.append(f"size {key}: must be an entry with weeks and about, found {size!r}")
             continue

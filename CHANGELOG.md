@@ -21,6 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- For contributors, `scripts/roadmap/render.py` refuses a size whose name is empty or only spaces, instead of ending in a Python error or printing a blank name in the size legend.
 - For contributors, `scripts/roadmap/render.py` refuses a plan whose sizes are missing, empty, not listed by name or named with numbers, and a feature whose size or status is not text, with a line that names the slip instead of ending in a Python error or a line that blames an unknown size.
 - Two web tests that failed now and then on a busy machine (**Train** bringing a wrong move's feedback into view, and **Play** clearing a stored game whose timed link has ended) now wait for the effect they check, and tests that replace the browser's scroll-into-view no longer leave their stand-in for the tests after them.
 - For contributors, `scripts/roadmap/render.py` refuses a size whose length in weeks is missing, not a number, infinite or not above zero, or that has no description, instead of drawing a wrong chain and schedule or ending in a Python error, and a plan with no dependencies gets a Dependencies section that says so instead of a legend and buttons above an empty drawing.
