@@ -34,7 +34,10 @@ MOVES = 5
 # instead: re-running it would cancel any newer push run of main in its concurrency group.
 RERUNNABLE = {"schedule", "workflow_dispatch"}
 PREREQUISITE_ISSUE = "Nightly Preview skipped: CI or Desktop failed three times on main"
-RELEASE_ISSUE = "Nightly Preview build failed three times"
+RELEASE_ISSUE = "Nightly Preview build failed"
+# release.yml's gate job. A failed gate already retried the runs it waits for, and a re-run of
+# it could wait longer than the Release follow-up job may run.
+GATE_JOB = "Wait for CI and Desktop to pass on main"
 
 
 def preview_parts(tag: str) -> tuple[str, str, int]:
@@ -329,8 +332,7 @@ def advance(job: Tracked, run: dict[str, Any]) -> None:
     if run["conclusion"] == "success":
         job.passed = True
         return
-    # A later attempt exists only because an earlier one failed.
-    job.failures = max(job.failures + 1, run["run_attempt"])
+    job.failures += 1
     if job.failures >= ATTEMPTS:
         return
     if run["event"] in RERUNNABLE and run["conclusion"] != "cancelled":
@@ -340,8 +342,13 @@ def advance(job: Tracked, run: dict[str, Any]) -> None:
         job.replace = True
 
 
-def latest_run(workflow: str, head: str, day: datetime) -> dict[str, Any] | None:
-    """The run of `head` on main created on `day` (UTC) or later: a passing one, else the newest."""
+def latest_run(workflow: str, head: str, day: datetime) -> tuple[dict[str, Any] | None, int]:
+    """The run of `head` on main created on `day` (UTC) or later to wait for, and its failures.
+
+    The run is a passing one, else the newest. The failures are every failed attempt of that
+    day's runs of `head` before the run's current attempt, so a later gate continues the count
+    instead of starting another three attempts.
+    """
     created = quote(f">={day:%Y-%m-%d}")
     pages = github(
         f"actions/workflows/{workflow}/runs?branch=main&head_sha={head}"
@@ -354,7 +361,18 @@ def latest_run(workflow: str, head: str, day: datetime) -> dict[str, Any] | None
         for run in page["workflow_runs"]
         if run["event"] == "push" or run["event"] in RERUNNABLE
     ]
-    return next((run for run in runs if run["conclusion"] == "success"), runs[0] if runs else None)
+    chosen = next(
+        (run for run in runs if run["conclusion"] == "success"), runs[0] if runs else None
+    )
+    if chosen is None:
+        return None, 0
+    earlier = sum(
+        run["run_attempt"]
+        for run in runs
+        if run is not chosen and run["status"] == "completed" and run["conclusion"] != "success"
+    )
+    # Each earlier attempt of the chosen run was re-run because it failed.
+    return chosen, earlier + chosen["run_attempt"] - 1
 
 
 def dispatch(workflow: str) -> dict[str, Any]:
@@ -381,12 +399,15 @@ def prerequisites(head: str, day: datetime) -> str | list[Tracked]:
             if job.settled:
                 continue
             if job.run is None or job.replace:
-                run = None if job.replace else latest_run(job.workflow, head, day)
+                run, earlier = (None, 0) if job.replace else latest_run(job.workflow, head, day)
                 if run is None:
                     run = dispatch(job.workflow)
-                    job.awaited, job.replace = 1, False
+                    job.replace = False
                     if run["head_sha"] != head:
                         return str(run["head_sha"])
+                else:
+                    job.failures = earlier
+                job.awaited = run["run_attempt"]
             else:
                 run = github(f"actions/runs/{job.run['id']}")
             advance(job, run)
@@ -415,34 +436,52 @@ def report(title: str, body: str) -> None:
     subprocess.run([*command, "--repo", repository, "--body", body], check=True)
 
 
+def main_version() -> str:
+    version: str = json.loads((ROOT / SHELL / "tauri.conf.json").read_text(encoding="utf-8"))[
+        "version"
+    ]
+    return version
+
+
+def held(
+    head: str,
+    version: str,
+    tags: dict[str, str],
+    releases: list[dict[str, Any]],
+    published: list[str],
+) -> str | None:
+    """Why main's `head`, carrying `version`, gets no Preview build now, if it gets none."""
+    if published and tags[published[0]] == head:
+        return "main has not changed since the last Preview build."
+    if candidate := candidate_under_test(releases, published):
+        return (
+            f"{candidate} is a release candidate under test; "
+            "publication resumes when it is promoted to Stable."
+        )
+    if preview_base(version, tags, releases) is None:
+        return (
+            f"v{version} is tagged but not released as Stable; "
+            "publication resumes once it is, or once main moves to the next version."
+        )
+    return None
+
+
 def gate(head: str, *, backstop: bool = False) -> None:
     """Decides whether main's `head` gets a Preview build, once its CI and Desktop runs pass.
 
-    Writes `sha` and `ready=true` for the plan, or a summary line saying why it skips. There is
-    no deadline: the runs take as long as their attempts need. The `backstop` schedule publishes
-    only if no Preview build was published on its UTC day.
+    Writes `sha` and `ready=true` for the plan, or a summary line saying why it skips. However
+    late the schedule starts it, it waits as long as the runs' attempts take, up to the gate
+    job's timeout. The `backstop` schedule publishes only if no Preview build was published on
+    its UTC day.
     """
     now = datetime.now(UTC)
     tags = tag_commits()
     releases, published = published_releases()
-    if published and tags[published[0]] == head:
-        summary("Preview skipped: main has not changed since the last Preview build.")
+    if reason := held(head, main_version(), tags, releases, published):
+        summary(f"Preview skipped: {reason}")
         return
     if backstop and published and preview_parts(published[0])[1] == f"{now:%Y%m%d}":
         summary(f"Preview skipped: today's Preview build, {published[0]}, is already published.")
-        return
-    if candidate := candidate_under_test(releases, published):
-        summary(
-            f"Preview skipped: {candidate} is a release candidate under test; "
-            "publication resumes when it is promoted to Stable."
-        )
-        return
-    version = json.loads((ROOT / SHELL / "tauri.conf.json").read_text(encoding="utf-8"))["version"]
-    if preview_base(version, tags, releases) is None:
-        summary(
-            f"Preview skipped: v{version} is tagged but not released as Stable; "
-            "publication resumes once it is, or once main moves to the next version."
-        )
         return
     day = now.replace(hour=0, minute=0, second=0, microsecond=0)
     for _ in range(MOVES):
@@ -466,11 +505,57 @@ def gate(head: str, *, backstop: bool = False) -> None:
     summary(f"Preview skipped: main moved {MOVES} times while CI or Desktop runs were started.")
 
 
+def later_schedule(run: dict[str, Any]) -> str | None:
+    """A scheduled Release run created after `run`, if there is one."""
+    created = quote(f">={run['created_at'][:10]}")
+    pages = github(
+        f"actions/workflows/release.yml/runs?event=schedule&created={created}&per_page=100",
+        paginate=True,
+    )
+    return next(
+        (
+            str(other["html_url"])
+            for page in pages
+            for other in page["workflow_runs"]
+            if other["created_at"] > run["created_at"]
+        ),
+        None,
+    )
+
+
+def gate_failed(run: dict[str, Any]) -> bool:
+    pages = github(
+        f"actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs?per_page=100", paginate=True
+    )
+    return any(
+        job["name"] == GATE_JOB and job["conclusion"] != "success"
+        for page in pages
+        for job in page["jobs"]
+    )
+
+
 def retry(run_id: str) -> None:
-    """Re-runs a failed nightly Release run's failed jobs until it passes or had ATTEMPTS."""
+    """Re-runs a failed nightly Release run's failed jobs until it passes or had ATTEMPTS.
+
+    It stops once a later scheduled Release run has started: that run takes over, and both
+    would publish the same tag. A failed gate is reported at once instead of re-run.
+    """
     job = Tracked("Release", "release.yml")
     run = github(f"actions/runs/{run_id}")
     while True:
+        failed = run["status"] == "completed" and run["conclusion"] != "success"
+        if failed and run["run_attempt"] >= job.awaited:
+            if later := later_schedule(run):
+                summary(f"Release run {run['html_url']} is not re-run: {later} takes over.")
+                return
+            if gate_failed(run):
+                summary(f"Release run {run['html_url']} is not re-run: its gate failed.")
+                report(
+                    RELEASE_ISSUE,
+                    "The nightly Release run's gate failed, so it published no Preview build: "
+                    f"{run['html_url']}",
+                )
+                return
         advance(job, run)
         if job.settled or job.replace:
             break
@@ -496,13 +581,13 @@ def plan(mode: str, head: str) -> None:
     """
     tags = tag_commits()
     releases, published = published_releases()
-    version = json.loads((ROOT / SHELL / "tauri.conf.json").read_text(encoding="utf-8"))["version"]
-    base = preview_base(version, tags, releases)
-    if base is None and mode == "preview":
-        summary(f"Preview skipped: v{version} is tagged but not released as Stable.")
+    version = main_version()
+    # The gate's checks again: a candidate can be published while the gate waits.
+    if mode == "preview" and (reason := held(head, version, tags, releases, published)):
+        summary(f"Preview skipped: {reason}")
         return
     # A dry run publishes nothing, so it still proves the build of a release in progress.
-    base = base or version
+    base = preview_base(version, tags, releases) or version
     if base != version:
         summary(
             f"main still carries the released version {version}, so this build is numbered "

@@ -54,9 +54,18 @@ class Actions:
         self.queries: list[str] = []
         # The CI follow-up re-runs the next run first, so the gate's own re-run fails.
         self.follow_up_first = False
+        # The job that failed in a run's attempts, by run.
+        self.failed_job: dict[int, str] = {}
 
     def add(
-        self, workflow: str, event: str, endings: list[str], *, head: str = "", done: bool = False
+        self,
+        workflow: str,
+        event: str,
+        endings: list[str],
+        *,
+        head: str = "",
+        done: bool = False,
+        attempt: int = 1,
     ) -> int:
         number = len(self.runs) + 1
         self.runs[number] = {
@@ -64,10 +73,11 @@ class Actions:
             "workflow": workflow,
             "event": event,
             "head_sha": head or self.main,
-            "run_attempt": 1,
+            "run_attempt": attempt,
             "status": "completed" if done else "queued",
-            "conclusion": endings[0] if done else None,
+            "conclusion": endings[attempt - 1] if done else None,
             "html_url": f"https://runs/{number}",
+            "created_at": f"2026-12-06T{number:02d}:00:00Z",
         }
         self.endings[number] = endings
         return number
@@ -88,13 +98,18 @@ class Actions:
         parts = path.split("/")
         if path.endswith("/runs"):
             self.queries.append(query)
-            head = dict(item.split("=", 1) for item in query.split("&"))["head_sha"]
+            params = dict(item.split("=", 1) for item in query.split("&"))
             runs = [
                 dict(run)
                 for run in reversed(self.runs.values())
-                if run["workflow"] == parts[2] and run["head_sha"] == head
+                if run["workflow"] == parts[2]
+                and run["head_sha"] == params.get("head_sha", run["head_sha"])
+                and run["event"] == params.get("event", run["event"])
             ]
             return [{"workflow_runs": runs}]
+        if path.endswith("/jobs"):
+            name = self.failed_job.get(int(parts[2]), "Signed build (macos-15)")
+            return [{"jobs": [{"name": name, "conclusion": "failure"}]}]
         if path.endswith("/dispatches"):
             assert method == "POST" and fields == {"ref": "main", "return_run_details": True}
             self.dispatches.append(parts[2])
@@ -247,6 +262,21 @@ def test_gate_counts_a_re_run_that_the_ci_follow_up_started_first(
     assert actions.reruns == [nightly]
 
 
+def test_a_later_gate_counts_the_attempts_that_failed_earlier_that_day(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The 02:23 gate replaced a failed push run and re-ran its dispatched run once; the
+    # 08:23 gate finds three failed attempts and starts no fourth.
+    actions = Actions("head", {}, [])
+    actions.add("ci.yml", "push", ["failure"], done=True)
+    dispatched = actions.add("ci.yml", "workflow_dispatch", ["failure"] * 2, done=True, attempt=2)
+    actions.add("desktop.yml", "workflow_dispatch", ["success"], done=True)
+    [(title, body)] = run_gate(tmp_path, monkeypatch, actions, "head", backstop=True)
+    assert title == preview.PREREQUISITE_ISSUE and f"https://runs/{dispatched}" in body
+    assert actions.reruns == actions.dispatches == []
+    assert results(tmp_path) is None
+
+
 @pytest.mark.parametrize(
     ("tags", "releases", "backstop", "reason"),
     [
@@ -292,14 +322,44 @@ def test_retry_re_runs_a_failed_nightly_release_run_until_its_third_attempt(
 ) -> None:
     actions = Actions("head", {}, [])
     run = actions.add("release.yml", "schedule", endings, done=True)
-    reports: list[tuple[str, str]] = []
+    assert retry(tmp_path, monkeypatch, actions, run) == (
+        [preview.RELEASE_ISSUE] if reported else []
+    )
+    assert actions.reruns == [run] * (len(endings) - 1)
+
+
+def test_retry_leaves_a_failed_release_run_to_a_later_scheduled_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Both would publish the same tag; the later run's gate starts the night over.
+    actions = Actions("head", {}, [])
+    run = actions.add("release.yml", "schedule", ["failure", "failure"], done=True)
+    later = actions.add("release.yml", "schedule", ["success"])
+    assert retry(tmp_path, monkeypatch, actions, run) == []
+    assert actions.reruns == []
+    assert f"https://runs/{later} takes over" in (tmp_path / "summary").read_text()
+
+
+def test_retry_reports_a_failed_gate_at_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The gate already retried its runs, and its own wait outlasts the follow-up job.
+    actions = Actions("head", {}, [])
+    run = actions.add("release.yml", "schedule", ["failure", "success"], done=True)
+    actions.failed_job[run] = preview.GATE_JOB
+    assert retry(tmp_path, monkeypatch, actions, run) == [preview.RELEASE_ISSUE]
+    assert actions.reruns == []
+
+
+def retry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, actions: Actions, run: int) -> list[str]:
+    """Runs the Release follow-up on `run`, and returns the titles of the issues it reported."""
+    reports: list[str] = []
     monkeypatch.setattr(preview, "github", actions)
     monkeypatch.setattr(preview, "wait", lambda: None)
-    monkeypatch.setattr(preview, "report", lambda title, body: reports.append((title, body)))
+    monkeypatch.setattr(preview, "report", lambda title, body: reports.append(title))
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary"))
     preview.retry(str(run))
-    assert actions.reruns == [run] * (len(endings) - 1)
-    assert [title for title, _ in reports] == ([preview.RELEASE_ISSUE] if reported else [])
+    return reports
 
 
 @pytest.mark.parametrize(
@@ -628,6 +688,9 @@ def test_publication_waits_while_preview_players_receive_a_candidate_under_test(
         assert (
             f"{skipped_by} is a release candidate under test" in (tmp_path / "summary").read_text()
         )
+        # A candidate published while the gate waited also stops the plan.
+        preview.plan("preview", head)
+        assert results(tmp_path) is None
     else:
         preview.plan("preview", head)
         result = results(tmp_path)
