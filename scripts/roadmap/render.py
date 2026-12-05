@@ -151,9 +151,13 @@ def validate(plan: Plan, feats: list[Feature]) -> None:
     if sizes is None:
         errors.append("sizes: missing")
     elif not isinstance(sizes, dict):
-        found = type(sizes).__name__
-        errors.append(f"sizes: must name each size with its weeks and about, found a {found}")
+        found = "a list" if isinstance(sizes, list) else repr(sizes)
+        errors.append(f"sizes: must name each size with its weeks and about, found {found}")
+    elif not sizes:
+        errors.append("sizes: no size is listed")
     for key, size in sizes.items() if isinstance(sizes, dict) else ():
+        if not isinstance(key, str):
+            errors.append(f"size {key!r}: the name must be text, such as M")
         if not isinstance(size, dict):
             errors.append(f"size {key}: must be an entry with weeks and about, found {size!r}")
             continue
@@ -182,7 +186,9 @@ def validate(plan: Plan, feats: list[Feature]) -> None:
         if feature["_pillar"] != match[1] or feature["_module"] != f"{match[1]}.{match[2]}":
             errors.append(f"{fid}: listed under {feature['_module']}")
         size = feature.get("size")
-        if not isinstance(size, str) or isinstance(sizes, dict) and size not in sizes:
+        if size is not None and not isinstance(size, str):
+            errors.append(f"{fid}: size must be the name of a size, found {size!r}")
+        elif isinstance(sizes, dict) and sizes and size not in sizes:
             errors.append(f"{fid}: unknown size {size!r}")
         status = feature.get("status")
         if not isinstance(status, str) or status not in STATUS_LABEL:
