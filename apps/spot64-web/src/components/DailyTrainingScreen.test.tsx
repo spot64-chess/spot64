@@ -701,7 +701,8 @@ describe('DailyTrainingScreen', () => {
     expect(board).toHaveAttribute('data-last-move', 'e2e4');
     expect(board).toHaveAttribute('data-status', 'Your move e4 is shown.');
     expect(board).toBeDisabled();
-    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+    // The scroll runs in an effect after the feedback is drawn, so wait for it.
+    await waitFor(() => expect(scroll).toHaveBeenCalledWith({ block: 'nearest' }));
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(board).toHaveAttribute('data-fen', mockLesson.source.fen);
     expect(board).toBeEnabled();

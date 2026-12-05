@@ -21,6 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- The **Train** test that a wrong move's feedback scrolls into view, which failed now and then on a busy machine, now waits for the scroll, and tests that replace the browser's scroll-into-view no longer leave their stand-in for the tests after them.
 - For contributors, `scripts/roadmap/render.py` refuses a size whose length in weeks is missing, not a number, infinite or not above zero, or that has no description, instead of drawing a wrong chain and schedule or ending in a Python error, and a plan with no dependencies gets a Dependencies section that says so instead of a legend and buttons above an empty drawing.
 - For contributors, the roadmap says there is no chain when no feature has a required dependency, instead of saying every item on a chain is finished, and `scripts/roadmap/render.py` renders a plan with no dependencies at all instead of ending in a Python error.
 - For contributors, the roadmap's longest dependency chain now counts only features still to be built, and a finished feature shows as **Done** on `docs/roadmap.html`. `scripts/roadmap/render.py` builds every file before it writes any, and names a feature with a missing or malformed ID by its place in the plan instead of ending in a Python error.
