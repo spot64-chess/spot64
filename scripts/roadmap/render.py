@@ -105,15 +105,22 @@ class PlanError(Exception):
 
 # --- loading and validation --------------------------------------------------------------
 def features_of(plan: Plan) -> list[Feature]:
-    """Every feature in document order, tagged with its pillar and module."""
+    """Every feature in document order, tagged with its pillar, module and place."""
     found: list[Feature] = []
     for pillar in plan["pillars"]:
         for module in pillar["modules"]:
-            for feature in module["features"]:
+            for number, feature in enumerate(module["features"], 1):
                 feature["_pillar"] = pillar["id"]
                 feature["_module"] = module["id"]
+                feature["_place"] = f"{module['id']} feature {number}"
                 found.append(feature)
     return found
+
+
+def name_of(feature: Feature) -> str:
+    """The feature's identifier, or its place in the plan when the identifier is unusable."""
+    fid = feature.get("id")
+    return fid if isinstance(fid, str) and ID_RE.match(fid) else feature["_place"]
 
 
 def listed(value: Any, keys: tuple[str, ...] = ()) -> list[Any] | None:
@@ -141,10 +148,12 @@ def validate(plan: Plan, feats: list[Feature]) -> None:
     sizes = plan["sizes"]
     seen: set[str] = set()
     for feature in feats:
-        fid = feature.get("id", "")
-        match = ID_RE.match(fid)
-        if not match:
-            errors.append(f"{fid!r}: identifier must look like P2.M3.F04")
+        fid = feature.get("id")
+        match = ID_RE.match(fid) if isinstance(fid, str) else None
+        if not isinstance(fid, str) or not match:
+            errors.append(
+                f"{feature['_place']}: identifier must look like P2.M3.F04, found {fid!r}"
+            )
             continue
         if fid in seen:
             errors.append(f"{fid}: duplicate identifier")
@@ -159,7 +168,7 @@ def validate(plan: Plan, feats: list[Feature]) -> None:
             if not feature.get(key):
                 errors.append(f"{fid}: missing {key}")
     for feature in feats:
-        fid = feature.get("id", "")
+        fid = name_of(feature)
         deps = listed(feature.get("depends_on"), ("id",))
         if deps is None:
             errors.append(f"{fid}: depends_on must be a list of entries with an id and a kind")
@@ -173,7 +182,7 @@ def validate(plan: Plan, feats: list[Feature]) -> None:
                 errors.append(f"{fid}: dependency kind must be hard or soft")
     mapped: dict[str, list[str]] = defaultdict(list)
     for feature in feats:
-        fid = feature.get("id", "")
+        fid = name_of(feature)
         olds = listed(feature.get("earlier_ids"))
         if olds is None:
             errors.append(f"{fid}: earlier_ids must be a list of IDs")
