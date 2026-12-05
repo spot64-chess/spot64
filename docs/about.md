@@ -2,7 +2,7 @@
 
 ## Why Spot64?
 
-Most chess tools can tell you that a move was bad. Spot64 tries to help you see *why*, and then gives you something to practise. It is built for improving club players, roughly 600 to 1600, who keep losing to the same kinds of mistakes, but anyone who enjoys the game is welcome.
+When a move goes wrong, Spot64 helps you see *why*, and then gives you something to practise. It is built for improving club players, roughly 600 to 1600, who keep losing to the same kinds of mistakes, but anyone who enjoys the game is welcome.
 
 - **Your games are the curriculum.** Import by Lichess or Chess.com username, paste a PGN, or play here. Your analysis engine turns supported mistakes into lessons and evidence-linked patterns.
 - **Help at the right depth.** Three-step hints go from a nudge to the idea to sound moves. Candidates and an optional blunder guard let you examine choices before committing.
