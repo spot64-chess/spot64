@@ -1449,16 +1449,16 @@ def main() -> int:
         print("\n".join(found), file=sys.stderr)
         return 1
 
-    for name, text in published.items():
-        (args.public_dir / name).write_text(text, encoding="utf-8")
+    local: dict[Path, str] = {}
     if not args.no_local:
         folder = args.plan.parent
-        (folder / plan["local"]["markdown"]).write_text(
-            md_local(plan, feats, facts), encoding="utf-8"
-        )
-        (folder / plan["local"]["html"]).write_text(
-            html_page(plan, feats, facts, full=True), encoding="utf-8"
-        )
+        local[folder / plan["local"]["markdown"]] = md_local(plan, feats, facts)
+        local[folder / plan["local"]["html"]] = html_page(plan, feats, facts, full=True)
+    # Every file is built before the first one is written, so a failure leaves none changed.
+    for name, text in published.items():
+        (args.public_dir / name).write_text(text, encoding="utf-8")
+    for path_out, text in local.items():
+        path_out.write_text(text, encoding="utf-8")
     path = facts["_"]["critical_path"]
     placed = sum(1 for f in feats if facts[f["id"]]["wave"])
     print(f"{len(feats)} features, {placed} placed in waves, {len(terms)} denied terms checked")
