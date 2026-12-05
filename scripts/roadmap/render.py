@@ -147,6 +147,10 @@ def listed(value: Any, keys: tuple[str, ...] = ()) -> list[Any] | None:
 def validate(plan: Plan, feats: list[Feature]) -> None:
     errors: list[str] = []
     sizes = plan["sizes"]
+    for key, size in sizes.items():
+        weeks = size.get("weeks") if isinstance(size, dict) else None
+        if isinstance(weeks, bool) or not isinstance(weeks, int | float) or weeks <= 0:
+            errors.append(f"size {key}: weeks must be a positive number, found {weeks!r}")
     seen: set[str] = set()
     for feature in feats:
         fid = feature.get("id")
