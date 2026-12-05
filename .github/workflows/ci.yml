@@ -5,9 +5,13 @@ on:
   # Every push to main or a release/X.Y branch (rule 32) runs every job.
   push:
     branches: [main, 'release/**']
-  # Nightly: every job, on every platform, against main (scripts/ci_areas.py --all).
+  # Nightly: every job, on every platform, against main (scripts/ci_areas.py --all). Off the
+  # hour, when GitHub delays fewer scheduled runs.
   schedule:
-    - cron: '0 0 * * *'
+    - cron: '17 0 * * *'
+  # The Release workflow's gate starts a run on main when a Preview build's commit has none
+  # from that UTC day; like nightly runs, it runs every job.
+  workflow_dispatch:
 
 permissions:
   contents: read

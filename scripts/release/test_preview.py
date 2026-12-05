@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -34,66 +35,328 @@ def test_invalid_preview_identity_fails(tag: str) -> None:
         preview.python_version(tag)
 
 
-@pytest.mark.parametrize("failure", ["unchanged", "ci", "desktop"])
-def test_preview_gate_skips_without_planning_build(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str
-) -> None:
-    tag = "v0.7.0-preview.20261203.1"
-    head = "new-commit"
-    previous = head if failure == "unchanged" else "previous-commit"
-    responses = {
-        "tags?per_page=100": [[{"name": tag, "commit": {"sha": previous}}]],
-        "releases?per_page=100": [[{"tag_name": tag, "draft": False, "published_at": "date"}]],
-        f"actions/workflows/ci.yml/runs?head_sha={head}&per_page=1": {
-            "workflow_runs": [{"conclusion": "failure" if failure == "ci" else "success"}]
-        },
-        f"actions/workflows/desktop.yml/runs?head_sha={head}&per_page=1": {
-            "workflow_runs": [] if failure == "desktop" else [{"conclusion": "success"}]
-        },
-    }
-    api = Mock(side_effect=lambda endpoint, **kwargs: responses[endpoint])
-    monkeypatch.setattr(preview, "github", api)
+class Actions:
+    """GitHub's tags, releases and Actions runs for the gate, without GitHub.
+
+    A run attempt reads as queued, then in progress, then ends with its scripted conclusion.
+    """
+
+    def __init__(self, main: str, tags: dict[str, str], releases: list[dict[str, Any]]) -> None:
+        self.main = main  # main's head when a workflow is dispatched
+        self.tags = tags
+        self.releases = releases
+        self.runs: dict[int, dict[str, Any]] = {}
+        self.endings: dict[int, list[str]] = {}
+        # The conclusions of each attempt of the next dispatched run, per workflow.
+        self.dispatched: dict[str, list[str]] = {}
+        self.dispatches: list[str] = []
+        self.reruns: list[int] = []
+        self.queries: list[str] = []
+        # The CI follow-up re-runs the next run first, so the gate's own re-run fails.
+        self.follow_up_first = False
+
+    def add(
+        self, workflow: str, event: str, endings: list[str], *, head: str = "", done: bool = False
+    ) -> int:
+        number = len(self.runs) + 1
+        self.runs[number] = {
+            "id": number,
+            "workflow": workflow,
+            "event": event,
+            "head_sha": head or self.main,
+            "run_attempt": 1,
+            "status": "completed" if done else "queued",
+            "conclusion": endings[0] if done else None,
+            "html_url": f"https://runs/{number}",
+        }
+        self.endings[number] = endings
+        return number
+
+    def __call__(
+        self,
+        endpoint: str,
+        *,
+        paginate: bool = False,
+        method: str = "GET",
+        fields: dict[str, Any] | None = None,
+    ) -> Any:
+        if endpoint == "tags?per_page=100":
+            return [[{"name": name, "commit": {"sha": sha}} for name, sha in self.tags.items()]]
+        if endpoint == "releases?per_page=100":
+            return [self.releases]
+        path, _, query = endpoint.partition("?")
+        parts = path.split("/")
+        if path.endswith("/runs"):
+            self.queries.append(query)
+            head = dict(item.split("=", 1) for item in query.split("&"))["head_sha"]
+            runs = [
+                dict(run)
+                for run in reversed(self.runs.values())
+                if run["workflow"] == parts[2] and run["head_sha"] == head
+            ]
+            return [{"workflow_runs": runs}]
+        if path.endswith("/dispatches"):
+            assert method == "POST" and fields == {"ref": "main", "return_run_details": True}
+            self.dispatches.append(parts[2])
+            return {
+                "workflow_run_id": self.add(
+                    parts[2], "workflow_dispatch", self.dispatched[parts[2]]
+                )
+            }
+        run = self.runs[int(parts[2])]
+        if path.endswith("/rerun-failed-jobs"):
+            assert method == "POST" and run["status"] == "completed"
+            run.update(run_attempt=run["run_attempt"] + 1, status="queued", conclusion=None)
+            if self.follow_up_first:
+                self.follow_up_first = False
+                raise subprocess.CalledProcessError(1, "gh")
+            self.reruns.append(run["id"])
+            return None
+        if run["status"] == "queued":
+            run["status"] = "in_progress"
+        elif run["status"] == "in_progress":
+            run["status"] = "completed"
+            run["conclusion"] = self.endings[run["id"]][run["run_attempt"] - 1]
+        return dict(run)
+
+
+def stable(*tags: str) -> list[dict[str, Any]]:
+    return [
+        {"tag_name": tag, "draft": False, "published_at": "d", "prerelease": False} for tag in tags
+    ]
+
+
+def today_preview(number: int = 1) -> str:
+    return f"v0.8.0-preview.{datetime.now(UTC):%Y%m%d}.{number}"
+
+
+def results(tmp_path: Path) -> dict[str, str] | None:
+    output = tmp_path / "output"
+    if not output.exists():
+        return None
+    return dict(line.split("=", 1) for line in output.read_text().splitlines())
+
+
+def run_gate(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    actions: Actions,
+    head: str,
+    *,
+    version: str = "0.8.0",
+    backstop: bool = False,
+) -> list[tuple[str, str]]:
+    """Runs the gate on `head`, and returns the issue reports it made."""
+    reports: list[tuple[str, str]] = []
+    monkeypatch.setattr(preview, "github", actions)
+    monkeypatch.setattr(preview, "wait", lambda: None)
+    monkeypatch.setattr(preview, "report", lambda title, body: reports.append((title, body)))
+    monkeypatch.setattr(preview, "ROOT", tmp_path)
+    config = tmp_path / preview.SHELL / "tauri.conf.json"
+    config.parent.mkdir(parents=True, exist_ok=True)
+    config.write_text(json.dumps({"version": version}))
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary"))
-    preview.plan("preview", head)
-    assert not (tmp_path / "output").exists()
-    expected = {"unchanged": "main has not changed", "ci": "latest CI", "desktop": "latest Desktop"}
-    assert expected[failure] in (tmp_path / "summary").read_text()
+    preview.gate(head, backstop=backstop)
+    return reports
+
+
+def test_gate_waits_for_a_nightly_run_and_starts_a_missing_desktop_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 2026-12-05: the nightly Desktop run tested an older commit, so main's head had none.
+    actions = Actions("head", {"v0.7.0": "released"}, stable("v0.7.0"))
+    actions.add("ci.yml", "push", ["failure"], done=True)
+    nightly = actions.add("ci.yml", "schedule", ["success"])
+    actions.add("desktop.yml", "schedule", ["success"], head="older", done=True)
+    actions.dispatched["desktop.yml"] = ["success"]
+    assert run_gate(tmp_path, monkeypatch, actions, "head") == []
+    assert results(tmp_path) == {"sha": "head", "ready": "true"}
+    assert actions.dispatches == ["desktop.yml"]
+    assert actions.reruns == []
+    summary = (tmp_path / "summary").read_text()
+    assert f"CI https://runs/{nightly}, Desktop https://runs/4" in summary
+    # Only runs of main created since 00:00 UTC that day count.
+    day = f"{datetime.now(UTC):%Y-%m-%d}"
+    assert all(f"branch=main&head_sha=head&created=%3E%3D{day}&" in q for q in actions.queries)
+
+
+@pytest.mark.parametrize(
+    ("endings", "passed"),
+    [(["failure", "failure", "success"], True), (["failure", "failure", "failure"], False)],
+)
+def test_gate_re_runs_a_failed_run_until_its_third_attempt(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, endings: list[str], passed: bool
+) -> None:
+    actions = Actions("head", {}, [])
+    nightly = actions.add("ci.yml", "schedule", endings, done=True)
+    actions.add("desktop.yml", "schedule", ["success"], done=True)
+    reports = run_gate(tmp_path, monkeypatch, actions, "head")
+    assert actions.reruns == [nightly, nightly]
+    assert actions.dispatches == []
+    if passed:
+        assert results(tmp_path) == {"sha": "head", "ready": "true"}
+        assert reports == []
+    else:
+        assert results(tmp_path) is None
+        assert "Preview skipped: CI failed 3 attempts on head" in (tmp_path / "summary").read_text()
+        [(title, body)] = reports
+        assert title == preview.PREREQUISITE_ISSUE
+        assert f"https://runs/{nightly}" in body
+
+
+@pytest.mark.parametrize("conclusion", ["failure", "cancelled"])
+def test_gate_replaces_a_failed_push_run_instead_of_re_running_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, conclusion: str
+) -> None:
+    # Re-running a push run would cancel newer push runs of main in its concurrency group.
+    actions = Actions("head", {}, [])
+    actions.add("ci.yml", "push", [conclusion], done=True)
+    actions.add("desktop.yml", "workflow_dispatch", ["success"], done=True)
+    actions.dispatched["ci.yml"] = ["failure", "success"]
+    assert run_gate(tmp_path, monkeypatch, actions, "head") == []
+    assert results(tmp_path) == {"sha": "head", "ready": "true"}
+    assert actions.dispatches == ["ci.yml"]
+    # The dispatched run's failure is its second attempt in all; it is re-run once.
+    assert actions.reruns == [3]
+
+
+def test_gate_follows_main_when_a_dispatched_run_tests_a_newer_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    actions = Actions("newer", {}, [])
+    for head in ("older", "newer"):
+        actions.add("ci.yml", "push", ["success"], head=head, done=True)
+    actions.dispatched["desktop.yml"] = ["success"]
+    assert run_gate(tmp_path, monkeypatch, actions, "older") == []
+    assert results(tmp_path) == {"sha": "newer", "ready": "true"}
+    # The run started for the older head tested the newer one, and counts for it.
+    assert actions.dispatches == ["desktop.yml"]
+    assert "main moved from older to newer" in (tmp_path / "summary").read_text()
+
+
+def test_gate_counts_a_re_run_that_the_ci_follow_up_started_first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    actions = Actions("head", {}, [])
+    nightly = actions.add("desktop.yml", "schedule", ["failure", "failure", "success"], done=True)
+    actions.add("ci.yml", "schedule", ["success"], done=True)
+    actions.follow_up_first = True
+    assert run_gate(tmp_path, monkeypatch, actions, "head") == []
+    assert results(tmp_path) == {"sha": "head", "ready": "true"}
+    assert actions.reruns == [nightly]
+
+
+@pytest.mark.parametrize(
+    ("tags", "releases", "backstop", "reason"),
+    [
+        # main is the last Preview build's commit.
+        ({today_preview(): "head"}, stable(today_preview()), False, "main has not changed"),
+        # The second schedule publishes only if that UTC day has no Preview build yet.
+        ({today_preview(): "older"}, stable(today_preview()), True, "is already published"),
+        # A tag without a Stable release is a release in progress.
+        ({"v0.8.0": "tagged"}, [], False, "v0.8.0 is tagged but not released as Stable"),
+    ],
+)
+def test_gate_skips_without_starting_or_waiting_for_runs(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    tags: dict[str, str],
+    releases: list[dict[str, Any]],
+    backstop: bool,
+    reason: str,
+) -> None:
+    actions = Actions("head", tags, releases)
+    assert run_gate(tmp_path, monkeypatch, actions, "head", backstop=backstop) == []
+    assert results(tmp_path) is None
+    assert reason in (tmp_path / "summary").read_text()
+    assert actions.queries == actions.dispatches == []
+
+
+def test_the_first_schedule_publishes_on_a_day_that_has_a_preview_build(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    actions = Actions("head", {today_preview(): "older"}, stable(today_preview()))
+    for workflow in ("ci.yml", "desktop.yml"):
+        actions.add(workflow, "schedule", ["success"], done=True)
+    assert run_gate(tmp_path, monkeypatch, actions, "head") == []
+    assert results(tmp_path) == {"sha": "head", "ready": "true"}
+
+
+@pytest.mark.parametrize(
+    ("endings", "reported"),
+    [(["failure", "success"], False), (["failure", "failure", "failure"], True)],
+)
+def test_retry_re_runs_a_failed_nightly_release_run_until_its_third_attempt(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, endings: list[str], reported: bool
+) -> None:
+    actions = Actions("head", {}, [])
+    run = actions.add("release.yml", "schedule", endings, done=True)
+    reports: list[tuple[str, str]] = []
+    monkeypatch.setattr(preview, "github", actions)
+    monkeypatch.setattr(preview, "wait", lambda: None)
+    monkeypatch.setattr(preview, "report", lambda title, body: reports.append((title, body)))
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary"))
+    preview.retry(str(run))
+    assert actions.reruns == [run] * (len(endings) - 1)
+    assert [title for title, _ in reports] == ([preview.RELEASE_ISSUE] if reported else [])
+
+
+@pytest.mark.parametrize(
+    ("version", "tags", "releases", "base"),
+    [
+        # main carries the next version: it numbers Preview builds.
+        ("0.8.0", ["v0.7.0"], stable("v0.7.0"), "0.8.0"),
+        # 2026-12-04: main still carried the released 0.2.0, so Preview builds take 0.3.0.
+        ("0.2.0", ["v0.1.0", "v0.2.0"], stable("v0.2.0"), "0.3.0"),
+        # A failed candidate's version, after a patch release was promoted.
+        ("0.7.0", ["v0.7.0", "v0.7.1"], stable("v0.7.1"), "0.8.0"),
+        # A tag without a Stable release is a release in progress, as is a promoted
+        # release's next minor version that is already tagged.
+        ("0.7.0", ["v0.7.0"], [], None),
+        ("0.7.0", ["v0.7.0"], [{**stable("v0.7.0")[0], "prerelease": True}], None),
+        ("0.7.0", ["v0.7.0", "v0.8.0"], stable("v0.7.0"), None),
+    ],
+)
+def test_preview_base_follows_main_or_the_newest_stable_release(
+    version: str, tags: list[str], releases: list[dict[str, Any]], base: str | None
+) -> None:
+    assert preview.preview_base(version, tags, releases) == base
 
 
 @pytest.mark.parametrize("mode", ["preview", "preview-dry-run"])
-def test_publication_waits_while_main_carries_a_released_version(
+def test_a_build_of_main_carrying_a_released_version_takes_the_next_minor_version(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str
 ) -> None:
     head = "main-head"
     responses: dict[str, Any] = {
-        "tags?per_page=100": [[{"name": "v0.7.0", "commit": {"sha": "candidate"}}]],
-        "releases?per_page=100": [[{"tag_name": "v0.7.0", "draft": False, "published_at": "d"}]],
-        f"actions/workflows/ci.yml/runs?head_sha={head}&per_page=1": {
-            "workflow_runs": [{"conclusion": "success"}]
-        },
-        f"actions/workflows/desktop.yml/runs?head_sha={head}&per_page=1": {
-            "workflow_runs": [{"conclusion": "success"}]
-        },
+        "tags?per_page=100": [[{"name": "v0.7.0", "commit": {"sha": "released"}}]],
+        "releases?per_page=100": [stable("v0.7.0")],
+        f"compare/released...{head}?per_page=100": [{"status": "ahead", "commits": []}],
     }
     monkeypatch.setattr(
         preview, "github", Mock(side_effect=lambda endpoint, **kw: responses[endpoint])
     )
     monkeypatch.setattr(preview, "ROOT", tmp_path)
+    monkeypatch.chdir(tmp_path)
     config = tmp_path / preview.SHELL / "tauri.conf.json"
     config.parent.mkdir(parents=True)
     config.write_text('{"version":"0.7.0"}')
+    (tmp_path / "CHANGELOG.md").write_text(
+        "# Change Log\n\n## [Unreleased]\n\n- New.\n\n## [0.7.0] - 2026-12-01\n\n- Old.\n"
+    )
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary"))
     preview.plan(mode, head)
+    result = results(tmp_path)
+    assert result is not None and result["tag"].startswith("v0.8.0-preview.")
+    assert "numbered after 0.8.0" in (tmp_path / "summary").read_text()
     if mode == "preview":
-        assert not (tmp_path / "output").exists()
-        assert "v0.7.0 is already released" in (tmp_path / "summary").read_text()
-    else:
-        # A dry run publishes nothing, so it still proves the build at the current version.
-        result = dict(line.split("=", 1) for line in (tmp_path / "output").read_text().splitlines())
-        assert result["ready"] == "true"
-        assert result["tag"].startswith("v0.7.0-preview.")
+        # v0.7.0 is the previous Stable release of 0.8.0, so its entries stay out.
+        assert (tmp_path / "release-notes.md").read_text() == (
+            "## Change log\n\n### Unreleased\n\n- New.\n\n"
+            "No pull requests merged since the previous build.\n"
+        )
 
 
 def test_successful_plan_keeps_latest_ten_and_notes_only_merged_main_prs(
@@ -123,12 +386,6 @@ def test_successful_plan_keeps_latest_ten_and_notes_only_merged_main_prs(
                 for tag in releases
             ]
         ],
-        f"actions/workflows/ci.yml/runs?head_sha={head}&per_page=1": {
-            "workflow_runs": [{"conclusion": "success"}]
-        },
-        f"actions/workflows/desktop.yml/runs?head_sha={head}&per_page=1": {
-            "workflow_runs": [{"conclusion": "success"}]
-        },
         f"compare/sha-for-{previous}...{head}?per_page=100": [
             {"status": "ahead", "commits": [{"sha": "abc"}]},
             {"status": "ahead", "commits": [{"sha": "xyz"}]},
@@ -338,8 +595,6 @@ def test_publication_waits_while_preview_players_receive_a_candidate_under_test(
             ]
         if endpoint == "releases?per_page=100":
             return [rows]
-        if endpoint.startswith("actions/workflows/"):
-            return {"workflow_runs": [{"conclusion": "success"}]}
         if endpoint.startswith("git/matching-refs/heads/release/"):
             prefix = "refs/" + endpoint.removeprefix("git/matching-refs/")
             refs = [f"refs/heads/release/{name}" for name in branches]
@@ -359,13 +614,24 @@ def test_publication_waits_while_preview_players_receive_a_candidate_under_test(
     (tmp_path / "CHANGELOG.md").write_text("# Change Log\n\n## [Unreleased]\n")
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary"))
-    preview.plan("preview", head)
-    summary = (tmp_path / "summary").read_text()
+    monkeypatch.setattr(
+        preview,
+        "prerequisites",
+        lambda head, day: [
+            preview.Tracked(name, workflow, {"html_url": name}, passed=True)
+            for workflow, name in preview.PREREQUISITES
+        ],
+    )
+    preview.gate(head)
     if skipped_by:
-        assert not (tmp_path / "output").exists()
-        assert f"{skipped_by} is a release candidate under test" in summary
+        assert results(tmp_path) is None
+        assert (
+            f"{skipped_by} is a release candidate under test" in (tmp_path / "summary").read_text()
+        )
     else:
-        result = dict(line.split("=", 1) for line in (tmp_path / "output").read_text().splitlines())
+        preview.plan("preview", head)
+        result = results(tmp_path)
+        assert result is not None and result["sha"] == head
         assert result["tag"].startswith("v0.11.0-preview.")
         assert (tmp_path / "release-notes.md").read_text() == "## Changes\n\n- Fix clock (#7)\n"
 

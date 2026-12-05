@@ -1,0 +1,40 @@
+name: Release follow-up
+
+# After a nightly Release run fails, re-run its failed jobs until it has had three attempts,
+# then open one issue, or comment on the open one (scripts/release/preview.py retry). One job
+# waits through every attempt: a rerun started with the workflow token may not start this
+# workflow again. The upload job already accepts a retry that finds its tag or release.
+# Checks out main, the default branch, never code from the run it retries.
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+  issues: write
+
+jobs:
+  retry:
+    name: Retry a failed nightly Release run, report it after three attempts
+    if: >-
+      github.event.workflow_run.event == 'schedule' &&
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-24.04
+    # Two more attempts of a Release run, whose gate alone may wait five and a half hours.
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version-file: .python-version
+      - name: Retry or report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: python scripts/release/preview.py retry "$RUN_ID"

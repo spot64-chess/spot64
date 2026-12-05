@@ -9,6 +9,8 @@ name: CI follow-up
 #   shortages is reported only if it fails again after the retry, so a shortage the
 #   retry fixes opens no issue. A rerun started with the workflow token may not start
 #   this workflow again, so real failures are never left to the retry to report.
+# - The Release workflow's gate also re-runs failed nightly and dispatched runs that a
+#   Preview build waits for, and may re-run one first.
 # Reads job metadata only: no checkout, so no pull request code runs here, and no
 # text from the run is interpolated into the scripts.
 on:
@@ -54,7 +56,11 @@ jobs:
             --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | [.id, .name] | @tsv')
           retried=0
           if [ "$unacquired" = 1 ] && [ "$RUN_ATTEMPT" = 1 ]; then
-            gh run rerun "$RUN_ID" --failed --repo "$GITHUB_REPOSITORY"
+            if ! gh run rerun "$RUN_ID" --failed --repo "$GITHUB_REPOSITORY"; then
+              # Fails unless the Release workflow's gate already re-ran it.
+              [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq .run_attempt)" -gt 1 ]
+              echo "The run was already re-run."
+            fi
             retried=1
           fi
           if [ "$RUN_EVENT" != schedule ]; then

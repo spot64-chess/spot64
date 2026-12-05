@@ -1,4 +1,8 @@
-"""Plan and stamp a Preview build, and write release notes, without writing to GitHub or history."""
+"""Gate, plan and stamp a Preview build, and write release notes, without writing history.
+
+Only `gate` and `retry` write to GitHub: they start and re-run CI, Desktop and Release runs,
+and open or comment on an issue about runs that keep failing.
+"""
 
 from __future__ import annotations
 
@@ -7,14 +11,30 @@ import os
 import re
 import subprocess
 import sys
+import time
+from collections.abc import Collection
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[2]
 SHELL = Path("apps/spot64-desktop/src-tauri")
 STABLE_VERSION = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
 PREVIEW_TAG = re.compile(rf"v({STABLE_VERSION})-preview\.([0-9]{{8}})\.([1-9][0-9]?)")
+# A Preview build of a commit needs a passing run of each, created on its UTC day.
+PREREQUISITES = (("ci.yml", "CI"), ("desktop.yml", "Desktop"))
+# A failing run gets this many attempts in all before the Preview build is skipped.
+ATTEMPTS = 3
+POLL_SECONDS = 60
+# main can move between choosing its head and starting a run for it; the newer head is gated.
+MOVES = 5
+# Events whose runs have their failed jobs re-run. A push run is replaced by a dispatched run
+# instead: re-running it would cancel any newer push run of main in its concurrency group.
+RERUNNABLE = {"schedule", "workflow_dispatch"}
+PREREQUISITE_ISSUE = "Nightly Preview skipped: CI or Desktop failed three times on main"
+RELEASE_ISSUE = "Nightly Preview build failed three times"
 
 
 def preview_parts(tag: str) -> tuple[str, str, int]:
@@ -57,8 +77,10 @@ def stamp(root: Path, tag: str) -> None:
     base, _, _ = preview_parts(tag)
     config_path = root / SHELL / "tauri.conf.json"
     config = json.loads(config_path.read_text(encoding="utf-8"))
-    if config["version"] != base:
-        raise ValueError("Preview tag does not match the source Tauri version")
+    source = config["version"]
+    # While main's own version is released, Preview builds take the next minor version.
+    if version_order(f"v{base}") < version_order(f"v{source}"):
+        raise ValueError("Preview tag is older than the source Tauri version")
     config["version"] = tag[1:]
     # Update just the root project and crate versions, including their frozen locks.
     changes = {config_path: json.dumps(config, indent=2) + "\n"}
@@ -69,21 +91,34 @@ def stamp(root: Path, tag: str) -> None:
         (SHELL / "Cargo.lock", "spot64-desktop", tag[1:]),
     ):
         path = root / relative
-        pattern = rf'(?m)(^name = "{name}"\nversion = "){re.escape(base)}("$)'
+        pattern = rf'(?m)(^name = "{name}"\nversion = "){re.escape(source)}("$)'
         content, count = re.subn(pattern, rf"\g<1>{version}\g<2>", path.read_text(encoding="utf-8"))
         if count != 1:
-            raise ValueError(f"Expected exactly one {name} version {base} in {relative}")
+            raise ValueError(f"Expected exactly one {name} version {source} in {relative}")
         changes[path] = content
     for path, content in changes.items():
         path.write_text(content, encoding="utf-8")
 
 
-def github(path: str, *, paginate: bool = False) -> Any:
-    args = ["gh", "api"]
+def github(
+    path: str,
+    *,
+    paginate: bool = False,
+    method: str = "GET",
+    fields: dict[str, str | bool] | None = None,
+) -> Any:
+    args = ["gh", "api", "--method", method]
     if paginate:
         args.extend(["--paginate", "--slurp"])
+    for name, value in (fields or {}).items():
+        # -F sends true and false as JSON booleans; -f sends text unchanged.
+        if isinstance(value, bool):
+            args.extend(["-F", f"{name}={str(value).lower()}"])
+        else:
+            args.extend(["-f", f"{name}={value}"])
     endpoint = f"repos/{os.environ['GH_REPO']}/{path}"
-    return json.loads(subprocess.check_output([*args, endpoint], text=True))
+    text = subprocess.check_output([*args, endpoint], text=True)
+    return json.loads(text) if text.strip() else None
 
 
 def merged_pr_notes(previous: str | None, head: str) -> str:
@@ -205,66 +240,288 @@ def candidate_under_test(releases: list[dict[str, Any]], published: list[str]) -
     return tag if any(ref["ref"] == branch for ref in refs) else None
 
 
-def plan(mode: str, head: str) -> None:
+def tag_commits() -> dict[str, str]:
     pages = github("tags?per_page=100", paginate=True)
-    tags = {tag["name"]: tag["commit"]["sha"] for page in pages for tag in page}
-    published: list[str] = []
-    releases: list[dict[str, Any]] = []
-    if mode == "preview":
-        pages = github("releases?per_page=100", paginate=True)
-        releases = [
-            release
-            for page in pages
-            for release in page
-            if not release["draft"] and release["published_at"]
-        ]
-        published = sorted(
-            (
-                release["tag_name"]
-                for release in releases
-                if PREVIEW_TAG.fullmatch(release["tag_name"])
-            ),
-            key=version_order,
-            reverse=True,
-        )
-        if published and tags[published[0]] == head:
-            summary("Preview skipped: main has not changed since the last Preview build.")
-            return
-        for workflow, name in (("ci.yml", "CI"), ("desktop.yml", "Desktop")):
-            runs = github(f"actions/workflows/{workflow}/runs?head_sha={head}&per_page=1")[
-                "workflow_runs"
-            ]
-            if not runs or runs[0]["conclusion"] != "success":
-                summary(f"Preview skipped: the latest {name} run for {head} has not succeeded.")
-                return
-    config = json.loads((ROOT / SHELL / "tauri.conf.json").read_text(encoding="utf-8"))
-    if mode == "preview" and f"v{config['version']}" in tags:
-        # A candidate or Stable release already owns this version; publication waits for the bump.
-        summary(
-            f"Preview skipped: v{config['version']} is already released; "
-            "main must move to the next version first."
-        )
+    return {tag["name"]: tag["commit"]["sha"] for page in pages for tag in page}
+
+
+def published_releases() -> tuple[list[dict[str, Any]], list[str]]:
+    """Every published release, and the Preview tags among them, newest first."""
+    pages = github("releases?per_page=100", paginate=True)
+    releases = [
+        release
+        for page in pages
+        for release in page
+        if not release["draft"] and release["published_at"]
+    ]
+    published = sorted(
+        (release["tag_name"] for release in releases if PREVIEW_TAG.fullmatch(release["tag_name"])),
+        key=version_order,
+        reverse=True,
+    )
+    return releases, published
+
+
+def preview_base(version: str, tags: Collection[str], releases: list[dict[str, Any]]) -> str | None:
+    """The Stable version that Preview builds of `main` are numbered after, or None to wait.
+
+    It is `main`'s version until that has a tag. After a Stable release, `main` keeps the
+    released version until a pull request moves it; meanwhile Preview builds take the next minor
+    version after the newest Stable release, so they stay newer than it. A tag that no Stable
+    release covers is a release in progress, and Preview builds wait for it.
+    """
+    if f"v{version}" not in tags:
+        return version
+    stable = [
+        release["tag_name"]
+        for release in releases
+        if not release["prerelease"] and re.fullmatch(rf"v{STABLE_VERSION}", release["tag_name"])
+    ]
+    newest = max(stable, key=version_order, default=None)
+    if newest is None or version_order(newest) < version_order(f"v{version}"):
+        return None
+    major, minor, _ = newest[1:].split(".")
+    base = f"{major}.{int(minor) + 1}.0"
+    return None if f"v{base}" in tags else base
+
+
+@dataclass
+class Tracked:
+    """A workflow run that a Preview build waits for, and how many attempts of it failed."""
+
+    name: str
+    workflow: str
+    run: dict[str, Any] | None = None
+    failures: int = 0
+    # The run attempt whose result counts next; earlier attempts were already counted.
+    awaited: int = 1
+    passed: bool = False
+    # The run cannot be re-run, so a new one is started instead.
+    replace: bool = False
+
+    @property
+    def settled(self) -> bool:
+        return self.passed or self.failures >= ATTEMPTS
+
+    @property
+    def link(self) -> str:
+        return str(self.run["html_url"]) if self.run else "no run"
+
+
+def wait() -> None:
+    time.sleep(POLL_SECONDS)
+
+
+def rerun(run: dict[str, Any]) -> None:
+    try:
+        github(f"actions/runs/{run['id']}/rerun-failed-jobs", method="POST")
+    except subprocess.CalledProcessError:
+        # The CI follow-up re-runs jobs that no runner picked up, and may have been first.
+        if github(f"actions/runs/{run['id']}")["run_attempt"] == run["run_attempt"]:
+            raise
+
+
+def advance(job: Tracked, run: dict[str, Any]) -> None:
+    """Counts the awaited attempt of `run` once it has finished, and re-runs it if it failed."""
+    job.run = run
+    if run["status"] != "completed" or run["run_attempt"] < job.awaited:
         return
-    if mode == "preview" and (candidate := candidate_under_test(releases, published)):
+    if run["conclusion"] == "success":
+        job.passed = True
+        return
+    # A later attempt exists only because an earlier one failed.
+    job.failures = max(job.failures + 1, run["run_attempt"])
+    if job.failures >= ATTEMPTS:
+        return
+    if run["event"] in RERUNNABLE and run["conclusion"] != "cancelled":
+        rerun(run)
+        job.awaited = run["run_attempt"] + 1
+    else:
+        job.replace = True
+
+
+def latest_run(workflow: str, head: str, day: datetime) -> dict[str, Any] | None:
+    """The run of `head` on main created on `day` (UTC) or later: a passing one, else the newest."""
+    created = quote(f">={day:%Y-%m-%d}")
+    pages = github(
+        f"actions/workflows/{workflow}/runs?branch=main&head_sha={head}"
+        f"&created={created}&per_page=100",
+        paginate=True,
+    )
+    runs: list[dict[str, Any]] = [
+        run
+        for page in pages
+        for run in page["workflow_runs"]
+        if run["event"] == "push" or run["event"] in RERUNNABLE
+    ]
+    return next((run for run in runs if run["conclusion"] == "success"), runs[0] if runs else None)
+
+
+def dispatch(workflow: str) -> dict[str, Any]:
+    """Starts `workflow` on main's current head and returns its run."""
+    started = github(
+        f"actions/workflows/{workflow}/dispatches",
+        method="POST",
+        fields={"ref": "main", "return_run_details": True},
+    )
+    run: dict[str, Any] = github(f"actions/runs/{started['workflow_run_id']}")
+    return run
+
+
+def prerequisites(head: str, day: datetime) -> str | list[Tracked]:
+    """Waits until `head` has a passing CI and Desktop run created on `day` or later.
+
+    Each uses a run that passed, else the newest run, else starts one. A failed run has its
+    failed jobs re-run, or is replaced by a new run, until ATTEMPTS attempts failed. Returns
+    main's newer head if a started run tested it, otherwise every prerequisite once settled.
+    """
+    jobs = [Tracked(name, workflow) for workflow, name in PREREQUISITES]
+    while True:
+        for job in jobs:
+            if job.settled:
+                continue
+            if job.run is None or job.replace:
+                run = None if job.replace else latest_run(job.workflow, head, day)
+                if run is None:
+                    run = dispatch(job.workflow)
+                    job.awaited, job.replace = 1, False
+                    if run["head_sha"] != head:
+                        return str(run["head_sha"])
+            else:
+                run = github(f"actions/runs/{job.run['id']}")
+            advance(job, run)
+        if all(job.settled for job in jobs):
+            return jobs
+        wait()
+
+
+def report(title: str, body: str) -> None:
+    """Comments on the open bug issue called `title`, or opens it."""
+    repository = os.environ["GH_REPO"]
+    issues = json.loads(
+        subprocess.check_output(
+            [
+                *("gh", "issue", "list", "--repo", repository, "--state", "open", "--label"),
+                *("bug", "--search", f'in:title "{title}"', "--json", "number,title"),
+            ],
+            text=True,
+        )
+    )
+    number = next((issue["number"] for issue in issues if issue["title"] == title), None)
+    if number is None:
+        command = ["gh", "issue", "create", "--title", title, "--label", "bug"]
+    else:
+        command = ["gh", "issue", "comment", str(number)]
+    subprocess.run([*command, "--repo", repository, "--body", body], check=True)
+
+
+def gate(head: str, *, backstop: bool = False) -> None:
+    """Decides whether main's `head` gets a Preview build, once its CI and Desktop runs pass.
+
+    Writes `sha` and `ready=true` for the plan, or a summary line saying why it skips. There is
+    no deadline: the runs take as long as their attempts need. The `backstop` schedule publishes
+    only if no Preview build was published on its UTC day.
+    """
+    now = datetime.now(UTC)
+    tags = tag_commits()
+    releases, published = published_releases()
+    if published and tags[published[0]] == head:
+        summary("Preview skipped: main has not changed since the last Preview build.")
+        return
+    if backstop and published and preview_parts(published[0])[1] == f"{now:%Y%m%d}":
+        summary(f"Preview skipped: today's Preview build, {published[0]}, is already published.")
+        return
+    if candidate := candidate_under_test(releases, published):
         summary(
             f"Preview skipped: {candidate} is a release candidate under test; "
             "publication resumes when it is promoted to Stable."
         )
         return
-    tag = next_tag(config["version"], list(tags), datetime.now(UTC))
+    version = json.loads((ROOT / SHELL / "tauri.conf.json").read_text(encoding="utf-8"))["version"]
+    if preview_base(version, tags, releases) is None:
+        summary(
+            f"Preview skipped: v{version} is tagged but not released as Stable; "
+            "publication resumes once it is, or once main moves to the next version."
+        )
+        return
+    day = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    for _ in range(MOVES):
+        jobs = prerequisites(head, day)
+        if isinstance(jobs, str):
+            summary(f"main moved from {head} to {jobs} while a run was started; gating {jobs}.")
+            head = jobs
+            continue
+        runs = ", ".join(f"{job.name} {job.link}" for job in jobs)
+        if failed := " and ".join(job.name for job in jobs if not job.passed):
+            summary(f"Preview skipped: {failed} failed {ATTEMPTS} attempts on {head} ({runs}).")
+            report(
+                PREREQUISITE_ISSUE,
+                f"No Preview build tonight: {failed} failed {ATTEMPTS} attempts on `{head}`, "
+                f"counting re-runs of failed jobs. Runs: {runs}",
+            )
+            return
+        summary(f"CI and Desktop passed on {head}: {runs}.")
+        output(sha=head, ready="true")
+        return
+    summary(f"Preview skipped: main moved {MOVES} times while CI or Desktop runs were started.")
+
+
+def retry(run_id: str) -> None:
+    """Re-runs a failed nightly Release run's failed jobs until it passes or had ATTEMPTS."""
+    job = Tracked("Release", "release.yml")
+    run = github(f"actions/runs/{run_id}")
+    while True:
+        advance(job, run)
+        if job.settled or job.replace:
+            break
+        wait()
+        run = github(f"actions/runs/{run_id}")
+    if job.passed:
+        summary(f"Release run {job.link} passed on attempt {run['run_attempt']}.")
+    elif job.replace:
+        summary(f"Release run {job.link} was cancelled; it is not retried.")
+    else:
+        summary(f"Release run {job.link} failed {ATTEMPTS} attempts.")
+        report(
+            RELEASE_ISSUE,
+            f"The nightly Release run failed {ATTEMPTS} attempts, counting re-runs of its "
+            f"failed jobs, so no Preview build was published: {job.link}",
+        )
+
+
+def plan(mode: str, head: str) -> None:
+    """Plans a Preview build of `head`: its tag, release notes and the Preview builds to prune.
+
+    A `preview` plan runs after the gate, which decided that `head` gets a Preview build.
+    """
+    tags = tag_commits()
+    releases, published = published_releases()
+    version = json.loads((ROOT / SHELL / "tauri.conf.json").read_text(encoding="utf-8"))["version"]
+    base = preview_base(version, tags, releases)
+    if base is None and mode == "preview":
+        summary(f"Preview skipped: v{version} is tagged but not released as Stable.")
+        return
+    # A dry run publishes nothing, so it still proves the build of a release in progress.
+    base = base or version
+    if base != version:
+        summary(
+            f"main still carries the released version {version}, so this build is numbered "
+            f"after {base}; the next release pull request moves main's version files."
+        )
+    tag = next_tag(base, list(tags), datetime.now(UTC))
     if mode == "preview":
         stable_tags = [name for name in tags if re.fullmatch(rf"v{STABLE_VERSION}", name)]
         previous = published[0] if published else max(stable_tags, key=version_order, default=None)
         changelog = changelog_notes(
             (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"),
             None,
-            previous_stable(releases, config["version"]),
+            previous_stable(releases, base),
         )
         Path("release-notes.md").write_text(
             changelog + merged_pr_notes(tags[previous] if previous else None, head),
             encoding="utf-8",
         )
-    output(tag=tag, ready="true", prune=json.dumps(published[9:]))
+    output(tag=tag, ready="true", prune=json.dumps(published[9:] if mode == "preview" else []))
     action = "Preview publication" if mode == "preview" else "Preview dry run"
     summary(f"Planned {action}: {tag} at {head}.")
 
@@ -272,9 +529,16 @@ def plan(mode: str, head: str) -> None:
 if __name__ == "__main__":
     if sys.argv[1] == "stamp":
         stamp(ROOT, sys.argv[2])
+    elif sys.argv[1] == "gate":
+        gate(sys.argv[2], backstop=sys.argv[3:] == ["backstop"])
     elif sys.argv[1] == "plan" and sys.argv[2] in {"preview", "preview-dry-run"}:
         plan(sys.argv[2], sys.argv[3])
     elif sys.argv[1] == "notes":
         stable_notes(sys.argv[2])
+    elif sys.argv[1] == "retry":
+        retry(sys.argv[2])
     else:
-        raise ValueError("Usage: preview.py stamp TAG | plan MODE SHA | notes TAG")
+        raise ValueError(
+            "Usage: preview.py stamp TAG | gate SHA [backstop] | plan MODE SHA | notes TAG"
+            " | retry RUN_ID"
+        )

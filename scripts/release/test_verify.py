@@ -91,6 +91,25 @@ def test_preview_versions_and_tag_must_all_match(tmp_path: Path) -> None:
         path.write_text(original)
 
 
+@pytest.mark.parametrize("version", ["0.7.0", "0.8.0"])
+def test_a_preview_of_the_next_minor_version_stamps_main_carrying_a_released_version(
+    tmp_path: Path, version: str
+) -> None:
+    package(tmp_path, "0.7.0")
+    tag = f"v{version}-preview.20261204.1"
+    preview.stamp(tmp_path, tag)
+    assert verify.release_identity(tmp_path, "preview", tag) == (tag[1:], tag)
+    assert f'version = "{version}.dev2026120401"' in (tmp_path / "uv.lock").read_text()
+
+
+def test_a_preview_older_than_main_is_refused_before_any_file_changes(tmp_path: Path) -> None:
+    package(tmp_path, "0.7.0")
+    before = (tmp_path / "pyproject.toml").read_text()
+    with pytest.raises(ValueError, match="older than the source"):
+        preview.stamp(tmp_path, "v0.6.0-preview.20261204.1")
+    assert (tmp_path / "pyproject.toml").read_text() == before
+
+
 def test_dry_run_uses_shell_version_without_mutating_sources(tmp_path: Path) -> None:
     package(tmp_path, "0.0.0")
     (tmp_path / "pyproject.toml").write_text('[project]\nversion = "0.6.1"\n')

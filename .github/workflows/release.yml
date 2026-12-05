@@ -3,8 +3,12 @@ name: Release
 on:
   release:
     types: [published]
+  # The gate job waits for the nightly CI and Desktop runs (00:17 UTC), so a late start costs
+  # nothing. GitHub delays scheduled runs, most at the start of an hour, and can drop one: the
+  # second run publishes only if no Preview build was published that UTC day.
   schedule:
-    - cron: '0 2 * * *'
+    - cron: '23 2 * * *'
+    - cron: '23 8 * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -33,13 +37,54 @@ env:
   BROWSER: /usr/bin/true
 
 jobs:
+  gate:
+    # Preview publication only. Waits, with no deadline, for a passing CI and Desktop run of
+    # main's head created that UTC day: starts a missing run, re-runs failed jobs and gives up
+    # after three failed attempts with an issue (scripts/release/preview.py gate).
+    name: Wait for CI and Desktop to pass on main
+    if: (github.event_name == 'schedule' || inputs.mode == 'preview') && github.ref == 'refs/heads/main'
+    permissions:
+      actions: write
+      contents: read
+      issues: write
+    runs-on: ubuntu-24.04
+    # Three attempts of the slowest run (Desktop) and their queueing, within the 6-hour limit.
+    timeout-minutes: 330
+    outputs:
+      sha: ${{ steps.gate.outputs.sha }}
+      ready: ${{ steps.gate.outputs.ready }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version-file: .python-version
+      - name: Wait for, start or re-run CI and Desktop on main's head
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BACKSTOP: ${{ github.event.schedule == '23 8 * * *' }}
+        run: |
+          set -euo pipefail
+          if [[ "$BACKSTOP" == true ]]; then
+            python scripts/release/preview.py gate "$(git rev-parse HEAD)" backstop
+          else
+            python scripts/release/preview.py gate "$(git rev-parse HEAD)"
+          fi
+
   plan:
     name: Select exact commit and release version
+    needs: gate
+    # The gate runs only for Preview publication; every other mode starts here.
     if: |
+      !cancelled() &&
+      (needs.gate.result == 'skipped' || (needs.gate.result == 'success' && needs.gate.outputs.ready == 'true')) &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
       (github.event_name != 'release' || (github.event.release.tag_name != 'preview' && !contains(github.event.release.tag_name, '-preview.')))
     permissions:
-      actions: read
       contents: read
       pull-requests: read
     runs-on: ubuntu-24.04
@@ -54,7 +99,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: ${{ (github.event_name == 'schedule' || inputs.mode == 'preview') && 'refs/heads/main' || github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ needs.gate.outputs.sha || github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Select source
         id: source
@@ -74,7 +119,7 @@ jobs:
         if: steps.source.outputs.preview == 'true' || steps.source.outputs.mode == 'stable'
         with:
           python-version-file: .python-version
-      - name: Gate and plan build
+      - name: Plan build
         id: identity
         env:
           GH_TOKEN: ${{ github.token }}
@@ -104,7 +149,9 @@ jobs:
   build:
     name: Signed build (${{ matrix.os }})
     needs: plan
-    if: needs.plan.outputs.ready == 'true'
+    # Every job after the plan names the job it needs: the gate is skipped outside Preview
+    # publication, and a default condition would skip the jobs after a skipped one.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.ready == 'true' }}
     permissions:
       contents: read
     runs-on: ${{ matrix.os }}
@@ -203,6 +250,7 @@ jobs:
   verify:
     name: Verify signatures and updater manifest
     needs: [plan, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     permissions:
       contents: read
     runs-on: ubuntu-24.04
@@ -245,7 +293,7 @@ jobs:
   upload:
     name: Publish verified assets and update the Preview feed
     needs: [plan, verify]
-    if: needs.plan.outputs.mode == 'preview' || (github.event_name == 'release' && github.event.action == 'published')
+    if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.plan.outputs.mode == 'preview' || (github.event_name == 'release' && github.event.action == 'published')) }}
     permissions:
       contents: write
     runs-on: ubuntu-22.04

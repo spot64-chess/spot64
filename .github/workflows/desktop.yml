@@ -4,12 +4,15 @@ on:
   # Every pull request starts this workflow; the areas job decides whether the
   # desktop jobs run (scripts/ci_areas.py). Pushes to a release/X.Y branch (rule 32),
   # manual and nightly runs build everything, so a candidate's commit has them all.
+  # The Release workflow's gate dispatches a run when a Preview build's commit has none
+  # from that UTC day, since pushes to main don't run this workflow.
   pull_request:
   push:
     branches: ['release/**']
   workflow_dispatch:
+  # Off the hour, when GitHub delays fewer scheduled runs.
   schedule:
-    - cron: '0 0 * * *'
+    - cron: '17 0 * * *'
 
 permissions:
   contents: read

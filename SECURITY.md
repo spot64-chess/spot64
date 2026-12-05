@@ -88,7 +88,12 @@ then creates `latest.json`. On published releases it also requires the tag,
 Python, Tauri, crate and crate-lock versions to match; for Preview builds it requires the
 stamped Preview version. Only the final upload job
 has `contents: write`; it downloads the verified assets without executing
-repository or artifact code. For a published Stable release it attaches them to
+repository or artifact code. The gate job, which runs before a Preview build is
+planned, and the Release follow-up workflow have `actions: write` and
+`issues: write` but read-only contents and no secrets: they check out `main`,
+dispatch CI and Desktop runs on `main`, re-run failed jobs of CI, Desktop and
+nightly Release runs, and open or comment on an issue about runs that keep
+failing. For a published Stable release the upload job attaches them to
 that release. For a Preview build it creates the `vX.Y.Z-preview.YYYYMMDD.N` tag on
 the exact tested `main` commit and its pre-release, and deletes Preview releases and
 tags beyond the newest ten, refusing any tag that is not a Preview tag. Both paths
