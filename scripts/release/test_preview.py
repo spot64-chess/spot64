@@ -340,6 +340,34 @@ def test_retry_leaves_a_failed_release_run_to_a_later_scheduled_run(
     assert f"https://runs/{later} takes over" in (tmp_path / "summary").read_text()
 
 
+def test_retry_finishes_a_publication_that_failed_after_its_release_was_created(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The run created its Preview release, then failed updating the feed. The later run would
+    # skip as main is unchanged, so this run's re-run updates the feed.
+    release = {
+        "tag_name": "v0.8.0-preview.20261206.1",
+        "draft": False,
+        "published_at": "2026-12-06T01:30:00Z",
+        "prerelease": True,
+    }
+    actions = Actions("head", {}, [release])
+    run = actions.add("release.yml", "schedule", ["failure", "success"], done=True)
+    actions.add("release.yml", "schedule", ["success"])
+    assert retry(tmp_path, monkeypatch, actions, run) == []
+    assert actions.reruns == [run]
+
+
+def test_retry_reports_a_third_failed_attempt_even_after_a_later_run_started(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    actions = Actions("head", {}, [])
+    run = actions.add("release.yml", "schedule", ["failure"] * 3, done=True, attempt=3)
+    actions.add("release.yml", "schedule", ["success"])
+    assert retry(tmp_path, monkeypatch, actions, run) == [preview.RELEASE_ISSUE]
+    assert actions.reruns == []
+
+
 def test_retry_reports_a_failed_gate_at_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -534,27 +534,45 @@ def gate_failed(run: dict[str, Any]) -> bool:
     )
 
 
+def published_since(time: str) -> bool:
+    """Whether a Preview build was published after `time`."""
+    releases, published = published_releases()
+    return any(
+        release["published_at"] > time for release in releases if release["tag_name"] in published
+    )
+
+
 def retry(run_id: str) -> None:
     """Re-runs a failed nightly Release run's failed jobs until it passes or had ATTEMPTS.
 
-    It stops once a later scheduled Release run has started: that run takes over, and both
-    would publish the same tag. A failed gate is reported at once instead of re-run.
+    While attempts remain, it leaves the night to a later scheduled Release run, since both
+    would publish the same tag, unless a Preview build was published since this run started:
+    then this run published it and failed after, and its re-run finishes the publication. A
+    failed gate is reported at once instead of re-run.
     """
-    job = Tracked("Release", "release.yml")
     run = github(f"actions/runs/{run_id}")
+    # Earlier attempts of the run were re-run because they failed.
+    job = Tracked(
+        "Release", "release.yml", failures=run["run_attempt"] - 1, awaited=run["run_attempt"]
+    )
     while True:
         failed = run["status"] == "completed" and run["conclusion"] != "success"
         if failed and run["run_attempt"] >= job.awaited:
-            if later := later_schedule(run):
-                summary(f"Release run {run['html_url']} is not re-run: {later} takes over.")
-                return
             if gate_failed(run):
                 summary(f"Release run {run['html_url']} is not re-run: its gate failed.")
                 report(
                     RELEASE_ISSUE,
-                    "The nightly Release run's gate failed, so it published no Preview build: "
+                    "The nightly Release run's gate failed, so this run published no Preview "
+                    "build; the 08:23 UTC run tries again if it had not started yet: "
                     f"{run['html_url']}",
                 )
+                return
+            if (
+                run["run_attempt"] < ATTEMPTS
+                and not published_since(run["created_at"])
+                and (later := later_schedule(run))
+            ):
+                summary(f"Release run {run['html_url']} is not re-run: {later} takes over.")
                 return
         advance(job, run)
         if job.settled or job.replace:
