@@ -16,9 +16,10 @@ The published tier is built from ``public_view``, which copies only the fields n
 adding a private field to the plan needs no change here. Everything the full tier shows
 beyond the published fields is described by the plan's own ``local`` section.
 
-Before any file is written the plan is validated (identifiers, the shape of dependency,
-earlier-ID and set-aside entries, dependency targets, an acyclic graph, each earlier ID
-mapped once) and the published text is searched for every term in the ``--deny`` files.
+Before any file is written the plan is validated (each size's length and description, the
+shape of dependency, earlier-ID and set-aside entries, dependency targets, an acyclic graph,
+each earlier ID mapped once) and the published text is searched for every term in the
+``--deny`` files.
 A failed check writes nothing and exits with status 1.
 
 Run from the repository root::
@@ -148,9 +149,19 @@ def validate(plan: Plan, feats: list[Feature]) -> None:
     errors: list[str] = []
     sizes = plan["sizes"]
     for key, size in sizes.items():
-        weeks = size.get("weeks") if isinstance(size, dict) else None
-        if isinstance(weeks, bool) or not isinstance(weeks, int | float) or weeks <= 0:
+        if not isinstance(size, dict):
+            errors.append(f"size {key}: must be an entry with weeks and about, found {size!r}")
+            continue
+        weeks = size.get("weeks")
+        if (
+            isinstance(weeks, bool)
+            or not isinstance(weeks, int | float)
+            or not 0 < weeks < math.inf
+        ):
             errors.append(f"size {key}: weeks must be a positive number, found {weeks!r}")
+        about = size.get("about")
+        if not isinstance(about, str) or not about.strip():
+            errors.append(f"size {key}: about must be a description, found {about!r}")
     seen: set[str] = set()
     for feature in feats:
         fid = feature.get("id")
@@ -798,8 +809,9 @@ def md_local(plan: Plan, feats: list[Feature], facts: dict[str, dict[str, Any]])
         "",
         " → ".join(path) or facts["_"]["no_chain"],
         "",
-        facts["_"]["no_graph"]
-        or fenced(
+        f"{facts['_']['no_graph']}\n"
+        if facts["_"]["no_graph"]
+        else fenced(
             "mermaid",
             mermaid_graph(
                 feats, facts, {f["id"] for f in feats if not facts[f["id"]]["standalone"]}
