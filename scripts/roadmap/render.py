@@ -91,6 +91,7 @@ PUBLIC_DETAILS = (
     ("platform_notes", "Platform notes"),
 )
 STATUS_LABEL = {"new": "New", "planned": "Planned", "partial": "Partly built"}
+SHOWN_STATUS = {**STATUS_LABEL, "done": "Done"}
 KIND_LABEL = {"hard": "required", "soft": "helpful"}
 LATER = "Later"
 DONE = "Done"
@@ -262,12 +263,18 @@ def derive(plan: Plan, feats: list[Feature]) -> dict[str, dict[str, Any]]:
     for fid in topo:
         layer[fid] = 1 + max((layer[d] for d in hard[fid]), default=0)
         column[fid] = 1 + max((column[d] for d in every[fid]), default=-1)
-        pred = max(hard[fid], key=lambda d: (reach[d], d), default=None)
+        # The longest chain counts only work still to do: a finished feature neither
+        # sits on it nor lengthens it.
+        if by_id[fid].get("done"):
+            best_pred[fid], reach[fid] = None, 0.0
+            continue
+        open_deps = [d for d in hard[fid] if not by_id[d].get("done")]
+        pred = max(open_deps, key=lambda d: (reach[d], d), default=None)
         best_pred[fid] = pred
         reach[fid] = weeks[fid] + (reach[pred] if pred else 0.0)
     end = max(order, key=lambda fid: (reach[fid], fid))
     path: list[str] = []
-    cursor: str | None = end
+    cursor: str | None = end if reach[end] else None
     while cursor:
         path.append(cursor)
         cursor = best_pred[cursor]
@@ -467,8 +474,12 @@ def deps_text(feature: Feature) -> str:
     return ", ".join(f"{d['id']} ({KIND_LABEL[d['kind']]})" for d in deps)
 
 
+def status_key(feature: Feature) -> str:
+    return "done" if feature.get("done") else feature["status"]
+
+
 def status_text(feature: Feature) -> str:
-    label = STATUS_LABEL[feature["status"]]
+    label = SHOWN_STATUS[status_key(feature)]
     issues = feature.get("issues") or []
     if issues:
         label += " (" + ", ".join(f"#{n}" for n in issues) + ")"
@@ -620,14 +631,17 @@ def md_public(plan: Plan, feats: list[Feature], facts: dict[str, dict[str, Any]]
     out += ["## 5. Waves", "", plan["waves_intro"].strip(), ""]
     out += waves_table(plan, feats, facts)
     path = facts["_"]["critical_path"]
+    out += ["", "### The longest dependency chain", ""]
+    if path:
+        out += [
+            "These items form the longest chain of required dependencies still to be built."
+            " A delay to any of them delays everything after it in the chain.",
+            "",
+            fenced("mermaid", mermaid_graph(feats, facts, set(path))),
+        ]
+    else:
+        out += ["Every item on a chain of required dependencies is finished.", ""]
     out += [
-        "",
-        "### The longest dependency chain",
-        "",
-        "These items form the longest chain of required dependencies. A delay to any of them"
-        " delays everything after it in the chain.",
-        "",
-        fenced("mermaid", mermaid_graph(feats, facts, set(path))),
         "### Items that unblock the most work",
         "",
         "| Item | Unblocks directly | Unblocks in total | Status |",
@@ -755,9 +769,10 @@ def md_local(plan: Plan, feats: list[Feature], facts: dict[str, dict[str, Any]])
         "",
         "## Critical path",
         "",
-        f"Longest chain of hard dependencies: {facts['_']['critical_weeks']:g} person-weeks.",
+        f"Longest chain of hard dependencies still to build: {facts['_']['critical_weeks']:g}"
+        " person-weeks.",
         "",
-        " → ".join(path),
+        " → ".join(path) or "None: every item on a chain is finished.",
         "",
         fenced(
             "mermaid",
@@ -1114,7 +1129,7 @@ def explorer_rows(
                 )
         facets = {
             "Pillar": f"{feature['_pillar']} {titles[feature['_pillar']]}",
-            "Status": STATUS_LABEL[feature["status"]],
+            "Status": SHOWN_STATUS[status_key(feature)],
             "Readiness": calc["ready"],
             "Size": feature["size"],
             "Coupling": "Standalone" if calc["standalone"] else "Dependent",
@@ -1158,7 +1173,7 @@ def html_page(
         (sum(len(p["modules"]) for p in plan["pillars"]), "modules"),
         (count, "features"),
         (ready, "ready to start"),
-        (sum(1 for f in feats if f["status"] != "new"), "started or planned"),
+        (sum(1 for f in feats if status_key(f) in ("planned", "partial")), "started or planned"),
         (len(path), "on the longest chain"),
         (placed, "placed in a wave"),
     ]
@@ -1193,9 +1208,9 @@ def html_page(
     body.append('<section id="pillars"><h2>Pillars</h2><div class="pillars">')
     for pillar in plan["pillars"]:
         mine = [f for f in feats if f["_pillar"] == pillar["id"]]
-        tally = {k: sum(1 for f in mine if f["status"] == k) for k in STATUS_LABEL}
+        tally = {k: sum(1 for f in mine if status_key(f) == k) for k in SHOWN_STATUS}
         bar = "".join(
-            f'<i class="s-{k}" style="flex:{v}" title="{esc(STATUS_LABEL[k])}: {v}"></i>'
+            f'<i class="s-{k}" style="flex:{v}" title="{esc(SHOWN_STATUS[k])}: {v}"></i>'
             for k, v in tally.items()
             if v
         )
@@ -1210,7 +1225,7 @@ def html_page(
             f"<p>{esc(pillar['summary'])}</p>"
             f'<ul>{modules}</ul><div class="bar">{bar}</div>'
             f'<p class="count">{len(mine)} features · '
-            + " · ".join(f"{v} {STATUS_LABEL[k].lower()}" for k, v in tally.items() if v)
+            + " · ".join(f"{v} {SHOWN_STATUS[k].lower()}" for k, v in tally.items() if v)
             + "</p></article>"
         )
     body.append("</div></section>")
@@ -1238,12 +1253,17 @@ def html_page(
         f"<b>{p['id']}</b> {esc(p['title'])}</button>"
         for p in plan["pillars"]
     )
+    chain = (
+        "The longest chain of required dependencies still to be built is highlighted:"
+        f" {esc(' → '.join(path))}."
+        if path
+        else "Every item on a chain of required dependencies is finished."
+    )
     body.append(
         '<section id="graph-section"><h2>Dependencies</h2><p>Every feature that depends on'
         " another, or"
         " that another depends on. Solid lines are required, dashed lines are helpful but not"
-        " required. The longest chain of required dependencies is highlighted:"
-        f" {esc(' → '.join(path))}."
+        f" required. {chain}"
         " Select a feature to see what it needs and what it unblocks.</p>"
         f'<div class="chips" id="graph-keys">{keys}</div>'
         f'<div class="scroll graph">{svg_graph(feats, facts, pillars)}</div>'
@@ -1318,7 +1338,7 @@ def html_page(
     )
     wave_names = [wave_label(w["number"]) for w in plan.get("waves") or []]
     order = {
-        "Status": list(STATUS_LABEL.values()),
+        "Status": list(SHOWN_STATUS.values()),
         "Readiness": ["Ready", "Needs earlier items", "Waiting on a decision", DONE],
         "Size": list(plan["sizes"]),
         "Coupling": ["Standalone", "Dependent"],
@@ -1462,7 +1482,8 @@ def main() -> int:
     path = facts["_"]["critical_path"]
     placed = sum(1 for f in feats if facts[f["id"]]["wave"])
     print(f"{len(feats)} features, {placed} placed in waves, {len(terms)} denied terms checked")
-    print("longest chain: " + " -> ".join(path) + f" ({facts['_']['critical_weeks']:g} weeks)")
+    chain = " -> ".join(path) or "none, every item on a chain is finished"
+    print(f"longest chain: {chain} ({facts['_']['critical_weeks']:g} weeks)")
     return 0
 
 

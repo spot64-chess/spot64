@@ -21,6 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- For contributors, the roadmap's longest dependency chain now counts only features still to be built, and a finished feature shows as **Done** on `docs/roadmap.html`. `scripts/roadmap/render.py` builds every file before it writes any, and names a feature with a missing or malformed ID by its place in the plan instead of ending in a Python error.
 - For contributors, `scripts/roadmap/render.py` names the slip when a plan's dependencies, earlier IDs or set-aside entries are written in the wrong shape, instead of ending in a Python error or a misleading message, and the summary numbers on `docs/roadmap.html` no longer leave an empty block on narrow screens.
 - The controls beside a key-moment review now end level with its board, with the instructions and buttons kept at the top: on **Review** and **Puzzles** when you retry a moment, when the coach stops a game on **Play** for a review, and in an imported game's lesson on **Import**.
 - In **Review**, the note under the moves and the comments in the move list keep a readable line length in wide windows, even with a key-moment retry open; the note's bar again spans the move list.

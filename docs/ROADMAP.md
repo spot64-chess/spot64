@@ -128,7 +128,7 @@ Waves order the work by dependency and by how much can be done at once: no featu
 
 ### The longest dependency chain
 
-These items form the longest chain of required dependencies. A delay to any of them delays everything after it in the chain.
+These items form the longest chain of required dependencies still to be built. A delay to any of them delays everything after it in the chain.
 
 ```mermaid
 flowchart LR

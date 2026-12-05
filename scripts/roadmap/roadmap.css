@@ -333,6 +333,10 @@ section > p {
   opacity: 0.6;
 }
 
+.bar .s-done {
+  background: var(--ink);
+}
+
 /* Diagrams */
 .scroll {
   margin: 12px 0;
