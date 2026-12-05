@@ -438,7 +438,8 @@ def validate(plan: Any, *, local: bool) -> list[Feature]:
                 errors.append(f"{fid}: depends on unknown {dep['id']}")
             if dep["id"] == fid:
                 errors.append(f"{fid}: depends on itself")
-            if dep.get("kind") not in KIND_LABEL:
+            kind = dep.get("kind")
+            if not isinstance(kind, str) or kind not in KIND_LABEL:
                 errors.append(f"{fid}: dependency kind must be hard or soft")
     mapped: dict[str, list[str]] = defaultdict(list)
     for feature in feats:
@@ -462,7 +463,7 @@ def validate(plan: Any, *, local: bool) -> list[Feature]:
         if len(places) > 1:
             errors.append(f"{old}: earlier ID mapped more than once ({', '.join(places)})")
     if errors:
-        raise PlanError("\n".join(errors))
+        raise PlanError("\n".join(dict.fromkeys(errors)))
     cycle = find_cycle({f["id"]: [d["id"] for d in f.get("depends_on") or []] for f in feats})
     if cycle:
         raise PlanError("dependency cycle: " + " -> ".join(cycle))
