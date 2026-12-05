@@ -322,49 +322,60 @@ def test_retry_re_runs_a_failed_nightly_release_run_until_its_third_attempt(
 ) -> None:
     actions = Actions("head", {}, [])
     run = actions.add("release.yml", "schedule", endings, done=True)
-    assert retry(tmp_path, monkeypatch, actions, run) == (
-        [preview.RELEASE_ISSUE] if reported else []
-    )
+    titles = [title for title, _ in retry(tmp_path, monkeypatch, actions, run)]
+    assert titles == ([preview.RELEASE_ISSUE] if reported else [])
     assert actions.reruns == [run] * (len(endings) - 1)
 
 
-def test_retry_leaves_a_failed_release_run_to_a_later_scheduled_run(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("published_by_later_run", [False, True])
+def test_retry_leaves_a_run_that_failed_before_publishing_to_a_later_scheduled_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, published_by_later_run: bool
 ) -> None:
-    # Both would publish the same tag; the later run's gate starts the night over.
-    actions = Actions("head", {}, [])
+    # Both would publish the same tag; the later run's gate starts the night over. A Preview
+    # build the later run already published is not this run's, which failed in a build.
+    release = {
+        "tag_name": "v0.8.0-preview.20261206.1",
+        "draft": False,
+        "published_at": "2026-12-06T03:00:00Z",
+        "prerelease": True,
+    }
+    actions = Actions("head", {}, [release] if published_by_later_run else [])
     run = actions.add("release.yml", "schedule", ["failure", "failure"], done=True)
-    later = actions.add("release.yml", "schedule", ["success"])
+    later = actions.add("release.yml", "schedule", ["success"], done=True)
     assert retry(tmp_path, monkeypatch, actions, run) == []
     assert actions.reruns == []
     assert f"https://runs/{later} takes over" in (tmp_path / "summary").read_text()
 
 
-def test_retry_finishes_a_publication_that_failed_after_its_release_was_created(
+def test_retry_finishes_a_publication_whose_upload_job_failed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # The run created its Preview release, then failed updating the feed. The later run would
-    # skip as main is unchanged, so this run's re-run updates the feed.
-    release = {
-        "tag_name": "v0.8.0-preview.20261206.1",
-        "draft": False,
-        "published_at": "2026-12-06T01:30:00Z",
-        "prerelease": True,
-    }
-    actions = Actions("head", {}, [release])
+    # The upload job may have created the tag and release before failing on the feed. The
+    # later run would skip as main is unchanged, so only this run's re-run finishes them.
+    actions = Actions("head", {}, [])
     run = actions.add("release.yml", "schedule", ["failure", "success"], done=True)
+    actions.failed_job[run] = preview.UPLOAD_JOB
     actions.add("release.yml", "schedule", ["success"])
     assert retry(tmp_path, monkeypatch, actions, run) == []
     assert actions.reruns == [run]
 
 
+@pytest.mark.parametrize(
+    ("failed_job", "outcome"),
+    [
+        ("Signed build (macos-15)", "so no Preview build was published"),
+        (preview.UPLOAD_JOB, "the rolling `preview` feed may not point to it"),
+    ],
+)
 def test_retry_reports_a_third_failed_attempt_even_after_a_later_run_started(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failed_job: str, outcome: str
 ) -> None:
     actions = Actions("head", {}, [])
     run = actions.add("release.yml", "schedule", ["failure"] * 3, done=True, attempt=3)
+    actions.failed_job[run] = failed_job
     actions.add("release.yml", "schedule", ["success"])
-    assert retry(tmp_path, monkeypatch, actions, run) == [preview.RELEASE_ISSUE]
+    [(title, body)] = retry(tmp_path, monkeypatch, actions, run)
+    assert title == preview.RELEASE_ISSUE and outcome in body
     assert actions.reruns == []
 
 
@@ -375,16 +386,19 @@ def test_retry_reports_a_failed_gate_at_once(
     actions = Actions("head", {}, [])
     run = actions.add("release.yml", "schedule", ["failure", "success"], done=True)
     actions.failed_job[run] = preview.GATE_JOB
-    assert retry(tmp_path, monkeypatch, actions, run) == [preview.RELEASE_ISSUE]
+    [(title, _)] = retry(tmp_path, monkeypatch, actions, run)
+    assert title == preview.RELEASE_ISSUE
     assert actions.reruns == []
 
 
-def retry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, actions: Actions, run: int) -> list[str]:
-    """Runs the Release follow-up on `run`, and returns the titles of the issues it reported."""
-    reports: list[str] = []
+def retry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, actions: Actions, run: int
+) -> list[tuple[str, str]]:
+    """Runs the Release follow-up on `run`, and returns the issue reports it made."""
+    reports: list[tuple[str, str]] = []
     monkeypatch.setattr(preview, "github", actions)
     monkeypatch.setattr(preview, "wait", lambda: None)
-    monkeypatch.setattr(preview, "report", lambda title, body: reports.append(title))
+    monkeypatch.setattr(preview, "report", lambda title, body: reports.append((title, body)))
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary"))
     preview.retry(str(run))
     return reports

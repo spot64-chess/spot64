@@ -293,6 +293,7 @@ jobs:
           retention-days: ${{ (needs.plan.outputs.mode == 'stable' || needs.plan.outputs.mode == 'preview') && 14 || 1 }}
 
   upload:
+    # The Release follow-up finds the job by this name (UPLOAD_JOB in preview.py).
     name: Publish verified assets and update the Preview feed
     needs: [plan, verify]
     if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.plan.outputs.mode == 'preview' || (github.event_name == 'release' && github.event.action == 'published')) }}

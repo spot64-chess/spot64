@@ -4,9 +4,10 @@ name: Release follow-up
 # then open one issue, or comment on the open one (scripts/release/preview.py retry). One job
 # waits through every attempt: a rerun started with the workflow token may not start this
 # workflow again. The upload job already accepts a retry that finds its tag or release. While
-# attempts remain, it leaves the night to a later scheduled Release run, unless a Preview build
-# was published since the failed run started (that run's re-run finishes it). It reports a
-# failed gate at once: the gate already retried its runs, and its re-run could outlast this job.
+# attempts remain, it leaves the night to a later scheduled Release run, unless the failed run's
+# upload job failed: it may have created its tag and release, which only its re-run finishes.
+# It reports a failed gate at once: the gate already retried its runs, and its re-run could
+# outlast this job.
 # Checks out main, the default branch, never code from the run it retries.
 on:
   workflow_run:

@@ -35,9 +35,11 @@ MOVES = 5
 RERUNNABLE = {"schedule", "workflow_dispatch"}
 PREREQUISITE_ISSUE = "Nightly Preview skipped: CI or Desktop failed three times on main"
 RELEASE_ISSUE = "Nightly Preview build failed"
-# release.yml's gate job. A failed gate already retried the runs it waits for, and a re-run of
-# it could wait longer than the Release follow-up job may run.
+# release.yml's job names. A failed gate already retried the runs it waits for, and a re-run of
+# it could wait longer than the Release follow-up job may run. A failed upload job may have
+# created the run's tag and release, which only its own re-run finishes.
 GATE_JOB = "Wait for CI and Desktop to pass on main"
+UPLOAD_JOB = "Publish verified assets and update the Preview feed"
 
 
 def preview_parts(tag: str) -> tuple[str, str, int]:
@@ -523,42 +525,38 @@ def later_schedule(run: dict[str, Any]) -> str | None:
     )
 
 
-def gate_failed(run: dict[str, Any]) -> bool:
+def failed_jobs(run: dict[str, Any]) -> set[str]:
+    """The names of the jobs that did not pass in `run`'s current attempt."""
     pages = github(
         f"actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs?per_page=100", paginate=True
     )
-    return any(
-        job["name"] == GATE_JOB and job["conclusion"] != "success"
+    return {
+        job["name"]
         for page in pages
         for job in page["jobs"]
-    )
-
-
-def published_since(time: str) -> bool:
-    """Whether a Preview build was published after `time`."""
-    releases, published = published_releases()
-    return any(
-        release["published_at"] > time for release in releases if release["tag_name"] in published
-    )
+        if job["conclusion"] in {"failure", "cancelled", "timed_out"}
+    }
 
 
 def retry(run_id: str) -> None:
     """Re-runs a failed nightly Release run's failed jobs until it passes or had ATTEMPTS.
 
     While attempts remain, it leaves the night to a later scheduled Release run, since both
-    would publish the same tag, unless a Preview build was published since this run started:
-    then this run published it and failed after, and its re-run finishes the publication. A
-    failed gate is reported at once instead of re-run.
+    would publish the same tag, unless this run's upload job failed: it may have created its
+    tag and release, and only its own re-run finishes them. A failed gate is reported at once
+    instead of re-run.
     """
     run = github(f"actions/runs/{run_id}")
     # Earlier attempts of the run were re-run because they failed.
     job = Tracked(
         "Release", "release.yml", failures=run["run_attempt"] - 1, awaited=run["run_attempt"]
     )
+    failed: set[str] = set()
     while True:
-        failed = run["status"] == "completed" and run["conclusion"] != "success"
-        if failed and run["run_attempt"] >= job.awaited:
-            if gate_failed(run):
+        completed = run["status"] == "completed" and run["run_attempt"] >= job.awaited
+        if completed and run["conclusion"] != "success":
+            failed = failed_jobs(run)
+            if GATE_JOB in failed:
                 summary(f"Release run {run['html_url']} is not re-run: its gate failed.")
                 report(
                     RELEASE_ISSUE,
@@ -569,7 +567,7 @@ def retry(run_id: str) -> None:
                 return
             if (
                 run["run_attempt"] < ATTEMPTS
-                and not published_since(run["created_at"])
+                and UPLOAD_JOB not in failed
                 and (later := later_schedule(run))
             ):
                 summary(f"Release run {run['html_url']} is not re-run: {later} takes over.")
@@ -585,10 +583,17 @@ def retry(run_id: str) -> None:
         summary(f"Release run {job.link} was cancelled; it is not retried.")
     else:
         summary(f"Release run {job.link} failed {ATTEMPTS} attempts.")
+        if UPLOAD_JOB in failed:
+            outcome = (
+                "while publishing: its Preview release may exist, but the rolling `preview` "
+                "feed may not point to it"
+            )
+        else:
+            outcome = "so no Preview build was published"
         report(
             RELEASE_ISSUE,
             f"The nightly Release run failed {ATTEMPTS} attempts, counting re-runs of its "
-            f"failed jobs, so no Preview build was published: {job.link}",
+            f"failed jobs, {outcome}: {job.link}",
         )
 
 
