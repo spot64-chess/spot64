@@ -46,7 +46,15 @@ ENVIRONMENT = {
         "Classifier: License :: OSI Approved :: Apache Software License\n"
     ),
 }
-MODULES = {"fastapi", "mako", "rich", "spot64", "json", "pyimod01_archive", "_sysconfigdata__x"}
+MODULES = {
+    "fastapi",
+    "mako",
+    "rich",
+    "spot64",
+    "json",
+    "pyimod01_archive",
+    "_sysconfigdata__linux_x86_64-linux-gnu",
+}
 WEB_LICENSES = (
     "# Licenses\n\nThe app bundles dependencies which contain the following licenses:\n\n"
     "## @tauri-apps/api - 2.12.4 (Apache-2.0 OR MIT)\n\nApache License\n\n"

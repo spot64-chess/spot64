@@ -104,7 +104,7 @@ WINDOWS_RUNTIMES = (
     ),
 )
 # Modules PyInstaller itself adds to the frozen server's archive.
-FREEZER_MODULES = re.compile(r"_sysconfigdata_\w*|pyimod\d+_\w+|pyi_\w+")
+FREEZER_MODULES = re.compile(r"_sysconfigdata_[\w-]*|pyimod\d+_\w+|pyi_\w+")
 # Workbox modules mark themselves in the service worker the web build generates.
 WORKBOX = re.compile(r"workbox:([a-z-]+):[0-9.]+")
 # Web client assets outside the package manager, as named in THIRD_PARTY_NOTICES.md (and, for
