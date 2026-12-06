@@ -44,6 +44,7 @@ APPIMAGE = SHELL / "target" / "release" / "bundle" / "appimage"
 DPKG = Path("/var/lib/dpkg")
 DOCS = Path("/usr/share/doc")
 OS_RELEASE = Path("/etc/os-release")
+THIRTY_TWO_BIT = re.compile(r"/(lib32|libx32|i386-linux-gnu)/")
 PLATFORMS = {"darwin-aarch64": "", "windows-x86_64": ".exe", "linux-x86_64": ""}
 LICENSE = "GPL-3.0-or-later"
 # Engine name, the tag prefix its pinned source archive's version follows, licence
@@ -588,14 +589,15 @@ def windows_runtimes(server: Path) -> list[dict[str, Any]]:
     return components
 
 
-def installed_packages() -> tuple[dict[str, set[str]], dict[str, tuple[str, str]]]:
-    """From the package database: the packages installing each file name, and each installed
-    package's version and architecture."""
-    owners: dict[str, set[str]] = {}
+def installed_packages() -> tuple[dict[str, set[tuple[str, str]]], dict[str, tuple[str, str]]]:
+    """From the package database: the packages and paths installing each file name (32-bit
+    library directories left out), and each installed package's version and architecture."""
+    owners: dict[str, set[tuple[str, str]]] = {}
     for listing in (DPKG / "info").glob("*.list"):
         package = listing.stem.split(":")[0]
         for line in listing.read_text(encoding="utf-8", errors="replace").splitlines():
-            owners.setdefault(PurePosixPath(line).name, set()).add(package)
+            if not THIRTY_TWO_BIT.search(line):
+                owners.setdefault(PurePosixPath(line).name, set()).add((package, line))
     versions: dict[str, tuple[str, str]] = {}
     status = (DPKG / "status").read_text(encoding="utf-8", errors="replace")
     for stanza in status.split("\n\n"):
@@ -626,6 +628,20 @@ def debian_licences(package: str, distribution: str) -> list[str]:
 def is_elf(path: Path) -> bool:
     with path.open("rb") as handle:
         return handle.read(4) == b"\x7fELF"
+
+
+def owning_package(owners: dict[str, set[tuple[str, str]]], relative: PurePosixPath) -> str:
+    """The one package installing a bundled file, matched on the longest tail of its path in
+    the installer (a GTK module keeps its gtk-3.0 directory, a library only its name)."""
+    candidates = owners.get(relative.name, set())
+    for depth in range(len(relative.parts), 0, -1):
+        tail = "/" + "/".join(relative.parts[-depth:])
+        packages = {package for package, path in candidates if path.endswith(tail)}
+        if len(packages) == 1:
+            return packages.pop()
+        if packages:
+            raise ValueError(f"{relative} belongs to {len(packages)} installed packages, not one")
+    raise ValueError(f"{relative} belongs to no installed package")
 
 
 def system_libraries(root: Path, server: Path) -> list[dict[str, Any]]:
@@ -660,10 +676,8 @@ def system_libraries(root: Path, server: Path) -> list[dict[str, Any]]:
     owners, versions = installed_packages()
     appimage_only: dict[str, bool] = {}
     for path, in_appimage in shipped:
-        packages = owners.get(path.name, set())
-        if len(packages) != 1:
-            raise ValueError(f"{path.name} belongs to {len(packages)} installed packages, not one")
-        [package] = packages
+        base = appdirs[0] / "usr" / "lib" if in_appimage else path.parent
+        package = owning_package(owners, PurePosixPath(path.relative_to(base).as_posix()))
         appimage_only[package] = appimage_only.get(package, True) and in_appimage
     components = []
     for package, only in sorted(appimage_only.items()):

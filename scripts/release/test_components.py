@@ -175,6 +175,8 @@ def checkout(root: Path, suffix: str = "") -> None:
     write(package / "workbox-core" / "package.json", '{"version": "7.4.1", "license": "MIT"}')
     appdir = root / components.APPIMAGE / "Spot64.AppDir" / "usr" / "lib"
     write(appdir / "libwebkit2gtk-4.1.so.0", ELF)
+    injected = appdir / "x86_64-linux-gnu" / "webkit2gtk-4.1" / "injected-bundle"
+    write(injected / "libwebkit2gtkinjectedbundle.so", ELF)
     write(appdir / "gdk-pixbuf-2.0" / "loaders.cache", "not a library")
     write(appdir / "Spot64" / "spot64-server" / "_internal" / "libstdc++.so.6", ELF)
 
@@ -209,9 +211,17 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         system / "info" / "libstdc++6:amd64.list",
         "/.\n/usr/lib/x86_64-linux-gnu/libstdc++.so.6\n",
     )
+    # 32-bit and second-generation copies of the same names are not what the installer bundles.
+    write(system / "info" / "lib32stdc++6.list", "/usr/lib32/libstdc++.so.6\n")
+    bundle = "injected-bundle/libwebkit2gtkinjectedbundle.so"
     write(
         system / "info" / "libwebkit2gtk-4.1-0:amd64.list",
-        "/usr/lib/x86_64-linux-gnu/libwebkit2gtk-4.1.so.0\n",
+        "/usr/lib/x86_64-linux-gnu/libwebkit2gtk-4.1.so.0\n"
+        f"/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/{bundle}\n",
+    )
+    write(
+        system / "info" / "libwebkit2gtk-4.0-37:amd64.list",
+        f"/usr/lib/x86_64-linux-gnu/webkit2gtk-4.0/{bundle}\n",
     )
     write(
         system / "doc" / "libstdc++6" / "copyright",
@@ -375,8 +385,9 @@ def test_linux_lists_the_system_libraries_each_installer_bundles(root: Path) -> 
         }
     ]
     assert "libpython3.12.so.1.0" not in {item["name"] for item in document["components"]}
+    assert "libwebkit2gtk-4.0-37" not in {item["name"] for item in document["components"]}
     write(root / components.APPIMAGE / "Spot64.AppDir" / "usr" / "lib" / "libvendored.so", ELF)
-    with pytest.raises(ValueError, match="libvendored.so belongs to 0 installed packages"):
+    with pytest.raises(ValueError, match="libvendored.so belongs to no installed package"):
         components.component_list(root, "linux-x86_64")
 
 
