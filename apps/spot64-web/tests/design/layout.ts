@@ -8,6 +8,8 @@
      readable line length.
    - Board fit: on a desktop, a board page's first board and what its column holds under it (the status line,
      the moves) end inside the window, so a board page opens without scrolling.
+   - Bar fit: on a phone, every button of the replay bar, fixed to the foot of the window, ends inside the
+     window, down to a 320 px phone.
 
    A known failure is listed in KNOWN with the issue that fixes it, for the sizes where it happens. A listed
    failure that no longer happens at one of its sizes fails too, so a fix removes the entry or that size.
@@ -31,6 +33,7 @@ const SIZES = [
   { name: 'wide', width: 1920, height: 1080 },
   { name: 'very wide', width: 2560, height: 1300 },
   { name: 'phone', width: 390, height: 844, touch: true },
+  { name: 'small phone', width: 320, height: 640, touch: true },
 ] as const;
 type Size = (typeof SIZES)[number]['name'];
 
@@ -119,7 +122,7 @@ const SCREENS: Screen[] = [
   { name: 'coach', path: () => '/coach', as: data => data.coach },
 ];
 
-type Check = 'text case' | 'empty block' | 'wide window' | 'board fit';
+type Check = 'text case' | 'empty block' | 'wide window' | 'board fit' | 'bar fit';
 interface Known { screen: string; check: Check; sizes: Size[]; detail: RegExp; issue: string }
 
 /** Failures with an open issue each. Remove an entry with the fix; a stale entry fails the check. */
@@ -239,6 +242,13 @@ for (const screen of SCREENS) {
             return Math.round(end.getBoundingClientRect().bottom + window.scrollY + below - window.innerHeight);
           });
           if (overflow > 0) problems.push({ check: 'board fit', detail: `the board's column ends ${overflow}px too low for the window` });
+        }
+        if ('touch' in size) {
+          const outside = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.replay-rail > button')]
+            .filter(button => button.getClientRects().length > 0)
+            .filter(button => { const box = button.getBoundingClientRect(); return box.left < -0.5 || box.right > window.innerWidth + 0.5; })
+            .map(button => button.getAttribute('aria-label') ?? button.textContent?.trim() ?? ''));
+          if (outside.length) problems.push({ check: 'bar fit', detail: `${outside.join(', ')} past the window's edge` });
         }
         const unexpected = [...new Set(problems.filter(problem => !listed(problem, size.name)).map(problem => `${size.name}, ${problem.check}: ${problem.detail}`))];
         const stale = known.filter(entry => entry.sizes.includes(size.name) && !problems.some(problem => listed(problem, size.name) === entry))
