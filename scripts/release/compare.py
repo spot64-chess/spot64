@@ -3,9 +3,10 @@
     python scripts/release/compare.py RELEASED REBUILT
 
 RELEASED and REBUILT are directories holding the same installer's contents, unpacked as
-`docs/release-testing.md` (Rebuild a release) describes. Every file is compared by SHA-256.
-A file that differs, or exists on one side only, is printed with its reason when it is one of
-the known exceptions below; the command exits 1 when any difference is not one of them.
+`docs/release-testing.md` (Rebuild a release) describes. Every file is compared by SHA-256 and
+every symlink by its target. A file that differs, or exists on one side only, is printed with
+its reason when it is one of the known exceptions below; the command exits 1 when any
+difference is not one of them.
 """
 
 from __future__ import annotations
@@ -15,17 +16,21 @@ import hashlib
 import sys
 from pathlib import Path
 
-# Known ways a rebuild differs from the release, first match wins. A pattern matches a path
-# relative to the compared directory, or any path ending in it.
-EXCEPTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
+# Known ways a rebuild differs from the release, first match wins: the reason, the paths it
+# covers, and whether a file may exist on one side only. A pattern matches a path relative to
+# the compared directory, or any path ending in it. Only a signature or the interpreter's
+# licence files may be missing or extra; any other file on one side only is unexplained.
+EXCEPTIONS: tuple[tuple[str, tuple[str, ...], bool], ...] = (
     (
         "signature: the code signature or update signature covers the signed bytes",
         ("_CodeSignature/*", "*.sig"),
+        True,
     ),
     (
         "interpreter build: the CPython build uv installed; identical only with the build "
         "the component list names",
         ("libpython3*", "python3*.dll", "notices/python/components/*"),
+        True,
     ),
     (
         "build metadata: written with the build machine's paths and times",
@@ -36,6 +41,7 @@ EXCEPTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "base_library.zip",
             "notices/rust-licenses.json",
         ),
+        False,
     ),
     (
         "native code: built, linked or re-signed on the build machine (compiler, SDK, "
@@ -56,26 +62,30 @@ EXCEPTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "caissa/caissa",
             "arasan/arasan",
         ),
+        False,
     ),
 )
 
 
 def digests(root: Path) -> dict[str, str]:
-    """Each regular file under root by its relative POSIX path, with its SHA-256."""
+    """Each file and symlink under root by its relative POSIX path, with the SHA-256 of a
+    file's bytes or the target of a link."""
     files = {}
     for path in sorted(root.rglob("*")):
-        if path.is_file() and not path.is_symlink():
+        if path.is_symlink():
+            files[path.relative_to(root).as_posix()] = f"symlink to {path.readlink().as_posix()}"
+        elif path.is_file():
             files[path.relative_to(root).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
     return files
 
 
-def reason(path: str) -> str | None:
-    """The known exception a differing path falls under, if any."""
-    for text, patterns in EXCEPTIONS:
+def reason(path: str, one_sided: bool) -> str | None:
+    """The known exception a difference falls under, if any."""
+    for text, patterns, may_be_one_sided in EXCEPTIONS:
         if any(
             fnmatch.fnmatchcase(path, p) or fnmatch.fnmatchcase(path, f"*/{p}") for p in patterns
         ):
-            return text
+            return text if may_be_one_sided or not one_sided else None
     return None
 
 
@@ -92,7 +102,7 @@ def compare(released: Path, rebuilt: Path) -> tuple[int, list[tuple[str, str, st
             kind = "different"
         else:
             continue
-        differences.append((path, kind, reason(path)))
+        differences.append((path, kind, reason(path, kind != "different")))
     return len(before.keys() & after.keys()) - sum(
         kind == "different" for _, kind, _ in differences
     ), differences
