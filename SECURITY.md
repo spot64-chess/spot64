@@ -84,9 +84,15 @@ artifacts. Signed dry-run workflow artifacts expire after one day (14 days for
 published-release and Preview workflow artifacts). A separate, secret-free runner uses pinned
 minisign to verify every
 update signature and its authenticated version against the committed public key,
-then creates `latest.json`. On published releases it also requires the tag,
+checks that each platform's component list names the release version and carries every
+bundled engine with its digest, then creates `latest.json`. On published releases it also
+requires the tag,
 Python, Tauri, crate and crate-lock versions to match; for Preview builds it requires the
-stamped Preview version. Only the final upload job
+stamped Preview version. The attest job, which runs only where the upload job runs and
+before it, has `id-token: write` and `attestations: write` but read-only contents, no
+secrets and no checkout: it records a build-provenance attestation for every installer,
+updater bundle, component list and `latest.json`, and attests each platform's component
+list for that platform's installers. Only the final upload job
 has `contents: write`; it downloads the verified assets without executing
 repository or artifact code. The gate job, which runs before a Preview build is
 planned, and the Release follow-up workflow have `actions: write` and
