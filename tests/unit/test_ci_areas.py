@@ -15,7 +15,7 @@ ci_areas = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ci_areas)
 
 
-EVERY_AREA = {"python", "macos", "web", "desktop"}
+EVERY_AREA = {"python", "macos", "web", "ui", "desktop"}
 
 
 @pytest.mark.parametrize(
@@ -28,32 +28,43 @@ EVERY_AREA = {"python", "macos", "web", "desktop"}
         (["README.md", "docs/engines.md", "assets/logo.svg"], set()),
         # Tests hash the evaluation reports, so they are not prose.
         (["docs/evaluation/real-game-diagnosis.md"], {"python"}),
-        (["docs/lesson-packs-example.json"], {"python"}),
+        (["docs/content-examples.json"], {"python"}),
         # Fixture READMEs belong to the tests that read them.
         (["tests/fixtures/engine_traces/README.md"], {"python"}),
-        (["apps/spot64-web/src/App.tsx"], {"web"}),
-        (["apps/spot64-web/README.md"], {"web"}),
-        (["schemas/board-lines-facts.schema.json"], {"python", "web"}),
-        (["src/spot64/desktop_server.py"], {"python", "macos", "desktop"}),
-        (["uv.lock"], {"python", "macos", "desktop"}),
+        # The design suites load these two files, so the UI suites run for them.
+        (["docs/lesson-packs-example.json"], {"python", "ui"}),
+        (["tests/fixtures/reference_amateur_game.pgn"], {"python", "ui"}),
+        (["apps/spot64-web/src/App.tsx"], {"web", "ui"}),
+        (["apps/spot64-web/README.md"], {"web", "ui"}),
+        (["apps/spot64-web/tests/design/screens.ts"], {"web", "ui"}),
+        (["schemas/board-lines-facts.schema.json"], {"python", "web", "ui"}),
+        (["src/spot64/desktop_server.py"], {"python", "macos", "ui", "desktop"}),
+        (["uv.lock"], {"python", "macos", "ui", "desktop"}),
+        (["pnpm-lock.yaml"], {"web", "ui", "desktop"}),
         # Code that touches the operating system also runs the macOS suite.
-        (["src/spot64/persistence/migrations/versions/0001.py"], {"python", "macos"}),
-        (["src/spot64/providers/stockfish/adapter.py"], {"python", "macos"}),
-        (["src/spot64/api/data_lifecycle.py"], {"python", "macos"}),
-        (["src/spot64/puzzle_import_job.py"], {"python", "macos"}),
-        (["src/spot64/chess/opponents/stockfish_opponent.py"], {"python", "macos"}),
-        (["src/spot64/content/puzzle_import.py"], {"python", "macos"}),
-        (["src/spot64/api/puzzle_import.py"], {"python", "macos"}),
-        (["src/spot64/cli/main.py"], {"python", "macos"}),
-        # Other backend code and tests run on Linux only in a pull request.
-        (["src/spot64/api/reports.py", "tests/integration/test_reports.py"], {"python"}),
+        (["src/spot64/persistence/migrations/versions/0001.py"], {"python", "macos", "ui"}),
+        (["src/spot64/providers/stockfish/adapter.py"], {"python", "macos", "ui"}),
+        (["src/spot64/api/data_lifecycle.py"], {"python", "macos", "ui"}),
+        (["src/spot64/puzzle_import_job.py"], {"python", "macos", "ui"}),
+        (["src/spot64/chess/opponents/stockfish_opponent.py"], {"python", "macos", "ui"}),
+        (["src/spot64/content/puzzle_import.py"], {"python", "macos", "ui"}),
+        (["src/spot64/api/puzzle_import.py"], {"python", "macos", "ui"}),
+        (["src/spot64/cli/main.py"], {"python", "macos", "ui"}),
+        # Other backend code runs on Linux only in a pull request, with the UI suites.
+        (["src/spot64/api/reports.py", "tests/integration/test_reports.py"], {"python", "ui"}),
+        # Scripts, Python tests, benchmarks and engine profiles change no screen.
+        (["scripts/release/preview.py", "scripts/release/test_preview.py"], {"python"}),
+        (["tests/integration/test_reports.py"], {"python"}),
+        (["benchmarks/narrator/run_benchmark.py"], {"python"}),
+        (["config/engines/compat/lc0.toml"], {"python"}),
+        (["scripts/build-server.py"], {"python", "macos", "desktop"}),
         # Changing the gate itself runs the whole gate.
         ([".github/workflows/ci.yml"], EVERY_AREA),
         (["scripts/check.sh"], EVERY_AREA),
         ([".github/actions/ci-areas/action.yml"], EVERY_AREA),
         ([".github/workflows/release.yml", ".github/CODEOWNERS"], set()),
         ([".github/workflows/ci-follow-up.yml"], set()),
-        (["src/spot64/api/play.py", "apps/spot64-web/src/App.tsx"], {"python", "web"}),
+        (["src/spot64/api/play.py", "apps/spot64-web/src/App.tsx"], {"python", "web", "ui"}),
     ],
 )
 def test_changed_paths_select_every_area_they_can_affect(
@@ -93,6 +104,7 @@ def test_output_names_every_area_for_github_outputs(
         "python=true",
         "macos=false",
         "web=false",
+        "ui=true",
         "desktop=false",
     ]
 
@@ -107,9 +119,10 @@ def test_every_run_outside_a_pull_request_selects_every_area(
 @pytest.mark.parametrize(
     ("paths", "sections"),
     [
-        # The local run covers what CI's jobs would: ui and ui-access run for web and Python alike.
+        # The local run covers what CI's jobs would: ui and ui-access run for the ui area.
         (["src/spot64/api/reports.py"], "python-tests python-static ui ui-access"),
         (["apps/spot64-web/src/App.tsx"], "web ui ui-access"),
+        (["scripts/release/preview.py"], "python-tests python-static"),
         (["apps/spot64-desktop/src-tauri/src/main.rs"], "desktop"),
         (["src/spot64/desktop_server.py"], "python-tests python-static ui ui-access desktop"),
         (["scripts/check.sh"], "python-tests python-static web ui ui-access desktop"),

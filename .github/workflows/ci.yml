@@ -33,6 +33,7 @@ jobs:
       python: ${{ steps.areas.outputs.python }}
       macos: ${{ steps.areas.outputs.macos }}
       web: ${{ steps.areas.outputs.web }}
+      ui: ${{ steps.areas.outputs.ui }}
       desktop: ${{ steps.areas.outputs.desktop }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -144,10 +145,10 @@ jobs:
 
   ui:
     # The UI standard's layout checks (text case, empty blocks, wide windows) on
-    # every screen against a real server, so they run for web and API changes.
+    # every screen against a real server, for the files a screen shows (the ui area).
     name: UI layout checks
     needs: areas
-    if: needs.areas.outputs.web == 'true' || needs.areas.outputs.python == 'true'
+    if: needs.areas.outputs.ui == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

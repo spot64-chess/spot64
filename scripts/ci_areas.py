@@ -11,6 +11,11 @@ check: add a rule for it instead. ``*`` in a pattern also matches ``/``.
 ``macos`` is the Python suite on macOS. Pull requests run it only for code that
 touches the operating system (processes, files, SQLite, packaging); every other
 Python change runs on Linux and meets macOS on the next push to ``main`` or nightly.
+
+``ui`` is the UI layout checks and the access checks with the design pictures. They
+run for the files a screen shows or the design suites read: the web client, the
+server code, the schemas, the dependency files and the two fixtures the suites load.
+Scripts, Python tests, benchmarks and engine profiles change no screen.
 """
 
 from __future__ import annotations
@@ -18,18 +23,20 @@ from __future__ import annotations
 import sys
 from fnmatch import fnmatchcase
 
-AREAS = ("python", "macos", "web", "desktop")
+AREAS = ("python", "macos", "web", "ui", "desktop")
 
 ALL = frozenset(AREAS)
 NONE: frozenset[str] = frozenset()
 PYTHON = frozenset({"python"})
-PYTHON_MACOS = frozenset({"python", "macos"})
-WEB = frozenset({"web"})
+PYTHON_UI = frozenset({"python", "ui"})
+PYTHON_MACOS_UI = frozenset({"python", "macos", "ui"})
+WEB_UI = frozenset({"web", "ui"})
 DESKTOP = frozenset({"desktop"})
 PYTHON_DESKTOP = frozenset({"python", "desktop"})
 PYTHON_MACOS_DESKTOP = frozenset({"python", "macos", "desktop"})
-PYTHON_WEB = frozenset({"python", "web"})
-WEB_DESKTOP = frozenset({"web", "desktop"})
+PYTHON_MACOS_UI_DESKTOP = frozenset({"python", "macos", "ui", "desktop"})
+PYTHON_WEB_UI = frozenset({"python", "web", "ui"})
+WEB_UI_DESKTOP = frozenset({"web", "ui", "desktop"})
 
 RULES: tuple[tuple[str, frozenset[str]], ...] = (
     # The gate's own definition: a change to it runs everything.
@@ -42,8 +49,8 @@ RULES: tuple[tuple[str, frozenset[str]], ...] = (
     (".github/*", NONE),
     # Desktop shell, frozen server and the files bundled into installers.
     ("apps/spot64-desktop/*", DESKTOP),
-    ("src/spot64/desktop_*", PYTHON_MACOS_DESKTOP),
-    ("src/spot64/api/desktop_security.py", PYTHON_MACOS_DESKTOP),
+    ("src/spot64/desktop_*", PYTHON_MACOS_UI_DESKTOP),
+    ("src/spot64/api/desktop_security.py", PYTHON_MACOS_UI_DESKTOP),
     ("scripts/build-server.py", PYTHON_MACOS_DESKTOP),
     ("scripts/desktop-*", PYTHON_MACOS_DESKTOP),
     ("spot64-server.spec", DESKTOP),
@@ -51,29 +58,33 @@ RULES: tuple[tuple[str, frozenset[str]], ...] = (
     ("LICENSE", PYTHON_DESKTOP),
     ("THIRD_PARTY_NOTICES.md", PYTHON_DESKTOP),
     # Dependency locks shared with the desktop build.
-    ("pyproject.toml", PYTHON_MACOS_DESKTOP),
-    ("uv.lock", PYTHON_MACOS_DESKTOP),
-    (".python-version", PYTHON_MACOS_DESKTOP),
-    ("pnpm-lock.yaml", WEB_DESKTOP),
-    ("pnpm-workspace.yaml", WEB_DESKTOP),
+    ("pyproject.toml", PYTHON_MACOS_UI_DESKTOP),
+    ("uv.lock", PYTHON_MACOS_UI_DESKTOP),
+    (".python-version", PYTHON_MACOS_UI_DESKTOP),
+    ("pnpm-lock.yaml", WEB_UI_DESKTOP),
+    ("pnpm-workspace.yaml", WEB_UI_DESKTOP),
     # Web client; its API types follow the JSON schemas.
-    ("apps/spot64-web/*", WEB),
-    ("schemas/*", PYTHON_WEB),
+    ("apps/spot64-web/*", WEB_UI),
+    ("schemas/*", PYTHON_WEB_UI),
     # Backend code that touches the operating system: engine and model
     # processes, SQLite files, locking and migrations, archives, downloads and imports.
-    ("src/spot64/persistence/*", PYTHON_MACOS),
-    ("src/spot64/providers/*", PYTHON_MACOS),
-    ("src/spot64/chess/opponents/stockfish_opponent.py", PYTHON_MACOS),
-    ("src/spot64/chess/analysis/jobs.py", PYTHON_MACOS),
-    ("src/spot64/chess/games/clocks.py", PYTHON_MACOS),
-    ("src/spot64/puzzle_import_job.py", PYTHON_MACOS),
-    ("src/spot64/content/puzzle_import.py", PYTHON_MACOS),
-    ("src/spot64/api/puzzle_import.py", PYTHON_MACOS),
-    ("src/spot64/api/data_lifecycle.py", PYTHON_MACOS),
-    ("src/spot64/learning/coach_packet.py", PYTHON_MACOS),
-    ("src/spot64/cli/*", PYTHON_MACOS),
-    # Backend, its tests, benchmarks and tools.
-    ("src/*", PYTHON),
+    ("src/spot64/persistence/*", PYTHON_MACOS_UI),
+    ("src/spot64/providers/*", PYTHON_MACOS_UI),
+    ("src/spot64/chess/opponents/stockfish_opponent.py", PYTHON_MACOS_UI),
+    ("src/spot64/chess/analysis/jobs.py", PYTHON_MACOS_UI),
+    ("src/spot64/chess/games/clocks.py", PYTHON_MACOS_UI),
+    ("src/spot64/puzzle_import_job.py", PYTHON_MACOS_UI),
+    ("src/spot64/content/puzzle_import.py", PYTHON_MACOS_UI),
+    ("src/spot64/api/puzzle_import.py", PYTHON_MACOS_UI),
+    ("src/spot64/api/data_lifecycle.py", PYTHON_MACOS_UI),
+    ("src/spot64/learning/coach_packet.py", PYTHON_MACOS_UI),
+    ("src/spot64/cli/*", PYTHON_MACOS_UI),
+    # Backend code: the server behind every screen.
+    ("src/*", PYTHON_UI),
+    # The design suites load these two files (apps/spot64-web/tests/design).
+    ("tests/fixtures/reference_amateur_game.pgn", PYTHON_UI),
+    ("docs/lesson-packs-example.json", PYTHON_UI),
+    # Tests, benchmarks and tools.
     ("tests/*", PYTHON),
     ("benchmarks/*", PYTHON),
     ("config/*", PYTHON),
@@ -107,16 +118,16 @@ def select(paths: list[str]) -> frozenset[str]:
 def sections_for(selected: frozenset[str]) -> list[str]:
     """Return the ``scripts/check.sh`` sections that cover the selected areas, as CI runs them.
 
-    The UI layout checks, and the access checks with the design pictures, run for web and
-    Python changes alike (``ui`` and ``ui-access`` in ci.yml). ``macos``
-    adds no local section: ``python-tests`` already runs on the machine's own system.
+    ``ui`` runs the UI layout checks, and the access checks with the design pictures
+    (``ui`` and ``ui-access`` in ci.yml). ``macos`` adds no local section:
+    ``python-tests`` already runs on the machine's own system.
     """
     sections: list[str] = []
     if "python" in selected:
         sections += ["python-tests", "python-static"]
     if "web" in selected:
         sections.append("web")
-    if "python" in selected or "web" in selected:
+    if "ui" in selected:
         sections += ["ui", "ui-access"]
     if "desktop" in selected:
         sections.append("desktop")

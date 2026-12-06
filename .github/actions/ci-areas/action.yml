@@ -13,6 +13,9 @@ outputs:
   web:
     description: Web client build, lint, unit tests and Playwright
     value: ${{ steps.select.outputs.web }}
+  ui:
+    description: UI layout checks, access checks and design pictures (files a screen shows or the design suites read)
+    value: ${{ steps.select.outputs.ui }}
   desktop:
     description: Desktop shell checks, smoke tests and installer dry runs
     value: ${{ steps.select.outputs.desktop }}
