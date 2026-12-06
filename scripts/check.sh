@@ -9,6 +9,9 @@
 # --changed runs the sections CI would select for this branch: every file that
 # differs from its merge base with origin/main, committed or not, plus untracked
 # files, through scripts/ci_areas.py. CI runs each section as its own job.
+#
+# UI_PROJECTS limits ui-access to some of its four projects, for example
+# UI_PROJECTS=light-desktop; CI runs one project per job.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -78,17 +81,32 @@ ui_access() {
   # real server. The pictures go to docs/design/screens/check/, which git ignores.
   # The pictures are taken even when the access checks fail, so they are there to
   # review; each run keeps its failing screens in its own folder. Needs Stockfish on PATH.
-  local failed=0
+  local failed=0 project names projects=()
+  read -r -a names <<< "${UI_PROJECTS-light-desktop light-phone dark-desktop dark-phone}"
+  if [ "${#names[@]}" -eq 0 ]; then
+    echo "check.sh: UI_PROJECTS names no project (expected light-desktop, light-phone, dark-desktop or dark-phone)" >&2
+    exit 2
+  fi
+  for project in "${names[@]}"; do
+    case "$project" in
+      light-desktop|light-phone|dark-desktop|dark-phone) projects+=(--project "$project") ;;
+      *)
+        echo "check.sh: unknown UI project '$project' (expected light-desktop, light-phone, dark-desktop or dark-phone)" >&2
+        exit 2
+        ;;
+    esac
+  done
+
   echo "== frontend: install =="
   (cd apps/spot64-web && pnpm install --frozen-lockfile)
 
-  echo "== frontend: UI access checks =="
+  echo "== frontend: UI access checks (${names[*]}) =="
   (cd apps/spot64-web && pnpm exec playwright test -c tests/design/playwright.config.ts \
-    --project light-desktop --project light-phone --project dark-desktop --project dark-phone) || failed=1
+    "${projects[@]}") || failed=1
 
-  echo "== frontend: design pictures (docs/design/screens/check) =="
+  echo "== frontend: design pictures (docs/design/screens/check; ${names[*]}) =="
   (cd apps/spot64-web && SCREENS_SET=check pnpm exec playwright test -c tests/design/playwright.config.ts \
-    --output test-results/design-pictures) || failed=1
+    "${projects[@]}" --output test-results/design-pictures) || failed=1
 
   return "$failed"
 }
