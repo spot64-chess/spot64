@@ -1,0 +1,205 @@
+"""The component list names what an installer ships, and refuses to leave anything out."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import components
+import pytest
+
+PINS = {
+    "stockfish": [
+        ("stockfish-sf_18.tar.gz", "https://example.test/sf_18", "a" * 64),
+        ("nn-one.nnue", "https://example.test/nn-one", "b" * 64),
+    ],
+    "caissa": [
+        ("caissa-2.0.tar.gz", "https://example.test/caissa", "c" * 64),
+        ("eval.pnn", "https://example.test/eval", "d" * 64),
+    ],
+    "arasan": [
+        ("arasan-v26.1.tar.gz", "https://example.test/arasan", "e" * 64),
+        ("fathom-c9c6fef0.tar.gz", "https://example.test/fathom", "f" * 64),
+    ],
+}
+METADATA = {
+    "spot64-0.9.0": "Name: spot64\nVersion: 0.9.0\nLicense-Expression: GPL-3.0-or-later\n",
+    "fastapi-0.1.0": "Name: fastapi\nVersion: 0.1.0\nLicense-Expression: MIT\n",
+    "Mako-1.3.0": "Name: Mako\nVersion: 1.3.0\nLicense: MIT\n",
+    "fsrs-6.3.3": (
+        "Name: fsrs\nVersion: 6.3.3\nClassifier: License :: OSI Approved :: MIT License\n"
+    ),
+}
+WEB_LICENSES = (
+    "# Licenses\n\nThe app bundles dependencies which contain the following licenses:\n\n"
+    "## @tauri-apps/api - 2.12.4 (Apache-2.0 OR MIT)\n\nApache License\n\n"
+    "## chessground - 9.2.1 (GPL-3.0-or-later)\n\nGPL\n"
+)
+
+
+def write(path: Path, content: str | bytes) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if isinstance(content, bytes):
+        path.write_bytes(content)
+    else:
+        path.write_text(content, encoding="utf-8")
+    return path
+
+
+def checkout(root: Path, suffix: str = "") -> None:
+    """A repository after the web build and build-server.py, for one platform."""
+    write(root / components.SHELL / "tauri.conf.json", '{"version": "0.9.0-preview.20261207.1"}')
+    write(
+        root / components.SHELL / "Cargo.lock",
+        'version = 4\n\n[[package]]\nname = "spot64-desktop"\nversion = "0.9.0"\n\n'
+        '[[package]]\nname = "serde"\nversion = "1.0.0"\n'
+        'source = "registry+https://github.com/rust-lang/crates.io-index"\n'
+        f'checksum = "{"9" * 64}"\n',
+    )
+    resources = root / components.RESOURCES
+    crates = [
+        {
+            "package": {
+                "name": "spot64-desktop",
+                "version": "0.9.0",
+                "source": None,
+                "license": "GPL-3.0-or-later",
+            }
+        },
+        {
+            "package": {
+                "name": "serde",
+                "version": "1.0.0",
+                "source": "registry+https://github.com/rust-lang/crates.io-index",
+                "license": "MIT OR Apache-2.0",
+            }
+        },
+    ]
+    write(resources / "notices" / "rust-licenses.json", json.dumps({"crates": crates}))
+    write(resources / "notices" / "WEB_THIRD_PARTY_LICENSES.md", WEB_LICENSES)
+    internal = resources / "spot64-server" / "_internal"
+    for directory, metadata in METADATA.items():
+        write(internal / f"{directory}.dist-info" / "METADATA", metadata)
+    write(internal / "spot64" / "content" / "tablebases" / "KQvK.rtbw", b"table")
+    for engine in components.ENGINES:
+        write(resources / engine / f"{engine}{suffix}", f"{engine} binary".encode())
+    write(resources / "stockfish" / "nn-one.nnue", b"net one")
+    write(resources / "caissa" / "eval.pnn", b"caissa net")
+    write(resources / "arasan" / "arasanv8-20261005.nnue", b"arasan net")
+    web = root / components.WEB
+    for name, _, patterns in components.ASSETS:
+        for pattern in patterns:
+            write(web / pattern.replace("*", "x.svg"), name)
+    write(web / "pieces" / "NOTICE.txt", "notice")
+    write(web / "index.html", "<html></html>")
+
+
+@pytest.fixture
+def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    python = tmp_path / "python"
+    write(python / "BUILD", "20261201\n")
+    monkeypatch.setattr(sys, "base_prefix", str(python))
+    monkeypatch.setattr(
+        components,
+        "build_server_module",
+        lambda root: SimpleNamespace(pinned_engine_files=lambda dockerfile: PINS),
+    )
+    repository = tmp_path / "repo"
+    write(repository / "Dockerfile", "FROM scratch\n")
+    checkout(repository)
+    return repository
+
+
+def named(document: dict[str, Any], name: str) -> dict[str, Any]:
+    [component] = [item for item in document["components"] if item["name"] == name]
+    assert isinstance(component, dict)
+    return component
+
+
+def test_lists_every_shipped_part_with_its_licence_version_and_digest(root: Path) -> None:
+    document = components.component_list(root, "darwin-aarch64")
+    assert document["bomFormat"] == "CycloneDX" and document["specVersion"] == "1.5"
+    spot64 = document["metadata"]["component"]
+    assert spot64["version"] == "0.9.0-preview.20261207.1"
+    assert spot64["properties"] == [{"name": "spot64:platform", "value": "darwin-aarch64"}]
+    names = {item["name"] for item in document["components"]}
+    # Spot64 and its own desktop crate are the subject, not components of it.
+    assert "spot64" not in names and "spot64-desktop" not in names
+    assert named(document, "fastapi")["licenses"] == [{"expression": "MIT"}]
+    assert named(document, "Mako")["licenses"] == [{"license": {"name": "MIT"}}]
+    assert named(document, "fsrs")["licenses"] == [{"license": {"name": "MIT License"}}]
+    assert named(document, "serde")["hashes"] == [{"alg": "SHA-256", "content": "9" * 64}]
+    assert named(document, "@tauri-apps/api")["purl"] == "pkg:npm/%40tauri-apps/api@2.12.4"
+    assert named(document, "California pieces")["licenses"] == [{"expression": "CC-BY-NC-SA-4.0"}]
+    stockfish = named(document, "Stockfish")
+    binary = root / components.RESOURCES / "stockfish" / "stockfish"
+    assert stockfish["hashes"] == [
+        {"alg": "SHA-256", "content": hashlib.sha256(binary.read_bytes()).hexdigest()}
+    ]
+    assert [part["name"] for part in stockfish["components"]] == ["nn-one.nnue"]
+    assert {
+        "type": "distribution",
+        "url": "https://example.test/sf_18",
+        "hashes": [{"alg": "SHA-256", "content": "a" * 64}],
+    } in stockfish["externalReferences"]
+    # Arasan's network comes from inside its source archive, Fathom from its own pin.
+    assert [part["name"] for part in named(document, "Arasan")["components"]] == [
+        "arasanv8-20261005.nnue"
+    ]
+    assert named(document, "Fathom")["version"] == "c9c6fef0"
+    assert named(document, "CPython")["purl"].endswith("?build=20261201")
+    assert "Syzygy KQvK.rtbw" in names
+
+
+def test_the_same_build_gives_the_same_list_and_a_changed_engine_a_new_one(root: Path) -> None:
+    first = components.component_list(root, "linux-x86_64")
+    assert components.component_list(root, "linux-x86_64") == first
+    write(root / components.RESOURCES / "caissa" / "caissa", b"rebuilt")
+    second = components.component_list(root, "linux-x86_64")
+    assert second["serialNumber"] != first["serialNumber"]
+    assert named(second, "Caissa")["hashes"] != named(first, "Caissa")["hashes"]
+
+
+def test_windows_needs_the_windows_engines(root: Path) -> None:
+    with pytest.raises(ValueError, match=r"Missing bundled engine: .*stockfish\.exe"):
+        components.component_list(root, "windows-x86_64")
+    checkout(root, ".exe")
+    assert named(components.component_list(root, "windows-x86_64"), "Stockfish")["hashes"]
+
+
+def test_refuses_a_shipped_asset_without_a_listed_licence(root: Path) -> None:
+    write(root / components.WEB / "pieces" / "newset" / "wK.svg", "<svg/>")
+    with pytest.raises(ValueError, match="pieces/newset/wK.svg"):
+        components.component_list(root, "darwin-aarch64")
+
+
+def test_refuses_a_listed_asset_the_build_does_not_ship(root: Path) -> None:
+    (root / components.WEB / "pieces" / "sophia" / "x.svg").unlink()
+    with pytest.raises(ValueError, match="Sophia pieces is listed but not in the web build"):
+        components.component_list(root, "darwin-aarch64")
+
+
+def test_refuses_a_web_licence_heading_it_cannot_read(root: Path) -> None:
+    notices = root / components.RESOURCES / "notices" / "WEB_THIRD_PARTY_LICENSES.md"
+    notices.write_text(WEB_LICENSES + "## react 19.2.7 MIT\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="Unexpected web licence heading: ## react 19.2.7 MIT"):
+        components.component_list(root, "darwin-aarch64")
+
+
+def test_refuses_an_unknown_platform(root: Path) -> None:
+    with pytest.raises(ValueError, match="Unknown platform: darwin-x86_64"):
+        components.component_list(root, "darwin-x86_64")
+
+
+def test_writes_the_list_from_the_command_line(
+    root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(components, "ROOT", root)
+    output = tmp_path / "list.cdx.json"
+    assert components.main(["linux-x86_64", str(output)]) == 0
+    assert json.loads(output.read_text())["metadata"]["component"]["name"] == "Spot64"
+    assert components.main(["linux-x86_64"]) == 2
