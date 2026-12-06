@@ -76,7 +76,12 @@ def _assert_strict_schema(value: object) -> None:
 
 
 @pytest.mark.asyncio
-async def test_ollama_adapter_uses_json_schema_and_parses_response() -> None:
+@pytest.mark.parametrize(
+    "choices", [(), ("{actor} reaches {entry}.", "Follow {actor} to {entry}.")]
+)
+async def test_ollama_adapter_uses_json_schema_and_parses_response(
+    choices: tuple[str, ...],
+) -> None:
     observed_request: dict[str, object] = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -92,7 +97,9 @@ async def test_ollama_adapter_uses_json_schema_and_parses_response() -> None:
             model="local-model",
             client=client,
         )
-        explanation = await adapter.generate(_request())
+        explanation = await adapter.generate(
+            _request().model_copy(update={"claim_text_choices": choices})
+        )
 
     assert observed_request["model"] == "local-model"
     assert observed_request["stream"] is False
@@ -100,6 +107,10 @@ async def test_ollama_adapter_uses_json_schema_and_parses_response() -> None:
     response_schema = observed_request["format"]
     assert isinstance(response_schema, dict)
     assert response_schema["additionalProperties"] is False
+    assert response_schema["$defs"]["ExplanationClaim"]["properties"]["text"].get("enum") == (
+        list(choices) if choices else None
+    )
+    assert response_schema["properties"]["claims"].get("maxItems") == (1 if choices else None)
     assert explanation.claims[0].evidence_ref == "ev_1"
 
 

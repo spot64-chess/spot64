@@ -415,6 +415,20 @@ On this machine every ply up to 8 is scored well inside the deadline. On a slowe
 
 The narrator writes prose with named slots; code writes every chess token. For example the claim text `You played {played}, but {capture:best}.` renders as `You played Nf3, but Bxg5 captures the black queen on g5.` Module: `src/spot64/explanations/slots.py`.
 
+**Reviewed weak-square helper.** Call `await voice_reviewed_idea(idea, evidence_ref, local_provider=local_provider, environment=environment)` from `spot64.explanations.reviewed_voice` with a checked weak-square result and the evidence ID for its line. The optional `local_provider` comes from the existing player grant. The result is an `ExplanationClaim` with that evidence ID and the full checked replay prefix, including moves before the entry square.
+
+The model chooses between two slot templates for the configured voice. The server accepts a single observed claim with an allowed template, the prompt's evidence reference, an empty line and disclosure level 1. It fills the slots with the checked side, piece and origin, entry square and colour, numbered move, consequence and pawn coverage. When generation is disabled, unavailable or invalid, the helper returns the detector's original explanation.
+
+For Blackburne–Wilson (position 31208), the installed SmolLM2-360M-Instruct Q8_0 produced the two accepted readings below. Revoking the Settings grant produced the third.
+
+| Terse · accepted | Playful · accepted | Built-in · fallback |
+| --- | --- | --- |
+| White’s queen on e5 reaches the light square e6 with 20. Qe6+ and checks the king on g8. | Where can White’s queen on e5 get in? Try the light square e6. With 20. Qe6+, it checks the king on g8. | With 20. Qe6+, White’s queen moves from e5 to the light square e6 and checks the king on g8. |
+
+All three continue with “After that move, no black pawn guards e6, and none can reach a square that guards it just by moving straight ahead.” Each claim cites `line-1` and the moves `g4d1 e5e6` (`19...Bxd1 20. Qe6+`).
+
+To exercise the Settings grant, two voices and revocation with a real local model, set `SPOT64_TEST_REVIEWED_VOICE_MODEL` to its installed Ollama name (including the tag) and run `uv run pytest tests/integration/test_explanation_settings.py -k installed_model_words_reviewed_idea`. The test uses a disposable player and database.
+
 **Why.** The slot approach allows chess tokens to be rendered from verified facts rather than generated as prose.
 
 ### Catalogue

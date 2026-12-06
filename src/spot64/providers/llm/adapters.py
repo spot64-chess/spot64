@@ -27,12 +27,18 @@ class LLMProviderError(RuntimeError):
     """Raised when an LLM provider cannot produce a valid structured response."""
 
 
-def _schema() -> dict[str, object]:
-    return cast(dict[str, object], GeneratedExplanation.model_json_schema())
+def _schema(request: ExplanationRequest) -> dict[str, object]:
+    schema = GeneratedExplanation.model_json_schema()
+    if request.claim_text_choices:
+        schema["$defs"]["ExplanationClaim"]["properties"]["text"]["enum"] = list(
+            request.claim_text_choices
+        )
+        schema["properties"]["claims"]["maxItems"] = 1
+    return cast(dict[str, object], schema)
 
 
-def _strict_schema() -> dict[str, object]:
-    schema = _schema()
+def _strict_schema(request: ExplanationRequest) -> dict[str, object]:
+    schema = _schema(request)
     _require_all_properties(schema)
     return schema
 
@@ -139,7 +145,7 @@ class OllamaExplanationAdapter:
             "model": self._model,
             "messages": _messages(request),
             "stream": False,
-            "format": _schema(),
+            "format": _schema(request),
             # The narrator only words engine evidence; it must not reason.
             "think": False,
         }
@@ -200,7 +206,7 @@ class HostedExplanationAdapter:
                                 "name": self._TOOL_NAME,
                                 "description": "Return the grounded explanation claim objects.",
                                 "strict": True,
-                                "parameters": _strict_schema(),
+                                "parameters": _strict_schema(request),
                             },
                         }
                     ],

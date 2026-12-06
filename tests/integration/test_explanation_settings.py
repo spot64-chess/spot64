@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from pathlib import Path
 from secrets import token_hex
 
@@ -20,6 +21,7 @@ from spot64.api.middleware import IdempotencyRecord
 from spot64.api.models import DeletionAudit, Player
 from spot64.explanations import settings as consent_settings
 from spot64.explanations.assembly import resolve_explanation
+from spot64.explanations.reviewed_voice import voice_reviewed_idea
 from spot64.explanations.settings import (
     OPERATOR_LLM_CONFIG,
     OwnerExplanationSettings,
@@ -32,6 +34,7 @@ from spot64.persistence.database import get_session
 from spot64.providers.llm import ExplanationRequest, LLMMessage, LLMProviderError
 from spot64.providers.llm import local_ollama as local
 from spot64.providers.llm.narrator_model import DEFAULT_NARRATOR_MODEL
+from tests.unit.test_reviewed_voice import CheckedIdea
 
 OWNER = "wording-owner"
 OTHER = "wording-other"
@@ -53,6 +56,36 @@ def _register(client: TestClient, player: str) -> dict[str, str]:
 
 def _owner_generation(session: Session, player_id: str) -> int | None:
     return session.exec(select(local_explanation_owner_generation(player_id))).one()
+
+
+@pytest.mark.real_model
+@pytest.mark.asyncio
+async def test_installed_model_words_reviewed_idea_with_owner_grant(
+    client: TestClient, db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    model = os.environ.get("SPOT64_TEST_REVIEWED_VOICE_MODEL")
+    if not model:
+        pytest.skip("Set SPOT64_TEST_REVIEWED_VOICE_MODEL to an installed local Ollama model")
+    monkeypatch.delenv(OPERATOR_LLM_CONFIG, raising=False)
+    owner = _register(client, OWNER)
+    stamp = _owner_generation(db_session, OWNER)
+    assert model in client.post(f"{OWNER_PATH}/probe", headers=owner).json()["models"]
+    idea = CheckedIdea()
+    readings = []
+    for voice in ("terse", "playful"):
+        grant = {"model": model, "consent": True, "voice": voice}
+        assert client.put(OWNER_PATH, headers=owner, json=grant).status_code == 200
+        provider = await read_local_explanation_provider(db_session, OWNER, stamp)
+        claim = await voice_reviewed_idea(idea, "line-1", local_provider=provider)
+        assert claim.evidence_ref == "line-1" and claim.line == idea.line
+        assert idea.move in claim.text and idea.consequence in claim.text
+        readings.append(claim.text)
+    # The old provider must check the grant again before it can send another prompt.
+    disable = {"model": None, "consent": False}
+    assert client.put(OWNER_PATH, headers=owner, json=disable).status_code == 200
+    fallback = await voice_reviewed_idea(idea, "line-1", local_provider=provider)
+    assert fallback.text == idea.explanation() and fallback.line == idea.line
+    assert len(set([*readings, fallback.text])) == 3
 
 
 @pytest.mark.asyncio

@@ -1,0 +1,41 @@
+note_id	judgment	reason
+2484	Different idea	Alekhine gives alternatives to the previous pawn move and shows how Black could defend.
+3457	Too little to judge	The author says Nb7 serves two purposes but names neither.
+4552	Too little to judge	The book calls f5 the start of a combination. It names no target square.
+6570	Different idea	The note says an exchange would leave opposite-coloured bishops and give Black drawing chances.
+7154	Different idea	The author explains the order in which Black should have exchanged pieces on the previous move.
+8364	Too little to judge	The author calls Qd6 best without giving a reason.
+8682	Too little to judge	The author prefers the pawn move e4, which also begins the engine line, without saying why.
+9410	Too little to judge	The author recommends a pawn move instead of Qf6 without explaining what it would guard.
+10299	Different idea	The author says White lost time with the queen and suggests a different plan for the queen and rook or pawn.
+12349	Too little to judge	The book praises the rook capture without giving a reason.
+13310	Too little to judge	The book gives a variation and an assessment without identifying what makes a square weak.
+14292	Too little to judge	The book recommends Bf3, the first engine move, without explaining the bishop's purpose there.
+14678	Different idea	Staunton explains why Black moved the king. In the engine line the knight later attacks the rook, which moves to b1.
+14734	Different idea	The author compares captures and gives a series of exchanges in which Black's advantage is less clear.
+15626	Different idea	The note explains how White could offer a queen exchange in answer to a pawn attack.
+15784	Different idea	The note gives a reply to a knight move. In the engine line the bishop takes the rook on f1 one move after attacking it.
+15866	Different idea	The author credits the pawn move with opening lines so that all the pieces can play.
+16366	Too little to judge	Staunton says Nb5 wins at least a pawn. He gives no reason for the later knight entry on c7.
+17382	Different idea	The author compares recaptures on f7. Taking with the rook would cost it for a bishop.
+17564	Too little to judge	The note praises both players' handling of the opening without naming a square or a threat.
+19073	Too little to judge	The author calls Ba5 an attacking move without identifying its target.
+19185	Too little to judge	The author calls Nd4 useless and suggests a pawn move without explaining the reason.
+19267	Different idea	The author explains the knight retreat as an attempt to let the king reach the queenside.
+19558	Too little to judge	The author calls the combination unsound without giving the refutation.
+19925	Too little to judge	The book calls g6 weakening without naming a square. Stockfish starts with h6.
+20286	Too little to judge	The note records the spectators' surprise at White's previous capture. The check comes after Black's bishop takes the rook on d1.
+20300	Too little to judge	The note predicts a pawn loss. The bishop takes a pawn on f7 with check, but the author gives no reason involving its pawn guard.
+20377	Too little to judge	The author prefers Ne3 to winning the exchange without identifying what the knight achieves.
+20718	Different idea	The author discusses Black's b6 and suggests a different pawn plan. The knight check occurs after Stockfish's Qc7 instead.
+21518	Different idea	The note compares c4 with taking a pawn. It explains how a rook capture in that variation would endanger Black's queen.
+22037	Too little to judge	The author praises f4 without explaining the move.
+22863	Different idea	The book examines an alternative to Black's previous pawn capture. Its hypothetical queen check on h6 is a different move from the bishop check in the engine line.
+23274	Too little to judge	The author suggests two defensive tries and assesses Black's advantage without explaining a weak square.
+23522	Different idea	Capablanca recommends a different pawn move on the preceding turn and gives White's queen reply. He does not describe the queen entry on h7 in the position shown.
+26608	Different idea	The author weighs king safety after castling and the rook blocking its own bishop.
+27068	Too little to judge	The author calls Ng3 a mistake and gives a bishop manoeuvre without saying how Ng3 is punished.
+27706	Different idea	The author weighs the weakness of the queen's pawn in an ending against the chance of a later pawn break.
+29282	Too little to judge	The author says White had little choice without explaining what makes Nd4 bad.
+29769	Different idea	The book says the renewed attack on the bishop's pawn forces a pawn advance that shuts White's queen out of play. The engine line starts with a knight move instead.
+30047	Same continuation	Steinitz gives the queen check on e4 as an alternative to exchanging queens and continues with Kd1 and Bc3, as Stockfish does. He describes the attack without attributing it to the pawn guard.

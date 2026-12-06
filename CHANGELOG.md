@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Added
 
 - For contributors, pull requests move faster. CI runs the UI access checks and pictures as four jobs at once, one per project, keeping each project's pictures as its own `ui-pictures-<project>` artifact, and runs the UI suites only for changes to what a screen can show, not for changes to scripts, Python tests, benchmarks or engine profiles; `UI_PROJECTS=<project> scripts/check.sh ui-access` runs one project locally. Rules 35 to 39 in `CONTRIBUTING.md` ask contributors to run the UI suites locally only for the screens a change touches, to start the next ticket while CI and the review run, to ask for the review as soon as the pull request opens and answer it in one push, and let a reviewed pull request that changes no `CODEOWNERS` path merge itself when `Gate` passes.
+- Contributors can replay 40 group 25 positions from verified inputs and compare each engine line with the book’s note to see when a piece uses a square that pawns cannot guard.
 - Contributors can assess a fresh position with Stockfish 11 and see its 13 factors, signed score for White, full best line and reviewed group or reason for exclusion.
 - Contributors can replay the 56 reviewed coaching groups against the original Stockfish 11 assessments and see any positions whose group changed.
 - For contributors, rule 34 in `CONTRIBUTING.md`: a pull request that changes what a screen shows includes before-and-after screenshots at each size it changes, in its description or a comment, and the pull request template asks for them.
@@ -19,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- The narrator can now word a checked weak-square idea in Coach, Terse or Playful voice. Its helper keeps the caller’s evidence ID and replay moves and returns the original explanation if generation is unavailable or fails validation.
 - **About Spot64** now opens by saying what Spot64 does, without comparing it with other chess tools.
 - For contributors, the roadmap is now version 2 at `docs/ROADMAP.md`: 89 features in 7 pillars and 28 modules, each with its size and its dependencies marked required or helpful, and a table that maps every earlier item ID to its new one. `docs/roadmap.html` is a visual version with a dependency graph and a filterable feature explorer that also fits a phone screen; open it from a checkout, since GitHub shows it as source.
 - Boards grow with the window's height up to 1,120 px instead of stopping at 880 px, so a tall wide window shows a bigger board on **Play**, **Review**, **Analysis Board**, **Train**, **Puzzles**, **Opening Explorer** and **Famous games**. Each board leaves room for the status line and moves under it when the page opens, so **Train**, **Opening Explorer** and a famous game open without scrolling; in 1,440 and 1,920 px windows their boards are smaller for it. The board then keeps its size until the window changes. Before a game on **Play**, the board takes the window's height too and the opponent form stays at most 600 px wide, ending level with the board.
