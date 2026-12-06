@@ -87,7 +87,9 @@ test.describe('errors', () => {
     await signIn(page, data.player);
     await page.route('**/v1/analysis/position', route => route.fulfill({ status: 503, json: { detail: 'The engine did not answer.' } }));
     await page.goto('/analysis');
-    await expect(page.getByRole('main').getByRole('alert').first()).toBeVisible();
+    // A 503 is a busy engine: useEngine asks again after 1, 1.5 and 1.5 s (BUSY_RETRY_DELAYS_MS)
+    // before the alert, so the default 5 s wait ends about when the alert appears.
+    await expect(page.getByRole('main').getByRole('alert').first()).toBeVisible({ timeout: 20_000 });
     await photograph(page, info, 'analysis-error');
   });
 
