@@ -101,6 +101,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   const retryPanel = useRef<HTMLDivElement>(null);
   const retryButton = useRef<HTMLButtonElement | null>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const keyMoments = useRef<HTMLElement>(null);
   useEffect(() => {
     if (retryLessonId) retryPanel.current?.focus();
     else if (retryButton.current) (retryButton.current.isConnected ? retryButton.current : reviewHeading.current)?.focus();
@@ -132,6 +133,15 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   const onGame = selected <= lastPly;
   // In a variation, the game's own lists and graph stay at the move the variation leaves from.
   const selectedPly = useMemo(() => tree && !onGame ? analysisPath(tree, selected).filter(id => id <= lastPly).at(-1)! : selected, [tree, onGame, selected, lastPly]);
+  // When playback stops at a key moment, or the player selects one, its card and retry come into view in the
+  // panel's own scroll. On a phone the panel doesn't scroll by itself, and the page stays on the board.
+  useEffect(() => {
+    const card = keyMoments.current?.querySelector<HTMLElement>(`[data-testid="review-key-moment-${selectedPly}"]`);
+    const panel = card?.closest<HTMLElement>('.analysis-desk__panel');
+    if (!card || !panel || getComputedStyle(panel).overflowY !== 'auto') return;
+    const top = card.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop;
+    if (top < panel.scrollTop || top + card.offsetHeight > panel.scrollTop + panel.clientHeight) panel.scrollTo({ top });
+  }, [selectedPly]);
   const pgn = useMemo(() => base ? analysisReplay(base, 0).pgn : '', [base]);
   const replay = useMemo(() => {
     if (!tree) return null;
@@ -342,7 +352,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
           {busy === 'backfill' ? 'Backfilling review...' : 'Backfill review scores'}
         </button>
       </section>}
-      <section className="review-key-moments" aria-label="Trusted key moments">
+      <section className="review-key-moments" aria-label="Trusted key moments" ref={keyMoments}>
         <h3>Key moments</h3>
         {review.key_moments.length === 0 && <p>No trusted key moments are available. A scored mistake does not always have a verified lesson.</p>}
         {review.key_moments.map(moment => <article className="ui-panel" key={moment.lesson_id} data-testid={`review-key-moment-${moment.ply}`}>
