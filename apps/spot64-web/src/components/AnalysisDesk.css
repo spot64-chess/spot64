@@ -101,13 +101,11 @@
 
 /* Phone: the board, then the moves as running text. The bar under the board is the toolbar at the foot of the window. */
 .app-shell[data-viewport='phone'] .analysis-desk .replay-rail { position: fixed; inset: auto 0 0; z-index: 5; justify-content: space-around; min-height: 56px; padding: 0 var(--space-2) env(safe-area-inset-bottom); border: 0; border-top: 1px solid var(--brass); border-radius: 0; }
-/* Buttons share the width; the minimum fits Review's eight and Analysis Board's seven on a 320 px phone. */
+/* Buttons share the width; the minimum fits the seven of Review and Analysis Board on a 320 px phone. */
 .app-shell[data-viewport='phone'] .analysis-desk .replay-rail > button { flex: 1 1 0; min-height: 55px; min-width: 36px; }
 .app-shell[data-viewport='phone'] .analysis-desk .replay-rail > :is([data-step='First'], [data-step='Last'], .replay-rail__slider) { display: none; }
 .app-shell[data-viewport='phone'] .analysis-desk .replay-rail > .replay-rail__phone { display: grid; }
 .app-shell[data-viewport='phone'] .analysis-desk .replay-rail svg { width: 26px; height: 26px; }
-/* A review adds the turning points. The board already faces the player's side, so Flip makes room. */
-.app-shell[data-viewport='phone'] .analysis-desk .replay-rail[data-turns] > [data-tool='flip'] { display: none; }
 .app-shell[data-viewport='phone'] .analysis-desk__table { gap: 0; }
 .app-shell[data-viewport='phone'] .analysis-screen > .analysis-header .analysis-header__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .app-shell[data-viewport='phone'] .analysis-screen:has(.analysis-desk) { gap: 0; }
