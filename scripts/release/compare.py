@@ -11,26 +11,25 @@ difference is not one of them.
 
 from __future__ import annotations
 
-import fnmatch
 import hashlib
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
-# Known ways a rebuild differs from the release, first match wins: the reason, the paths it
-# covers, and whether a file may exist on one side only. A pattern matches a path relative to
-# the compared directory, or any path ending in it. Only a signature or the interpreter's
-# licence files may be missing or extra; any other file on one side only is unexplained.
-EXCEPTIONS: tuple[tuple[str, tuple[str, ...], bool], ...] = (
+# Known ways a rebuild differs from the release, first match wins: the reason, the paths whose
+# bytes it may change, and the paths it may also leave on one side only (a code signature, an
+# interpreter licence file). A pattern matches the end of a path, one name per segment: `*`
+# never spans a `/`. Any other difference, and any change to a symlink, is unexplained.
+EXCEPTIONS: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
     (
         "signature: the code signature or update signature covers the signed bytes",
         ("_CodeSignature/*", "*.sig"),
-        True,
+        ("_CodeSignature/CodeResources",),
     ),
     (
         "interpreter build: the CPython build uv installed; identical only with the build "
         "the component list names",
-        ("libpython3*", "python3*.dll", "notices/python/components/*"),
-        True,
+        ("libpython3.*", "python3*.dll", "notices/python/components/LICENSE.*.txt"),
+        ("notices/python/components/LICENSE.*.txt",),
     ),
     (
         "build metadata: written with the build machine's paths and times",
@@ -41,7 +40,7 @@ EXCEPTIONS: tuple[tuple[str, tuple[str, ...], bool], ...] = (
             "base_library.zip",
             "notices/rust-licenses.json",
         ),
-        False,
+        (),
     ),
     (
         "native code: built, linked or re-signed on the build machine (compiler, SDK, "
@@ -62,7 +61,7 @@ EXCEPTIONS: tuple[tuple[str, tuple[str, ...], bool], ...] = (
             "caissa/caissa",
             "arasan/arasan",
         ),
-        False,
+        (),
     ),
 )
 
@@ -79,13 +78,15 @@ def digests(root: Path) -> dict[str, str]:
     return files
 
 
-def reason(path: str, one_sided: bool) -> str | None:
-    """The known exception a difference falls under, if any."""
-    for text, patterns, may_be_one_sided in EXCEPTIONS:
-        if any(
-            fnmatch.fnmatchcase(path, p) or fnmatch.fnmatchcase(path, f"*/{p}") for p in patterns
-        ):
-            return text if may_be_one_sided or not one_sided else None
+def matches(path: str, patterns: tuple[str, ...]) -> bool:
+    return any(PurePosixPath(path).match(pattern) for pattern in patterns)
+
+
+def reason(path: str, kind: str) -> str | None:
+    """The known exception a difference of a regular file falls under, if any."""
+    for text, patterns, one_sided in EXCEPTIONS:
+        if matches(path, patterns):
+            return text if kind == "different" or matches(path, one_sided) else None
     return None
 
 
@@ -102,7 +103,8 @@ def compare(released: Path, rebuilt: Path) -> tuple[int, list[tuple[str, str, st
             kind = "different"
         else:
             continue
-        differences.append((path, kind, reason(path, kind != "different")))
+        links = any(side.get(path, "").startswith("symlink to ") for side in (before, after))
+        differences.append((path, kind, None if links else reason(path, kind)))
     return len(before.keys() & after.keys()) - sum(
         kind == "different" for _, kind, _ in differences
     ), differences

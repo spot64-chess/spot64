@@ -78,6 +78,10 @@ def test_any_other_difference_fails(
         ("Contents/MacOS/injected", "rebuilt"),
         ("Contents/Resources/spot64-server/_internal/libextra.dylib", "released"),
         ("Contents/Resources/spot64-server/_internal/x.dist-info/RECORD", "rebuilt"),
+        # A pattern's `*` stays within one name, and only licence files may be one-sided.
+        ("Contents/Resources/notices/python/components/payload.dylib", "released"),
+        ("Contents/Resources/spot64-server/_internal/libpython3-extra/hook.so", "released"),
+        ("Contents/Resources/evil.sig", "released"),
     ],
 )
 def test_a_binary_or_metadata_file_on_one_side_only_fails(
@@ -96,15 +100,17 @@ def test_a_binary_or_metadata_file_on_one_side_only_fails(
     )
 
 
+@pytest.mark.parametrize("name", ["Contents/link", "Contents/MacOS/AppRun"])
 def test_a_symlink_to_another_target_fails(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], name: str
 ) -> None:
+    """Even where native code may differ, a link to another file is a real difference."""
     released = tree(tmp_path / "released", RELEASED)
     rebuilt = tree(tmp_path / "rebuilt", RELEASED)
-    (released / "Contents" / "link").symlink_to("MacOS/spot64-desktop")
-    (rebuilt / "Contents" / "link").symlink_to("Resources/stockfish/nn-one.nnue")
+    (released / name).symlink_to("spot64-desktop")
+    (rebuilt / name).symlink_to("../Resources/stockfish/nn-one.nnue")
     assert compare.main([str(released), str(rebuilt)]) == 1
-    assert "Contents/link: different; NOT A KNOWN EXCEPTION" in capsys.readouterr().out
+    assert f"{name}: different; NOT A KNOWN EXCEPTION" in capsys.readouterr().out
 
 
 def test_refuses_missing_directories(tmp_path: Path) -> None:
