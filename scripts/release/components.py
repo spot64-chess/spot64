@@ -25,6 +25,7 @@ import importlib.util
 import json
 import re
 import sys
+import tarfile
 import tomllib
 import uuid
 from collections.abc import Iterable
@@ -61,21 +62,30 @@ ENGINES = {
 # Networks that ship beside an engine but come from inside its source archive.
 INNER_NETWORKS = {"arasan": ("arasanv8-20261005.nnue",)}
 FATHOM = ("fathom-", "Fathom", "MIT", "https://github.com/jdart1/Fathom")
-# Libraries python-build-standalone builds into the interpreter, by the licence file the
-# frozen server ships for each (notices/python/components/LICENSE.<key>.txt): display name and
-# SPDX licence where the file is plainly that licence. Any other file is listed by its key
-# with the shipped file as its licence.
-INTERPRETER_LIBRARIES = {
-    "bzip2": ("bzip2", "bzip2-1.0.6"),
-    "expat": ("Expat", "MIT"),
-    "libffi": ("libffi", "MIT"),
-    "liblzma": ("liblzma", "0BSD"),
-    "mpdecimal": ("mpdecimal", "BSD-2-Clause"),
-    "openssl-1.1": ("OpenSSL 1.1", "OpenSSL"),
-    "openssl-3": ("OpenSSL", "Apache-2.0"),
-    "sqlite": ("SQLite", None),
-    "tcl": ("Tcl", "TCL"),
-    "zlib": ("zlib", "Zlib"),
+# The licence files python-build-standalone ships for the libraries it builds CPython with:
+# display name, SPDX licence where the file is plainly that licence (else the shipped file is
+# named), and the libraries each covers, as PYTHON.json names their links.
+INTERPRETER_LIBRARIES: dict[str, tuple[str, str | None, tuple[str, ...]]] = {
+    "bdb": ("Berkeley DB", None, ("db",)),
+    "bzip2": ("bzip2", "bzip2-1.0.6", ("bz2",)),
+    "expat": ("Expat", "MIT", ("expat",)),
+    "libX11": ("libX11", None, ("X11",)),
+    "libXau": ("libXau", None, ("Xau",)),
+    "libedit": ("libedit", None, ("edit",)),
+    "libffi": ("libffi", "MIT", ("ffi", "libffi-*")),
+    "liblzma": ("liblzma", "0BSD", ("lzma",)),
+    "libuuid": ("libuuid", None, ("uuid",)),
+    "libxcb": ("libxcb", None, ("xcb",)),
+    "mpdecimal": ("mpdecimal", "BSD-2-Clause", ("mpdec",)),
+    "ncurses": ("ncurses", None, ("ncurses*", "panel*")),
+    "openssl-1.1": ("OpenSSL", "OpenSSL", ("crypto", "ssl", "libcrypto-*", "libssl-*")),
+    "openssl-3": ("OpenSSL", "Apache-2.0", ("crypto", "ssl", "libcrypto-*", "libssl-*")),
+    "sqlite": ("SQLite", None, ("sqlite3",)),
+    "tcl": ("Tcl/Tk", "TCL", ("tcl*", "tk*")),
+    "tix": ("Tix", None, ("tix*",)),
+    "zlib": ("zlib", "Zlib", ("z", "zlib*")),
+    "zlib-ng": ("zlib-ng", "Zlib", ("z", "zlib*")),
+    "zstd": ("zstd", None, ("zstd",)),
 }
 # Python distributions whose metadata states no SPDX expression, with their project's licence.
 PYTHON_LICENSES = {"pyinstaller": "GPL-2.0-or-later WITH Bootloader-exception"}
@@ -190,35 +200,86 @@ def library_versions() -> dict[str, str]:
     return {
         "openssl-3" if openssl.startswith("3.") else "openssl-1.1": openssl,
         "sqlite": sqlite3.sqlite_version,
-        "zlib": zlib.ZLIB_RUNTIME_VERSION,
+        "zlib-ng" if "zlib-ng" in zlib.ZLIB_RUNTIME_VERSION else "zlib": zlib.ZLIB_RUNTIME_VERSION,
         "expat": pyexpat.EXPAT_VERSION.removeprefix("expat_"),
         "mpdecimal": str(getattr(decimal, "__libmpdec_version__")),
     }
 
 
-def interpreter(server: Path) -> dict[str, Any]:
+def interpreter_build(stage: Path, version: str, build: str) -> dict[str, Any]:
+    """PYTHON.json of the python-build-standalone archive build-server.py downloaded and
+    verified for this interpreter: which extensions it builds in and which libraries each
+    links, statically, dynamically or from the system."""
+    archives = sorted(stage.glob(f"cpython-{version}+{build}-*-full.tar.zst"))
+    if len(archives) != 1:
+        raise ValueError(f"Expected build-server.py's CPython {version}+{build} archive")
+    zstandard = importlib.import_module("zstandard")
+    with (
+        archives[0].open("rb") as source,
+        zstandard.ZstdDecompressor().stream_reader(source) as stream,
+        tarfile.open(fileobj=stream, mode="r|") as archive,
+    ):
+        for member in archive:
+            if member.name == "python/PYTHON.json":
+                content = archive.extractfile(member)
+                if content is not None:
+                    document = json.load(content)
+                    if isinstance(document, dict):
+                        return document
+    raise ValueError(f"No PYTHON.json in {archives[0].name}")
+
+
+def interpreter_libraries(
+    build: dict[str, Any], shipped: set[str], reported: set[str]
+) -> list[str]:
+    """The licence keys of the libraries the frozen interpreter carries: those of every
+    extension built into libpython or shipped as its own file, leaving out a library the
+    extension only takes from the operating system."""
+    keys = set()
+    for name, variants in build["build_info"]["extensions"].items():
+        extension = variants[0]
+        shared = extension.get("shared_lib")
+        if shared and PurePosixPath(shared).name.lower() not in shipped:
+            continue
+        links = extension.get("links", [])
+        for path in extension.get("license_paths", []):
+            key = PurePosixPath(path).name.removeprefix("LICENSE.").removesuffix(".txt")
+            if key not in INTERPRETER_LIBRARIES:
+                raise ValueError(f"CPython extension {name} has an unknown licence file: {key}")
+            covered = [
+                link
+                for link in links
+                if any(fnmatch.fnmatchcase(link["name"], p) for p in INTERPRETER_LIBRARIES[key][2])
+            ]
+            if covered and all(link.get("system") or link.get("framework") for link in covered):
+                continue
+            keys.add(key)
+    # An extension names both of two alternatives; the interpreter reports which it has.
+    for alternatives in (("openssl-1.1", "openssl-3"), ("zlib", "zlib-ng")):
+        if set(alternatives) <= keys:
+            keys -= {key for key in alternatives if key not in reported}
+    return sorted(keys)
+
+
+def interpreter(server: Path, stage: Path) -> dict[str, Any]:
     """The managed CPython the frozen server was built with (python-build-standalone), with
-    each library built into it that the server's interpreter notices name."""
+    each library built into the parts of it the server ships."""
     marker = Path(sys.base_prefix) / "BUILD"
     if not marker.is_file():
         raise ValueError("Run with the build's managed Python (python-build-standalone)")
     build = marker.read_text(encoding="utf-8").strip()
     version = ".".join(str(part) for part in sys.version_info[:3])
-    notices = sorted(server.rglob("notices/python/components/LICENSE.*.txt"))
-    if not notices:
-        raise ValueError(f"No interpreter component notices in {server}")
     versions = library_versions()
+    shipped = {path.name.lower() for path in server.rglob("*") if path.is_file()}
+    build_info = interpreter_build(stage, version, build)
     parts = []
-    for path in notices:
-        key = path.name.removeprefix("LICENSE.").removesuffix(".txt")
-        if key == "cpython":
-            continue
-        name, expression = INTERPRETER_LIBRARIES.get(key, (key, None))
+    for key in interpreter_libraries(build_info, shipped, set(versions)):
+        name, expression, _ = INTERPRETER_LIBRARIES[key]
         part: dict[str, Any] = {"type": "library", "name": name}
         if key in versions:
             part["version"] = versions[key]
-        shipped = path.relative_to(server).as_posix()
-        part["licenses"] = licenses(expression, f"See {shipped} in the frozen server")
+        notice = f"_internal/notices/python/components/LICENSE.{key}.txt"
+        part["licenses"] = licenses(expression, f"See {notice} in the frozen server")
         parts.append(part)
     return {
         "type": "application",
@@ -629,11 +690,12 @@ def component_list(root: Path, platform: str) -> dict[str, Any]:
     notices = resources / "notices"
     server = resources / "spot64-server"
     builder = build_server_module(root)
+    stage = Path(builder.STAGE)
     pins = builder.pinned_engine_files((root / "Dockerfile").read_text(encoding="utf-8"))
     web = web_packages(notices)
     components = sorted(
         [
-            interpreter(server),
+            interpreter(server, stage),
             *python_distributions(server, server / f"spot64-server{PLATFORMS[platform]}"),
             *rust_crates(notices, root / SHELL / "Cargo.lock"),
             *web,

@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import importlib.metadata
+import io
 import json
 import sys
+import tarfile
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -54,6 +57,46 @@ MODULES = {
     "json",
     "pyimod01_archive",
     "_sysconfigdata__linux_x86_64-linux-gnu",
+}
+# python-build-standalone's PYTHON.json, trimmed: built-in OpenSSL (with both licence files it
+# names), zlib from the system, and two extensions built as their own files.
+BUILD_INFO: dict[str, Any] = {
+    "build_info": {
+        "extensions": {
+            "_ssl": [
+                {
+                    "license_paths": [
+                        "licenses/LICENSE.openssl-1.1.txt",
+                        "licenses/LICENSE.openssl-3.txt",
+                    ],
+                    "links": [
+                        {"name": "crypto", "path_static": "build/lib/libcrypto.a"},
+                        {"name": "ssl", "path_static": "build/lib/libssl.a"},
+                    ],
+                }
+            ],
+            "zlib": [
+                {
+                    "license_paths": ["licenses/LICENSE.zlib.txt"],
+                    "links": [{"name": "z", "system": True}],
+                }
+            ],
+            "_dbm": [
+                {
+                    "license_paths": ["licenses/LICENSE.bdb.txt"],
+                    "links": [{"name": "db", "path_static": "build/lib/libdb.a"}],
+                    "shared_lib": "install/lib/python3.12/lib-dynload/_dbm.cpython-312-darwin.so",
+                }
+            ],
+            "_bz2": [
+                {
+                    "license_paths": ["licenses/LICENSE.bzip2.txt"],
+                    "links": [],
+                    "shared_lib": "install/DLLs/_bz2.pyd",
+                }
+            ],
+        }
+    }
 }
 WEB_LICENSES = (
     "# Licenses\n\nThe app bundles dependencies which contain the following licenses:\n\n"
@@ -114,8 +157,6 @@ def checkout(root: Path, suffix: str = "") -> None:
     for directory, metadata in METADATA.items():
         write(internal / f"{directory}.dist-info" / "METADATA", metadata)
     write(internal / "spot64" / "content" / "tablebases" / "KQvK.rtbw", b"table")
-    for key in ("cpython", "zlib", "bdb"):
-        write(internal / "notices" / "python" / "components" / f"LICENSE.{key}.txt", key)
     write(internal / "libstdc++.so.6", ELF)
     write(internal / "libpython3.12.so.1.0", ELF)
     for engine in components.ENGINES:
@@ -146,8 +187,11 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(
         components,
         "build_server_module",
-        lambda root: SimpleNamespace(pinned_engine_files=lambda dockerfile: PINS),
+        lambda root: SimpleNamespace(
+            pinned_engine_files=lambda dockerfile: PINS, STAGE=root / "build" / "server-inputs"
+        ),
     )
+    monkeypatch.setattr(components, "interpreter_build", lambda stage, version, build: BUILD_INFO)
     monkeypatch.setattr(components, "bundled_modules", lambda executable: set(MODULES))
     monkeypatch.setattr(
         importlib.metadata,
@@ -246,21 +290,41 @@ def test_lists_server_code_whose_metadata_was_not_copied(
         components.component_list(root, "darwin-aarch64")
 
 
-def test_lists_the_libraries_built_into_the_interpreter(root: Path) -> None:
+def test_lists_the_libraries_the_shipped_interpreter_carries(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     cpython = named(components.component_list(root, "darwin-aarch64"), "CPython")
     assert cpython["licenses"] == [{"expression": "Python-2.0"}]
-    parts = {part["name"]: part for part in cpython["components"]}
-    assert set(parts) == {"zlib", "bdb"}
-    assert parts["zlib"]["licenses"] == [{"expression": "Zlib"}]
-    assert parts["zlib"]["version"]
-    assert parts["bdb"]["licenses"] == [
-        {
-            "license": {
-                "name": "See _internal/notices/python/components/LICENSE.bdb.txt in the "
-                "frozen server"
-            }
-        }
-    ]
+    # zlib comes from the system, _dbm and _bz2 are files the server doesn't ship, and the
+    # interpreter reports which OpenSSL it has.
+    [openssl] = cpython["components"]
+    assert openssl["name"] == "OpenSSL"
+    assert openssl["licenses"] == [{"expression": "Apache-2.0"}]
+    assert openssl["version"].startswith("3.")
+    internal = root / components.RESOURCES / "spot64-server" / "_internal"
+    write(internal / "_bz2.pyd", "extension")
+    cpython = named(components.component_list(root, "darwin-aarch64"), "CPython")
+    assert [part["name"] for part in cpython["components"]] == ["bzip2", "OpenSSL"]
+    unknown = copy.deepcopy(BUILD_INFO)
+    unknown["build_info"]["extensions"]["_bz2"][0]["license_paths"] = ["licenses/LICENSE.new.txt"]
+    monkeypatch.setattr(components, "interpreter_build", lambda stage, version, build: unknown)
+    with pytest.raises(ValueError, match="_bz2 has an unknown licence file: new"):
+        components.component_list(root, "darwin-aarch64")
+
+
+def test_reads_the_interpreter_build_from_build_servers_archive(tmp_path: Path) -> None:
+    zstandard = importlib.import_module("zstandard")
+    content = json.dumps(BUILD_INFO).encode()
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w") as archive:
+        member = tarfile.TarInfo("python/PYTHON.json")
+        member.size = len(content)
+        archive.addfile(member, io.BytesIO(content))
+    name = "cpython-3.12.15+20261201-aarch64-apple-darwin-pgo+lto-full.tar.zst"
+    write(tmp_path / name, zstandard.ZstdCompressor().compress(buffer.getvalue()))
+    assert components.interpreter_build(tmp_path, "3.12.15", "20261201") == BUILD_INFO
+    with pytest.raises(ValueError, match=r"CPython 3.12.16\+20261201 archive"):
+        components.interpreter_build(tmp_path, "3.12.16", "20261201")
 
 
 def test_lists_the_service_worker_packages_from_their_installs(root: Path) -> None:
@@ -280,7 +344,7 @@ def test_engine_versions_follow_their_pinned_sources(
         **PINS,
         "stockfish": [("stockfish-sf_19.tar.gz", "https://example.test/sf_19", "a" * 64)],
     }
-    builder = SimpleNamespace(pinned_engine_files=lambda dockerfile: pins)
+    builder = SimpleNamespace(pinned_engine_files=lambda dockerfile: pins, STAGE=root / "build")
     monkeypatch.setattr(components, "build_server_module", lambda root: builder)
     assert named(components.component_list(root, "darwin-aarch64"), "Stockfish")["version"] == "19"
     pins["stockfish"] = [("stockfish-master.zip", "https://example.test/master", "a" * 64)]
