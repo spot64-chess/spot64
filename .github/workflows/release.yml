@@ -299,11 +299,69 @@ jobs:
           if-no-files-found: error
           retention-days: ${{ (needs.plan.outputs.mode == 'stable' || needs.plan.outputs.mode == 'preview') && 14 || 1 }}
 
+  attest:
+    name: Attest verified assets
+    needs: [plan, verify]
+    if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.plan.outputs.mode == 'preview' || (github.event_name == 'release' && github.event.action == 'published')) }}
+    # Only this job may sign: id-token mints the short-lived Sigstore certificate and
+    # attestations stores the result on this repository. It never writes the release.
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # No checkout and no execution of artifact-supplied code in the signing job.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: verified-release-assets
+          path: assets
+      - name: Find each platform's verified component list
+        id: lists
+        run: |
+          set -euo pipefail
+          for platform in darwin-aarch64 windows-x86_64 linux-x86_64; do
+            lists=(assets/spot64-*-"$platform".cdx.json)
+            [[ ${#lists[@]} == 1 && -f ${lists[0]} ]]
+            printf '%s=%s\n' "$platform" "${lists[0]}" >> "$GITHUB_OUTPUT"
+          done
+      - name: Attest where every installer, bundle and component list was built
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            assets/*.app.tar.gz
+            assets/*.dmg
+            assets/*-setup.exe
+            assets/*.AppImage
+            assets/*.deb
+            assets/*.cdx.json
+            assets/latest.json
+      - name: Attest the macOS component list
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            assets/*.app.tar.gz
+            assets/*.dmg
+          sbom-path: ${{ steps.lists.outputs.darwin-aarch64 }}
+      - name: Attest the Windows component list
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: assets/*-setup.exe
+          sbom-path: ${{ steps.lists.outputs.windows-x86_64 }}
+      - name: Attest the Linux component list
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            assets/*.AppImage
+            assets/*.deb
+          sbom-path: ${{ steps.lists.outputs.linux-x86_64 }}
+
   upload:
     # The Release follow-up finds the job by this name (UPLOAD_JOB in preview.py).
     name: Publish verified assets and update the Preview feed
-    needs: [plan, verify]
-    if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.plan.outputs.mode == 'preview' || (github.event_name == 'release' && github.event.action == 'published')) }}
+    needs: [plan, verify, attest]
+    if: ${{ !cancelled() && needs.attest.result == 'success' && (needs.plan.outputs.mode == 'preview' || (github.event_name == 'release' && github.event.action == 'published')) }}
     permissions:
       contents: write
     runs-on: ubuntu-22.04
