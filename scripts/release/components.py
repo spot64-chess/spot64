@@ -38,17 +38,18 @@ RESOURCES = Path("apps/spot64-desktop/resources")
 WEB = Path("apps/spot64-web/dist")
 PLATFORMS = {"darwin-aarch64": "", "windows-x86_64": ".exe", "linux-x86_64": ""}
 LICENSE = "GPL-3.0-or-later"
-# Engine name, version, licence (THIRD_PARTY_NOTICES.md) and source repository. The licence
-# covers each engine's whole distribution, its networks included.
+# Engine name, the tag prefix its pinned source archive's version follows, licence
+# (THIRD_PARTY_NOTICES.md) and source repository. The licence covers each engine's whole
+# distribution, its networks included.
 ENGINES = {
     "stockfish": (
         "Stockfish",
-        "18",
+        "sf_",
         "GPL-3.0-or-later",
         "https://github.com/official-stockfish/Stockfish",
     ),
-    "caissa": ("Caissa", "2.0", "MIT", "https://github.com/Witek902/Caissa"),
-    "arasan": ("Arasan", "26.1", "MIT", "https://github.com/jdart1/arasan-chess"),
+    "caissa": ("Caissa", "", "MIT", "https://github.com/Witek902/Caissa"),
+    "arasan": ("Arasan", "v", "MIT", "https://github.com/jdart1/arasan-chess"),
 }
 # Networks that ship beside an engine but come from inside its source archive.
 INNER_NETWORKS = {"arasan": ("arasanv8-20261005.nnue",)}
@@ -348,6 +349,19 @@ def service_worker_packages(root: Path, web: Path, listed: set[str]) -> list[dic
     return components
 
 
+def source_version(key: str, prefix: str, pins: list[tuple[str, str, str]]) -> str:
+    """An engine's version, from the tag of the one source archive its build is pinned to."""
+    archives = [
+        file_name
+        for file_name, _, _ in pins
+        if file_name.endswith(".tar.gz") and not file_name.startswith(FATHOM[0])
+    ]
+    stem = f"{key}-{prefix}"
+    if len(archives) != 1 or not archives[0].startswith(stem):
+        raise ValueError(f"Expected one {stem}<version>.tar.gz source pin: {archives}")
+    return archives[0].removeprefix(stem).removesuffix(".tar.gz")
+
+
 def source_reference(url: str, digest: str) -> dict[str, Any]:
     return {"type": "distribution", "url": url, "hashes": [{"alg": "SHA-256", "content": digest}]}
 
@@ -357,7 +371,7 @@ def engines(
 ) -> list[dict[str, Any]]:
     """Each bundled engine with its executable, networks and SHA-256-pinned sources."""
     components = []
-    for key, (name, version, expression, repository) in ENGINES.items():
+    for key, (name, prefix, expression, repository) in ENGINES.items():
         directory = resources / key
         executable = directory / f"{key}{suffix}"
         if not executable.is_file():
@@ -382,7 +396,7 @@ def engines(
             {
                 "type": "application",
                 "name": name,
-                "version": version,
+                "version": source_version(key, prefix, pins[key]),
                 "licenses": licenses(expression),
                 "hashes": hashes(executable),
                 "externalReferences": references,

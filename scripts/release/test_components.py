@@ -231,6 +231,21 @@ def test_lists_the_service_worker_packages_from_their_installs(root: Path) -> No
         components.component_list(root, "darwin-aarch64")
 
 
+def test_engine_versions_follow_their_pinned_sources(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pins = {
+        **PINS,
+        "stockfish": [("stockfish-sf_19.tar.gz", "https://example.test/sf_19", "a" * 64)],
+    }
+    builder = SimpleNamespace(pinned_engine_files=lambda dockerfile: pins)
+    monkeypatch.setattr(components, "build_server_module", lambda root: builder)
+    assert named(components.component_list(root, "darwin-aarch64"), "Stockfish")["version"] == "19"
+    pins["stockfish"] = [("stockfish-master.zip", "https://example.test/master", "a" * 64)]
+    with pytest.raises(ValueError, match="Expected one stockfish-sf_<version>.tar.gz"):
+        components.component_list(root, "darwin-aarch64")
+
+
 def test_the_same_build_gives_the_same_list_and_a_changed_engine_a_new_one(root: Path) -> None:
     first = components.component_list(root, "linux-x86_64")
     assert components.component_list(root, "linux-x86_64") == first
