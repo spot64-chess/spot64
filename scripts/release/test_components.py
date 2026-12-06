@@ -322,6 +322,42 @@ def test_lists_the_libraries_the_shipped_interpreter_carries(
         components.component_list(root, "darwin-aarch64")
 
 
+def test_windows_extensions_built_from_cpythons_own_sources() -> None:
+    """Windows PYTHON.json names no licence for zlib, Expat or mpdecimal, which CPython builds
+    from its own copies, and names libuuid for _uuid, which only calls the system's rpcrt4."""
+    build = {
+        "build_info": {
+            "extensions": {
+                "zlib": [{"links": []}],
+                "pyexpat": [{"links": [], "shared_lib": "install/DLLs/pyexpat.pyd"}],
+                "_decimal": [{"links": [], "shared_lib": "install/DLLs/_decimal.pyd"}],
+                "_uuid": [
+                    {
+                        "license_paths": ["licenses/LICENSE.libuuid.txt"],
+                        "links": [{"name": "rpcrt4", "system": True}],
+                        "shared_lib": "install/DLLs/_uuid.pyd",
+                    }
+                ],
+                "_ssl": [
+                    {
+                        "license_paths": ["licenses/LICENSE.openssl-3.txt"],
+                        "links": [{"name": "libcrypto-3-x64", "path_dynamic": "x"}],
+                        "shared_lib": "install/DLLs/_ssl.pyd",
+                    }
+                ],
+            }
+        }
+    }
+    shipped = {"pyexpat.pyd", "_decimal.pyd", "_uuid.pyd", "_ssl.pyd"}
+    reported = {"openssl-3", "zlib", "expat", "mpdecimal", "sqlite"}
+    assert components.interpreter_libraries(build, shipped, reported) == [
+        "expat",
+        "mpdecimal",
+        "openssl-3",
+        "zlib",
+    ]
+
+
 def test_reads_the_interpreter_build_from_build_servers_archive(tmp_path: Path) -> None:
     zstandard = importlib.import_module("zstandard")
     content = json.dumps(BUILD_INFO).encode()

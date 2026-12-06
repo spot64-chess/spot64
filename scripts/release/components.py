@@ -88,6 +88,14 @@ INTERPRETER_LIBRARIES: dict[str, tuple[str, str | None, tuple[str, ...]]] = {
     "zlib-ng": ("zlib-ng", "Zlib", ("z", "zlib*")),
     "zstd": ("zstd", None, ("zstd",)),
 }
+# Extensions CPython builds from its own copy of a library where PYTHON.json names no licence
+# for them (Windows), with that library's licence keys; zlib is one of the two alternatives.
+OWN_SOURCE_LIBRARIES = {
+    "zlib": ("zlib", "zlib-ng"),
+    "pyexpat": ("expat",),
+    "_elementtree": ("expat",),
+    "_decimal": ("mpdecimal",),
+}
 # Python distributions whose metadata states no SPDX expression, with their project's licence.
 PYTHON_LICENSES = {"pyinstaller": "GPL-2.0-or-later WITH Bootloader-exception"}
 # Windows: the DLLs PyInstaller copies beside the frozen server. The interpreter's own belong
@@ -235,14 +243,18 @@ def interpreter_libraries(
 ) -> list[str]:
     """The licence keys of the libraries the frozen interpreter carries: those of every
     extension built into libpython or shipped as its own file, leaving out a library the
-    extension only takes from the operating system."""
-    keys = set()
+    extension only takes from the operating system. An extension PYTHON.json names no licence
+    for is built from CPython's own copy of its library (Windows)."""
+    keys: set[str] = set()
     for name, variants in build["build_info"]["extensions"].items():
         extension = variants[0]
         shared = extension.get("shared_lib")
         if shared and PurePosixPath(shared).name.lower() not in shipped:
             continue
         links = extension.get("links", [])
+        system_only = all(link.get("system") or link.get("framework") for link in links)
+        if not extension.get("license_paths"):
+            keys.update(OWN_SOURCE_LIBRARIES.get(name, ()))
         for path in extension.get("license_paths", []):
             key = PurePosixPath(path).name.removeprefix("LICENSE.").removesuffix(".txt")
             if key not in INTERPRETER_LIBRARIES:
@@ -252,7 +264,11 @@ def interpreter_libraries(
                 for link in links
                 if any(fnmatch.fnmatchcase(link["name"], p) for p in INTERPRETER_LIBRARIES[key][2])
             ]
+            # A library taken from the system: its own links are, or nothing names it and the
+            # extension links nothing but system libraries.
             if covered and all(link.get("system") or link.get("framework") for link in covered):
+                continue
+            if not covered and links and system_only:
                 continue
             keys.add(key)
     # An extension names both of two alternatives; the interpreter reports which it has.
