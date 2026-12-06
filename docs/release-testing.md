@@ -145,14 +145,14 @@ uv run --no-sync python scripts/release/compare.py released/Spot64.app \
   apps/spot64-desktop/src-tauri/target/release/bundle/macos/Spot64.app
 ```
 
-It prints every file that differs or exists on one side only, with its reason, then a count. A known difference may change a file's bytes; only a signature or the interpreter's licence files may also be missing or extra. It exits 0 when every difference is a known one, and 1 when any is not: report that as a `bug` with the release, platform and the files it names.
+It prints every file that differs or exists on one side only, with its reason, then a count. A known difference may change a file's bytes; only the macOS code signature (`_CodeSignature/CodeResources`) and the interpreter's licence files (`notices/python/components/LICENSE.*.txt`) may also be missing or extra, and a symlink must point at the same target. In the patterns below, `*` stands for part of one file or folder name. It exits 0 when every difference is a known one, and 1 when any is not: report that as a `bug` with the release, platform and the files it names.
 
 **Known differences** (the list in `scripts/release/compare.py`):
 
 | Difference | Files | Why |
 |---|---|---|
 | Signatures | `_CodeSignature/*`, `*.sig` | A signature covers the signed bytes, and the release's update signatures need the private key. |
-| Interpreter build | `libpython3*`, `python3*.dll`, the interpreter's licence files | Matches only with the exact CPython build the component list names. uv picks the build for a version, so another uv release can install another build or patch release. |
+| Interpreter build | `libpython3.*`, `python3*.dll`, the interpreter's licence files | Matches only with the exact CPython build the component list names. uv picks the build for a version, so another uv release can install another build or patch release. |
 | Build metadata | `*.dist-info/RECORD`, `direct_url.json`, `uv_cache.json`, `base_library.zip`, `notices/rust-licenses.json` | Written with the build machine's checkout path, cargo home and times. |
 | Native code | the desktop binary, the frozen server's executable, the engines, `*.dylib`, `*.so`, `*.pyd`, `*.dll`, `*.exe`, the AppImage's `AppRun` and bundled libraries | Built, linked or ad-hoc signed by the build machine's compiler, SDK and system packages, at its checkout path; PyInstaller also re-signs the libraries it collects on macOS. They match only with the same tools, packages and path. |
 
