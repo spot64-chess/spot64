@@ -111,6 +111,7 @@ Each rule below comes from a real failure, review finding or repair round in Spo
 | # | Rule | What it prevents |
 |---:|---|---|
 | 33 | Screens follow the [UI standard](docs/ui-standard.md): sentence-case labels from `src/labels.ts`, plain words with numbers and rules behind **How this works**, errors through `src/errorWords.ts`, no empty blocks, and one-line empty and loading states. A new screen joins the automatic UI checks; a failure they report is fixed, or listed in their `KNOWN` list with the open issue that fixes it and named in the pull request. | Lowercase labels, codes, raw errors and empty blocks coming back to screens that were fixed |
+| 34 | A pull request that changes what a screen shows includes screenshots of the change, in its description or a comment: before and after, at each size it changes (desktop window, phone browser narrower than 768 px), in the state the change affects. A change only to the automatic UI checks or to pictures nobody sees needs none. | UI changes reviewed and merged without anyone seeing them, and extra or missing controls found only after merge |
 
 Propose a new rule, or a change to one, in a rule-change issue that links the failure it comes from ([Changing the rules](#changing-the-rules)).
 
