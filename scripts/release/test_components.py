@@ -324,6 +324,28 @@ def test_windows_needs_the_windows_engines(root: Path) -> None:
     assert named(components.component_list(root, "windows-x86_64"), "Stockfish")["hashes"]
 
 
+def test_windows_lists_the_microsoft_runtimes_beside_the_server(root: Path) -> None:
+    checkout(root, ".exe")
+    internal = root / components.RESOURCES / "spot64-server" / "_internal"
+    for name in ("python312.dll", "libssl-3-x64.dll", "VCRUNTIME140.dll", "MSVCP140.dll"):
+        write(internal / name, name)
+    write(internal / "ucrtbase.dll", "ucrt")
+    write(internal / "api-ms-win-core-file-l1-1-0.dll", "api set")
+    document = components.component_list(root, "windows-x86_64")
+    runtime = named(document, "Microsoft Visual C++ Redistributable")
+    assert [part["name"] for part in runtime["components"]] == ["MSVCP140.dll", "VCRUNTIME140.dll"]
+    digest = hashlib.sha256(b"MSVCP140.dll").hexdigest()
+    assert runtime["components"][0]["hashes"] == [{"alg": "SHA-256", "content": digest}]
+    ucrt = named(document, "Microsoft Universal C Runtime")
+    assert [part["name"] for part in ucrt["components"]] == [
+        "api-ms-win-core-file-l1-1-0.dll",
+        "ucrtbase.dll",
+    ]
+    write(internal / "vendor.dll", "unknown")
+    with pytest.raises(ValueError, match=r"no listed component: \['vendor.dll'\]"):
+        components.component_list(root, "windows-x86_64")
+
+
 def test_refuses_a_shipped_asset_without_a_listed_licence(root: Path) -> None:
     write(root / components.WEB / "pieces" / "newset" / "wK.svg", "<svg/>")
     with pytest.raises(ValueError, match="pieces/newset/wK.svg"):

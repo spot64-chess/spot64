@@ -79,6 +79,30 @@ INTERPRETER_LIBRARIES = {
 }
 # Python distributions whose metadata states no SPDX expression, with their project's licence.
 PYTHON_LICENSES = {"pyinstaller": "GPL-2.0-or-later WITH Bootloader-exception"}
+# Windows: the DLLs PyInstaller copies beside the frozen server. The interpreter's own belong
+# to CPython and the libraries listed with it; Microsoft's C and C++ runtimes are listed here.
+INTERPRETER_DLLS = (
+    "python3*.dll",
+    "libcrypto-*.dll",
+    "libssl-*.dll",
+    "libffi-*.dll",
+    "sqlite3.dll",
+    "tcl*.dll",
+    "tk*.dll",
+    "zlib*.dll",
+)
+WINDOWS_RUNTIMES = (
+    (
+        "Microsoft Visual C++ Redistributable",
+        "Microsoft Visual Studio distributable code terms",
+        ("msvcp140*.dll", "vcruntime140*.dll"),
+    ),
+    (
+        "Microsoft Universal C Runtime",
+        "Microsoft Windows SDK distributable code terms",
+        ("ucrtbase.dll", "api-ms-win-*.dll"),
+    ),
+)
 # Modules PyInstaller itself adds to the frozen server's archive.
 FREEZER_MODULES = re.compile(r"_sysconfigdata_\w*|pyimod\d+_\w+|pyi_\w+")
 # Workbox modules mark themselves in the service worker the web build generates.
@@ -468,6 +492,41 @@ def server_data(server: Path) -> list[dict[str, Any]]:
     ]
 
 
+def windows_runtimes(server: Path) -> list[dict[str, Any]]:
+    """Windows: Microsoft's C and C++ runtime DLLs the frozen server carries, each file with
+    its digest. A DLL beside the server that is neither the interpreter's nor a runtime's
+    stops the list."""
+    shipped = {path.name.lower(): path for path in (server / "_internal").glob("*.dll")}
+    unknown = sorted(
+        name
+        for name in shipped
+        if not matching([name], INTERPRETER_DLLS)
+        and not any(matching([name], patterns) for _, _, patterns in WINDOWS_RUNTIMES)
+    )
+    if unknown:
+        raise ValueError(f"DLLs beside the frozen server with no listed component: {unknown}")
+    components = []
+    for name, terms, patterns in WINDOWS_RUNTIMES:
+        files = matching(shipped, patterns)
+        if files:
+            components.append(
+                {
+                    "type": "library",
+                    "name": name,
+                    "licenses": licenses(None, terms),
+                    "components": [
+                        {
+                            "type": "file",
+                            "name": shipped[file].name,
+                            "hashes": hashes(shipped[file]),
+                        }
+                        for file in files
+                    ],
+                }
+            )
+    return components
+
+
 def installed_packages() -> tuple[dict[str, set[str]], dict[str, tuple[str, str]]]:
     """From the package database: the packages installing each file name, and each installed
     package's version and architecture."""
@@ -583,6 +642,7 @@ def component_list(root: Path, platform: str) -> dict[str, Any]:
             *web_assets(root / WEB),
             *server_data(server),
             *(system_libraries(root, server) if platform == "linux-x86_64" else []),
+            *(windows_runtimes(server) if platform == "windows-x86_64" else []),
         ],
         key=lambda item: (item.get("purl", ""), item["name"], item.get("version", "")),
     )
