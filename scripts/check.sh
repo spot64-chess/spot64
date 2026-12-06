@@ -3,7 +3,7 @@
 # and desktop shell. With no arguments it runs every section; otherwise it runs
 # the named sections in the order given:
 #
-#   scripts/check.sh [python-tests] [python-static] [web] [ui] [desktop]
+#   scripts/check.sh [python-tests] [python-static] [web] [ui] [ui-access] [desktop]
 #   scripts/check.sh --changed
 #
 # --changed runs the sections CI would select for this branch: every file that
@@ -72,6 +72,22 @@ ui() {
   (cd apps/spot64-web && pnpm exec playwright test -c tests/design/playwright.config.ts --project layout)
 }
 
+ui_access() {
+  # The access checks (apps/spot64-web/tests/design/access.ts: contrast, keyboard
+  # access, reduced motion) and the design picture suite (screens.ts) against a
+  # real server. The pictures go to docs/design/screens/check/, which git ignores.
+  # Needs Stockfish on PATH.
+  echo "== frontend: install =="
+  (cd apps/spot64-web && pnpm install --frozen-lockfile)
+
+  echo "== frontend: UI access checks =="
+  (cd apps/spot64-web && pnpm exec playwright test -c tests/design/playwright.config.ts \
+    --project light-desktop --project light-phone --project dark-desktop --project dark-phone)
+
+  echo "== frontend: design pictures (docs/design/screens/check) =="
+  (cd apps/spot64-web && SCREENS_SET=check pnpm exec playwright test -c tests/design/playwright.config.ts)
+}
+
 desktop() {
   # The shell embeds the web client's production build (frontendDist).
   if [ "$web_built" -eq 0 ]; then
@@ -108,7 +124,7 @@ if [ "$#" -eq 1 ] && [ "$1" = --changed ]; then
   echo "check.sh --changed: ${sections[*]}"
   set -- "${sections[@]}"
 elif [ "$#" -eq 0 ]; then
-  set -- python-tests python-static web ui desktop
+  set -- python-tests python-static web ui ui-access desktop
 fi
 
 for section in "$@"; do
@@ -117,9 +133,10 @@ for section in "$@"; do
     python-static) python_static ;;
     web) web ;;
     ui) ui ;;
+    ui-access) ui_access ;;
     desktop) desktop ;;
     *)
-      echo "check.sh: unknown section '$section' (expected python-tests, python-static, web, ui or desktop)" >&2
+      echo "check.sh: unknown section '$section' (expected python-tests, python-static, web, ui, ui-access or desktop)" >&2
       exit 2
       ;;
   esac

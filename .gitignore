@@ -225,6 +225,9 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
+# Design pictures from scripts/check.sh ui-access; CI uploads them as an artifact
+docs/design/screens/check/
+
 # Node.js / pnpm
 node_modules/
 .pnpm-store/

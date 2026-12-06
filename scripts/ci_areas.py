@@ -107,7 +107,8 @@ def select(paths: list[str]) -> frozenset[str]:
 def sections_for(selected: frozenset[str]) -> list[str]:
     """Return the ``scripts/check.sh`` sections that cover the selected areas, as CI runs them.
 
-    The UI layout checks run for web and Python changes alike (``ui`` in ci.yml). ``macos``
+    The UI layout checks, and the access checks with the design pictures, run for web and
+    Python changes alike (``ui`` and ``ui-access`` in ci.yml). ``macos``
     adds no local section: ``python-tests`` already runs on the machine's own system.
     """
     sections: list[str] = []
@@ -116,7 +117,7 @@ def sections_for(selected: frozenset[str]) -> list[str]:
     if "web" in selected:
         sections.append("web")
     if "python" in selected or "web" in selected:
-        sections.append("ui")
+        sections += ["ui", "ui-access"]
     if "desktop" in selected:
         sections.append("desktop")
     return sections

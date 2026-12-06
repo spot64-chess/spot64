@@ -107,12 +107,12 @@ def test_every_run_outside_a_pull_request_selects_every_area(
 @pytest.mark.parametrize(
     ("paths", "sections"),
     [
-        # The local run covers what CI's jobs would: ui runs for web and Python alike.
-        (["src/spot64/api/reports.py"], "python-tests python-static ui"),
-        (["apps/spot64-web/src/App.tsx"], "web ui"),
+        # The local run covers what CI's jobs would: ui and ui-access run for web and Python alike.
+        (["src/spot64/api/reports.py"], "python-tests python-static ui ui-access"),
+        (["apps/spot64-web/src/App.tsx"], "web ui ui-access"),
         (["apps/spot64-desktop/src-tauri/src/main.rs"], "desktop"),
-        (["src/spot64/desktop_server.py"], "python-tests python-static ui desktop"),
-        (["scripts/check.sh"], "python-tests python-static web ui desktop"),
+        (["src/spot64/desktop_server.py"], "python-tests python-static ui ui-access desktop"),
+        (["scripts/check.sh"], "python-tests python-static web ui ui-access desktop"),
         (["docs/engines.md"], ""),
     ],
 )

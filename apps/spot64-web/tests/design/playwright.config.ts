@@ -5,7 +5,8 @@ import { defineConfig } from '@playwright/test';
 //   SCREENS_SET=<name> pnpm exec playwright test -c tests/design/playwright.config.ts
 // writes whole-page pictures and measurements.json to docs/design/screens/<name>/;
 //   pnpm exec playwright test -c tests/design/playwright.config.ts [--project layout]
-// runs the access checks (access.ts) and the UI standard's layout checks (layout.ts, in CI).
+// runs the access checks (access.ts) and the UI standard's layout checks (layout.ts). CI runs all three
+// (scripts/check.sh ui and ui-access).
 // Each run uses a real server with a fresh database in the system temporary folder.
 const port = Number(process.env.SCREENS_PORT ?? 8064);
 const desktop = { width: 1440, height: 900 };

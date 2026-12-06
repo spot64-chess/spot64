@@ -60,10 +60,12 @@ A new page or a page you rework uses these instead of its own grid. Review asks 
 | `spot64-ui/no-code-words` (oxlint) | A code spelled as words outside `src/labels.ts` | `pnpm lint`; CI's web job |
 | `spot64-ui/no-raw-errors` (oxlint) | Raw error text shown from client code in `src/` | `pnpm lint`; CI's web job |
 | UI layout checks (`apps/spot64-web/tests/design/layout.ts`) | A label that starts with a lowercase letter; an item ending more than 160 px above the tallest item in its grid row; in a window 1,920 px or wider, a board page narrower than 1,600 px or a text page wider than 1,360 px; a paragraph wider than 80 characters; on a desktop, a board page whose first board, with what sits under it, ends below the window | CI's **UI layout checks** job for web or Python changes; locally `scripts/check.sh ui` |
+| UI access checks (`apps/spot64-web/tests/design/access.ts`) | Text below WCAG AA contrast against the pixels behind it, a visible control that Tab doesn't reach or that shows no focus, and movement while reduced motion is on, in light and dark, on a desktop and a phone | CI's **UI access checks and pictures** job for web or Python changes; locally `scripts/check.sh ui-access` |
+| Design picture suite (`apps/spot64-web/tests/design/screens.ts`) | A screen or state the suite can no longer reach, such as a wait for text the page no longer shows; it photographs every screen and state in light and dark, on a desktop and a phone | The same job, after the access checks; CI keeps the pictures as the `ui-pictures` artifact for 14 days |
 
 The layout checks open each screen listed in `SCREENS` in `layout.ts` against a real seeded server at 1000 × 800, 1440 × 900, 1920 × 1080, 2560 × 1300 and as a 390 × 844 phone, and attach a picture of each size that fails. A new screen gets an entry there: `board: true` for a board page, and `open` for content that sits behind a button.
 
-The design picture suite's access checks (`tests/design/access.ts`: contrast, keyboard access, reduced motion) run by hand until [#83](https://github.com/spot64-chess/spot64/issues/83) puts them in CI.
+The access checks open a sample of screens (`SCREENS` in `access.ts`, plus a game in progress, the welcome screen and the coach view). When a page's wording or controls change, update the waits in `screens.ts` in the same pull request, so the picture suite still reaches every screen.
 
 ### Adding an exception
 

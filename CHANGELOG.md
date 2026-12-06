@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- For contributors, CI's new **UI access checks and pictures** job runs the access checks (contrast, keyboard access and reduced motion, in light and dark, on a desktop and a phone) and the design picture suite for web and Python changes, and keeps the picture of every screen as the `ui-pictures` artifact for 14 days. Locally, `scripts/check.sh ui-access` runs the same.
+
 ### Changed
 
 - For contributors, the roadmap is now version 2 at `docs/ROADMAP.md`: 89 features in 7 pillars and 28 modules, each with its size and its dependencies marked required or helpful, and a table that maps every earlier item ID to its new one. `docs/roadmap.html` is a visual version with a dependency graph and a filterable feature explorer that also fits a phone screen; open it from a checkout, since GitHub shows it as source.
