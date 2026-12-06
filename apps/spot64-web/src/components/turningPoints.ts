@@ -20,12 +20,3 @@ export function reviewTurningPoints(review: Pick<GameReviewRead, 'initial_white_
   if (review.moves.length) turns.add(review.moves.length);
   return [...turns].sort((a, b) => a - b);
 }
-
-/**
- * The turning points either side of a position `ply` moves from the start. Off the game's line,
- * the turning point as far from the start is the previous one.
- */
-export function turningPointSteps(turns: readonly number[], selected: number, ply: number): { previous: number | null; next: number | null } {
-  const previous = turns.filter(turn => turn < ply || (turn === ply && turn !== selected)).at(-1) ?? null;
-  return { previous, next: turns.find(turn => turn > ply) ?? null };
-}

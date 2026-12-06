@@ -93,8 +93,8 @@
 .replay-rail > .replay-rail__phone { display: none; }
 .replay-rail > [data-tool='speed'] { min-width: 52px; font: 600 14px/1 var(--sans); font-variant-numeric: tabular-nums; }
 @media (min-width: 768px) { .replay-rail { height: 42px; } .replay-rail > :is(button, input):not(#_) { min-height: 0; height: 40px; } }
-/* A brass bead on a brass thread. A review's turning points are marks across the thread (--marks). */
-.replay-rail__slider { appearance: none; flex: 1 1 60px; min-width: 40px; margin: 0 var(--space-3); padding: 0; background: var(--marks, var(--transparent)); border: 0; box-shadow: none; cursor: pointer; }
+/* A brass bead on a brass thread. */
+.replay-rail__slider { appearance: none; flex: 1 1 60px; min-width: 40px; margin: 0 var(--space-3); padding: 0; background: var(--transparent); border: 0; box-shadow: none; cursor: pointer; }
 .replay-rail__slider:not(#_) { min-height: 40px; }
 .replay-rail__slider::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--brass-2) var(--share, 0%), var(--walnut-3) 0); box-shadow: 0 0 0 1px var(--oak); }
 .replay-rail__slider::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--brass-2) var(--share, 0%), var(--walnut-3) 0); box-shadow: 0 0 0 1px var(--oak); }

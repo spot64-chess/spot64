@@ -1,12 +1,11 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { analysisReplay, type AnalysisTree } from './analysisTree';
+import { useRef, useState, type ReactNode } from 'react';
+import type { AnalysisTree } from './analysisTree';
 import { EvaluationBar } from './EvaluationBar';
 import { Panel } from './Primitives';
 import { ReplayRail } from './ReplayRail';
 import { useDeskHeight } from './useDeskHeight';
 import { useBoardChrome } from '../boardChrome';
 import { useShortcuts } from './useShortcuts';
-import { turningPointSteps } from './turningPoints';
 import './AnalysisDesk.css';
 
 interface Props {
@@ -45,18 +44,15 @@ export function AnalysisDesk({ title, board, boardLabel, probability, score, pan
   const [flipped, setFlipped] = useState(false);
   const [more, setMore] = useState(false);
   useDeskHeight(desk);
-  const turn = useMemo(() => turns && turningPointSteps(turns, selected, analysisReplay(tree, selected).selectedPly), [turns, tree, selected]);
   const shortcuts = useShortcuts([
     { key: 'f', run: () => setFlipped(value => !value), disabled: hidden },
     { key: 'e', run: onEngine, disabled: hidden },
     { key: '/', run: () => desk.current?.querySelector<HTMLElement>('[aria-label="Type a move"]')?.click(), disabled: hidden },
-    { key: 'p', run: () => onSelect(turn!.previous!), disabled: hidden || turn?.previous == null },
-    { key: 'n', run: () => onSelect(turn!.next!), disabled: hidden || turn?.next == null },
   ]);
   useBoardChrome(hidden ? null : { title, desk: true });
   const deskPanel = <div className="analysis-desk__panel">
     {panel}
-    <div className="analysis-desk__tools">{tools}<KeyHelp letters={shortcuts.enabled} onLettersChange={shortcuts.change} turns={turns !== undefined} /></div>
+    <div className="analysis-desk__tools">{tools}<KeyHelp letters={shortcuts.enabled} onLettersChange={shortcuts.change} /></div>
   </div>;
   return <div className="board-workspace analysis-desk" ref={desk} data-more={more || undefined} data-panel={panelBeside ? 'beside' : undefined} onKeyDown={event => {
     if (event.key !== 'Escape' || !more) return;
@@ -68,7 +64,7 @@ export function AnalysisDesk({ title, board, boardLabel, probability, score, pan
         <EvaluationBar probability={probability} label={score} />
         {board(<ReplayRail role={replayRole} aria-label={replayLabel} tree={tree} selected={selected} onSelect={onSelect}
           flipped={flipped} onFlip={() => setFlipped(value => !value)} engineOn={engineOn} onEngine={onEngine}
-          moreOpen={more} onMore={() => setMore(open => !open)} turns={turns} turn={turn} />, flipped)}
+          moreOpen={more} onMore={() => setMore(open => !open)} turns={turns} />, flipped)}
       </section>
       <div className="board-workspace__side">
         <Panel className="analysis-table" aria-label={panesLabel}>{panes}</Panel>
@@ -80,7 +76,7 @@ export function AnalysisDesk({ title, board, boardLabel, probability, score, pan
 }
 
 /** The keys of the screen, folded behind one line. */
-function KeyHelp({ letters, onLettersChange, turns }: { letters: boolean; onLettersChange: (on: boolean) => void; turns: boolean }) {
+function KeyHelp({ letters, onLettersChange }: { letters: boolean; onLettersChange: (on: boolean) => void }) {
   return <details className="review-rules key-help">
     <summary>Keyboard</summary>
     <dl>
@@ -91,7 +87,6 @@ function KeyHelp({ letters, onLettersChange, turns }: { letters: boolean; onLett
         <div><dt><kbd>F</kbd></dt><dd>flip the board</dd></div>
         <div><dt><kbd>E</kbd></dt><dd>engine on or off</dd></div>
         <div><dt><kbd>/</kbd></dt><dd>type a move</dd></div>
-        {turns && <div><dt><kbd>P</kbd> <kbd>N</kbd></dt><dd>previous and next turning point</dd></div>}
       </>}
     </dl>
     <label><input type="checkbox" checked={letters} onChange={event => onLettersChange(event.target.checked)} /> Single-key shortcuts</label>

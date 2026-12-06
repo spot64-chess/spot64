@@ -12,8 +12,6 @@ const ICONS = {
   engine: 'M4 18a8 8 0 1 1 16 0M12 18l4-6M4 21h16',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   back: 'M14 5l-7 7 7 7',
-  previousTurn: 'M9 6l-6 6 6 6M16 7l5 5-5 5-5-5z',
-  nextTurn: 'M15 6l6 6-6 6M8 7l5 5-5 5-5-5z',
 };
 export type BoardIconName = keyof typeof ICONS;
 
