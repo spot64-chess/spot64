@@ -478,6 +478,10 @@ def test_a_build_of_main_carrying_a_released_version_takes_the_next_minor_versio
     responses: dict[str, Any] = {
         "tags?per_page=100": [[{"name": "v0.7.0", "commit": {"sha": "released"}}]],
         "releases?per_page=100": [stable("v0.7.0")],
+        # v0.7.0 was tagged on main, so main left it at the tag itself.
+        f"compare/{head}...released?per_page=100": [
+            {"status": "behind", "merge_base_commit": {"sha": "released"}, "commits": []}
+        ],
         f"compare/released...{head}?per_page=100": [{"status": "ahead", "commits": []}],
     }
     monkeypatch.setattr(
@@ -532,6 +536,12 @@ def test_successful_plan_keeps_latest_ten_and_notes_only_merged_main_prs(
                 for tag in releases
             ]
         ],
+        # The previous Stable release is older than the last Preview build: the list still
+        # starts at the last Preview build.
+        f"compare/{head}...sha-for-{stable}?per_page=100": [
+            {"status": "behind", "merge_base_commit": {"sha": f"sha-for-{stable}"}, "commits": []}
+        ],
+        f"compare/sha-for-{previous}...sha-for-{stable}": {"status": "behind"},
         f"compare/sha-for-{previous}...{head}?per_page=100": [
             {"status": "ahead", "commits": [{"sha": "abc"}]},
             {"status": "ahead", "commits": [{"sha": "xyz"}]},
@@ -562,6 +572,92 @@ def test_successful_plan_keeps_latest_ten_and_notes_only_merged_main_prs(
         "## Change log\n\n### Unreleased\n\n#### Added\n\n- Training plans.\n\n"
         "## Changes\n\n- Improve training (#7)\n"
     )
+
+
+def test_preview_notes_leave_out_pull_requests_of_a_stable_release_newer_than_the_last_preview(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    head = "main-head"
+    last_preview = "v0.2.0-preview.20261203.1"
+    tag_rows = [
+        {"name": last_preview, "commit": {"sha": "preview-commit"}},
+        {"name": "v0.2.0", "commit": {"sha": "stable-commit"}},
+    ]
+    rows = [
+        {"tag_name": last_preview, "draft": False, "published_at": "d", "prerelease": True},
+        *stable("v0.2.0"),
+    ]
+
+    def pr(number: int) -> list[list[dict[str, Any]]]:
+        return [
+            [
+                {
+                    "number": number,
+                    "title": f"Change {number}",
+                    "merged_at": "d",
+                    "base": {"ref": "main"},
+                }
+            ]
+        ]
+
+    responses: dict[str, Any] = {
+        "tags?per_page=100": [tag_rows],
+        "releases?per_page=100": [rows],
+        # v0.2.0's release branch left main at the release preparation merge, after the last
+        # Preview build, and then took #110 from main as a cherry-pick.
+        f"compare/{head}...stable-commit?per_page=100": [
+            {
+                "status": "diverged",
+                "merge_base_commit": {"sha": "release-prep"},
+                "commits": [
+                    {
+                        "sha": "stable-commit",
+                        "commit": {"message": "fix: keep the clock (#110)\n\nPicked."},
+                    }
+                ],
+            }
+        ],
+        "compare/preview-commit...release-prep": {"status": "ahead"},
+        # #105 and #106 merged before the release preparation merge, so they are not listed.
+        f"compare/release-prep...{head}?per_page=100": [
+            {"status": "ahead", "commits": [{"sha": "c108"}, {"sha": "c110"}]}
+        ],
+        "commits/c108/pulls?per_page=100": pr(108),
+        "commits/c110/pulls?per_page=100": pr(110),
+    }
+    monkeypatch.setattr(
+        preview, "github", Mock(side_effect=lambda endpoint, **kw: responses[endpoint])
+    )
+    monkeypatch.setattr(preview, "ROOT", tmp_path)
+    monkeypatch.chdir(tmp_path)
+    config = tmp_path / preview.SHELL / "tauri.conf.json"
+    config.parent.mkdir(parents=True)
+    config.write_text('{"version":"0.3.0"}')
+    (tmp_path / "CHANGELOG.md").write_text(
+        "# Change Log\n\n## [Unreleased]\n\n- New.\n\n## [0.2.0] - 2026-12-03\n\n- Released.\n"
+    )
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary"))
+    preview.plan("preview", head)
+    assert (tmp_path / "release-notes.md").read_text() == (
+        "## Change log\n\n### Unreleased\n\n- New.\n\n## Changes\n\n- Change 108 (#108)\n"
+    )
+
+
+def test_preview_notes_refuse_a_last_preview_that_main_does_not_contain(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    responses: dict[str, Any] = {
+        "compare/main-head...stable-commit?per_page=100": [
+            {"status": "behind", "merge_base_commit": {"sha": "stable-commit"}, "commits": []}
+        ],
+        "compare/preview-commit...stable-commit": {"status": "diverged"},
+    }
+    monkeypatch.setattr(
+        preview, "github", Mock(side_effect=lambda endpoint, **kw: responses[endpoint])
+    )
+    with pytest.raises(ValueError, match="have diverged"):
+        preview.notes_start("preview-commit", "stable-commit", "main-head")
 
 
 CHANGELOG = """# Change Log
@@ -745,9 +841,16 @@ def test_publication_waits_while_preview_players_receive_a_candidate_under_test(
             prefix = "refs/" + endpoint.removeprefix("git/matching-refs/")
             refs = [f"refs/heads/release/{name}" for name in branches]
             return [{"ref": ref} for ref in refs if ref.startswith(prefix)]
+        if endpoint.startswith(f"compare/{head}..."):
+            # Every Stable release here left main at `fork`, before any Preview build.
+            return [{"status": "behind", "merge_base_commit": {"sha": "fork"}, "commits": []}]
+        if endpoint.endswith("...fork"):
+            return {"status": "behind"}
         if endpoint.startswith("compare/"):
-            # A Stable tag on its release branch has diverged from main.
-            return [{"status": "diverged", "commits": [{"sha": "abc"}]}]
+            return [{"status": "ahead", "commits": [{"sha": "abc"}]}]
+        if endpoint == f"commits?sha={head}&per_page=100":
+            # No promoted Stable release and no Preview build: every commit of main.
+            return [[{"sha": "abc"}]]
         assert endpoint == "commits/abc/pulls?per_page=100"
         return [[{"number": 7, "title": "Fix clock", "merged_at": "d", "base": {"ref": "main"}}]]
 

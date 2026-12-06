@@ -26,6 +26,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- A Preview release page's list of pull requests now starts after the newer of the last Preview build and the previous Stable release, so pull requests that shipped in a Stable release, including fixes cherry-picked onto its release branch, are not listed again. The first Preview build after 0.2.0 listed #105 and #106, which shipped in 0.2.0.
 - For contributors, the design picture suite's `analysis-error` test waits for the engine's busy retries (about 4 s) to end before it expects the error, instead of failing on a slower CI runner just before the error appears.
 - For contributors, the design picture suite (`apps/spot64-web/tests/design/screens.ts`) passes on `main` again. Seven tests waited for wording or labels the pages no longer show, or imported a game the seeded player already had, which is now refused as a duplicate; on a phone, **Settings** matched a closed menu option before the visible heading.
 - For contributors, the Release follow-up no longer re-runs a failed nightly Release run whose upload job failed before publishing anything, such as while downloading its verified assets, when a later scheduled run has started: that re-run could reuse a tag the later run published. Its issue after three such failures says no Preview build was published, not that a release may exist.

@@ -128,23 +128,26 @@ def github(
     return json.loads(text) if text.strip() else None
 
 
-def merged_pr_notes(previous: str | None, head: str) -> str:
+def merged_pr_notes(previous: str | None, head: str, shipped: Collection[int]) -> str:
+    """The pull requests merged into main after `previous` up to `head`, as a `## Changes` list.
+
+    Pull requests in `shipped` were already released and are left out.
+    """
     if previous is None:
         pages = github(f"commits?sha={head}&per_page=100", paginate=True)
         commits = [commit for page in pages for commit in page]
     else:
         pages = github(f"compare/{previous}...{head}?per_page=100", paginate=True)
-        # A Stable patch release is tagged on its release/X.Y branch, so main has diverged
-        # from it; the comparison then lists main's commits since the branch was cut.
-        if pages[0]["status"] not in {"ahead", "identical", "diverged"}:
-            raise ValueError("Previous release is not an ancestor of main or of its release branch")
+        # `previous` is a commit on main (notes_start), so head is ahead of it or the same.
+        if pages[0]["status"] not in {"ahead", "identical"}:
+            raise ValueError(f"{previous} is not an ancestor of {head}")
         commits = [commit for page in pages for commit in page["commits"]]
     prs: dict[int, str] = {}
     for commit in commits:
         pages = github(f"commits/{commit['sha']}/pulls?per_page=100", paginate=True)
         for page in pages:
             for pr in page:
-                if pr["merged_at"] and pr["base"]["ref"] == "main":
+                if pr["merged_at"] and pr["base"]["ref"] == "main" and pr["number"] not in shipped:
                     prs[pr["number"]] = " ".join(pr["title"].splitlines())
     if not prs:
         return "No pull requests merged since the previous build.\n"
@@ -167,6 +170,44 @@ def previous_stable(releases: list[dict[str, Any]], version: str) -> str | None:
     ]
     newest = max(stable, key=version_order, default=None)
     return newest[1:] if newest else None
+
+
+def stable_on_main(stable: str, head: str) -> tuple[str, set[int]]:
+    """Where the Stable release commit `stable` left main, and the pull requests picked onto it.
+
+    A Stable release is tagged on its `release/X.Y` branch, which starts at the release
+    preparation merge on main (rule 32); a patch release adds fixes cherry-picked from main.
+    The merge base with `head` is that start, and the commits after it on the branch name their
+    pull requests as `(#N)` at the end of their first line.
+    """
+    pages = github(f"compare/{head}...{stable}?per_page=100", paginate=True)
+    start: str = pages[0]["merge_base_commit"]["sha"]
+    picked = {
+        int(match[1])
+        for page in pages
+        for commit in page["commits"]
+        if (match := re.search(r"\(#([0-9]+)\)$", commit["commit"]["message"].splitlines()[0]))
+    }
+    return start, picked
+
+
+def notes_start(preview: str | None, stable: str | None, head: str) -> tuple[str | None, set[int]]:
+    """Where a Preview build's pull request list starts, and the pull requests already released.
+
+    The list starts after whichever is newer on main: the last Preview build `preview` or the
+    point where the previous Stable release `stable` left main. Either may be None.
+    """
+    if stable is None:
+        return preview, set()
+    start, picked = stable_on_main(stable, head)
+    if preview is None or preview == start:
+        return start, picked
+    status = github(f"compare/{preview}...{start}")["status"]
+    if status == "ahead":
+        return start, picked
+    if status in {"behind", "identical"}:
+        return preview, picked
+    raise ValueError(f"The last Preview build {preview} and main at {start} have diverged")
 
 
 def changelog_notes(changelog: str, start: str | None, previous: str | None) -> str:
@@ -630,16 +671,17 @@ def plan(mode: str, head: str) -> None:
         )
     tag = next_tag(base, list(tags), datetime.now(UTC))
     if mode == "preview":
-        stable_tags = [name for name in tags if re.fullmatch(rf"v{STABLE_VERSION}", name)]
-        previous = published[0] if published else max(stable_tags, key=version_order, default=None)
+        last_stable = previous_stable(releases, base)
         changelog = changelog_notes(
-            (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"),
-            None,
-            previous_stable(releases, base),
+            (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), None, last_stable
+        )
+        start, shipped = notes_start(
+            tags[published[0]] if published else None,
+            tags[f"v{last_stable}"] if last_stable else None,
+            head,
         )
         Path("release-notes.md").write_text(
-            changelog + merged_pr_notes(tags[previous] if previous else None, head),
-            encoding="utf-8",
+            changelog + merged_pr_notes(start, head, shipped), encoding="utf-8"
         )
     output(tag=tag, ready="true", prune=json.dumps(published[9:] if mode == "preview" else []))
     action = "Preview publication" if mode == "preview" else "Preview dry run"
