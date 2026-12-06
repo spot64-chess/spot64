@@ -3,9 +3,10 @@
 Run on the build runner after `scripts/build-server.py`, the web build and Tauri's bundle
 step, with the build's own managed interpreter and environment:
 
-    uv run --no-sync python scripts/release/components.py PLATFORM OUTPUT
+    uv run --no-sync python scripts/release/components.py PLATFORM DIRECTORY
 
-PLATFORM is `darwin-aarch64`, `windows-x86_64` or `linux-x86_64`. The list describes what the
+PLATFORM is `darwin-aarch64`, `windows-x86_64` or `linux-x86_64`; the list is written to
+DIRECTORY as `spot64-<version>-<platform>.cdx.json` (`list_name`). The list describes what the
 installer ships: the frozen server's Python distributions (by their copied metadata and by the
 code in its module archive), its interpreter with the libraries built into it, the Rust crates
 of the desktop shell's licence inventory, the web client's bundled packages, service worker
@@ -762,13 +763,21 @@ def component_list(root: Path, platform: str) -> dict[str, Any]:
     }
 
 
+def list_name(version: str, platform: str) -> str:
+    """The release asset name of a platform's component list; verify.py expects it."""
+    return f"spot64-{version}-{platform}.cdx.json"
+
+
 def main(argv: list[str]) -> int:
     if len(argv) != 2:
-        print("usage: components.py PLATFORM OUTPUT", file=sys.stderr)
+        print("usage: components.py PLATFORM DIRECTORY", file=sys.stderr)
         return 2
-    platform, output = argv
+    platform, directory = argv
     document = component_list(ROOT, platform)
-    Path(output).write_text(json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    output = Path(directory) / list_name(document["metadata"]["component"]["version"], platform)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"Wrote {output}: {len(document['components'])} components")
     return 0
 
 

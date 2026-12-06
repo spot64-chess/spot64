@@ -493,7 +493,7 @@ def test_writes_the_list_from_the_command_line(
     root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(components, "ROOT", root)
-    output = tmp_path / "list.cdx.json"
-    assert components.main(["linux-x86_64", str(output)]) == 0
+    assert components.main(["linux-x86_64", str(tmp_path / "lists")]) == 0
+    output = tmp_path / "lists" / "spot64-0.9.0-preview.20261207.1-linux-x86_64.cdx.json"
     assert json.loads(output.read_text())["metadata"]["component"]["name"] == "Spot64"
     assert components.main(["linux-x86_64"]) == 2
