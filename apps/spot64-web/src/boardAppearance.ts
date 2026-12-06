@@ -133,6 +133,29 @@ export function saveGlide(glide: Glide): boolean {
   } catch { return false; }
 }
 
+/** How fast a game plays by itself. Auto needs a review: it hurries through quiet moves and
+ * stops at each turning point. */
+export const REPLAY_SPEED_OPTIONS = [
+  { value: '1x', label: '1×', ms: 1400 },
+  { value: '2x', label: '2×', ms: 700 },
+  { value: 'auto', label: 'Auto', ms: 700 },
+] as const;
+export type ReplaySpeed = typeof REPLAY_SPEED_OPTIONS[number]['value'];
+const REPLAY_SPEED_KEY = 'spot64-replay-speed';
+let sessionReplaySpeed: ReplaySpeed | undefined;
+
+export function readReplaySpeed(): ReplaySpeed {
+  return readChoice(REPLAY_SPEED_KEY, REPLAY_SPEED_OPTIONS, sessionReplaySpeed) ?? '1x';
+}
+
+export function saveReplaySpeed(speed: ReplaySpeed): boolean {
+  sessionReplaySpeed = speed;
+  try {
+    localStorage.setItem(REPLAY_SPEED_KEY, speed);
+    return true;
+  } catch { return false; }
+}
+
 /** Chessground's animation settings. A reduced-motion preference wins over the setting. */
 export function boardAnimation(reduced = false): { enabled: boolean; duration: number } {
   const duration = GLIDE_OPTIONS.find(option => option.value === readGlide())!.ms;

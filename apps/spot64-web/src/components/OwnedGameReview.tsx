@@ -16,6 +16,7 @@ import type { BotRead, GameAnalysisStatusRead, GameReviewRead, PlaySessionRead, 
 import { CoachBoard } from './CoachBoard';
 import { CriticalMomentReview } from './CriticalMomentReview';
 import { ReviewProbabilityGraph } from './ReviewProbabilityGraph';
+import { reviewTurningPoints } from './turningPoints';
 import { skillLabel } from '../labels';
 import { gamePlayers } from './gameLabel';
 import { GameDeletionDialog } from './GameDeletionDialog';
@@ -125,6 +126,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     : gameTree({ initial_fen: initialFen, moves }), [initialFen, moves]);
   const tree = useMemo(() => base && review && withBetterMoves(explored?.base === base ? explored.tree : base, review), [base, explored, review]);
   const lastPly = review?.moves.at(-1)?.ply ?? 0;
+  const turns = useMemo(() => review ? reviewTurningPoints(review) : undefined, [review]);
   // A reloaded review drops the lines tried on the old one.
   const selected = tree?.nodes[selectedId] ? selectedId : 0;
   const onGame = selected <= lastPly;
@@ -275,7 +277,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     </>}
     {review && <>
       {tree && replay && node && <AnalysisDesk boardLabel="Selected game position" panesLabel="Review controls" title="Game review"
-        replayLabel="Replay controls" replayRole="navigation" tree={tree} selected={selected} onSelect={select}
+        replayLabel="Replay controls" replayRole="navigation" tree={tree} selected={selected} onSelect={select} turns={turns}
         engineOn={engine.evaluation.state !== 'off'} onEngine={() => { setPreview(null); engine.toggle(); }} probability={probability}
         score={best ? evaluationLabel(best) : probability === null ? null : `${Math.round(probability * 100)}%`}
         board={(bar, flipped) => <div className="owned-review-board">

@@ -105,6 +105,9 @@
 .app-shell[data-viewport='phone'] .analysis-desk .replay-rail > :is([data-step='First'], [data-step='Last'], .replay-rail__slider) { display: none; }
 .app-shell[data-viewport='phone'] .analysis-desk .replay-rail > .replay-rail__phone { display: grid; }
 .app-shell[data-viewport='phone'] .analysis-desk .replay-rail svg { width: 26px; height: 26px; }
+/* A review adds the turning points and Auto. The board already faces the player's side, so Flip makes room, down to 336 px. */
+.app-shell[data-viewport='phone'] .analysis-desk .replay-rail[data-turns] > button { min-width: 40px; }
+.app-shell[data-viewport='phone'] .analysis-desk .replay-rail[data-turns] > [data-tool='flip'] { display: none; }
 .app-shell[data-viewport='phone'] .analysis-desk__table { gap: 0; }
 .app-shell[data-viewport='phone'] .analysis-screen > .analysis-header .analysis-header__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .app-shell[data-viewport='phone'] .analysis-screen:has(.analysis-desk) { gap: 0; }
