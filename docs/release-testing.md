@@ -111,11 +111,11 @@ Today a rebuild on another machine matches the files that don't depend on the bu
 | Linux | `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libfuse2` |
 | Windows | MSYS2 with `mingw-w64-x86_64-gcc` and `mingw-w64-x86_64-make`, its `mingw64/bin` on `PATH`, and Git Bash for the commands below |
 
-**2. Build from the tag.** For a Preview build, run the stamp line with the build's tag; skip it for a Stable release. Use `--bundles app` on macOS, `nsis` on Windows and `appimage` on Linux. No signing key is needed.
+**2. Build from the release's own tag:** `vX.Y.Z` for a Stable release, `vX.Y.Z-preview.YYYYMMDD.N` for a Preview build (a Preview build is not the Stable tag of its version). For a Preview build, also run the stamp line with that tag, as the Release workflow does; skip it for a Stable release. Use `--bundles app` on macOS, `nsis` on Windows and `appimage` on Linux, where the Release workflow also sets `NO_STRIP=true` and `APPIMAGE_EXTRACT_AND_RUN=1`. No signing key is needed.
 
 ```sh
-git clone https://github.com/spot64-chess/spot64 && cd spot64 && git checkout vX.Y.Z
-uv run --no-project --python-preference only-managed python scripts/release/preview.py stamp vX.Y.Z-preview.YYYYMMDD.N
+git clone https://github.com/spot64-chess/spot64 && cd spot64 && git checkout <release tag>
+uv run --no-project --python-preference only-managed python scripts/release/preview.py stamp <release tag>
 uv sync --frozen --all-groups --python-preference only-managed
 pnpm install --frozen-lockfile
 pnpm --dir apps/spot64-web build
@@ -136,7 +136,7 @@ diff <(jq -S '[.components[] | {name, version, licenses}]' spot64-X.Y.Z-<platfor
 |---|---|---|
 | macOS | `mkdir released && tar -xzf Spot64_*.app.tar.gz -C released` | `apps/spot64-desktop/src-tauri/target/release/bundle/macos/Spot64.app` |
 | Windows | `7z x Spot64_*_x64-setup.exe -oreleased` (7-Zip unpacks the installer without running it) | the same command on `target/release/bundle/nsis/*-setup.exe`, into `rebuilt` |
-| Linux | `chmod +x Spot64_*.AppImage && ./Spot64_*.AppImage --appimage-extract` (this runs the AppImage's own unpacker) | `apps/spot64-desktop/src-tauri/target/release/bundle/appimage/Spot64.AppDir` |
+| Linux | `chmod +x Spot64_*.AppImage && ./Spot64_*.AppImage --appimage-extract` (this runs the AppImage's own unpacker and writes `squashfs-root`) | `apps/spot64-desktop/src-tauri/target/release/bundle/appimage/Spot64.AppDir` |
 
 Then compare, for example on macOS:
 
@@ -145,7 +145,7 @@ uv run --no-sync python scripts/release/compare.py released/Spot64.app \
   apps/spot64-desktop/src-tauri/target/release/bundle/macos/Spot64.app
 ```
 
-It prints every file that differs or exists on one side only, with its reason, then a count. It exits 0 when every difference is a known one, and 1 when any is not: report that as a `bug` with the release, platform and the files it names.
+It prints every file that differs or exists on one side only, with its reason, then a count. A known difference may change a file's bytes; only a signature or the interpreter's licence files may also be missing or extra. It exits 0 when every difference is a known one, and 1 when any is not: report that as a `bug` with the release, platform and the files it names.
 
 **Known differences** (the list in `scripts/release/compare.py`):
 
