@@ -76,16 +76,21 @@ ui_access() {
   # The access checks (apps/spot64-web/tests/design/access.ts: contrast, keyboard
   # access, reduced motion) and the design picture suite (screens.ts) against a
   # real server. The pictures go to docs/design/screens/check/, which git ignores.
-  # Needs Stockfish on PATH.
+  # The pictures are taken even when the access checks fail, so they are there to
+  # review; each run keeps its failing screens in its own folder. Needs Stockfish on PATH.
+  local failed=0
   echo "== frontend: install =="
   (cd apps/spot64-web && pnpm install --frozen-lockfile)
 
   echo "== frontend: UI access checks =="
   (cd apps/spot64-web && pnpm exec playwright test -c tests/design/playwright.config.ts \
-    --project light-desktop --project light-phone --project dark-desktop --project dark-phone)
+    --project light-desktop --project light-phone --project dark-desktop --project dark-phone) || failed=1
 
   echo "== frontend: design pictures (docs/design/screens/check) =="
-  (cd apps/spot64-web && SCREENS_SET=check pnpm exec playwright test -c tests/design/playwright.config.ts)
+  (cd apps/spot64-web && SCREENS_SET=check pnpm exec playwright test -c tests/design/playwright.config.ts \
+    --output test-results/design-pictures) || failed=1
+
+  return "$failed"
 }
 
 desktop() {
