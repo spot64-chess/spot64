@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.metadata
 import json
 import sys
 from pathlib import Path
@@ -33,11 +34,24 @@ METADATA = {
     "fsrs-6.3.3": (
         "Name: fsrs\nVersion: 6.3.3\nClassifier: License :: OSI Approved :: MIT License\n"
     ),
+    "pyinstaller-6.22.3": (
+        "Name: pyinstaller\nVersion: 6.22.3\nLicense: GPLv2-or-later with a special exception "
+        "which allows to use PyInstaller to build and distribute non-free programs\n"
+    ),
 }
+# Code in the server's module archive whose metadata only the build environment has.
+ENVIRONMENT = {
+    "rich": (
+        "Name: rich\nVersion: 15.0.0\nClassifier: License :: OSI Approved :: MIT License\n"
+        "Classifier: License :: OSI Approved :: Apache Software License\n"
+    ),
+}
+MODULES = {"fastapi", "mako", "rich", "spot64", "json", "pyimod01_archive", "_sysconfigdata__x"}
 WEB_LICENSES = (
     "# Licenses\n\nThe app bundles dependencies which contain the following licenses:\n\n"
     "## @tauri-apps/api - 2.12.4 (Apache-2.0 OR MIT)\n\nApache License\n\n"
-    "## chessground - 9.2.1 (GPL-3.0-or-later)\n\nGPL\n"
+    "## chessground - 9.2.1 (GPL-3.0-or-later)\n\nGPL\n\n"
+    "## workbox-window - 7.4.1 (MIT)\n\nMIT\n"
 )
 
 
@@ -85,6 +99,8 @@ def checkout(root: Path, suffix: str = "") -> None:
     for directory, metadata in METADATA.items():
         write(internal / f"{directory}.dist-info" / "METADATA", metadata)
     write(internal / "spot64" / "content" / "tablebases" / "KQvK.rtbw", b"table")
+    for key in ("cpython", "zlib", "bdb"):
+        write(internal / "notices" / "python" / "components" / f"LICENSE.{key}.txt", key)
     for engine in components.ENGINES:
         write(resources / engine / f"{engine}{suffix}", f"{engine} binary".encode())
     write(resources / "stockfish" / "nn-one.nnue", b"net one")
@@ -96,6 +112,9 @@ def checkout(root: Path, suffix: str = "") -> None:
             write(web / pattern.replace("*", "x.svg"), name)
     write(web / "pieces" / "NOTICE.txt", "notice")
     write(web / "index.html", "<html></html>")
+    write(web / "workbox-1a2b.js", 'self["workbox:core:7.4.0"];self["workbox:window:7.4.0"]')
+    package = root / "node_modules" / ".pnpm" / "workbox-core@7.4.1" / "node_modules"
+    write(package / "workbox-core" / "package.json", '{"version": "7.4.1", "license": "MIT"}')
 
 
 @pytest.fixture
@@ -107,6 +126,17 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         components,
         "build_server_module",
         lambda root: SimpleNamespace(pinned_engine_files=lambda dockerfile: PINS),
+    )
+    monkeypatch.setattr(components, "bundled_modules", lambda executable: set(MODULES))
+    monkeypatch.setattr(
+        importlib.metadata,
+        "packages_distributions",
+        lambda: {"fastapi": ["fastapi"], "mako": ["Mako"], "rich": ["rich"]},
+    )
+    monkeypatch.setattr(
+        importlib.metadata,
+        "distribution",
+        lambda name: SimpleNamespace(read_text=lambda file: ENVIRONMENT[name]),
     )
     repository = tmp_path / "repo"
     write(repository / "Dockerfile", "FROM scratch\n")
@@ -153,6 +183,52 @@ def test_lists_every_shipped_part_with_its_licence_version_and_digest(root: Path
     assert named(document, "Fathom")["version"] == "c9c6fef0"
     assert named(document, "CPython")["purl"].endswith("?build=20261201")
     assert "Syzygy KQvK.rtbw" in names
+
+
+def test_lists_server_code_whose_metadata_was_not_copied(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    document = components.component_list(root, "darwin-aarch64")
+    rich = named(document, "rich")
+    assert rich["purl"] == "pkg:pypi/rich@15.0.0"
+    # Two classifiers are two licences, not a choice the metadata never states.
+    assert rich["licenses"] == [
+        {"license": {"name": "MIT License"}},
+        {"license": {"name": "Apache Software License"}},
+    ]
+    assert named(document, "pyinstaller")["licenses"] == [
+        {"expression": "GPL-2.0-or-later WITH Bootloader-exception"}
+    ]
+    monkeypatch.setattr(components, "bundled_modules", lambda executable: MODULES | {"vendor"})
+    with pytest.raises(ValueError, match="module vendor belongs to no distribution"):
+        components.component_list(root, "darwin-aarch64")
+
+
+def test_lists_the_libraries_built_into_the_interpreter(root: Path) -> None:
+    cpython = named(components.component_list(root, "darwin-aarch64"), "CPython")
+    assert cpython["licenses"] == [{"expression": "Python-2.0"}]
+    parts = {part["name"]: part for part in cpython["components"]}
+    assert set(parts) == {"zlib", "bdb"}
+    assert parts["zlib"]["licenses"] == [{"expression": "Zlib"}]
+    assert parts["zlib"]["version"]
+    assert parts["bdb"]["licenses"] == [
+        {
+            "license": {
+                "name": "See _internal/notices/python/components/LICENSE.bdb.txt in the "
+                "frozen server"
+            }
+        }
+    ]
+
+
+def test_lists_the_service_worker_packages_from_their_installs(root: Path) -> None:
+    document = components.component_list(root, "darwin-aarch64")
+    core = named(document, "workbox-core")
+    assert (core["version"], core["licenses"]) == ("7.4.1", [{"expression": "MIT"}])
+    assert named(document, "workbox-window")["version"] == "7.4.1"
+    write(root / components.WEB / "sw.js", 'self["workbox:routing:7.4.0"]')
+    with pytest.raises(ValueError, match="one installed workbox-routing"):
+        components.component_list(root, "darwin-aarch64")
 
 
 def test_the_same_build_gives_the_same_list_and_a_changed_engine_a_new_one(root: Path) -> None:

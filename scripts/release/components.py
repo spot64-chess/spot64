@@ -1,21 +1,24 @@
 """Write the component list of one platform's desktop build as CycloneDX 1.5 JSON.
 
-Run on the build runner after `scripts/build-server.py` and the web build, with the build's
-own managed interpreter, before or after Tauri's bundle step:
+Run on the build runner after `scripts/build-server.py`, the web build and Tauri's bundle
+step, with the build's own managed interpreter and environment:
 
     uv run --no-sync python scripts/release/components.py PLATFORM OUTPUT
 
 PLATFORM is `darwin-aarch64`, `windows-x86_64` or `linux-x86_64`. The list describes what the
-installer ships: the frozen server's Python distributions and its interpreter, the Rust crates
-of the desktop shell's licence inventory, the web client's bundled packages and assets, and
-the engines with their networks and pinned sources. It reads files only; it never executes
-anything from the build. The same inputs give the same bytes.
+installer ships: the frozen server's Python distributions (by their copied metadata and by the
+code in its module archive), its interpreter with the libraries built into it, the Rust crates
+of the desktop shell's licence inventory, the web client's bundled packages, service worker
+code and assets, and the engines with their networks and pinned sources. It reads files only;
+it never executes anything from the build. The same inputs give the same bytes.
 """
 
 from __future__ import annotations
 
 import fnmatch
 import hashlib
+import importlib
+import importlib.metadata
 import importlib.util
 import json
 import re
@@ -23,6 +26,7 @@ import sys
 import tomllib
 import uuid
 from collections.abc import Iterable
+from email.message import Message
 from email.parser import Parser
 from pathlib import Path
 from typing import Any
@@ -49,6 +53,28 @@ ENGINES = {
 # Networks that ship beside an engine but come from inside its source archive.
 INNER_NETWORKS = {"arasan": ("arasanv8-20261005.nnue",)}
 FATHOM = ("fathom-", "Fathom", "MIT", "https://github.com/jdart1/Fathom")
+# Libraries python-build-standalone builds into the interpreter, by the licence file the
+# frozen server ships for each (notices/python/components/LICENSE.<key>.txt): display name and
+# SPDX licence where the file is plainly that licence. Any other file is listed by its key
+# with the shipped file as its licence.
+INTERPRETER_LIBRARIES = {
+    "bzip2": ("bzip2", "bzip2-1.0.6"),
+    "expat": ("Expat", "MIT"),
+    "libffi": ("libffi", "MIT"),
+    "liblzma": ("liblzma", "0BSD"),
+    "mpdecimal": ("mpdecimal", "BSD-2-Clause"),
+    "openssl-1.1": ("OpenSSL 1.1", "OpenSSL"),
+    "openssl-3": ("OpenSSL", "Apache-2.0"),
+    "sqlite": ("SQLite", None),
+    "tcl": ("Tcl", "TCL"),
+    "zlib": ("zlib", "Zlib"),
+}
+# Python distributions whose metadata states no SPDX expression, with their project's licence.
+PYTHON_LICENSES = {"pyinstaller": "GPL-2.0-or-later WITH Bootloader-exception"}
+# Modules PyInstaller itself adds to the frozen server's archive.
+FREEZER_MODULES = re.compile(r"_sysconfigdata_\w*|pyimod\d+_\w+|pyi_\w+")
+# Workbox modules mark themselves in the service worker the web build generates.
+WORKBOX = re.compile(r"workbox:([a-z-]+):[0-9.]+")
 # Web client assets outside the package manager, as named in THIRD_PARTY_NOTICES.md (and, for
 # the piece sets, apps/spot64-web/public/pieces/NOTICE.txt), with the shipped paths each covers.
 ASSETS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
@@ -93,12 +119,11 @@ def hashes(*paths: Path) -> list[dict[str, str]]:
     return [{"alg": "SHA-256", "content": sha256(path)} for path in paths]
 
 
-def licenses(expression: str | None, name: str | None = None) -> list[dict[str, Any]]:
+def licenses(expression: str | None, *names: str) -> list[dict[str, Any]]:
+    """An SPDX expression, or else each named licence the metadata states, all of which apply."""
     if expression:
         return [{"expression": expression}]
-    if name:
-        return [{"license": {"name": name}}]
-    return []
+    return [{"license": {"name": name}} for name in names]
 
 
 def build_server_module(root: Path) -> Any:
@@ -120,56 +145,122 @@ def release_version(root: Path) -> str:
     return version
 
 
-def interpreter() -> dict[str, Any]:
-    """The managed CPython the frozen server was built with (python-build-standalone)."""
+def library_versions() -> dict[str, str]:
+    """The versions of the libraries built into this interpreter that it reports itself."""
+    import decimal
+    import pyexpat
+    import sqlite3
+    import ssl
+    import zlib
+
+    # OPENSSL_VERSION_INFO cannot tell 3.5.0 from 3.5.9; the version string can.
+    openssl = ssl.OPENSSL_VERSION.split()[1]
+    return {
+        "openssl-3" if openssl.startswith("3.") else "openssl-1.1": openssl,
+        "sqlite": sqlite3.sqlite_version,
+        "zlib": zlib.ZLIB_RUNTIME_VERSION,
+        "expat": pyexpat.EXPAT_VERSION.removeprefix("expat_"),
+        "mpdecimal": str(getattr(decimal, "__libmpdec_version__")),
+    }
+
+
+def interpreter(server: Path) -> dict[str, Any]:
+    """The managed CPython the frozen server was built with (python-build-standalone), with
+    each library built into it that the server's interpreter notices name."""
     marker = Path(sys.base_prefix) / "BUILD"
     if not marker.is_file():
         raise ValueError("Run with the build's managed Python (python-build-standalone)")
     build = marker.read_text(encoding="utf-8").strip()
     version = ".".join(str(part) for part in sys.version_info[:3])
+    notices = sorted(server.rglob("notices/python/components/LICENSE.*.txt"))
+    if not notices:
+        raise ValueError(f"No interpreter component notices in {server}")
+    versions = library_versions()
+    parts = []
+    for path in notices:
+        key = path.name.removeprefix("LICENSE.").removesuffix(".txt")
+        if key == "cpython":
+            continue
+        name, expression = INTERPRETER_LIBRARIES.get(key, (key, None))
+        part: dict[str, Any] = {"type": "library", "name": name}
+        if key in versions:
+            part["version"] = versions[key]
+        shipped = path.relative_to(server).as_posix()
+        part["licenses"] = licenses(expression, f"See {shipped} in the frozen server")
+        parts.append(part)
     return {
         "type": "application",
         "name": "CPython",
         "version": version,
         "purl": f"pkg:generic/cpython@{version}?build={build}",
-        "licenses": licenses("PSF-2.0"),
+        "licenses": licenses("Python-2.0"),
         "properties": [{"name": "spot64:python-build-standalone", "value": build}],
+        "components": parts,
     }
 
 
-def python_distributions(server: Path) -> list[dict[str, Any]]:
-    """Every distribution whose metadata PyInstaller copied into the frozen server."""
+def normalized(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def bundled_modules(executable: Path) -> set[str]:
+    """The top-level modules in the frozen server's archive (PyInstaller's PYZ), which holds
+    code whose distribution metadata PyInstaller does not copy."""
+    readers = importlib.import_module("PyInstaller.archive.readers")
+    archive = readers.CArchiveReader(str(executable))
+    embedded = [name for name, entry in archive.toc.items() if entry[-1] == "z"]
+    if len(embedded) != 1:
+        raise ValueError(f"Expected one module archive in {executable}")
+    return {str(name).split(".")[0] for name in archive.open_embedded_archive(embedded[0]).toc}
+
+
+def python_component(metadata: Message) -> dict[str, Any]:
+    name, version = metadata["Name"], metadata["Version"]
+    if not name or not version:
+        raise ValueError(f"Incomplete metadata: {name or '(no name)'}")
+    declared = (metadata["License"] or "").strip()
+    classifiers = [
+        value.split(" :: ")[-1]
+        for value in metadata.get_all("Classifier") or []
+        if value.startswith("License :: ")
+    ]
+    # A multi-line License field is the licence text, not its name.
+    names = [declared] if declared and "\n" not in declared else classifiers
+    expression = metadata["License-Expression"] or PYTHON_LICENSES.get(normalized(name))
+    return {
+        "type": "library",
+        "name": name,
+        "version": version,
+        "purl": f"pkg:pypi/{normalized(name)}@{version}",
+        "licenses": licenses(expression, *names),
+    }
+
+
+def python_distributions(server: Path, executable: Path) -> list[dict[str, Any]]:
+    """Every distribution whose metadata PyInstaller copied into the frozen server, and every
+    distribution of this build's environment whose code is in the server's module archive."""
     found = sorted(server.rglob("*.dist-info"))
     if not found:
         raise ValueError(f"No Python distribution metadata in {server}")
-    components = []
+    shipped: dict[str, Message] = {}
     for directory in found:
         metadata = Parser().parsestr(
             (directory / "METADATA").read_text(encoding="utf-8"), headersonly=True
         )
-        name, version = metadata["Name"], metadata["Version"]
-        if not name or not version:
-            raise ValueError(f"Incomplete metadata: {directory.name}")
-        if name.lower() == "spot64":
+        shipped[normalized(metadata["Name"] or directory.name)] = metadata
+    owners = importlib.metadata.packages_distributions()
+    for module in sorted(bundled_modules(executable)):
+        if module in sys.stdlib_module_names or FREEZER_MODULES.fullmatch(module):
             continue
-        expression = metadata["License-Expression"]
-        declared = (metadata["License"] or "").strip()
-        classifiers = [
-            value.split(" :: ")[-1]
-            for value in metadata.get_all("Classifier") or []
-            if value.startswith("License :: ")
-        ]
-        named = declared if declared and "\n" not in declared and len(declared) <= 80 else None
-        components.append(
-            {
-                "type": "library",
-                "name": name,
-                "version": version,
-                "purl": f"pkg:pypi/{re.sub(r'[-_.]+', '-', name).lower()}@{version}",
-                "licenses": licenses(expression, named or (" OR ".join(classifiers) or None)),
-            }
-        )
-    return components
+        if module not in owners and normalized(module) not in shipped:
+            raise ValueError(f"The frozen server's module {module} belongs to no distribution")
+        for owner in owners.get(module, []):
+            if normalized(owner) not in shipped:
+                text = importlib.metadata.distribution(owner).read_text("METADATA") or ""
+                shipped[normalized(owner)] = Parser().parsestr(text, headersonly=True)
+    return [
+        python_component(metadata) for key, metadata in sorted(shipped.items()) if key != "spot64"
+    ]
 
 
 def rust_crates(notices: Path, lock_path: Path) -> list[dict[str, Any]]:
@@ -226,6 +317,34 @@ def web_packages(notices: Path) -> list[dict[str, Any]]:
         )
     if not components:
         raise ValueError("The web client's licence list names no packages")
+    return components
+
+
+def service_worker_packages(root: Path, web: Path, listed: set[str]) -> list[dict[str, Any]]:
+    """The Workbox packages whose code the web build put into the service worker. Vite's
+    licence list does not name them; their versions and licences come from node_modules."""
+    modules = {
+        f"workbox-{match}"
+        for path in sorted(web.rglob("*.js"))
+        for match in WORKBOX.findall(path.read_text(encoding="utf-8", errors="replace"))
+    }
+    components = []
+    for package in sorted(modules - listed):
+        installed = sorted((root / "node_modules" / ".pnpm").glob(f"{package}@*"))
+        if len(installed) != 1:
+            raise ValueError(f"Expected one installed {package} for the service worker")
+        manifest = json.loads(
+            (installed[0] / "node_modules" / package / "package.json").read_text(encoding="utf-8")
+        )
+        components.append(
+            {
+                "type": "library",
+                "name": package,
+                "version": manifest["version"],
+                "purl": f"pkg:npm/{package}@{manifest['version']}",
+                "licenses": licenses(manifest["license"]),
+            }
+        )
     return components
 
 
@@ -337,12 +456,14 @@ def component_list(root: Path, platform: str) -> dict[str, Any]:
     server = resources / "spot64-server"
     builder = build_server_module(root)
     pins = builder.pinned_engine_files((root / "Dockerfile").read_text(encoding="utf-8"))
+    web = web_packages(notices)
     components = sorted(
         [
-            interpreter(),
-            *python_distributions(server),
+            interpreter(server),
+            *python_distributions(server, server / f"spot64-server{PLATFORMS[platform]}"),
             *rust_crates(notices, root / SHELL / "Cargo.lock"),
-            *web_packages(notices),
+            *web,
+            *service_worker_packages(root, root / WEB, {item["name"] for item in web}),
             *engines(resources, PLATFORMS[platform], pins),
             *web_assets(root / WEB),
             *server_data(server),
