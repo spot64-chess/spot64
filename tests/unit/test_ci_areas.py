@@ -31,9 +31,11 @@ EVERY_AREA = {"python", "macos", "web", "ui", "desktop"}
         (["docs/content-examples.json"], {"python"}),
         # Fixture READMEs belong to the tests that read them.
         (["tests/fixtures/engine_traces/README.md"], {"python"}),
-        # The design suites load these two files, so the UI suites run for them.
+        # The design suites load these files, so the UI suites run for them.
         (["docs/lesson-packs-example.json"], {"python", "ui"}),
         (["tests/fixtures/reference_amateur_game.pgn"], {"python", "ui"}),
+        (["tests/fixtures/lichess_themes/puzzles.csv"], {"python", "ui"}),
+        (["tests/fixtures/lichess_themes/README.md"], {"python"}),
         (["apps/spot64-web/src/App.tsx"], {"web", "ui"}),
         (["apps/spot64-web/README.md"], {"web", "ui"}),
         (["apps/spot64-web/tests/design/screens.ts"], {"web", "ui"}),
@@ -71,6 +73,23 @@ def test_changed_paths_select_every_area_they_can_affect(
     paths: list[str], expected: set[str]
 ) -> None:
     assert ci_areas.select(paths) == expected
+
+
+DESIGN_SUITES = SCRIPT.parents[1] / "apps/spot64-web/tests/design"
+# A repository path the design suites open: resolve(ROOT, '<path>') in TypeScript,
+# ROOT / "<path>" in Python.
+SUITE_PATH = re.compile(r"resolve\(ROOT, '([^']+)'" r'|ROOT / "([^"]+)"')
+
+
+def test_every_file_the_design_suites_read_runs_the_ui_suites() -> None:
+    read = {
+        ts or py
+        for file in sorted(DESIGN_SUITES.iterdir())
+        if file.suffix in {".ts", ".py"}
+        for ts, py in SUITE_PATH.findall(file.read_text(encoding="utf-8"))
+    }
+    assert "tests/fixtures/lichess_themes/puzzles.csv" in read
+    assert [path for path in sorted(read) if "ui" not in ci_areas.areas_for(path)] == []
 
 
 # Evaluation tools that run only from a developer's shell, not in the app.

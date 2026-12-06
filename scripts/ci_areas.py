@@ -14,7 +14,7 @@ Python change runs on Linux and meets macOS on the next push to ``main`` or nigh
 
 ``ui`` is the UI layout checks and the access checks with the design pictures. They
 run for the files a screen shows or the design suites read: the web client, the
-server code, the schemas, the dependency files and the two fixtures the suites load.
+server code, the schemas, the dependency files and the fixtures the suites load.
 Scripts, Python tests, benchmarks and engine profiles change no screen.
 """
 
@@ -81,8 +81,9 @@ RULES: tuple[tuple[str, frozenset[str]], ...] = (
     ("src/spot64/cli/*", PYTHON_MACOS_UI),
     # Backend code: the server behind every screen.
     ("src/*", PYTHON_UI),
-    # The design suites load these two files (apps/spot64-web/tests/design).
+    # The design suites load these files (apps/spot64-web/tests/design).
     ("tests/fixtures/reference_amateur_game.pgn", PYTHON_UI),
+    ("tests/fixtures/lichess_themes/puzzles.csv", PYTHON_UI),
     ("docs/lesson-packs-example.json", PYTHON_UI),
     # Tests, benchmarks and tools.
     ("tests/*", PYTHON),
