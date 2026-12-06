@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- For contributors, pull requests move faster. CI runs the UI access checks and pictures as four jobs at once, one per project, keeping each project's pictures as its own `ui-pictures-<project>` artifact, and runs the UI suites only for changes to what a screen can show, not for changes to scripts, Python tests, benchmarks or engine profiles; `UI_PROJECTS=<project> scripts/check.sh ui-access` runs one project locally. Rules 35 to 39 in `CONTRIBUTING.md` ask contributors to run the UI suites locally only for the screens a change touches, to start the next ticket while CI and the review run, to ask for the review as soon as the pull request opens and answer it in one push, and let a reviewed pull request that changes no `CODEOWNERS` path merge itself when `Gate` passes.
 - Contributors can assess a fresh position with Stockfish 11 and see its 13 factors, signed score for White, full best line and reviewed group or reason for exclusion.
 - Contributors can replay the 56 reviewed coaching groups against the original Stockfish 11 assessments and see any positions whose group changed.
 - For contributors, rule 34 in `CONTRIBUTING.md`: a pull request that changes what a screen shows includes before-and-after screenshots at each size it changes, in its description or a comment, and the pull request template asks for them.
