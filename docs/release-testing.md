@@ -65,4 +65,95 @@ On `mac`, for every release, check both directions:
 
 - `scripts/check.sh` with every section passes on the commit that `vX.Y.Z` tags.
 - On that commit, CI's desktop jobs (the smoke test and installer builds on all three OSes, including the signed-update test), which every push to `release/X.Y` runs, and the Release workflow run for the tag are all green.
-- The release page has every installer, update bundle and `.sig` file plus `latest.json`, and `latest.json` names version `X.Y.Z`.
+- The release page has every installer, update bundle and `.sig` file, a component list `spot64-X.Y.Z-<platform>.cdx.json` for each of the three platforms, and `latest.json`, and `latest.json` names version `X.Y.Z`.
+- `gh attestation verify` passes for each installer, as [Check where a release came from](#check-where-a-release-came-from) describes.
+
+## Check where a release came from
+
+Each release lists its components per platform in `spot64-X.Y.Z-<platform>.cdx.json` (CycloneDX 1.5), for `darwin-aarch64`, `windows-x86_64` and `linux-x86_64`. Before publishing, the Release workflow verifies every installer, update bundle and component list, then records GitHub attestations for them: where each file was built, and which component list belongs to each platform's installers. Releases without component lists were published before this and have no attestations.
+
+With the [GitHub CLI](https://cli.github.com/), check a downloaded file:
+
+```sh
+gh attestation verify Spot64_X.Y.Z_aarch64.dmg -R spot64-chess/spot64 \
+  --signer-workflow spot64-chess/spot64/.github/workflows/release.yml
+```
+
+It passes only for a file that Spot64's Release workflow built and verified, and it prints the commit the file was built from. The same command works for the component list itself. To check that a component list was attested for an installer, add `--predicate-type https://cyclonedx.org/bom`:
+
+```sh
+gh attestation verify Spot64_X.Y.Z_aarch64.dmg -R spot64-chess/spot64 \
+  --signer-workflow spot64-chess/spot64/.github/workflows/release.yml \
+  --predicate-type https://cyclonedx.org/bom
+```
+
+| Platform | Its component list covers |
+|---|---|
+| `darwin-aarch64` | `.dmg`, `.app.tar.gz` |
+| `windows-x86_64` | `-setup.exe` |
+| `linux-x86_64` | `.AppImage`, `.deb`; libraries only the AppImage bundles carry the property `spot64:installer` = `AppImage` |
+
+## Rebuild a release
+
+A rebuild checks that a release contains what its tag's source builds. The goal ([#163](https://github.com/spot64-chess/spot64/issues/163), decision (a)) is identical *unsigned* contents: the rebuilt app's files hash the same as the release's, and every known difference is listed. Installer bytes are not compared; DMG, NSIS and AppImage packaging and signing are not deterministic.
+
+Today a rebuild on another machine matches the files that don't depend on the build machine. Rebuilding `v0.3.0-preview.20261206.1` on a Mac matched 502 of the release's 536 app files; `scripts/release/compare.py` explains the rest. [#170](https://github.com/spot64-chess/spot64/issues/170) tracks making more of them match.
+
+**1. Use the release's tools.** The Release workflow (`.github/workflows/release.yml`) builds on GitHub's `macos-15`, `windows-latest` and `ubuntu-22.04` runners with:
+
+| Tool | Version |
+|---|---|
+| Rust | 1.99.1 |
+| Node.js and pnpm | 24 and 10.33.3 |
+| `cargo-about` | 0.8.2 (`cargo install cargo-about --version 0.8.2 --locked`) |
+| uv | the newest release when the workflow ran |
+| CPython | the version the component list's `CPython` entry names, and the python-build-standalone build in its `spot64:python-build-standalone` property; check `BUILD` in the interpreter's directory |
+| Linux | `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libfuse2` |
+| Windows | MSYS2 with `mingw-w64-x86_64-gcc` and `mingw-w64-x86_64-make`, its `mingw64/bin` on `PATH`, and Git Bash for the commands below |
+
+**2. Build from the tag.** For a Preview build, run the stamp line with the build's tag; skip it for a Stable release. Use `--bundles app` on macOS, `nsis` on Windows and `appimage` on Linux. No signing key is needed.
+
+```sh
+git clone https://github.com/spot64-chess/spot64 && cd spot64 && git checkout vX.Y.Z
+uv run --no-project --python-preference only-managed python scripts/release/preview.py stamp vX.Y.Z-preview.YYYYMMDD.N
+uv sync --frozen --all-groups --python-preference only-managed
+pnpm install --frozen-lockfile
+pnpm --dir apps/spot64-web build
+uv run --no-sync python scripts/build-server.py
+pnpm --dir apps/spot64-desktop tauri build --ci --config src-tauri/tauri.bundle.conf.json --bundles app
+```
+
+**3. Compare the component lists.** `uv run --no-sync python scripts/release/components.py <platform> rebuilt-list` writes the rebuild's list. Its components, versions and licences must equal the release's. Only digests of native files may differ, for the reasons below, and so may CPython's parts and, on Linux, the system packages' versions when the rebuild's interpreter or packages aren't the release's:
+
+```sh
+diff <(jq -S '[.components[] | {name, version, licenses}]' spot64-X.Y.Z-<platform>.cdx.json) \
+  <(jq -S '[.components[] | {name, version, licenses}]' rebuilt-list/spot64-X.Y.Z-<platform>.cdx.json)
+```
+
+**4. Unpack both and compare the files.** Check the release file's digest first ([how](getting-started.md#open-an-unsigned-installer-safely)).
+
+| Platform | Unpack the release | Rebuilt files |
+|---|---|---|
+| macOS | `mkdir released && tar -xzf Spot64_*.app.tar.gz -C released` | `apps/spot64-desktop/src-tauri/target/release/bundle/macos/Spot64.app` |
+| Windows | `7z x Spot64_*_x64-setup.exe -oreleased` (7-Zip unpacks the installer without running it) | the same command on `target/release/bundle/nsis/*-setup.exe`, into `rebuilt` |
+| Linux | `chmod +x Spot64_*.AppImage && ./Spot64_*.AppImage --appimage-extract` (this runs the AppImage's own unpacker) | `apps/spot64-desktop/src-tauri/target/release/bundle/appimage/Spot64.AppDir` |
+
+Then compare, for example on macOS:
+
+```sh
+uv run --no-sync python scripts/release/compare.py released/Spot64.app \
+  apps/spot64-desktop/src-tauri/target/release/bundle/macos/Spot64.app
+```
+
+It prints every file that differs or exists on one side only, with its reason, then a count. It exits 0 when every difference is a known one, and 1 when any is not: report that as a `bug` with the release, platform and the files it names.
+
+**Known differences** (the list in `scripts/release/compare.py`):
+
+| Difference | Files | Why |
+|---|---|---|
+| Signatures | `_CodeSignature/*`, `*.sig` | A signature covers the signed bytes, and the release's update signatures need the private key. |
+| Interpreter build | `libpython3*`, `python3*.dll`, the interpreter's licence files | Matches only with the exact CPython build the component list names. uv picks the build for a version, so another uv release can install another build or patch release. |
+| Build metadata | `*.dist-info/RECORD`, `direct_url.json`, `uv_cache.json`, `base_library.zip`, `notices/rust-licenses.json` | Written with the build machine's checkout path, cargo home and times. |
+| Native code | the desktop binary, the frozen server's executable, the engines, `*.dylib`, `*.so`, `*.pyd`, `*.dll`, `*.exe`, the AppImage's `AppRun` and bundled libraries | Built, linked or ad-hoc signed by the build machine's compiler, SDK and system packages, at its checkout path; PyInstaller also re-signs the libraries it collects on macOS. They match only with the same tools, packages and path. |
+
+Everything else must match: the notices, the engines' networks, the tablebases, and the Python packages' metadata and licence files. The web client and the server's Python code are inside the desktop binary and the server's executable, so they are compared through the component list in step 3.

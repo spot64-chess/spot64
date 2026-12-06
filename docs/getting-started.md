@@ -33,6 +33,8 @@ Spot64 is a free project with one developer, and it does not pay for Apple Devel
 
 If the values differ, delete the file and download it again. Do not open a file whose digest does not match.
 
+Releases that include a component list per platform (`spot64-<version>-<platform>.cdx.json`) also carry GitHub attestations. With the GitHub CLI, `gh attestation verify <your file> -R spot64-chess/spot64` additionally confirms that Spot64's Release workflow built and verified that file, and names the commit it came from. See [Check where a release came from](release-testing.md#check-where-a-release-came-from), which also explains how to rebuild a release yourself.
+
 **3. macOS: allow Spot64 once.**
 
 1. Drag Spot64 to **Applications** and open it. macOS refuses because it cannot verify the developer. Choose **Done**, not **Move to Trash**.
