@@ -21,7 +21,8 @@ const test = base.extend<object, { data: Seed }>({
 
 const ROOT = resolve(import.meta.dirname, '../../../..');
 const button = (page: Page, name: string | RegExp) => page.getByRole('main').getByRole('button', { name, exact: typeof name === 'string' });
-const shows = (page: Page, text: string | RegExp) => expect(page.getByRole('main').getByText(text).first()).toBeVisible({ timeout: 60_000 });
+// The first visible match: on a phone, Settings lists its sections in a closed menu before their headings.
+const shows = (page: Page, text: string | RegExp) => expect(page.getByRole('main').getByText(text).filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 });
 
 /** Every seeded puzzle is a mate in one, so the legal moves hold the answer. */
 function answers(fen: string): { right: string; wrong: string } {
@@ -42,7 +43,7 @@ test.describe('without data', () => {
   for (const [name, path, text] of [
     ['today-empty', '/', 'Your starting point'],
     ['games-empty', '/games', 'No games yet'],
-    ['training-empty', '/training', 'No training lessons available'],
+    ['training-empty', '/training', 'No lessons yet'],
     ['profile-empty', '/profile', 'Your skills'],
     ['coach-empty', '/coach', 'No students share with you yet'],
     ['not-found', '/no-such-page', 'Page not found'],
@@ -60,7 +61,7 @@ test.describe('without data', () => {
     await page.route('**/v1/puzzles/modes', route => route.fulfill({ json: { themes: [], streak: { current: 0, best: 0, reset_reason: null } } }));
     await page.route('**/v1/puzzles/active', route => route.fulfill({ json: { status: 'empty', run: null, daily: null, streak: null, message: 'No puzzle catalog is installed.' } }));
     await page.goto('/puzzles');
-    await shows(page, 'Build your puzzle library');
+    await shows(page, 'Get puzzles');
     await photograph(page, info, 'puzzles-empty');
   });
 });
@@ -220,7 +221,7 @@ test.describe('review and analysis', () => {
       await expect(explain).toBeEnabled({ timeout: 60_000 });
       await entry.fill(san);
       await entry.press('Enter');
-      await expect(page.getByText(`played ${san}.`).first()).toBeAttached();
+      await expect(page.getByText(new RegExp(`^After \\d+\\.+ ${san}\\.`)).first()).toBeAttached();
     }
     await expect(explain).toBeEnabled({ timeout: 60_000 });
     await photograph(page, info, 'analysis');
@@ -245,7 +246,10 @@ test.describe('review and analysis', () => {
 
   test('import-lessons and import-lesson', async ({ page }, info) => {
     await page.goto('/import');
-    await page.getByTestId('pgn-textarea').fill(readFileSync(resolve(ROOT, 'tests/fixtures/reference_amateur_game.pgn'), 'utf8'));
+    // The seeded player already has this game, and an exact copy is refused as a duplicate.
+    const pgn = readFileSync(resolve(ROOT, 'tests/fixtures/reference_amateur_game.pgn'), 'utf8')
+      .replace('"Reference amateur game"', `"Reference amateur game, imported in ${info.project.name}"`);
+    await page.getByTestId('pgn-textarea').fill(pgn);
     await page.getByLabel('Your side').selectOption('white');
     await page.getByTestId('import-btn').click();
     await expect(page.getByTestId('lessons-list')).toBeVisible({ timeout: 100_000 });
@@ -295,7 +299,7 @@ test.describe('training and puzzles', () => {
     await photograph(page, info, 'puzzle-hint');
     await entry.fill(wrong);
     await entry.press('Enter');
-    await shows(page, 'not the source move');
+    await shows(page, 'is not the solution');
     await photograph(page, info, 'puzzle-wrong');
     await button(page, 'Try again').click();
     await entry.fill(right);
@@ -326,11 +330,12 @@ test.describe('study, progress and settings', () => {
     const pack = JSON.parse(readFileSync(resolve(ROOT, 'docs/lesson-packs-example.json'), 'utf8')) as { id: string; lessons: object[] };
     // Each project installs its own copy, with only the sound lesson.
     const own = { ...pack, id: `${pack.id}-${info.project.name}`, lessons: pack.lessons.slice(0, 1) };
-    await page.getByLabel('Lesson pack JSON file').setInputFiles({ name: 'pack.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(own)) });
+    await page.getByLabel('Add a lesson pack file').setInputFiles({ name: 'pack.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(own)) });
     const open = button(page, /^Open Finish with the queen/).first();
+    // Only a checked (Ready) lesson has an Open button.
     await expect(async () => {
-      await button(page, 'Refresh lesson packs').click();
-      await expect(page.getByText('verified', { exact: true }).first()).toBeVisible({ timeout: 1500 });
+      await button(page, 'Refresh the list').click();
+      await expect(open).toBeVisible({ timeout: 1500 });
     }).toPass({ timeout: 60_000 });
     await photograph(page, info, 'library-pack');
     await open.click();
