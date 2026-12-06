@@ -151,11 +151,9 @@ def test_recorded_scores_owner_accuracy_graph_and_engine_free_get(
         assert move["loss"] == pytest.approx(policy.review_loss(before, after))
         assert after is not None
         assert move["white_probability"] == pytest.approx(1 - after if index % 2 == 0 else after)
+        assert move["band"] == policy.review_band(move["loss"])
         if move["mover"] == owner:
             losses.append(move["loss"])
-            assert move["band"] == policy.review_band(move["loss"])
-        else:
-            assert move["band"] is None
     assert review["total_owner_moves"] == len(losses)
     assert sum(review["band_counts"].values()) == len(losses)
     if losses:

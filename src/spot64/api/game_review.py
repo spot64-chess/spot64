@@ -281,7 +281,9 @@ def build_game_review(
         after = row.after_probability if row is not None else None
         loss = review_loss(before, after)
         is_owner = game.owner_color == mover
-        band = review_band(loss) if is_owner else None
+        # Every move gets a band, so replay can stop at the opponent's mistakes too;
+        # only the owner's count toward accuracy and band_counts.
+        band = review_band(loss)
         credit, credit_exclusion = (
             credit_projection.get(ply, (None, "missing source analysis"))
             if is_owner
@@ -289,7 +291,7 @@ def build_game_review(
         )
         if is_owner:
             total_owner_moves += 1
-            counts[review_band(loss)] += 1
+            counts[band] += 1
             if loss is not None:
                 owner_losses.append(loss)
         moves.append(
