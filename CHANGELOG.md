@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- For contributors, `scripts/release/components.py` writes the component list of one platform's desktop build as CycloneDX 1.5 JSON. It covers the interpreter and Python packages, the Rust crates, the web client's packages and separately licensed assets (fonts, icons, piece sets, board textures), the engines with their networks and pinned sources, and the tablebase files, each with its version, licence and SHA-256 digest where one is known. It refuses to run if a shipped font, piece set or texture has no listed licence.
 - For contributors, CI's new **UI access checks and pictures** job runs the access checks (contrast, keyboard access and reduced motion, in light and dark, on a desktop and a phone) and the design picture suite for web and Python changes, and keeps the picture of every screen as the `ui-pictures` artifact for 14 days. Locally, `scripts/check.sh ui-access` runs the same.
 
 ### Changed
