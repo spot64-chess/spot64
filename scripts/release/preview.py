@@ -128,6 +128,16 @@ def github(
     return json.loads(text) if text.strip() else None
 
 
+def main_pull_requests(commit: str) -> dict[int, str]:
+    """The merged pull requests into main that contain `commit`, by number, with their titles."""
+    return {
+        pr["number"]: " ".join(pr["title"].splitlines())
+        for page in github(f"commits/{commit}/pulls?per_page=100", paginate=True)
+        for pr in page
+        if pr["merged_at"] and pr["base"]["ref"] == "main"
+    }
+
+
 def merged_pr_notes(previous: str | None, head: str, shipped: Collection[int]) -> str:
     """The pull requests merged into main after `previous` up to `head`, as a `## Changes` list.
 
@@ -142,13 +152,12 @@ def merged_pr_notes(previous: str | None, head: str, shipped: Collection[int]) -
         if pages[0]["status"] not in {"ahead", "identical"}:
             raise ValueError(f"{previous} is not an ancestor of {head}")
         commits = [commit for page in pages for commit in page["commits"]]
-    prs: dict[int, str] = {}
-    for commit in commits:
-        pages = github(f"commits/{commit['sha']}/pulls?per_page=100", paginate=True)
-        for page in pages:
-            for pr in page:
-                if pr["merged_at"] and pr["base"]["ref"] == "main" and pr["number"] not in shipped:
-                    prs[pr["number"]] = " ".join(pr["title"].splitlines())
+    prs = {
+        number: title
+        for commit in commits
+        for number, title in main_pull_requests(commit["sha"]).items()
+        if number not in shipped
+    }
     if not prs:
         return "No pull requests merged since the previous build.\n"
     return "## Changes\n\n" + "".join(
@@ -176,19 +185,21 @@ def stable_on_main(stable: str, head: str) -> tuple[str, set[int]]:
     """Where the Stable release commit `stable` left main, and the pull requests picked onto it.
 
     A Stable release is tagged on its `release/X.Y` branch, which starts at the release
-    preparation merge on main (rule 32); a patch release adds fixes cherry-picked from main.
-    The merge base with `head` is that start, and the commits after it on the branch name their
-    pull requests as `(#N)` at the end of their first line.
+    preparation merge on main (rule 32); a patch release adds fixes from main, each picked with
+    `git cherry-pick -x`, whose `(cherry picked from commit <sha>)` line names the commit on main
+    and survives the squash merge into the branch. The merge base with `head` is that start.
     """
     pages = github(f"compare/{head}...{stable}?per_page=100", paginate=True)
     start: str = pages[0]["merge_base_commit"]["sha"]
-    picked = {
-        int(match[1])
+    sources = {
+        source
         for page in pages
         for commit in page["commits"]
-        if (match := re.search(r"\(#([0-9]+)\)$", commit["commit"]["message"].splitlines()[0]))
+        for source in re.findall(
+            r"^\(cherry picked from commit ([0-9a-f]{7,40})\)$", commit["commit"]["message"], re.M
+        )
     }
-    return start, picked
+    return start, {number for source in sources for number in main_pull_requests(source)}
 
 
 def notes_start(preview: str | None, stable: str | None, head: str) -> tuple[str | None, set[int]]:

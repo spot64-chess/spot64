@@ -604,7 +604,8 @@ def test_preview_notes_leave_out_pull_requests_of_a_stable_release_newer_than_th
         "tags?per_page=100": [tag_rows],
         "releases?per_page=100": [rows],
         # v0.2.0's release branch left main at the release preparation merge, after the last
-        # Preview build, and then took #110 from main as a cherry-pick.
+        # Preview build, and then took #110 from main: a cherry-pick (`-x`) merged by squash
+        # as #111, whose title carries both numbers.
         f"compare/{head}...stable-commit?per_page=100": [
             {
                 "status": "diverged",
@@ -612,12 +613,18 @@ def test_preview_notes_leave_out_pull_requests_of_a_stable_release_newer_than_th
                 "commits": [
                     {
                         "sha": "stable-commit",
-                        "commit": {"message": "fix: keep the clock (#110)\n\nPicked."},
+                        "commit": {
+                            "message": "fix: keep the clock (#110) (#111)\n\n"
+                            "* fix: keep the clock (#110)\n\nKeeps the clock running.\n\n"
+                            "(cherry picked from commit 0a1b2c3d)\n"
+                            "Signed-off-by: Tom <tom@example.com>"
+                        },
                     }
                 ],
             }
         ],
         "compare/preview-commit...release-prep": {"status": "ahead"},
+        "commits/0a1b2c3d/pulls?per_page=100": pr(110),
         # #105 and #106 merged before the release preparation merge, so they are not listed.
         f"compare/release-prep...{head}?per_page=100": [
             {"status": "ahead", "commits": [{"sha": "c108"}, {"sha": "c110"}]}
