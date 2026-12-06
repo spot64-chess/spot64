@@ -19,6 +19,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import quote
 
+from components import list_name
 from preview import python_version
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -30,6 +31,12 @@ LAYOUT = {
     "windows-latest": ("windows-x86_64", "*-setup.exe", ()),
     "ubuntu-22.04": ("linux-x86_64", "*.AppImage", ("*.deb",)),
 }
+# Every component list must carry these engines with the SHA-256 of their shipped executable.
+ENGINES = ("Arasan", "Caissa", "Stockfish")
+PACKAGE_KINDS = ("pkg:pypi/", "pkg:cargo/", "pkg:npm/")
+SHA256 = re.compile(r"[0-9a-f]{64}")
+# actions/attest takes a CycloneDX document only if it has a serial number.
+SERIAL = re.compile(r"urn:uuid:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 
 def release_identity(root: Path, event: str, tag: str) -> tuple[str, str]:
@@ -65,7 +72,9 @@ def release_identity(root: Path, event: str, tag: str) -> tuple[str, str]:
 
 def artifact_inventory(
     source: Path, *, preview: bool = False
-) -> tuple[list[Path], dict[str, Path]]:
+) -> tuple[list[Path], dict[str, Path], dict[str, Path]]:
+    """Every expected file once and nothing else: per platform, the signed updater bundle,
+    its manual installers and its component list (scripts/release/components.py)."""
     files = []
     for path in source.rglob("*"):
         if path.is_symlink():
@@ -76,6 +85,7 @@ def artifact_inventory(
             files.append(path)
     selected: list[Path] = []
     platforms = {}
+    lists = {}
     for runner, (platform, bundle_pattern, installers) in LAYOUT.items():
         directory = source / f"release-bundles-{runner}"
         if preview and platform == "linux-x86_64":
@@ -92,9 +102,52 @@ def artifact_inventory(
                     raise ValueError(f"Missing signature for {asset.name}")
                 selected.append(signature)
                 platforms[platform] = asset
+        matches = [path for path in directory.rglob("*.cdx.json") if path.is_file()]
+        if len(matches) != 1:
+            raise ValueError(f"Expected exactly one {platform} component list")
+        selected.append(matches[0])
+        lists[platform] = matches[0]
     if set(selected) != set(files) or len({path.name for path in files}) != len(files):
         raise ValueError("Unexpected, duplicate or unmatched release artifacts")
-    return selected, platforms
+    return selected, platforms, lists
+
+
+def verify_components(path: Path, version: str, platform: str) -> None:
+    """A platform's component list names this release and platform, lists packages of every
+    kind, gives each non-file component a licence and carries each engine with its digest."""
+    if path.name != list_name(version, platform):
+        raise ValueError(f"Expected component list {list_name(version, platform)}: {path.name}")
+    document = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(document, dict):
+        raise ValueError(f"{path.name} is not a JSON object")
+    subject = document.get("metadata", {}).get("component", {})
+    if (
+        (document.get("bomFormat"), document.get("specVersion")) != ("CycloneDX", "1.5")
+        or not SERIAL.fullmatch(str(document.get("serialNumber", "")))
+        or (subject.get("name"), subject.get("version")) != ("Spot64", version)
+        or {"name": "spot64:platform", "value": platform} not in subject.get("properties", [])
+    ):
+        raise ValueError(f"{path.name} is not a CycloneDX 1.5 list of Spot64 {version} {platform}")
+    parts = document.get("components", [])
+    for name in ENGINES:
+        found = [part for part in parts if part.get("name") == name]
+        digests = [
+            item.get("content", "")
+            for item in (found[0].get("hashes", []) if len(found) == 1 else [])
+            if item.get("alg") == "SHA-256"
+        ]
+        if len(digests) != 1 or not SHA256.fullmatch(digests[0]):
+            raise ValueError(f"{path.name} lacks the {name} engine with its SHA-256 digest")
+    for kind in PACKAGE_KINDS:
+        if not any(str(part.get("purl", "")).startswith(kind) for part in parts):
+            raise ValueError(f"{path.name} lists no {kind} components")
+    unlicensed = sorted(
+        str(part.get("name"))
+        for part in parts
+        if part.get("type") != "file" and not part.get("licenses")
+    )
+    if unlicensed:
+        raise ValueError(f"{path.name} names no licence for: {', '.join(unlicensed)}")
 
 
 def verify_signature(asset: Path, public_key: str, version: str) -> str:
@@ -139,7 +192,11 @@ def prepare(source: Path, output: Path) -> dict[str, object]:
     version, tag = release_identity(ROOT, os.environ["RELEASE_EVENT"], os.getenv("RELEASE_TAG", ""))
     if os.environ["RELEASE_REPOSITORY"] != REPOSITORY:
         raise ValueError("Unexpected release repository")
-    files, bundles = artifact_inventory(source, preview=os.environ["RELEASE_EVENT"] == "preview")
+    files, bundles, lists = artifact_inventory(
+        source, preview=os.environ["RELEASE_EVENT"] == "preview"
+    )
+    for platform, component_list in lists.items():
+        verify_components(component_list, version, platform)
     config = json.loads((ROOT / SHELL / "tauri.conf.json").read_text(encoding="utf-8"))
     public_key = config["plugins"]["updater"]["pubkey"]
     platforms = {}
@@ -174,7 +231,8 @@ def prepare(source: Path, output: Path) -> dict[str, object]:
             report.write(
                 f"### Verified release assets ({os.environ['RELEASE_EVENT']})\n\n"
                 "All three updater signatures and authenticated versions verified against "
-                "the committed production public key.\n\n"
+                "the committed production public key, and each platform's component list "
+                "names this version and carries every bundled engine.\n\n"
                 f"```json\n{content}```\n"
             )
     return manifest

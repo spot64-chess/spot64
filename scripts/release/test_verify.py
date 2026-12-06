@@ -7,6 +7,7 @@ import importlib.util
 import json
 import subprocess
 from pathlib import Path
+from typing import Any
 from unittest.mock import Mock
 
 import preview
@@ -36,9 +37,37 @@ def package(root: Path, version: str = "0.7.0") -> None:
     )
 
 
-def artifacts(root: Path) -> Path:
+def listing(version: str, platform: str) -> dict[str, Any]:
+    """The smallest component list verify.py accepts for one platform."""
+    digest = [{"alg": "SHA-256", "content": "0" * 64}]
+    mit = [{"expression": "MIT"}]
+    return {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.5",
+        "serialNumber": "urn:uuid:7aef875c-6422-5071-b028-46447db07fd0",
+        "metadata": {
+            "component": {
+                "name": "Spot64",
+                "version": version,
+                "properties": [{"name": "spot64:platform", "value": platform}],
+            }
+        },
+        "components": [
+            *[
+                {"type": "application", "name": name, "licenses": mit, "hashes": digest}
+                for name in verify.ENGINES
+            ],
+            {"type": "library", "name": "chess", "purl": "pkg:pypi/chess@1", "licenses": mit},
+            {"type": "library", "name": "serde", "purl": "pkg:cargo/serde@1", "licenses": mit},
+            {"type": "library", "name": "react", "purl": "pkg:npm/react@1", "licenses": mit},
+            {"type": "file", "name": "Syzygy KQvK.rtbw", "hashes": digest},
+        ],
+    }
+
+
+def artifacts(root: Path, version: str = "0.7.0") -> Path:
     source = root / "input"
-    for runner, (_, pattern, installers) in verify.LAYOUT.items():
+    for runner, (platform, pattern, installers) in verify.LAYOUT.items():
         folder = source / f"release-bundles-{runner}" / "bundle"
         folder.mkdir(parents=True)
         for item in (pattern, *installers):
@@ -46,6 +75,10 @@ def artifacts(root: Path) -> Path:
             asset.write_bytes(b"bundle")
             if item == pattern:
                 asset.with_name(asset.name + ".sig").write_text("public signature")
+        lists = source / f"release-bundles-{runner}" / "components"
+        lists.mkdir()
+        name = f"spot64-{version}-{platform}.cdx.json"
+        (lists / name).write_text(json.dumps(listing(version, platform)))
     return source
 
 
@@ -120,7 +153,8 @@ def test_dry_run_uses_shell_version_without_mutating_sources(tmp_path: Path) -> 
 
 
 @pytest.mark.parametrize(
-    "damage", ["signature", "bundle", "installer", "extra", "duplicate", "symlink"]
+    "damage",
+    ["signature", "bundle", "installer", "list", "second list", "extra", "duplicate", "symlink"],
 )
 def test_inventory_rejects_every_incomplete_or_unexpected_set(tmp_path: Path, damage: str) -> None:
     source = artifacts(tmp_path)
@@ -131,6 +165,10 @@ def test_inventory_rejects_every_incomplete_or_unexpected_set(tmp_path: Path, da
         bundle.unlink()
     elif damage == "installer":
         next(source.rglob("*.deb")).unlink()
+    elif damage == "list":
+        next(source.rglob("*linux-x86_64.cdx.json")).unlink()
+    elif damage == "second list":
+        (bundle.parent / "spot64-extra.cdx.json").write_text("{}")
     elif damage == "extra":
         (source / "unmatched.sig").write_text("extra")
     elif damage == "duplicate":
@@ -141,10 +179,13 @@ def test_inventory_rejects_every_incomplete_or_unexpected_set(tmp_path: Path, da
         verify.artifact_inventory(source)
 
 
-def test_inventory_requires_all_three_signed_platforms_and_installers(tmp_path: Path) -> None:
-    files, platforms = verify.artifact_inventory(artifacts(tmp_path))
-    assert len(files) == 8
-    assert set(platforms) == {"darwin-aarch64", "windows-x86_64", "linux-x86_64"}
+def test_inventory_requires_all_three_signed_platforms_installers_and_lists(
+    tmp_path: Path,
+) -> None:
+    files, platforms, lists = verify.artifact_inventory(artifacts(tmp_path))
+    assert len(files) == 11
+    assert set(platforms) == set(lists) == {"darwin-aarch64", "windows-x86_64", "linux-x86_64"}
+    assert lists["linux-x86_64"].name == "spot64-0.7.0-linux-x86_64.cdx.json"
 
 
 def test_preview_inventory_rejects_deb(tmp_path: Path) -> None:
@@ -152,9 +193,65 @@ def test_preview_inventory_rejects_deb(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="Unexpected"):
         verify.artifact_inventory(source, preview=True)
     next(source.rglob("*.deb")).unlink()
-    files, platforms = verify.artifact_inventory(source, preview=True)
-    assert len(files) == 7
+    files, platforms, _ = verify.artifact_inventory(source, preview=True)
+    assert len(files) == 10
     assert set(platforms) == {"darwin-aarch64", "windows-x86_64", "linux-x86_64"}
+
+
+def test_component_list_names_this_release_platform_and_engines(tmp_path: Path) -> None:
+    path = tmp_path / "spot64-0.7.0-linux-x86_64.cdx.json"
+    path.write_text(json.dumps(listing("0.7.0", "linux-x86_64")))
+    verify.verify_components(path, "0.7.0", "linux-x86_64")
+    with pytest.raises(ValueError, match="Expected component list"):
+        verify.verify_components(path, "0.7.1", "linux-x86_64")
+
+
+def damaged_list(document: dict[str, Any], damage: str) -> None:
+    subject = document["metadata"]["component"]
+    parts = document["components"]
+    if damage == "format":
+        document["specVersion"] = "1.4"
+    elif damage == "serial number":
+        del document["serialNumber"]
+    elif damage == "version":
+        subject["version"] = "0.6.1"
+    elif damage == "platform":
+        subject["properties"] = [{"name": "spot64:platform", "value": "windows-x86_64"}]
+    elif damage == "engine":
+        document["components"] = [part for part in parts if part["name"] != "Caissa"]
+    elif damage == "engine digest":
+        parts[0]["hashes"] = [{"alg": "SHA-256", "content": "not a digest"}]
+    elif damage == "two engines":
+        parts.append(dict(parts[0]))
+    elif damage == "package kind":
+        document["components"] = [
+            part for part in parts if not str(part.get("purl", "")).startswith("pkg:npm/")
+        ]
+    else:
+        del parts[3]["licenses"]
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        "format",
+        "serial number",
+        "version",
+        "platform",
+        "engine",
+        "engine digest",
+        "two engines",
+        "package kind",
+        "licence",
+    ],
+)
+def test_component_list_rejects_every_mismatch(tmp_path: Path, damage: str) -> None:
+    document = listing("0.7.0", "linux-x86_64")
+    damaged_list(document, damage)
+    path = tmp_path / "spot64-0.7.0-linux-x86_64.cdx.json"
+    path.write_text(json.dumps(document))
+    with pytest.raises(ValueError):
+        verify.verify_components(path, "0.7.0", "linux-x86_64")
 
 
 def encoded_signature(comment: str) -> str:
@@ -214,7 +311,7 @@ def test_prepare_outputs_only_verified_assets_with_inline_signatures(
     output = tmp_path / "output"
     manifest = verify.prepare(source, output)
     assert verifier.call_count == 3
-    assert len(list(output.iterdir())) == 9
+    assert len(list(output.iterdir())) == 12
     assert json.loads((output / "latest.json").read_text()) == manifest
     assert manifest["notes"].endswith("/releases/tag/v0.7.0")
     for platform in manifest["platforms"].values():
