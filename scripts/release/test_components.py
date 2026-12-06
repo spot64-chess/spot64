@@ -53,6 +53,13 @@ WEB_LICENSES = (
     "## chessground - 9.2.1 (GPL-3.0-or-later)\n\nGPL\n\n"
     "## workbox-window - 7.4.1 (MIT)\n\nMIT\n"
 )
+ELF = b"\x7fELF binary"
+DPKG_STATUS = (
+    "Package: libstdc++6\nStatus: install ok installed\nArchitecture: amd64\n"
+    "Version: 12.3.0-1ubuntu1~22.04\n\n"
+    "Package: libwebkit2gtk-4.1-0\nStatus: install ok installed\nArchitecture: amd64\n"
+    "Version: 2.48.7-0ubuntu0.22.04.1\nDescription: Web content engine\n more text: here\n"
+)
 
 
 def write(path: Path, content: str | bytes) -> Path:
@@ -101,6 +108,8 @@ def checkout(root: Path, suffix: str = "") -> None:
     write(internal / "spot64" / "content" / "tablebases" / "KQvK.rtbw", b"table")
     for key in ("cpython", "zlib", "bdb"):
         write(internal / "notices" / "python" / "components" / f"LICENSE.{key}.txt", key)
+    write(internal / "libstdc++.so.6", ELF)
+    write(internal / "libpython3.12.so.1.0", ELF)
     for engine in components.ENGINES:
         write(resources / engine / f"{engine}{suffix}", f"{engine} binary".encode())
     write(resources / "stockfish" / "nn-one.nnue", b"net one")
@@ -115,6 +124,10 @@ def checkout(root: Path, suffix: str = "") -> None:
     write(web / "workbox-1a2b.js", 'self["workbox:core:7.4.0"];self["workbox:window:7.4.0"]')
     package = root / "node_modules" / ".pnpm" / "workbox-core@7.4.1" / "node_modules"
     write(package / "workbox-core" / "package.json", '{"version": "7.4.1", "license": "MIT"}')
+    appdir = root / components.APPIMAGE / "Spot64.AppDir" / "usr" / "lib"
+    write(appdir / "libwebkit2gtk-4.1.so.0", ELF)
+    write(appdir / "gdk-pixbuf-2.0" / "loaders.cache", "not a library")
+    write(appdir / "Spot64" / "spot64-server" / "_internal" / "libstdc++.so.6", ELF)
 
 
 @pytest.fixture
@@ -138,6 +151,27 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "distribution",
         lambda name: SimpleNamespace(read_text=lambda file: ENVIRONMENT[name]),
     )
+    system = tmp_path / "system"
+    write(system / "status", DPKG_STATUS)
+    write(
+        system / "info" / "libstdc++6:amd64.list",
+        "/.\n/usr/lib/x86_64-linux-gnu/libstdc++.so.6\n",
+    )
+    write(
+        system / "info" / "libwebkit2gtk-4.1-0:amd64.list",
+        "/usr/lib/x86_64-linux-gnu/libwebkit2gtk-4.1.so.0\n",
+    )
+    write(
+        system / "doc" / "libstdc++6" / "copyright",
+        "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\n\n"
+        "Files: *\nLicense: GPL-3+ with GCC exception\n\nFiles: doc/*\nLicense: GFDL-1.2\n\n"
+        "License: GPL-3+ with GCC exception\n text\n",
+    )
+    write(system / "doc" / "libwebkit2gtk-4.1-0" / "copyright", "Free-form copyright text\n")
+    write(system / "os-release", 'ID=ubuntu\nVERSION_ID="22.04"\n')
+    monkeypatch.setattr(components, "DPKG", system)
+    monkeypatch.setattr(components, "DOCS", system / "doc")
+    monkeypatch.setattr(components, "OS_RELEASE", system / "os-release")
     repository = tmp_path / "repo"
     write(repository / "Dockerfile", "FROM scratch\n")
     checkout(repository)
@@ -244,6 +278,34 @@ def test_engine_versions_follow_their_pinned_sources(
     pins["stockfish"] = [("stockfish-master.zip", "https://example.test/master", "a" * 64)]
     with pytest.raises(ValueError, match="Expected one stockfish-sf_<version>.tar.gz"):
         components.component_list(root, "darwin-aarch64")
+
+
+def test_linux_lists_the_system_libraries_each_installer_bundles(root: Path) -> None:
+    document = components.component_list(root, "linux-x86_64")
+    runtime = named(document, "libstdc++6")
+    assert runtime["purl"] == (
+        "pkg:deb/ubuntu/libstdc%2B%2B6@12.3.0-1ubuntu1~22.04?arch=amd64&distro=ubuntu-22.04"
+    )
+    assert runtime["version"] == "12.3.0-1ubuntu1~22.04"
+    assert runtime["licenses"] == [
+        {"license": {"name": "GPL-3+ with GCC exception"}},
+        {"license": {"name": "GFDL-1.2"}},
+    ]
+    # The server's C++ runtime ships in both installers; WebKitGTK only in the AppImage.
+    assert "properties" not in runtime
+    webkit = named(document, "libwebkit2gtk-4.1-0")
+    assert webkit["properties"] == [{"name": "spot64:installer", "value": "AppImage"}]
+    assert webkit["licenses"] == [
+        {
+            "license": {
+                "name": f"See {components.DOCS}/libwebkit2gtk-4.1-0/copyright in ubuntu 22.04"
+            }
+        }
+    ]
+    assert "libpython3.12.so.1.0" not in {item["name"] for item in document["components"]}
+    write(root / components.APPIMAGE / "Spot64.AppDir" / "usr" / "lib" / "libvendored.so", ELF)
+    with pytest.raises(ValueError, match="libvendored.so belongs to 0 installed packages"):
+        components.component_list(root, "linux-x86_64")
 
 
 def test_the_same_build_gives_the_same_list_and_a_changed_engine_a_new_one(root: Path) -> None:

@@ -9,8 +9,10 @@ PLATFORM is `darwin-aarch64`, `windows-x86_64` or `linux-x86_64`. The list descr
 installer ships: the frozen server's Python distributions (by their copied metadata and by the
 code in its module archive), its interpreter with the libraries built into it, the Rust crates
 of the desktop shell's licence inventory, the web client's bundled packages, service worker
-code and assets, and the engines with their networks and pinned sources. It reads files only;
-it never executes anything from the build. The same inputs give the same bytes.
+code and assets, the engines with their networks and pinned sources, and on Linux the
+distribution's libraries the installers bundle (from the AppImage's AppDir and the package
+database). It reads files only; it never executes anything from the build. The same inputs
+give the same bytes.
 """
 
 from __future__ import annotations
@@ -28,7 +30,7 @@ import uuid
 from collections.abc import Iterable
 from email.message import Message
 from email.parser import Parser
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import quote
 
@@ -36,6 +38,11 @@ ROOT = Path(__file__).resolve().parents[2]
 SHELL = Path("apps/spot64-desktop/src-tauri")
 RESOURCES = Path("apps/spot64-desktop/resources")
 WEB = Path("apps/spot64-web/dist")
+APPIMAGE = SHELL / "target" / "release" / "bundle" / "appimage"
+# The Linux build runner's package database, for the system libraries an installer bundles.
+DPKG = Path("/var/lib/dpkg")
+DOCS = Path("/usr/share/doc")
+OS_RELEASE = Path("/etc/os-release")
 PLATFORMS = {"darwin-aarch64": "", "windows-x86_64": ".exe", "linux-x86_64": ""}
 LICENSE = "GPL-3.0-or-later"
 # Engine name, the tag prefix its pinned source archive's version follows, licence
@@ -461,6 +468,100 @@ def server_data(server: Path) -> list[dict[str, Any]]:
     ]
 
 
+def installed_packages() -> tuple[dict[str, set[str]], dict[str, tuple[str, str]]]:
+    """From the package database: the packages installing each file name, and each installed
+    package's version and architecture."""
+    owners: dict[str, set[str]] = {}
+    for listing in (DPKG / "info").glob("*.list"):
+        package = listing.stem.split(":")[0]
+        for line in listing.read_text(encoding="utf-8", errors="replace").splitlines():
+            owners.setdefault(PurePosixPath(line).name, set()).add(package)
+    versions: dict[str, tuple[str, str]] = {}
+    status = (DPKG / "status").read_text(encoding="utf-8", errors="replace")
+    for stanza in status.split("\n\n"):
+        fields = dict(
+            line.split(": ", 1) for line in stanza.splitlines() if re.match(r"[A-Z][\w-]*: ", line)
+        )
+        if fields.get("Status") == "install ok installed":
+            versions[fields["Package"]] = (fields["Version"], fields["Architecture"])
+    return owners, versions
+
+
+def debian_licences(package: str, distribution: str) -> list[str]:
+    """The licences a package's machine-readable copyright file names, or a pointer to it."""
+    copyright_file = DOCS / package / "copyright"
+    if copyright_file.is_file():
+        text = copyright_file.read_text(encoding="utf-8", errors="replace")
+        if text.startswith("Format:"):
+            names: list[str] = []
+            for line in text.splitlines():
+                value = line.removeprefix("License:").strip()
+                if line.startswith("License:") and value and value not in names:
+                    names.append(value)
+            if names:
+                return names
+    return [f"See {copyright_file} in {distribution}"]
+
+
+def is_elf(path: Path) -> bool:
+    with path.open("rb") as handle:
+        return handle.read(4) == b"\x7fELF"
+
+
+def system_libraries(root: Path, server: Path) -> list[dict[str, Any]]:
+    """Linux: the distribution's libraries an installer bundles, by package. The frozen server
+    carries a few (the C++ runtime) in both installers; the AppImage also carries the desktop
+    shell's (WebKitGTK, GTK and what they load), which the .deb takes from the system."""
+    appdirs = sorted((root / APPIMAGE).glob("*.AppDir"))
+    if len(appdirs) != 1:
+        raise ValueError(f"Expected one AppImage AppDir in {root / APPIMAGE}")
+    resources = [path.parent for path in appdirs[0].glob("usr/lib/*/spot64-server")]
+    if len(resources) != 1:
+        raise ValueError(f"Expected the desktop resources once in {appdirs[0]}")
+    shipped: list[tuple[Path, bool]] = [
+        (path, False)
+        for path in sorted((server / "_internal").glob("*.so*"))
+        if path.is_file() and not path.name.startswith("libpython")
+    ]
+    shipped += [
+        (path, True)
+        for path in sorted((appdirs[0] / "usr" / "lib").rglob("*"))
+        if path.is_file()
+        and not path.is_symlink()
+        and resources[0] not in path.parents
+        and is_elf(path)
+    ]
+    fields = dict(
+        line.split("=", 1)
+        for line in OS_RELEASE.read_text(encoding="utf-8").splitlines()
+        if "=" in line
+    )
+    distro, release = fields["ID"].strip('"'), fields["VERSION_ID"].strip('"')
+    owners, versions = installed_packages()
+    appimage_only: dict[str, bool] = {}
+    for path, in_appimage in shipped:
+        packages = owners.get(path.name, set())
+        if len(packages) != 1:
+            raise ValueError(f"{path.name} belongs to {len(packages)} installed packages, not one")
+        [package] = packages
+        appimage_only[package] = appimage_only.get(package, True) and in_appimage
+    components = []
+    for package, only in sorted(appimage_only.items()):
+        version, architecture = versions[package]
+        component: dict[str, Any] = {
+            "type": "library",
+            "name": package,
+            "version": version,
+            "purl": f"pkg:deb/{distro}/{quote(package, safe='')}@{quote(version, safe='')}"
+            f"?arch={architecture}&distro={distro}-{release}",
+            "licenses": licenses(None, *debian_licences(package, f"{distro} {release}")),
+        }
+        if only:
+            component["properties"] = [{"name": "spot64:installer", "value": "AppImage"}]
+        components.append(component)
+    return components
+
+
 def component_list(root: Path, platform: str) -> dict[str, Any]:
     if platform not in PLATFORMS:
         raise ValueError(f"Unknown platform: {platform}")
@@ -481,6 +582,7 @@ def component_list(root: Path, platform: str) -> dict[str, Any]:
             *engines(resources, PLATFORMS[platform], pins),
             *web_assets(root / WEB),
             *server_data(server),
+            *(system_libraries(root, server) if platform == "linux-x86_64" else []),
         ],
         key=lambda item: (item.get("purl", ""), item["name"], item.get("version", "")),
     )
