@@ -1,36 +1,102 @@
 {
-  "schema_version": "0.2.0",
+  "schema_version": "1.0.0",
   "lesson_id": "les_viz",
-  "source": { "kind": "custom", "fen": "8/8/8/8/8/8/8/8 w - - 0 1" },
+  "source": {
+    "kind": "custom",
+    "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+  },
   "diagnosis": {
     "primary": "test.viz",
     "confidence": 1.0
   },
-  "objective": { "type": "view", "instruction": "Look at the visualizations." },
+  "objective": {
+    "type": "view",
+    "instruction": "Look at the visualizations."
+  },
   "interaction": {
     "input": "none",
     "maximum_attempts": 0
   },
   "explanation": {
-    "text": "All commands.",
+    "text": "Every presentation command on one position.",
     "visualizations": [
-      { "command": "highlight_square", "description": "hl sq", "square": "e4" },
-      { "command": "highlight_region", "description": "hl reg", "squares": ["e4", "d4"] },
-      { "command": "highlight_piece", "description": "hl pc", "square": "e4" },
-      { "command": "dim_irrelevant_pieces", "description": "dim" },
-      { "command": "draw_arrow", "description": "arr", "origin": "e2", "target": "e4" },
-      { "command": "draw_attack_map", "description": "att", "square": "e4" },
-      { "command": "draw_defence_map", "description": "def", "square": "e4" },
-      { "command": "show_ghost_piece", "description": "ghost", "square": "e4", "piece": "P" },
-      { "command": "animate_line", "description": "anim", "moves": ["e4", "e5"] },
-      { "command": "flip_board", "description": "flip" },
-      { "command": "hide_coordinates", "description": "hide coords" },
-      { "command": "temporarily_hide_pieces", "description": "temp hide", "squares": ["e4"] },
-      { "command": "compare_positions", "description": "compare", "fen_a": "8/8/8/8/8/8/8/8 w - - 0 1", "fen_b": "8/8/8/8/8/8/8/8 b - - 0 1" }
+      {
+        "command": "highlight_square",
+        "description": "The pawn on e4 is the target.",
+        "square": "e4"
+      },
+      {
+        "command": "highlight_region",
+        "description": "d5 and e4 are the squares that matter.",
+        "squares": [
+          "d5",
+          "e4"
+        ]
+      },
+      {
+        "command": "highlight_piece",
+        "description": "The knight on c3.",
+        "square": "c3"
+      },
+      {
+        "command": "dim_irrelevant_pieces",
+        "description": "Pieces that play no part are dimmed."
+      },
+      {
+        "command": "draw_arrow",
+        "description": "The knight can take on d5.",
+        "origin": "c3",
+        "target": "d5"
+      },
+      {
+        "command": "draw_attack_map",
+        "description": "Every square the knight on c3 attacks.",
+        "square": "c3"
+      },
+      {
+        "command": "draw_defence_map",
+        "description": "The pieces that defend the pawn on e4.",
+        "square": "e4"
+      },
+      {
+        "command": "show_ghost_piece",
+        "description": "A white knight could stand on d4.",
+        "square": "d4",
+        "piece": "N"
+      },
+      {
+        "command": "animate_line",
+        "description": "exd5 wins the queen; Kd7 follows.",
+        "moves": [
+          "e4d5",
+          "e8d7"
+        ]
+      },
+      {
+        "command": "flip_board",
+        "description": "The position seen from Black's side."
+      },
+      {
+        "command": "hide_coordinates",
+        "description": "Find the squares without coordinates."
+      },
+      {
+        "command": "temporarily_hide_pieces",
+        "description": "Picture the board without the knight on c3.",
+        "squares": [
+          "c3"
+        ]
+      },
+      {
+        "command": "compare_positions",
+        "description": "Before and after exd5.",
+        "fen_a": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1",
+        "fen_b": "4k3/8/8/3P4/8/2N5/8/4K3 b - - 0 1"
+      }
     ]
   },
   "verification": {
-    "status": "unverified",
-    "engine": "none"
+    "status": "verified",
+    "engine": "Stockfish 16.1"
   }
 }

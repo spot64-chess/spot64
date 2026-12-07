@@ -1,0 +1,94 @@
+{
+  "unknown_command.json": {
+    "reason": "unknown_command",
+    "why": "A 1.0.0 lesson may only use the thirteen 1.0 commands; draw_circle is not one of them."
+  },
+  "newer_minor.json": {
+    "reason": "unsupported_version",
+    "why": "A 1.0 reader refuses lessons from a newer minor version instead of showing part of them."
+  },
+  "newer_major.json": {
+    "reason": "unsupported_version",
+    "why": "A 1.0 reader refuses lessons from an unknown major version."
+  },
+  "unknown_field.json": {
+    "reason": "malformed",
+    "why": "Unknown fields are refused; the misspelt acepted_moves would otherwise read as a lesson without an answer."
+  },
+  "command_missing_field.json": {
+    "reason": "malformed",
+    "why": "draw_arrow needs both origin and target."
+  },
+  "command_without_description.json": {
+    "reason": "malformed",
+    "why": "Every command carries a description for text-only and screen-reader clients."
+  },
+  "command_bad_square.json": {
+    "reason": "invalid_square",
+    "why": "z9 is not a square."
+  },
+  "piece_command_empty_square.json": {
+    "reason": "invalid_square",
+    "why": "draw_attack_map needs a piece on its square, and d4 is empty."
+  },
+  "illegal_position.json": {
+    "reason": "illegal_position",
+    "why": "A position without kings is not a legal chess position."
+  },
+  "accepted_move_illegal.json": {
+    "reason": "illegal_move",
+    "why": "Qh5 is not legal in the starting position."
+  },
+  "accepted_move_not_canonical.json": {
+    "reason": "illegal_move",
+    "why": "Accepted moves use canonical SAN, Nf3 here, so comparing strings and comparing moves agree."
+  },
+  "lan_disagrees.json": {
+    "reason": "illegal_move",
+    "why": "lan must be the same move as san."
+  },
+  "solution_illegal.json": {
+    "reason": "illegal_move",
+    "why": "g2g4 does not answer the check from h4, so the solution line is illegal."
+  },
+  "solution_ends_on_reply.json": {
+    "reason": "malformed",
+    "why": "A solution ends on a learner move, so it has an odd number of plies."
+  },
+  "animate_line_illegal.json": {
+    "reason": "illegal_move",
+    "why": "The pawn on e4 cannot move to e6."
+  },
+  "claim_line_illegal.json": {
+    "reason": "illegal_move",
+    "why": "A claim's line must be legal from the lesson's position."
+  },
+  "no_answer.json": {
+    "reason": "no_answer",
+    "why": "A move lesson needs accepted moves or a solution, otherwise no move can be right."
+  },
+  "both_answers.json": {
+    "reason": "malformed",
+    "why": "A 1.0 move lesson has accepted_moves or a solution, never both."
+  },
+  "missing_deterministic_text.json": {
+    "reason": "malformed",
+    "why": "A 1.0 move lesson with an explanation keeps the explanation built by fixed rules."
+  },
+  "hint_levels.json": {
+    "reason": "malformed",
+    "why": "Hint levels are unique and ascending."
+  },
+  "player_game_without_diagnosis.json": {
+    "reason": "malformed",
+    "why": "A lesson from the player's own game names its diagnosis."
+  },
+  "source_verified_with_engine.json": {
+    "reason": "inconsistent_verification",
+    "why": "source_verified means only the line's legality was checked, so the lesson cannot also name an engine."
+  },
+  "unknown_input.json": {
+    "reason": "malformed",
+    "why": "A 1.0 lesson's input is move or none. Earlier lessons may hold any string, read as move."
+  }
+}

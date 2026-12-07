@@ -1,0 +1,88 @@
+{
+  "schema_version": "1.0.0",
+  "lesson_id": "les_explained",
+  "source": {
+    "kind": "player_game",
+    "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
+  },
+  "diagnosis": {
+    "primary": "opening.development",
+    "confidence": 0.8,
+    "evidence_refs": [
+      "ev_attack_e5"
+    ]
+  },
+  "objective": {
+    "type": "play_move",
+    "instruction": "Develop a piece with a threat."
+  },
+  "interaction": {
+    "input": "move",
+    "maximum_attempts": 3,
+    "accepted_moves": [
+      {
+        "san": "Nf3",
+        "lan": "g1f3",
+        "reason": "Develops the knight and attacks e5."
+      }
+    ]
+  },
+  "hints": [
+    {
+      "level": 1,
+      "kind": "nudge",
+      "text": "Which black pawn has no defender?",
+      "visualizations": [
+        {
+          "command": "highlight_square",
+          "description": "The pawn on e5.",
+          "square": "e5"
+        }
+      ]
+    },
+    {
+      "level": 2,
+      "kind": "idea",
+      "text": "A knight move attacks it.",
+      "visualizations": [
+        {
+          "command": "draw_arrow",
+          "description": "The knight from g1 to f3.",
+          "origin": "g1",
+          "target": "f3"
+        }
+      ]
+    }
+  ],
+  "explanation": {
+    "text": "Nf3 brings the knight out and goes straight for the pawn on e5, so Black has to spend a move on it.",
+    "deterministic_text": "Nf3 develops a piece and attacks the pawn on e5.",
+    "claims": [
+      {
+        "text": "The knight jumps to g3.",
+        "evidence_ref": "ev_attack_e5",
+        "line": [
+          "g1g3"
+        ],
+        "certainty": "certain",
+        "disclosure_level": 1
+      }
+    ],
+    "visualizations": [
+      {
+        "command": "animate_line",
+        "description": "Nf3, then Nc6 defends the pawn.",
+        "moves": [
+          "g1f3",
+          "b8c6"
+        ]
+      }
+    ]
+  },
+  "verification": {
+    "status": "verified",
+    "engine": "Stockfish 17",
+    "nodes": 1000000,
+    "multipv": 3
+  }
+}

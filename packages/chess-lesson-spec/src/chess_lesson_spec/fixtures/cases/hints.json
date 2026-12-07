@@ -1,0 +1,194 @@
+{
+  "cases": [
+    {
+      "id": "hints_text",
+      "lesson": "valid_explained.json",
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open"
+          }
+        },
+        {
+          "action": {
+            "do": "show_hint",
+            "level": 1
+          },
+          "expect": {
+            "texts_include": [
+              "Which black pawn has no defender?",
+              "The pawn on e5."
+            ]
+          }
+        },
+        {
+          "action": {
+            "do": "show_hint",
+            "level": 2
+          },
+          "expect": {
+            "texts_include": [
+              "A knight move attacks it.",
+              "The knight from g1 to f3."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "hints_replace_marks/core",
+      "profiles": [
+        "core"
+      ],
+      "lesson": "valid_explained.json",
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open"
+          }
+        },
+        {
+          "action": {
+            "do": "show_hint",
+            "level": 1
+          },
+          "expect": {
+            "any_of": [
+              {
+                "marks": []
+              },
+              {
+                "marks": [
+                  {
+                    "mark": "square",
+                    "square": "e5"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "action": {
+            "do": "show_hint",
+            "level": 2
+          },
+          "expect": {
+            "any_of": [
+              {
+                "marks": []
+              },
+              {
+                "marks": [
+                  {
+                    "mark": "arrow",
+                    "from": "g1",
+                    "to": "f3"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "hints_replace_marks/board",
+      "profiles": [
+        "board"
+      ],
+      "lesson": "valid_explained.json",
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open"
+          }
+        },
+        {
+          "action": {
+            "do": "show_hint",
+            "level": 1
+          },
+          "expect": {
+            "marks": [
+              {
+                "mark": "square",
+                "square": "e5"
+              }
+            ]
+          }
+        },
+        {
+          "action": {
+            "do": "show_hint",
+            "level": 2
+          },
+          "expect": {
+            "marks": [
+              {
+                "mark": "arrow",
+                "from": "g1",
+                "to": "f3"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "hints_replace_marks/full",
+      "profiles": [
+        "full"
+      ],
+      "lesson": "valid_explained.json",
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open"
+          }
+        },
+        {
+          "action": {
+            "do": "show_hint",
+            "level": 1
+          },
+          "expect": {
+            "marks": [
+              {
+                "mark": "square",
+                "square": "e5"
+              }
+            ]
+          }
+        },
+        {
+          "action": {
+            "do": "show_hint",
+            "level": 2
+          },
+          "expect": {
+            "marks": [
+              {
+                "mark": "arrow",
+                "from": "g1",
+                "to": "f3"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

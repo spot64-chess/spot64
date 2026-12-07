@@ -1,0 +1,38 @@
+{
+  "cases": [
+    {
+      "id": "after_completion",
+      "lesson": "valid_explained.json",
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open"
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "g1f3"
+          },
+          "expect": {
+            "verdict": "complete"
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "Nf3 brings the knight out and goes straight for the pawn on e5, so Black has to spend a move on it.",
+              "Nf3, then Nc6 defends the pawn."
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

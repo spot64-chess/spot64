@@ -1,0 +1,102 @@
+{
+  "cases": [
+    {
+      "id": "white_to_move",
+      "lesson": "valid_minimal.json",
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "position": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+            "orientation": "white",
+            "trust": "verified",
+            "state": "active",
+            "attempts_left": 3,
+            "texts_include": [
+              "Find the best move."
+            ],
+            "marks": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "black_to_move",
+      "lesson": "valid_full.json",
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "position": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1",
+            "orientation": "black",
+            "state": "active"
+          }
+        }
+      ]
+    },
+    {
+      "id": "trust_source_verified",
+      "lesson": "valid_external.json",
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "trust": "source_verified"
+          }
+        }
+      ]
+    },
+    {
+      "id": "trust_unverified",
+      "lesson": "valid_unverified.json",
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "trust": "unverified"
+          }
+        }
+      ]
+    },
+    {
+      "id": "view_only",
+      "lesson": "valid_view_only.json",
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "texts_include": [
+              "See why the queen on d5 is lost."
+            ]
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "e4d5"
+          },
+          "expect": {
+            "verdict": "refused",
+            "position": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+          }
+        }
+      ]
+    }
+  ]
+}

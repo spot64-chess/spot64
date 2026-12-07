@@ -1,0 +1,443 @@
+{
+  "cases": [
+    {
+      "id": "wrong_then_right",
+      "lesson": "valid_minimal.json",
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open"
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "a2a3"
+          },
+          "expect": {
+            "verdict": "incorrect",
+            "attempts_left": 2,
+            "state": "active",
+            "position": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "e2e4"
+          },
+          "expect": {
+            "verdict": "complete",
+            "state": "complete",
+            "reply": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "illegal_move_not_counted",
+      "lesson": "valid_minimal.json",
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open"
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "e2e5"
+          },
+          "expect": {
+            "verdict": "illegal",
+            "attempts_left": 3,
+            "position": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "e1e2"
+          },
+          "expect": {
+            "verdict": "illegal",
+            "attempts_left": 3,
+            "state": "active"
+          }
+        }
+      ]
+    },
+    {
+      "id": "attempt_limit",
+      "lesson": "valid_minimal.json",
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "attempts_left": 3
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "a2a3"
+          },
+          "expect": {
+            "verdict": "incorrect",
+            "attempts_left": 2
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "a2a4"
+          },
+          "expect": {
+            "verdict": "incorrect",
+            "attempts_left": 1
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "h2h3"
+          },
+          "expect": {
+            "verdict": "failed",
+            "attempts_left": 0,
+            "state": "failed"
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "e2e4"
+          },
+          "expect": {
+            "verdict": "refused",
+            "state": "failed",
+            "position": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "castling_san",
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "les_castle",
+        "source": {
+          "kind": "custom",
+          "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4"
+        },
+        "objective": {
+          "type": "play_move",
+          "instruction": "Get your king safe."
+        },
+        "interaction": {
+          "input": "move",
+          "maximum_attempts": 3,
+          "accepted_moves": [
+            {
+              "san": "O-O"
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open"
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "d2d3"
+          },
+          "expect": {
+            "verdict": "incorrect",
+            "attempts_left": 2
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "e1g1"
+          },
+          "expect": {
+            "verdict": "complete",
+            "position": "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 5 4"
+          }
+        }
+      ]
+    },
+    {
+      "id": "prose_does_not_grade",
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "les_prose",
+        "source": {
+          "kind": "custom",
+          "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
+        },
+        "objective": {
+          "type": "play_move",
+          "instruction": "Many players try Qh5 here. Find the developing move."
+        },
+        "interaction": {
+          "input": "move",
+          "maximum_attempts": 3,
+          "accepted_moves": [
+            {
+              "san": "Nf3"
+            }
+          ]
+        },
+        "hints": [
+          {
+            "level": 1,
+            "kind": "nudge",
+            "text": "Qh5 attacks e5 too, but it brings the queen out early."
+          }
+        ],
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open"
+          }
+        },
+        {
+          "action": {
+            "do": "show_hint",
+            "level": 1
+          },
+          "expect": {
+            "texts_include": [
+              "Qh5 attacks e5 too, but it brings the queen out early."
+            ]
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "d1h5"
+          },
+          "expect": {
+            "verdict": "incorrect",
+            "attempts_left": 2,
+            "position": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "g1f3"
+          },
+          "expect": {
+            "verdict": "complete"
+          }
+        }
+      ]
+    },
+    {
+      "id": "legacy_0_1_0",
+      "lesson": "valid_legacy_0_1_0.json",
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "trust": "verified"
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "d2d4"
+          },
+          "expect": {
+            "verdict": "incorrect",
+            "attempts_left": 2
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "e2e4"
+          },
+          "expect": {
+            "verdict": "complete"
+          }
+        }
+      ]
+    },
+    {
+      "id": "legacy_0_2_0",
+      "lesson": "valid_full.json",
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open"
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "e7e6"
+          },
+          "expect": {
+            "verdict": "incorrect",
+            "attempts_left": 2
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "c7c5"
+          },
+          "expect": {
+            "verdict": "complete"
+          }
+        }
+      ]
+    },
+    {
+      "id": "legacy_free_input",
+      "lesson": {
+        "schema_version": "0.2.0",
+        "lesson_id": "les_full",
+        "source": {
+          "kind": "player_game",
+          "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1"
+        },
+        "diagnosis": {
+          "primary": "openings.e4.response",
+          "secondary": [
+            "tactics.basic"
+          ],
+          "confidence": 0.95,
+          "evidence_refs": [
+            "ev_123"
+          ]
+        },
+        "objective": {
+          "type": "play_move",
+          "instruction": "Respond to e4."
+        },
+        "interaction": {
+          "input": "click",
+          "maximum_attempts": 3,
+          "accepted_moves": [
+            {
+              "san": "e5",
+              "lan": "e7e5",
+              "reason": "Controls the center"
+            },
+            {
+              "san": "c5",
+              "lan": "c7c5",
+              "reason": "Sicilian defense"
+            }
+          ]
+        },
+        "hints": [
+          {
+            "level": 1,
+            "kind": "prompt",
+            "text": "Think about the center.",
+            "squares": [
+              "d5",
+              "e5"
+            ],
+            "visualizations": [
+              {
+                "command": "highlight_region",
+                "description": "Highlight central squares",
+                "squares": [
+                  "d5",
+                  "e5",
+                  "d4",
+                  "e4"
+                ]
+              }
+            ]
+          }
+        ],
+        "explanation": {
+          "text": "e5 or c5 are standard responses to e4.",
+          "visualizations": [
+            {
+              "command": "animate_line",
+              "description": "Show the move e5",
+              "moves": [
+                "e5"
+              ]
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 16.1",
+          "engine_binary_digest": "abcdef",
+          "nodes": 1000000,
+          "multipv": 1,
+          "verified_at": "2024-01-01T12:00:00Z"
+        },
+        "mastery": {
+          "skill_key": "openings.e4",
+          "delta": 0.1
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "active"
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "e7e5"
+          },
+          "expect": {
+            "verdict": "complete"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0.0",
+  "lesson_id": "les_unverified",
+  "source": {
+    "kind": "custom",
+    "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  "objective": {
+    "type": "play_move",
+    "instruction": "Open the game."
+  },
+  "interaction": {
+    "input": "move",
+    "maximum_attempts": 3,
+    "accepted_moves": [
+      {
+        "san": "e4"
+      }
+    ]
+  },
+  "verification": {
+    "status": "unverified",
+    "engine": "Stockfish 17"
+  }
+}

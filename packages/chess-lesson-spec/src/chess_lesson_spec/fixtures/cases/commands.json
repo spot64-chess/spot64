@@ -1,0 +1,2937 @@
+{
+  "cases": [
+    {
+      "id": "highlight_square/core",
+      "profiles": [
+        "core"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_highlight_square",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The highlight_square command.",
+          "visualizations": [
+            {
+              "command": "highlight_square",
+              "description": "The pawn on e4 is the target.",
+              "square": "e4"
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The highlight_square command.",
+              "The pawn on e4 is the target."
+            ],
+            "any_of": [
+              {
+                "marks": []
+              },
+              {
+                "marks": [
+                  {
+                    "mark": "square",
+                    "square": "e4"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "highlight_square/board",
+      "profiles": [
+        "board"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_highlight_square",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The highlight_square command.",
+          "visualizations": [
+            {
+              "command": "highlight_square",
+              "description": "The pawn on e4 is the target.",
+              "square": "e4"
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The highlight_square command.",
+              "The pawn on e4 is the target."
+            ],
+            "marks": [
+              {
+                "mark": "square",
+                "square": "e4"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "highlight_square/full",
+      "profiles": [
+        "full"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_highlight_square",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The highlight_square command.",
+          "visualizations": [
+            {
+              "command": "highlight_square",
+              "description": "The pawn on e4 is the target.",
+              "square": "e4"
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The highlight_square command.",
+              "The pawn on e4 is the target."
+            ],
+            "marks": [
+              {
+                "mark": "square",
+                "square": "e4"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "highlight_region/core",
+      "profiles": [
+        "core"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_highlight_region",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The highlight_region command.",
+          "visualizations": [
+            {
+              "command": "highlight_region",
+              "description": "d5 and e4 are the squares that matter.",
+              "squares": [
+                "d5",
+                "e4"
+              ]
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The highlight_region command.",
+              "d5 and e4 are the squares that matter."
+            ],
+            "any_of": [
+              {
+                "marks": []
+              },
+              {
+                "marks": [
+                  {
+                    "mark": "square",
+                    "square": "d5"
+                  },
+                  {
+                    "mark": "square",
+                    "square": "e4"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "highlight_region/board",
+      "profiles": [
+        "board"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_highlight_region",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The highlight_region command.",
+          "visualizations": [
+            {
+              "command": "highlight_region",
+              "description": "d5 and e4 are the squares that matter.",
+              "squares": [
+                "d5",
+                "e4"
+              ]
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The highlight_region command.",
+              "d5 and e4 are the squares that matter."
+            ],
+            "marks": [
+              {
+                "mark": "square",
+                "square": "d5"
+              },
+              {
+                "mark": "square",
+                "square": "e4"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "highlight_region/full",
+      "profiles": [
+        "full"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_highlight_region",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The highlight_region command.",
+          "visualizations": [
+            {
+              "command": "highlight_region",
+              "description": "d5 and e4 are the squares that matter.",
+              "squares": [
+                "d5",
+                "e4"
+              ]
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The highlight_region command.",
+              "d5 and e4 are the squares that matter."
+            ],
+            "marks": [
+              {
+                "mark": "square",
+                "square": "d5"
+              },
+              {
+                "mark": "square",
+                "square": "e4"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "highlight_piece/core",
+      "profiles": [
+        "core"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_highlight_piece",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The highlight_piece command.",
+          "visualizations": [
+            {
+              "command": "highlight_piece",
+              "description": "The knight on c3.",
+              "square": "c3"
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The highlight_piece command.",
+              "The knight on c3."
+            ],
+            "any_of": [
+              {
+                "marks": []
+              },
+              {
+                "marks": [
+                  {
+                    "mark": "piece",
+                    "square": "c3"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "highlight_piece/board",
+      "profiles": [
+        "board"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_highlight_piece",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The highlight_piece command.",
+          "visualizations": [
+            {
+              "command": "highlight_piece",
+              "description": "The knight on c3.",
+              "square": "c3"
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The highlight_piece command.",
+              "The knight on c3."
+            ],
+            "marks": [
+              {
+                "mark": "piece",
+                "square": "c3"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "highlight_piece/full",
+      "profiles": [
+        "full"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_highlight_piece",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The highlight_piece command.",
+          "visualizations": [
+            {
+              "command": "highlight_piece",
+              "description": "The knight on c3.",
+              "square": "c3"
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The highlight_piece command.",
+              "The knight on c3."
+            ],
+            "marks": [
+              {
+                "mark": "piece",
+                "square": "c3"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "dim_irrelevant_pieces/core",
+      "profiles": [
+        "core"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_dim_irrelevant_pieces",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The dim_irrelevant_pieces command.",
+          "visualizations": [
+            {
+              "command": "dim_irrelevant_pieces",
+              "description": "Pieces that play no part are dimmed."
+            },
+            {
+              "command": "highlight_piece",
+              "description": "The knight on c3.",
+              "square": "c3"
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The dim_irrelevant_pieces command.",
+              "Pieces that play no part are dimmed.",
+              "The knight on c3."
+            ],
+            "any_of": [
+              {
+                "marks": []
+              },
+              {
+                "marks": [
+                  {
+                    "mark": "piece",
+                    "square": "c3"
+                  }
+                ]
+              },
+              {
+                "marks": [
+                  {
+                    "mark": "dim",
+                    "square": "e1"
+                  },
+                  {
+                    "mark": "dim",
+                    "square": "e4"
+                  },
+                  {
+                    "mark": "dim",
+                    "square": "d5"
+                  },
+                  {
+                    "mark": "dim",
+                    "square": "e8"
+                  }
+                ]
+              },
+              {
+                "marks": [
+                  {
+                    "mark": "dim",
+                    "square": "e1"
+                  },
+                  {
+                    "mark": "dim",
+                    "square": "e4"
+                  },
+                  {
+                    "mark": "dim",
+                    "square": "d5"
+                  },
+                  {
+                    "mark": "dim",
+                    "square": "e8"
+                  },
+                  {
+                    "mark": "piece",
+                    "square": "c3"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "dim_irrelevant_pieces/board",
+      "profiles": [
+        "board"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_dim_irrelevant_pieces",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The dim_irrelevant_pieces command.",
+          "visualizations": [
+            {
+              "command": "dim_irrelevant_pieces",
+              "description": "Pieces that play no part are dimmed."
+            },
+            {
+              "command": "highlight_piece",
+              "description": "The knight on c3.",
+              "square": "c3"
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The dim_irrelevant_pieces command.",
+              "Pieces that play no part are dimmed.",
+              "The knight on c3."
+            ],
+            "any_of": [
+              {
+                "marks": [
+                  {
+                    "mark": "piece",
+                    "square": "c3"
+                  }
+                ]
+              },
+              {
+                "marks": [
+                  {
+                    "mark": "dim",
+                    "square": "e1"
+                  },
+                  {
+                    "mark": "dim",
+                    "square": "e4"
+                  },
+                  {
+                    "mark": "dim",
+                    "square": "d5"
+                  },
+                  {
+                    "mark": "dim",
+                    "square": "e8"
+                  },
+                  {
+                    "mark": "piece",
+                    "square": "c3"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "dim_irrelevant_pieces/full",
+      "profiles": [
+        "full"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_dim_irrelevant_pieces",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The dim_irrelevant_pieces command.",
+          "visualizations": [
+            {
+              "command": "dim_irrelevant_pieces",
+              "description": "Pieces that play no part are dimmed."
+            },
+            {
+              "command": "highlight_piece",
+              "description": "The knight on c3.",
+              "square": "c3"
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The dim_irrelevant_pieces command.",
+              "Pieces that play no part are dimmed.",
+              "The knight on c3."
+            ],
+            "marks": [
+              {
+                "mark": "dim",
+                "square": "e1"
+              },
+              {
+                "mark": "dim",
+                "square": "e4"
+              },
+              {
+                "mark": "dim",
+                "square": "d5"
+              },
+              {
+                "mark": "dim",
+                "square": "e8"
+              },
+              {
+                "mark": "piece",
+                "square": "c3"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "draw_arrow/core",
+      "profiles": [
+        "core"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_draw_arrow",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The draw_arrow command.",
+          "visualizations": [
+            {
+              "command": "draw_arrow",
+              "description": "The knight can take on d5.",
+              "origin": "c3",
+              "target": "d5"
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The draw_arrow command.",
+              "The knight can take on d5."
+            ],
+            "any_of": [
+              {
+                "marks": []
+              },
+              {
+                "marks": [
+                  {
+                    "mark": "arrow",
+                    "from": "c3",
+                    "to": "d5"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "draw_arrow/board",
+      "profiles": [
+        "board"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_draw_arrow",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The draw_arrow command.",
+          "visualizations": [
+            {
+              "command": "draw_arrow",
+              "description": "The knight can take on d5.",
+              "origin": "c3",
+              "target": "d5"
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The draw_arrow command.",
+              "The knight can take on d5."
+            ],
+            "marks": [
+              {
+                "mark": "arrow",
+                "from": "c3",
+                "to": "d5"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "draw_arrow/full",
+      "profiles": [
+        "full"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_draw_arrow",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The draw_arrow command.",
+          "visualizations": [
+            {
+              "command": "draw_arrow",
+              "description": "The knight can take on d5.",
+              "origin": "c3",
+              "target": "d5"
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The draw_arrow command.",
+              "The knight can take on d5."
+            ],
+            "marks": [
+              {
+                "mark": "arrow",
+                "from": "c3",
+                "to": "d5"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "draw_attack_map/core",
+      "profiles": [
+        "core"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_draw_attack_map",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The draw_attack_map command.",
+          "visualizations": [
+            {
+              "command": "draw_attack_map",
+              "description": "Every square the knight on c3 attacks.",
+              "square": "c3"
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The draw_attack_map command.",
+              "Every square the knight on c3 attacks."
+            ],
+            "any_of": [
+              {
+                "marks": []
+              },
+              {
+                "marks": [
+                  {
+                    "mark": "attack",
+                    "square": "b1"
+                  },
+                  {
+                    "mark": "attack",
+                    "square": "d1"
+                  },
+                  {
+                    "mark": "attack",
+                    "square": "a2"
+                  },
+                  {
+                    "mark": "attack",
+                    "square": "e2"
+                  },
+                  {
+                    "mark": "attack",
+                    "square": "a4"
+                  },
+                  {
+                    "mark": "attack",
+                    "square": "e4"
+                  },
+                  {
+                    "mark": "attack",
+                    "square": "b5"
+                  },
+                  {
+                    "mark": "attack",
+                    "square": "d5"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "draw_attack_map/board",
+      "profiles": [
+        "board"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_draw_attack_map",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The draw_attack_map command.",
+          "visualizations": [
+            {
+              "command": "draw_attack_map",
+              "description": "Every square the knight on c3 attacks.",
+              "square": "c3"
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The draw_attack_map command.",
+              "Every square the knight on c3 attacks."
+            ],
+            "any_of": [
+              {
+                "marks": []
+              },
+              {
+                "marks": [
+                  {
+                    "mark": "attack",
+                    "square": "b1"
+                  },
+                  {
+                    "mark": "attack",
+                    "square": "d1"
+                  },
+                  {
+                    "mark": "attack",
+                    "square": "a2"
+                  },
+                  {
+                    "mark": "attack",
+                    "square": "e2"
+                  },
+                  {
+                    "mark": "attack",
+                    "square": "a4"
+                  },
+                  {
+                    "mark": "attack",
+                    "square": "e4"
+                  },
+                  {
+                    "mark": "attack",
+                    "square": "b5"
+                  },
+                  {
+                    "mark": "attack",
+                    "square": "d5"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "draw_attack_map/full",
+      "profiles": [
+        "full"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_draw_attack_map",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The draw_attack_map command.",
+          "visualizations": [
+            {
+              "command": "draw_attack_map",
+              "description": "Every square the knight on c3 attacks.",
+              "square": "c3"
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The draw_attack_map command.",
+              "Every square the knight on c3 attacks."
+            ],
+            "marks": [
+              {
+                "mark": "attack",
+                "square": "b1"
+              },
+              {
+                "mark": "attack",
+                "square": "d1"
+              },
+              {
+                "mark": "attack",
+                "square": "a2"
+              },
+              {
+                "mark": "attack",
+                "square": "e2"
+              },
+              {
+                "mark": "attack",
+                "square": "a4"
+              },
+              {
+                "mark": "attack",
+                "square": "e4"
+              },
+              {
+                "mark": "attack",
+                "square": "b5"
+              },
+              {
+                "mark": "attack",
+                "square": "d5"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "draw_defence_map/core",
+      "profiles": [
+        "core"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_draw_defence_map",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The draw_defence_map command.",
+          "visualizations": [
+            {
+              "command": "draw_defence_map",
+              "description": "The pieces that defend the pawn on e4.",
+              "square": "e4"
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The draw_defence_map command.",
+              "The pieces that defend the pawn on e4."
+            ],
+            "any_of": [
+              {
+                "marks": []
+              },
+              {
+                "marks": [
+                  {
+                    "mark": "defender",
+                    "square": "c3"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "draw_defence_map/board",
+      "profiles": [
+        "board"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_draw_defence_map",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The draw_defence_map command.",
+          "visualizations": [
+            {
+              "command": "draw_defence_map",
+              "description": "The pieces that defend the pawn on e4.",
+              "square": "e4"
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The draw_defence_map command.",
+              "The pieces that defend the pawn on e4."
+            ],
+            "any_of": [
+              {
+                "marks": []
+              },
+              {
+                "marks": [
+                  {
+                    "mark": "defender",
+                    "square": "c3"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "draw_defence_map/full",
+      "profiles": [
+        "full"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_draw_defence_map",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The draw_defence_map command.",
+          "visualizations": [
+            {
+              "command": "draw_defence_map",
+              "description": "The pieces that defend the pawn on e4.",
+              "square": "e4"
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The draw_defence_map command.",
+              "The pieces that defend the pawn on e4."
+            ],
+            "marks": [
+              {
+                "mark": "defender",
+                "square": "c3"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "show_ghost_piece/core",
+      "profiles": [
+        "core"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_show_ghost_piece",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The show_ghost_piece command.",
+          "visualizations": [
+            {
+              "command": "show_ghost_piece",
+              "description": "A white knight could stand on d4.",
+              "square": "d4",
+              "piece": "N"
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The show_ghost_piece command.",
+              "A white knight could stand on d4."
+            ],
+            "any_of": [
+              {
+                "marks": []
+              },
+              {
+                "marks": [
+                  {
+                    "mark": "ghost",
+                    "square": "d4",
+                    "piece": "N"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "show_ghost_piece/board",
+      "profiles": [
+        "board"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_show_ghost_piece",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The show_ghost_piece command.",
+          "visualizations": [
+            {
+              "command": "show_ghost_piece",
+              "description": "A white knight could stand on d4.",
+              "square": "d4",
+              "piece": "N"
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The show_ghost_piece command.",
+              "A white knight could stand on d4."
+            ],
+            "any_of": [
+              {
+                "marks": []
+              },
+              {
+                "marks": [
+                  {
+                    "mark": "ghost",
+                    "square": "d4",
+                    "piece": "N"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "show_ghost_piece/full",
+      "profiles": [
+        "full"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_show_ghost_piece",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The show_ghost_piece command.",
+          "visualizations": [
+            {
+              "command": "show_ghost_piece",
+              "description": "A white knight could stand on d4.",
+              "square": "d4",
+              "piece": "N"
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The show_ghost_piece command.",
+              "A white knight could stand on d4."
+            ],
+            "marks": [
+              {
+                "mark": "ghost",
+                "square": "d4",
+                "piece": "N"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "animate_line/core",
+      "profiles": [
+        "core"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_animate_line",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The animate_line command.",
+          "visualizations": [
+            {
+              "command": "animate_line",
+              "description": "exd5 wins the queen; Kd7 follows.",
+              "moves": [
+                "e4d5",
+                "e8d7"
+              ]
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The animate_line command.",
+              "exd5 wins the queen; Kd7 follows."
+            ],
+            "marks": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "animate_line/board",
+      "profiles": [
+        "board"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_animate_line",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The animate_line command.",
+          "visualizations": [
+            {
+              "command": "animate_line",
+              "description": "exd5 wins the queen; Kd7 follows.",
+              "moves": [
+                "e4d5",
+                "e8d7"
+              ]
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The animate_line command.",
+              "exd5 wins the queen; Kd7 follows."
+            ],
+            "marks": []
+          }
+        },
+        {
+          "action": {
+            "do": "step_line",
+            "command": 0,
+            "ply": 1
+          },
+          "expect": {
+            "position": "4k3/8/8/3P4/8/2N5/8/4K3 b - - 0 1"
+          }
+        },
+        {
+          "action": {
+            "do": "step_line",
+            "command": 0,
+            "ply": 2
+          },
+          "expect": {
+            "position": "8/3k4/8/3P4/8/2N5/8/4K3 w - - 1 2"
+          }
+        },
+        {
+          "action": {
+            "do": "reset_line"
+          },
+          "expect": {
+            "position": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "animate_line/full",
+      "profiles": [
+        "full"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_animate_line",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The animate_line command.",
+          "visualizations": [
+            {
+              "command": "animate_line",
+              "description": "exd5 wins the queen; Kd7 follows.",
+              "moves": [
+                "e4d5",
+                "e8d7"
+              ]
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The animate_line command.",
+              "exd5 wins the queen; Kd7 follows."
+            ],
+            "marks": []
+          }
+        },
+        {
+          "action": {
+            "do": "step_line",
+            "command": 0,
+            "ply": 1
+          },
+          "expect": {
+            "position": "4k3/8/8/3P4/8/2N5/8/4K3 b - - 0 1"
+          }
+        },
+        {
+          "action": {
+            "do": "step_line",
+            "command": 0,
+            "ply": 2
+          },
+          "expect": {
+            "position": "8/3k4/8/3P4/8/2N5/8/4K3 w - - 1 2"
+          }
+        },
+        {
+          "action": {
+            "do": "reset_line"
+          },
+          "expect": {
+            "position": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "flip_board/core",
+      "profiles": [
+        "core"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_flip_board",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The flip_board command.",
+          "visualizations": [
+            {
+              "command": "flip_board",
+              "description": "The position seen from Black's side."
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The flip_board command.",
+              "The position seen from Black's side."
+            ],
+            "marks": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "flip_board/board",
+      "profiles": [
+        "board"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_flip_board",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The flip_board command.",
+          "visualizations": [
+            {
+              "command": "flip_board",
+              "description": "The position seen from Black's side."
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The flip_board command.",
+              "The position seen from Black's side."
+            ],
+            "marks": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "flip_board/full",
+      "profiles": [
+        "full"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_flip_board",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The flip_board command.",
+          "visualizations": [
+            {
+              "command": "flip_board",
+              "description": "The position seen from Black's side."
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The flip_board command.",
+              "The position seen from Black's side."
+            ],
+            "marks": [],
+            "orientation": "black"
+          }
+        }
+      ]
+    },
+    {
+      "id": "hide_coordinates/core",
+      "profiles": [
+        "core"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_hide_coordinates",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The hide_coordinates command.",
+          "visualizations": [
+            {
+              "command": "hide_coordinates",
+              "description": "Find the squares without coordinates."
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The hide_coordinates command.",
+              "Find the squares without coordinates."
+            ],
+            "marks": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "hide_coordinates/board",
+      "profiles": [
+        "board"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_hide_coordinates",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The hide_coordinates command.",
+          "visualizations": [
+            {
+              "command": "hide_coordinates",
+              "description": "Find the squares without coordinates."
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The hide_coordinates command.",
+              "Find the squares without coordinates."
+            ],
+            "marks": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "hide_coordinates/full",
+      "profiles": [
+        "full"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_hide_coordinates",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The hide_coordinates command.",
+          "visualizations": [
+            {
+              "command": "hide_coordinates",
+              "description": "Find the squares without coordinates."
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The hide_coordinates command.",
+              "Find the squares without coordinates."
+            ],
+            "marks": [],
+            "coordinates": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "temporarily_hide_pieces/core",
+      "profiles": [
+        "core"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_temporarily_hide_pieces",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The temporarily_hide_pieces command.",
+          "visualizations": [
+            {
+              "command": "temporarily_hide_pieces",
+              "description": "Picture the board without the knight on c3.",
+              "squares": [
+                "c3"
+              ]
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The temporarily_hide_pieces command.",
+              "Picture the board without the knight on c3."
+            ],
+            "any_of": [
+              {
+                "marks": []
+              },
+              {
+                "marks": [
+                  {
+                    "mark": "hidden",
+                    "square": "c3"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "temporarily_hide_pieces/board",
+      "profiles": [
+        "board"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_temporarily_hide_pieces",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The temporarily_hide_pieces command.",
+          "visualizations": [
+            {
+              "command": "temporarily_hide_pieces",
+              "description": "Picture the board without the knight on c3.",
+              "squares": [
+                "c3"
+              ]
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The temporarily_hide_pieces command.",
+              "Picture the board without the knight on c3."
+            ],
+            "any_of": [
+              {
+                "marks": []
+              },
+              {
+                "marks": [
+                  {
+                    "mark": "hidden",
+                    "square": "c3"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "temporarily_hide_pieces/full",
+      "profiles": [
+        "full"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_temporarily_hide_pieces",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The temporarily_hide_pieces command.",
+          "visualizations": [
+            {
+              "command": "temporarily_hide_pieces",
+              "description": "Picture the board without the knight on c3.",
+              "squares": [
+                "c3"
+              ]
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The temporarily_hide_pieces command.",
+              "Picture the board without the knight on c3."
+            ],
+            "marks": [
+              {
+                "mark": "hidden",
+                "square": "c3"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "compare_positions/core",
+      "profiles": [
+        "core"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_compare_positions",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The compare_positions command.",
+          "visualizations": [
+            {
+              "command": "compare_positions",
+              "description": "Before and after exd5.",
+              "fen_a": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1",
+              "fen_b": "4k3/8/8/3P4/8/2N5/8/4K3 b - - 0 1"
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The compare_positions command.",
+              "Before and after exd5."
+            ],
+            "any_of": [
+              {
+                "marks": []
+              },
+              {
+                "marks": [
+                  {
+                    "mark": "compare",
+                    "fens": [
+                      "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1",
+                      "4k3/8/8/3P4/8/2N5/8/4K3 b - - 0 1"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "compare_positions/board",
+      "profiles": [
+        "board"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_compare_positions",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The compare_positions command.",
+          "visualizations": [
+            {
+              "command": "compare_positions",
+              "description": "Before and after exd5.",
+              "fen_a": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1",
+              "fen_b": "4k3/8/8/3P4/8/2N5/8/4K3 b - - 0 1"
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The compare_positions command.",
+              "Before and after exd5."
+            ],
+            "any_of": [
+              {
+                "marks": []
+              },
+              {
+                "marks": [
+                  {
+                    "mark": "compare",
+                    "fens": [
+                      "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1",
+                      "4k3/8/8/3P4/8/2N5/8/4K3 b - - 0 1"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "compare_positions/full",
+      "profiles": [
+        "full"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "cmd_compare_positions",
+        "source": {
+          "kind": "custom",
+          "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+        },
+        "objective": {
+          "type": "view",
+          "instruction": "Look at the board."
+        },
+        "interaction": {
+          "input": "none",
+          "maximum_attempts": 0
+        },
+        "explanation": {
+          "text": "The compare_positions command.",
+          "visualizations": [
+            {
+              "command": "compare_positions",
+              "description": "Before and after exd5.",
+              "fen_a": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1",
+              "fen_b": "4k3/8/8/3P4/8/2N5/8/4K3 b - - 0 1"
+            }
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "state": "complete",
+            "orientation": "white",
+            "coordinates": true
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "The compare_positions command.",
+              "Before and after exd5."
+            ],
+            "marks": [
+              {
+                "mark": "compare",
+                "fens": [
+                  "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1",
+                  "4k3/8/8/3P4/8/2N5/8/4K3 b - - 0 1"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "cases": [
+    {
+      "id": "line_with_replies",
+      "lesson": "valid_external.json",
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open",
+            "attempts_left": 3
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "e2e4"
+          },
+          "expect": {
+            "verdict": "correct",
+            "reply": "d8h4",
+            "state": "active",
+            "position": "rnb1kbnr/pppp1ppp/8/4p3/4P2q/5P2/PPPP2PP/RNBQKBNR w KQkq - 1 3"
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "e1e2"
+          },
+          "expect": {
+            "verdict": "incorrect",
+            "attempts_left": 2,
+            "position": "rnb1kbnr/pppp1ppp/8/4p3/4P2q/5P2/PPPP2PP/RNBQKBNR w KQkq - 1 3"
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "g2g3"
+          },
+          "expect": {
+            "verdict": "complete",
+            "state": "complete",
+            "reply": null,
+            "position": "rnb1kbnr/pppp1ppp/8/4p3/4P2q/5PP1/PPPP3P/RNBQKBNR b KQkq - 0 3"
+          }
+        }
+      ]
+    },
+    {
+      "id": "wrong_first_move",
+      "lesson": "valid_external.json",
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open"
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "d2d4"
+          },
+          "expect": {
+            "verdict": "incorrect",
+            "attempts_left": 2,
+            "position": "rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2"
+          }
+        }
+      ]
+    },
+    {
+      "id": "promotion_piece",
+      "lesson": "valid_external_promotion.json",
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open"
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "a7a8q"
+          },
+          "expect": {
+            "verdict": "incorrect",
+            "attempts_left": 2,
+            "position": "8/P7/8/8/8/2k5/8/7K w - - 0 1"
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "a7a8n"
+          },
+          "expect": {
+            "verdict": "complete",
+            "position": "N7/8/8/8/8/2k5/8/7K b - - 0 1"
+          }
+        }
+      ]
+    }
+  ]
+}

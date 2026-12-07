@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0.0",
+  "lesson_id": "les_view_only",
+  "source": {
+    "kind": "custom",
+    "fen": "4k3/8/8/3q4/4P3/2N5/8/4K3 w - - 0 1"
+  },
+  "objective": {
+    "type": "view",
+    "instruction": "See why the queen on d5 is lost."
+  },
+  "interaction": {
+    "input": "none",
+    "maximum_attempts": 0
+  },
+  "explanation": {
+    "text": "The pawn on e4 attacks the queen on d5.",
+    "visualizations": [
+      {
+        "command": "highlight_square",
+        "square": "e4"
+      }
+    ]
+  },
+  "verification": {
+    "status": "verified",
+    "engine": "Stockfish 17"
+  }
+}
