@@ -28,6 +28,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- For contributors, release and Desktop installer builds pin uv and managed Python, record native build toolchain identities in the component list, and reduce machine-specific paths and timestamps in unsigned builds.
 - The recorded diagnosis report shows a 95% Wilson interval for each mistake type, marks precision as unavailable with zero predictions, and explains when a sample has too few predictions to pass the trust gate (#231).
 - **Explain lines** gives each candidate its own board-checked explanation. Selecting it previews the position it describes. Game lessons put the mating continuation under **Show continuation**, and the third puzzle hint lets you open the remaining solution.
 - In Game Review, choose the move list layout and text size in Settings. Key moment explanations appear once, and the note below the moves wraps to fit.

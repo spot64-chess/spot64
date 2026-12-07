@@ -106,15 +106,18 @@ Today a rebuild on another machine matches the files that don't depend on the bu
 | Rust | 1.99.1 |
 | Node.js and pnpm | 24 and 10.33.3 |
 | `cargo-about` | 0.8.2 (`cargo install cargo-about --version 0.8.2 --locked`) |
-| uv | the newest release when the workflow ran |
-| CPython | the version the component list's `CPython` entry names, and the python-build-standalone build in its `spot64:python-build-standalone` property; check `BUILD` in the interpreter's directory |
+| uv | 0.13.13 for the managed release and Desktop installer build |
+| CPython | 3.12.16 for the managed release build; the exact `python-build-standalone` build is recorded in the `CPython` component's `spot64:python-build-standalone` property and in the interpreter's `BUILD` file |
 | Linux | `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libfuse2` |
 | Windows | MSYS2 with `mingw-w64-x86_64-gcc` and `mingw-w64-x86_64-make`, its `mingw64/bin` on `PATH`, and Git Bash for the commands below |
+
+These are the packaging pins. The general source/test matrix can still use any Python 3.12 patch: the hosted `actions/setup-python` manifest does not yet carry 3.12.16 on every platform. The component list's `metadata.properties` records the actual build inputs (`spot64:build:*`), including uv, Python and its build, Rust and LLVM, Node/pnpm, cargo-about, native engine compiler, runner image when available, and the operating system's SDK/toolchain observations. On Windows the installed SDK set and default MSVC toolset are observations, not proof of the linker selected by rustc. For historical tags, use the versions in that tag's workflow and release evidence.
 
 **2. Build from the release's own tag:** `vX.Y.Z` for a Stable release, `vX.Y.Z-preview.YYYYMMDD.N` for a Preview build (a Preview build is not the Stable tag of its version). For a Preview build, also run the stamp line with that tag, as the Release workflow does; skip it for a Stable release. Use `--bundles app` on macOS, `nsis` on Windows and `appimage` on Linux, where the Release workflow also sets `NO_STRIP=true` and `APPIMAGE_EXTRACT_AND_RUN=1`. No signing key is needed.
 
 ```sh
 git clone https://github.com/spot64-chess/spot64 && cd spot64 && git checkout <release tag>
+source scripts/release/build-env.sh
 uv run --no-project --python-preference only-managed python scripts/release/preview.py stamp <release tag>
 uv sync --frozen --all-groups --python-preference only-managed
 pnpm install --frozen-lockfile
@@ -122,6 +125,8 @@ pnpm --dir apps/spot64-web build
 uv run --no-sync python scripts/build-server.py
 pnpm --dir apps/spot64-desktop tauri build --ci --config src-tauri/tauri.bundle.conf.json --bundles app
 ```
+
+The shared build settings choose the packaging Python patch, derive `SOURCE_DATE_EPOCH` from the selected commit (before Preview stamping), set `PYTHONHASHSEED=0`, and remap checkout and Cargo-home paths in Rust code. PyInstaller honors the epoch for its Windows PE timestamp; its base-library zip already uses a fixed entry timestamp. For old tags before this script was introduced, skip the `source` line and use the historical toolchain. The frozen copy omits the two local packages' editable-install records and normalizes the cargo-about report's checkout and registry paths, while retaining package versions, source identities and licence texts. Third-party metadata is kept.
 
 **3. Compare the component lists.** `uv run --no-sync python scripts/release/components.py <platform> rebuilt-list` writes the rebuild's list. Its components, versions and licences must equal the release's. Only digests of native files may differ, for the reasons below, and so may CPython's parts and, on Linux, the system packages' versions when the rebuild's interpreter or packages aren't the release's:
 
@@ -155,5 +160,7 @@ It prints every file that differs or exists on one side only, with its reason, t
 | Interpreter build | `libpython3.*`, `python3*.dll`, the interpreter's licence files | Matches only with the exact CPython build the component list names. uv picks the build for a version, so another uv release can install another build or patch release. |
 | Build metadata | `*.dist-info/RECORD`, `direct_url.json`, `uv_cache.json`, `base_library.zip`, `notices/rust-licenses.json` | Written with the build machine's checkout path, cargo home and times. |
 | Native code | the desktop binary, the frozen server's executable, the engines, `*.dylib`, `*.so`, `*.pyd`, `*.dll`, `*.exe`, the AppImage's `AppRun` and bundled libraries | Built, linked or ad-hoc signed by the build machine's compiler, SDK and system packages, at its checkout path; PyInstaller also re-signs the libraries it collects on macOS. They match only with the same tools, packages and path. |
+
+The exceptions above describe previously observed differences, including older unpinned releases. The normalized metadata and remapped paths should reduce them; only measured, same-source clean rebuilds can establish which exceptions are no longer necessary. Record the actual component toolchain properties and every residual differing path alongside the comparison, rather than assuming that different compilers or SDKs produce identical native code.
 
 Everything else must match: the notices, the engines' networks, the tablebases, and the Python packages' metadata and licence files. The web client and the server's Python code are inside the desktop binary and the server's executable, so they are compared through the component list in step 3.
