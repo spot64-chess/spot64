@@ -66,11 +66,11 @@ On `mac`, for every release, check both directions:
 - `scripts/check.sh` with every section passes on the commit that `vX.Y.Z` tags.
 - On that commit, CI's desktop jobs (the smoke test and installer builds on all three OSes, including the signed-update test), which every push to `release/X.Y` runs, and the Release workflow run for the tag are all green.
 - The release page has every installer, update bundle and `.sig` file, a component list `spot64-X.Y.Z-<platform>.cdx.json` for each of the three platforms, and `latest.json`, and `latest.json` names version `X.Y.Z`.
-- `gh attestation verify` passes for each installer, as [Check where a release came from](#check-where-a-release-came-from) describes.
+- Both the default provenance and the selected-build-source attestation pass for each installer, as [Check where a release came from](#check-where-a-release-came-from) describes.
 
 ## Check where a release came from
 
-Each release lists its components per platform in `spot64-X.Y.Z-<platform>.cdx.json` (CycloneDX 1.5), for `darwin-aarch64`, `windows-x86_64` and `linux-x86_64`. Before publishing, the Release workflow verifies every installer, update bundle and component list, then records GitHub attestations for them: where each file was built, and which component list belongs to each platform's installers. Releases without component lists were published before this and have no attestations.
+Each release lists its components per platform in `spot64-X.Y.Z-<platform>.cdx.json` (CycloneDX 1.5), for `darwin-aarch64`, `windows-x86_64` and `linux-x86_64`. Before publishing, the Release workflow verifies every installer, update bundle and component list, then records GitHub attestations for them. Releases without component lists were published before this and have no attestations.
 
 With the [GitHub CLI](https://cli.github.com/), check a downloaded file:
 
@@ -79,7 +79,19 @@ gh attestation verify Spot64_X.Y.Z_aarch64.dmg -R spot64-chess/spot64 \
   --signer-workflow spot64-chess/spot64/.github/workflows/release.yml
 ```
 
-It passes only for a file that Spot64's Release workflow built and verified, and it prints the commit the file was built from. The same command works for the component list itself. To check that a component list was attested for an installer, add `--predicate-type https://cyclonedx.org/bom`:
+This verifies the file's digest and the Release workflow that signed it. The default SLSA source commit identifies the workflow trigger; the Preview gate can select a different commit to build. It is not sufficient for checking the build source.
+
+For releases with the `build-source/v1` predicate, fetch the named immutable release tag from the official repository (not the rolling `preview` tag). From a current Spot64 source checkout, run:
+
+```sh
+tag=vX.Y.Z  # or vX.Y.Z-preview.YYYYMMDD.N
+git fetch https://github.com/spot64-chess/spot64.git tag "$tag"
+python3 scripts/release/source_provenance.py verify Spot64_X.Y.Z_aarch64.dmg "$tag"
+```
+
+The command verifies the artifact digest and Release workflow signer with GitHub CLI, then requires the signed selected-build commit and tag to match the fetched tag and its commit. If the tag is absent, the custom attestation is missing (older releases), or the claim does not match, verification fails. Use both commands for each installer, update bundle and component list.
+
+To check that a component list was attested for an installer, add `--predicate-type https://cyclonedx.org/bom`:
 
 ```sh
 gh attestation verify Spot64_X.Y.Z_aarch64.dmg -R spot64-chess/spot64 \

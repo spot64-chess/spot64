@@ -33,7 +33,7 @@ Spot64 is a free project with one developer, and it does not pay for Apple Devel
 
 If the values differ, delete the file and download it again. Do not open a file whose digest does not match.
 
-Releases that include a component list per platform (`spot64-<version>-<platform>.cdx.json`) also carry GitHub attestations. With the GitHub CLI, `gh attestation verify <your file> -R spot64-chess/spot64 --signer-workflow spot64-chess/spot64/.github/workflows/release.yml` additionally confirms that Spot64's Release workflow built and verified that file, and names the commit it came from. See [Check where a release came from](release-testing.md#check-where-a-release-came-from), which also explains how to rebuild a release yourself.
+Releases that include a component list per platform (`spot64-<version>-<platform>.cdx.json`) also carry GitHub attestations. With the GitHub CLI, `gh attestation verify <your file> -R spot64-chess/spot64 --signer-workflow spot64-chess/spot64/.github/workflows/release.yml` checks the file's digest and Release workflow signer. For releases with a selected-build-source attestation, also verify that the signed build commit matches the release tag. See [Check where a release came from](release-testing.md#check-where-a-release-came-from), which also explains how to rebuild a release yourself.
 
 **3. macOS: allow Spot64 once.**
 
