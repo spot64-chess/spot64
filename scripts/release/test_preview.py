@@ -56,6 +56,8 @@ class Actions:
         self.dispatches: list[str] = []
         self.reruns: list[int] = []
         self.queries: list[str] = []
+        self.hidden_reads = 0
+        self.visibility_misses: list[int] = []
         # The CI follow-up re-runs the next run first, so the gate's own re-run fails.
         self.follow_up_first = False
         # The job, and its step, that failed in a run's attempts, by run: one for every
@@ -68,6 +70,7 @@ class Actions:
         event: str,
         endings: list[str],
         *,
+        branch: str = "main",
         head: str = "",
         done: bool = False,
         attempt: int = 1,
@@ -79,6 +82,7 @@ class Actions:
             "workflow": workflow,
             "event": event,
             "head_sha": head or self.main,
+            "head_branch": branch,
             "run_attempt": attempt,
             "status": "completed" if done else "queued",
             "conclusion": endings[attempt - 1] if done else None,
@@ -112,6 +116,7 @@ class Actions:
                 for run in reversed(self.runs.values())
                 if run["workflow"] == parts[2]
                 and run["head_sha"] == params.get("head_sha", run["head_sha"])
+                and run["head_branch"] == params.get("branch", run["head_branch"])
                 and run["event"] == params.get("event", run["event"])
             ]
             return [{"workflow_runs": runs}]
@@ -130,11 +135,10 @@ class Actions:
         if path.endswith("/dispatches"):
             assert method == "POST" and fields == {"ref": "main", "return_run_details": True}
             self.dispatches.append(parts[2])
-            return {
-                "workflow_run_id": self.add(
-                    parts[2], "workflow_dispatch", self.dispatched[parts[2]]
-                )
-            }
+            number = self.add(parts[2], "workflow_dispatch", self.dispatched[parts[2]])
+            if self.hidden_reads:
+                self.visibility_misses.append(number)
+            return {"workflow_run_id": number}
         run = self.runs[int(parts[2])]
         if path.endswith("/rerun-failed-jobs"):
             assert method == "POST" and run["status"] == "completed"
@@ -144,6 +148,9 @@ class Actions:
                 raise subprocess.CalledProcessError(1, "gh")
             self.reruns.append(run["id"])
             return None
+        if self.hidden_reads and run["id"] in self.visibility_misses:
+            self.hidden_reads -= 1
+            raise preview.GitHubHTTPError(subprocess.CalledProcessError(1, "gh"), 404)
         if run["status"] == "queued":
             run["status"] = "in_progress"
         elif run["status"] == "in_progress":
@@ -214,6 +221,60 @@ def test_gate_waits_for_a_run_in_progress_and_starts_a_missing_desktop_run(
 
 
 @pytest.mark.parametrize(
+    ("statuses", "expected_reads", "error_status"),
+    [
+        ([404, 200], 2, None),
+        ([404] * 6, 6, 404),
+        ([403], 1, 403),
+        ([500], 1, 500),
+        ([404, 403], 2, 403),
+    ],
+)
+def test_dispatch_reads_only_the_returned_id_with_bounded_404_retry(
+    monkeypatch: pytest.MonkeyPatch,
+    statuses: list[int],
+    expected_reads: int,
+    error_status: int | None,
+) -> None:
+    commands: list[list[str]] = []
+    sleeps: list[int] = []
+    responses = iter(statuses)
+
+    def check_output(args: list[str], *, text: bool) -> str:
+        commands.append(args)
+        if args[3] == "POST":
+            return '{"workflow_run_id": 42}'
+        status = next(responses)
+        if status != 200:
+            raise subprocess.CalledProcessError(1, args, output=f"HTTP/2.0 {status} Error\n\n{{}}")
+        return 'HTTP/2.0 200 OK\nContent-Type: application/json\n\n{"id": 42}'
+
+    monkeypatch.setenv("GH_REPO", "owner/repo")
+    monkeypatch.setattr(preview.subprocess, "check_output", check_output)
+    monkeypatch.setattr(preview.time, "sleep", sleeps.append)
+    if error_status is None:
+        assert preview.dispatch("desktop.yml") == {"id": 42}
+    else:
+        with pytest.raises(preview.GitHubHTTPError) as exc:
+            preview.dispatch("desktop.yml")
+        assert exc.value.status == error_status
+    assert [(args[3], args[-1]) for args in commands] == [
+        ("POST", "repos/owner/repo/actions/workflows/desktop.yml/dispatches"),
+        *[("GET", "repos/owner/repo/actions/runs/42")] * expected_reads,
+    ]
+    assert sleeps == [10] * (expected_reads - 1)
+
+
+def test_dispatch_does_not_retry_failed_post(monkeypatch: pytest.MonkeyPatch) -> None:
+    failed = Mock(side_effect=subprocess.CalledProcessError(1, "gh"))
+    monkeypatch.setenv("GH_REPO", "owner/repo")
+    monkeypatch.setattr(preview.subprocess, "check_output", failed)
+    with pytest.raises(subprocess.CalledProcessError):
+        preview.dispatch("desktop.yml")
+    assert failed.call_count == 1
+
+
+@pytest.mark.parametrize(
     ("endings", "passed"),
     [(["failure", "failure", "success"], True), (["failure", "failure", "failure"], False)],
 )
@@ -260,10 +321,13 @@ def test_gate_follows_main_when_a_dispatched_run_tests_a_newer_commit(
     for head in ("older", "newer"):
         actions.add("ci.yml", "push", ["success"], head=head, done=True)
     actions.dispatched["desktop.yml"] = ["success"]
+    actions.hidden_reads = 1
+    monkeypatch.setattr(preview.time, "sleep", lambda _: None)
     assert run_gate(tmp_path, monkeypatch, actions, "older") == []
     assert results(tmp_path) == {"sha": "newer", "ready": "true"}
     # The run started for the older head tested the newer one, and counts for it.
     assert actions.dispatches == ["desktop.yml"]
+    assert actions.visibility_misses == [3]
     assert "main moved from older to newer" in (tmp_path / "summary").read_text()
 
 
@@ -367,6 +431,34 @@ def test_retry_leaves_a_run_that_failed_before_publishing_to_a_later_preview_run
     assert retry(tmp_path, monkeypatch, actions, run) == []
     assert actions.reruns == []
     assert f"https://runs/{later} takes over" in (tmp_path / "summary").read_text()
+
+
+@pytest.mark.parametrize("viable", [False, True])
+def test_retry_skips_cancelled_successors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, viable: bool
+) -> None:
+    actions = Actions("head", {}, [])
+    run = actions.add("release.yml", "schedule", ["failure", "success"], done=True)
+    later = actions.add("release.yml", "workflow_dispatch", ["success"], done=True) if viable else 0
+    cancelled = actions.add("release.yml", "schedule", ["cancelled"], done=True)
+    assert retry(tmp_path, monkeypatch, actions, run) == []
+    assert actions.reruns == ([] if viable else [run])
+    summary = (tmp_path / "summary").read_text()
+    assert f"https://runs/{cancelled} takes over" not in summary
+    if viable:
+        assert f"https://runs/{later} takes over" in summary
+
+
+def test_retry_ignores_successors_from_another_day_or_branch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    actions = Actions("head", {}, [])
+    run = actions.add("release.yml", "schedule", ["failure", "success"], done=True)
+    tomorrow = actions.add("release.yml", "schedule", ["success"], done=True)
+    actions.runs[tomorrow]["created_at"] = "2026-12-07T01:00:00Z"
+    actions.add("release.yml", "workflow_dispatch", ["success"], done=True, branch="feature")
+    assert retry(tmp_path, monkeypatch, actions, run) == []
+    assert actions.reruns == [run]
 
 
 @pytest.mark.parametrize(

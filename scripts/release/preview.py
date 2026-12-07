@@ -28,6 +28,9 @@ PREREQUISITES = (("ci.yml", "CI"), ("desktop.yml", "Desktop"))
 # A failing run gets this many attempts in all before the Preview build is skipped.
 ATTEMPTS = 3
 POLL_SECONDS = 60
+# The run ID returned by a dispatch may not immediately be visible to the runs API.
+VISIBILITY_READS = 6
+VISIBILITY_SECONDS = 10
 # main can move between choosing its head and starting a run for it; the newer head is gated.
 MOVES = 5
 # Events whose runs have their failed jobs re-run. A push run is replaced by a dispatched run
@@ -109,6 +112,14 @@ def stamp(root: Path, tag: str) -> None:
         path.write_text(content, encoding="utf-8")
 
 
+class GitHubHTTPError(subprocess.CalledProcessError):
+    """A failed gh API request with a status read from its HTTP response."""
+
+    def __init__(self, error: subprocess.CalledProcessError, status: int) -> None:
+        super().__init__(error.returncode, error.cmd, error.output, error.stderr)
+        self.status = status
+
+
 def github(
     path: str,
     *,
@@ -119,6 +130,9 @@ def github(
     args = ["gh", "api", "--method", method]
     if paginate:
         args.extend(["--paginate", "--slurp"])
+    include_status = method == "GET" and not paginate
+    if include_status:
+        args.append("--include")
     for name, value in (fields or {}).items():
         # -F sends true and false as JSON booleans; -f sends text unchanged.
         if isinstance(value, bool):
@@ -126,7 +140,18 @@ def github(
         else:
             args.extend(["-f", f"{name}={value}"])
     endpoint = f"repos/{os.environ['GH_REPO']}/{path}"
-    text = subprocess.check_output([*args, endpoint], text=True)
+    try:
+        text = subprocess.check_output([*args, endpoint], text=True)
+    except subprocess.CalledProcessError as error:
+        if include_status:
+            status = re.match(r"HTTP/\S+ (\d{3})\b", error.output or "")
+            if status:
+                raise GitHubHTTPError(error, int(status[1])) from error
+        raise
+    if include_status:
+        _, separator, text = text.partition("\n\n")
+        if not separator:
+            raise ValueError(f"Missing HTTP response headers for {endpoint}")
     return json.loads(text) if text.strip() else None
 
 
@@ -434,13 +459,22 @@ def latest_run(workflow: str, head: str, day: datetime) -> tuple[dict[str, Any] 
 
 
 def dispatch(workflow: str) -> dict[str, Any]:
-    """Starts `workflow` on main's current head and returns its run."""
+    """Starts `workflow` once on main's current head and waits for its run to be visible."""
     started = github(
         f"actions/workflows/{workflow}/dispatches",
         method="POST",
         fields={"ref": "main", "return_run_details": True},
     )
-    run: dict[str, Any] = github(f"actions/runs/{started['workflow_run_id']}")
+    endpoint = f"actions/runs/{started['workflow_run_id']}"
+    for _ in range(VISIBILITY_READS - 1):
+        try:
+            run: dict[str, Any] = github(endpoint)
+            return run
+        except GitHubHTTPError as error:
+            if error.status != 404:
+                raise
+            time.sleep(VISIBILITY_SECONDS)
+    run = github(endpoint)
     return run
 
 
@@ -564,10 +598,11 @@ def gate(head: str) -> None:
 
 
 def later_preview(run: dict[str, Any]) -> str | None:
-    """A Preview run, scheduled or dispatched, created after `run` on its day, if any."""
-    created = quote(f">={run['created_at'][:10]}")
+    """A non-cancelled publishing Preview run created after `run` on its UTC day, if any."""
+    day = run["created_at"][:10]
     pages = github(
-        f"actions/workflows/release.yml/runs?created={created}&per_page=100", paginate=True
+        f"actions/workflows/release.yml/runs?branch=main&created={day}&per_page=100",
+        paginate=True,
     )
     return next(
         (
@@ -576,6 +611,9 @@ def later_preview(run: dict[str, Any]) -> str | None:
             for other in page["workflow_runs"]
             if other["display_title"] == PREVIEW_RUN
             and other["event"] in {"schedule", "workflow_dispatch"}
+            and other["head_branch"] == "main"
+            and other["conclusion"] != "cancelled"
+            and other["created_at"][:10] == day
             and other["created_at"] > run["created_at"]
         ),
         None,
