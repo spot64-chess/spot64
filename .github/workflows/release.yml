@@ -38,8 +38,8 @@ env:
 
 jobs:
   gate:
-    # Preview publication only. However late the schedule starts it, waits up to its timeout for
-    # a passing CI and Desktop run of main's head created that UTC day: starts a missing run,
+    # Preview publication only. However late the run starts, waits up to its timeout for a
+    # passing CI and Desktop run of main's head created that UTC day: starts a missing run,
     # re-runs failed jobs and gives up after three failed attempts with an issue
     # (scripts/release/preview.py gate). The Release follow-up finds the job by this name
     # (GATE_JOB in preview.py).
@@ -68,14 +68,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          BACKSTOP: ${{ github.event.schedule == '23 8 * * *' }}
-        run: |
-          set -euo pipefail
-          if [[ "$BACKSTOP" == true ]]; then
-            python scripts/release/preview.py gate "$(git rev-parse HEAD)" backstop
-          else
-            python scripts/release/preview.py gate "$(git rev-parse HEAD)"
-          fi
+        run: python scripts/release/preview.py gate "$(git rev-parse HEAD)"
 
   plan:
     name: Select exact commit and release version

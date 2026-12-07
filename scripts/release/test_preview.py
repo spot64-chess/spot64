@@ -173,7 +173,6 @@ def run_gate(
     head: str,
     *,
     version: str = "0.8.0",
-    backstop: bool = False,
 ) -> list[tuple[str, str]]:
     """Runs the gate on `head`, and returns the issue reports it made."""
     reports: list[tuple[str, str]] = []
@@ -186,7 +185,7 @@ def run_gate(
     config.write_text(json.dumps({"version": version}))
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary"))
-    preview.gate(head, backstop=backstop)
+    preview.gate(head)
     return reports
 
 
@@ -279,27 +278,27 @@ def test_gate_counts_a_re_run_that_the_ci_follow_up_started_first(
 def test_a_later_gate_counts_the_attempts_that_failed_earlier_that_day(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # The 02:23 gate replaced a failed push run and re-ran its dispatched run once; the
-    # 08:23 gate finds three failed attempts and starts no fourth.
+    # The nightly gate replaced a failed push run and re-ran its dispatched run once; a
+    # fallback schedule's gate finds three failed attempts and starts no fourth.
     actions = Actions("head", {}, [])
     actions.add("ci.yml", "push", ["failure"], done=True)
     dispatched = actions.add("ci.yml", "workflow_dispatch", ["failure"] * 2, done=True, attempt=2)
     actions.add("desktop.yml", "workflow_dispatch", ["success"], done=True)
-    [(title, body)] = run_gate(tmp_path, monkeypatch, actions, "head", backstop=True)
+    [(title, body)] = run_gate(tmp_path, monkeypatch, actions, "head")
     assert title == preview.PREREQUISITE_ISSUE and f"https://runs/{dispatched}" in body
     assert actions.reruns == actions.dispatches == []
     assert results(tmp_path) is None
 
 
 @pytest.mark.parametrize(
-    ("tags", "releases", "backstop", "reason"),
+    ("tags", "releases", "reason"),
     [
         # main is the last Preview build's commit.
-        ({today_preview(): "head"}, stable(today_preview()), False, "main has not changed"),
-        # The second schedule publishes only if that UTC day has no Preview build yet.
-        ({today_preview(): "older"}, stable(today_preview()), True, "is already published"),
+        ({today_preview(): "head"}, stable(today_preview()), "main has not changed"),
+        # A UTC day gets at most one Preview build, however many runs start.
+        ({today_preview(): "older"}, stable(today_preview()), "is already published"),
         # A tag without a Stable release is a release in progress.
-        ({"v0.8.0": "tagged"}, [], False, "v0.8.0 is tagged but not released as Stable"),
+        ({"v0.8.0": "tagged"}, [], "v0.8.0 is tagged but not released as Stable"),
     ],
 )
 def test_gate_skips_without_starting_or_waiting_for_runs(
@@ -307,22 +306,22 @@ def test_gate_skips_without_starting_or_waiting_for_runs(
     monkeypatch: pytest.MonkeyPatch,
     tags: dict[str, str],
     releases: list[dict[str, Any]],
-    backstop: bool,
     reason: str,
 ) -> None:
     actions = Actions("head", tags, releases)
-    assert run_gate(tmp_path, monkeypatch, actions, "head", backstop=backstop) == []
+    assert run_gate(tmp_path, monkeypatch, actions, "head") == []
     assert results(tmp_path) is None
     assert reason in (tmp_path / "summary").read_text()
     assert actions.queries == actions.dispatches == []
 
 
-def test_the_first_schedule_publishes_on_a_day_that_has_a_preview_build(
+def test_gate_builds_when_the_last_preview_build_is_from_an_earlier_day(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    actions = Actions("head", {today_preview(): "older"}, stable(today_preview()))
+    yesterday = f"v0.8.0-preview.{datetime.now(UTC) - timedelta(days=1):%Y%m%d}.1"
+    actions = Actions("head", {yesterday: "older"}, stable(yesterday))
     for workflow in ("ci.yml", "desktop.yml"):
-        actions.add(workflow, "schedule", ["success"], done=True)
+        actions.add(workflow, "workflow_dispatch", ["success"], done=True)
     assert run_gate(tmp_path, monkeypatch, actions, "head") == []
     assert results(tmp_path) == {"sha": "head", "ready": "true"}
 

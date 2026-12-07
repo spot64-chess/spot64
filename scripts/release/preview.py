@@ -505,10 +505,13 @@ def held(
     tags: dict[str, str],
     releases: list[dict[str, Any]],
     published: list[str],
+    today: str,
 ) -> str | None:
-    """Why main's `head`, carrying `version`, gets no Preview build now, if it gets none."""
+    """Why main's `head`, carrying `version`, gets no Preview build `today` (UTC, YYYYMMDD)."""
     if published and tags[published[0]] == head:
         return "main has not changed since the last Preview build."
+    if published and preview_parts(published[0])[1] == today:
+        return f"today's Preview build, {published[0]}, is already published."
     if candidate := candidate_under_test(releases, published):
         return (
             f"{candidate} is a release candidate under test; "
@@ -522,22 +525,18 @@ def held(
     return None
 
 
-def gate(head: str, *, backstop: bool = False) -> None:
+def gate(head: str) -> None:
     """Decides whether main's `head` gets a Preview build, once its CI and Desktop runs pass.
 
     Writes `sha` and `ready=true` for the plan, or a summary line saying why it skips. However
-    late the schedule starts it, it waits as long as the runs' attempts take, up to the gate
-    job's timeout. The `backstop` schedule publishes only if no Preview build was published on
-    its UTC day.
+    late the run started, it waits as long as the runs' attempts take, up to the gate job's
+    timeout. A UTC day gets at most one Preview build, however many runs start.
     """
     now = datetime.now(UTC)
     tags = tag_commits()
     releases, published = published_releases()
-    if reason := held(head, main_version(), tags, releases, published):
+    if reason := held(head, main_version(), tags, releases, published, f"{now:%Y%m%d}"):
         summary(f"Preview skipped: {reason}")
-        return
-    if backstop and published and preview_parts(published[0])[1] == f"{now:%Y%m%d}":
-        summary(f"Preview skipped: today's Preview build, {published[0]}, is already published.")
         return
     day = now.replace(hour=0, minute=0, second=0, microsecond=0)
     for _ in range(MOVES):
@@ -666,11 +665,14 @@ def plan(mode: str, head: str) -> None:
 
     A `preview` plan runs after the gate, which decided that `head` gets a Preview build.
     """
+    now = datetime.now(UTC)
     tags = tag_commits()
     releases, published = published_releases()
     version = main_version()
     # The gate's checks again: a candidate can be published while the gate waits.
-    if mode == "preview" and (reason := held(head, version, tags, releases, published)):
+    if mode == "preview" and (
+        reason := held(head, version, tags, releases, published, f"{now:%Y%m%d}")
+    ):
         summary(f"Preview skipped: {reason}")
         return
     # A dry run publishes nothing, so it still proves the build of a release in progress.
@@ -680,7 +682,7 @@ def plan(mode: str, head: str) -> None:
             f"main still carries the released version {version}, so this build is numbered "
             f"after {base}; the next release pull request moves main's version files."
         )
-    tag = next_tag(base, list(tags), datetime.now(UTC))
+    tag = next_tag(base, list(tags), now)
     if mode == "preview":
         last_stable = previous_stable(releases, base)
         changelog = changelog_notes(
@@ -703,7 +705,7 @@ if __name__ == "__main__":
     if sys.argv[1] == "stamp":
         stamp(ROOT, sys.argv[2])
     elif sys.argv[1] == "gate":
-        gate(sys.argv[2], backstop=sys.argv[3:] == ["backstop"])
+        gate(sys.argv[2])
     elif sys.argv[1] == "plan" and sys.argv[2] in {"preview", "preview-dry-run"}:
         plan(sys.argv[2], sys.argv[3])
     elif sys.argv[1] == "notes":
@@ -712,6 +714,5 @@ if __name__ == "__main__":
         retry(sys.argv[2])
     else:
         raise ValueError(
-            "Usage: preview.py stamp TAG | gate SHA [backstop] | plan MODE SHA | notes TAG"
-            " | retry RUN_ID"
+            "Usage: preview.py stamp TAG | gate SHA | plan MODE SHA | notes TAG | retry RUN_ID"
         )
