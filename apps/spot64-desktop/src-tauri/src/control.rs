@@ -95,6 +95,8 @@ pub fn turn_on(app: &AppHandle, data_dir: &Path) -> Result<(), String> {
     if on() {
         return Ok(());
     }
+    crate::server::private_directory(data_dir)
+        .map_err(|_| "Cannot prepare the control folder".to_owned())?;
     // Loopback only: no other computer can reach this socket.
     let listener = control_listener().map_err(|_| "Cannot open a loopback port".to_owned())?;
     let port = listener
@@ -236,16 +238,19 @@ fn log_tail(path: &Path) -> Result<Value, String> {
 
 /// Click the two squares with the mouse: a board takes no scripted clicks.
 #[cfg(not(target_os = "macos"))]
-fn play(window: &WebviewWindow, from: &str, to: &str) -> Result<Value, String> {
+fn send_move(window: &WebviewWindow, from: &str, to: &str) -> Result<Value, String> {
+    let piece = page(window, "move-piece", from, to)?;
     for square in [from, to] {
         let place = page(window, "square", square, "")?;
         let (Some(x), Some(y)) = (place["x"].as_f64(), place["y"].as_f64()) else {
             return Err("The page has no board".to_owned());
         };
         mouse_click(window, x, y)?;
-        thread::sleep(Duration::from_millis(150));
+        if square == from {
+            thread::sleep(Duration::from_millis(150));
+        }
     }
-    Ok(Value::Bool(true))
+    Ok(piece)
 }
 
 #[cfg(target_os = "linux")]
@@ -348,13 +353,17 @@ fn mouse_click(window: &WebviewWindow, x: f64, y: f64) -> Result<(), String> {
 }
 
 #[cfg(target_os = "macos")]
+fn send_move(window: &WebviewWindow, from: &str, to: &str) -> Result<Value, String> {
+    page(window, "enter-move", from, to)
+}
+
 fn play(window: &WebviewWindow, from: &str, to: &str) -> Result<Value, String> {
-    let piece = page(window, "enter-move", from, to)?;
+    let piece = send_move(window, from, to)?;
     for _ in 0..40 {
-        thread::sleep(Duration::from_millis(100));
         if page(window, "move-arrived", from, to)? == piece {
             return Ok(Value::Bool(true));
         }
+        thread::sleep(Duration::from_millis(100));
     }
     Err("The board did not confirm the move".to_owned())
 }

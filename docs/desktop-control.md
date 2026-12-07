@@ -27,7 +27,7 @@ python scripts/desktop-control.py DATA_DIR open path=/analysis
 | `key` | `name` | Sends a key to the focused control |
 | `read` | `target` (optional) | The visible text |
 | `measure` | `target` | Position and size |
-| `move` | `from`, `to` | Clicks the two squares on Linux and Windows. On macOS it uses the board’s move-entry form and checks that the piece reached its destination. |
+| `move` | `from`, `to` | Clicks the two squares on Linux and Windows. On macOS it uses the board’s move-entry form. The command checks that the piece reached its destination and reports an error for an unconfirmed move. |
 | `size` | `width`, `height` | Changes the window size |
 | `picture` | | Saves a PNG of the page in `control-pictures/` |
 | `log` | | The end of the server log |
@@ -38,3 +38,4 @@ python scripts/desktop-control.py DATA_DIR open path=/analysis
 - It listens on this computer only and answers only with the key.
 - It sees only the page of the Spot64 window, and runs only the actions above.
 - It cannot click or type in Settings, and updates are refused while it is on.
+- To type in a field, use its CSS selector, for example `type target=input text=Alex` on the Welcome screen.

@@ -385,14 +385,19 @@ fn build_debug_mac_window(
         .find(|config| config.label == "main")
         .ok_or("Main window configuration is unavailable")?;
     let builder = tauri::WebviewWindowBuilder::from_config(app, config)?;
-    if objc2::available!(macos = 14.0) {
-        builder
-            .data_store_identifier(debug_store_id(data_dir)?)
-            .build()?;
+    let store = if objc2::available!(macos = 14.0) {
+        server::private_directory(data_dir)
+            .and_then(|()| debug_store_id(data_dir))
+            .ok()
     } else {
-        // Older WebKit only offers the installed app's store or a private session.
-        builder.incognito(true).build()?;
+        None
+    };
+    // A private session also lets the server show recovery for an unusable folder.
+    match store {
+        Some(id) => builder.data_store_identifier(id),
+        None => builder.incognito(true),
     }
+    .build()?;
     Ok(())
 }
 
@@ -483,7 +488,6 @@ fn main() {
                 None
             }
             .unwrap_or(app.path().app_data_dir()?);
-            server::private_directory(&data_dir)?;
             #[cfg(all(debug_assertions, target_os = "macos"))]
             build_debug_mac_window(app, &data_dir)?;
             #[cfg(debug_assertions)]
@@ -555,10 +559,10 @@ fn main() {
             }
             #[cfg(debug_assertions)]
             {
-                app.manage(ControlDir(control_dir.clone()));
+                app.manage(ControlDir(control_dir));
                 control::title(app.handle());
                 if env::var_os("SPOT64_CONTROL").is_some_and(|value| value == "1") {
-                    control::turn_on(app.handle(), &control_dir)?;
+                    toggle_control(app.handle());
                 }
             }
             updater::start(app.handle().clone());

@@ -23,6 +23,8 @@ test('desktop move entry submits a legal move and only confirms the resulting po
   });
   await page.goto('/play');
   await expect(page.getByTestId('chessground-board')).toHaveAttribute('aria-busy', 'false');
+  expect(await action(page, 'move-piece', 'e2', 'e4')).toEqual({ value: 'White pawn' });
+  expect(await action(page, 'move-piece', 'e3', 'e4')).toEqual({ error: 'There is no piece on the starting square' });
   await action(page, 'enter-move', 'e2', 'e5');
   expect(await action(page, 'move-arrived', 'e2', 'e5')).toEqual({ value: null });
   expect(await action(page, 'enter-move', 'e2', 'e4')).toEqual({ value: 'White pawn' });

@@ -29,17 +29,19 @@
       return reply(true);
     }
     if (name === 'read' && !a) return reply(document.body.innerText);
-    if (name === 'enter-move' || name === 'move-arrived') {
+    if (name === 'enter-move' || name === 'move-piece' || name === 'move-arrived') {
       if (!/^[a-h][1-8]$/.test(a) || !/^[a-h][1-8]$/.test(b) || a === b) return fail('Choose two different board squares');
       if (location.pathname.startsWith('/settings')) return fail('Control cannot change the settings');
       const board = document.querySelector('cg-board')?.closest('.coach-board');
-      const form = board?.querySelector('form[aria-label="Enter chess move"]');
-      if (!form) return fail('This board does not accept typed moves');
+      if (!board) return fail('The page has no board');
       const pieces = [...board.querySelectorAll('[aria-label="Pieces by square"] li')];
       const occupant = square => pieces.map(node => node.textContent).find(text => text.startsWith(square + ': '))?.slice(4);
       if (name === 'move-arrived') return reply(occupant(a) ? null : occupant(b) ?? null);
       const piece = occupant(a);
       if (!piece) return fail('There is no piece on the starting square');
+      if (name === 'move-piece') return reply(piece);
+      const form = board.querySelector('form[aria-label="Enter chess move"]');
+      if (!form) return fail('This board does not accept typed moves');
       const input = form.querySelector('input');
       if (input.readOnly || form.querySelector('button[type="submit"]').disabled) return fail('The board is not accepting moves');
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, a + b);
