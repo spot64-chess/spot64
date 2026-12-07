@@ -87,13 +87,16 @@ fn write_private(path: &Path, text: &str) -> io::Result<()> {
     options.open(path)?.write_all(text.as_bytes())
 }
 
+fn control_listener() -> io::Result<TcpListener> {
+    TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+}
+
 pub fn turn_on(app: &AppHandle, data_dir: &Path) -> Result<(), String> {
     if on() {
         return Ok(());
     }
     // Loopback only: no other computer can reach this socket.
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
-        .map_err(|_| "Cannot open a loopback port".to_owned())?;
+    let listener = control_listener().map_err(|_| "Cannot open a loopback port".to_owned())?;
     let port = listener
         .local_addr()
         .map_err(|_| "Cannot read the loopback port".to_owned())?
@@ -481,7 +484,7 @@ mod tests {
 
     #[test]
     fn control_listens_on_loopback_only() {
-        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let listener = control_listener().unwrap();
         assert!(listener.local_addr().unwrap().ip().is_loopback());
     }
 

@@ -8,6 +8,8 @@ Start a debug build with `SPOT64_CONTROL=1`, or choose **Developer → Turn cont
 
 A debug build has its own data folder (`org.spot64.desktop.debug`) and can run beside an installed Spot64. `SPOT64_DATA_DIR` names another folder.
 
+On macOS 14 and later, each debug data folder has its own persistent WebKit store. Reopen the same folder to resume the same player. On older macOS versions each launch uses a private WebKit session and starts at Welcome.
+
 ## Use it
 
 `control.json` in the data folder holds the port and the key while control is on. Only your user account can read it. The key is new each time.

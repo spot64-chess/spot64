@@ -15,7 +15,10 @@ from typing import Any
 
 
 def call(data_dir: Path, action: str, **fields: Any) -> dict[str, Any]:
-    text = (data_dir / "control.json").read_text(encoding="utf-8")
+    try:
+        text = (data_dir / "control.json").read_text(encoding="utf-8")
+    except FileNotFoundError:
+        raise SystemExit("Control is off") from None
     if not text:
         raise SystemExit("Control is off")
     control = json.loads(text)

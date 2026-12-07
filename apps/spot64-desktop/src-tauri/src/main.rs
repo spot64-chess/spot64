@@ -344,6 +344,13 @@ fn context() -> tauri::Context {
     #[cfg(debug_assertions)]
     {
         context.config_mut().identifier += ".debug";
+        // Build the Mac window with its own WebKit store before it loads a page.
+        #[cfg(target_os = "macos")]
+        for window in &mut context.config_mut().app.windows {
+            if window.label == "main" {
+                window.create = false;
+            }
+        }
         // Another data folder is another player, so it gets its own page storage too.
         if let Some(folder) = env::var_os("SPOT64_DATA_DIR") {
             use std::hash::{DefaultHasher, Hash, Hasher};
@@ -353,6 +360,40 @@ fn context() -> tauri::Context {
         }
     }
     context
+}
+
+#[cfg(all(debug_assertions, target_os = "macos"))]
+fn debug_store_id(data_dir: &std::path::Path) -> io::Result<[u8; 16]> {
+    use sha2::{Digest, Sha256};
+    let folder = data_dir.canonicalize()?;
+    let digest = Sha256::digest(folder.as_os_str().as_encoded_bytes());
+    let mut id = [0; 16];
+    id.copy_from_slice(&digest[..16]);
+    Ok(id)
+}
+
+#[cfg(all(debug_assertions, target_os = "macos"))]
+fn build_debug_mac_window(
+    app: &tauri::App,
+    data_dir: &std::path::Path,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let config = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|config| config.label == "main")
+        .ok_or("Main window configuration is unavailable")?;
+    let builder = tauri::WebviewWindowBuilder::from_config(app, config)?;
+    if objc2::available!(macos = 14.0) {
+        builder
+            .data_store_identifier(debug_store_id(data_dir)?)
+            .build()?;
+    } else {
+        // Older WebKit only offers the installed app's store or a private session.
+        builder.incognito(true).build()?;
+    }
+    Ok(())
 }
 
 fn stop_on_exit(state: &Mutex<Server>) {
@@ -443,6 +484,8 @@ fn main() {
             }
             .unwrap_or(app.path().app_data_dir()?);
             server::private_directory(&data_dir)?;
+            #[cfg(all(debug_assertions, target_os = "macos"))]
+            build_debug_mac_window(app, &data_dir)?;
             #[cfg(debug_assertions)]
             let control_dir = data_dir.clone();
             let updates = updater::Controller::new(app.handle(), &data_dir);
@@ -557,6 +600,29 @@ fn main() {
 mod tests {
     use super::*;
     use std::sync::mpsc;
+
+    #[cfg(all(debug_assertions, target_os = "macos"))]
+    #[test]
+    fn debug_mac_window_uses_a_store_per_folder() {
+        let context = context();
+        let main = context
+            .config()
+            .app
+            .windows
+            .iter()
+            .find(|w| w.label == "main")
+            .unwrap();
+        assert!(!main.create, "automatic windows use WebKit's default store");
+        let root = std::env::temp_dir().canonicalize().unwrap();
+        assert_eq!(
+            debug_store_id(&root).unwrap(),
+            debug_store_id(&root.join(".")).unwrap()
+        );
+        assert_ne!(
+            debug_store_id(&root).unwrap(),
+            debug_store_id(root.parent().unwrap()).unwrap()
+        );
+    }
 
     #[test]
     fn quit_does_not_wait_for_an_in_progress_server_operation() {
