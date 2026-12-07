@@ -208,6 +208,7 @@ A scripted case has an `id`, a `lesson` (the file name of a valid example, or an
 | `status`, `reason`, `orientation`, `coordinates`, `trust`, `verdict`, `reply`, `state`, `attempts_left` | the observed value is equal. |
 | `position` | the piece placement and side to move (the first two FEN fields) are equal. |
 | `texts_include` | each listed string is one of the observed texts. |
+| `texts_exclude` | none of the listed strings is one of the observed texts. |
 | `marks` | the observed marks are the same, in any order. |
 | `any_of` | at least one of the listed expectation objects matches. |
 

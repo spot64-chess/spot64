@@ -438,6 +438,66 @@
           }
         }
       ]
+    },
+    {
+      "id": "legacy_both_answers",
+      "lesson": {
+        "schema_version": "0.2.0",
+        "lesson_id": "les_legacy_both",
+        "source": {
+          "kind": "custom",
+          "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        },
+        "objective": {
+          "type": "play_move",
+          "instruction": "Play the move of the line."
+        },
+        "interaction": {
+          "input": "move",
+          "maximum_attempts": 3,
+          "accepted_moves": [
+            {
+              "san": "e4"
+            }
+          ],
+          "solution": [
+            "d2d4"
+          ]
+        },
+        "verification": {
+          "status": "verified",
+          "engine": "Stockfish 17"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open"
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "e2e4"
+          },
+          "expect": {
+            "verdict": "incorrect",
+            "attempts_left": 2
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "d2d4"
+          },
+          "expect": {
+            "verdict": "complete"
+          }
+        }
+      ]
     }
   ]
 }

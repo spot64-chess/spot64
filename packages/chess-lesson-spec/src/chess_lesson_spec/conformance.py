@@ -59,7 +59,7 @@ _EQUAL_KEYS = frozenset(
         "attempts_left",
     }
 )
-_EXPECTATION_KEYS = _EQUAL_KEYS | {"position", "texts_include", "marks", "any_of"}
+_EXPECTATION_KEYS = _EQUAL_KEYS | {"position", "texts_include", "texts_exclude", "marks", "any_of"}
 
 
 class RendererLoadError(RuntimeError):
@@ -206,12 +206,18 @@ def _mismatch(expect: Mapping[str, object], observed: Observation) -> str | None
         elif key == "position":
             if _placement(observed.get("position")) != _placement(expected):
                 return f"position expected {expected!r}, observed {observed.get('position')!r}"
-        elif key == "texts_include":
+        elif key in ("texts_include", "texts_exclude"):
             texts = observed.get("texts")
             shown = texts if isinstance(texts, list) else []
-            missing = [text for text in cast(list[str], expected) if text not in shown]
-            if missing:
-                return f"texts do not include {missing!r}; observed {shown!r}"
+            listed = cast(list[str], expected)
+            if key == "texts_include":
+                missing = [text for text in listed if text not in shown]
+                if missing:
+                    return f"texts do not include {missing!r}; observed {shown!r}"
+            else:
+                present = [text for text in listed if text in shown]
+                if present:
+                    return f"texts include {present!r}, which must not be shown at this step"
         elif key == "marks":
             if _marks(observed.get("marks")) != _marks(expected):
                 return f"marks expected {expected!r}, observed {observed.get('marks')!r}"

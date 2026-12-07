@@ -112,6 +112,38 @@ def act(action):
     assert "answers/attempt_limit" in failed_cases(adapter(tmp_path, body), "core")
 
 
+def test_showing_the_explanation_early_fails(tmp_path: Path) -> None:
+    body = """
+def act(action):
+    lesson = reference._current
+    if action["do"] == "show_explanation" and lesson is not None and lesson.state == "active":
+        explanation = lesson.document["explanation"]
+        reference._show(lesson, [explanation["text"]], explanation.get("visualizations", []))
+        return reference._observe(lesson)
+    return reference.act(action)
+"""
+    failed = failed_cases(adapter(tmp_path, body), "core")
+    assert failed == {"explanation/not_before_completion"}
+
+
+def test_drawing_on_the_current_position_fails(tmp_path: Path) -> None:
+    body = """
+_marks = reference._marks
+
+def _marks_on_current_position(lesson, command):
+    start = lesson.start
+    lesson.start = lesson.board
+    try:
+        return _marks(lesson, command)
+    finally:
+        lesson.start = start
+
+reference._marks = _marks_on_current_position
+"""
+    failed = failed_cases(adapter(tmp_path, body), "full")
+    assert failed == {"drawing_position/marks_use_source_position"}
+
+
 def test_showing_a_newer_minor_version_fails(tmp_path: Path) -> None:
     body = """
 def open_lesson(lesson):

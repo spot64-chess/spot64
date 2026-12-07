@@ -1,0 +1,110 @@
+{
+  "cases": [
+    {
+      "id": "marks_use_source_position",
+      "profiles": [
+        "full"
+      ],
+      "lesson": {
+        "schema_version": "1.0.0",
+        "lesson_id": "les_source_marks",
+        "source": {
+          "kind": "external",
+          "fen": "rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2"
+        },
+        "objective": {
+          "type": "puzzle",
+          "instruction": "Solve the complete line."
+        },
+        "interaction": {
+          "input": "move",
+          "maximum_attempts": 3,
+          "solution": [
+            "e2e4",
+            "d8h4",
+            "g2g3"
+          ]
+        },
+        "hints": [
+          {
+            "level": 1,
+            "kind": "nudge",
+            "text": "Which piece can reach your king?",
+            "visualizations": [
+              {
+                "command": "draw_attack_map",
+                "description": "Every square the queen on d8 attacks.",
+                "square": "d8"
+              }
+            ]
+          }
+        ],
+        "verification": {
+          "status": "source_verified"
+        }
+      },
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open"
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "e2e4"
+          },
+          "expect": {
+            "verdict": "correct",
+            "reply": "d8h4"
+          }
+        },
+        {
+          "action": {
+            "do": "show_hint",
+            "level": 1
+          },
+          "expect": {
+            "marks": [
+              {
+                "mark": "attack",
+                "square": "h4"
+              },
+              {
+                "mark": "attack",
+                "square": "g5"
+              },
+              {
+                "mark": "attack",
+                "square": "f6"
+              },
+              {
+                "mark": "attack",
+                "square": "c7"
+              },
+              {
+                "mark": "attack",
+                "square": "d7"
+              },
+              {
+                "mark": "attack",
+                "square": "e7"
+              },
+              {
+                "mark": "attack",
+                "square": "c8"
+              },
+              {
+                "mark": "attack",
+                "square": "e8"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

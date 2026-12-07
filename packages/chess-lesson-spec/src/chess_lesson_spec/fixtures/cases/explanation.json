@@ -33,6 +33,158 @@
           }
         }
       ]
+    },
+    {
+      "id": "not_before_completion",
+      "lesson": "valid_explained.json",
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open"
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_exclude": [
+              "Nf3 brings the knight out and goes straight for the pawn on e5, so Black has to spend a move on it.",
+              "Nf3 develops a piece and attacks the pawn on e5."
+            ]
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "a2a3"
+          },
+          "expect": {
+            "verdict": "incorrect"
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_exclude": [
+              "Nf3 brings the knight out and goes straight for the pawn on e5, so Black has to spend a move on it.",
+              "Nf3 develops a piece and attacks the pawn on e5."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "after_failure",
+      "lesson": "valid_explained.json",
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open"
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "a2a3"
+          },
+          "expect": {
+            "verdict": "incorrect"
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "a2a4"
+          },
+          "expect": {
+            "verdict": "incorrect"
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "h2h3"
+          },
+          "expect": {
+            "verdict": "failed",
+            "state": "failed"
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "Nf3 brings the knight out and goes straight for the pawn on e5, so Black has to spend a move on it."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "legacy_san_line",
+      "profiles": [
+        "board",
+        "full"
+      ],
+      "lesson": "valid_full.json",
+      "steps": [
+        {
+          "action": {
+            "do": "open"
+          },
+          "expect": {
+            "status": "open"
+          }
+        },
+        {
+          "action": {
+            "do": "move",
+            "uci": "c7c5"
+          },
+          "expect": {
+            "verdict": "complete"
+          }
+        },
+        {
+          "action": {
+            "do": "show_explanation"
+          },
+          "expect": {
+            "texts_include": [
+              "e5 or c5 are standard responses to e4."
+            ]
+          }
+        },
+        {
+          "action": {
+            "do": "step_line",
+            "command": 0,
+            "ply": 1
+          },
+          "expect": {
+            "position": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
+          }
+        },
+        {
+          "action": {
+            "do": "reset_line"
+          },
+          "expect": {
+            "position": "rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
+          }
+        }
+      ]
     }
   ]
 }
