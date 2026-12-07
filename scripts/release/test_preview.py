@@ -71,6 +71,7 @@ class Actions:
         head: str = "",
         done: bool = False,
         attempt: int = 1,
+        title: str = "",
     ) -> int:
         number = len(self.runs) + 1
         self.runs[number] = {
@@ -83,6 +84,8 @@ class Actions:
             "conclusion": endings[attempt - 1] if done else None,
             "html_url": f"https://runs/{number}",
             "created_at": f"2026-12-06T{number:02d}:00:00Z",
+            # release.yml's run name: a Release run is a Preview run unless the test names it.
+            "display_title": title or (preview.PREVIEW_RUN if workflow == "release.yml" else ""),
         }
         self.endings[number] = endings
         return number
@@ -341,8 +344,9 @@ def test_retry_re_runs_a_failed_nightly_release_run_until_its_third_attempt(
 
 
 @pytest.mark.parametrize("published_by_later_run", [False, True])
-def test_retry_leaves_a_run_that_failed_before_publishing_to_a_later_scheduled_run(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, published_by_later_run: bool
+@pytest.mark.parametrize("later_event", ["schedule", "workflow_dispatch"])
+def test_retry_leaves_a_run_that_failed_before_publishing_to_a_later_preview_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, published_by_later_run: bool, later_event: str
 ) -> None:
     # Both would publish the same tag; the later run's gate starts the night over. A Preview
     # build the later run already published is not this run's, which failed in a build.
@@ -353,11 +357,26 @@ def test_retry_leaves_a_run_that_failed_before_publishing_to_a_later_scheduled_r
         "prerelease": True,
     }
     actions = Actions("head", {}, [release] if published_by_later_run else [])
-    run = actions.add("release.yml", "schedule", ["failure", "failure"], done=True)
-    later = actions.add("release.yml", "schedule", ["success"], done=True)
+    run = actions.add("release.yml", "workflow_dispatch", ["failure", "failure"], done=True)
+    later = actions.add("release.yml", later_event, ["success"], done=True)
     assert retry(tmp_path, monkeypatch, actions, run) == []
     assert actions.reruns == []
     assert f"https://runs/{later} takes over" in (tmp_path / "summary").read_text()
+
+
+@pytest.mark.parametrize(
+    ("event", "title"),
+    # A dry-run dispatch and a pull request run publish nothing, so they take nothing over.
+    [("workflow_dispatch", "Release"), ("pull_request", preview.PREVIEW_RUN)],
+)
+def test_retry_re_runs_a_failed_run_when_only_a_non_preview_run_started_later(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, event: str, title: str
+) -> None:
+    actions = Actions("head", {}, [])
+    run = actions.add("release.yml", "workflow_dispatch", ["failure", "success"], done=True)
+    actions.add("release.yml", event, ["success"], done=True, title=title)
+    assert retry(tmp_path, monkeypatch, actions, run) == []
+    assert actions.reruns == [run]
 
 
 @pytest.mark.parametrize(

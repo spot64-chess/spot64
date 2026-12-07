@@ -1,4 +1,7 @@
 name: Release
+# Runs that may publish a Preview build get one name, so the Release follow-up finds them
+# (PREVIEW_RUN in scripts/release/preview.py). Other runs keep GitHub's default name.
+run-name: ${{ (github.event_name == 'schedule' || inputs.mode == 'preview') && github.ref == 'refs/heads/main' && 'Preview build' || '' }}
 
 on:
   release:

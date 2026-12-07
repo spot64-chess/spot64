@@ -42,6 +42,8 @@ RELEASE_ISSUE = "Nightly Preview build failed"
 GATE_JOB = "Wait for CI and Desktop to pass on main"
 UPLOAD_JOB = "Publish verified assets and update the Preview feed"
 UPLOAD_STEP = "Upload verified installers, bundles, signatures and manifest"
+# release.yml's `run-name` for a run that may publish a Preview build, scheduled or dispatched.
+PREVIEW_RUN = "Preview build"
 
 
 def preview_parts(tag: str) -> tuple[str, str, int]:
@@ -560,19 +562,20 @@ def gate(head: str) -> None:
     summary(f"Preview skipped: main moved {MOVES} times while CI or Desktop runs were started.")
 
 
-def later_schedule(run: dict[str, Any]) -> str | None:
-    """A scheduled Release run created after `run`, if there is one."""
+def later_preview(run: dict[str, Any]) -> str | None:
+    """A Preview run, scheduled or dispatched, created after `run` on its day, if any."""
     created = quote(f">={run['created_at'][:10]}")
     pages = github(
-        f"actions/workflows/release.yml/runs?event=schedule&created={created}&per_page=100",
-        paginate=True,
+        f"actions/workflows/release.yml/runs?created={created}&per_page=100", paginate=True
     )
     return next(
         (
             str(other["html_url"])
             for page in pages
             for other in page["workflow_runs"]
-            if other["created_at"] > run["created_at"]
+            if other["display_title"] == PREVIEW_RUN
+            and other["event"] in {"schedule", "workflow_dispatch"}
+            and other["created_at"] > run["created_at"]
         ),
         None,
     )
@@ -599,12 +602,12 @@ def began_publishing(failed: dict[str, dict[str, Any]]) -> bool:
 
 
 def retry(run_id: str) -> None:
-    """Re-runs a failed nightly Release run's failed jobs until it passes or had ATTEMPTS.
+    """Re-runs a failed Preview run's failed jobs until it passes or had ATTEMPTS.
 
-    While attempts remain, it leaves the night to a later scheduled Release run, since both
-    would publish the same tag, unless an attempt of this run reached its upload step: it may
-    have created the run's tag and release, and only the run's own re-run finishes them. A
-    failed gate is reported at once instead of re-run.
+    While attempts remain, it leaves the night to a later Preview run, scheduled or
+    dispatched, since both would publish the same tag, unless an attempt of this run reached
+    its upload step: it may have created the run's tag and release, and only the run's own
+    re-run finishes them. A failed gate is reported at once instead of re-run.
     """
     run = github(f"actions/runs/{run_id}")
     # Earlier attempts of the run were re-run because they failed.
@@ -628,11 +631,11 @@ def retry(run_id: str) -> None:
                 report(
                     RELEASE_ISSUE,
                     "The nightly Release run's gate failed, so this run published no Preview "
-                    "build; the 08:23 UTC run tries again if it had not started yet: "
-                    f"{run['html_url']}",
+                    "build; a scheduled Release run tries again later that day if it had not "
+                    f"started yet: {run['html_url']}",
                 )
                 return
-            if run["run_attempt"] < ATTEMPTS and not publishing and (later := later_schedule(run)):
+            if run["run_attempt"] < ATTEMPTS and not publishing and (later := later_preview(run)):
                 summary(f"Release run {run['html_url']} is not re-run: {later} takes over.")
                 return
         advance(job, run)

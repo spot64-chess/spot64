@@ -1,14 +1,14 @@
 name: Release follow-up
 
-# After a nightly Release run fails, re-run its failed jobs until it has had three attempts,
-# then open one issue, or comment on the open one (scripts/release/preview.py retry). One job
-# waits through every attempt: a rerun started with the workflow token may not start this
-# workflow again. The upload job already accepts a retry that finds its tag or release. While
-# attempts remain, it leaves the night to a later scheduled Release run, unless the failed run
-# reached its upload step: that step may have created the tag and release, which only the run's
-# re-run finishes. An upload job that failed before the step, downloading, published nothing.
-# It reports a failed gate at once: the gate already retried its runs, and its re-run could
-# outlast this job.
+# After a Preview run fails, scheduled or dispatched (the run name PREVIEW_RUN in
+# scripts/release/preview.py), re-run its failed jobs until it has had three attempts, then
+# open one issue, or comment on the open one (preview.py retry). One job waits through every
+# attempt: a rerun started with the workflow token may not start this workflow again. The
+# upload job already accepts a retry that finds its tag or release. While attempts remain, it
+# leaves the night to a later Preview run, unless the failed run reached its upload step: that
+# step may have created the tag and release, which only the run's re-run finishes. An upload
+# job that failed before the step, downloading, published nothing. It reports a failed gate at
+# once: the gate already retried its runs, and its re-run could outlast this job.
 # Checks out main, the default branch, never code from the run it retries.
 on:
   workflow_run:
@@ -22,9 +22,11 @@ permissions:
 
 jobs:
   retry:
-    name: Retry a failed nightly Release run, report it after three attempts
+    name: Retry a failed Preview run, report it after three attempts
     if: >-
-      github.event.workflow_run.event == 'schedule' &&
+      github.event.workflow_run.display_title == 'Preview build' &&
+      (github.event.workflow_run.event == 'schedule' ||
+      github.event.workflow_run.event == 'workflow_dispatch') &&
       github.event.workflow_run.conclusion == 'failure' &&
       github.event.workflow_run.run_attempt == 1
     runs-on: ubuntu-24.04
