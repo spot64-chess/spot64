@@ -326,7 +326,7 @@ def _key_lesson(session: Session, game: Game, row: GameMoveReview) -> PersistedL
         config={"nodes": 100000},
     )
     spec = {
-        "schema_version": "1.0",
+        "schema_version": "0.2.0",
         "lesson_id": "generated-key",
         "source": {"kind": "custom", "fen": position.fen},
         "diagnosis": {

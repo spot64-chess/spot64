@@ -71,7 +71,10 @@ def test_invalid_visualization_square() -> None:
             level=1,
             kind="visual",
             text="hint",
-            visualizations=[HighlightSquareCommand(square="z9", description="Invalid square")],
+            # The models refuse z9; a lesson changed after validation must still be caught.
+            visualizations=[
+                HighlightSquareCommand.model_construct(square="z9", description="Invalid square")
+            ],
         )
     ]
     with pytest.raises(LessonVerificationError, match="Invalid square"):

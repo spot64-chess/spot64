@@ -5,7 +5,14 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
-from chess_lesson_spec import AcceptedMove, Hint, LessonSpec, MasteryImpact, Verification
+from chess_lesson_spec import (
+    AcceptedMove,
+    Hint,
+    LessonSpec,
+    MasteryImpact,
+    Verification,
+    lesson_json_schema,
+)
 from chess_lesson_spec.fixtures import fixture_paths
 from pydantic import ValidationError
 
@@ -21,7 +28,7 @@ def fixture(name: str) -> dict[str, object]:
 
 def test_generated_schema_matches_workspace_contract() -> None:
     path = Path(__file__).resolve().parents[2] / "schemas/lesson-spec.schema.json"
-    assert json.loads(path.read_text()) == LessonSpec.model_json_schema()
+    assert json.loads(path.read_text()) == lesson_json_schema()
 
 
 @pytest.mark.parametrize("name", ["valid_external.json", "valid_external_promotion.json"])
@@ -134,7 +141,8 @@ def test_mutated_player_game_cannot_bypass_engine_verification() -> None:
 
 def test_external_source_verification_still_checks_overlays() -> None:
     lesson = LessonSpec.model_validate(fixture("valid_external.json"))
-    lesson.hints = [Hint(level=1, kind="prompt", text="Invalid", squares=["z9"])]
+    # The models refuse z9; a lesson changed after validation must still be caught.
+    lesson.hints = [Hint.model_construct(level=1, kind="prompt", text="Invalid", squares=["z9"])]
     with pytest.raises(LessonVerificationError, match="Invalid square"):
         verify_lesson(lesson)
 

@@ -1,5 +1,7 @@
 from chess_lesson_spec.claims import ExplanationClaim
 from chess_lesson_spec.models import (
+    SPEC_VERSION,
+    SUPPORTED_VERSIONS,
     AcceptedMove,
     AnimateLineCommand,
     ComparePositionsCommand,
@@ -26,9 +28,14 @@ from chess_lesson_spec.models import (
     Verification,
     VisualizationCommand,
     VisualizationType,
+    lesson_json_schema,
 )
+from chess_lesson_spec.validation import REASON_CODES, Problem, check_lesson
 
 __all__ = [
+    "REASON_CODES",
+    "SPEC_VERSION",
+    "SUPPORTED_VERSIONS",
     "AcceptedMove",
     "AnimateLineCommand",
     "ComparePositionsCommand",
@@ -56,4 +63,7 @@ __all__ = [
     "Verification",
     "VisualizationCommand",
     "VisualizationType",
+    "Problem",
+    "check_lesson",
+    "lesson_json_schema",
 ]
