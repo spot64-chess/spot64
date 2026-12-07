@@ -302,7 +302,9 @@ def test_a_later_gate_counts_the_attempts_that_failed_earlier_that_day(
         # main is the last Preview build's commit.
         ({today_preview(): "head"}, stable(today_preview()), "main has not changed"),
         # A UTC day gets at most one Preview build, however many runs start.
-        ({today_preview(): "older"}, stable(today_preview()), "is already published"),
+        ({today_preview(): "older"}, stable(today_preview()), "today already has a Preview"),
+        # An upload that failed after tagging is finished by its own re-run, not a second tag.
+        ({today_preview(): "older"}, [], "today already has a Preview"),
         # A tag without a Stable release is a release in progress.
         ({"v0.8.0": "tagged"}, [], "v0.8.0 is tagged but not released as Stable"),
     ],

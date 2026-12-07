@@ -512,8 +512,9 @@ def held(
     """Why main's `head`, carrying `version`, gets no Preview build `today` (UTC, YYYYMMDD)."""
     if published and tags[published[0]] == head:
         return "main has not changed since the last Preview build."
-    if published and preview_parts(published[0])[1] == today:
-        return f"today's Preview build, {published[0]}, is already published."
+    # A tag counts too: an upload that failed after creating it is finished by its own re-run.
+    if today_tags := [t for t in tags if (match := PREVIEW_TAG.fullmatch(t)) and match[2] == today]:
+        return f"today already has a Preview build, {max(today_tags, key=version_order)}."
     if candidate := candidate_under_test(releases, published):
         return (
             f"{candidate} is a release candidate under test; "
