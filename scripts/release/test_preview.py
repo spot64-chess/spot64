@@ -192,21 +192,22 @@ def run_gate(
     return reports
 
 
-def test_gate_waits_for_a_nightly_run_and_starts_a_missing_desktop_run(
+def test_gate_waits_for_a_run_in_progress_and_starts_a_missing_desktop_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # 2026-12-05: the nightly Desktop run tested an older commit, so main's head had none.
+    # An earlier gate started CI for main's head, but that day's Desktop run tested an older
+    # commit, so main's head had none.
     actions = Actions("head", {"v0.7.0": "released"}, stable("v0.7.0"))
     actions.add("ci.yml", "push", ["failure"], done=True)
-    nightly = actions.add("ci.yml", "schedule", ["success"])
-    actions.add("desktop.yml", "schedule", ["success"], head="older", done=True)
+    started = actions.add("ci.yml", "workflow_dispatch", ["success"])
+    actions.add("desktop.yml", "workflow_dispatch", ["success"], head="older", done=True)
     actions.dispatched["desktop.yml"] = ["success"]
     assert run_gate(tmp_path, monkeypatch, actions, "head") == []
     assert results(tmp_path) == {"sha": "head", "ready": "true"}
     assert actions.dispatches == ["desktop.yml"]
     assert actions.reruns == []
     summary = (tmp_path / "summary").read_text()
-    assert f"CI https://runs/{nightly}, Desktop https://runs/4" in summary
+    assert f"CI https://runs/{started}, Desktop https://runs/4" in summary
     # Only runs of main created since 00:00 UTC that day count.
     day = f"{datetime.now(UTC):%Y-%m-%d}"
     assert all(f"branch=main&head_sha=head&created=%3E%3D{day}&" in q for q in actions.queries)
@@ -220,10 +221,10 @@ def test_gate_re_runs_a_failed_run_until_its_third_attempt(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, endings: list[str], passed: bool
 ) -> None:
     actions = Actions("head", {}, [])
-    nightly = actions.add("ci.yml", "schedule", endings, done=True)
-    actions.add("desktop.yml", "schedule", ["success"], done=True)
+    run = actions.add("ci.yml", "workflow_dispatch", endings, done=True)
+    actions.add("desktop.yml", "workflow_dispatch", ["success"], done=True)
     reports = run_gate(tmp_path, monkeypatch, actions, "head")
-    assert actions.reruns == [nightly, nightly]
+    assert actions.reruns == [run, run]
     assert actions.dispatches == []
     if passed:
         assert results(tmp_path) == {"sha": "head", "ready": "true"}
@@ -233,7 +234,7 @@ def test_gate_re_runs_a_failed_run_until_its_third_attempt(
         assert "Preview skipped: CI failed 3 attempts on head" in (tmp_path / "summary").read_text()
         [(title, body)] = reports
         assert title == preview.PREREQUISITE_ISSUE
-        assert f"https://runs/{nightly}" in body
+        assert f"https://runs/{run}" in body
 
 
 @pytest.mark.parametrize("conclusion", ["failure", "cancelled"])
@@ -270,12 +271,14 @@ def test_gate_counts_a_re_run_that_the_ci_follow_up_started_first(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     actions = Actions("head", {}, [])
-    nightly = actions.add("desktop.yml", "schedule", ["failure", "failure", "success"], done=True)
-    actions.add("ci.yml", "schedule", ["success"], done=True)
+    run = actions.add(
+        "desktop.yml", "workflow_dispatch", ["failure", "failure", "success"], done=True
+    )
+    actions.add("ci.yml", "workflow_dispatch", ["success"], done=True)
     actions.follow_up_first = True
     assert run_gate(tmp_path, monkeypatch, actions, "head") == []
     assert results(tmp_path) == {"sha": "head", "ready": "true"}
-    assert actions.reruns == [nightly]
+    assert actions.reruns == [run]
 
 
 def test_a_later_gate_counts_the_attempts_that_failed_earlier_that_day(

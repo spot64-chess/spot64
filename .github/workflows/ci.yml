@@ -5,12 +5,8 @@ on:
   # Every push to main or a release/X.Y branch (rule 32) runs every job.
   push:
     branches: [main, 'release/**']
-  # Nightly: every job, on every platform, against main (scripts/ci_areas.py --all). Off the
-  # hour, when GitHub delays fewer scheduled runs.
-  schedule:
-    - cron: '17 0 * * *'
   # The Release workflow's gate starts a run on main when a Preview build's commit has none
-  # from that UTC day; like nightly runs, it runs every job.
+  # from that UTC day; like a push to main, it runs every job (scripts/ci_areas.py --all).
   workflow_dispatch:
 
 permissions:
@@ -18,14 +14,14 @@ permissions:
   pull-requests: read
 
 concurrency:
-  # Nightly runs share main's ref but must not cancel a push run, or be cancelled by one.
+  # Dispatched runs share main's ref but must not cancel a push run, or be cancelled by one.
   group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   areas:
     # Pull requests run only the jobs their files can affect (scripts/ci_areas.py).
-    # Every push to main or a release branch and every nightly run runs all of them.
+    # Every push to main or a release branch and every dispatched run runs all of them.
     name: Select areas
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -90,7 +86,7 @@ jobs:
   python-macos:
     # The Python suite and static checks on macOS. Pull requests run it for code
     # that touches the operating system (the macos area); pushes to main or a
-    # release branch and nightly runs always do.
+    # release branch and dispatched runs always do.
     name: Python (macos-15)
     needs: areas
     if: needs.areas.outputs.macos == 'true'

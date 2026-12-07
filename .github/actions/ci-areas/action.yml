@@ -1,7 +1,7 @@
 name: CI areas
 description: >-
   Select the CI areas the changed files can affect, with scripts/ci_areas.py.
-  Pushes, nightly and manual runs select every area. Requires a
+  Pushes and manual runs select every area. Requires a
   checkout and the pull-requests read permission.
 outputs:
   python:

@@ -2,7 +2,7 @@
 
 Reads changed paths, one per line, on stdin and prints one ``<area>=true|false``
 line per area, in the format of ``$GITHUB_OUTPUT``. ``--all`` selects every
-area without reading stdin; CI uses it for pushes to ``main``, nightly and manual runs.
+area without reading stdin; CI uses it for pushes to ``main`` and manual runs.
 
 The first rule whose pattern matches a path decides that path's areas. A path
 that no rule matches selects every area, so a new kind of file can never skip a
@@ -10,7 +10,7 @@ check: add a rule for it instead. ``*`` in a pattern also matches ``/``.
 
 ``macos`` is the Python suite on macOS. Pull requests run it only for code that
 touches the operating system (processes, files, SQLite, packaging); every other
-Python change runs on Linux and meets macOS on the next push to ``main`` or nightly.
+Python change runs on Linux and meets macOS on the next push to ``main``.
 
 ``ui`` is the UI layout checks and the access checks with the design pictures. They
 run for the files a screen shows or the design suites read: the web client, the
