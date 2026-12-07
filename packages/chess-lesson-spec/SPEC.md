@@ -90,7 +90,7 @@ A `source_verified` lesson MUST come from an `external` source, MUST have a `sol
 
 ## 3. Validity
 
-A lesson is valid when its version is supported (section 7), it follows the structure of section 2 (which the JSON schema expresses), and it follows these chess rules, which the schema cannot express:
+A lesson is valid when its version is supported (section 7), it follows the structure of section 2, and it follows the rules below. The JSON schema expresses the structure of section 2 except the rules listed here, which a reader checks itself:
 
 1. `source.fen` is a legal position: both kings present, the side not to move not in check, consistent castling and en passant fields.
 2. Every `accepted_moves[].san` is a legal move from `source.fen`, written exactly as canonical SAN (`Nf3`, not `Ngf3` or `N1f3` when no disambiguation is needed; check and mate suffixes included). A present `lan` is the same move in UCI.
@@ -99,6 +99,7 @@ A lesson is valid when its version is supported (section 7), it follows the stru
 5. `draw_arrow` joins two different squares. `highlight_region` and `temporarily_hide_pieces` name at least one square. `animate_line` has at least one move.
 6. `animate_line.moves` and every claim's `line` are legal in sequence from `source.fen`. Claim lines are UCI moves. `animate_line` moves are UCI moves in 1.0 lessons (section 7.1 for earlier lessons).
 7. `compare_positions.fen_a` and `fen_b` are legal positions.
+8. The section 2 rules about combinations: a `none` lesson has `maximum_attempts` 0 and no answer, a `move` lesson at least one attempt and an answer (`no_answer` otherwise), a 1.0 `move` lesson exactly one kind of answer, a solution an odd number of plies, hint levels unique and ascending, and a 1.0 `move` lesson with an explanation a `deterministic_text`.
 
 A reader MUST refuse an invalid lesson as a whole, with a reason code from section 9, and MUST NOT show part of it.
 

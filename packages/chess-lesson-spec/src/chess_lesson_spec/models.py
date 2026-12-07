@@ -324,7 +324,7 @@ class LessonSpec(_LessonPart):
 def lesson_json_schema() -> dict[str, Any]:
     """The published JSON schema for LessonSpec documents (schemas/lesson-spec.schema.json).
 
-    It expresses structure only; SPEC.md section 3 lists the chess rules it cannot.
+    It expresses structure only; SPEC.md section 3 lists the rules it cannot express.
     """
     minor = ".".join(SPEC_VERSION.split(".")[:2])
     return {

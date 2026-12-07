@@ -3,7 +3,7 @@
 The LessonSpec lesson format used by Spot64, for anyone who wants to show Spot64 lessons on another board or in another tool.
 
 - [SPEC.md](SPEC.md) is the specification: the lesson document, validity rules, answer handling, presentation commands, versions and conformance.
-- [`schemas/lesson-spec.schema.json`](../../schemas/lesson-spec.schema.json) is the JSON schema, generated from this package's models by `scripts/generate_schemas.py`. It covers structure; SPEC.md section 3 lists the chess rules it cannot express.
+- [`schemas/lesson-spec.schema.json`](../../schemas/lesson-spec.schema.json) is the JSON schema, generated from this package's models by `scripts/generate_schemas.py`. It covers structure; SPEC.md section 3 lists the rules it cannot express, which `check_lesson` checks.
 - [`src/chess_lesson_spec/fixtures/`](src/chess_lesson_spec/fixtures/) holds valid and invalid example lessons and the conformance cases.
 - The Python package provides Pydantic models (`LessonSpec` and its parts), the reference validator `check_lesson`, and the `spot64-conformance` command.
 
