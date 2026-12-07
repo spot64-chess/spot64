@@ -1,6 +1,6 @@
 # The Cloudflare Worker that starts the nightly Preview build (worker.js). It has no public
 # URL: only its cron trigger runs it. Deploy and set its token with Wrangler 4 from this
-# directory (CONTRIBUTING.md, "Releases").
+# directory (CONTRIBUTING.md, "Desktop release workflow").
 name = "spot64-nightly-preview"
 main = "worker.js"
 compatibility_date = "2026-12-01"

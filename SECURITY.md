@@ -107,9 +107,11 @@ replace `latest.json` on the rolling `preview` pre-release unless it already
 announces a newer version. Only `release: published`, the two fallback schedules and the
 `preview` dispatch mode on `main` reach that job. The nightly `preview` dispatch comes from
 a Cloudflare Worker (`scripts/release/nightly/`) whose secret is a fine-grained token
-limited to this repository's Actions (read and write): it can start, re-run and cancel
-workflow runs, but cannot change code, releases or secrets, and the workflow's own gate
-and checks still decide what is published. Pull-request runs (same-repository
+limited to this repository's Actions (read and write). Such a token can start, re-run and
+cancel workflow runs, disable and enable workflows, and delete runs, logs, artifacts and
+caches, so a leaked one could stop CI or the Preview builds until it is revoked; it cannot
+change code, releases, settings or secrets, and the workflow's own gate and checks still
+decide what is published. Pull-request runs (same-repository
 heads only) and the `dry-run` and `preview-dry-run` dispatch modes build and
 verify identically but **never create tags or releases or change either feed**. Review workflow changes
 carefully: a same-repository author able to modify the signing step is inside
