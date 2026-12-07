@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- Component lists record the four bundled Syzygy tablebase files' verified redistribution terms, upstream reference and exact digests.
 - The Linux and Windows engine benchmark records and their result tables. The benchmark tools refuse to change a stored record.
 - The narrator model-choice and voice study records and reports, with their tests.
 - The factor calibration report and the Stockfish 11 comparison, with their records and tests.
