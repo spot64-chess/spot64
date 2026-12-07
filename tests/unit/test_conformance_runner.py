@@ -126,6 +126,21 @@ def act(action):
     assert failed == {"explanation/not_before_completion"}
 
 
+def test_showing_the_explanation_drawings_early_fails(tmp_path: Path) -> None:
+    # Only the drawings, not the text: their descriptions and lines still give the answer away.
+    body = """
+def act(action):
+    lesson = reference._current
+    if action["do"] == "show_explanation" and lesson is not None and lesson.state == "active":
+        reference._show(lesson, [], lesson.document["explanation"].get("visualizations", []))
+        return reference._observe(lesson)
+    return reference.act(action)
+"""
+    for profile in ("core", "full"):
+        failed = failed_cases(adapter(tmp_path, body), profile)
+        assert failed == {"explanation/not_before_completion"}
+
+
 def test_drawing_on_the_current_position_fails(tmp_path: Path) -> None:
     body = """
 _marks = reference._marks
