@@ -215,8 +215,8 @@ def build_toolchain(target: BuildPlatform) -> dict[str, str]:
         tools["windows-sdks-installed"] = ", ".join(
             sorted(p.name for p in sdk.iterdir() if p.is_dir())
         )
-        if selected := os.environ.get("WindowsSDKVersion"):
-            tools["windows-sdk-selected"] = selected.rstrip("\\/")
+        if sdk_environment := os.environ.get("WindowsSDKVersion"):
+            tools["windows-sdk-environment"] = sdk_environment.rstrip("\\/")
     else:
         distro = platform.freedesktop_os_release()
         tools["linux-distribution"] = f"{distro['ID']} {distro['VERSION_ID']}"
@@ -611,8 +611,10 @@ def normalize_rust_report(report: dict[str, Any], root: Path, cargo_home: Path) 
                 and path.is_relative_to(origin)
             ):
                 return f"{label}/{path.relative_to(origin).as_posix()}"
-            if field == "id" and value.startswith(f"path+{origin.as_uri()}/"):
-                return value.replace(f"path+{origin.as_uri()}/", f"path+file://{label}/", 1)
+            if field == "id":
+                prefix = f"path+{origin.as_uri()}"
+                if value.startswith((f"{prefix}/", f"{prefix}#")):
+                    return f"path+file://{label}{value[len(prefix) :]}"
         return value
 
     normalized: dict[str, Any] = normalize(report)

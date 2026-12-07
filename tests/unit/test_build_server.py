@@ -599,6 +599,16 @@ def test_rust_notice_paths_are_independent_of_checkout_and_cargo_home(
             "id": f"path+{root.as_uri()}/build/inventory#spot64-desktop@1.0.0",
         }
         report["crates"].append({"package": local, "license": "GPL-3.0-or-later"})
+        report["crates"].append(
+            {
+                "package": {
+                    "name": "root-crate",
+                    "version": "1.0.0",
+                    "id": f"path+{root.as_uri()}#root-crate@1.0.0",
+                },
+                "license": "MIT",
+            }
+        )
         report["licenses"][0]["source_path"] = str(cargo / "registry" / "example" / "LICENSE")
         return builder.normalize_rust_report(report, root, cargo)
 
@@ -612,6 +622,7 @@ def test_rust_notice_paths_are_independent_of_checkout_and_cargo_home(
         first["crates"][1]["package"]["id"]
         == "path+file:///spot64/build/inventory#spot64-desktop@1.0.0"
     )
+    assert first["crates"][2]["package"]["id"] == "path+file:///spot64#root-crate@1.0.0"
 
 
 def test_clean_frozen_metadata_removes_only_local_install_records(
