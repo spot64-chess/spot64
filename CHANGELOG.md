@@ -51,6 +51,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- Release attestations now bind each verified download to its exact build commit and immutable release tag, even when the Preview gate selects a newer commit than the workflow trigger.
 - For contributors, the Preview gate waits briefly for a newly dispatched prerequisite run to appear without dispatching it twice, and a cancelled or next-day Preview run can no longer take over a failed run's retry.
 - Analysis Board shows how many lines the profile requested and how many the engine supports when the request exceeds its limit (#229).
 - Boards in Review and Analysis stay square in the Linux desktop window when it is resized.
