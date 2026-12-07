@@ -11,7 +11,7 @@ requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.18.5",
     "chess>=1.11.2",
-    "chess-lesson-spec==0.2.0",
+    "chess-lesson-spec==1.0.0",
     "fastapi>=0.139.0",
     "fsrs==6.3.3",
     # The download transport in src/spot64/puzzle_import_job.py subclasses httpcore
