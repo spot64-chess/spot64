@@ -114,7 +114,7 @@ def artifact_inventory(
 
 def verify_components(path: Path, version: str, platform: str) -> None:
     """A platform's component list names this release and platform, lists packages of every
-    kind, gives each non-file component a licence and carries each engine with its digest."""
+    kind, gives each top-level component a licence and carries each engine with its digest."""
     if path.name != list_name(version, platform):
         raise ValueError(f"Expected component list {list_name(version, platform)}: {path.name}")
     document = json.loads(path.read_text(encoding="utf-8"))
@@ -141,11 +141,7 @@ def verify_components(path: Path, version: str, platform: str) -> None:
     for kind in PACKAGE_KINDS:
         if not any(str(part.get("purl", "")).startswith(kind) for part in parts):
             raise ValueError(f"{path.name} lists no {kind} components")
-    unlicensed = sorted(
-        str(part.get("name"))
-        for part in parts
-        if part.get("type") != "file" and not part.get("licenses")
-    )
+    unlicensed = sorted(str(part.get("name")) for part in parts if not part.get("licenses"))
     if unlicensed:
         raise ValueError(f"{path.name} names no licence for: {', '.join(unlicensed)}")
 

@@ -60,7 +60,12 @@ def listing(version: str, platform: str) -> dict[str, Any]:
             {"type": "library", "name": "chess", "purl": "pkg:pypi/chess@1", "licenses": mit},
             {"type": "library", "name": "serde", "purl": "pkg:cargo/serde@1", "licenses": mit},
             {"type": "library", "name": "react", "purl": "pkg:npm/react@1", "licenses": mit},
-            {"type": "file", "name": "Syzygy KQvK.rtbw", "hashes": digest},
+            {
+                "type": "file",
+                "name": "Syzygy KQvK.rtbw",
+                "hashes": digest,
+                "licenses": [{"license": {"name": "Freely redistributable tablebase data"}}],
+            },
         ],
     }
 
@@ -229,6 +234,8 @@ def damaged_list(document: dict[str, Any], damage: str) -> None:
         document["components"] = [
             part for part in parts if not str(part.get("purl", "")).startswith("pkg:npm/")
         ]
+    elif damage == "file licence":
+        del parts[-1]["licenses"]
     else:
         del parts[3]["licenses"]
 
@@ -246,6 +253,7 @@ def damaged_list(document: dict[str, Any], damage: str) -> None:
         "two engines",
         "package kind",
         "licence",
+        "file licence",
     ],
 )
 def test_component_list_rejects_every_mismatch(tmp_path: Path, damage: str) -> None:

@@ -157,7 +157,8 @@ def checkout(root: Path, suffix: str = "") -> None:
     internal = resources / "spot64-server" / "_internal"
     for directory, metadata in METADATA.items():
         write(internal / f"{directory}.dist-info" / "METADATA", metadata)
-    write(internal / "spot64" / "content" / "tablebases" / "KQvK.rtbw", b"table")
+    for table in (components.ROOT / "src/spot64/content/tablebases").glob("*.rtb[wz]"):
+        write(internal / "spot64/content/tablebases" / table.name, table.read_bytes())
     write(internal / "libstdc++.so.6", ELF)
     write(internal / "libpython3.12.so.1.0", ELF)
     for engine in components.ENGINES:
@@ -308,7 +309,41 @@ def test_lists_every_shipped_part_with_its_licence_version_and_digest(root: Path
     ]
     assert named(document, "Fathom")["version"] == "c9c6fef0"
     assert named(document, "CPython")["purl"].endswith("?build=20261201")
-    assert "Syzygy KQvK.rtbw" in names
+    tables = [part for part in document["components"] if part["name"].startswith("Syzygy ")]
+    assert {part["name"] for part in tables} == {
+        "Syzygy KPvK.rtbw",
+        "Syzygy KPvK.rtbz",
+        "Syzygy KQvK.rtbw",
+        "Syzygy KQvK.rtbz",
+    }
+    for part in tables:
+        name = part["name"].removeprefix("Syzygy ")
+        table = components.ROOT / "src/spot64/content/tablebases" / name
+        assert part["hashes"] == [
+            {"alg": "SHA-256", "content": hashlib.sha256(table.read_bytes()).hexdigest()}
+        ]
+        assert part["licenses"] == [
+            {
+                "license": {
+                    "name": (
+                        "All tablebase files generated using this generator "
+                        "may be freely redistributed."
+                    ),
+                    "url": (
+                        "https://github.com/syzygy1/tb/blob/0bb8aeee525f364bb750f96df312a1a7c9b54398"
+                        "/README.md#terms-of-use"
+                    ),
+                }
+            }
+        ]
+        assert "version" not in part
+
+
+@pytest.mark.parametrize("filename", ["KQvK.rtbw", "KRvK.rtbw"])
+def test_unverified_tablebase_has_no_licence_record(tmp_path: Path, filename: str) -> None:
+    write(tmp_path / "content/tablebases" / filename, b"unverified data")
+    with pytest.raises(ValueError, match="no verified licence record"):
+        components.server_data(tmp_path)
 
 
 def test_lists_server_code_whose_metadata_was_not_copied(

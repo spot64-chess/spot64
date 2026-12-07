@@ -70,6 +70,18 @@ ENGINES = {
 # Networks that ship beside an engine but come from inside its source archive.
 INNER_NETWORKS = {"arasan": ("arasanv8-20261005.nnue",)}
 FATHOM = ("fathom-", "Fathom", "MIT", "https://github.com/jdart1/Fathom")
+# The generator author permits redistributing its tablebase data, not arbitrary
+# files with the same extensions. These are the four verified shipped files.
+SYZYGY_TERMS = (
+    "https://github.com/syzygy1/tb/blob/0bb8aeee525f364bb750f96df312a1a7c9b54398"
+    "/README.md#terms-of-use"
+)
+SYZYGY_SHA256 = {
+    "KPvK.rtbw": "02fd2bdcd92821c869458f019f63524def1c9e7a2862ca8d2b16dc7712b16183",
+    "KPvK.rtbz": "ad01af2076183c90ccee662ca6c5d74da3222ff1fee47c01b5d4e56ed01938de",
+    "KQvK.rtbw": "517667dff787162dbb1ed9d5d6484d30ee854e686ee0675c08d99ecf045d2d50",
+    "KQvK.rtbz": "71ea9444fa5bd42897d781a0c356975ea6f23e0f65a4254e470897031c161c8c",
+}
 # The licence files python-build-standalone ships for the libraries it builds CPython with:
 # display name, SPDX licence where the file is plainly that licence (else the shipped file is
 # named), and the libraries each covers, as PYTHON.json names their links.
@@ -588,11 +600,31 @@ def web_assets(web: Path) -> list[dict[str, Any]]:
 
 
 def server_data(server: Path) -> list[dict[str, Any]]:
-    """Syzygy tablebase files packaged with the server (THIRD_PARTY_NOTICES.md names no licence)."""
-    files = sorted(server.rglob("content/tablebases/*.rtb[wz]"))
-    return [
-        {"type": "file", "name": f"Syzygy {path.name}", "hashes": hashes(path)} for path in files
-    ]
+    """The verified Syzygy data files and the author's non-SPDX redistribution terms."""
+    components = []
+    for path in sorted(server.rglob("content/tablebases/*.rtb[wz]")):
+        digest = sha256(path)
+        if SYZYGY_SHA256.get(path.name) != digest:
+            raise ValueError(f"Syzygy tablebase {path.name} has no verified licence record")
+        components.append(
+            {
+                "type": "file",
+                "name": f"Syzygy {path.name}",
+                "hashes": [{"alg": "SHA-256", "content": digest}],
+                "licenses": [
+                    {
+                        "license": {
+                            "name": (
+                                "All tablebase files generated using this generator "
+                                "may be freely redistributed."
+                            ),
+                            "url": SYZYGY_TERMS,
+                        }
+                    }
+                ],
+            }
+        )
+    return components
 
 
 def windows_runtimes(server: Path) -> list[dict[str, Any]]:
