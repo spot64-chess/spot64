@@ -6,9 +6,10 @@ run-name: ${{ (github.event_name == 'schedule' || inputs.mode == 'preview') && g
 on:
   release:
     types: [published]
-  # The gate job waits for the nightly CI and Desktop runs (00:17 UTC), so a late start costs
-  # nothing. GitHub delays scheduled runs, most at the start of an hour, and can drop one: the
-  # second run publishes only if no Preview build was published that UTC day.
+  # A Cloudflare Worker starts the nightly Preview build just after 00:00 UTC with the `preview`
+  # dispatch mode (scripts/release/nightly/). GitHub starts scheduled runs hours late and can
+  # drop them, so these two are only fallbacks: a UTC day gets at most one Preview build,
+  # however many runs start.
   schedule:
     - cron: '23 2 * * *'
     - cron: '23 8 * * *'

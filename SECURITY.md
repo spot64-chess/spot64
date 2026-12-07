@@ -98,14 +98,18 @@ repository or artifact code. The gate job, which runs before a Preview build is
 planned, and the Release follow-up workflow have `actions: write` and
 `issues: write` but read-only contents and no secrets: they check out `main`,
 dispatch CI and Desktop runs on `main`, re-run failed jobs of CI, Desktop and
-nightly Release runs, and open or comment on an issue about runs that keep
+Preview Release runs, and open or comment on an issue about runs that keep
 failing. For a published Stable release the upload job attaches them to
 that release. For a Preview build it creates the `vX.Y.Z-preview.YYYYMMDD.N` tag on
 the exact tested `main` commit and its pre-release, and deletes Preview releases and
 tags beyond the newest ten, refusing any tag that is not a Preview tag. Both paths
 replace `latest.json` on the rolling `preview` pre-release unless it already
-announces a newer version. Only `release: published`, the nightly schedule and the
-`preview` dispatch mode on `main` reach that job. Pull-request runs (same-repository
+announces a newer version. Only `release: published`, the two fallback schedules and the
+`preview` dispatch mode on `main` reach that job. The nightly `preview` dispatch comes from
+a Cloudflare Worker (`scripts/release/nightly/`) whose secret is a fine-grained token
+limited to this repository's Actions (read and write): it can start, re-run and cancel
+workflow runs, but cannot change code, releases or secrets, and the workflow's own gate
+and checks still decide what is published. Pull-request runs (same-repository
 heads only) and the `dry-run` and `preview-dry-run` dispatch modes build and
 verify identically but **never create tags or releases or change either feed**. Review workflow changes
 carefully: a same-repository author able to modify the signing step is inside
