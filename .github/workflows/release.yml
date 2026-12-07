@@ -95,6 +95,7 @@ jobs:
       tag: ${{ steps.identity.outputs.tag }}
       ready: ${{ steps.identity.outputs.ready }}
       prune: ${{ steps.identity.outputs.prune }}
+      build-source: ${{ steps.provenance.outputs.predicate }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -137,6 +138,16 @@ jobs:
             fi
             printf 'ready=true\ntag=%s\n' "$STABLE_TAG" >> "$GITHUB_OUTPUT"
           fi
+      - name: Identify the selected build source
+        id: provenance
+        if: steps.identity.outputs.ready == 'true' && steps.identity.outputs.tag != ''
+        env:
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          RELEASE_TAG: ${{ steps.identity.outputs.tag }}
+        run: |
+          set -euo pipefail
+          predicate=$(python scripts/release/source_provenance.py predicate "$SOURCE_SHA" "$RELEASE_TAG")
+          printf 'predicate=%s\n' "$predicate" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: (steps.source.outputs.mode == 'preview' || steps.source.outputs.mode == 'stable') && steps.identity.outputs.ready == 'true'
         with:
@@ -329,7 +340,7 @@ jobs:
       - name: Attest where every installer, bundle and component list was built
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: |
+          subject-path: &release-subjects |
             assets/*.app.tar.gz
             assets/*.dmg
             assets/*-setup.exe
@@ -337,6 +348,14 @@ jobs:
             assets/*.deb
             assets/*.cdx.json
             assets/latest.json
+      # Default SLSA provenance uses the workflow trigger's SHA. Preview's gate can
+      # select a different checkout; bind that actual build source to the same digests.
+      - name: Attest the selected build commit and release tag
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: *release-subjects
+          predicate-type: https://github.com/spot64-chess/spot64/attestations/build-source/v1
+          predicate: ${{ needs.plan.outputs.build-source }}
       - name: Attest the macOS component list
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
