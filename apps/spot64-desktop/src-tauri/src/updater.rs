@@ -51,6 +51,8 @@ pub struct UpdateStatus {
     revision: u64,
     state: Phase,
     installed_version: String,
+    #[serde(skip)]
+    preview_build: bool,
     available_version: Option<String>,
     percent: Option<u8>,
     last_checked: Option<u64>,
@@ -71,6 +73,7 @@ impl UpdateStatus {
                 Phase::Idle
             },
             installed_version: version,
+            preview_build: matches!(option_env!("SPOT64_BUILD_CHANNEL"), Some("preview")),
             available_version: None,
             percent: None,
             last_checked: None,
@@ -98,12 +101,7 @@ impl UpdateStatus {
     }
 
     fn waiting_for_stable(&self) -> bool {
-        self.state == Phase::UpToDate
-            && !self.preview
-            && self
-                .installed_version
-                .split_once('-')
-                .is_some_and(|(_, prerelease)| prerelease.starts_with("preview."))
+        self.state == Phase::UpToDate && !self.preview && self.preview_build
     }
 }
 
@@ -1021,19 +1019,20 @@ mod tests {
     #[test]
     fn a_preview_waits_only_for_stable_when_no_newer_release_was_found() {
         let mut state = controller(Phase::Checking);
-        state.status.installed_version = "0.6.1-preview.20261203.1".to_owned();
+        state.status.installed_version = "0.6.1".to_owned();
+        state.status.preview_build = true;
         assert!(!state.status.waiting_for_stable());
         state.checked(None);
         assert_eq!(
             state.status.reason.as_deref(),
-            Some("You'll stay on 0.6.1-preview.20261203.1 until a Stable release passes it.")
+            Some("You'll stay on 0.6.1 until a Stable release passes it.")
         );
         state.status.preview = true;
         assert!(state.begin_check(CheckSource::Manual));
         state.checked(None);
         assert!(state.status.reason.is_none());
         state.status.preview = false;
-        state.status.installed_version = "0.6.1".to_owned();
+        state.status.preview_build = false;
         assert!(state.begin_check(CheckSource::Manual));
         state.checked(None);
         assert!(state.status.reason.is_none());

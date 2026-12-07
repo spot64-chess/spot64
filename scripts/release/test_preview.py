@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import time
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -28,11 +29,17 @@ def test_next_preview_uses_utc_and_daily_sequence() -> None:
 
 
 @pytest.mark.parametrize(
-    "tag", ["v0.7.0", "v0.7.0-preview.20260230.1", "v0.7.0-preview.20261203.01"]
+    "tag", ["v0.07.0", "v0.7.0-preview.20260230.1", "v0.7.0-preview.20261203.01"]
 )
 def test_invalid_preview_identity_fails(tag: str) -> None:
     with pytest.raises(ValueError):
         preview.python_version(tag)
+
+
+def test_patch_preview_version_and_reserved_numbers() -> None:
+    assert preview.python_version("v0.3.1") == "0.3.1"
+    assert preview.next_patch_tag("0.3.0", ["v0.3.0", "v0.3.2", "v0.4.10"]) == "v0.3.3"
+    assert preview.next_patch_tag("1.1.9", []) == "v1.1.10"
 
 
 # The upload job's download steps, as the Actions jobs API names them.
@@ -209,8 +216,12 @@ def test_gate_waits_for_a_run_in_progress_and_starts_a_missing_desktop_run(
     started = actions.add("ci.yml", "workflow_dispatch", ["success"])
     actions.add("desktop.yml", "workflow_dispatch", ["success"], head="older", done=True)
     actions.dispatched["desktop.yml"] = ["success"]
-    assert run_gate(tmp_path, monkeypatch, actions, "head") == []
-    assert results(tmp_path) == {"sha": "head", "ready": "true"}
+    assert run_gate(tmp_path, monkeypatch, actions, "head", version="0.7.0") == []
+    assert results(tmp_path) == {
+        "sha": "head",
+        "ready": "true",
+        "day": f"{datetime.now(UTC):%Y%m%d}",
+    }
     assert actions.dispatches == ["desktop.yml"]
     assert actions.reruns == []
     summary = (tmp_path / "summary").read_text()
@@ -250,8 +261,8 @@ def test_dispatch_reads_only_the_returned_id_with_bounded_404_retry(
         return 'HTTP/2.0 200 OK\nContent-Type: application/json\n\n{"id": 42}'
 
     monkeypatch.setenv("GH_REPO", "owner/repo")
-    monkeypatch.setattr(preview.subprocess, "check_output", check_output)
-    monkeypatch.setattr(preview.time, "sleep", sleeps.append)
+    monkeypatch.setattr(subprocess, "check_output", check_output)
+    monkeypatch.setattr(time, "sleep", sleeps.append)
     if error_status is None:
         assert preview.dispatch("desktop.yml") == {"id": 42}
     else:
@@ -268,7 +279,7 @@ def test_dispatch_reads_only_the_returned_id_with_bounded_404_retry(
 def test_dispatch_does_not_retry_failed_post(monkeypatch: pytest.MonkeyPatch) -> None:
     failed = Mock(side_effect=subprocess.CalledProcessError(1, "gh"))
     monkeypatch.setenv("GH_REPO", "owner/repo")
-    monkeypatch.setattr(preview.subprocess, "check_output", failed)
+    monkeypatch.setattr(subprocess, "check_output", failed)
     with pytest.raises(subprocess.CalledProcessError):
         preview.dispatch("desktop.yml")
     assert failed.call_count == 1
@@ -288,7 +299,11 @@ def test_gate_re_runs_a_failed_run_until_its_third_attempt(
     assert actions.reruns == [run, run]
     assert actions.dispatches == []
     if passed:
-        assert results(tmp_path) == {"sha": "head", "ready": "true"}
+        assert results(tmp_path) == {
+            "sha": "head",
+            "ready": "true",
+            "day": f"{datetime.now(UTC):%Y%m%d}",
+        }
         assert reports == []
     else:
         assert results(tmp_path) is None
@@ -308,7 +323,11 @@ def test_gate_replaces_a_failed_push_run_instead_of_re_running_it(
     actions.add("desktop.yml", "workflow_dispatch", ["success"], done=True)
     actions.dispatched["ci.yml"] = ["failure", "success"]
     assert run_gate(tmp_path, monkeypatch, actions, "head") == []
-    assert results(tmp_path) == {"sha": "head", "ready": "true"}
+    assert results(tmp_path) == {
+        "sha": "head",
+        "ready": "true",
+        "day": f"{datetime.now(UTC):%Y%m%d}",
+    }
     assert actions.dispatches == ["ci.yml"]
     # The dispatched run's failure is its second attempt in all; it is re-run once.
     assert actions.reruns == [3]
@@ -322,9 +341,13 @@ def test_gate_follows_main_when_a_dispatched_run_tests_a_newer_commit(
         actions.add("ci.yml", "push", ["success"], head=head, done=True)
     actions.dispatched["desktop.yml"] = ["success"]
     actions.hidden_reads = 1
-    monkeypatch.setattr(preview.time, "sleep", lambda _: None)
+    monkeypatch.setattr(time, "sleep", lambda _: None)
     assert run_gate(tmp_path, monkeypatch, actions, "older") == []
-    assert results(tmp_path) == {"sha": "newer", "ready": "true"}
+    assert results(tmp_path) == {
+        "sha": "newer",
+        "ready": "true",
+        "day": f"{datetime.now(UTC):%Y%m%d}",
+    }
     # The run started for the older head tested the newer one, and counts for it.
     assert actions.dispatches == ["desktop.yml"]
     assert actions.visibility_misses == [3]
@@ -341,7 +364,11 @@ def test_gate_counts_a_re_run_that_the_ci_follow_up_started_first(
     actions.add("ci.yml", "workflow_dispatch", ["success"], done=True)
     actions.follow_up_first = True
     assert run_gate(tmp_path, monkeypatch, actions, "head") == []
-    assert results(tmp_path) == {"sha": "head", "ready": "true"}
+    assert results(tmp_path) == {
+        "sha": "head",
+        "ready": "true",
+        "day": f"{datetime.now(UTC):%Y%m%d}",
+    }
     assert actions.reruns == [run]
 
 
@@ -356,7 +383,7 @@ def test_a_later_gate_counts_the_attempts_that_failed_earlier_that_day(
     actions.add("desktop.yml", "workflow_dispatch", ["success"], done=True)
     [(title, body)] = run_gate(tmp_path, monkeypatch, actions, "head")
     assert title == preview.PREREQUISITE_ISSUE and f"https://runs/{dispatched}" in body
-    assert actions.reruns == actions.dispatches == []
+    assert not actions.reruns and not actions.dispatches
     assert results(tmp_path) is None
 
 
@@ -370,7 +397,7 @@ def test_a_later_gate_counts_the_attempts_that_failed_earlier_that_day(
         # An upload that failed after tagging is finished by its own re-run, not a second tag.
         ({today_preview(): "older"}, [], "today already has a Preview"),
         # A tag without a Stable release is a release in progress.
-        ({"v0.8.0": "tagged"}, [], "v0.8.0 is tagged but not released as Stable"),
+        ({"v0.8.0": "tagged"}, [], "awaiting Stable publication"),
     ],
 )
 def test_gate_skips_without_starting_or_waiting_for_runs(
@@ -395,7 +422,11 @@ def test_gate_builds_when_the_last_preview_build_is_from_an_earlier_day(
     for workflow in ("ci.yml", "desktop.yml"):
         actions.add(workflow, "workflow_dispatch", ["success"], done=True)
     assert run_gate(tmp_path, monkeypatch, actions, "head") == []
-    assert results(tmp_path) == {"sha": "head", "ready": "true"}
+    assert results(tmp_path) == {
+        "sha": "head",
+        "ready": "true",
+        "day": f"{datetime.now(UTC):%Y%m%d}",
+    }
 
 
 @pytest.mark.parametrize(
@@ -566,308 +597,108 @@ def retry(
 @pytest.mark.parametrize(
     ("version", "tags", "releases", "base"),
     [
-        # main carries the next version: it numbers Preview builds.
-        ("0.8.0", ["v0.7.0"], stable("v0.7.0"), "0.8.0"),
-        # 2026-12-04: main still carried the released 0.2.0, so Preview builds take 0.3.0.
+        ("0.3.0", ["v0.2.0"], stable("v0.2.0"), "0.3.0"),
         ("0.2.0", ["v0.1.0", "v0.2.0"], stable("v0.2.0"), "0.3.0"),
-        # A failed candidate's version, after a patch release was promoted.
-        ("0.7.0", ["v0.7.0", "v0.7.1"], stable("v0.7.1"), "0.8.0"),
-        # A tag without a Stable release is a release in progress, as is a promoted
-        # release's next minor version that is already tagged.
-        ("0.7.0", ["v0.7.0"], [], None),
-        ("0.7.0", ["v0.7.0"], [{**stable("v0.7.0")[0], "prerelease": True}], None),
-        ("0.7.0", ["v0.7.0", "v0.8.0"], stable("v0.7.0"), None),
+        ("0.3.0", ["v0.3.0"], stable("v0.3.0"), "0.3.0"),
+        ("0.3.0", ["v0.3.0", "v0.3.2"], stable("v0.3.2"), "0.3.2"),
+        ("0.4.0", ["v0.3.0"], stable("v0.3.0"), None),
+        ("1.0.0", ["v0.3.0"], stable("v0.3.0"), None),
+        ("0.3.0", ["v0.3.0"], [], None),
     ],
 )
-def test_preview_base_follows_main_or_the_newest_stable_release(
+def test_preview_base_follows_main_or_latest_stable(
     version: str, tags: list[str], releases: list[dict[str, Any]], base: str | None
 ) -> None:
     assert preview.preview_base(version, tags, releases) == base
 
 
-@pytest.mark.parametrize("mode", ["preview", "preview-dry-run"])
-def test_a_build_of_main_carrying_a_released_version_takes_the_next_minor_version(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str
-) -> None:
-    head = "main-head"
-    responses: dict[str, Any] = {
-        "tags?per_page=100": [[{"name": "v0.7.0", "commit": {"sha": "released"}}]],
-        "releases?per_page=100": [stable("v0.7.0")],
-        # v0.7.0 was tagged on main, so main left it at the tag itself.
-        f"compare/{head}...released?per_page=100": [
-            {"status": "behind", "merge_base_commit": {"sha": "released"}, "commits": []}
-        ],
-        f"compare/released...{head}?per_page=100": [{"status": "ahead", "commits": []}],
+def auto(tag: str, day: str = "20261208", assets: bool = True) -> dict[str, Any]:
+    return {
+        **stable(tag)[0],
+        "prerelease": True,
+        "body": f"## Change log\n\n<!-- spot64-preview: {day} 123 -->",
+        "assets": [{"name": "latest.json"}] if assets else [],
     }
-    monkeypatch.setattr(
-        preview, "github", Mock(side_effect=lambda endpoint, **kw: responses[endpoint])
-    )
-    monkeypatch.setattr(preview, "ROOT", tmp_path)
-    monkeypatch.chdir(tmp_path)
-    config = tmp_path / preview.SHELL / "tauri.conf.json"
-    config.parent.mkdir(parents=True)
-    config.write_text('{"version":"0.7.0"}')
-    (tmp_path / "CHANGELOG.md").write_text(
-        "# Change Log\n\n## [Unreleased]\n\n- New.\n\n## [0.7.0] - 2026-12-01\n\n- Old.\n"
-    )
-    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
-    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary"))
-    preview.plan(mode, head)
-    result = results(tmp_path)
-    assert result is not None and result["tag"].startswith("v0.8.0-preview.")
-    assert "numbered after 0.8.0" in (tmp_path / "summary").read_text()
-    if mode == "preview":
-        # v0.7.0 is the previous Stable release of 0.8.0, so its entries stay out.
-        assert (tmp_path / "release-notes.md").read_text() == (
-            "## Change log\n\n### Unreleased\n\n- New.\n\n"
-            "No pull requests merged since the previous build.\n"
-        )
-
-
-def test_successful_plan_keeps_latest_ten_and_notes_only_merged_main_prs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    tags = [f"v0.7.0-preview.20261201.{n}" for n in range(1, 12)]
-    stable = "v0.6.0"
-    previous = tags[-1]
-    head = "main-head"
-    releases = [*tags, stable, "preview"]
-    tag_rows = [{"name": tag, "commit": {"sha": f"sha-for-{tag}"}} for tag in releases]
-    prs = [
-        {"number": 7, "title": "Improve training", "merged_at": "date", "base": {"ref": "main"}},
-        {"number": 8, "title": "Not merged", "merged_at": None, "base": {"ref": "main"}},
-        {"number": 9, "title": "Other branch", "merged_at": "date", "base": {"ref": "topic"}},
-    ]
-    responses: dict[str, Any] = {
-        "tags?per_page=100": [tag_rows[:6], tag_rows[6:]],
-        "releases?per_page=100": [
-            [
-                {
-                    "tag_name": tag,
-                    "draft": False,
-                    "published_at": "date",
-                    "prerelease": tag != stable,
-                }
-                for tag in releases
-            ]
-        ],
-        # The previous Stable release is older than the last Preview build: the list still
-        # starts at the last Preview build.
-        f"compare/{head}...sha-for-{stable}?per_page=100": [
-            {"status": "behind", "merge_base_commit": {"sha": f"sha-for-{stable}"}, "commits": []}
-        ],
-        f"compare/sha-for-{previous}...sha-for-{stable}": {"status": "behind"},
-        f"compare/sha-for-{previous}...{head}?per_page=100": [
-            {"status": "ahead", "commits": [{"sha": "abc"}]},
-            {"status": "ahead", "commits": [{"sha": "xyz"}]},
-        ],
-        "commits/abc/pulls?per_page=100": [prs],
-        "commits/xyz/pulls?per_page=100": [prs[:1]],
-    }
-    monkeypatch.setattr(
-        preview, "github", Mock(side_effect=lambda endpoint, **kw: responses[endpoint])
-    )
-    monkeypatch.setattr(preview, "ROOT", tmp_path)
-    monkeypatch.chdir(tmp_path)
-    config = tmp_path / preview.SHELL / "tauri.conf.json"
-    config.parent.mkdir(parents=True)
-    config.write_text('{"version":"0.7.0"}')
-    (tmp_path / "CHANGELOG.md").write_text(
-        "# Change Log\n\n## [Unreleased]\n\n### Added\n\n- Training plans.\n\n"
-        "## [0.6.0] - 2026-11-30\n\n- Old.\n"
-    )
-    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
-    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary"))
-    preview.plan("preview", head)
-    result = dict(line.split("=", 1) for line in (tmp_path / "output").read_text().splitlines())
-    assert result["ready"] == "true"
-    assert json.loads(result["prune"]) == [tags[1], tags[0]]
-    # v0.6.0 is the previous Stable release, so its entries stay out.
-    assert (tmp_path / "release-notes.md").read_text() == (
-        "## Change log\n\n### Unreleased\n\n#### Added\n\n- Training plans.\n\n"
-        "## Changes\n\n- Improve training (#7)\n"
-    )
-
-
-def test_preview_notes_leave_out_pull_requests_of_a_stable_release_newer_than_the_last_preview(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    head = "main-head"
-    last_preview = "v0.2.0-preview.20261203.1"
-    tag_rows = [
-        {"name": last_preview, "commit": {"sha": "preview-commit"}},
-        {"name": "v0.2.0", "commit": {"sha": "stable-commit"}},
-    ]
-    rows = [
-        {"tag_name": last_preview, "draft": False, "published_at": "d", "prerelease": True},
-        *stable("v0.2.0"),
-    ]
-
-    def pr(number: int) -> list[list[dict[str, Any]]]:
-        return [
-            [
-                {
-                    "number": number,
-                    "title": f"Change {number}",
-                    "merged_at": "d",
-                    "base": {"ref": "main"},
-                }
-            ]
-        ]
-
-    responses: dict[str, Any] = {
-        "tags?per_page=100": [tag_rows],
-        "releases?per_page=100": [rows],
-        # v0.2.0's release branch left main at the release preparation merge, after the last
-        # Preview build, and then took #110 from main: a cherry-pick (`-x`) merged by squash
-        # as #111, whose title carries both numbers.
-        f"compare/{head}...stable-commit?per_page=100": [
-            {
-                "status": "diverged",
-                "merge_base_commit": {"sha": "release-prep"},
-                "commits": [
-                    {
-                        "sha": "stable-commit",
-                        "commit": {
-                            "message": "fix: keep the clock (#110) (#111)\n\n"
-                            "* fix: keep the clock (#110)\n\nKeeps the clock running.\n\n"
-                            "(cherry picked from commit 0a1b2c3d)\n"
-                            "Signed-off-by: Tom <tom@example.com>"
-                        },
-                    }
-                ],
-            }
-        ],
-        "compare/preview-commit...release-prep": {"status": "ahead"},
-        "commits/0a1b2c3d/pulls?per_page=100": pr(110),
-        # #105 and #106 merged before the release preparation merge, so they are not listed.
-        f"compare/release-prep...{head}?per_page=100": [
-            {"status": "ahead", "commits": [{"sha": "c108"}, {"sha": "c110"}]}
-        ],
-        "commits/c108/pulls?per_page=100": pr(108),
-        "commits/c110/pulls?per_page=100": pr(110),
-    }
-    monkeypatch.setattr(
-        preview, "github", Mock(side_effect=lambda endpoint, **kw: responses[endpoint])
-    )
-    monkeypatch.setattr(preview, "ROOT", tmp_path)
-    monkeypatch.chdir(tmp_path)
-    config = tmp_path / preview.SHELL / "tauri.conf.json"
-    config.parent.mkdir(parents=True)
-    config.write_text('{"version":"0.3.0"}')
-    (tmp_path / "CHANGELOG.md").write_text(
-        "# Change Log\n\n## [Unreleased]\n\n- New.\n\n## [0.2.0] - 2026-12-03\n\n- Released.\n"
-    )
-    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
-    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary"))
-    preview.plan("preview", head)
-    assert (tmp_path / "release-notes.md").read_text() == (
-        "## Change log\n\n### Unreleased\n\n- New.\n\n## Changes\n\n- Change 108 (#108)\n"
-    )
-
-
-def test_preview_notes_refuse_a_last_preview_that_main_does_not_contain(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    responses: dict[str, Any] = {
-        "compare/main-head...stable-commit?per_page=100": [
-            {"status": "behind", "merge_base_commit": {"sha": "stable-commit"}, "commits": []}
-        ],
-        "compare/preview-commit...stable-commit": {"status": "diverged"},
-    }
-    monkeypatch.setattr(
-        preview, "github", Mock(side_effect=lambda endpoint, **kw: responses[endpoint])
-    )
-    with pytest.raises(ValueError, match="have diverged"):
-        preview.notes_start("preview-commit", "stable-commit", "main-head")
-
-
-CHANGELOG = """# Change Log
-
-## [Unreleased]
-
-### Fixed
-
-- On main only.
-
-## [0.7.2] - 2026-12-09
-
-- Second fix.
-
-## [0.7.1] - 2026-12-05
-
-- First fix, in a failed candidate.
-
-## [0.7.0] - 2026-12-01
-
-### Added
-
-- Prepared for 0.7.0.
-
-## [0.7.01] - 2026-11-30
-
-- Not 0.7.0.
-
-## [0.6.0] - 2026-11-30
-
-- Old.
-"""
-
-
-def versions(notes: str) -> list[str]:
-    return [line.removeprefix("### ") for line in notes.splitlines() if line.startswith("### ")]
 
 
 @pytest.mark.parametrize(
-    ("start", "previous", "expected"),
+    ("stable_tag", "published", "expected", "previous"),
     [
-        # A Preview build of main: everything above the previous Stable release.
-        (None, "0.7.0", ["Unreleased", "0.7.2 - 2026-12-09", "0.7.1 - 2026-12-05"]),
-        # After a patch is promoted to Stable, its fixes, moved into their own sections on
-        # main (rule 32), leave Preview notes: only main's new entries remain.
-        (None, "0.7.2", ["Unreleased"]),
-        # A newer patch (0.7.2) still a candidate, not yet Stable: its fixes stay in the notes.
-        (None, "0.7.1", ["Unreleased", "0.7.2 - 2026-12-09"]),
-        # A Stable patch candidate after a failed one: both patch versions, not main's entries.
-        ("0.7.2", "0.7.0", ["0.7.2 - 2026-12-09", "0.7.1 - 2026-12-05"]),
-        # The first Stable release: every version down to the end of the file.
-        ("0.7.0", None, ["0.7.0 - 2026-12-01", "0.7.01 - 2026-11-30", "0.6.0 - 2026-11-30"]),
-        # The previous Stable release has no section here (not yet copied to main):
-        # the first older version ends the entries.
         (
-            None,
-            "0.6.5",
-            [
-                "Unreleased",
-                "0.7.2 - 2026-12-09",
-                "0.7.1 - 2026-12-05",
-                "0.7.0 - 2026-12-01",
-                "0.7.01 - 2026-11-30",
-            ],
+            "v0.2.0",
+            ["v0.3.0-preview.20261207.1"],
+            "v0.3.0-preview.20261209.1",
+            "sha-v0.3.0-preview.20261207.1",
         ),
+        ("v0.3.0", ["v0.3.0-preview.20261207.1"], "v0.3.1", "sha-v0.3.0"),
+        ("v0.3.0", ["v0.3.1", "v0.3.2"], "v0.3.3", "sha-v0.3.2"),
+        ("v1.0.0", ["v0.3.2"], "v1.0.1", "sha-v1.0.0"),
     ],
 )
-def test_release_notes_hold_every_change_since_the_previous_stable_release(
-    start: str | None, previous: str | None, expected: list[str]
+def test_plan_uses_incremental_notes_and_cuts_over_only_after_stable(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    stable_tag: str,
+    published: list[str],
+    expected: str,
+    previous: str,
 ) -> None:
-    assert versions(preview.changelog_notes(CHANGELOG, start, previous)) == expected
+    rows = stable(stable_tag) + [
+        auto(tag) if "-preview." not in tag else {**stable(tag)[0], "prerelease": True}
+        for tag in published
+    ]
+    actions = Actions("head", {r["tag_name"]: f"sha-{r['tag_name']}" for r in rows}, rows)
+    monkeypatch.setattr(preview, "github", actions)
+    monkeypatch.setattr(preview, "ROOT", tmp_path)
+    monkeypatch.setattr(preview, "main_version", lambda: max("0.3.0", stable_tag[1:]))
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary"))
+    monkeypatch.setenv("GITHUB_RUN_ID", "987")
+    notes = Mock(return_value="### Fixed\n\n- Clock.\n")
+    monkeypatch.setattr(preview, "range_notes", notes)
+    preview.plan("preview", "head", "20261209")
+    result = results(tmp_path)
+    assert result is not None and result["tag"] == expected and result["day"] == "20261209"
+    notes.assert_called_once_with(tmp_path, previous, "head")
+    body = (tmp_path / "release-notes.md").read_text()
+    assert body.startswith("## Change log\n\n### Fixed\n\n- Clock.\n")
+    assert ("<!-- spot64-preview: 20261209 987 -->" in body) == ("-preview." not in expected)
 
 
-def test_release_notes_keep_each_version_heading_above_its_own_entries() -> None:
-    assert preview.changelog_notes(CHANGELOG, "0.7.0", "0.6.0") == (
-        "## Change log\n\n### 0.7.0 - 2026-12-01\n\n#### Added\n\n- Prepared for 0.7.0.\n\n"
-        "### 0.7.01 - 2026-11-30\n\n- Not 0.7.0.\n\n"
-    )
+def test_patch_daily_guard_reserves_incomplete_tags_and_holds_owner_tag(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rows = stable("v0.3.0")
+    tags = {"v0.3.0": "stable", "v0.3.1": "older"}
+    responses: dict[str, Any] = {
+        "git/ref/tags/v0.3.1": {"object": {"type": "tag", "sha": "annotation"}},
+        "git/tags/annotation": {"message": "<!-- spot64-preview: 20261208 123 -->"},
+    }
+    monkeypatch.setattr(preview, "github", lambda endpoint: responses[endpoint])
+    assert "today already has" in str(preview.held("head", "0.3.0", tags, rows, [], "20261208"))
+    assert preview.held("head", "0.3.0", tags, rows, [], "20261209") is None
+    responses["git/tags/annotation"]["message"] = "Owner candidate"
+    assert "owner release tag" in str(preview.held("head", "0.3.0", tags, rows, [], "20261209"))
 
 
-def test_release_notes_leave_out_empty_versions_and_reject_a_missing_release() -> None:
-    empty = "# Change Log\n\n## [Unreleased]\n\n## [0.7.0]\n\n- Old.\n"
-    assert preview.changelog_notes(empty, None, "0.7.0") == ""
-    with pytest.raises(ValueError, match=r"no \[0\.8\.0\] section"):
-        preview.changelog_notes(empty, "0.8.0", "0.7.0")
-    # A heading that only starts with the version is another version.
-    with pytest.raises(ValueError, match=r"no \[0\.8\.0\] section"):
-        preview.changelog_notes("## [0.8.01]\n\n- Other.\n", "0.8.0", None)
+def test_pruning_preserves_patch_numbers_and_notes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rows = stable("v0.3.0") + [auto(f"v0.3.{n}", "20261207", assets=n != 1) for n in range(1, 12)]
+    tags = {r["tag_name"]: f"sha-{r['tag_name']}" for r in rows}
+    monkeypatch.setattr(preview, "github", Actions("head", tags, rows))
+    monkeypatch.setattr(preview, "ROOT", tmp_path)
+    monkeypatch.setattr(preview, "main_version", lambda: "0.3.0")
+    monkeypatch.setattr(preview, "range_notes", Mock(return_value=""))
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary"))
+    monkeypatch.setenv("GITHUB_RUN_ID", "123")
+    preview.plan("preview", "head", "20261209")
+    result = results(tmp_path)
+    assert result is not None and result["tag"] == "v0.3.12"
+    assert json.loads(result["prune"]) == ["v0.3.2"]
 
 
 def test_previous_stable_is_the_newest_promoted_release_older_than_the_version() -> None:
@@ -928,103 +759,52 @@ def test_previous_stable_is_the_newest_promoted_release_older_than_the_version()
     ],
 )
 def test_publication_waits_while_preview_players_receive_a_candidate_under_test(
-    tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     releases: dict[str, str],
     previews: list[str],
     branches: list[str],
     skipped_by: str | None,
 ) -> None:
-    head = "main-head"
     rows = [
-        {
-            "tag_name": tag,
-            "draft": kind == "draft",
-            "published_at": "d" if kind != "draft" else None,
-        }
-        | {"prerelease": kind != "stable"}
+        {**stable(tag)[0], "draft": kind == "draft", "prerelease": kind != "stable"}
         for tag, kind in releases.items()
-    ] + [
-        {"tag_name": tag, "draft": False, "published_at": "d", "prerelease": True}
-        for tag in previews
-    ]
-
-    def api(endpoint: str, **kwargs: Any) -> Any:
-        if endpoint == "tags?per_page=100":
-            return [
-                [
-                    {"name": row["tag_name"], "commit": {"sha": f"sha-{row['tag_name']}"}}
-                    for row in rows
-                ]
-            ]
-        if endpoint == "releases?per_page=100":
-            return [rows]
-        if endpoint.startswith("git/matching-refs/heads/release/"):
-            prefix = "refs/" + endpoint.removeprefix("git/matching-refs/")
-            refs = [f"refs/heads/release/{name}" for name in branches]
-            return [{"ref": ref} for ref in refs if ref.startswith(prefix)]
-        if endpoint.startswith(f"compare/{head}..."):
-            # Every Stable release here left main at `fork`, before any Preview build.
-            return [{"status": "behind", "merge_base_commit": {"sha": "fork"}, "commits": []}]
-        if endpoint.endswith("...fork"):
-            return {"status": "behind"}
-        if endpoint.startswith("compare/"):
-            return [{"status": "ahead", "commits": [{"sha": "abc"}]}]
-        if endpoint == f"commits?sha={head}&per_page=100":
-            # No promoted Stable release and no Preview build: every commit of main.
-            return [[{"sha": "abc"}]]
-        assert endpoint == "commits/abc/pulls?per_page=100"
-        return [[{"number": 7, "title": "Fix clock", "merged_at": "d", "base": {"ref": "main"}}]]
-
-    monkeypatch.setattr(preview, "github", api)
-    monkeypatch.setattr(preview, "ROOT", tmp_path)
-    monkeypatch.chdir(tmp_path)
-    config = tmp_path / preview.SHELL / "tauri.conf.json"
-    config.parent.mkdir(parents=True)
-    config.write_text('{"version":"0.11.0"}')
-    (tmp_path / "CHANGELOG.md").write_text("# Change Log\n\n## [Unreleased]\n")
-    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
-    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary"))
+    ] + [{**stable(tag)[0], "prerelease": True} for tag in previews]
     monkeypatch.setattr(
-        preview,
-        "prerequisites",
-        lambda head, day: [
-            preview.Tracked(name, workflow, {"html_url": name}, passed=True)
-            for workflow, name in preview.PREREQUISITES
-        ],
+        preview, "github", lambda endpoint: [{"ref": f"refs/heads/release/{b}"} for b in branches]
     )
-    preview.gate(head)
-    if skipped_by:
-        assert results(tmp_path) is None
-        assert (
-            f"{skipped_by} is a release candidate under test" in (tmp_path / "summary").read_text()
-        )
-        # A candidate published while the gate waited also stops the plan.
-        preview.plan("preview", head)
-        assert results(tmp_path) is None
-    else:
-        preview.plan("preview", head)
-        result = results(tmp_path)
-        assert result is not None and result["sha"] == head
-        assert result["tag"].startswith("v0.11.0-preview.")
-        assert (tmp_path / "release-notes.md").read_text() == "## Changes\n\n- Fix clock (#7)\n"
+    assert preview.candidate_under_test(rows, previews) == skipped_by
 
 
-def test_stable_notes_come_from_the_tagged_change_log_since_the_previous_stable_release(
+def test_patch_previews_are_not_stable_candidates(monkeypatch: pytest.MonkeyPatch) -> None:
+    rows = stable("v0.3.0") + [auto("v0.3.1")]
+    assert preview.candidate_under_test(rows, ["v0.3.1"]) is None
+    candidate = {**stable("v0.4.0")[0], "prerelease": True}
+    monkeypatch.setattr(preview, "github", lambda endpoint: [{"ref": "refs/heads/release/0.4"}])
+    assert preview.candidate_under_test([*rows, candidate], ["v0.3.1"]) == "v0.4.0"
+    assert preview.latest_stable(rows) == "v0.3.0"
+
+
+def test_stable_notes_compare_only_previous_promoted_stable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    rows = [
-        {"tag_name": tag, "draft": False, "published_at": "d", "prerelease": prerelease}
-        for tag, prerelease in {"v0.7.0": False, "v0.7.1": True, "v0.7.2": True}.items()
-    ]
-    monkeypatch.setattr(preview, "github", Mock(return_value=[rows]))
+    rows = stable("v0.7.0") + [auto("v0.7.1"), auto("v0.7.2")]
+    rows += [{**stable("v0.8.0")[0], "prerelease": True}]
+    tags = {r["tag_name"]: f"sha-{r['tag_name']}" for r in rows}
+    monkeypatch.setattr(preview, "github", Actions("head", tags, rows))
     monkeypatch.setattr(preview, "ROOT", tmp_path)
     monkeypatch.chdir(tmp_path)
-    (tmp_path / "CHANGELOG.md").write_text(CHANGELOG)
-    preview.stable_notes("v0.7.2")
-    assert versions((tmp_path / "release-notes.md").read_text()) == [
-        "0.7.2 - 2026-12-09",
-        "0.7.1 - 2026-12-05",
-    ]
+    notes = Mock(return_value="### Fixed\n\n- Clock.\n")
+    monkeypatch.setattr(preview, "range_notes", notes)
+    changelog = tmp_path / "CHANGELOG.md"
+    changelog.write_text("## [Unreleased]\n\n### Fixed\n\n- Clock.\n")
+    with pytest.raises(ValueError, match="replace the legacy Unreleased section"):
+        preview.stable_notes("v0.8.0", "head")
+    changelog.write_text("## [0.7.0]\n\n### Added\n\n- Old.\n")
+    with pytest.raises(ValueError, match="add the change log section"):
+        preview.stable_notes("v0.8.0", "head")
+    changelog.write_text("## [0.8.0] - 2026-12-09\n\n### Fixed\n\n- Clock.\n")
+    preview.stable_notes("v0.8.0", "head")
+    notes.assert_called_once_with(tmp_path, "sha-v0.7.0", "head")
+    assert (tmp_path / "release-notes.md").read_text() == "## Change log\n\n### Fixed\n\n- Clock.\n"
     with pytest.raises(ValueError, match="Invalid Stable tag"):
-        preview.stable_notes("v0.7.2-preview.20261209.1")
+        preview.stable_notes("v0.7.2-preview.20261209.1", "head")

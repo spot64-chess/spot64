@@ -19,10 +19,16 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+from change_notes import range_notes
+
 ROOT = Path(__file__).resolve().parents[2]
 SHELL = Path("apps/spot64-desktop/src-tauri")
 STABLE_VERSION = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
 PREVIEW_TAG = re.compile(rf"v({STABLE_VERSION})-preview\.([0-9]{{8}})\.([1-9][0-9]?)")
+# Existing Preview installations already carry 0.3.0-preview.*. Do not number
+# them below that train or above its candidate before 0.3.0 becomes Stable.
+PATCH_PREVIEW_FROM = "v0.3.0"
+PREVIEW_RESERVATION = re.compile(r"^<!-- spot64-preview: (\d{8}) (\d+) -->$", re.M)
 # A Preview build of a commit needs a passing run of each, created on its UTC day.
 PREREQUISITES = (("ci.yml", "CI"), ("desktop.yml", "Desktop"))
 # A failing run gets this many attempts in all before the Preview build is skipped.
@@ -59,6 +65,8 @@ def preview_parts(tag: str) -> tuple[str, str, int]:
 
 
 def python_version(tag: str) -> str:
+    if re.fullmatch(rf"v{STABLE_VERSION}", tag):
+        return tag[1:]
     base, day, sequence = preview_parts(tag)
     return f"{base}.dev{day}{sequence:02d}"
 
@@ -76,6 +84,18 @@ def next_tag(base: str, tags: list[str], now: datetime) -> str:
     return f"v{base}-preview.{day}.{sequence}"
 
 
+def next_patch_tag(base: str, tags: Collection[str]) -> str:
+    """Reserve the next number above every used patch in the Stable series."""
+    major, minor, patch, *_ = version_order(f"v{base}")
+    series = (major, minor)
+    used = [
+        order[2]
+        for tag in tags
+        if re.fullmatch(rf"v{STABLE_VERSION}", tag) and (order := version_order(tag))[:2] == series
+    ]
+    return f"v{major}.{minor}.{max([patch, *used]) + 1}"
+
+
 def version_order(tag: str) -> tuple[int, ...]:
     if PREVIEW_TAG.fullmatch(tag):
         base, day, sequence = preview_parts(tag)
@@ -86,11 +106,11 @@ def version_order(tag: str) -> tuple[int, ...]:
 
 
 def stamp(root: Path, tag: str) -> None:
-    base, _, _ = preview_parts(tag)
+    base = preview_parts(tag)[0] if PREVIEW_TAG.fullmatch(tag) else python_version(tag)
     config_path = root / SHELL / "tauri.conf.json"
     config = json.loads(config_path.read_text(encoding="utf-8"))
     source = config["version"]
-    # While main's own version is released, Preview builds take the next minor version.
+    # Stamp only the build checkout; the release preparation owns source versions.
     if version_order(f"v{base}") < version_order(f"v{source}"):
         raise ValueError("Preview tag is older than the source Tauri version")
     config["version"] = tag[1:]
@@ -155,41 +175,41 @@ def github(
     return json.loads(text) if text.strip() else None
 
 
-def main_pull_requests(commit: str) -> dict[int, str]:
-    """The merged pull requests into main that contain `commit`, by number, with their titles."""
-    return {
-        pr["number"]: " ".join(pr["title"].splitlines())
-        for page in github(f"commits/{commit}/pulls?per_page=100", paginate=True)
-        for pr in page
-        if pr["merged_at"] and pr["base"]["ref"] == "main"
-    }
+def preview_reservation(release: dict[str, Any]) -> re.Match[str] | None:
+    """The immutable UTC day and publishing run recorded before a patch tag is created."""
+    if not re.fullmatch(rf"v{STABLE_VERSION}", release["tag_name"]):
+        return None
+    return PREVIEW_RESERVATION.search(release.get("body") or "")
 
 
-def merged_pr_notes(previous: str | None, head: str, shipped: Collection[int]) -> str:
-    """The pull requests merged into main after `previous` up to `head`, as a `## Changes` list.
+def automatic_preview(release: dict[str, Any]) -> bool:
+    return bool(PREVIEW_TAG.fullmatch(release["tag_name"]) or preview_reservation(release))
 
-    Pull requests in `shipped` were already released and are left out.
-    """
-    if previous is None:
-        pages = github(f"commits?sha={head}&per_page=100", paginate=True)
-        commits = [commit for page in pages for commit in page]
-    else:
-        pages = github(f"compare/{previous}...{head}?per_page=100", paginate=True)
-        # `previous` is a commit on main (notes_start), so head is ahead of it or the same.
-        if pages[0]["status"] not in {"ahead", "identical"}:
-            raise ValueError(f"{previous} is not an ancestor of {head}")
-        commits = [commit for page in pages for commit in page["commits"]]
-    prs = {
-        number: title
-        for commit in commits
-        for number, title in main_pull_requests(commit["sha"]).items()
-        if number not in shipped
-    }
-    if not prs:
-        return "No pull requests merged since the previous build.\n"
-    return "## Changes\n\n" + "".join(
-        f"- {title} (#{number})\n" for number, title in sorted(prs.items())
+
+def is_published(release: dict[str, Any]) -> bool:
+    return not release["draft"] and bool(release["published_at"])
+
+
+def promoted_stable(release: dict[str, Any]) -> bool:
+    return (
+        is_published(release)
+        and not release["prerelease"]
+        and not automatic_preview(release)
+        and bool(re.fullmatch(rf"v{STABLE_VERSION}", release["tag_name"]))
     )
+
+
+def latest_stable(releases: list[dict[str, Any]]) -> str | None:
+    return max(
+        (r["tag_name"] for r in releases if promoted_stable(r)),
+        key=version_order,
+        default=None,
+    )
+
+
+def patch_previews(releases: list[dict[str, Any]]) -> bool:
+    newest = latest_stable(releases)
+    return newest is not None and version_order(newest) >= version_order(PATCH_PREVIEW_FROM)
 
 
 def previous_stable(releases: list[dict[str, Any]], version: str) -> str | None:
@@ -198,102 +218,34 @@ def previous_stable(releases: list[dict[str, Any]], version: str) -> str | None:
     stable = [
         r["tag_name"]
         for r in releases
-        if not r["draft"]
-        and r["published_at"]
-        and not r["prerelease"]
-        and re.fullmatch(rf"v{STABLE_VERSION}", r["tag_name"])
-        and version_order(r["tag_name"]) < order
+        if promoted_stable(r) and version_order(r["tag_name"]) < order
     ]
     newest = max(stable, key=version_order, default=None)
     return newest[1:] if newest else None
 
 
-def stable_on_main(stable: str, head: str) -> tuple[str, set[int]]:
-    """Where the Stable release commit `stable` left main, and the pull requests picked onto it.
-
-    A Stable release is tagged on its `release/X.Y` branch, which starts at the release
-    preparation merge on main (rule 32); a patch release adds fixes from main, each picked with
-    `git cherry-pick -x`, whose `(cherry picked from commit <sha>)` line names the commit on main
-    and survives the squash merge into the branch. The merge base with `head` is that start.
-    """
-    pages = github(f"compare/{head}...{stable}?per_page=100", paginate=True)
-    start: str = pages[0]["merge_base_commit"]["sha"]
-    sources = {
-        source
-        for page in pages
-        for commit in page["commits"]
-        for source in re.findall(
-            r"^\(cherry picked from commit ([0-9a-f]{7,40})\)$", commit["commit"]["message"], re.M
-        )
-    }
-    return start, {number for source in sources for number in main_pull_requests(source)}
+def write_notes(previous: str | None, head: str) -> None:
+    notes = range_notes(ROOT, previous, head)
+    Path("release-notes.md").write_text(
+        "## Change log\n\n" + (notes or "No change log entries since the previous build.\n"),
+        encoding="utf-8",
+    )
 
 
-def notes_start(preview: str | None, stable: str | None, head: str) -> tuple[str | None, set[int]]:
-    """Where a Preview build's pull request list starts, and the pull requests already released.
-
-    The list starts after whichever is newer on main: the last Preview build `preview` or the
-    point where the previous Stable release `stable` left main. Either may be None.
-    """
-    if stable is None:
-        return preview, set()
-    start, picked = stable_on_main(stable, head)
-    if preview is None or preview == start:
-        return start, picked
-    status = github(f"compare/{preview}...{start}")["status"]
-    if status == "ahead":
-        return start, picked
-    if status in {"behind", "identical"}:
-        return preview, picked
-    raise ValueError(f"The last Preview build {preview} and main at {start} have diverged")
-
-
-def changelog_notes(changelog: str, start: str | None, previous: str | None) -> str:
-    """Every change log entry since the previous Stable release, as a `## Change log` section.
-
-    The entries run from the `## [start]` section (a Stable release) or from the top of the
-    file (a Preview build of `main`, whose newest entries are under `## [Unreleased]`) down to
-    the first version that is not newer than `previous`; without a previous Stable release, to
-    the end. Each version keeps its own heading; versions without entries are left out.
-    """
-    lines = changelog.splitlines()
-    starts = [index for index, line in enumerate(lines) if line.startswith("## [")]
-    if start:
-        first = next((i for i in starts if lines[i].startswith(f"## [{start}]")), None)
-        if first is None:
-            raise ValueError(f"CHANGELOG.md has no [{start}] section")
-    else:
-        first = starts[0] if starts else len(lines)
-
-    def released(index: int) -> bool:
-        match = re.match(rf"## \[({STABLE_VERSION})\]", lines[index])
-        return bool(
-            previous and match and version_order(f"v{match[1]}") <= version_order(f"v{previous}")
-        )
-
-    stop = next((index for index in starts if index >= first and released(index)), len(lines))
-    parts: list[str] = []
-    for index in [index for index in starts if first <= index < stop]:
-        end = next((later for later in starts if later > index), len(lines))
-        body = "\n".join(lines[index + 1 : end]).strip()
-        if body:
-            heading = lines[index].removeprefix("## [").replace("]", "", 1)
-            demoted = "\n".join(
-                f"#{line}" if line.startswith("#") else line for line in body.splitlines()
-            )
-            parts.append(f"### {heading}\n\n{demoted}\n\n")
-    return "## Change log\n\n" + "".join(parts) if parts else ""
-
-
-def stable_notes(tag: str) -> None:
-    """Writes a Stable release's notes: the change log since the previous Stable release."""
+def stable_notes(tag: str, head: str) -> None:
+    """Write exactly the changes since the preceding promoted Stable release."""
     if not re.fullmatch(rf"v{STABLE_VERSION}", tag):
         raise ValueError(f"Invalid Stable tag: {tag}")
-    pages = github("releases?per_page=100", paginate=True)
-    releases = [release for page in pages for release in page]
-    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    notes = changelog_notes(changelog, tag[1:], previous_stable(releases, tag[1:]))
-    Path("release-notes.md").write_text(notes, encoding="utf-8")
+    if version_order(tag) >= version_order(PATCH_PREVIEW_FROM):
+        changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        if re.search(r"^## \[Unreleased\]", changelog, re.M):
+            raise ValueError("Stable preparation must replace the legacy Unreleased section")
+        if not re.search(rf"^## \[{re.escape(tag[1:])}\](?: |$)", changelog, re.M):
+            raise ValueError(f"Stable preparation must add the change log section for {tag}")
+    releases, _ = published_releases()
+    previous = previous_stable(releases, tag[1:])
+    tags = tag_commits()
+    write_notes(tags[f"v{previous}"] if previous else None, head)
 
 
 def output(**values: str) -> None:
@@ -314,7 +266,13 @@ def candidate_under_test(releases: list[dict[str, Any]], published: list[str]) -
     (a pre-release from before release branches is never under test), and newer than every
     published Preview build, which would otherwise keep Preview players from receiving it.
     """
-    stable = [r for r in releases if re.fullmatch(rf"v{STABLE_VERSION}", r["tag_name"])]
+    stable = [
+        r
+        for r in releases
+        if is_published(r)
+        and re.fullmatch(rf"v{STABLE_VERSION}", r["tag_name"])
+        and not automatic_preview(r)
+    ]
     newest = max(stable, key=lambda r: version_order(r["tag_name"]), default=None)
     if newest is None or not newest["prerelease"]:
         return None
@@ -332,43 +290,85 @@ def tag_commits() -> dict[str, str]:
 
 
 def published_releases() -> tuple[list[dict[str, Any]], list[str]]:
-    """Every published release, and the Preview tags among them, newest first."""
+    """Every visible release and published automatic Preview tags, newest first."""
     pages = github("releases?per_page=100", paginate=True)
-    releases = [
-        release
-        for page in pages
-        for release in page
-        if not release["draft"] and release["published_at"]
-    ]
+    releases = [release for page in pages for release in page]
     published = sorted(
-        (release["tag_name"] for release in releases if PREVIEW_TAG.fullmatch(release["tag_name"])),
+        (r["tag_name"] for r in releases if is_published(r) and automatic_preview(r)),
         key=version_order,
         reverse=True,
     )
     return releases, published
 
 
-def preview_base(version: str, tags: Collection[str], releases: list[dict[str, Any]]) -> str | None:
-    """The Stable version that Preview builds of `main` are numbered after, or None to wait.
+def previous_build(releases: list[dict[str, Any]]) -> str | None:
+    """The latest published build by version, including the promoted Stable/candidate."""
+    return max(
+        (
+            r["tag_name"]
+            for r in releases
+            if is_published(r)
+            and (automatic_preview(r) or re.fullmatch(rf"v{STABLE_VERSION}", r["tag_name"]))
+        ),
+        key=version_order,
+        default=None,
+    )
 
-    It is `main`'s version until that has a tag. After a Stable release, `main` keeps the
-    released version until a pull request moves it; meanwhile Preview builds take the next minor
-    version after the newest Stable release, so they stay newer than it. A tag that no Stable
-    release covers is a release in progress, and Preview builds wait for it.
+
+def reserved_versions(tags: Collection[str], releases: list[dict[str, Any]]) -> set[str]:
+    return set(tags) | {r["tag_name"] for r in releases}
+
+
+def preview_base(version: str, tags: Collection[str], releases: list[dict[str, Any]]) -> str | None:
+    """The Stable series anchor, or None while an owner prepares the next release.
+
+    Before cutover, keep the legacy numbering based on main or the next minor
+    after a promoted Stable. Afterwards, main must not outrun the Stable series.
     """
+    newest = latest_stable(releases)
+    if patch_previews(releases):
+        assert newest is not None
+        # An owner has begun the next Stable release; wait instead of outrunning
+        # its candidate. A Stable patch ahead of main still anchors this series.
+        return newest[1:] if version_order(f"v{version}") <= version_order(newest) else None
     if f"v{version}" not in tags:
         return version
-    stable = [
-        release["tag_name"]
-        for release in releases
-        if not release["prerelease"] and re.fullmatch(rf"v{STABLE_VERSION}", release["tag_name"])
-    ]
-    newest = max(stable, key=version_order, default=None)
+    # Before the cutover, retain the existing legacy train.
     if newest is None or version_order(newest) < version_order(f"v{version}"):
         return None
     major, minor, _ = newest[1:].split(".")
     base = f"{major}.{int(minor) + 1}.0"
     return None if f"v{base}" in tags else base
+
+
+def preview_reservations(
+    tags: Collection[str], releases: list[dict[str, Any]]
+) -> tuple[dict[str, str], list[str]]:
+    """Map automatic tags to UTC days and find owner tags awaiting publication."""
+    known = {r["tag_name"]: r for r in releases}
+    days: dict[str, str] = {}
+    pending: list[str] = []
+    patch = patch_previews(releases)
+    for tag in tags:
+        if legacy := PREVIEW_TAG.fullmatch(tag):
+            days[tag] = legacy[2]
+            continue
+        if not patch or not re.fullmatch(rf"v{STABLE_VERSION}", tag):
+            continue
+        if tag in known:
+            marker = preview_reservation(known[tag])
+        else:
+            # An upload may have reserved a tag but not yet created its release.
+            ref = github(f"git/ref/tags/{tag}")["object"]
+            marker = None
+            if ref["type"] == "tag":
+                annotation = github(f"git/tags/{ref['sha']}")["message"]
+                marker = PREVIEW_RESERVATION.fullmatch(annotation.strip())
+        if marker:
+            days[tag] = marker[1]
+        elif tag not in known or not is_published(known[tag]):
+            pending.append(tag)
+    return days, pending
 
 
 @dataclass
@@ -544,11 +544,15 @@ def held(
     today: str,
 ) -> str | None:
     """Why main's `head`, carrying `version`, gets no Preview build `today` (UTC, YYYYMMDD)."""
-    if published and tags[published[0]] == head:
-        return "main has not changed since the last Preview build."
-    # A tag counts too: an upload that failed after creating it is finished by its own re-run.
-    if today_tags := [t for t in tags if (match := PREVIEW_TAG.fullmatch(t)) and match[2] == today]:
+    previous = previous_build(releases)
+    if previous and tags.get(previous) == head:
+        return "main has not changed since the last published build."
+    days, pending = preview_reservations(tags, releases)
+    # An incomplete publication owns its UTC day too.
+    if today_tags := [tag for tag, day in days.items() if day == today]:
         return f"today already has a Preview build, {max(today_tags, key=version_order)}."
+    if previous and any(version_order(tag) > version_order(previous) for tag in pending):
+        return "An owner release tag awaits publication; Preview waits for its Stable promotion."
     if candidate := candidate_under_test(releases, published):
         return (
             f"{candidate} is a release candidate under test; "
@@ -556,8 +560,8 @@ def held(
         )
     if preview_base(version, tags, releases) is None:
         return (
-            f"v{version} is tagged but not released as Stable; "
-            "publication resumes once it is, or once main moves to the next version."
+            f"main's v{version} is awaiting Stable publication; "
+            "publication resumes after that release is promoted."
         )
     return None
 
@@ -592,7 +596,7 @@ def gate(head: str) -> None:
             )
             return
         summary(f"CI and Desktop passed on {head}: {runs}.")
-        output(sha=head, ready="true")
+        output(sha=head, ready="true", day=f"{now:%Y%m%d}")
         return
     summary(f"Preview skipped: main moved {MOVES} times while CI or Desktop runs were started.")
 
@@ -702,12 +706,12 @@ def retry(run_id: str) -> None:
         )
 
 
-def plan(mode: str, head: str) -> None:
+def plan(mode: str, head: str, day: str | None = None) -> None:
     """Plans a Preview build of `head`: its tag, release notes and the Preview builds to prune.
 
     A `preview` plan runs after the gate, which decided that `head` gets a Preview build.
     """
-    now = datetime.now(UTC)
+    now = datetime.strptime(day, "%Y%m%d").replace(tzinfo=UTC) if day else datetime.now(UTC)
     tags = tag_commits()
     releases, published = published_releases()
     version = main_version()
@@ -719,26 +723,30 @@ def plan(mode: str, head: str) -> None:
         return
     # A dry run publishes nothing, so it still proves the build of a release in progress.
     base = preview_base(version, tags, releases) or version
+    patch = patch_previews(releases)
+    if patch:
+        tag = next_patch_tag(base, reserved_versions(tags, releases))
+    else:
+        tag = next_tag(base, list(tags), now)
     if base != version:
-        summary(
-            f"main still carries the released version {version}, so this build is numbered "
-            f"after {base}; the next release pull request moves main's version files."
-        )
-    tag = next_tag(base, list(tags), now)
+        summary(f"main carries {version}, so this build is numbered after {base}.")
     if mode == "preview":
-        last_stable = previous_stable(releases, base)
-        changelog = changelog_notes(
-            (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), None, last_stable
-        )
-        start, shipped = notes_start(
-            tags[published[0]] if published else None,
-            tags[f"v{last_stable}"] if last_stable else None,
-            head,
-        )
-        Path("release-notes.md").write_text(
-            changelog + merged_pr_notes(start, head, shipped), encoding="utf-8"
-        )
-    output(tag=tag, ready="true", prune=json.dumps(published[9:] if mode == "preview" else []))
+        previous = previous_build(releases)
+        write_notes(tags[previous] if previous else None, head)
+        if patch:
+            with Path("release-notes.md").open("a", encoding="utf-8") as notes:
+                notes.write(
+                    f"\n<!-- spot64-preview: {now:%Y%m%d} {os.environ['GITHUB_RUN_ID']} -->\n"
+                )
+    # Patch tags and their release notes remain immutable forever. Keep only the
+    # latest ten builds' downloads; legacy releases can still be pruned entirely.
+    rows = {r["tag_name"]: r for r in releases}
+    prune = (
+        [old for old in published[9:] if PREVIEW_TAG.fullmatch(old) or rows[old].get("assets")]
+        if mode == "preview"
+        else []
+    )
+    output(tag=tag, ready="true", day=f"{now:%Y%m%d}", prune=json.dumps(prune))
     action = "Preview publication" if mode == "preview" else "Preview dry run"
     summary(f"Planned {action}: {tag} at {head}.")
 
@@ -749,12 +757,13 @@ if __name__ == "__main__":
     elif sys.argv[1] == "gate":
         gate(sys.argv[2])
     elif sys.argv[1] == "plan" and sys.argv[2] in {"preview", "preview-dry-run"}:
-        plan(sys.argv[2], sys.argv[3])
+        plan(sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 and sys.argv[4] else None)
     elif sys.argv[1] == "notes":
-        stable_notes(sys.argv[2])
+        stable_notes(sys.argv[2], sys.argv[3])
     elif sys.argv[1] == "retry":
         retry(sys.argv[2])
     else:
         raise ValueError(
-            "Usage: preview.py stamp TAG | gate SHA | plan MODE SHA | notes TAG | retry RUN_ID"
+            "Usage: preview.py stamp TAG | gate SHA | plan MODE SHA [DAY] | "
+            "notes TAG SHA | retry RUN_ID"
         )

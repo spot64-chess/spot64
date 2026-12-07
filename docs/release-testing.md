@@ -1,6 +1,6 @@
 # Testing a release candidate
 
-This is the **Test** step of [rule 32](../CONTRIBUTING.md#pull-requests-ci-and-releases) for the **Stable** channel. After Tom publishes `vX.Y.Z` from its `release/X.Y` branch as a GitHub pre-release, each tester installs it on their machines and works through this list. Tom also runs the integration test. A version is promoted to Stable only when every machine below reports it clean. **Preview** builds (`vX.Y.Z-preview.YYYYMMDD.N`) skip this list: CI decides whether they ship.
+This is the **Test** step of [rule 32](../CONTRIBUTING.md#pull-requests-ci-and-releases) for the **Stable** channel. After Tom publishes an owner-annotated `vX.Y.Z` tag from `release/X.Y` as a GitHub pre-release, each tester installs it on their machines and works through this list. Tom also runs the integration test. A version is promoted to Stable only when every machine below reports it clean. Automatic **Preview** builds (numeric patch tags after Stable 0.3.0; earlier tags use `vX.Y.Z-preview.YYYYMMDD.N`) skip this list: CI decides whether they ship.
 
 Testers get the candidate either way:
 
@@ -84,7 +84,7 @@ This verifies the file's digest and the Release workflow that signed it. The def
 For releases with the `build-source/v1` predicate, fetch the named immutable release tag from the official repository (not the rolling `preview` tag). From a current Spot64 source checkout, run:
 
 ```sh
-tag=vX.Y.Z  # or vX.Y.Z-preview.YYYYMMDD.N
+tag=vX.Y.Z  # legacy Preview tags also accept vX.Y.Z-preview.YYYYMMDD.N
 git fetch https://github.com/spot64-chess/spot64.git tag "$tag"
 python3 scripts/release/source_provenance.py verify Spot64_X.Y.Z_aarch64.dmg "$tag"
 ```
@@ -125,12 +125,13 @@ Today a rebuild on another machine matches the files that don't depend on the bu
 
 These are the packaging pins. The general source/test matrix can still use any Python 3.12 patch: the hosted `actions/setup-python` manifest does not yet carry 3.12.16 on every platform. The component list's `metadata.properties` records the actual build inputs (`spot64:build:*`), including uv, Python and its build, Rust and LLVM, Node/pnpm, cargo-about, native engine compiler, runner image when available, and the operating system's SDK/toolchain observations. On Windows the installed SDK set and default MSVC toolset are observations, not proof of the linker selected by rustc. For historical tags, use the versions in that tag's workflow and release evidence.
 
-**2. Build from the release's own tag:** `vX.Y.Z` for a Stable release, `vX.Y.Z-preview.YYYYMMDD.N` for a Preview build (a Preview build is not the Stable tag of its version). For a Preview build, also run the stamp line with that tag, as the Release workflow does; skip it for a Stable release. Use `--bundles app` on macOS, `nsis` on Windows and `appimage` on Linux, where the Release workflow also sets `NO_STRIP=true` and `APPIMAGE_EXTRACT_AND_RUN=1`. No signing key is needed.
+**2. Build from the release's own tag:** both Stable and automatic Preview releases use `vX.Y.Z` after the 0.3.0 cutover; older Preview tags use `vX.Y.Z-preview.YYYYMMDD.N`. An automatic numeric Preview has a `spot64-preview` reservation in its tag annotation and release notes. For any automatic Preview, also run the stamp line with that tag, as the Release workflow does; skip it for a Stable candidate or release. Use `--bundles app` on macOS, `nsis` on Windows and `appimage` on Linux, where the Release workflow also sets `NO_STRIP=true` and `APPIMAGE_EXTRACT_AND_RUN=1`. No signing key is needed.
 
 ```sh
 git clone https://github.com/spot64-chess/spot64 && cd spot64 && git checkout <release tag>
 source scripts/release/build-env.sh
 uv run --no-project --python-preference only-managed python scripts/release/preview.py stamp <release tag>
+export SPOT64_BUILD_CHANNEL=preview  # automatic Preview only; omit for a Stable build
 uv sync --frozen --all-groups --python-preference only-managed
 pnpm install --frozen-lockfile
 pnpm --dir apps/spot64-web build

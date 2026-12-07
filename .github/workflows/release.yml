@@ -58,6 +58,7 @@ jobs:
     timeout-minutes: 330
     outputs:
       sha: ${{ steps.gate.outputs.sha }}
+      day: ${{ steps.gate.outputs.day }}
       ready: ${{ steps.gate.outputs.ready }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -82,7 +83,7 @@ jobs:
       !cancelled() &&
       (needs.gate.result == 'skipped' || (needs.gate.result == 'success' && needs.gate.outputs.ready == 'true')) &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
-      (github.event_name != 'release' || (github.event.release.tag_name != 'preview' && !contains(github.event.release.tag_name, '-preview.')))
+      (github.event_name != 'release' || (github.event.release.tag_name != 'preview' && !contains(github.event.release.tag_name, '-preview.') && !contains(github.event.release.body, '<!-- spot64-preview:')))
     permissions:
       contents: read
       pull-requests: read
@@ -92,6 +93,7 @@ jobs:
       mode: ${{ steps.source.outputs.mode }}
       sha: ${{ steps.source.outputs.sha }}
       preview: ${{ steps.source.outputs.preview }}
+      day: ${{ steps.identity.outputs.day }}
       tag: ${{ steps.identity.outputs.tag }}
       ready: ${{ steps.identity.outputs.ready }}
       prune: ${{ steps.identity.outputs.prune }}
@@ -100,6 +102,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ needs.gate.outputs.sha || github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - name: Select source
         id: source
@@ -127,14 +130,20 @@ jobs:
           MODE: ${{ steps.source.outputs.mode }}
           SHA: ${{ steps.source.outputs.sha }}
           STABLE_TAG: ${{ github.event.release.tag_name }}
+          PREVIEW_DAY: ${{ needs.gate.outputs.day }}
         run: |
           set -euo pipefail
           if [[ "$MODE" == preview || "$MODE" == preview-dry-run ]]; then
-            python scripts/release/preview.py plan "$MODE" "$SHA"
+            python scripts/release/preview.py plan "$MODE" "$SHA" "$PREVIEW_DAY"
           else
             if [[ "$MODE" == stable ]]; then
-              # The change log since the previous Stable release, from the tagged commit.
-              python scripts/release/preview.py notes "$STABLE_TAG"
+              # Stable candidates must be owner-created annotated tags, not automatic Previews.
+              ref=$(gh api "repos/$GH_REPO/git/ref/tags/$STABLE_TAG")
+              object=$(jq -er '.object | select(.type == "tag") | .sha' <<< "$ref")
+              gh api "repos/$GH_REPO/git/tags/$object" | jq -e --arg sha "$SHA" '
+                .object.type == "commit" and .object.sha == $sha and
+                (.message | contains("<!-- spot64-preview:") | not)' >/dev/null
+              python scripts/release/preview.py notes "$STABLE_TAG" "$SHA"
             fi
             printf 'ready=true\ntag=%s\n' "$STABLE_TAG" >> "$GITHUB_OUTPUT"
           fi
@@ -186,6 +195,7 @@ jobs:
       CARGO_TERM_COLOR: always
       APPIMAGE_EXTRACT_AND_RUN: "1"
       NO_STRIP: "true"
+      SPOT64_BUILD_CHANNEL: ${{ needs.plan.outputs.preview == 'true' && 'preview' || 'stable' }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -406,20 +416,48 @@ jobs:
           HEAD_SHA: ${{ needs.plan.outputs.sha }}
           MODE: ${{ needs.plan.outputs.mode }}
           PRUNE_TAGS: ${{ needs.plan.outputs.prune }}
+          PREVIEW_DAY: ${{ needs.plan.outputs.day }}
         run: |
           set -euo pipefail
           set +x
           if [[ "$MODE" == preview ]]; then
-            # A retry may find its tag/release already created; verify the exact tested commit.
-            if ref=$(gh api "repos/$GH_REPO/git/ref/tags/$RELEASE_TAG"); then
-              jq -e --arg sha "$HEAD_SHA" '.object.type == "commit" and .object.sha == $sha' \
-                <<< "$ref" >/dev/null
-            else
-              gh api --method POST "repos/$GH_REPO/git/refs" \
-                -f "ref=refs/tags/$RELEASE_TAG" -f "sha=$HEAD_SHA" >/dev/null
+            # A retry must own the same tested commit, UTC day and publishing run.
+            # Legacy tags remain lightweight; patch tags carry an immutable reservation.
+            marker="<!-- spot64-preview: $PREVIEW_DAY $GITHUB_RUN_ID -->"
+            patch=false
+            if [[ "$RELEASE_TAG" != *-preview.* ]]; then
+              patch=true
+              grep -Fxq "$marker" notes/release-notes.md
             fi
-            if release=$(gh release view "$RELEASE_TAG" --json isPrerelease,isDraft); then
+            if ref=$(gh api "repos/$GH_REPO/git/ref/tags/$RELEASE_TAG"); then
+              if [[ "$patch" == true ]]; then
+                object=$(jq -er '.object | select(.type == "tag") | .sha' <<< "$ref")
+                gh api "repos/$GH_REPO/git/tags/$object" | jq -e \
+                  --arg sha "$HEAD_SHA" --arg tag "$RELEASE_TAG" --arg marker "$marker" '
+                    .tag == $tag and .object.type == "commit" and .object.sha == $sha and
+                    .message == $marker' >/dev/null
+              else
+                jq -e --arg sha "$HEAD_SHA" '.object.type == "commit" and .object.sha == $sha' \
+                  <<< "$ref" >/dev/null
+              fi
+            else
+              object="$HEAD_SHA"
+              if [[ "$patch" == true ]]; then
+                object=$(gh api --method POST "repos/$GH_REPO/git/tags" \
+                  -f "tag=$RELEASE_TAG" -f "message=$marker" -f type=commit -f "object=$HEAD_SHA" \
+                  -f 'tagger[name]=github-actions[bot]' \
+                  -f 'tagger[email]=41898282+github-actions[bot]@users.noreply.github.com' \
+                  -f "tagger[date]=$(date -u +%Y-%m-%dT%H:%M:%SZ)" --jq .sha)
+              fi
+              gh api --method POST "repos/$GH_REPO/git/refs" \
+                -f "ref=refs/tags/$RELEASE_TAG" -f "sha=$object" >/dev/null
+            fi
+            if release=$(gh release view "$RELEASE_TAG" --json isPrerelease,isDraft,body); then
               jq -e '.isPrerelease' <<< "$release" >/dev/null
+              if [[ "$patch" == true ]]; then
+                jq -e --arg marker "$marker" '.body | split("\n") | index($marker) != null' \
+                  <<< "$release" >/dev/null
+              fi
               gh release upload "$RELEASE_TAG" assets/* --clobber
               if jq -e '.isDraft' <<< "$release" >/dev/null; then
                 gh release edit "$RELEASE_TAG" --draft=false --prerelease --latest=false
@@ -472,10 +510,21 @@ jobs:
 
           if [[ "$MODE" == preview ]]; then
             for tag in $(jq -r '.[]' <<< "$PRUNE_TAGS"); do
-              if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]{8}\.[1-9][0-9]?$ ]]; then
+              if [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]{8}\.[1-9][0-9]?$ ]]; then
+                gh release delete "$tag" --cleanup-tag --yes
+              elif [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+                # Reserve all previously assigned patch versions and retain their change logs.
+                # Only remove old installers and manifests, never the tag or release.
+                release=$(gh release view "$tag" --json isPrerelease,isDraft,body,assets)
+                jq -e '.isPrerelease and (.isDraft | not) and
+                  (.body | test("(?m)^<!-- spot64-preview: [0-9]{8} [0-9]+ -->$"))' \
+                  <<< "$release" >/dev/null
+                jq -r '.assets[].name' <<< "$release" | while IFS= read -r asset; do
+                  gh release delete-asset "$tag" "$asset" --yes
+                done
+              else
                 echo "Refusing to prune non-Preview tag: $tag" >&2
                 exit 1
               fi
-              gh release delete "$tag" --cleanup-tag --yes
             done
           fi

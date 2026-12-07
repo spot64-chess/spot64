@@ -1,8 +1,8 @@
 # Change Log
 
-All notable changes to Spot64 are documented in this file, newest first.
+The versioned sections document Stable releases of Spot64, newest first. Automated Preview change logs are on their [GitHub release pages](https://github.com/spot64-chess/spot64/releases).
 
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Every pull request adds one line for its change at the top of `[Unreleased]`, under the heading for its type: Added, Changed, Deprecated, Removed, Fixed or Security ([rule 30](CONTRIBUTING.md#pull-requests-ci-and-releases)). A release turns `[Unreleased]` into the version's section and starts a new one above it. The package version in `pyproject.toml` is authoritative; publication requires a separately authorized annotated tag and GitHub Release.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each change pull request adds an immutable entry in `changelog.d/` ([rule 30](CONTRIBUTING.md#pull-requests-ci-and-releases)). The owner renders a Stable section from the previous promoted release to the candidate's source commit. The legacy `[Unreleased]` entries below are retained for the 0.3.0 release preparation; it replaces that section without starting another. The package version in `pyproject.toml` is authoritative for Stable release preparation; automatic Preview builds stamp their numeric patch version in the build checkout only.
 
 ## [Unreleased]
 

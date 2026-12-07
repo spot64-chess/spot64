@@ -8,7 +8,7 @@ Who sees a difference, and what they see before and after this change. Write "No
 
 ## Change log
 
-The line this pull request adds under `[Unreleased]` in `CHANGELOG.md`, and its heading (Added, Changed, Deprecated, Removed, Fixed or Security; CONTRIBUTING.md rule 30):
+Path and one-line entry added in `changelog.d/` (rule 30 in CONTRIBUTING.md; heading Added, Changed, Deprecated, Removed, Fixed or Security):
 
 ## Checks
 

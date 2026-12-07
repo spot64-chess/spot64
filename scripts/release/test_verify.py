@@ -140,6 +140,14 @@ def test_a_preview_of_the_next_minor_version_stamps_main_carrying_a_released_ver
     assert f'version = "{version}.dev2026120401"' in (tmp_path / "uv.lock").read_text()
 
 
+@pytest.mark.parametrize("tag", ["v0.7.1", "v0.7.10"])
+def test_patch_preview_stamps_plain_semver_in_every_version_file(tmp_path: Path, tag: str) -> None:
+    package(tmp_path, "0.7.0")
+    preview.stamp(tmp_path, tag)
+    assert verify.release_identity(tmp_path, "preview", tag) == (tag[1:], tag)
+    assert f'version = "{tag[1:]}"' in (tmp_path / "uv.lock").read_text()
+
+
 def test_a_preview_older_than_main_is_refused_before_any_file_changes(tmp_path: Path) -> None:
     package(tmp_path, "0.7.0")
     before = (tmp_path / "pyproject.toml").read_text()
