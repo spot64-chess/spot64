@@ -18,6 +18,7 @@ import html
 import http.client
 import io
 import json
+import os
 import platform
 import re
 import shutil
@@ -158,6 +159,69 @@ def build_platform() -> BuildPlatform:
 
 def run(*args: str) -> None:
     subprocess.run(args, cwd=ROOT, check=True)
+
+
+def build_toolchain(target: BuildPlatform) -> dict[str, str]:
+    """Observe the native build inputs, without claiming they are shipped components."""
+
+    def output(*args: str) -> str:
+        executable = shutil.which(args[0])
+        if executable is None:
+            raise ValueError(f"Build tool missing: {args[0]}")
+        value = subprocess.check_output([executable, *args[1:]], cwd=ROOT, text=True).strip()
+        if not value:
+            raise ValueError(f"No build identity from {args[0]}")
+        return value
+
+    tools = {
+        "uv": output("uv", "--version"),
+        "python": ".".join(str(value) for value in sys.version_info[:3]),
+        "python-build": (Path(sys.base_prefix) / "BUILD").read_text().strip(),
+        "rustc": output("rustc", "-vV"),
+        "cargo": output("cargo", "--version"),
+        "node": output("node", "--version"),
+        "pnpm": output("pnpm", "--version"),
+        "cargo-about": output("cargo-about", "--version"),
+        "engine-compiler": output(target.compiler_binary, "--version").splitlines()[0],
+        "make": output(target.make, "--version").splitlines()[0],
+        "os": platform.platform(),
+    }
+    for variable in ("ImageOS", "ImageVersion", "SOURCE_DATE_EPOCH", "PYTHONHASHSEED"):
+        if value := os.environ.get(variable):
+            tools[variable] = value
+    if sys.platform == "darwin":
+        tools["xcode"] = output("xcodebuild", "-version")
+        tools["macos-sdk"] = output("xcrun", "--sdk", "macosx", "--show-sdk-version")
+        tools["macos-sdk-build"] = output("xcrun", "--sdk", "macosx", "--show-sdk-build-version")
+    elif sys.platform == "win32":
+        # The Rust MSVC target uses Visual Studio's tools, not the MinGW engine compiler.
+        program_files = Path(os.environ["ProgramFiles(x86)"])
+        vswhere = str(program_files / "Microsoft Visual Studio" / "Installer" / "vswhere.exe")
+        options = (
+            "-latest",
+            "-products",
+            "*",
+            "-requires",
+            "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+        )
+        tools["visual-studio"] = output(vswhere, *options, "-property", "installationVersion")
+        installation = Path(output(vswhere, *options, "-property", "installationPath"))
+        version_file = (
+            installation / "VC" / "Auxiliary" / "Build" / "Microsoft.VCToolsVersion.default.txt"
+        )
+        tools["msvc-default-toolset"] = version_file.read_text().strip()
+        sdk = program_files / "Windows Kits" / "10" / "Lib"
+        # Installed SDK versions are an observation, not a claim about which one rustc selected.
+        tools["windows-sdks-installed"] = ", ".join(
+            sorted(p.name for p in sdk.iterdir() if p.is_dir())
+        )
+        if selected := os.environ.get("WindowsSDKVersion"):
+            tools["windows-sdk-selected"] = selected.rstrip("\\/")
+    else:
+        distro = platform.freedesktop_os_release()
+        tools["linux-distribution"] = f"{distro['ID']} {distro['VERSION_ID']}"
+        tools["linker"] = output("ld", "--version").splitlines()[0]
+    return tools
 
 
 DOWNLOAD = re.compile(r"curl --fail --location --retry 3 (https://\S+) --output (\S+)")
@@ -528,6 +592,33 @@ def python_notices() -> None:
     print(f"Python {version}+{build} component licenses: {count}", flush=True)
 
 
+def normalize_rust_report(report: dict[str, Any], root: Path, cargo_home: Path) -> dict[str, Any]:
+    """Replace only cargo-about's machine-local paths, preserving source and licence facts."""
+    roots = ((cargo_home.resolve(), "/cargo"), (root.resolve(), "/spot64"))
+    path_fields = {"manifest_path", "src_path", "source_path", "license_file", "readme", "path"}
+
+    def normalize(value: Any, field: str = "") -> Any:
+        if isinstance(value, dict):
+            return {key: normalize(item, key) for key, item in value.items()}
+        if isinstance(value, list):
+            return [normalize(item, field) for item in value]
+        if not isinstance(value, str):
+            return value
+        for origin, label in roots:
+            if (
+                field in path_fields
+                and (path := Path(value)).is_absolute()
+                and path.is_relative_to(origin)
+            ):
+                return f"{label}/{path.relative_to(origin).as_posix()}"
+            if field == "id" and value.startswith(f"path+{origin.as_uri()}/"):
+                return value.replace(f"path+{origin.as_uri()}/", f"path+file://{label}/", 1)
+        return value
+
+    normalized: dict[str, Any] = normalize(report)
+    return normalized
+
+
 def crate_key(package: dict[str, Any]) -> tuple[str, str, str]:
     return package["name"], package["version"], package.get("source") or ""
 
@@ -662,7 +753,25 @@ def rust_notices() -> Path:
     )
     report = json.loads(report_path.read_text(encoding="utf-8"))
     (output / "rust-licenses.html").write_text(rust_license_html(report, lock), encoding="utf-8")
+    normalized = normalize_rust_report(
+        report, ROOT, Path(os.environ.get("CARGO_HOME", str(Path.home() / ".cargo")))
+    )
+    report_path.write_text(
+        json.dumps(normalized, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
     return output
+
+
+def clean_frozen_metadata(server: Path) -> None:
+    """Drop only editable-install metadata of our own packages from the frozen copy.
+
+    RECORD describes the installed wheel, not the frozen application's files. Keep third-party
+    metadata, including licence and version information, untouched.
+    """
+    for name in ("spot64", "chess_lesson_spec"):
+        for metadata in (server / "_internal").glob(f"{name}-*.dist-info"):
+            for file in ("RECORD", "direct_url.json", "uv_cache.json"):
+                (metadata / file).unlink(missing_ok=True)
 
 
 def main() -> None:
@@ -689,6 +798,7 @@ def main() -> None:
         if not compiler_target.startswith("x86_64-") or "mingw" not in compiler_target:
             raise SystemExit("Windows engines require MinGW64 g++ on PATH")
     STAGE.mkdir(parents=True, exist_ok=True)
+    toolchain = build_toolchain(target)
     dockerfile = (ROOT / "Dockerfile").read_text()
     pins = pinned_engine_files(dockerfile)
     for engine_name, files in pins.items():
@@ -714,6 +824,7 @@ def main() -> None:
     for name in ("spot64-server", *staged, "engines", "notices"):
         shutil.rmtree(RESOURCES / name, ignore_errors=True)
     shutil.copytree(ROOT / "dist" / "spot64-server", RESOURCES / "spot64-server")
+    clean_frozen_metadata(RESOURCES / "spot64-server")
     for engine_name, names in staged.items():
         engine_resources = RESOURCES / (
             "stockfish" if engine_name == "stockfish11" else engine_name
@@ -741,6 +852,9 @@ def main() -> None:
         shutil.copy2(public / "fonts" / name, fonts / name)
     shutil.copy2(public / "lucide-LICENSE.txt", notices / "lucide-LICENSE.txt")
     print(f"Tauri resources ready: {RESOURCES}", flush=True)
+    (STAGE / "toolchain.json").write_text(
+        json.dumps(toolchain, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
 
 
 if __name__ == "__main__":

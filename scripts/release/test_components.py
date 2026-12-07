@@ -245,6 +245,10 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(components, "OS_RELEASE", system / "os-release")
     repository = tmp_path / "repo"
     write(repository / "Dockerfile", "FROM scratch\n")
+    write(
+        repository / "build/server-inputs/toolchain.json",
+        '{"uv": "uv 0.13.13", "python": "3.12.16", "rustc": "rustc 1.99.1"}',
+    )
     checkout(repository)
     return repository
 
@@ -261,6 +265,11 @@ def test_lists_every_shipped_part_with_its_licence_version_and_digest(root: Path
     spot64 = document["metadata"]["component"]
     assert spot64["version"] == "0.9.0-preview.20261207.1"
     assert spot64["properties"] == [{"name": "spot64:platform", "value": "darwin-aarch64"}]
+    assert document["metadata"]["properties"] == [
+        {"name": "spot64:build:python", "value": "3.12.16"},
+        {"name": "spot64:build:rustc", "value": "rustc 1.99.1"},
+        {"name": "spot64:build:uv", "value": "uv 0.13.13"},
+    ]
     names = {item["name"] for item in document["components"]}
     # Spot64 and its own desktop crate are the subject, not components of it.
     assert "spot64" not in names and "spot64-desktop" not in names
@@ -411,7 +420,9 @@ def test_engine_versions_follow_their_pinned_sources(
         **PINS,
         "stockfish": [("stockfish-sf_19.tar.gz", "https://example.test/sf_19", "a" * 64)],
     }
-    builder = SimpleNamespace(pinned_engine_files=lambda dockerfile: pins, STAGE=root / "build")
+    builder = SimpleNamespace(
+        pinned_engine_files=lambda dockerfile: pins, STAGE=root / "build/server-inputs"
+    )
     monkeypatch.setattr(components, "build_server_module", lambda root: builder)
     assert named(components.component_list(root, "darwin-aarch64"), "Stockfish")["version"] == "19"
     pins["stockfish"] = [("stockfish-master.zip", "https://example.test/master", "a" * 64)]

@@ -750,6 +750,13 @@ def component_list(root: Path, platform: str) -> dict[str, Any]:
     server = resources / "spot64-server"
     builder = build_server_module(root)
     stage = Path(builder.STAGE)
+    toolchain = json.loads((stage / "toolchain.json").read_text(encoding="utf-8"))
+    if (
+        not isinstance(toolchain, dict)
+        or not toolchain
+        or any(not isinstance(value, str) or not value for value in toolchain.values())
+    ):
+        raise ValueError("Incomplete build toolchain identities")
     pins = builder.pinned_engine_files((root / "Dockerfile").read_text(encoding="utf-8"))
     web = web_packages(notices)
     appimage = appimage_resources(root) if platform == "linux-x86_64" else None
@@ -778,6 +785,10 @@ def component_list(root: Path, platform: str) -> dict[str, Any]:
                 "licenses": licenses(LICENSE),
                 "properties": [{"name": "spot64:platform", "value": platform}],
             },
+            "properties": [
+                {"name": f"spot64:build:{name}", "value": value}
+                for name, value in sorted(toolchain.items())
+            ],
         },
         "components": components,
     }

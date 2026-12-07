@@ -370,6 +370,7 @@ def test_build_only_copies_pinned_inputs_from_a_dirty_cache(
     monkeypatch.setattr(builder, "download", fetch)
     monkeypatch.setattr(builder, "python_notices", lambda: None)
     monkeypatch.setattr(builder, "rust_notices", lambda: rust)
+    monkeypatch.setattr(builder, "build_toolchain", lambda target: {"uv": "0.13.13"})
     monkeypatch.setattr(
         builder.subprocess, "check_output", lambda *args, **kwargs: "x86_64-w64-mingw32\n"
     )
@@ -419,6 +420,7 @@ def test_build_only_copies_pinned_inputs_from_a_dirty_cache(
     assert (resources / "notices" / "lucide-LICENSE.txt").read_text() == "ISC"
     for name in builder.FONT_LICENSES:
         assert (resources / "notices" / "fonts" / name).read_text() == "SIL OPEN FONT LICENSE"
+    assert json.loads((stage / "toolchain.json").read_text()) == {"uv": "0.13.13"}
 
 
 @pytest.mark.parametrize(
@@ -581,6 +583,53 @@ def test_rust_notices_fail_closed_on_unresolved_or_uncovered_crates(
         lock["package"] = [{**lock["package"][0], missing: "different"}]
     with pytest.raises(ValueError, match="Rust"):
         builder.rust_license_html(report, lock)
+
+
+def test_rust_notice_paths_are_independent_of_checkout_and_cargo_home(
+    builder: ModuleType, tmp_path: Path
+) -> None:
+    def report_at(root: Path, cargo: Path) -> dict[str, Any]:
+        report, _ = rust_report()
+        crate = report["crates"][0]["package"]
+        crate["manifest_path"] = str(cargo / "registry" / "example" / "Cargo.toml")
+        crate["targets"] = [{"src_path": str(cargo / "registry" / "example" / "src/lib.rs")}]
+        local = {
+            "name": "spot64-desktop",
+            "version": "1.0.0",
+            "id": f"path+{root.as_uri()}/build/inventory#spot64-desktop@1.0.0",
+        }
+        report["crates"].append({"package": local, "license": "GPL-3.0-or-later"})
+        report["licenses"][0]["source_path"] = str(cargo / "registry" / "example" / "LICENSE")
+        return builder.normalize_rust_report(report, root, cargo)
+
+    first = report_at(tmp_path / "work one", tmp_path / "cargo one")
+    second = report_at(tmp_path / "work two", tmp_path / "cargo two")
+    assert first == second
+    assert first["crates"][0]["package"]["manifest_path"] == "/cargo/registry/example/Cargo.toml"
+    assert first["crates"][0]["package"]["source"] == "registry+crates.io"
+    assert first["licenses"][0]["text"] == "Permission is hereby granted <copyright holder>."
+    assert (
+        first["crates"][1]["package"]["id"]
+        == "path+file:///spot64/build/inventory#spot64-desktop@1.0.0"
+    )
+
+
+def test_clean_frozen_metadata_removes_only_local_install_records(
+    builder: ModuleType, tmp_path: Path
+) -> None:
+    internal = tmp_path / "_internal"
+    for name in ("spot64-1.0", "chess_lesson_spec-1.0", "fastapi-1.0"):
+        metadata = internal / f"{name}.dist-info"
+        metadata.mkdir(parents=True)
+        for file in ("METADATA", "RECORD", "direct_url.json", "uv_cache.json", "LICENSE"):
+            (metadata / file).write_text(file)
+    builder.clean_frozen_metadata(tmp_path)
+    for name in ("spot64-1.0", "chess_lesson_spec-1.0"):
+        assert {p.name for p in (internal / f"{name}.dist-info").iterdir()} == {
+            "METADATA",
+            "LICENSE",
+        }
+    assert len(list((internal / "fastapi-1.0.dist-info").iterdir())) == 5
 
 
 def test_rust_license_generator_is_pinned_locked_and_fail_closed(
