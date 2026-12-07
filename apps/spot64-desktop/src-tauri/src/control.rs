@@ -232,6 +232,7 @@ fn log_tail(path: &Path) -> Result<Value, String> {
 }
 
 /// Click the two squares with the mouse: a board takes no scripted clicks.
+#[cfg(not(target_os = "macos"))]
 fn play(window: &WebviewWindow, from: &str, to: &str) -> Result<Value, String> {
     for square in [from, to] {
         let place = page(window, "square", square, "")?;
@@ -344,40 +345,15 @@ fn mouse_click(window: &WebviewWindow, x: f64, y: f64) -> Result<(), String> {
 }
 
 #[cfg(target_os = "macos")]
-fn mouse_click(window: &WebviewWindow, x: f64, y: f64) -> Result<(), String> {
-    use objc2_app_kit::{NSEvent, NSEventModifierFlags, NSEventType};
-    use objc2_foundation::NSPoint;
-    use objc2_web_kit::WKWebView;
-    let (sent, received) = mpsc::channel();
-    window
-        .with_webview(move |view| {
-            // SAFETY: Tauri passes its live WKWebView on the main thread.
-            let clicked = unsafe { view.inner().cast::<WKWebView>().as_ref() }.and_then(|web| {
-                let target = web.window()?;
-                let place = web.convertPoint_toView(NSPoint::new(x, y), None);
-                for kind in [NSEventType::LeftMouseDown, NSEventType::LeftMouseUp] {
-                    let event = NSEvent::mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure(
-                        kind,
-                        place,
-                        NSEventModifierFlags::empty(),
-                        0.0,
-                        target.windowNumber(),
-                        None,
-                        0,
-                        1,
-                        1.0,
-                    )?;
-                    target.sendEvent(&event);
-                }
-                Some(())
-            });
-            let _ = sent.send(clicked.is_some());
-        })
-        .map_err(|_| "Cannot reach the window".to_owned())?;
-    match received.recv_timeout(ANSWER_LIMIT) {
-        Ok(true) => Ok(()),
-        _ => Err("Cannot click in the window".to_owned()),
+fn play(window: &WebviewWindow, from: &str, to: &str) -> Result<Value, String> {
+    let piece = page(window, "enter-move", from, to)?;
+    for _ in 0..40 {
+        thread::sleep(Duration::from_millis(100));
+        if page(window, "move-arrived", from, to)? == piece {
+            return Ok(Value::Bool(true));
+        }
     }
+    Err("The board did not confirm the move".to_owned())
 }
 
 fn picture_path(data_dir: &Path) -> Result<PathBuf, String> {

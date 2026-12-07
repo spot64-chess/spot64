@@ -25,7 +25,7 @@ python scripts/desktop-control.py DATA_DIR open path=/analysis
 | `key` | `name` | Sends a key to the focused control |
 | `read` | `target` (optional) | The visible text |
 | `measure` | `target` | Position and size |
-| `move` | `from`, `to` | Plays a move with the mouse |
+| `move` | `from`, `to` | Clicks the two squares on Linux and Windows. On macOS it uses the board’s move-entry form and checks that the piece reached its destination. |
 | `size` | `width`, `height` | Changes the window size |
 | `picture` | | Saves a PNG of the page in `control-pictures/` |
 | `log` | | The end of the server log |

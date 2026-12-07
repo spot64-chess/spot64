@@ -502,6 +502,7 @@ pub async fn set_check_automatically(
 
 #[tauri::command]
 pub async fn set_preview_updates(app: AppHandle, enabled: bool) -> Result<UpdateStatus, String> {
+    crate::allow_update()?;
     let shared = controller(&app);
     {
         let mut state = shared.lock().map_err(|_| "Update state unavailable")?;

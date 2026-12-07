@@ -48,6 +48,16 @@ def test_the_control_module_is_compiled_for_debug_builds_only() -> None:
     assert "#[cfg(debug_assertions)]\nmod control;" in main
 
 
+def test_appimage_checks_the_packaged_executable(tmp_path: Path) -> None:
+    launcher = tmp_path / "AppRun"
+    launcher.write_bytes(b"generic launcher")
+    binary = tmp_path / "usr/bin/spot64-desktop"
+    binary.parent.mkdir(parents=True)
+    binary.write_bytes(b"spot64-debug-control-v1")
+    with pytest.raises(AssertionError, match="Control code in a release build: spot64-desktop"):
+        packaging.check_no_control(launcher)
+
+
 def test_bundle_content_check_rejects_missing_runtime(tmp_path: Path) -> None:
     with pytest.raises(AssertionError, match="Missing bundled file: spot64-server/"):
         packaging.check_contents(tmp_path)

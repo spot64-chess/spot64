@@ -62,6 +62,8 @@ def check_windowless(binary: Path) -> None:
 
 def check_no_control(binary: Path) -> None:
     """Only debug builds hold the control code (apps/spot64-desktop/src-tauri/src/control.rs)."""
+    if binary.name == "AppRun":
+        binary = binary.parent / "usr/bin/spot64-desktop"
     assert b"spot64-debug-control-v1" not in binary.read_bytes(), (
         f"Control code in a release build: {binary.name}"
     )
