@@ -275,9 +275,11 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
   - White Maple Veneer (Jenelle van Heerden), CC0-1.0: https://polyhaven.com/a/white_maple_veneer (file https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/white_maple_veneer/white_maple_veneer_diff_4k.jpg, colour map SHA-256 `f5c5788ed517c5801999c62d4e5397765eaec04360155793694292dd1aa9af7c`). Used in: Walnut and maple, Mahogany and maple.
 
 ## Syzygy 3-piece tablebase data
+- **Redistribution terms**: Ronald de Man's [generator README, Terms of use](https://github.com/syzygy1/tb/blob/0bb8aeee525f364bb750f96df312a1a7c9b54398/README.md#terms-of-use) states: “All tablebase files generated using this generator may be freely redistributed.” The author also states that those files are free of copyright under US and EU law. The data has no declared SPDX licence identifier; the generator code's GPL is a separate licence.
 - **Source**: `http://tablebase.sesse.net/syzygy/3-4-5/`, downloaded 2026-07-14.
 - **Usage**: Offline WDL/DTZ verification of the initial curated endgame catalog.
 - **Files**: `KQvK.rtbw` (`517667dff787162dbb1ed9d5d6484d30ee854e686ee0675c08d99ecf045d2d50`), `KQvK.rtbz` (`71ea9444fa5bd42897d781a0c356975ea6f23e0f65a4254e470897031c161c8c`), `KPvK.rtbw` (`02fd2bdcd92821c869458f019f63524def1c9e7a2862ca8d2b16dc7712b16183`), and `KPvK.rtbz` (`ad01af2076183c90ccee662ca6c5d74da3222ff1fee47c01b5d4e56ed01938de`).
+- **Verification**: all four files match the [Lichess standard tablebase mirror](https://tablebase.lichess.ovh/tables/standard/download.txt) byte-for-byte, and their embedded checksums match the generator author's pinned [WDL](https://github.com/syzygy1/tb/blob/0bb8aeee525f364bb750f96df312a1a7c9b54398/checksums/wdl345.txt) and [DTZ](https://github.com/syzygy1/tb/blob/0bb8aeee525f364bb750f96df312a1a7c9b54398/checksums/dtz345.txt) checksum lists. The separate 2013 MD5 list differs and is not evidence for the shipped bytes.
 
 ## Gemma 4 E4B narrator model (downloaded by the user, not bundled)
 - **License**: Apache-2.0, as recorded in the file's GGUF metadata (`general.license`), which links Google's [Gemma 4 licence](https://ai.google.dev/gemma/docs/gemma_4_license).
