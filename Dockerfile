@@ -1,7 +1,9 @@
 # syntax=docker/dockerfile:1
-FROM node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54 AS web
+FROM node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c AS web
 WORKDIR /app
-RUN corepack enable
+# Node.js 25 and later ship without Corepack. Corepack checks pnpm against the
+# SHA-512 in apps/spot64-web/package.json's packageManager field.
+RUN npm install --global --ignore-scripts corepack@0.36.0 && corepack enable
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/spot64-web/package.json apps/spot64-web/package.json
 WORKDIR /app/apps/spot64-web

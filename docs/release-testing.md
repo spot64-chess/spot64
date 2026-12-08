@@ -116,7 +116,7 @@ Today a rebuild on another machine matches the files that don't depend on the bu
 | Tool | Version |
 |---|---|
 | Rust | 1.99.1 |
-| Node.js and pnpm | 24 and 10.33.3 |
+| Node.js and pnpm | 26 and 10.33.3 |
 | `cargo-about` | 0.8.2 (`cargo install cargo-about --version 0.8.2 --locked`) |
 | uv | 0.13.13 for the managed release and Desktop installer build |
 | CPython | 3.12.16 for the managed release build; the exact `python-build-standalone` build is recorded in the `CPython` component's `spot64:python-build-standalone` property and in the interpreter's `BUILD` file |

@@ -57,7 +57,7 @@ Since macOS 15, Control-click → **Open** no longer bypasses this check; use **
 
 You can also build the unified desktop app locally.
 It opens one window with the whole client, not a browser tab or a status window.
-You need Xcode Command Line Tools, Rust, uv with managed Python 3.12+, Node.js 24+ and pnpm 10.33.3:
+You need Xcode Command Line Tools, Rust, uv with managed Python 3.12+, Node.js 26+ and pnpm 10.33.3:
 
 ```sh
 uv sync --locked --group build --python-preference only-managed
@@ -90,7 +90,7 @@ Open `http://127.0.0.1:8001`. The image supports Linux amd64 and arm64, bundles 
 
 ## From source
 
-You need [uv](https://docs.astral.sh/uv/), Python 3.12+, Node.js 24+, [pnpm](https://pnpm.io/installation) 10.33.3, and Stockfish 18+ available as `stockfish` on your `PATH`.
+You need [uv](https://docs.astral.sh/uv/), Python 3.12+, Node.js 26+, [pnpm](https://pnpm.io/installation) 10.33.3, and Stockfish 18+ available as `stockfish` on your `PATH`.
 
 ```sh
 git clone https://github.com/spot64-chess/spot64.git
