@@ -2,9 +2,9 @@
 
 The versioned sections document Stable releases of Spot64, newest first. Automated Preview change logs are on their [GitHub release pages](https://github.com/spot64-chess/spot64/releases).
 
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each change pull request adds an immutable entry in `changelog.d/` ([rule 30](CONTRIBUTING.md#pull-requests-ci-and-releases)). The owner renders a Stable section from the previous promoted release to the candidate's source commit. The legacy `[Unreleased]` entries below are retained for the 0.3.0 release preparation; it replaces that section without starting another. The package version in `pyproject.toml` is authoritative for Stable release preparation; automatic Preview builds stamp their numeric patch version in the build checkout only.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each change pull request adds an immutable entry in `changelog.d/` ([rule 30](CONTRIBUTING.md#pull-requests-ci-and-releases)). The owner renders a Stable section from the previous promoted release to the candidate's source commit. The package version in `pyproject.toml` is authoritative for Stable release preparation; automatic Preview builds stamp their numeric patch version in the build checkout only.
 
-## [Unreleased]
+## [0.3.0] - 2026-12-09
 
 ### Added
 
@@ -49,6 +49,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Every Preview and Stable release page lists all change log entries since the previous Stable release, each version under its own heading, above the pull request list on Preview builds and above any notes written when a Stable release is published.
 - Contributors have a written UI standard (`docs/ui-standard.md`) for labels, wording, errors, layout, and empty and loading states; contribution rule 33 and the pull request template point to it.
 - **Puzzles** shows the solve streak as one line in **Daily puzzle practice** instead of a half-empty card beside it. In **Review** below 1280 px wide, **Play from here**, **Copy FEN** and **Download PGN** sit in a row above **Position health**, and **Settings → Chessboard** lists the piece sets above the board palettes, so no column ends far above its neighbour.
+- Automatic Preview releases use successive patch versions after Stable 0.3.0 and their change logs list only changes since the previous build; Stable releases list changes since the previous promoted Stable, and contributors use separate change log fragments instead of a shared Unreleased section.
 
 ### Fixed
 
@@ -78,6 +79,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Dates show your own day instead of the UTC day: the server now returns every saved date and time with its time zone, so **Settings → Share with a coach** and Coach's "Sharing with you since" no longer show the previous or next day far from UTC.
 - Changing your level on **Profile** after **Skip introduction** no longer brings the introduction back to **Today**, and selecting **Puzzles** in the navigation from a themed or lesson puzzle link now opens the Puzzles start page, with Back returning to that practice.
 - **Coach** no longer receives the IDs of a student's games and evidence with their recurring pattern, which a coach cannot open; the pattern and its counts are unchanged. The user guide now says that a coach who deletes and restores their data comes back with no students.
+- **Settings → Updates** shows the installed version and the last check on separate lines, so a Preview version and the date no longer break across lines.
+- Imported puzzles end after the number of wrong moves their lesson allows, instead of always after three.
+
+### Security
+
+- For contributors: CI and release builds use Node.js 26, run the pnpm setup step on Node.js 24, and build the Windows engines with MSYS2 UCRT64, so the engines use the Windows Universal C Runtime instead of the deprecated msvcrt.dll.
 
 ## [0.2.0] - 2026-12-03
 
