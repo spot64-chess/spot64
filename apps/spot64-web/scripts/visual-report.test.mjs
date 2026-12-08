@@ -1,10 +1,11 @@
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'vitest';
 import { chromium } from '@playwright/test';
-import { artifactProvenance, compare, compareImages, measurementFacts, pictureEvidence, renderReport } from './visual-report.mjs';
+import { artifactProvenance, compare, compareImages, fixtureVersion, measurementFacts, pictureEvidence, renderReport } from './visual-report.mjs';
 
 const SHA = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
@@ -16,6 +17,35 @@ test('checkout evidence rejects a synthetic merge, an ambiguous checkout and a s
   assert.deepEqual(artifactProvenance(logs(OTHER), SHA, name, 42), { commit: OTHER, reason: 'Checkout is not the requested exact commit' });
   assert.equal(artifactProvenance(logs(SHA) + logs(SHA), SHA, name, 42).commit, null);
   assert.equal(artifactProvenance(logs(SHA, 424), SHA, name, 42).reason, 'Artifact not tied to this job attempt');
+});
+
+test('a changed puzzle generator changes the fixture identity of otherwise identical immutable trees', t => {
+  const folder = mkdtempSync(join(tmpdir(), 'spot64-fixtures-'));
+  t.onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd: folder, encoding: 'utf8' }).trim();
+  git('init', '-q');
+  const design = 'apps/spot64-web/tests/design';
+  const generator = `${design}/make-puzzles.py`;
+  for (const file of [
+    ...['screens.ts', 'photo.ts', 'seed.ts', 'serve.sh', 'access.ts', 'playwright.config.ts', 'make-puzzles.py']
+      .map(name => `${design}/${name}`),
+    'apps/spot64-web/tests/e2e/board.ts', 'tests/fixtures/reference_amateur_game.pgn', 'docs/lesson-packs-example.json',
+  ]) {
+    const path = join(folder, file);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, file);
+  }
+  git('add', '.');
+  const before = git('write-tree');
+  const initial = fixtureVersion(before, folder);
+  assert.ok(initial);
+  writeFileSync(join(folder, generator), 'different puzzle fixture');
+  git('add', generator);
+  const after = git('write-tree');
+  const next = fixtureVersion(after, folder);
+  assert.ok(next);
+  assert.notEqual(next.digest, initial.digest);
+  assert.deepEqual(fixtureVersion(before, folder), initial);
 });
 
 test('missing measurement fields are unavailable, genuine zero/no-board retained without copying text', () => {
@@ -45,14 +75,18 @@ test('real Chromium WebP pixel comparison, evidence states, regions and report l
   const browser = await chromium.launch();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage();
-  async function photo(filename, colour, width, height) {
-    const bytes = await page.evaluate(({ colour, width, height }) => {
+  async function photo(filename, colour, width, height, patch = null) {
+    const bytes = await page.evaluate(({ colour, width, height, patch }) => {
       const canvas = document.createElement('canvas');
       canvas.width = width; canvas.height = height;
       const ctx = canvas.getContext('2d');
       ctx.fillStyle = colour; ctx.fillRect(0, 0, width, height);
+      if (patch) {
+        ctx.fillStyle = patch.colour;
+        ctx.fillRect(patch.x, patch.y, patch.width, patch.height);
+      }
       return canvas.toDataURL('image/webp', 1).split(',')[1];
-    }, { colour, width, height });
+    }, { colour, width, height, patch });
     const image = join(folder, filename);
     writeFileSync(image, Buffer.from(bytes, 'base64'));
     return { image, measurement: null };
@@ -60,6 +94,9 @@ test('real Chromium WebP pixel comparison, evidence states, regions and report l
   const white = await photo('white.webp', 'white', 4, 3);
   const black = await photo('black.webp', 'black', 4, 3);
   const taller = await photo('taller.webp', 'white', 4, 4);
+  const gray = await photo('gray.webp', '#808080', 64, 64);
+  const noise = await photo('noise.webp', '#888888', 64, 64);
+  const spot = await photo('spot.webp', '#808080', 64, 64, { colour: 'black', x: 30, y: 30, width: 2, height: 2 });
   const corrupt = { image: join(folder, 'broken.webp'), measurement: null };
   writeFileSync(corrupt.image, 'not a picture');
   assert.deepEqual((await compareImages(page, white.image, black.image)).region, { x: 0, y: 0, width: 4, height: 3 });
@@ -67,17 +104,46 @@ test('real Chromium WebP pixel comparison, evidence states, regions and report l
   assert.equal(sizeDiff.total, 16);
   assert.equal(sizeDiff.changed, 4);
   assert.deepEqual(sizeDiff.region, { x: 0, y: 3, width: 4, height: 1 });
+  assert.equal(sizeDiff.extentChanged, 4);
+  assert.equal(sizeDiff.aboveTolerance, 4);
+  assert.deepEqual(sizeDiff.aboveToleranceRegion, { x: 0, y: 3, width: 4, height: 1 });
   const project = 'light-desktop', fixture = { digest: 'fixture', viewports: { desktop: '1440×900' } };
   const side = (pictures, available = true) => ({ commit: SHA, fixture, url: 'https://example.com/run', runId: 1, projects: {
     [project]: { available, reason: 'Artifact unavailable', checkout: SHA, artifact: 'https://example.com/artifact', access: 'Unavailable', pictures },
   } });
-  const base = side({ change: white, same: white, missing: white, corrupt: white, 'no-picture': { image: null } });
-  const head = side({ change: black, same: white, added: black, corrupt, 'no-picture': { image: null } });
+  const base = side({ change: white, same: white, missing: white, corrupt: white, 'no-picture': { image: null }, noise: gray, spot: gray });
+  const head = side({ change: black, same: white, added: black, corrupt, 'no-picture': { image: null }, noise, spot });
   const rows = await compare(base, head, [project], folder, page);
   const results = Object.fromEntries(rows.map(row => [row.screen, row.status]));
-  assert.deepEqual(results, { added: 'added', change: 'changed', corrupt: 'incomparable', missing: 'missing', 'no-picture': 'incomparable', same: 'unchanged' });
+  assert.deepEqual(results, { added: 'added', change: 'changed', corrupt: 'incomparable', missing: 'missing', 'no-picture': 'incomparable', noise: 'low-amplitude', same: 'unchanged', spot: 'changed' });
   const changed = rows.find(row => row.screen === 'change');
   assert.equal(changed.pixels.changed, 12);
+  assert.equal(changed.pixels.aboveTolerance, 12);
+  const noiseRow = rows.find(row => row.screen === 'noise');
+  assert.equal(noiseRow.pixels.changed, 64 * 64);
+  assert.ok(noiseRow.pixels.maxChannelDelta > 0 && noiseRow.pixels.maxChannelDelta <= 32);
+  assert.deepEqual(noiseRow.pixels.region, { x: 0, y: 0, width: 64, height: 64 });
+  assert.equal(noiseRow.pixels.aboveTolerance, 0);
+  assert.equal(noiseRow.pixels.aboveToleranceRegion, null);
+  assert.ok(noiseRow.difference); // Low-amplitude evidence still has its own diff image.
+  const spotRow = rows.find(row => row.screen === 'spot');
+  assert.ok(spotRow.pixels.aboveTolerance > 0 && spotRow.pixels.aboveTolerance < 64);
+  const region = spotRow.pixels.aboveToleranceRegion;
+  assert.ok(region.x <= 30 && region.y <= 30 && region.x + region.width >= 32 && region.y + region.height >= 32);
+  assert.ok(region.width <= 8 && region.height <= 8);
+  const overlayPixel = (row, x, y) => page.evaluate(async ({ data, x, y }) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width; canvas.height = image.height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    return Array.from(ctx.getImageData(x, y, 1, 1).data);
+  }, { data: readFileSync(join(folder, row.difference)).toString('base64'), x, y });
+  assert.deepEqual(await overlayPixel(spotRow, 30, 30), [255, 0, 125, 255]);
+  const amber = await overlayPixel(noiseRow, 0, 0);
+  assert.ok(amber[0] > amber[1] && amber[1] > amber[2]);
   const delta = readFileSync(join(folder, changed.difference));
   assert.equal(delta.subarray(1, 4).toString(), 'PNG');
   const report = renderReport(base, head, [project], rows);
@@ -87,6 +153,10 @@ test('real Chromium WebP pixel comparison, evidence states, regions and report l
   assert.match(report, /https:\/\/example\.com\/artifact/);
   assert.match(report, /change-light-desktop-difference\.png/);
   assert.match(report, /Before: Unavailable/);
+  assert.match(report, /it can reflect compression or a real subtle change/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setContent(report);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
   const mismatched = await compare(base, { ...head, fixture: { digest: 'different' } }, [project], folder, page, 'same');
   assert.equal(mismatched[0].status, 'incomparable');
   assert.match(mismatched[0].reason, /Fixture/);

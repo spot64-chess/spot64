@@ -13,20 +13,26 @@ const PROJECTS = ['light-desktop', 'light-phone', 'dark-desktop', 'dark-phone'];
 const SHA = /^[a-f0-9]{40}$/;
 const SCREEN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const FIXTURE_FILES = [
-  ...['screens.ts', 'photo.ts', 'seed.ts', 'serve.sh', 'playwright.config.ts', 'access.ts']
+  ...['screens.ts', 'photo.ts', 'seed.ts', 'serve.sh', 'make-puzzles.py', 'playwright.config.ts', 'access.ts']
     .map(name => `apps/spot64-web/tests/design/${name}`),
   'apps/spot64-web/tests/e2e/board.ts',
   'tests/fixtures/reference_amateur_game.pgn',
   'docs/lesson-packs-example.json',
 ];
+// Initial visual aid, not a correctness threshold: in the reviewed CI pair
+// 48155808344 / 48166461897, five apparently identical desktop screens had
+// nonzero decoded differences but no channel delta above 32.
+const PIXEL_POLICY = {
+  version: 1, channelTolerance: 32,
+  basis: 'Observed low-amplitude WebP differences in CI runs 48155808344 and 48166461897; heuristic, not a calibrated noise detector.',
+};
 const runLink = id => `https://github.com/${REPO}/actions/runs/${id}`;
 const artifactLink = (run, id) => `${runLink(run)}/artifacts/${id}`;
 const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
 const api = path => JSON.parse(gh('api', `repos/${REPO}/${path}`));
 
-function fixtureVersion(commit) {
+export function fixtureVersion(commit, root = fileURLToPath(new URL('../../../', import.meta.url))) {
   try {
-    const root = fileURLToPath(new URL('../../../', import.meta.url));
     const files = FIXTURE_FILES.map(file => {
       const entry = execFileSync('git', ['ls-tree', commit, '--', file], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
       const blob = entry.match(/^\d+ blob ([a-f0-9]{40})\t/);
@@ -165,7 +171,7 @@ function acquire(side, commit, runId, projects, directory) {
 // Isolated Chromium decodes the existing WebP format, as in the capture suite. It visits no site.
 export async function compareImages(page, before, after) {
   const data = path => `data:image/webp;base64,${readFileSync(path).toString('base64')}`;
-  return page.evaluate(async ([a, b]) => {
+  return page.evaluate(async ([a, b, tolerance]) => {
     const decode = async src => { const img = new Image(); img.src = src; await img.decode(); return img; };
     const [left, right] = await Promise.all([decode(a), decode(b)]);
     const width = Math.max(left.naturalWidth, right.naturalWidth);
@@ -182,7 +188,9 @@ export async function compareImages(page, before, after) {
     const beforeData = pixels(left).data;
     const output = pixels(right);
     const afterData = output.data;
-    let changed = 0, x1 = width, x2 = -1, y1 = height, y2 = -1;
+    let changed = 0, aboveTolerance = 0, maxChannelDelta = 0, extentChanged = 0;
+    let x1 = width, x2 = -1, y1 = height, y2 = -1;
+    let strongX1 = width, strongX2 = -1, strongY1 = height, strongY2 = -1;
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const i = 4 * (y * width + x);
@@ -190,14 +198,28 @@ export async function compareImages(page, before, after) {
         const inLeft = x < left.naturalWidth && y < left.naturalHeight;
         const inRight = x < right.naturalWidth && y < right.naturalHeight;
         if (!inLeft && !inRight) continue;
-        const differs = inLeft !== inRight || beforeData[i] !== afterData[i] || beforeData[i + 1] !== afterData[i + 1]
-          || beforeData[i + 2] !== afterData[i + 2] || beforeData[i + 3] !== afterData[i + 3];
-        if (differs) {
+        const extentDiffers = inLeft !== inRight;
+        const delta = extentDiffers ? 0 : Math.max(
+          Math.abs(beforeData[i] - afterData[i]), Math.abs(beforeData[i + 1] - afterData[i + 1]),
+          Math.abs(beforeData[i + 2] - afterData[i + 2]), Math.abs(beforeData[i + 3] - afterData[i + 3]),
+        );
+        if (extentDiffers) extentChanged++;
+        maxChannelDelta = Math.max(maxChannelDelta, delta);
+        if (extentDiffers || delta) {
           changed++; x1 = Math.min(x1, x); x2 = Math.max(x2, x); y1 = Math.min(y1, y); y2 = Math.max(y2, y);
+        }
+        if (extentDiffers || delta > tolerance) {
+          aboveTolerance++;
+          strongX1 = Math.min(strongX1, x); strongX2 = Math.max(strongX2, x);
+          strongY1 = Math.min(strongY1, y); strongY2 = Math.max(strongY2, y);
           afterData[i] = 255; afterData[i + 1] = 0; afterData[i + 2] = 125; afterData[i + 3] = 255;
         } else {
           const dim = Math.round((afterData[i] + afterData[i + 1] + afterData[i + 2]) / 6 + 100);
-          afterData[i] = dim; afterData[i + 1] = dim; afterData[i + 2] = dim;
+          // Show low-amplitude differences in subdued amber rather than obscuring strong regions.
+          const tint = delta / (2 * tolerance);
+          afterData[i] = dim + (255 - dim) * tint;
+          afterData[i + 1] = dim + (160 - dim) * tint;
+          afterData[i + 2] = dim * (1 - tint);
         }
       }
     }
@@ -206,10 +228,14 @@ export async function compareImages(page, before, after) {
       changed, total: left.naturalWidth * left.naturalHeight + right.naturalWidth * right.naturalHeight
         - Math.min(left.naturalWidth, right.naturalWidth) * Math.min(left.naturalHeight, right.naturalHeight),
       beforeSize: [left.naturalWidth, left.naturalHeight], afterSize: [right.naturalWidth, right.naturalHeight],
+      aboveTolerance, maxChannelDelta, extentChanged,
       region: changed ? { x: x1, y: y1, width: x2 - x1 + 1, height: y2 - y1 + 1 } : null,
+      aboveToleranceRegion: aboveTolerance ? {
+        x: strongX1, y: strongY1, width: strongX2 - strongX1 + 1, height: strongY2 - strongY1 + 1,
+      } : null,
       diff: changed ? canvas.toDataURL('image/png').split(',')[1] : null,
     };
-  }, [data(before), data(after)]);
+  }, [data(before), data(after), PIXEL_POLICY.channelTolerance]);
 }
 
 export async function compare(base, head, projects, directory, page, onlyScreen) {
@@ -244,7 +270,7 @@ export async function compare(base, head, projects, directory, page, onlyScreen)
         catch { row.reason = 'Picture could not be decoded or compared'; continue; }
         const { diff, ...facts } = result;
         row.pixels = facts;
-        row.status = facts.changed ? 'changed' : 'unchanged';
+        row.status = facts.aboveTolerance ? 'changed' : facts.changed ? 'low-amplitude' : 'unchanged';
         if (diff) {
           row.difference = `${screen}-${project}-difference.png`;
           writeFileSync(join(directory, row.difference), Buffer.from(diff, 'base64'));
@@ -266,18 +292,18 @@ function facts(measure) {
 }
 const image = file => file ? `<a href="${html(file)}"><img loading="lazy" src="${html(file)}" alt="${html(file)}"></a>` : 'Unavailable';
 export function renderReport(base, head, projects, rows, onlyScreen) {
-  const coverage = ['changed', 'added', 'missing', 'incomparable', 'unchanged'].map(status => `${status}: ${rows.filter(row => row.status === status).length}`).join(' · ');
+  const coverage = ['changed', 'low-amplitude', 'added', 'missing', 'incomparable', 'unchanged'].map(status => `${status}: ${rows.filter(row => row.status === status).length}`).join(' · ');
   const source = (title, side) => `<h2>${title}</h2><p>Requested commit: <code>${html(side.commit)}</code><br>Fixture SHA-256: <code>${val(side.fixture?.digest ?? null)}</code><br><a href="${html(side.url)}">CI run ${html(side.runId)}</a></p><ul>`
     + projects.map(project => {
       const item = side.projects[project];
-      return `<li>${html(project)}: ${item.available ? `${Object.keys(item.pictures).length} screen records` : html(item.reason)}; checked out: ${val(item.checkout)}; accessibility: ${html(item.access)}; ${item.artifact ? `<a href="${html(item.artifact)}">complete artifact</a>` : 'artifact unavailable'}</li>`;
+      return `<li>${html(project)}: ${item.available ? `${Object.keys(item.pictures).length} screen records` : html(item.reason)}; checked out: <code>${val(item.checkout)}</code>; accessibility: ${html(item.access)}; ${item.artifact ? `<a href="${html(item.artifact)}">complete artifact</a>` : 'artifact unavailable'}</li>`;
     }).join('') + '</ul>';
   return `<!doctype html><html lang="en"><meta charset="utf-8"><title>Spot64 visual review</title><style>body{font:16px system-ui;margin:2rem;color:#222}code{overflow-wrap:anywhere}article{border-top:1px solid #bbb;padding:1rem 0}.images{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}.images img{width:100%;height:auto}.images h4{margin:.5rem 0}a{color:#0645ad}@media(max-width:700px){.images{grid-template-columns:1fr}}</style>
 <h1>Spot64 visual review — advisory only</h1><p>${html(coverage)}. ${onlyScreen ? `Screen filter: ${html(onlyScreen)}.` : ''}</p>
-<p>Exact decoded WebP pixels; compression, fonts, animation or runtime data may cause differences. Magenta marks changed or added/removed pixels, not a diagnosis. Unchanged pixels do not establish behaviour, accessibility or chess correctness. Added/missing mean absent on one evidence side, not a confirmed product addition/removal. The measurement contrast probe samples CSS colours, not all backgrounds; the combined access suite samples screens, not every capture. Pictures can be cropped at 5000 px.</p>
+<p>All exact decoded WebP pixel differences are counted in the raw metrics. Magenta marks pixels with an absolute RGBA channel delta above ${PIXEL_POLICY.channelTolerance} (0–255) or pixels outside the other image's extent. Amber marks nonzero differences at or below the tolerance. A low-amplitude row has only the latter; it can reflect compression or a real subtle change, so inspect the before and after images. ${html(PIXEL_POLICY.basis)} Unchanged pixels do not establish behaviour, accessibility or chess correctness. Added/missing mean absent on one evidence side, not a confirmed product addition/removal. The measurement contrast probe samples CSS colours, not all backgrounds; the combined access suite samples screens, not every capture. Pictures can be cropped at 5000 px.</p>
 ${source('Base', base)}${source('Head', head)}
 ${rows.map(row => `<article><h3>${html(row.screen)} — ${html(row.theme)} ${row.viewport ? html(row.viewport) : `${val(row.beforeViewport)} → ${val(row.afterViewport)}`} — ${html(row.status)}</h3>
-${row.reason ? `<p>${html(row.reason)}</p>` : ''}${row.pixels ? `<p>${row.pixels.changed} / ${row.pixels.total} changed pixels; images ${row.pixels.beforeSize.join('×')} → ${row.pixels.afterSize.join('×')}; region ${html(JSON.stringify(row.pixels.region))}</p>` : ''}
+${row.reason ? `<p>${html(row.reason)}</p>` : ''}${row.pixels ? `<p>${row.pixels.aboveTolerance} / ${row.pixels.total} above tolerance or outside the other image's extent; highlighted region ${html(JSON.stringify(row.pixels.aboveToleranceRegion))}. Raw: ${row.pixels.changed} changed pixels, region ${html(JSON.stringify(row.pixels.region))}, maximum overlapping channel delta ${row.pixels.maxChannelDelta}, extent-only pixels ${row.pixels.extentChanged}. Images ${row.pixels.beforeSize.join('×')} → ${row.pixels.afterSize.join('×')}.</p>` : ''}
 <p>Before: ${facts(row.beforeMeasurement)}<br>After: ${facts(row.afterMeasurement)}</p><div class="images"><div><h4>Before</h4>${image(row.before)}</div><div><h4>After</h4>${image(row.after)}</div><div><h4>Difference</h4>${image(row.difference)}</div></div></article>`).join('\n')}
 </html>`;
 }
@@ -307,7 +333,7 @@ async function main() {
     try {
       const rows = await compare(base, head, projects, directory, await browser.newPage(), values.screen);
       writeFileSync(join(directory, 'report.html'), renderReport(base, head, projects, rows, values.screen));
-      writeFileSync(join(directory, 'report.json'), JSON.stringify({ base: publicSource(base), head: publicSource(head), projects, screen: values.screen ?? null, rows }, null, 2) + '\n');
+      writeFileSync(join(directory, 'report.json'), JSON.stringify({ pixelDifferencePolicy: PIXEL_POLICY, base: publicSource(base), head: publicSource(head), projects, screen: values.screen ?? null, rows }, null, 2) + '\n');
       console.log(join(directory, 'report.html'));
     } finally { await browser.close(); }
   } finally { rmSync(scratch, { recursive: true, force: true }); }
