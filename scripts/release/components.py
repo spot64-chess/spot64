@@ -627,26 +627,78 @@ def server_data(server: Path) -> list[dict[str, Any]]:
     return components
 
 
+def version_resource_leaves(pe: Any, resource_index: int, error: str) -> list[tuple[int, int]]:
+    """Check coverage of pefile's resource tree, including entries it may skip."""
+    resource = pe.OPTIONAL_HEADER.DATA_DIRECTORY[resource_index]
+    base = resource.VirtualAddress
+    size = resource.Size
+    if not base or size < 16 or len(pe.get_data(base, size)) != size:
+        raise ValueError(error)
+
+    def check_extent(offset: int, length: int) -> int:
+        if offset < 0 or length <= 0 or offset + length > size:
+            raise ValueError(error)
+        file_offset: int = pe.get_offset_from_rva(base + offset)
+        return file_offset
+
+    def entries(directory: Any, offset: int) -> list[Any]:
+        header = directory.struct
+        count = header.NumberOfNamedEntries + header.NumberOfIdEntries
+        if (
+            header.get_file_offset() != check_extent(offset, 16 + 8 * count)
+            or len(directory.entries) != count
+        ):
+            raise ValueError(error)
+        for index, entry in enumerate(directory.entries):
+            if entry.struct.get_file_offset() != check_extent(offset + 16 + 8 * index, 8):
+                raise ValueError(error)
+        result: list[Any] = directory.entries
+        return result
+
+    leaves: list[tuple[int, int]] = []
+    for version in entries(pe.DIRECTORY_ENTRY_RESOURCE, 0):
+        if version.struct.Name != 16:  # RT_VERSION
+            continue
+        names = entries(version.directory, version.struct.OffsetToDirectory)
+        if not names:
+            raise ValueError(error)
+        for name in names:
+            languages = entries(name.directory, name.struct.OffsetToDirectory)
+            if not languages:
+                raise ValueError(error)
+            for language in languages:
+                leaf = language.data.struct
+                if leaf.get_file_offset() != check_extent(language.struct.OffsetToDirectory, 16):
+                    raise ValueError(error)
+                start = check_extent(leaf.OffsetToData - base, leaf.Size)
+                leaves.append((start, leaf.Size))
+    if len({start for start, _ in leaves}) != len(leaves):
+        raise ValueError(error)
+    return leaves
+
+
 def dll_file_version(path: Path) -> str:
     """Read the shipped PE's numeric file version, not its product or host version."""
     pefile = importlib.import_module("pefile")
     error = f"Missing or malformed VS_FIXEDFILEINFO file version: {path.name}"
     try:
         with pefile.PE(str(path), fast_load=True) as pe:
-            pe.parse_data_directories(
-                directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_RESOURCE"]]
-            )
+            resource_index = pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_RESOURCE"]
+            pe.parse_data_directories(directories=[resource_index])
+            leaves = version_resource_leaves(pe, resource_index, error)
             headers = getattr(pe, "VS_VERSIONINFO", [])
             records = getattr(pe, "VS_FIXEDFILEINFO", [])
-            if not records or len(headers) != len(records):
+            if not leaves or len(leaves) != len(headers) or len(leaves) != len(records):
                 raise ValueError(error)
             versions = set()
-            for header, record in zip(headers, records, strict=True):
+            for (start, size), header, record in zip(leaves, headers, records, strict=True):
                 ms, ls = record.FileVersionMS, record.FileVersionLS
                 if (
                     header.ValueLength != 52
                     or header.Type != 0
-                    or header.Length < 92
+                    or not 92 <= header.Length <= size
+                    or header.get_file_offset() != start
+                    or record.get_file_offset() != start + 40
                     or record.Signature != 0xFEEF04BD
                     or record.StrucVersion != 0x00010000
                     or any(
@@ -658,7 +710,7 @@ def dll_file_version(path: Path) -> str:
             if len(versions) != 1:
                 raise ValueError(error)
             return versions.pop()
-    except (pefile.PEFormatError, AttributeError) as exc:
+    except (pefile.PEFormatError, AttributeError, IndexError) as exc:
         raise ValueError(error) from exc
 
 

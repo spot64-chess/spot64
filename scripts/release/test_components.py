@@ -7,6 +7,7 @@ import hashlib
 import importlib.metadata
 import io
 import json
+import struct
 import sys
 import tarfile
 from contextlib import nullcontext
@@ -539,9 +540,19 @@ def fixed_info(major: int, minor: int, build: int, revision: int) -> SimpleNames
 def fake_pefile(monkeypatch: pytest.MonkeyPatch, records: dict[str, list[SimpleNamespace]]) -> None:
     def open_pe(path: str, *, fast_load: bool) -> Any:
         fixed = records[Path(path).name]
+        for i, record in enumerate(fixed):
+            record.get_file_offset = lambda i=i: 1000 + i * 100 + 40
         return nullcontext(
             SimpleNamespace(
-                VS_VERSIONINFO=[SimpleNamespace(ValueLength=52, Type=0, Length=92) for _ in fixed],
+                VS_VERSIONINFO=[
+                    SimpleNamespace(
+                        ValueLength=52,
+                        Type=0,
+                        Length=92,
+                        get_file_offset=lambda i=i: 1000 + i * 100,
+                    )
+                    for i in range(len(fixed))
+                ],
                 VS_FIXEDFILEINFO=fixed,
                 parse_data_directories=lambda **kwargs: None,
             )
@@ -555,6 +566,11 @@ def fake_pefile(monkeypatch: pytest.MonkeyPatch, records: dict[str, list[SimpleN
             DIRECTORY_ENTRY={"IMAGE_DIRECTORY_ENTRY_RESOURCE": 2},
             PEFormatError=ValueError,
         ),
+    )
+    monkeypatch.setattr(
+        components,
+        "version_resource_leaves",
+        lambda pe, *args: [(1000 + i * 100, 92) for i in range(len(pe.VS_FIXEDFILEINFO))],
     )
 
 
@@ -635,6 +651,67 @@ def test_windows_refuses_missing_or_malformed_file_version(
     fake_pefile(monkeypatch, {name: records})
     with pytest.raises(ValueError, match=f"Missing or malformed VS_FIXEDFILEINFO.*{name}"):
         components.windows_runtimes(tmp_path)
+
+
+def version_resource_pe() -> bytearray:
+    """A minimal PE32 resource-only fixture with two language leaves, no executable code."""
+    data = bytearray(1024)
+    struct.pack_into("<2s", data, 0, b"MZ")
+    struct.pack_into("<I", data, 60, 64)
+    struct.pack_into("<4sHHIIIHH", data, 64, b"PE\0\0", 0x14C, 1, 0, 0, 0, 224, 0x2102)
+    optional = 88
+    struct.pack_into("<H", data, optional, 0x10B)
+    struct.pack_into("<III", data, optional + 28, 0x400000, 4096, 512)
+    struct.pack_into("<II", data, optional + 56, 8192, 512)
+    struct.pack_into("<I", data, optional + 92, 16)
+    struct.pack_into("<II", data, optional + 112, 4096, 512)
+    struct.pack_into(
+        "<8sIIIIIIHHI", data, 312, b".rsrc", 512, 4096, 512, 512, 0, 0, 0, 0, 0x40000040
+    )
+    # Resource type / name / language directories and the two data descriptors.
+    for offset, count in ((0, 1), (24, 1), (48, 2)):
+        struct.pack_into("<IIHHHH", data, 512 + offset, 0, 0, 0, 0, 0, count)
+    for offset, key, target in (
+        (16, 16, 0x80000018),
+        (40, 1, 0x80000030),
+        (64, 1033, 80),
+        (72, 1036, 96),
+    ):
+        struct.pack_into("<II", data, 512 + offset, key, target)
+    for descriptor, payload in ((80, 128), (96, 256)):
+        struct.pack_into("<IIII", data, 512 + descriptor, 4096 + payload, 96, 0, 0)
+        start = 512 + payload
+        struct.pack_into("<HHH", data, start, 96, 52, 0)
+        key_bytes = "VS_VERSION_INFO\0".encode("utf-16-le")
+        data[start + 6 : start + 6 + len(key_bytes)] = key_bytes
+        struct.pack_into(
+            "<13I", data, start + 40, 0xFEEF04BD, 0x10000, 0x000E002C, 0x898B0000, *([0] * 9)
+        )
+    return data
+
+
+@pytest.mark.parametrize(
+    ("offset", "fmt", "value"),
+    [
+        (640, "<H", 65535),  # header extends beyond resource data
+        (596, "<I", 92),  # data descriptor shorter than the header's declared length
+        (204, "<I", 300),  # data directory excludes the second version payload
+        (774, "<H", ord("X")),  # second leaf's malformed key is skipped by pefile
+        (588, "<I", 0x7FFFFFFF),  # second language's data descriptor is skipped
+    ],
+)
+def test_windows_rejects_inconsistent_version_resource_extents(
+    tmp_path: Path, offset: int, fmt: str, value: int
+) -> None:
+    pytest.importorskip("pefile")
+    path = tmp_path / "VCRUNTIME140.dll"
+    data = version_resource_pe()
+    path.write_bytes(data)
+    assert components.dll_file_version(path) == "14.44.35211.0"
+    struct.pack_into(fmt, data, offset, value)
+    path.write_bytes(data)
+    with pytest.raises(ValueError, match="Missing or malformed VS_FIXEDFILEINFO"):
+        components.dll_file_version(path)
 
 
 def test_refuses_a_shipped_asset_without_a_listed_licence(root: Path) -> None:
