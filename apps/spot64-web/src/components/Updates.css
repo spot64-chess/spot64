@@ -1,5 +1,6 @@
 #app-updates > p { margin: 0; }
-.updates-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 0 var(--space-6); padding: var(--space-3) var(--space-4); background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+/* One fact per line: a long Preview version and a localised date each get the box's full width. */
+.updates-facts { display: grid; padding: var(--space-3) var(--space-4); background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); }
 .updates-facts > p { margin: 0; }
 .updates-state { font-weight: 600; }
 .updates-state::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-inline-end: var(--space-3); border-radius: var(--radius-round); background: var(--border); }
