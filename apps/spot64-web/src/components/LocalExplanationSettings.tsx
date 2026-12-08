@@ -9,6 +9,14 @@ const VOICE_LABELS: Record<NarratorVoice, string> = {
   terse: 'Terse: few words, no filler',
   playful: 'Playful: light and cheerful',
 };
+const VOICE_NAMES: Record<NarratorVoice, string> = { coach: 'Coach', terse: 'Terse', playful: 'Playful' };
+
+/** Which wording new explanations get, in one sentence. A grant saved without a voice uses the default voice. */
+function wordingInUse(settings: ExplanationSettings): string {
+  if (settings.mode === 'operator') return 'The person who runs your Spot64 server chooses how explanations are worded.';
+  if (settings.mode === 'local') return `Explanations are worded by ${settings.model} on this computer, in the ${VOICE_NAMES[settings.voice ?? DEFAULT_NARRATOR_VOICE]} voice.`;
+  return 'Explanations use the built-in wording.';
+}
 
 export function LocalExplanationSettings() {
   const [refreshGeneration, refresh] = useState(0);
@@ -40,7 +48,6 @@ function ExplanationDetails({ settings, probe }: { settings?: ExplanationSetting
   if (settings?.mode === 'operator') return null;
   return <Rules>
     <p>This is off by default. Spot64 looks for Ollama on this computer without sending any chess data or downloading models. If Ollama is not running, start it and look again. If no compatible models are installed, install one in Ollama first.</p>
-    {settings?.mode === 'local' ? <p>Model in use: {settings.model}{settings.voice ? ` with the ${settings.voice} voice` : ''}.</p> : null}
     {probe?.available && probe.recommended_model && !probe.models.includes(probe.recommended_model) ? <p>The recommended model is {probe.recommended_model}. It needs a GPU with 4 GiB free. To install it, run <code>spot64-cli narrator install</code> (see the user guide), then look again. Without a language model, explanations use the built-in templates.</p> : null}
   </Rules>;
 }
@@ -52,6 +59,8 @@ function OwnerSettings({ playerId, refreshGeneration }: { playerId: string; refr
   const [model, setModel] = useState('');
   const [voice, setVoice] = useState<NarratorVoice>(DEFAULT_NARRATOR_VOICE);
   const [consent, setConsent] = useState(false);
+  // The last save that succeeded, confirmed beside the button that made it until the next change.
+  const [saved, setSaved] = useState<'enable' | 'disable' | null>(null);
   const [activity, setActivity] = useState<'read' | 'action' | null>(null);
   const [error, setError] = useState('');
   const controller = useRef<{ abort: AbortController; kind: 'read' | 'action' } | null>(null);
@@ -108,6 +117,7 @@ function OwnerSettings({ playerId, refreshGeneration }: { playerId: string; refr
     if (action === 'enable' && (!consent || !model || !probe?.models.includes(model))) return;
     const request = beginRequest('action', action === 'disable' && uncertain);
     if (!request) return;
+    setSaved(null);
     try {
       if (action === 'probe') {
         setProbe(null);
@@ -115,8 +125,8 @@ function OwnerSettings({ playerId, refreshGeneration }: { playerId: string; refr
         const detected = await probeLocalExplanations(playerId, request.signal);
         if (request.current()) { setProbe(detected); setModel(initialModel(detected, settings?.mode === 'local' ? settings.model : null)); }
       } else {
-        const saved = await saveExplanationSettings(playerId, action === 'disable' ? null : model, request.signal, voice);
-        if (request.current()) { setSettings(saved); setUncertain(false); }
+        const result = await saveExplanationSettings(playerId, action === 'disable' ? null : model, request.signal, voice);
+        if (request.current()) { setSettings(result); setUncertain(false); setSaved(action); }
       }
     } catch {
       if (request.current()) {
@@ -131,9 +141,12 @@ function OwnerSettings({ playerId, refreshGeneration }: { playerId: string; refr
   }
 
   if (storedExplanationOwner() !== playerId) return <StatusLine>Reopen Settings with your current player.</StatusLine>;
+  const inUse = settings?.mode === 'local' ? { model: settings.model, voice: settings.voice ?? DEFAULT_NARRATOR_VOICE } : null;
+  // With a model in use, the agreement and the button only switch to another model or voice.
+  const unchanged = inUse !== null && model === inUse.model && voice === inUse.voice;
   return <>
     {settings?.mode !== 'operator' ? <Intro /> : null}
-    {uncertain ? <StatusLine>Spot64 could not confirm which wording is in use. Choose Use built-in wording to turn off the language model.</StatusLine> : settings ? <StatusLine>{settings.mode === 'operator' ? 'The person who runs your Spot64 server chooses how explanations are worded.' : settings.mode === 'local' ? 'Using the language model on this computer.' : 'Using built-in wording.'}</StatusLine> : null}
+    {uncertain ? <StatusLine>Spot64 could not confirm which wording is in use. Choose Use built-in wording to turn off the language model.</StatusLine> : settings ? <StatusLine>{wordingInUse(settings)}</StatusLine> : null}
     {busy ? <StatusLine>Loading explanation settings…</StatusLine> : null}
     {error ? <StatusLine kind="error">{error}</StatusLine> : null}
     {(settings || uncertain) && settings?.mode !== 'operator' ? <>
@@ -143,19 +156,22 @@ function OwnerSettings({ playerId, refreshGeneration }: { playerId: string; refr
       {probe?.available && probe.recommended_model && !probe.models.includes(probe.recommended_model) ? <p>The recommended language model is not installed. See How this works.</p> : null}
       {probe?.available && probe.models.length > 0 ? <>
         <label htmlFor={selectId}>Language model</label>
-        <select id={selectId} value={model} disabled={busy} onChange={event => { setModel(event.target.value); setConsent(false); }}>
+        <select id={selectId} value={model} disabled={busy} onChange={event => { setModel(event.target.value); setConsent(false); setSaved(null); }}>
           {probe.models.map(name => <option key={name} value={name}>{name === probe.recommended_model ? `${name} (recommended)` : name}</option>)}
         </select>
         <label htmlFor={voiceId}>Explanation voice</label>
-        <select id={voiceId} value={voice} disabled={busy} onChange={event => setVoice(event.target.value as NarratorVoice)}>
+        <select id={voiceId} value={voice} disabled={busy} onChange={event => { setVoice(event.target.value as NarratorVoice); setSaved(null); }}>
           {NARRATOR_VOICES.map(name => <option key={name} value={name}>{VOICE_LABELS[name]}</option>)}
         </select>
         <p>The voice changes the tone, not the chess facts. All facts come from the chess engine and are checked whatever voice you choose.</p>
         <p>The chosen language model ({model}) receives checked chess facts for new explanations. It can store or forward these facts. Only use a model you trust. Existing lessons are not rewritten. If the model takes too long or gives an invalid answer, Spot64 uses built-in wording.</p>
-        <label><input type="checkbox" checked={consent} disabled={busy} onChange={event => setConsent(event.target.checked)} /> I agree to send checked chess facts to this language model.</label>
-        <Button disabled={busy || !consent || !model} onClick={() => { void act('enable'); }}>Use this language model</Button>
+        {inUse ? <p>{inUse.model} is in use with the {VOICE_NAMES[inUse.voice]} voice. To switch, choose another model or voice, tick the box and choose Use this language model.</p> : null}
+        <label><input type="checkbox" checked={consent} disabled={busy || unchanged} onChange={event => setConsent(event.target.checked)} /> I agree to send checked chess facts to this language model.</label>
+        <Button disabled={busy || !consent || !model || unchanged} onClick={() => { void act('enable'); }}>Use this language model</Button>
+        {saved === 'enable' && settings ? <StatusLine>Saved. {wordingInUse(settings)}</StatusLine> : null}
       </> : null}
       {uncertain || settings?.mode === 'local' ? <Button disabled={uncertain ? activity === 'action' : busy} onClick={() => { void act('disable'); }}>Use built-in wording</Button> : null}
+      {saved === 'disable' && settings ? <StatusLine>Saved. {wordingInUse(settings)}</StatusLine> : null}
     </> : null}
     <ExplanationDetails settings={settings} probe={probe} />
   </>;
