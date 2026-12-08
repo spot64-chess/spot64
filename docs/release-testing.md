@@ -68,6 +68,30 @@ On `mac`, for every release, check both directions:
 - The release page has every installer, update bundle and `.sig` file, a component list `spot64-X.Y.Z-<platform>.cdx.json` for each of the three platforms, and `latest.json`, and `latest.json` names version `X.Y.Z`.
 - Both the default provenance and the selected-build-source attestation pass for each installer, as [Check where a release came from](#check-where-a-release-came-from) describes.
 
+## Offline game and puzzle import checks
+
+With the development dependencies already installed, run from the source checkout:
+
+```sh
+uv run --offline --no-sync pytest -q tests/integration/test_online_import_api.py \
+    tests/unit/test_puzzle_import.py tests/unit/test_puzzle_import_job.py -k loopback
+```
+
+These tests use synthetic games and a small compressed puzzle CSV, with a scripted HTTP
+service bound to `127.0.0.1` on a free port. No provider account, actual player data or
+external credentials are needed. The game import tests call the authenticated API and
+real Lichess and Chess.com adapters, changing only the network destination. Chess.com
+history pages are fetched newest-first; Lichess returns a bounded PGN stream rather
+than multiple pages. The puzzle tests exercise the desktop import API and the operator
+CLI using the real downloader and importer with isolated catalog databases and files.
+They cover rate limits, interrupted bodies, streamed replies, invalid responses,
+explicit retry, persisted results, duplicate suppression and temporary-file cleanup.
+
+These checks do not contact live providers, exercise DNS/TLS or provider authentication,
+measure production rate-limit or availability behavior, download the full puzzle database,
+run downstream game analysis or exercise the installed desktop UI. They supplement but
+do not replace the network and manual release checks above.
+
 ## Check where a release came from
 
 Each release lists its components per platform in `spot64-X.Y.Z-<platform>.cdx.json` (CycloneDX 1.5), for `darwin-aarch64`, `windows-x86_64` and `linux-x86_64`. Before publishing, the Release workflow verifies every installer, update bundle and component list, then records GitHub attestations for them. Releases without component lists were published before this and have no attestations.
