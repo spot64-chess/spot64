@@ -372,7 +372,9 @@ def test_build_only_copies_pinned_inputs_from_a_dirty_cache(
     monkeypatch.setattr(builder, "rust_notices", lambda: rust)
     monkeypatch.setattr(builder, "build_toolchain", lambda target: {"uv": "0.13.13"})
     monkeypatch.setattr(
-        builder.subprocess, "check_output", lambda *args, **kwargs: "x86_64-w64-mingw32\n"
+        builder.subprocess,
+        "check_output",
+        windows_compiler("x86_64-w64-mingw32\n", "#define __MINGW32__ 1\n#define _UCRT \n"),
     )
     monkeypatch.setattr(builder, "run", build)
     builder.main()
@@ -529,6 +531,41 @@ def test_managed_python_licenses_use_exact_public_hash_checked_native_archive(
     assert (stage / "python-licenses" / "LICENSE.openssl.txt").read_bytes() == (
         b"full component license"
     )
+
+
+def windows_compiler(target: str, macros: str) -> Any:
+    def output(command: list[str], **kwargs: Any) -> str:
+        return target if command[1] == "-dumpmachine" else macros
+
+    return output
+
+
+@pytest.mark.parametrize(
+    ("target", "macros"),
+    [
+        # MSYS2 MINGW64: the same target, the msvcrt.dll runtime.
+        ("x86_64-w64-mingw32\n", "#define __MINGW32__ 1\n#define __MSVCRT_VERSION__ 0x700\n"),
+        ("x86_64-w64-mingw32\n", "#define __MINGW32__ 1\n#define _UCRT_LIKE 1\n"),
+        ("i686-w64-mingw32\n", "#define __MINGW32__ 1\n#define _UCRT \n"),
+        ("x86_64-pc-linux-gnu\n", "#define _UCRT \n"),
+    ],
+)
+def test_windows_engines_refuse_a_compiler_without_the_universal_c_runtime(
+    builder: ModuleType, monkeypatch: pytest.MonkeyPatch, target: str, macros: str
+) -> None:
+    monkeypatch.setattr(builder.subprocess, "check_output", windows_compiler(target, macros))
+    with pytest.raises(SystemExit, match="require MSYS2 UCRT64 g\\+\\+"):
+        builder.require_windows_compiler()
+
+
+def test_windows_engines_accept_the_ucrt64_compiler(
+    builder: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    macros = "#define __MINGW32__ 1\n#define __MSVCRT_VERSION__ 0xE00\n#define _UCRT \n"
+    monkeypatch.setattr(
+        builder.subprocess, "check_output", windows_compiler("x86_64-w64-mingw32\n", macros)
+    )
+    builder.require_windows_compiler()
 
 
 @pytest.mark.parametrize(("system", "machine"), [("darwin", "x86_64"), ("linux", "aarch64")])

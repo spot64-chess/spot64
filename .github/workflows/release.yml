@@ -239,11 +239,11 @@ jobs:
         id: msys2
         if: runner.os == 'Windows'
         with:
-          msystem: MINGW64
-          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-make
-      - name: Expose MinGW tools
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-make
+      - name: Expose UCRT64 tools
         if: runner.os == 'Windows'
-        run: echo '${{ steps.msys2.outputs.msys2-location }}/mingw64/bin' >> "$GITHUB_PATH"
+        run: echo '${{ steps.msys2.outputs.msys2-location }}/ucrt64/bin' >> "$GITHUB_PATH"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: needs.plan.outputs.mode == 'dry-run'
         with:

@@ -161,6 +161,26 @@ def run(*args: str) -> None:
     subprocess.run(args, cwd=ROOT, check=True)
 
 
+def require_windows_compiler() -> None:
+    """Windows engines need MSYS2 UCRT64's x64 g++, which targets the Universal C Runtime.
+
+    MSYS2's MINGW64 g++ reports the same target but links the deprecated msvcrt.dll.
+    """
+    target = subprocess.check_output(["g++", "-dumpmachine"], cwd=ROOT, text=True).strip()
+    macros = subprocess.check_output(
+        ["g++", "-dM", "-E", "-x", "c++", "-"],
+        cwd=ROOT,
+        input="#include <_mingw.h>\n",
+        text=True,
+    )
+    if (
+        not target.startswith("x86_64-")
+        or "mingw" not in target
+        or re.search(r"^#define _UCRT\b", macros, re.MULTILINE) is None
+    ):
+        raise SystemExit("Windows engines require MSYS2 UCRT64 g++ on PATH")
+
+
 def build_toolchain(target: BuildPlatform) -> dict[str, str]:
     """Observe the native build inputs, without claiming they are shipped components."""
 
@@ -794,11 +814,7 @@ def main() -> None:
     if sys.platform == "darwin":
         run("xcode-select", "-p")
     elif sys.platform == "win32":
-        compiler_target = subprocess.check_output(
-            ["g++", "-dumpmachine"], cwd=ROOT, text=True
-        ).strip()
-        if not compiler_target.startswith("x86_64-") or "mingw" not in compiler_target:
-            raise SystemExit("Windows engines require MinGW64 g++ on PATH")
+        require_windows_compiler()
     STAGE.mkdir(parents=True, exist_ok=True)
     toolchain = build_toolchain(target)
     dockerfile = (ROOT / "Dockerfile").read_text()

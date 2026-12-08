@@ -121,7 +121,7 @@ Today a rebuild on another machine matches the files that don't depend on the bu
 | uv | 0.13.13 for the managed release and Desktop installer build |
 | CPython | 3.12.16 for the managed release build; the exact `python-build-standalone` build is recorded in the `CPython` component's `spot64:python-build-standalone` property and in the interpreter's `BUILD` file |
 | Linux | `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libfuse2` |
-| Windows | MSYS2 with `mingw-w64-x86_64-gcc` and `mingw-w64-x86_64-make`, its `mingw64/bin` on `PATH`, and Git Bash for the commands below |
+| Windows | MSYS2 with `mingw-w64-ucrt-x86_64-gcc` and `mingw-w64-ucrt-x86_64-make`, its `ucrt64/bin` on `PATH`, and Git Bash for the commands below |
 
 These are the packaging pins. The general source/test matrix can still use any Python 3.12 patch: the hosted `actions/setup-python` manifest does not yet carry 3.12.16 on every platform. The component list's `metadata.properties` records the actual build inputs (`spot64:build:*`), including uv, Python and its build, Rust and LLVM, Node/pnpm, cargo-about, native engine compiler, runner image when available, and the operating system's SDK/toolchain observations. On Windows the installed SDK set and default MSVC toolset are observations, not proof of the linker selected by rustc. For historical tags, use the versions in that tag's workflow and release evidence.
 
