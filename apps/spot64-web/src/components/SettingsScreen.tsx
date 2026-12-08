@@ -9,8 +9,8 @@ import { useEffect, useId, useState } from 'react';
 import { BoardPicture, pieceImage } from './BoardPicture';
 import './SettingsScreen.css';
 import { ListRow, Panel, SegmentedControl, StatusLine } from './Primitives';
-import { applyBoardAppearance, GLIDE_OPTIONS, readGlide, saveGlide, BOARD_THEME_OPTIONS, PIECE_SET_OPTIONS, readBoardAppearance, saveBoardChoice } from '../boardAppearance';
-import type { BoardTheme, Glide, PieceSet } from '../boardAppearance';
+import { applyBoardAppearance, GLIDE_OPTIONS, readGlide, saveGlide, BOARD_THEME_OPTIONS, PIECE_SET_OPTIONS, PROMOTION_PICKER_OPTIONS, readBoardAppearance, readPromotionPicker, saveBoardChoice, savePromotionPicker } from '../boardAppearance';
+import type { BoardTheme, Glide, PieceSet, PromotionPickerLayout } from '../boardAppearance';
 import { readBoardSounds, saveBoardSounds } from '../boardSounds';
 import { NOTATION_SIZES, readNotationStyle, saveNotationStyle, type NotationStyle } from '../notationStyle';
 import { San } from './San';
@@ -83,6 +83,8 @@ export function SettingsScreen() {
   const [moveSaveError, setMoveSaveError] = useState(false);
   const [healthPanel, setHealthPanel] = useState(readHealthPanel);
   const [healthSaveError, setHealthSaveError] = useState(false);
+  const [promotionPicker, setPromotionPicker] = useState(readPromotionPicker);
+  const [promotionSaveError, setPromotionSaveError] = useState(false);
   const pieceSetName = useId();
   const boardThemeName = useId();
   const switchId = useId();
@@ -163,6 +165,12 @@ export function SettingsScreen() {
             <SegmentedControl label="Stone" name={boardThemeName} value={boardAppearance.boardTheme} options={STONE_BOARDS} onChange={changeBoardTheme} />
           </fieldset>
           {boardSaveError ? <StatusLine kind="error">Board palette changed for this session. Your browser did not allow saving the preference.</StatusLine> : null}
+          <div className="settings-promotion-picker">
+            <SegmentedControl<PromotionPickerLayout> label="Promotion picker" value={promotionPicker} options={PROMOTION_PICKER_OPTIONS}
+              describedBy={`${switchId}-promotion`} onChange={next => { setPromotionPicker(next); setPromotionSaveError(!savePromotionPicker(next)); }} />
+            <p className="meta" id={`${switchId}-promotion`}>When a pawn reaches the last rank, choose its piece from a column on its file, with the queen on the square, or from a row next to the square. Press Escape or click away from the pieces to take the move back.</p>
+            {promotionSaveError ? <StatusLine kind="error">Promotion picker changed for this session. Your browser did not allow saving the preference.</StatusLine> : null}
+          </div>
         </div>
         <details className="settings-notes"><summary>Standards and licences of these sets</summary>
           <p>Staunton-pattern sets follow the piece form that the FIDE equipment standard requires for tournament play (FIDE Handbook C.02: Staunton style, light and dark sets, matte finish). Sophia (GNOME Chess) pieces on the Green and buff board are the default for players who have not saved a choice.</p>

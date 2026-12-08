@@ -46,6 +46,18 @@ describe('Settings', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Sounds changed for this session');
   });
 
+  it('defaults the promotion picker to Vertical and keeps Horizontal when reopened', () => {
+    const view = render(<SettingsScreen />);
+    const picker = screen.getByRole('group', { name: 'Promotion picker' });
+    expect(within(picker).getByRole('radio', { name: 'Vertical' })).toBeChecked();
+    fireEvent.click(within(picker).getByRole('radio', { name: 'Horizontal' }));
+    expect(localStorage.getItem('spot64-promotion-picker')).toBe('horizontal');
+    view.unmount();
+    render(<SettingsScreen />);
+    expect(within(screen.getByRole('group', { name: 'Promotion picker' })).getByRole('radio', { name: 'Horizontal' })).toBeChecked();
+    fireEvent.click(within(screen.getByRole('group', { name: 'Promotion picker' })).getByRole('radio', { name: 'Vertical' }));
+  });
+
   it('offers named appearance controls and bundled licences without a player identity', () => {
     render(<SettingsScreen />);
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();

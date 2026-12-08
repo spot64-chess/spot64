@@ -22,11 +22,13 @@
 /* Choices with a picture: the player sees the piece and the square before the choice. Small tiles,
    with the preview beside the pickers when there is room, keep the section near one screen tall.
    The piece sets and board palettes stack, so neither list ends far above the other. */
-.settings-board-appearance .ui-segmented__options { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(64px, 100%), 1fr)); gap: 6px; }
-.settings-board-appearance .ui-segmented__options > label { align-content: space-between; min-height: 0; }
-.settings-board-appearance .ui-segmented__options span:last-child { min-height: 30px; padding: 2px var(--space-1); font-size: 11.5px; line-height: 1.2; overflow-wrap: normal; hyphens: auto; }
+:is(.settings-piece-sets, .settings-board-themes) .ui-segmented__options { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(64px, 100%), 1fr)); gap: 6px; }
+:is(.settings-piece-sets, .settings-board-themes) .ui-segmented__options > label { align-content: space-between; min-height: 0; }
+:is(.settings-piece-sets, .settings-board-themes) .ui-segmented__options span:last-child { min-height: 30px; padding: 2px var(--space-1); font-size: 11.5px; line-height: 1.2; overflow-wrap: normal; hyphens: auto; }
 .settings-board-pickers { display: grid; gap: var(--space-4); min-width: 0; }
-.settings-board-pickers > .ui-segmented > legend { margin-bottom: 0; color: var(--ink); font: 700 var(--type-h4)/1.2 var(--heading); }
+:is(.settings-board-pickers, .settings-promotion-picker) > .ui-segmented > legend { margin-bottom: 0; color: var(--ink); font: 700 var(--type-h4)/1.2 var(--heading); }
+.settings-promotion-picker > .ui-segmented > .ui-segmented__options { margin-top: var(--space-2); }
+.settings-promotion-picker > .meta { margin-block: var(--space-2) 0; }
 .settings-board-appearance .ui-segmented .ui-segmented { margin-top: var(--space-2); }
 .settings-board-appearance > .board-picture { justify-self: center; width: 100%; max-width: 320px; margin-block: var(--space-1); }
 .ui-segmented__options > label > :is(.piece-swatch, .board-swatch) { height: 36px; padding: 0; border-bottom: 1px solid var(--border); }
