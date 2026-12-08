@@ -4,6 +4,9 @@ Logs every command it receives to the path in FAKE_XBOARD_LOG so a test can
 assert what Spot64 sent. FAKE_XBOARD_SETBOARD=0 declares ``setboard=0``, as
 Fairy-Max 5.0b does. Posts one line whose node count exceeds any search
 budget, so python-chess stops the analysis after the first post.
+
+``FAKE_XBOARD_FIRST_SEARCH=hold`` waits for the client's cancellation; ``exit``
+terminates the process during the first analysis. Later searches respond normally.
 """
 
 import os
@@ -14,6 +17,7 @@ import chess
 log_path = os.environ["FAKE_XBOARD_LOG"]
 setboard = os.environ.get("FAKE_XBOARD_SETBOARD", "1")
 board = chess.Board()
+first_search = True
 
 
 def send(line: str) -> None:
@@ -39,6 +43,13 @@ with open(log_path, "a", encoding="utf-8") as log:
         elif command == "setboard":
             board = chess.Board(rest)
         elif command == "analyze":
+            if first_search:
+                first_search = False
+                fault = os.environ.get("FAKE_XBOARD_FIRST_SEARCH")
+                if fault == "exit":
+                    sys.exit(17)
+                if fault == "hold":
+                    continue
             move = next(iter(board.legal_moves))
             # depth, score (cp, side to move), time (cs), nodes, pv
             send(f"5 37 1 1000000000 {move.uci()}")

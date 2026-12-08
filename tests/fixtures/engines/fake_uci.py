@@ -9,6 +9,10 @@ With FAKE_UCI_VARIANTS (comma-separated, ``chess`` first) it also declares
 position under the variant last set. With FAKE_UCI_MULTIPV set it declares
 ``MultiPV`` and answers one line per legal move up to the value last set.
 ``FAKE_UCI_MULTIPV_MAX`` sets its advertised maximum (default 500).
+
+``FAKE_UCI_FIRST_SEARCH`` can hold the first search until ``stop``, exit the
+process during that search, or send an invalid bestmove (``hold``, ``exit``,
+``invalid`` respectively). Otherwise all searches respond normally.
 """
 
 import os
@@ -23,6 +27,8 @@ variants = [name for name in os.environ.get("FAKE_UCI_VARIANTS", "").split(",") 
 variant = chess.Board
 multipv_declared = bool(os.environ.get("FAKE_UCI_MULTIPV"))
 multipv = 1
+first_search = True
+hold = False
 
 
 def send(line: str) -> None:
@@ -66,6 +72,17 @@ with open(log_path, "a", encoding="utf-8") as log:
             for move in moves:
                 board.push_uci(move)
         elif command == "go":
+            if first_search:
+                first_search = False
+                fault = os.environ.get("FAKE_UCI_FIRST_SEARCH")
+                if fault == "exit":
+                    sys.exit(17)
+                if fault == "hold":
+                    hold = True
+                    continue
+                if fault == "invalid":
+                    send("bestmove invalid")
+                    continue
             moves = [move.uci() for move in board.legal_moves][:multipv]
             for rank, move in enumerate(moves, start=1):
                 prefix = (
@@ -75,5 +92,8 @@ with open(log_path, "a", encoding="utf-8") as log:
                 )
                 send(f"{prefix} nodes 1 score cp 0 pv {move}")
             send(f"bestmove {moves[0]}")
+        elif command == "stop" and hold:
+            hold = False
+            send(f"bestmove {next(iter(board.legal_moves)).uci()}")
         elif command == "quit":
             break
