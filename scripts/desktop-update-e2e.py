@@ -131,9 +131,11 @@ def signature_tamper(signature: str) -> str:
     return base64.b64encode(("\n".join(lines) + "\n").encode()).decode()
 
 
-def manifest(bundle: Path, signature: str, port: int) -> dict[str, object]:
+def manifest(
+    bundle: Path, signature: str, port: int, *, version: str = TO_VERSION
+) -> dict[str, object]:
     return {
-        "version": TO_VERSION,
+        "version": version,
         "notes": "Local signed updater acceptance fixture; not a release.",
         "pub_date": "2026-11-15T00:00:00Z",
         "platforms": {
@@ -146,6 +148,13 @@ def manifest(bundle: Path, signature: str, port: int) -> dict[str, object]:
 
 
 class ReleaseHandler(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *args, requests: list[tuple[str, int]], **kwargs) -> None:
+        self.requests = requests
+        super().__init__(*args, **kwargs)
+
+    def log_request(self, code: int | str = "-", size: int | str = "-") -> None:
+        self.requests.append((self.path, int(code)))
+
     def log_message(self, _format: str, *args: object) -> None:
         pass
 
@@ -210,6 +219,29 @@ def assert_trace(records: list[dict[str, object]], mode: str) -> None:
         assert unavailable[-1]["downloadUrl"] == DOWNLOAD_URL, states
         return
     assert any(row["state"] == "checking" for row in states), states
+    if mode == "observe":
+        terminal = states[-1]
+        expected_text = {
+            "failed": "Update failed.",
+            "upToDate": "Spot64 is up to date.",
+        }
+        assert terminal["state"] in expected_text, states
+        assert [row["state"] for row in states] == [
+            "idle",
+            "idle",
+            "checking",
+            terminal["state"],
+        ], states
+        assert [row["version"] for row in starts] == [FROM_VERSION], starts
+        assert not any(row.get("event") == "restart-click" for row in records), records
+        native = [row["status"] for row in records if row.get("event") == "native-event"]
+        assert native == states[1:], records
+        webview = [row for row in records if row.get("event") == "webview"]
+        assert [(row["stage"], row["text"], row["revision"]) for row in webview] == [
+            ("ready", "Ready to check for updates.", states[0]["revision"]),
+            ("terminal", expected_text[terminal["state"]], terminal["revision"]),
+        ], records
+        return
     assert any(row["state"] == "downloading" for row in states), states
     if mode == "reject":
         assert states[-1]["state"] == "failed", states
@@ -238,8 +270,11 @@ def player_present(database: Path) -> bool:
         ).fetchone() == ("Update smoke",)
 
 
-def run_app(binary: Path, directory: Path, mode: str) -> dict[str, object]:
-    record_file = directory / "events.jsonl"
+def run_app(
+    binary: Path, directory: Path, mode: str, *, case: str | None = None
+) -> dict[str, object]:
+    case = case or directory.name
+    record_file = directory / f"{case}-events.jsonl"
     data_dir = directory / "data"
     environment = {
         key: value
@@ -255,7 +290,7 @@ def run_app(binary: Path, directory: Path, mode: str) -> dict[str, object]:
         SPOT64_UPDATE_SMOKE_TO=TO_VERSION,
         APPIMAGE_EXTRACT_AND_RUN="1",
     )
-    log_path = directory / "app.log"
+    log_path = directory / f"{case}-app.log"
     with log_path.open("wb") as log:
         process = subprocess.Popen(
             [
@@ -348,14 +383,59 @@ def run_app(binary: Path, directory: Path, mode: str) -> dict[str, object]:
                             pass
         # No credentials are intentionally emitted by either application process.
         EVIDENCE.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(log_path, EVIDENCE / f"{directory.name}-app.log")
+        shutil.copy2(log_path, EVIDENCE / f"{case}-app.log")
         if record_file.exists():
-            shutil.copy2(record_file, EVIDENCE / f"{directory.name}-events.jsonl")
+            shutil.copy2(record_file, EVIDENCE / f"{case}-events.jsonl")
 
 
 def digest(path: Path) -> str:
     with path.open("rb") as source:
         return hashlib.file_digest(source, "sha256").hexdigest()
+
+
+def check_metadata_recovery(
+    binary: Path,
+    directory: Path,
+    old: Path,
+    release: Path,
+    port: int,
+    requests: list[tuple[str, int]],
+) -> list[dict[str, object]]:
+    """Recheck on the same installed N and seeded database after local metadata fails."""
+    metadata = release / "latest.json"
+    current = release / old.name
+    shutil.copy2(old, current)
+    signature = Path(str(old) + ".sig").read_text().strip()
+    healthy = json.dumps(manifest(current, signature, port, version=FROM_VERSION))
+    before = digest(binary)
+    results = []
+    for case, body, expected, http_status in (
+        ("metadata-unavailable", None, "failed", 404),
+        ("metadata-invalid", "{not valid JSON", "failed", 200),
+        ("metadata-recovered", healthy, "upToDate", 200),
+    ):
+        if body is None:
+            metadata.unlink()
+        else:
+            metadata.write_text(body)
+        first_request = len(requests)
+        result = run_app(binary, directory, "observe", case=case)
+        observed = requests[first_request:]
+        assert observed and all(request == ("/latest.json", http_status) for request in observed), (
+            observed
+        )
+        result["metadata_http_status"] = http_status
+        terminal = result["states"][-1]
+        assert terminal["state"] == expected, result
+        if expected == "failed":
+            assert "retry" in str(terminal.get("reason", "")).lower(), terminal
+        else:
+            assert terminal["reason"] is None, terminal
+        assert digest(binary) == before, "Metadata check changed the installed app"
+        result["app_unchanged"] = True
+        result["case"] = case
+        results.append(result)
+    return results
 
 
 def write_summary(path: Path) -> None:
@@ -368,6 +448,12 @@ def write_summary(path: Path) -> None:
         report.write(
             "Modified bundle, modified signature and mismatched signed version: rejected; "
             "installed app unchanged.\n\n"
+        )
+        report.write(
+            "Missing and malformed metadata: native check failed and Settings reported the "
+            "failure. "
+            "After restoring valid current-version metadata, the same installed app and player "
+            "survived and Settings reported up to date.\n\n"
         )
         if sys.platform == "linux":
             report.write("Installed .deb: unavailable, release download link present.\n\n")
@@ -401,7 +487,8 @@ def main() -> None:
         public_key = private_key.with_suffix(".key.pub").read_text().strip()
         release = workspace / "release"
         release.mkdir()
-        handler = functools.partial(ReleaseHandler, directory=str(release))
+        requests: list[tuple[str, int]] = []
+        handler = functools.partial(ReleaseHandler, directory=str(release), requests=requests)
         with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
             port = server.server_address[1]
             threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -496,6 +583,10 @@ def main() -> None:
                         result["manifest_version"] = TO_VERSION
                     result["case"] = case
                     results.append(result)
+                    if case == "tampered-bundle":
+                        results.extend(
+                            check_metadata_recovery(binary, directory, old, release, port, requests)
+                        )
                     assert digest(old) == pristine_digest, "The saved N install was modified"
                 if sys.platform == "linux":
                     deb = exactly_one(list(old.parent.glob("*.deb")))

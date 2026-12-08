@@ -3,9 +3,14 @@
 from __future__ import annotations
 
 import base64
+import functools
+import http.server
 import importlib.util
 import json
+import threading
 from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import urlopen
 
 import pytest
 
@@ -105,6 +110,93 @@ def test_deb_unavailable_requires_explanation_and_real_download_link() -> None:
         updater.assert_trace(rows, "unavailable")
 
 
+def observed_check(terminal: str) -> list[dict[str, object]]:
+    states = [
+        {"state": state, "revision": revision}
+        for revision, state in enumerate(("idle", "idle", "checking", terminal))
+    ]
+    return [
+        {"event": "startup", "version": updater.FROM_VERSION},
+        states[0],
+        {
+            "event": "webview",
+            "stage": "ready",
+            "text": "Ready to check for updates.",
+            "revision": 0,
+        },
+        *states[1:],
+        {
+            "event": "webview",
+            "stage": "terminal",
+            "revision": 3,
+            "text": "Update failed." if terminal == "failed" else "Spot64 is up to date.",
+        },
+        *({"event": "native-event", "status": state.copy()} for state in states[1:]),
+    ]
+
+
+@pytest.mark.parametrize("terminal", ["failed", "upToDate"])
+def test_metadata_check_requires_native_and_webview_confirmation(terminal: str) -> None:
+    updater.assert_trace(observed_check(terminal), "observe")
+    rows = observed_check(terminal)
+    rows[6]["revision"] = 2
+    with pytest.raises(AssertionError):
+        updater.assert_trace(rows, "observe")
+    rows = observed_check(terminal)
+    rows[-1]["status"] = {"state": "available", "revision": 3}
+    with pytest.raises(AssertionError):
+        updater.assert_trace(rows, "observe")
+
+
+def test_metadata_check_cannot_pass_after_download_or_restart() -> None:
+    rows = observed_check("failed")
+    rows.insert(3, {"state": "downloading", "revision": 2})
+    with pytest.raises(AssertionError):
+        updater.assert_trace(rows, "observe")
+    rows = observed_check("upToDate")
+    rows.append({"event": "restart-click"})
+    with pytest.raises(AssertionError):
+        updater.assert_trace(rows, "observe")
+
+
+def test_metadata_feed_serves_missing_malformed_and_recovered_responses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(updater, "platform_key", lambda: "darwin-aarch64")
+    requests = []
+    handler = functools.partial(updater.ReleaseHandler, directory=str(tmp_path), requests=requests)
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+        worker = threading.Thread(target=server.serve_forever)
+        worker.start()
+        try:
+            url = f"http://127.0.0.1:{server.server_port}/latest.json"
+            with pytest.raises(HTTPError) as missing:
+                urlopen(url, timeout=5)
+            assert missing.value.code == 404
+            missing.value.close()
+
+            metadata = tmp_path / "latest.json"
+            metadata.write_text("{not valid JSON")
+            with urlopen(url, timeout=5) as response:
+                assert response.status == 200
+                with pytest.raises(json.JSONDecodeError):
+                    json.load(response)
+
+            healthy = updater.manifest(
+                tmp_path / "Spot64.tar.gz",
+                "fixture",
+                server.server_port,
+                version=updater.FROM_VERSION,
+            )
+            metadata.write_text(json.dumps(healthy))
+            with urlopen(url, timeout=5) as response:
+                assert json.load(response) == healthy
+        finally:
+            server.shutdown()
+            worker.join(timeout=5)
+    assert requests == [("/latest.json", 404), ("/latest.json", 200), ("/latest.json", 200)]
+
+
 def test_signature_tampering_changes_bytes_without_breaking_framing() -> None:
     signature_bytes = bytes(range(74))
     framed = "untrusted comment: fixture\n" + base64.b64encode(signature_bytes).decode() + "\n"
@@ -129,6 +221,10 @@ def test_manifest_uses_signature_content_and_local_host_only(
         "signature": "signed-content",
         "url": "http://127.0.0.1:1234/Spot64%20update.tar.gz",
     }
+    current = updater.manifest(
+        tmp_path / "Spot64 current.tar.gz", "signed-current", 1234, version=updater.FROM_VERSION
+    )
+    assert current["version"] == updater.FROM_VERSION
 
 
 def test_events_tolerate_only_the_current_partial_append(tmp_path: Path) -> None:
