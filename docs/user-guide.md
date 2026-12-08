@@ -525,7 +525,7 @@ An arbitrary mistake does not guarantee an interruption. Ordinary play, independ
 
 ### Optional local explanation wording
 
-In **Settings → Explanations**, choose **Look for a language model on this computer** (it looks for Ollama), select an installed local model, and confirm before enabling it. Spot64 does not download models or connect to a cloud provider from this setting. Detection lists the models at `127.0.0.1:11434` without sending chess evidence.
+In **Settings → Explanations**, choose **Look for a language model on this computer** (it looks for Ollama), select an installed local model, and confirm before enabling it. Spot64 does not download models or connect to a cloud provider from this setting. Detection lists the models at `127.0.0.1:11434` without sending chess evidence. The section names the wording in use, for example "Explanations are worded by gemma4:12b-mlx on this computer, in the Coach voice" or "Explanations use the built-in wording", and confirms each change beside the button you chose.
 
 Without a local model, or without a GPU that can run one, Spot64 uses its built-in template explanations. Nothing else changes.
 
@@ -560,7 +560,7 @@ Before you turn on the language model, you can choose an **Explanation voice**:
 | Terse | few words, no filler |
 | Playful | light and cheerful |
 
-The voice changes only the tone of the words around the engine facts. Every move, evaluation and other chess fact still comes from the engine, and the same checks apply to every voice. To change the voice, choose **Look for a language model on this computer** again, choose the voice, and select **Use this language model** again. An operator sets the voice with `voice` in the `[llm]` table of the configuration file.
+The voice changes only the tone of the words around the engine facts. Every move, evaluation and other chess fact still comes from the engine, and the same checks apply to every voice. To change the voice, choose **Look for a language model on this computer** again, choose the voice, tick the agreement again and select **Use this language model**. While a model is in use, the agreement and **Use this language model** only switch to a different model or voice. An operator sets the voice with `voice` in the `[llm]` table of the configuration file.
 
 **Use built-in wording** turns it off; that prevents new evidence requests from being dispatched; requests already dispatched cannot be recalled, and saved explanations do not change. The choice belongs to the current player on this installation. Resetting learning keeps it, exporting/restoring an account does not transfer it, and deleting the account removes it. In an operator-run installation with explicit explanation configuration, the operator's choice takes precedence.
 
