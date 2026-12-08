@@ -52,6 +52,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- Windows release component lists identify each bundled Microsoft C and C++ runtime DLL by its actual file version and SHA-256 digest, separating runtimes with different versions; release verification rejects non-file components without versions (#241).
 - Release attestations now bind each verified download to its exact build commit and immutable release tag, even when the Preview gate selects a newer commit than the workflow trigger.
 - For contributors, the Preview gate waits briefly for a newly dispatched prerequisite run to appear without dispatching it twice, and a cancelled or next-day Preview run can no longer take over a failed run's retry.
 - Analysis Board shows how many lines the profile requested and how many the engine supports when the request exceeds its limit (#229).
