@@ -105,10 +105,11 @@ function OwnerSettings({ playerId, refreshGeneration }: { playerId: string; refr
     const request = beginRequest('read');
     if (!request) return;
     refreshed.current = refreshGeneration;
+    // A refresh can show a change made elsewhere, so this window's confirmation no longer applies.
     void readExplanationSettings(playerId, request.signal).then(value => {
-      if (request.current()) { setSettings(value); setUncertain(false); if (value.voice) setVoice(value.voice); }
+      if (request.current()) { setSettings(value); setUncertain(false); setSaved(null); if (value.voice) setVoice(value.voice); }
     }).catch(() => {
-      if (request.current()) setError('Could not read explanation settings. Check that you are signed in and connected to Spot64, then return to Settings.');
+      if (request.current()) { setSaved(null); setError('Could not read explanation settings. Check that you are signed in and connected to Spot64, then return to Settings.'); }
     }).finally(request.finish);
   }, [activity, beginRequest, playerId, refreshGeneration]);
 

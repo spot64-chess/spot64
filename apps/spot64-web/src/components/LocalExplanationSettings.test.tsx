@@ -213,10 +213,12 @@ describe('Local explanation settings', () => {
 
     await act(async () => { finishSave(response({ mode: 'local', model: 'local:a' })); });
     expect(await screen.findByText('Explanations are worded by local:a on this computer, in the Coach voice.')).toBeInTheDocument();
+    expect(screen.getByText('Saved. Explanations are worded by local:a on this computer, in the Coach voice.')).toBeInTheDocument();
     expect(screen.queryByText('Explanations use the built-in wording.')).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.map(call => call[1]?.method)).toEqual(['GET', 'POST', 'PUT', 'GET']);
     await act(async () => { finishRefresh(response({ mode: 'local', model: 'local:other' })); });
     expect(await screen.findByText('Explanations are worded by local:other on this computer, in the Coach voice.')).toBeInTheDocument();
+    expect(screen.queryByText(/^Saved\./)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Use built-in wording' })).toBeEnabled();
     expect(saveSignal?.aborted).toBe(false);
   });
