@@ -156,7 +156,7 @@ def seed_online_game(
     return game
 
 
-def seed_puzzle(session: Session) -> ContentItem:
+def seed_puzzle(session: Session, maximum_attempts: int = 3) -> ContentItem:
     board = chess.Board()
     board.push_uci("e2e4")
     item = ContentItem(
@@ -180,7 +180,7 @@ def seed_puzzle(session: Session) -> ContentItem:
                 "objective": {"type": "puzzle", "instruction": "Continue."},
                 "interaction": {
                     "input": "move",
-                    "maximum_attempts": 3,
+                    "maximum_attempts": maximum_attempts,
                     "solution": ["e7e5", "g1f3", "b8c6"],
                 },
                 "verification": {"status": "source_verified"},
@@ -192,11 +192,13 @@ def seed_puzzle(session: Session) -> ContentItem:
     return item
 
 
-def complete_failed_puzzle(client: TestClient, auth: dict[str, str]) -> dict[str, Any]:
+def complete_failed_puzzle(
+    client: TestClient, auth: dict[str, str], wrong: int = 3
+) -> dict[str, Any]:
     response = client.post("/v1/puzzles/runs", headers=auth)
     assert response.status_code == 200, response.text
     run = response.json()["run"]
-    for _ in range(3):
+    for _ in range(wrong):
         response = client.post(
             f"/v1/puzzles/runs/{run['run_id']}/moves",
             headers=auth,
@@ -486,6 +488,22 @@ def test_first_training_verified_failed_puzzle_reset_and_generic_attempt_rejecti
     db_session.add(player)
     db_session.commit()
     assert read_pattern(client, auth)["first_training_at"] is None
+
+
+@pytest.mark.parametrize("maximum_attempts", [1, 5])
+def test_failed_puzzle_anchors_training_at_the_lesson_limit(
+    client: TestClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    maximum_attempts: int,
+) -> None:
+    auth = auth_player(client)
+    seed_puzzle(db_session, maximum_attempts=maximum_attempts)
+    monkeypatch.setattr("spot64.content.puzzle_practice.utc_now", lambda: TRAINING)
+    complete_failed_puzzle(client, auth, wrong=maximum_attempts)
+    assert read_pattern(client, auth)["first_training_at"] == TRAINING.isoformat().replace(
+        "+00:00", "Z"
+    )
 
 
 def test_earliest_verified_incorrect_lesson_precedes_puzzle(

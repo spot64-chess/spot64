@@ -242,7 +242,7 @@ def _first_training(player_id: str, session: Session) -> dict[str, datetime]:
                 line = lesson.interaction.solution
                 if not (
                     run.played_moves
-                    and 0 <= run.wrong_attempts < 3
+                    and 0 <= run.wrong_attempts < lesson.interaction.maximum_attempts
                     and len(run.played_moves) <= len(line)
                     and (
                         run.played_moves == line
@@ -253,7 +253,7 @@ def _first_training(player_id: str, session: Session) -> dict[str, datetime]:
                 ):
                     continue
             elif (
-                run.wrong_attempts < 3
+                run.wrong_attempts < lesson.interaction.maximum_attempts
                 or run.cursor >= len(lesson.interaction.solution)
                 or run.played_moves != lesson.interaction.solution[: run.cursor]
             ):
