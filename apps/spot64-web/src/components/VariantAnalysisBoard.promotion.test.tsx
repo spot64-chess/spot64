@@ -28,7 +28,8 @@ describe('VariantAnalysisBoard promotion', () => {
 
   it('offers every legal piece on the board and lets the pawn move again after the move is taken back', async () => {
     render(<VariantAnalysisBoard variant="antichess" />);
-    await screen.findByText('White to move.');
+    // The status line can render before the effect that hands Chessground the legal moves has run.
+    await waitFor(() => expect(lastMovable()?.events?.after).toBeTypeOf('function'));
     await act(async () => { lastMovable()!.events!.after!('c7', 'b8'); });
     const picker = screen.getByRole('group', { name: 'Choose promotion piece' });
     expect(within(picker).getAllByRole('button').map(button => button.getAttribute('aria-label')))
