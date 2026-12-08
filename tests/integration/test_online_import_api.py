@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from collections.abc import Iterator
 from uuid import UUID
 
@@ -18,6 +19,7 @@ from spot64.chess.analysis.models import AnalysisJob
 from spot64.chess.games.eligibility import session_exclusion
 from spot64.chess.games.models import Game, PlaySession
 from spot64.chess.games.online_import import OnlineGames, Source, fetch_online_games
+from tests.support.http_peer import Peer, Reply, serve
 
 PATH = "/v1/games/import-online"
 PGN = (
@@ -404,3 +406,148 @@ def test_persistence_failure_rolls_back_both_game_and_job_before_admission(
     assert db_session.exec(select(Game)).all() == []
     assert db_session.exec(select(AnalysisJob)).all() == []
     assert admission == []
+
+
+def route_to_peer(monkeypatch: pytest.MonkeyPatch, peer: Peer) -> list[str]:
+    """Keep the production provider's URL construction and parsing; replace only routing."""
+    requested: list[str] = []
+    port = httpx.URL(peer.url).port
+
+    async def local_request(request: httpx.Request) -> None:
+        requested.append(str(request.url))
+        if request.url.host not in {"lichess.org", "api.chess.com"}:
+            raise RuntimeError("Unexpected provider origin")
+        request.url = request.url.copy_with(scheme="http", host="127.0.0.1", port=port)
+
+    async def fetch(source: Source, username: str, max_games: int) -> OnlineGames:
+        async with httpx.AsyncClient(
+            trust_env=False, event_hooks={"request": [local_request]}
+        ) as http:
+            return await fetch_online_games(source, username, max_games, client=http)
+
+    monkeypatch.setattr(games_api, "fetch_online_games", fetch)
+    return requested
+
+
+def json_reply(data: object) -> Reply:
+    return Reply(json.dumps(data).encode(), chunked=True)
+
+
+@pytest.mark.parametrize(
+    ("failure", "status", "message"),
+    [
+        (Reply(status=429, headers=(("Retry-After", "60"),)), 429, "rate limit"),
+        (Reply(b'{"games":'), 502, "invalid game data"),
+        (Reply(b'{"games": []}', interrupted=True), 502, "network request failed"),
+    ],
+    ids=["rate-limit", "invalid-json", "interrupted-month"],
+)
+def test_loopback_chesscom_months_fail_atomically_then_retry(
+    client: TestClient,
+    db_session: Session,
+    authorized: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    failure: Reply,
+    status: int,
+    message: str,
+) -> None:
+    prefix = "https://api.chess.com/pub/player/Alice/games/"
+    archives = json_reply(
+        {"archives": [prefix + month for month in ("2026/09", "2026/11", "2026/10")]}
+    )
+
+    def pgn(game_id: int) -> str:
+        return PGN.replace(
+            '[Site "https://lichess.org/abcdefgh"]',
+            f'[Site "Chess.com"]\n[Link "https://www.chess.com/game/live/{game_id}"]',
+        )
+
+    latest = json_reply(
+        {"games": [{"pgn": pgn(101), "end_time": 2}, {"rules": "chess960", "end_time": 3}]}
+    )
+    previous = json_reply({"games": [{"pgn": pgn(102), "end_time": 1}]})
+    sequence = [archives, latest, failure, archives, latest, previous, archives, latest, previous]
+    request = {"source": "chesscom", "username": "Alice", "max_games": 2}
+    with serve(*sequence) as peer:
+        requested = route_to_peer(monkeypatch, peer)
+        rejected = client.post(PATH, headers=authorized, json=request)
+        assert rejected.status_code == status
+        assert message in rejected.json()["detail"]
+        assert db_session.exec(select(Game)).all() == []
+        assert db_session.exec(select(AnalysisJob)).all() == []
+        assert len(peer.requests) == 3  # no automatic retries or older-month fetches
+
+        recovered = client.post(PATH, headers=authorized, json=request)
+        assert recovered.status_code == 200, recovered.text
+        result = recovered.json()
+        assert (result["imported_count"], result["duplicate_count"], result["skipped_count"]) == (
+            2,
+            0,
+            1,
+        )
+        imported = [db_session.get(Game, UUID(game["id"])) for game in result["games"]]
+        assert all(game is not None for game in imported)
+        assert [game.pgn for game in imported if game is not None] == [pgn(101), pgn(102)]
+
+        repeated = client.post(PATH, headers=authorized, json=request)
+        assert repeated.status_code == 200
+        assert repeated.json()["duplicate_count"] == 2
+        assert repeated.json()["imported_count"] == 0
+
+    assert requested == [prefix + suffix for suffix in ("archives", "2026/11", "2026/10")] * 3
+    assert peer.requests == [httpx.URL(url).path for url in requested]
+    assert peer.authorizations == [None] * 9
+    games = db_session.exec(select(Game)).all()
+    assert {game.pgn for game in games} == {pgn(101), pgn(102)}
+    assert {game.owner_player_id for game in games} == {"local-owner"}
+    analysis_jobs = db_session.exec(select(AnalysisJob)).all()
+    assert len(analysis_jobs) == 2
+    assert {job.game_id for job in analysis_jobs} == {game.id for game in games}
+
+
+def test_loopback_lichess_interrupted_invalid_and_recovered_stream(
+    client: TestClient,
+    db_session: Session,
+    authorized: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    payload = PGN.encode()
+    with serve(
+        Reply(status=429, headers=(("Retry-After", "60"),)),
+        Reply(payload, interrupted=True),
+        Reply(b"\xffinvalid"),
+        Reply(payload, chunked=True),
+        Reply(payload, chunked=True),
+    ) as peer:
+        requested = route_to_peer(monkeypatch, peer)
+        request = {"source": "lichess", "username": "Alice", "max_games": 1}
+        for status, message in (
+            (429, "rate limit"),
+            (502, "network request failed"),
+            (502, "invalid PGN encoding"),
+        ):
+            response = client.post(PATH, headers=authorized, json=request)
+            assert response.status_code == status
+            assert message in response.json()["detail"]
+            assert db_session.exec(select(Game)).all() == []
+            assert db_session.exec(select(AnalysisJob)).all() == []
+
+        response = client.post(PATH, headers=authorized, json=request)
+        assert response.status_code == 200, response.text
+        assert response.json()["imported_count"] == 1
+        repeated = client.post(PATH, headers=authorized, json=request)
+        assert repeated.status_code == 200
+        assert repeated.json()["duplicate_count"] == 1
+        assert repeated.json()["games"] == []
+
+    assert len(requested) == len(peer.requests) == 5
+    assert len(set(requested)) == len(set(peer.requests)) == 1
+    url = httpx.URL(requested[0])
+    assert url.host == "lichess.org" and url.path == "/api/games/user/Alice"
+    assert url.params["max"] == "1" and url.params["sort"] == "dateDesc"
+    assert peer.requests == [url.raw_path.decode()] * 5
+    assert peer.authorizations == [None] * 5
+    game = db_session.exec(select(Game)).one()
+    assert game.pgn == PGN and game.moves == ["e2e4", "e7e5"]
+    assert game.owner_player_id == "local-owner"
+    assert db_session.exec(select(AnalysisJob)).one().game_id == game.id

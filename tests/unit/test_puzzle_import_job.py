@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import runpy
 import threading
@@ -34,6 +35,7 @@ from spot64.puzzle_import_job import (
     validate_puzzle_path,
 )
 from tests.streaming import disconnect_stream
+from tests.support.http_peer import Reply, serve
 
 TOKEN = "import-test-shell-token"
 CSV = (
@@ -390,6 +392,69 @@ def app_for(job: PuzzleImportJob) -> FastAPI:
     app.include_router(router)
     add_desktop_security(app, TOKEN)
     return app
+
+
+def test_loopback_download_failures_then_recovery_through_desktop_api(
+    engine: Engine, source: Path, tmp_path: Path
+) -> None:
+    with Session(engine) as session:
+        import_puzzles(session, source)
+    original = dict(catalog(engine))
+    payload = zstandard.ZstdCompressor().compress(CSV.replace("fixture,", "recovered,").encode())
+    download = Reply(payload, chunked=True, headers=(("ETag", '"synthetic-v1"'),))
+    with serve(
+        Reply(status=429, headers=(("Retry-After", "60"),)),
+        Reply(payload, interrupted=True),
+        Reply(b"not a zstd file"),
+        download,
+        download,
+    ) as peer:
+        url = f"{peer.url}/puzzles.csv.zst"
+        data_dir = tmp_path / "imports"
+        job = PuzzleImportJob(engine, data_dir, download_url=url)
+        endpoint = "/v1/app/puzzle-import"
+        try:
+            with TestClient(app_for(job), headers={"X-Spot64-Shell-Token": TOKEN}) as client:
+                for attempt in range(1, 4):
+                    assert client.post(endpoint, json={"source": "download"}).status_code == 202
+                    terminal = finished(job)
+                    state = client.get(endpoint).json()
+                    assert state["status"] == terminal.status == "failed"
+                    assert state["summary"] is None and state["error"]
+                    assert url not in state["error"]
+                    assert dict(catalog(engine)) == original
+                    assert list(data_dir.iterdir()) == []
+                    assert len(peer.requests) == attempt
+
+                for expected_inserted in (1, 0):
+                    assert client.post(endpoint, json={"source": "download"}).status_code == 202
+                    terminal = finished(job)
+                    assert terminal.status == "succeeded", terminal.error
+                    state = client.get(endpoint).json()
+                    assert state["status"] == "succeeded"
+                    assert state["summary"] == {
+                        "accepted": 1,
+                        "inserted": expected_inserted,
+                        "existing": 1 - expected_inserted,
+                        "read": 1,
+                    }
+                    assert list(data_dir.iterdir()) == []
+                    rows = dict(catalog(engine))
+                    assert set(rows) == {"lichess:fixture", "lichess:recovered"}
+                    assert rows["lichess:fixture"] == original["lichess:fixture"]
+                    recovered = rows["lichess:recovered"]
+                    assert recovered["moves"] == ["e2e4", "e7e5", "g1f3", "b8c6"]
+                    assert recovered["themes"] == ["opening", "short"]
+                    provenance = recovered["provenance"]
+                    assert provenance["url"] == url
+                    assert provenance["origin"] == "download"
+                    assert provenance["etag"] == '"synthetic-v1"'
+                    assert provenance["sha256"] == hashlib.sha256(payload).hexdigest()
+                    assert provenance["compressed_size"] == len(payload)
+        finally:
+            job.close()
+    assert peer.requests == ["/puzzles.csv.zst"] * 5
+    assert peer.authorizations == [None] * 5
 
 
 @pytest.mark.parametrize("method", ["GET", "POST", "DELETE"])

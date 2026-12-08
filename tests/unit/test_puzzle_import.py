@@ -33,6 +33,7 @@ from spot64.content.puzzle_import import (
     read_lesson,
 )
 from spot64.desktop_import import ImportCancelled, run_import
+from tests.support.http_peer import Reply, serve
 
 HEADERS = [
     "PuzzleId",
@@ -806,6 +807,76 @@ def test_cli_download_shows_progress_on_stderr_and_one_json_document(
         assert not any("%" in line or "left" in line for line in downloads)
     assert shown[-1] == "Importing    100 / 100 puzzles kept  ·  100 rows read"
     assert not list(tmp_path.glob("*.part"))
+
+
+def test_loopback_cli_keeps_previous_download_on_interruption_and_recovers(
+    database: Engine,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(puzzles_cli, "engine", database)
+    monkeypatch.setattr(puzzles_cli, "create_db_and_tables", lambda: None)
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
+    original = compressed_csv([puzzle("original")])
+    recovered = compressed_csv([puzzle("recovered"), puzzle("invalid", Moves="not-a-move")])
+    output = tmp_path / "lichess_db_puzzle.csv.zst"
+    with serve(
+        Reply(original),
+        Reply(status=429),
+        Reply(recovered, interrupted=True),
+        Reply(b"not a zstd file"),
+        Reply(recovered, chunked=True),
+        Reply(recovered, chunked=True),
+    ) as peer:
+        url = f"{peer.url}/puzzles.csv.zst"
+        monkeypatch.setattr(
+            "sys.argv",
+            ["spot64-cli", "puzzles", "import", "--download", "--url", url]
+            + ["--data-dir", str(tmp_path), "--quiet", "--json"],
+        )
+
+        def invoke(expected_exit: int) -> dict[str, object]:
+            with pytest.raises(SystemExit) as result:
+                main()
+            assert result.value.code == expected_exit
+            captured = capsys.readouterr()
+            if expected_exit:
+                assert not captured.out and "Puzzle import failed" in captured.err
+                return {}
+            assert not captured.err
+            return json.loads(captured.out)
+
+        assert invoke(0)["inserted"] == 1
+        assert output.read_bytes() == original
+        for attempt in range(2, 4):
+            invoke(1)
+            assert output.read_bytes() == original
+            assert list(tmp_path.iterdir()) == [output]
+            with Session(database) as session:
+                assert [row.id for row in session.exec(select(ContentItem))] == ["lichess:original"]
+            assert len(peer.requests) == attempt
+
+        # A complete but malformed download is saved by the CLI, but cannot enter the catalog.
+        invoke(1)
+        with Session(database) as session:
+            assert [row.id for row in session.exec(select(ContentItem))] == ["lichess:original"]
+        for inserted in (1, 0):
+            result = invoke(0)
+            assert result["inserted"] == inserted
+            assert result["existing"] == 1 - inserted
+            assert result["skipped"] == {"invalid_parity": 1}
+            assert output.read_bytes() == recovered
+            assert list(tmp_path.iterdir()) == [output]
+            with Session(database) as session:
+                rows = {row.id: row.payload for row in session.exec(select(ContentItem))}
+                assert set(rows) == {"lichess:original", "lichess:recovered"}
+                provenance = rows["lichess:recovered"]["provenance"]
+                assert provenance["url"] == url
+                assert provenance["sha256"] == hashlib.sha256(recovered).hexdigest()
+    assert peer.requests == ["/puzzles.csv.zst"] * 6
+    assert peer.authorizations == [None] * 6
 
 
 def test_cli_quiet_writes_no_progress(
