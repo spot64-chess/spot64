@@ -5,12 +5,14 @@ The receipt is an advisory, read-only view of one published version, not a relea
 From the repository checkout, with `gh` available:
 
 ```sh
-python scripts/release/receipt.py v0.3.0 48078616910 --candidate-issue 251
+python scripts/release/receipt.py v0.3.0 48078616910 --release-issue 249 --candidate-issue 251
 ```
 
 Supply the exact publishing run, not a dry run or the rolling `preview` release. The command obtains the peeled tag, release and asset IDs/digests, current run attempt and job conclusions from GitHub's read-only API. Numeric Preview reservations identify the publishing run even when the trigger commit differs from the selected build commit. A successful job is reported as a workflow outcome, not independent verification of every subsequently published asset. The receipt distinguishes a Stable candidate from a promoted Stable and an automatic Preview; the latter does not require manual acceptance or a `.deb`.
 
 The receipt also links the CI and Desktop runs for the exact source and relevant branch (`main` or `release/X.Y`), and lists the publishing run's retained/expired artifacts. These are reported metadata, not evidence that the artifacts were downloaded or inspected. The Preview gate job remains the authority for the same-day check. With `--candidate-issue`, it links the exact version's tracking issue and reports each machine's checkbox separately from its recorded acceptance; an absent checkbox or missing result never counts as clean.
+
+Supply `--release-issue` for the exact version's release tracking issue (titled `Release X.Y.Z`), and repeat `--follow-up-issue` for any known release-specific issues or pull requests. A follow-up must name the exact `vX.Y.Z` tag in its title or link to its release page in the issue body. The receipt observes each supplied issue's current state through GitHub: only release-bound open issues appear in `follow_up_issues`; closed issues and merged or open pull requests are recorded separately. Mismatches, failed lookups and omitted issue references are explicitly `unavailable`. This is a report of the supplied references, not an exhaustive search for defects. Issue tracking statuses describe metadata availability, not test or release readiness, and do not change the aggregate verification status.
 
 ## Recording existing checks
 

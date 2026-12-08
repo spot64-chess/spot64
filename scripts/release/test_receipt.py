@@ -1,6 +1,9 @@
 import copy
+import re
+import subprocess
+from pathlib import Path
 
-from receipt import JOBS, MACHINES, REQUIRED_ASSETS, URL, asset_checks, build_receipt
+from receipt import JOBS, MACHINES, REQUIRED_ASSETS, URL, asset_checks, build_receipt, lookup_issue
 
 
 def fixture():
@@ -54,6 +57,7 @@ def fixture():
     candidate = {
         "number": 251,
         "title": f"Test {tag}",
+        "state": "open",
         "body": "- [x] `mac`\n- [ ] `linux-5090`\nprivate",
     }
     source_runs = {
@@ -152,3 +156,75 @@ def test_preview_acceptance_and_deb_not_applicable():
     assert receipt["asset_inventory"][".deb"]["status"] == "not_applicable"
     assert receipt["acceptance"]["mac"]["status"] == "not_applicable"
     assert receipt["candidate_issue"] is None
+    assert receipt["candidate_tracking"]["status"] == "not_applicable"
+
+
+def test_release_bound_issue_states():
+    tag = "v0.3.0"
+    release = {"number": 249, "title": "Release 0.3.0", "state": "open"}
+    follow_ups = (
+        {"number": 1, "title": f"Fix {tag} on Linux", "state": "open"},
+        {"number": 2, "title": f"Fixed {tag}", "state": "closed"},
+        {
+            "number": 3,
+            "title": f"Patch {tag}",
+            "state": "closed",
+            "pull_request": {"merged_at": "2026-12-08T01:00:00Z"},
+        },
+        {"number": 4, "title": "Patch v0.3.01", "state": "open"},
+        {"number": 5, "lookup_failed": True},
+        {
+            "number": 6,
+            "title": "Install defect",
+            "state": "open",
+            "body": f"Observed on {URL}/releases/tag/{tag}",
+        },
+        {"number": 7, "title": f"Patch {tag}", "state": "open", "pull_request": {}},
+        {
+            "number": 8,
+            "title": "Issue on a preview",
+            "state": "open",
+            "body": f"Observed on {URL}/releases/tag/{tag}-preview.20261208.1",
+        },
+    )
+    receipt = build_receipt(*fixture(), release_issue=release, follow_ups=follow_ups)
+    assert set(receipt["follow_up_issues"]) == {f"{URL}/issues/{n}" for n in (1, 6, 249, 251)}
+    assert receipt["release_tracking"]["state"] == "open"
+    observations = {row["number"]: row for row in receipt["follow_up_tracking"]["issues"]}
+    assert observations[2]["state"] == "closed"
+    assert observations[3]["state"] == "merged"
+    assert observations[3]["kind"] == "pull_request"
+    assert observations[4]["reason"] == observations[8]["reason"] == "issue_release_mismatch"
+    assert observations[5]["reason"] == "issue_lookup_failed"
+    assert receipt["follow_up_tracking"]["status"] == "unavailable"
+
+
+def test_candidate_tracking_unavailable():
+    args = fixture()
+    args[6]["title"] = "Test v0.4.0"
+    receipt = build_receipt(*args)
+    assert receipt["candidate_issue"] is None
+    assert receipt["candidate_tracking"]["reason"] == "issue_release_mismatch"
+    assert receipt["candidate_progress"]["mac"] == "unavailable"
+    assert receipt["release_tracking"]["reason"] == "issue_not_supplied"
+    assert receipt["follow_up_issues"] == []
+    args[6]["lookup_failed"] = True
+    assert build_receipt(*args)["candidate_tracking"]["reason"] == "issue_lookup_failed"
+
+
+def test_issue_lookup_failure(monkeypatch):
+    def fail(path):
+        raise subprocess.CalledProcessError(1, path)
+
+    monkeypatch.setattr("receipt.api", fail)
+    assert lookup_issue(251) == {"number": 251, "lookup_failed": True}
+
+
+def test_receipt_workflow_job_name_contract():
+    workflow = (Path(__file__).resolve().parents[2] / ".github/workflows/release.yml").read_text()
+    names = set(re.findall(r"(?m)^    name: (.+)$", workflow))
+    matrix_name = next(name for name in names if "${{ matrix.os }}" in name)
+    names.remove(matrix_name)
+    for os in re.findall(r"(?m)^          - os: (.+)$", workflow):
+        names.add(matrix_name.replace("${{ matrix.os }}", os))
+    assert set(JOBS) == names

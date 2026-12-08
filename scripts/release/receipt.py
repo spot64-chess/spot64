@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from preview import PREVIEW_RESERVATION, PREVIEW_TAG, STABLE_VERSION
+from preview import GATE_JOB, PREVIEW_RESERVATION, PREVIEW_TAG, STABLE_VERSION, UPLOAD_JOB
 
 REPO = "spot64-chess/spot64"
 URL = f"https://github.com/{REPO}"
@@ -15,13 +15,13 @@ WORKFLOW = ".github/workflows/release.yml"
 MACHINES = ("mac", "linux-5090", "windows-4080", "mac-old", "integration")
 JOBS = (
     "Select exact commit and release version",
-    "Wait for CI and Desktop to pass on main",
+    GATE_JOB,
     "Signed build (macos-15)",
     "Signed build (ubuntu-22.04)",
     "Signed build (windows-latest)",
     "Verify signatures and updater manifest",
     "Attest verified assets",
-    "Publish verified assets and update the Preview feed",
+    UPLOAD_JOB,
 )
 OUTCOMES = {"passed", "failed", "unavailable", "not_applicable"}
 REQUIRED_ASSETS = (
@@ -55,6 +55,68 @@ def public_link(link: Any) -> bool:
             re.escape(URL) + r"/(?:issues/\d+(?:#issuecomment-\d+)?|actions/runs/\d+(?:/job/\d+)?)",
             link,
         )
+    )
+
+
+def lookup_issue(number: int | None) -> dict[str, Any] | None:
+    if number is None:
+        return None
+    try:
+        row = api(f"issues/{number}")
+    except (subprocess.CalledProcessError, OSError, ValueError):
+        return {"number": number, "lookup_failed": True}
+    if not isinstance(row, dict) or row.get("number") != number:
+        return {"number": number, "lookup_failed": True}
+    return row
+
+
+def observe_issue(
+    tag: str,
+    row: dict[str, Any] | None,
+    role: str,
+    *,
+    applicable: bool = True,
+) -> dict[str, Any]:
+    """Observe only public issue identity/state; check its release association."""
+    if not applicable:
+        return result("not_applicable", role=role)
+    if row is None:
+        return result("unavailable", role=role, reason="issue_not_supplied")
+    number = row["number"]
+    if row.get("lookup_failed"):
+        return result("unavailable", role=role, number=number, reason="issue_lookup_failed")
+    pull_request = row.get("pull_request")
+    kind = "pull_request" if pull_request is not None else "issue"
+    state = "merged" if pull_request and pull_request.get("merged_at") else row.get("state")
+    if state not in {"open", "closed", "merged"}:
+        return result("unavailable", role=role, number=number, reason="issue_state_unavailable")
+    title = row.get("title", "")
+    if role == "candidate":
+        matched = kind == "issue" and title == f"Test {tag}"
+    elif role == "release":
+        matched = kind == "issue" and title in {f"Release {tag[1:]}", f"Release {tag}"}
+    else:
+        # A supplied follow-up needs an explicit version in its title or a link
+        # to this immutable release, never a general milestone or historical fix.
+        matched = bool(
+            re.search(rf"(?<![\w.]){re.escape(tag)}(?![\w.-])", title)
+            or re.search(
+                rf"{re.escape(URL)}/releases/tag/{re.escape(tag)}(?![\w./-])",
+                row.get("body") or "",
+            )
+        )
+    fields = {
+        "role": role,
+        "number": number,
+        "kind": kind,
+        "state": state,
+        "url": f"{URL}/{'pull' if kind == 'pull_request' else 'issues'}/{number}",
+        "basis": "issue_metadata",
+    }
+    return (
+        result("passed", **fields)
+        if matched
+        else result("unavailable", reason="issue_release_mismatch", **fields)
     )
 
 
@@ -118,6 +180,8 @@ def build_receipt(
     candidate: dict[str, Any] | None,
     source_runs: dict[str, list[dict[str, Any]]],
     artifacts: list[dict[str, Any]],
+    release_issue: dict[str, Any] | None = None,
+    follow_ups: tuple[dict[str, Any], ...] = (),
 ) -> dict[str, Any]:
     tag = release["tag_name"]
     reservation = PREVIEW_RESERVATION.fullmatch(annotation.strip())
@@ -196,11 +260,22 @@ def build_receipt(
                 conclusion=conclusion,
                 url=f"{URL}/actions/runs/{run['id']}/job/{job['id']}",
             )
-    candidate_link = None
-    if candidate and candidate.get("title") == f"Test {tag}" and not preview:
-        candidate_link = f"{URL}/issues/{candidate['number']}"
+    candidate_tracking = observe_issue(tag, candidate, "candidate", applicable=not preview)
+    candidate_link = (
+        candidate_tracking.get("url") if candidate_tracking["status"] == "passed" else None
+    )
+    release_tracking = observe_issue(tag, release_issue, "release")
+    follow_up_tracking = [observe_issue(tag, row, "follow_up") for row in follow_ups]
+    observed_issues = [release_tracking, candidate_tracking, *follow_up_tracking]
+    open_issues = sorted(
+        {
+            row["url"]
+            for row in observed_issues
+            if row["status"] == "passed" and row["kind"] == "issue" and row["state"] == "open"
+        }
+    )
     # Never interpret a checked tracking box as verified acceptance.
-    candidate_progress = {}
+    candidate_progress = dict.fromkeys(MACHINES, "not_applicable" if preview else "unavailable")
     if candidate_link and candidate:
         for machine in MACHINES:
             box = re.search(
@@ -288,13 +363,20 @@ def build_receipt(
         "asset_inventory": inventory,
         "workflow_checks": observed_jobs,
         "candidate_issue": candidate_link,
+        "candidate_tracking": candidate_tracking,
         "candidate_progress": candidate_progress,
         "source_workflow_checks": source_checks,
         "run_artifacts": artifact_links,
         "acceptance": acceptance,
-        "follow_up_issues": [
-            f"{URL}/issues/{number}" for number in (90, 169, 170, 171, 238, 240, 242, 243, 245)
-        ],
+        "release_tracking": release_tracking,
+        "follow_up_tracking": result(
+            "passed"
+            if follow_ups and all(row["status"] == "passed" for row in follow_up_tracking)
+            else "unavailable",
+            issues=follow_up_tracking,
+            **({"reason": "additional_issues_not_supplied"} if not follow_ups else {}),
+        ),
+        "follow_up_issues": open_issues,
     }
 
 
@@ -303,6 +385,14 @@ def main() -> None:
     parser.add_argument("tag")
     parser.add_argument("run", type=int, help="Exact publishing workflow run ID")
     parser.add_argument("--candidate-issue", type=int)
+    parser.add_argument("--release-issue", type=int, help="Exact version's release tracking issue")
+    parser.add_argument(
+        "--follow-up-issue",
+        type=int,
+        action="append",
+        default=[],
+        help="Known release-specific follow-up issue or PR (repeatable)",
+    )
     parser.add_argument(
         "--evidence", type=Path, help="Existing recorded outcomes, including exact identity"
     )
@@ -328,7 +418,13 @@ def main() -> None:
         )
         for job in page["jobs"]
     ]
-    candidate = api(f"issues/{args.candidate_issue}") if args.candidate_issue else None
+    candidate = lookup_issue(args.candidate_issue)
+    release_issue = lookup_issue(args.release_issue)
+    follow_ups = tuple(
+        row
+        for number in sorted(set(args.follow_up_issue))
+        if (row := lookup_issue(number)) is not None
+    )
     evidence = json.loads(args.evidence.read_text()) if args.evidence else {}
     source_runs = {
         name: [
@@ -358,6 +454,8 @@ def main() -> None:
                 candidate,
                 source_runs,
                 artifacts,
+                release_issue,
+                follow_ups,
             ),
             indent=2,
         )
