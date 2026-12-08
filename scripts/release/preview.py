@@ -175,15 +175,8 @@ def github(
     return json.loads(text) if text.strip() else None
 
 
-def preview_reservation(release: dict[str, Any]) -> re.Match[str] | None:
-    """The immutable UTC day and publishing run recorded before a patch tag is created."""
-    if not re.fullmatch(rf"v{STABLE_VERSION}", release["tag_name"]):
-        return None
-    return PREVIEW_RESERVATION.search(release.get("body") or "")
-
-
 def automatic_preview(release: dict[str, Any]) -> bool:
-    return bool(PREVIEW_TAG.fullmatch(release["tag_name"]) or preview_reservation(release))
+    return bool(PREVIEW_TAG.fullmatch(release["tag_name"]) or release.get("preview_day"))
 
 
 def is_published(release: dict[str, Any]) -> bool:
@@ -242,9 +235,9 @@ def stable_notes(tag: str, head: str) -> None:
             raise ValueError("Stable preparation must replace the legacy Unreleased section")
         if not re.search(rf"^## \[{re.escape(tag[1:])}\](?: |$)", changelog, re.M):
             raise ValueError(f"Stable preparation must add the change log section for {tag}")
-    releases, _ = published_releases()
+    tags, reservations = tag_inventory()
+    releases, _ = published_releases(reservations)
     previous = previous_stable(releases, tag[1:])
-    tags = tag_commits()
     write_notes(tags[f"v{previous}"] if previous else None, head)
 
 
@@ -284,15 +277,67 @@ def candidate_under_test(releases: list[dict[str, Any]], published: list[str]) -
     return tag if any(ref["ref"] == branch for ref in refs) else None
 
 
-def tag_commits() -> dict[str, str]:
-    pages = github("tags?per_page=100", paginate=True)
-    return {tag["name"]: tag["commit"]["sha"] for page in pages for tag in page}
+def tag_inventory() -> tuple[dict[str, str], dict[str, str]]:
+    """Fetch peeled commit IDs and immutable Preview reservations in one paginated query."""
+    owner, name = os.environ["GH_REPO"].split("/", 1)
+    query = """
+        query($owner: String!, $name: String!, $endCursor: String) {
+          repository(owner: $owner, name: $name) {
+            refs(refPrefix: "refs/tags/", first: 100, after: $endCursor) {
+              nodes { name target {
+                __typename oid ... on Tag { message target { __typename oid } }
+              } }
+              pageInfo { hasNextPage endCursor }
+            }
+          }
+        }
+    """
+    pages = json.loads(
+        subprocess.check_output(
+            [
+                "gh",
+                "api",
+                "graphql",
+                "--paginate",
+                "--slurp",
+                "-f",
+                f"owner={owner}",
+                "-f",
+                f"name={name}",
+                "-f",
+                f"query={query}",
+            ],
+            text=True,
+        )
+    )
+    tags: dict[str, str] = {}
+    reservations: dict[str, str] = {}
+    for page in pages:
+        for ref in page["data"]["repository"]["refs"]["nodes"]:
+            tag = ref["name"]
+            target = ref["target"]
+            if target["__typename"] == "Tag":
+                if re.fullmatch(rf"v{STABLE_VERSION}", tag):
+                    marker = PREVIEW_RESERVATION.fullmatch(target["message"].strip())
+                    if marker:
+                        reservations[tag] = marker[1]
+                target = target["target"]
+            if target["__typename"] != "Commit":
+                if re.fullmatch(rf"v{STABLE_VERSION}", tag) or PREVIEW_TAG.fullmatch(tag):
+                    raise ValueError(f"Release tag {tag} must point to a commit")
+                continue
+            tags[tag] = target["oid"]
+    return tags, reservations
 
 
-def published_releases() -> tuple[list[dict[str, Any]], list[str]]:
-    """Every visible release and published automatic Preview tags, newest first."""
+def published_releases(reservations: dict[str, str]) -> tuple[list[dict[str, Any]], list[str]]:
+    """Every visible release, classified by immutable tag identity, not its description."""
     pages = github("releases?per_page=100", paginate=True)
-    releases = [release for page in pages for release in page]
+    releases = [
+        {**release, "preview_day": reservations.get(release["tag_name"])}
+        for page in pages
+        for release in page
+    ]
     published = sorted(
         (r["tag_name"] for r in releases if is_published(r) and automatic_preview(r)),
         key=version_order,
@@ -342,31 +387,20 @@ def preview_base(version: str, tags: Collection[str], releases: list[dict[str, A
 
 
 def preview_reservations(
-    tags: Collection[str], releases: list[dict[str, Any]]
+    tags: Collection[str], releases: list[dict[str, Any]], reservations: dict[str, str]
 ) -> tuple[dict[str, str], list[str]]:
     """Map automatic tags to UTC days and find owner tags awaiting publication."""
     known = {r["tag_name"]: r for r in releases}
-    days: dict[str, str] = {}
+    days = dict(reservations)
     pending: list[str] = []
     patch = patch_previews(releases)
     for tag in tags:
         if legacy := PREVIEW_TAG.fullmatch(tag):
             days[tag] = legacy[2]
             continue
-        if not patch or not re.fullmatch(rf"v{STABLE_VERSION}", tag):
+        if not patch or not re.fullmatch(rf"v{STABLE_VERSION}", tag) or tag in reservations:
             continue
-        if tag in known:
-            marker = preview_reservation(known[tag])
-        else:
-            # An upload may have reserved a tag but not yet created its release.
-            ref = github(f"git/ref/tags/{tag}")["object"]
-            marker = None
-            if ref["type"] == "tag":
-                annotation = github(f"git/tags/{ref['sha']}")["message"]
-                marker = PREVIEW_RESERVATION.fullmatch(annotation.strip())
-        if marker:
-            days[tag] = marker[1]
-        elif tag not in known or not is_published(known[tag]):
+        if tag not in known or not is_published(known[tag]):
             pending.append(tag)
     return days, pending
 
@@ -541,13 +575,14 @@ def held(
     tags: dict[str, str],
     releases: list[dict[str, Any]],
     published: list[str],
+    reservations: dict[str, str],
     today: str,
 ) -> str | None:
     """Why main's `head`, carrying `version`, gets no Preview build `today` (UTC, YYYYMMDD)."""
     previous = previous_build(releases)
     if previous and tags.get(previous) == head:
         return "main has not changed since the last published build."
-    days, pending = preview_reservations(tags, releases)
+    days, pending = preview_reservations(tags, releases, reservations)
     # An incomplete publication owns its UTC day too.
     if today_tags := [tag for tag, day in days.items() if day == today]:
         return f"today already has a Preview build, {max(today_tags, key=version_order)}."
@@ -574,9 +609,11 @@ def gate(head: str) -> None:
     timeout. A UTC day gets at most one Preview build, however many runs start.
     """
     now = datetime.now(UTC)
-    tags = tag_commits()
-    releases, published = published_releases()
-    if reason := held(head, main_version(), tags, releases, published, f"{now:%Y%m%d}"):
+    tags, reservations = tag_inventory()
+    releases, published = published_releases(reservations)
+    if reason := held(
+        head, main_version(), tags, releases, published, reservations, f"{now:%Y%m%d}"
+    ):
         summary(f"Preview skipped: {reason}")
         return
     day = now.replace(hour=0, minute=0, second=0, microsecond=0)
@@ -712,12 +749,12 @@ def plan(mode: str, head: str, day: str | None = None) -> None:
     A `preview` plan runs after the gate, which decided that `head` gets a Preview build.
     """
     now = datetime.strptime(day, "%Y%m%d").replace(tzinfo=UTC) if day else datetime.now(UTC)
-    tags = tag_commits()
-    releases, published = published_releases()
+    tags, reservations = tag_inventory()
+    releases, published = published_releases(reservations)
     version = main_version()
     # The gate's checks again: a candidate can be published while the gate waits.
     if mode == "preview" and (
-        reason := held(head, version, tags, releases, published, f"{now:%Y%m%d}")
+        reason := held(head, version, tags, releases, published, reservations, f"{now:%Y%m%d}")
     ):
         summary(f"Preview skipped: {reason}")
         return

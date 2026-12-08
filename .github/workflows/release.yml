@@ -83,7 +83,7 @@ jobs:
       !cancelled() &&
       (needs.gate.result == 'skipped' || (needs.gate.result == 'success' && needs.gate.outputs.ready == 'true')) &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
-      (github.event_name != 'release' || (github.event.release.tag_name != 'preview' && !contains(github.event.release.tag_name, '-preview.') && !contains(github.event.release.body, '<!-- spot64-preview:')))
+      (github.event_name != 'release' || (github.event.release.tag_name != 'preview' && !contains(github.event.release.tag_name, '-preview.')))
     permissions:
       contents: read
       pull-requests: read
@@ -137,12 +137,19 @@ jobs:
             python scripts/release/preview.py plan "$MODE" "$SHA" "$PREVIEW_DAY"
           else
             if [[ "$MODE" == stable ]]; then
-              # Stable candidates must be owner-created annotated tags, not automatic Previews.
+              # Automatic patch Previews are identified solely by their immutable tag annotation.
               ref=$(gh api "repos/$GH_REPO/git/ref/tags/$STABLE_TAG")
               object=$(jq -er '.object | select(.type == "tag") | .sha' <<< "$ref")
-              gh api "repos/$GH_REPO/git/tags/$object" | jq -e --arg sha "$SHA" '
-                .object.type == "commit" and .object.sha == $sha and
-                (.message | contains("<!-- spot64-preview:") | not)' >/dev/null
+              annotation=$(gh api "repos/$GH_REPO/git/tags/$object")
+              jq -e --arg sha "$SHA" --arg tag "$STABLE_TAG" '
+                .tag == $tag and .object.type == "commit" and .object.sha == $sha' \
+                <<< "$annotation" >/dev/null
+              if jq -e '.message | test("^\\s*<!-- spot64-preview: [0-9]{8} [0-9]+ -->\\s*$")' \
+                <<< "$annotation" >/dev/null; then
+                echo "Skipping automatic Preview $STABLE_TAG." >> "$GITHUB_STEP_SUMMARY"
+                echo 'ready=false' >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
               python scripts/release/preview.py notes "$STABLE_TAG" "$SHA"
             fi
             printf 'ready=true\ntag=%s\n' "$STABLE_TAG" >> "$GITHUB_OUTPUT"
@@ -435,7 +442,7 @@ jobs:
                 gh api "repos/$GH_REPO/git/tags/$object" | jq -e \
                   --arg sha "$HEAD_SHA" --arg tag "$RELEASE_TAG" --arg marker "$marker" '
                     .tag == $tag and .object.type == "commit" and .object.sha == $sha and
-                    .message == $marker' >/dev/null
+                    (.message | gsub("^\\s+|\\s+$"; "")) == $marker' >/dev/null
               else
                 jq -e --arg sha "$HEAD_SHA" '.object.type == "commit" and .object.sha == $sha' \
                   <<< "$ref" >/dev/null
@@ -515,10 +522,14 @@ jobs:
               elif [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
                 # Reserve all previously assigned patch versions and retain their change logs.
                 # Only remove old installers and manifests, never the tag or release.
-                release=$(gh release view "$tag" --json isPrerelease,isDraft,body,assets)
-                jq -e '.isPrerelease and (.isDraft | not) and
-                  (.body | test("(?m)^<!-- spot64-preview: [0-9]{8} [0-9]+ -->$"))' \
-                  <<< "$release" >/dev/null
+                ref=$(gh api "repos/$GH_REPO/git/ref/tags/$tag")
+                object=$(jq -er '.object | select(.type == "tag") | .sha' <<< "$ref")
+                gh api "repos/$GH_REPO/git/tags/$object" | jq -e --arg tag "$tag" '
+                  .tag == $tag and .object.type == "commit" and
+                  (.message | test("^\\s*<!-- spot64-preview: [0-9]{8} [0-9]+ -->\\s*$"))' \
+                  >/dev/null
+                release=$(gh release view "$tag" --json isDraft,assets)
+                jq -e '.isDraft | not' <<< "$release" >/dev/null
                 jq -r '.assets[].name' <<< "$release" | while IFS= read -r asset; do
                   gh release delete-asset "$tag" "$asset" --yes
                 done

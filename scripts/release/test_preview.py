@@ -71,6 +71,11 @@ class Actions:
         # attempt, or a list with one per attempt.
         self.failed_job: dict[int, tuple[str, str] | list[tuple[str, str]]] = {}
 
+    def tag_inventory(self) -> tuple[dict[str, str], dict[str, str]]:
+        return self.tags, {
+            r["tag_name"]: r["preview_day"] for r in self.releases if r.get("preview_day")
+        }
+
     def add(
         self,
         workflow: str,
@@ -194,6 +199,7 @@ def run_gate(
     """Runs the gate on `head`, and returns the issue reports it made."""
     reports: list[tuple[str, str]] = []
     monkeypatch.setattr(preview, "github", actions)
+    monkeypatch.setattr(preview, "tag_inventory", actions.tag_inventory)
     monkeypatch.setattr(preview, "wait", lambda: None)
     monkeypatch.setattr(preview, "report", lambda title, body: reports.append((title, body)))
     monkeypatch.setattr(preview, "ROOT", tmp_path)
@@ -617,6 +623,7 @@ def auto(tag: str, day: str = "20261208", assets: bool = True) -> dict[str, Any]
         **stable(tag)[0],
         "prerelease": True,
         "body": f"## Change log\n\n<!-- spot64-preview: {day} 123 -->",
+        "preview_day": day,
         "assets": [{"name": "latest.json"}] if assets else [],
     }
 
@@ -649,6 +656,7 @@ def test_plan_uses_incremental_notes_and_cuts_over_only_after_stable(
     ]
     actions = Actions("head", {r["tag_name"]: f"sha-{r['tag_name']}" for r in rows}, rows)
     monkeypatch.setattr(preview, "github", actions)
+    monkeypatch.setattr(preview, "tag_inventory", actions.tag_inventory)
     monkeypatch.setattr(preview, "ROOT", tmp_path)
     monkeypatch.setattr(preview, "main_version", lambda: max("0.3.0", stable_tag[1:]))
     monkeypatch.chdir(tmp_path)
@@ -666,20 +674,68 @@ def test_plan_uses_incremental_notes_and_cuts_over_only_after_stable(
     assert ("<!-- spot64-preview: 20261209 987 -->" in body) == ("-preview." not in expected)
 
 
-def test_patch_daily_guard_reserves_incomplete_tags_and_holds_owner_tag(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_patch_daily_guard_reserves_incomplete_tags_and_holds_owner_tag() -> None:
     rows = stable("v0.3.0")
     tags = {"v0.3.0": "stable", "v0.3.1": "older"}
-    responses: dict[str, Any] = {
-        "git/ref/tags/v0.3.1": {"object": {"type": "tag", "sha": "annotation"}},
-        "git/tags/annotation": {"message": "<!-- spot64-preview: 20261208 123 -->"},
-    }
-    monkeypatch.setattr(preview, "github", lambda endpoint: responses[endpoint])
-    assert "today already has" in str(preview.held("head", "0.3.0", tags, rows, [], "20261208"))
-    assert preview.held("head", "0.3.0", tags, rows, [], "20261209") is None
-    responses["git/tags/annotation"]["message"] = "Owner candidate"
-    assert "owner release tag" in str(preview.held("head", "0.3.0", tags, rows, [], "20261209"))
+    reservations = {"v0.3.1": "20261208"}
+    assert "today already has" in str(
+        preview.held("head", "0.3.0", tags, rows, [], reservations, "20261208")
+    )
+    assert preview.held("head", "0.3.0", tags, rows, [], reservations, "20261209") is None
+    assert "owner release tag" in str(preview.held("head", "0.3.0", tags, rows, [], {}, "20261209"))
+
+
+def test_published_preview_identity_comes_only_from_annotated_tags(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def annotated(tag: str, message: str) -> dict[str, Any]:
+        return {
+            "name": tag,
+            "target": {
+                "__typename": "Tag",
+                "oid": f"object-{tag}",
+                "message": message,
+                "target": {"__typename": "Commit", "oid": f"sha-{tag}"},
+            },
+        }
+
+    def page(*nodes: dict[str, Any]) -> dict[str, Any]:
+        return {"data": {"repository": {"refs": {"nodes": nodes}}}}
+
+    monkeypatch.setenv("GH_REPO", "spot64-chess/spot64")
+    monkeypatch.setattr(
+        preview.subprocess,
+        "check_output",
+        Mock(
+            return_value=json.dumps(
+                [
+                    page(annotated("v0.3.0", "Owner Stable\n")),
+                    page(
+                        annotated("v0.3.1", " <!-- spot64-preview: 20261208 123 -->\n"),
+                        annotated("v0.3.2", "Owner candidate"),
+                    ),
+                ]
+            )
+        ),
+    )
+    tags, reservations = preview.tag_inventory()
+    assert tags == {f"v0.3.{n}": f"sha-v0.3.{n}" for n in range(3)}
+    assert reservations == {"v0.3.1": "20261208"}
+    # Editing the release description or clearing its prerelease flag cannot promote it.
+    rows = stable("v0.3.0", "v0.3.1")
+    rows[1]["body"] = "Edited release notes"
+    monkeypatch.setattr(preview, "github", Actions("head", tags, rows))
+    releases, published = preview.published_releases(reservations)
+    assert published == ["v0.3.1"]
+    assert preview.latest_stable(releases) == "v0.3.0"
+    assert "today already has" in str(
+        preview.held("head", "0.3.0", tags, releases, published, reservations, "20261208")
+    )
+    # A marker copied into an owner release description does not make it automatic.
+    rows.append({**stable("v0.3.2")[0], "body": "<!-- spot64-preview: 20261208 123 -->"})
+    releases, published = preview.published_releases(reservations)
+    assert published == ["v0.3.1"]
+    assert preview.latest_stable(releases) == "v0.3.2"
 
 
 def test_pruning_preserves_patch_numbers_and_notes(
@@ -687,7 +743,9 @@ def test_pruning_preserves_patch_numbers_and_notes(
 ) -> None:
     rows = stable("v0.3.0") + [auto(f"v0.3.{n}", "20261207", assets=n != 1) for n in range(1, 12)]
     tags = {r["tag_name"]: f"sha-{r['tag_name']}" for r in rows}
-    monkeypatch.setattr(preview, "github", Actions("head", tags, rows))
+    actions = Actions("head", tags, rows)
+    monkeypatch.setattr(preview, "github", actions)
+    monkeypatch.setattr(preview, "tag_inventory", actions.tag_inventory)
     monkeypatch.setattr(preview, "ROOT", tmp_path)
     monkeypatch.setattr(preview, "main_version", lambda: "0.3.0")
     monkeypatch.setattr(preview, "range_notes", Mock(return_value=""))
@@ -790,7 +848,9 @@ def test_stable_notes_compare_only_previous_promoted_stable(
     rows = stable("v0.7.0") + [auto("v0.7.1"), auto("v0.7.2")]
     rows += [{**stable("v0.8.0")[0], "prerelease": True}]
     tags = {r["tag_name"]: f"sha-{r['tag_name']}" for r in rows}
-    monkeypatch.setattr(preview, "github", Actions("head", tags, rows))
+    actions = Actions("head", tags, rows)
+    monkeypatch.setattr(preview, "github", actions)
+    monkeypatch.setattr(preview, "tag_inventory", actions.tag_inventory)
     monkeypatch.setattr(preview, "ROOT", tmp_path)
     monkeypatch.chdir(tmp_path)
     notes = Mock(return_value="### Fixed\n\n- Clock.\n")
