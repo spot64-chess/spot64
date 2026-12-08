@@ -80,7 +80,7 @@ uv run --offline --no-sync pytest -q tests/integration/test_online_import_api.py
 These tests use synthetic games and a small compressed puzzle CSV, with a scripted HTTP
 service bound to `127.0.0.1` on a free port. No provider account, actual player data or
 external credentials are needed. The game import tests call the authenticated API and
-real Lichess and Chess.com adapters, changing only the network destination. Chess.com
+real Lichess and Chess.com adapters, using an isolated HTTP client directed at the loopback service. Chess.com
 history pages are fetched newest-first; Lichess returns a bounded PGN stream rather
 than multiple pages. The puzzle tests exercise the desktop import API and the operator
 CLI using the real downloader and importer with isolated catalog databases and files.
