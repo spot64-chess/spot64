@@ -33,6 +33,44 @@ pnpm --dir apps/spot64-web dev
 
 Vite defaults to `http://localhost:5173` and proxies `/v1` requests to the API at `http://127.0.0.1:8001`; client-only development still needs that API. `/health` and the API reference at `/docs` are on the API origin, not the Vite proxy.
 
+### Offline contributor demo
+
+To explore the real app without your player profile, a GPU or an API key, use the same disposable server and data seed as the design picture suite. The one-time prerequisites are those above, including a local CPU Stockfish 18+ and Playwright's Chromium. From the repository root:
+
+```sh
+uv sync --locked
+pnpm install --frozen-lockfile
+pnpm --dir apps/spot64-web exec playwright install chromium
+```
+
+The setup commands may need the network once. With these installed (or restored from local caches), the following command needs no downloads:
+
+```sh
+DEMO_EXPLORE=1 pnpm --dir apps/spot64-web exec playwright test -c tests/demo/playwright.config.ts --headed
+```
+
+Wait for the build and three game analyses to finish. Two isolated Chromium windows open: Anna has analysed reference/public-domain games and lessons, and New player has no games or lessons. The same seed imports a fourth unanalysed game, creates a coach link and installs a small CC0 mate-in-one puzzle sample. The input games and puzzle sample are fixed; generated account and game IDs, dates and actual engine responses need not be identical.
+
+Try these paths:
+
+- Anna: **Play**, select bot level 1 and White, start a game, and move the e-pawn. The real local engine replies.
+- **Review**: open a reference game, select a key moment and expand its retry. Or open the unanalysed game to see the start-analysis state.
+- **Analysis**: enter `e4` in the move field and wait for the engine's evaluation.
+- **Train**: request a lesson hint; **Puzzles** also works without downloading a library.
+- New player: open **Review** or **Train** for empty states. To see a real import error as Anna, import the unchanged `tests/fixtures/reference_amateur_game.pgn` again as White (it is already in Anna's games).
+
+Resume in Playwright Inspector or stop the command with Ctrl-C to close the demo. Set `DEMO_PORT=8267` if 8266 is already occupied; the launcher refuses to reuse a running server. Every run builds and imports into a fresh system temporary directory, ignores inherited `SPOT64_*` settings except `SPOT64_STOCKFISH_PATH`, and opens nonpersistent browser contexts with service workers blocked. It does not read your existing player database or browser profile. The temporary build and database remain in the system temporary directory after shutdown; they contain only this demo's data.
+
+For the focused, unattended check, leave out `DEMO_EXPLORE=1` and `--headed`:
+
+```sh
+pnpm --dir apps/spot64-web exec playwright test -c tests/demo/playwright.config.ts
+```
+
+It drives the real built web app and server: separate empty and populated players, a review retry, a keyboard analysis move, a lesson hint, a pointer move and engine reply, and a real duplicate-import rejection (HTTP 409). It checks that the displayed pages do not scroll sideways and saves screenshots under `test-results/offline-demo/` in the web client. It rejects requests to other web origins and does not substitute any API response. Inspect the pictures as well as the pass/fail result. This is not an operating-system network sandbox: do not choose explicit online operations such as account-name imports, puzzle downloads or installing a model while exploring.
+
+The demo uses real CPU Stockfish, but no local or hosted language model, and does not measure chess strength or explanation quality. Use [offline adapter checks](../../docs/adapter-fixtures.md) for deterministic engine and model protocol failures without Stockfish or Ollama. To check other real engines or an enabled real model, start a **separate disposable** normal source app with the documented [engine profiles](../../docs/engines.md) and [model evaluation setup](../../docs/evaluation/narrator-models.md); the demo launcher deliberately clears these settings. The browser demo neither runs a native desktop shell nor exercises updater/install behaviour: use the platform-specific [release testing guide](../../docs/release-testing.md) for those checks.
+
 ## Commands
 
 Run these commands from the repository root:
