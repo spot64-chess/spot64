@@ -38,6 +38,7 @@ def _seed(
     sequence: int = 1,
     original_fen: str = chess.STARTING_FEN,
     moves: list[str] | None = None,
+    maximum_attempts: int = 3,
 ) -> ContentItem:
     moves = moves or ["e2e4", "e7e5", "g1f3", "b8c6"]
     board = chess.Board(original_fen)
@@ -60,7 +61,11 @@ def _seed(
                 "lesson_id": f"lichess:{puzzle_id}",
                 "source": {"kind": "external", "fen": board.fen()},
                 "objective": {"type": "puzzle", "instruction": "Find the continuation."},
-                "interaction": {"input": "move", "maximum_attempts": 3, "solution": moves[1:]},
+                "interaction": {
+                    "input": "move",
+                    "maximum_attempts": maximum_attempts,
+                    "solution": moves[1:],
+                },
                 "verification": {"status": "source_verified"},
             },
         },
@@ -196,6 +201,25 @@ def test_wrong_submission_budget_and_stale_requests_do_not_spend_it(
     attempts = db_session.exec(select(ContentAttempt)).all()
     assert len(attempts) == 1 and not attempts[0].success
     assert not attempts[0].hint_assisted
+
+
+@pytest.mark.parametrize("maximum_attempts", [1, 5])
+def test_wrong_submission_budget_follows_the_lesson(
+    client: TestClient,
+    db_session: Session,
+    maximum_attempts: int,
+) -> None:
+    auth = _auth(client)
+    _seed(db_session, maximum_attempts=maximum_attempts)
+    run = _start(client, auth)
+    assert run["maximum_wrong_attempts"] == maximum_attempts
+    for wrong in range(1, maximum_attempts + 1):
+        response = _action(client, auth, run, "moves", move="a7a6")
+        assert response.status_code == 200, response.text
+        run = response.json()
+        assert run["wrong_attempts"] == wrong
+        assert run["maximum_wrong_attempts"] == maximum_attempts
+        assert run["state"] == ("failed" if wrong == maximum_attempts else "active")
 
 
 def test_requested_hints_are_scoped_to_current_turn_and_mark_assistance(

@@ -26,6 +26,8 @@ from spot64.content.puzzle_themes import replace_puzzle_themes
 from spot64.content.validate import validate_solution_line
 
 DEFAULT_PUZZLE_URL = "https://database.lichess.org/lichess_db_puzzle.csv.zst"
+# Wrong moves an imported puzzle allows; the run reads the lesson's own value.
+MAXIMUM_ATTEMPTS = 3
 _REQUIRED_COLUMNS = {
     "PuzzleId",
     "FEN",
@@ -250,7 +252,9 @@ def _materialize(
         lesson_id=puzzle.item_id,
         source=Source(kind="external", fen=board.fen()),
         objective=Objective(type="puzzle", instruction="Find and play the puzzle continuation."),
-        interaction=Interaction(input="move", maximum_attempts=3, solution=puzzle.moves[1:]),
+        interaction=Interaction(
+            input="move", maximum_attempts=MAXIMUM_ATTEMPTS, solution=puzzle.moves[1:]
+        ),
         verification=Verification(status="source_verified"),
     )
     return ContentItem(

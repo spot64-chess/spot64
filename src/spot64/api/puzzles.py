@@ -36,7 +36,6 @@ from spot64.persistence.database import get_session
 from spot64.providers.stockfish.pool import EnginePoolManager
 
 router = APIRouter(prefix="/v1/puzzles", tags=["puzzles"])
-MAX_WRONG_ATTEMPTS = 3
 RunState = Literal["active", "solved", "failed", "abandoned"]
 
 
@@ -62,7 +61,7 @@ class PuzzleRunRead(BaseModel):
     cursor: int
     revision: int
     wrong_attempts: int
-    maximum_wrong_attempts: int = MAX_WRONG_ATTEMPTS
+    maximum_wrong_attempts: int
     state: RunState
     hint_step: int
     hints: list[InsightStep]
@@ -178,6 +177,7 @@ def _safe_run(run: PuzzleRun, session: Session) -> PuzzleRunRead:
         cursor=run.cursor,
         revision=run.revision,
         wrong_attempts=run.wrong_attempts,
+        maximum_wrong_attempts=lesson.interaction.maximum_attempts,
         state=cast(RunState, run.state),
         hint_step=step,
         hints=hints,
@@ -513,7 +513,7 @@ def submit_puzzle_move(
         fen = board.fen()
     else:
         wrong += 1
-        state = "failed" if wrong >= MAX_WRONG_ATTEMPTS else "active"
+        state = "failed" if wrong >= lesson.interaction.maximum_attempts else "active"
         fen = run.fen
     return _update_run(
         run,
