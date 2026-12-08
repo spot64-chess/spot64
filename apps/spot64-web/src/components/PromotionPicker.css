@@ -1,0 +1,61 @@
+/* Over the board's squares, as .board-visualizations is, so the picker is placed in eighths of the board.
+   The layer takes every press on the board: a press outside the pieces takes the move back. */
+.promotion-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  width: var(--board-squares, calc(100% - 2 * var(--board-frame)));
+  height: var(--board-squares, calc(100% - 2 * var(--board-frame)));
+  margin: auto;
+}
+.promotion-layer__shade { position: absolute; inset: 0; }
+.promotion-layer--vertical .promotion-layer__shade { background: var(--walnut-3); opacity: .38; }
+.promotion-picker {
+  position: absolute;
+  box-sizing: border-box;
+  background: var(--ivory);
+  box-shadow: 0 0 0 2px var(--brass), 0 8px 24px var(--piece-lift);
+}
+.promotion-picker button {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--ivory);
+  cursor: pointer;
+}
+.promotion-picker button:hover { background: var(--brass-2); }
+.promotion-picker button:focus-visible { outline: 3px solid var(--walnut-3); outline-offset: -3px; }
+.promotion-picker img { width: 82%; height: 82%; pointer-events: none; transition: transform .08s; }
+.promotion-picker button:hover img, .promotion-picker button:focus-visible img { transform: scale(1.08); }
+@media (prefers-reduced-motion: reduce) { .promotion-picker img { transition: none; } }
+
+/* Vertical: one square wide on the promotion file, the queen on the promotion square. */
+.promotion-picker--vertical { display: flex; flex-direction: column; width: 12.5%; overflow: hidden; border-radius: 6px; }
+.promotion-picker--vertical.promotion-picker--from-top { top: 0; }
+.promotion-picker--vertical.promotion-picker--from-bottom { bottom: 0; flex-direction: column-reverse; }
+.promotion-picker--vertical button { flex: 1 1 0; box-shadow: inset 0 0 0 .5px var(--maple); }
+.promotion-picker--vertical button:first-child { background: var(--maple); }
+.promotion-picker--vertical button:first-child:hover { background: var(--brass-2); }
+
+/* Horizontal: a row next to the promotion square, kept inside the board at the a- and h-files. */
+.promotion-picker--horizontal {
+  --width: calc(var(--count) * 11.25% + (var(--count) - 1) * 6px + 16px);
+  display: grid;
+  grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+  gap: 6px;
+  width: var(--width);
+  left: clamp(4px, calc(var(--centre) - var(--width) / 2), calc(100% - var(--width) - 4px));
+  padding: 8px;
+  border-radius: 10px;
+}
+.promotion-picker--horizontal.promotion-picker--from-top { top: calc(12.5% + 8px); }
+.promotion-picker--horizontal.promotion-picker--from-bottom { bottom: calc(12.5% + 8px); }
+.promotion-picker--horizontal button { aspect-ratio: 1; border-radius: 8px; background: var(--maple); }
+.promotion-picker__arrow { position: absolute; z-index: 1; width: 14px; height: 14px; background: var(--ivory); transform: rotate(45deg); pointer-events: none; }
+.promotion-picker__arrow--below { top: calc(12.5% + 1px); box-shadow: -2px -2px 0 0 var(--brass); }
+.promotion-picker__arrow--above { bottom: calc(12.5% + 1px); box-shadow: 2px 2px 0 0 var(--brass); }

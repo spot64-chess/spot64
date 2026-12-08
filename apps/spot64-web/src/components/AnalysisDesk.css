@@ -89,7 +89,6 @@
   .analysis-desk .coach-board__frame { order: 1; margin: 0; align-self: center; max-width: min(var(--board-max), calc(100svh - var(--shell-clearance, 0px) - var(--space-8))); }
   .analysis-desk .evaluation-bar { order: 2; align-self: center; }
   .analysis-desk .replay-rail { order: 3; }
-  .analysis-desk .coach-board > [aria-label='Choose promotion piece'] { order: 2; }
   .analysis-desk .analysis-table > * { order: 4; }
   .analysis-desk .coach-board > :not(.coach-board__frame, .replay-rail) { order: 5; }
   .analysis-desk .analysis-notation { max-height: none; }

@@ -6,7 +6,7 @@ import { CoachBoard } from './CoachBoard';
 
 type MoveHandler = (from: Key, to: Key) => void;
 const board = vi.hoisted(() => ({ after: undefined as MoveHandler | undefined,
-  set: vi.fn(), destroy: vi.fn(), redrawAll: vi.fn(), free: undefined as boolean | undefined }));
+  set: vi.fn(), destroy: vi.fn(), redrawAll: vi.fn(), setPieces: vi.fn(), free: undefined as boolean | undefined }));
 vi.mock('chessground', () => ({ Chessground: (_: Element,
   config: { movable: { events: { after: MoveHandler }; free: boolean } }) => {
   board.after = config.movable.events.after;
@@ -173,6 +173,23 @@ describe('CoachBoard', () => {
     fireEvent.keyDown(screen.getByRole('button', { name: 'Promote to queen' }), { key: 'Escape' });
     expect(input).toHaveFocus();
     expect(screen.queryByRole('group', { name: 'Choose promotion piece' })).not.toBeInTheDocument();
+  });
+
+  it('holds the pawn on the promotion square and takes the move back on a press outside the picker', async () => {
+    const onMove = vi.fn();
+    render(<><CoachBoard fen="8/4P3/8/8/8/8/8/k6K w - - 0 1" onMove={onMove} /><button type="button">Elsewhere</button></>);
+    await move('e7', 'e8');
+    expect(board.setPieces).toHaveBeenLastCalledWith(new Map([['e7', undefined], ['e8', { role: 'pawn', color: 'white' }]]));
+    expect(board.set).toHaveBeenLastCalledWith(expect.objectContaining({ lastMove: ['e7', 'e8'] }));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Promote to knight' }));
+    expect(screen.getByRole('group', { name: 'Choose promotion piece' })).toBeInTheDocument();
+    const elsewhere = screen.getByRole('button', { name: 'Elsewhere' });
+    elsewhere.focus();
+    fireEvent.pointerDown(elsewhere);
+    expect(screen.queryByRole('group', { name: 'Choose promotion piece' })).not.toBeInTheDocument();
+    expect(elsewhere).toHaveFocus();
+    expect(board.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen: '8/4P3/8/8/8/8/8/k6K w - - 0 1', lastMove: [] }));
+    expect(onMove).not.toHaveBeenCalled();
   });
 
   it('shares busy and disabled guards across entry and pointer moves', async () => {

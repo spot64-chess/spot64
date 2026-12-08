@@ -133,6 +133,27 @@ export function saveGlide(glide: Glide): boolean {
   } catch { return false; }
 }
 
+/** Where the pieces for a promotion appear: a column along the promotion file, or a row next to the square. */
+export const PROMOTION_PICKER_OPTIONS = [
+  { value: 'vertical', label: 'Vertical' },
+  { value: 'horizontal', label: 'Horizontal' },
+] as const;
+export type PromotionPickerLayout = typeof PROMOTION_PICKER_OPTIONS[number]['value'];
+const PROMOTION_PICKER_KEY = 'spot64-promotion-picker';
+let sessionPromotionPicker: PromotionPickerLayout | undefined;
+
+export function readPromotionPicker(): PromotionPickerLayout {
+  return readChoice(PROMOTION_PICKER_KEY, PROMOTION_PICKER_OPTIONS, sessionPromotionPicker) ?? 'vertical';
+}
+
+export function savePromotionPicker(layout: PromotionPickerLayout): boolean {
+  sessionPromotionPicker = layout;
+  try {
+    localStorage.setItem(PROMOTION_PICKER_KEY, layout);
+    return true;
+  } catch { return false; }
+}
+
 /** How fast a game plays by itself. Auto needs a review: it hurries through quiet moves and
  * stops at each turning point. */
 export const REPLAY_SPEED_OPTIONS = [

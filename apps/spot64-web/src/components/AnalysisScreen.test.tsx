@@ -8,7 +8,7 @@ import { ANALYSIS_STORAGE_KEY, clearStoredAnalysis } from './analysisStorage';
 import { BUSY_RETRY_DELAYS_MS } from './useEngine';
 
 vi.mock('chessground', () => ({
-  Chessground: () => ({ set: vi.fn(), destroy: vi.fn(), redrawAll: vi.fn() }),
+  Chessground: () => ({ set: vi.fn(), destroy: vi.fn(), redrawAll: vi.fn(), setPieces: vi.fn() }),
 }));
 
 vi.mock('../api/client', async importOriginal => {

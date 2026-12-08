@@ -15,8 +15,10 @@ import { BoardIcon } from './BoardIcon';
 import { useBoardFit } from './useBoardFit';
 import '../pieces.css';
 import { boardAnimation } from '../boardAppearance';
+import { PromotionPicker } from './PromotionPicker';
 
 type Promotion = 'q' | 'r' | 'b' | 'n';
+const PROMOTIONS: readonly Promotion[] = ['q', 'n', 'r', 'b'];
 const EMPTY_VISUALIZATIONS: Visualization[] = [];
 interface CoachBoardProps {
   fen: string;
@@ -74,7 +76,6 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
   const element = useRef<HTMLDivElement>(null);
   const board = useRef<Api | null>(null);
   const entry = useRef<HTMLInputElement>(null);
-  const promotionButton = useRef<HTMLButtonElement>(null);
   const promotionOrigin = useRef<HTMLElement | null>(null);
   const entryButton = useRef<HTMLButtonElement>(null);
   const entryId = useId();
@@ -132,13 +133,14 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
       }
     }
     const color = game.turn() === 'w' ? 'white' : 'black';
+    const pending = promotion.current;
     const canPremove = !!latest.current.premoveColor && !latest.current.preview && !replay && navigator.onLine
       && promotion.current === null && animationRef.current === undefined;
     const waitingForOpponent = canPremove && color !== latest.current.premoveColor;
     board.current?.set({
       fen: animationRef.current ?? game.fen(), orientation: latest.current.orientation, turnColor: color,
       check: animationRef.current === undefined && game.isCheck(),
-      lastMove: last ? [last.from as Key, last.to as Key]
+      lastMove: pending ? [pending.from, pending.to] : last ? [last.from as Key, last.to as Key]
         : !replay && latest.current.lastMove ? [latest.current.lastMove.slice(0, 2) as Key, latest.current.lastMove.slice(2, 4) as Key] : [],
       movable: { color: waitingForOpponent ? latest.current.premoveColor : blocked ? undefined : color, dests: blocked ? undefined : dests },
       premovable: { enabled: canPremove },
@@ -146,6 +148,8 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
       drawable: { shapes: board.current?.state?.drawable.shapes ?? [] },
     });
     if (!canPremove) board.current?.cancelPremove?.();
+    // The pawn waits on the promotion square while its piece is chosen.
+    if (pending && animationRef.current === undefined) board.current?.setPieces(new Map([[pending.from, undefined], [pending.to, { role: 'pawn', color }]]));
     setMoves(history);
   }, []);
 
@@ -224,9 +228,6 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
   }, [gameEnded]);
   useEffect(() => { setAnimation(null); }, [fen, pgn, selectedPly, visualizations]);
   useEffect(() => { draw(); }, [animationFen, draw]);
-  useEffect(() => {
-    if (pendingPromotion) promotionButton.current?.focus();
-  }, [pendingPromotion]);
 
   useEffect(() => {
     if (resetAfterAttempt && !disabled && !moving.current) restore();
@@ -278,10 +279,19 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
     return () => window.removeEventListener('offline', cancelPremove);
   }, [cancelPremove]);
 
-  const cancelPromotion = () => {
+  const cancelPromotion = (keyboard: boolean) => {
     promotion.current = null;
     setPendingPromotion(null);
     draw();
+    if (keyboard) (promotionOrigin.current ?? entry.current)?.focus();
+  };
+
+  const choosePromotion = (piece: Promotion) => {
+    const pending = promotion.current;
+    if (!pending || latest.current.disabled) return;
+    promotion.current = null;
+    setPendingPromotion(null);
+    void applyMove(pending.from, pending.to, piece);
     (promotionOrigin.current ?? entry.current)?.focus();
   };
 
@@ -345,6 +355,8 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
         aria-busy={!ready || disabled || moving.current || pendingPromotion !== null}
         className="coach-board__ground" />
       <BoardVisualizations visualizations={visualizations} orientation={viewOrientation} fen={selectedFen ?? chess.current.fen()} />
+      {pendingPromotion !== null && <PromotionPicker square={pendingPromotion.to} orientation={viewOrientation}
+        colour={chess.current.turn() === 'w' ? 'white' : 'black'} pieces={PROMOTIONS} onChoose={choosePromotion} onCancel={cancelPromotion} />}
     </div>
     {controls}
     {premove && <div role="status">Premove {premove.slice(0, 2)} to {premove.slice(2)} queued.
@@ -419,18 +431,6 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
         <button type="button" onClick={() => setAnimation(null)}>Return to original position</button>
       </> : null}
     </div>)}
-    {pendingPromotion !== null && <div role="group" aria-label="Choose promotion piece"
-      onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); cancelPromotion(); } }}>
-      {(['q', 'r', 'b', 'n'] as const).map(piece => <button key={piece} ref={piece === 'q' ? promotionButton : undefined} type="button" onClick={() => {
-        const pending = promotion.current;
-        if (!pending || latest.current.disabled) return;
-        promotion.current = null;
-        setPendingPromotion(null);
-        void applyMove(pending.from, pending.to, piece);
-        (promotionOrigin.current ?? entry.current)?.focus();
-      }}>Promote to {piece === 'q' ? 'queen' : piece === 'r' ? 'rook' : piece === 'b' ? 'bishop' : 'knight'}</button>)}
-      <button type="button" onClick={cancelPromotion}>Cancel promotion</button>
-    </div>}
     {showMoves && <ol aria-label="Moves" data-testid={`${testId}-san-move-list`} className="coach-board__moves">
       {controlled && <li><button type="button" aria-current={selectedPly === 0 ? 'step' : undefined}
         disabled={onSelectedPlyChange === undefined} onClick={() => onSelectedPlyChange?.(0)}>Initial position</button></li>}

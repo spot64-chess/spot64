@@ -28,6 +28,7 @@ const chessgroundMock = vi.hoisted(() => ({
     drawable: { shapes: [] },
   },
   cancelPremove: vi.fn(),
+  setPieces: vi.fn(),
   redrawAll: vi.fn(),
   destroy: vi.fn(),
 }));
@@ -54,7 +55,7 @@ vi.mock('chessground', () => ({
     chessgroundMock.color = config.movable.color;
     chessgroundMock.premoveSet = config.premovable?.events?.set;
     return { set: chessgroundMock.set, redrawAll: chessgroundMock.redrawAll, destroy: chessgroundMock.destroy,
-      state: chessgroundMock.state, cancelPremove: chessgroundMock.cancelPremove };
+      state: chessgroundMock.state, cancelPremove: chessgroundMock.cancelPremove, setPieces: chessgroundMock.setPieces };
   },
 }));
 
