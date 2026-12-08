@@ -627,9 +627,44 @@ def server_data(server: Path) -> list[dict[str, Any]]:
     return components
 
 
+def dll_file_version(path: Path) -> str:
+    """Read the shipped PE's numeric file version, not its product or host version."""
+    pefile = importlib.import_module("pefile")
+    error = f"Missing or malformed VS_FIXEDFILEINFO file version: {path.name}"
+    try:
+        with pefile.PE(str(path), fast_load=True) as pe:
+            pe.parse_data_directories(
+                directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_RESOURCE"]]
+            )
+            headers = getattr(pe, "VS_VERSIONINFO", [])
+            records = getattr(pe, "VS_FIXEDFILEINFO", [])
+            if not records or len(headers) != len(records):
+                raise ValueError(error)
+            versions = set()
+            for header, record in zip(headers, records, strict=True):
+                ms, ls = record.FileVersionMS, record.FileVersionLS
+                if (
+                    header.ValueLength != 52
+                    or header.Type != 0
+                    or header.Length < 92
+                    or record.Signature != 0xFEEF04BD
+                    or record.StrucVersion != 0x00010000
+                    or any(
+                        type(value) is not int or not 0 <= value <= 0xFFFFFFFF for value in (ms, ls)
+                    )
+                ):
+                    raise ValueError(error)
+                versions.add(f"{ms >> 16}.{ms & 0xFFFF}.{ls >> 16}.{ls & 0xFFFF}")
+            if len(versions) != 1:
+                raise ValueError(error)
+            return versions.pop()
+    except (pefile.PEFormatError, AttributeError) as exc:
+        raise ValueError(error) from exc
+
+
 def windows_runtimes(server: Path) -> list[dict[str, Any]]:
-    """Windows: Microsoft's C and C++ runtime DLLs the frozen server carries, each file with
-    its digest. A DLL beside the server that is neither the interpreter's nor a runtime's
+    """Windows: Microsoft's C and C++ runtime DLLs the frozen server carries, grouped by
+    their actual file versions. A DLL that is neither the interpreter's nor a runtime's
     stops the list."""
     shipped = {path.name.lower(): path for path in (server / "_internal").glob("*.dll")}
     unknown = sorted(
@@ -642,21 +677,26 @@ def windows_runtimes(server: Path) -> list[dict[str, Any]]:
         raise ValueError(f"DLLs beside the frozen server with no listed component: {unknown}")
     components = []
     for name, terms, patterns in WINDOWS_RUNTIMES:
-        files = matching(shipped, patterns)
-        if files:
+        groups: dict[str, list[dict[str, Any]]] = {}
+        for file in matching(shipped, patterns):
+            path = shipped[file]
+            version = dll_file_version(path)
+            groups.setdefault(version, []).append(
+                {
+                    "type": "file",
+                    "name": path.name,
+                    "version": version,
+                    "hashes": hashes(path),
+                }
+            )
+        for version, files in sorted(groups.items()):
             components.append(
                 {
                     "type": "library",
                     "name": name,
+                    "version": version,
                     "licenses": licenses(None, terms),
-                    "components": [
-                        {
-                            "type": "file",
-                            "name": shipped[file].name,
-                            "hashes": hashes(shipped[file]),
-                        }
-                        for file in files
-                    ],
+                    "components": files,
                 }
             )
     return components

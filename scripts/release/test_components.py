@@ -9,6 +9,7 @@ import io
 import json
 import sys
 import tarfile
+from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -524,26 +525,116 @@ def test_windows_needs_the_windows_engines(root: Path) -> None:
     assert named(components.component_list(root, "windows-x86_64"), "Stockfish")["hashes"]
 
 
-def test_windows_lists_the_microsoft_runtimes_beside_the_server(root: Path) -> None:
+def fixed_info(major: int, minor: int, build: int, revision: int) -> SimpleNamespace:
+    return SimpleNamespace(
+        Signature=0xFEEF04BD,
+        StrucVersion=0x00010000,
+        FileVersionMS=(major << 16) | minor,
+        FileVersionLS=(build << 16) | revision,
+        ProductVersionMS=0,
+        ProductVersionLS=0,
+    )
+
+
+def fake_pefile(monkeypatch: pytest.MonkeyPatch, records: dict[str, list[SimpleNamespace]]) -> None:
+    def open_pe(path: str, *, fast_load: bool) -> Any:
+        fixed = records[Path(path).name]
+        return nullcontext(
+            SimpleNamespace(
+                VS_VERSIONINFO=[SimpleNamespace(ValueLength=52, Type=0, Length=92) for _ in fixed],
+                VS_FIXEDFILEINFO=fixed,
+                parse_data_directories=lambda **kwargs: None,
+            )
+        )
+
+    monkeypatch.setitem(
+        sys.modules,
+        "pefile",
+        SimpleNamespace(
+            PE=open_pe,
+            DIRECTORY_ENTRY={"IMAGE_DIRECTORY_ENTRY_RESOURCE": 2},
+            PEFormatError=ValueError,
+        ),
+    )
+
+
+def test_windows_lists_the_microsoft_runtimes_beside_the_server(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     checkout(root, ".exe")
     internal = root / components.RESOURCES / "spot64-server" / "_internal"
-    for name in ("python312.dll", "libssl-3-x64.dll", "VCRUNTIME140.dll", "MSVCP140.dll"):
+    runtime_files = {
+        "VCRUNTIME140.dll": (14, 40, 33810, 0),
+        "MSVCP140.dll": (14, 44, 35211, 0),
+        "VCRUNTIME140_1.dll": (14, 44, 35211, 0),
+        "ucrtbase.dll": (10, 0, 26100, 1742),
+        "api-ms-win-core-file-l1-1-0.dll": (10, 0, 26100, 1742),
+    }
+    for name in ("python312.dll", "libssl-3-x64.dll", *runtime_files):
         write(internal / name, name)
-    write(internal / "ucrtbase.dll", "ucrt")
-    write(internal / "api-ms-win-core-file-l1-1-0.dll", "api set")
+    fake_pefile(
+        monkeypatch, {name: [fixed_info(*version)] for name, version in runtime_files.items()}
+    )
     document = components.component_list(root, "windows-x86_64")
-    runtime = named(document, "Microsoft Visual C++ Redistributable")
-    assert [part["name"] for part in runtime["components"]] == ["MSVCP140.dll", "VCRUNTIME140.dll"]
-    digest = hashlib.sha256(b"MSVCP140.dll").hexdigest()
-    assert runtime["components"][0]["hashes"] == [{"alg": "SHA-256", "content": digest}]
-    ucrt = named(document, "Microsoft Universal C Runtime")
-    assert [part["name"] for part in ucrt["components"]] == [
-        "api-ms-win-core-file-l1-1-0.dll",
-        "ucrtbase.dll",
-    ]
+    expected = {
+        ("Microsoft Visual C++ Redistributable", "14.40.33810.0"): ["VCRUNTIME140.dll"],
+        ("Microsoft Visual C++ Redistributable", "14.44.35211.0"): [
+            "MSVCP140.dll",
+            "VCRUNTIME140_1.dll",
+        ],
+        ("Microsoft Universal C Runtime", "10.0.26100.1742"): [
+            "api-ms-win-core-file-l1-1-0.dll",
+            "ucrtbase.dll",
+        ],
+    }
+    runtimes = {
+        (part["name"], part["version"]): part
+        for part in document["components"]
+        if part["name"].startswith("Microsoft ")
+    }
+    assert runtimes.keys() == expected.keys()
+    for key, names in expected.items():
+        runtime = runtimes[key]
+        terms = (
+            "Microsoft Visual Studio distributable code terms"
+            if key[0] == "Microsoft Visual C++ Redistributable"
+            else "Microsoft Windows SDK distributable code terms"
+        )
+        assert runtime["licenses"] == [{"license": {"name": terms}}]
+        assert runtime["components"] == [
+            {
+                "type": "file",
+                "name": name,
+                "version": key[1],
+                "hashes": [
+                    {"alg": "SHA-256", "content": hashlib.sha256(name.encode()).hexdigest()}
+                ],
+            }
+            for name in names
+        ]
     write(internal / "vendor.dll", "unknown")
     with pytest.raises(ValueError, match=r"no listed component: \['vendor.dll'\]"):
         components.component_list(root, "windows-x86_64")
+
+
+@pytest.mark.parametrize("damage", ["missing", "signature", "word", "conflicting"])
+def test_windows_refuses_missing_or_malformed_file_version(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, damage: str
+) -> None:
+    name = "VCRUNTIME140.dll"
+    write(tmp_path / "_internal" / name, b"runtime")
+    records = [fixed_info(14, 44, 35211, 0)]
+    if damage == "missing":
+        records.clear()
+    elif damage == "signature":
+        records[0].Signature = 0
+    elif damage == "word":
+        records[0].FileVersionLS = -1
+    else:
+        records.append(fixed_info(14, 40, 33810, 0))
+    fake_pefile(monkeypatch, {name: records})
+    with pytest.raises(ValueError, match=f"Missing or malformed VS_FIXEDFILEINFO.*{name}"):
+        components.windows_runtimes(tmp_path)
 
 
 def test_refuses_a_shipped_asset_without_a_listed_licence(root: Path) -> None:

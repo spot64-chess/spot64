@@ -54,12 +54,36 @@ def listing(version: str, platform: str) -> dict[str, Any]:
         },
         "components": [
             *[
-                {"type": "application", "name": name, "licenses": mit, "hashes": digest}
+                {
+                    "type": "application",
+                    "name": name,
+                    "version": "1",
+                    "licenses": mit,
+                    "hashes": digest,
+                }
                 for name in verify.ENGINES
             ],
-            {"type": "library", "name": "chess", "purl": "pkg:pypi/chess@1", "licenses": mit},
-            {"type": "library", "name": "serde", "purl": "pkg:cargo/serde@1", "licenses": mit},
-            {"type": "library", "name": "react", "purl": "pkg:npm/react@1", "licenses": mit},
+            {
+                "type": "library",
+                "name": "chess",
+                "version": "1",
+                "purl": "pkg:pypi/chess@1",
+                "licenses": mit,
+            },
+            {
+                "type": "library",
+                "name": "serde",
+                "version": "1",
+                "purl": "pkg:cargo/serde@1",
+                "licenses": mit,
+            },
+            {
+                "type": "library",
+                "name": "react",
+                "version": "1",
+                "purl": "pkg:npm/react@1",
+                "licenses": mit,
+            },
             {
                 "type": "file",
                 "name": "Syzygy KQvK.rtbw",
@@ -262,6 +286,20 @@ def test_component_list_rejects_every_mismatch(tmp_path: Path, damage: str) -> N
     path = tmp_path / "spot64-0.7.0-linux-x86_64.cdx.json"
     path.write_text(json.dumps(document))
     with pytest.raises(ValueError):
+        verify.verify_components(path, "0.7.0", "linux-x86_64")
+
+
+@pytest.mark.parametrize("version", [None, "", " ", 1])
+def test_non_file_component_requires_a_version(tmp_path: Path, version: Any) -> None:
+    document = listing("0.7.0", "linux-x86_64")
+    part = next(part for part in document["components"] if part["name"] == "chess")
+    if version is None:
+        del part["version"]
+    else:
+        part["version"] = version
+    path = tmp_path / "spot64-0.7.0-linux-x86_64.cdx.json"
+    path.write_text(json.dumps(document))
+    with pytest.raises(ValueError, match="names no version for: chess"):
         verify.verify_components(path, "0.7.0", "linux-x86_64")
 
 

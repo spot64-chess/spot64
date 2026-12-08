@@ -114,7 +114,8 @@ def artifact_inventory(
 
 def verify_components(path: Path, version: str, platform: str) -> None:
     """A platform's component list names this release and platform, lists packages of every
-    kind, gives each top-level component a licence and carries each engine with its digest."""
+    kind, gives each top-level component a licence and non-file component a version, and
+    carries each engine with its digest."""
     if path.name != list_name(version, platform):
         raise ValueError(f"Expected component list {list_name(version, platform)}: {path.name}")
     document = json.loads(path.read_text(encoding="utf-8"))
@@ -144,6 +145,14 @@ def verify_components(path: Path, version: str, platform: str) -> None:
     unlicensed = sorted(str(part.get("name")) for part in parts if not part.get("licenses"))
     if unlicensed:
         raise ValueError(f"{path.name} names no licence for: {', '.join(unlicensed)}")
+    unversioned = sorted(
+        str(part.get("name"))
+        for part in parts
+        if part.get("type") != "file"
+        and (not isinstance(part.get("version"), str) or not part["version"].strip())
+    )
+    if unversioned:
+        raise ValueError(f"{path.name} names no version for: {', '.join(unversioned)}")
 
 
 def verify_signature(asset: Path, public_key: str, version: str) -> str:
