@@ -34,6 +34,7 @@ interface PromotionPickerProps<Piece extends PromotionPiece> {
 export function PromotionPicker<Piece extends PromotionPiece>({ square, orientation, colour, pieces, onChoose, onCancel }: PromotionPickerProps<Piece>) {
   const [layout] = useState(readPromotionPicker);
   const [pieceSet] = useState(() => readBoardAppearance().pieceSet);
+  const layer = useRef<HTMLDivElement>(null);
   const group = useRef<HTMLDivElement>(null);
   const cancel = useRef(onCancel);
   cancel.current = onCancel;
@@ -47,7 +48,12 @@ export function PromotionPicker<Piece extends PromotionPiece>({ square, orientat
   useEffect(() => { group.current?.querySelector('button')?.focus(); }, []);
   useEffect(() => {
     const outside = (event: PointerEvent) => {
-      if (!group.current?.contains(event.target as Node)) cancel.current(false);
+      const target = event.target as Node;
+      if (group.current?.contains(target)) return;
+      // A press on the board only takes the move back: no compatibility mouse events (sent after a tap)
+      // reach the board once the picker has gone, so the tap selects no piece.
+      if (layer.current?.contains(target)) event.preventDefault();
+      cancel.current(false);
     };
     document.addEventListener('pointerdown', outside, true);
     return () => document.removeEventListener('pointerdown', outside, true);
@@ -72,7 +78,7 @@ export function PromotionPicker<Piece extends PromotionPiece>({ square, orientat
   };
 
   const centre = `${(column + 0.5) * 12.5}%`;
-  return <div className={`promotion-layer promotion-layer--${layout}`} data-testid="promotion-picker" data-layout={layout}>
+  return <div ref={layer} className={`promotion-layer promotion-layer--${layout}`} data-testid="promotion-picker" data-layout={layout}>
     <div className="promotion-layer__shade" />
     {!vertical && <span aria-hidden="true" className={`promotion-picker__arrow promotion-picker__arrow--${top ? 'below' : 'above'}`}
       style={{ left: `calc(${centre} - 7px)` }} />}

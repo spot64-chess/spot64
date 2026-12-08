@@ -21,9 +21,9 @@ beforeEach(() => { localStorage.clear(); delete document.documentElement.dataset
 afterEach(() => { savePromotionPicker('vertical'); });
 
 describe('PromotionPicker', () => {
-  it('offers queen, knight, rook and bishop in the player colour and piece set, focusing the queen', () => {
+  it.each(['vertical', 'horizontal'] as const)('%s: offers queen, knight, rook and bishop in the player colour and piece set, focusing the queen', layout => {
     document.documentElement.dataset.pieceSet = 'merida';
-    const { view, buttons } = open('vertical', 'e1', 'white', 'black');
+    const { view, buttons } = open(layout, 'e1', 'white', 'black');
     expect(names(buttons)).toEqual(['Promote to queen', 'Promote to knight', 'Promote to rook', 'Promote to bishop']);
     expect(buttons[0]).toHaveFocus();
     expect([...view.container.querySelectorAll('img')].map(img => img.getAttribute('src')))
@@ -44,14 +44,14 @@ describe('PromotionPicker', () => {
     expect(first.onCancel).toHaveBeenCalledExactlyOnceWith(true);
     first.view.unmount();
     const second = open(layout, 'e8', 'white', 'white');
-    fireEvent.pointerDown(screen.getByRole('button', { name: 'Elsewhere' }));
+    expect(fireEvent.pointerDown(screen.getByRole('button', { name: 'Elsewhere' }))).toBe(true);
     expect(second.onCancel).toHaveBeenCalledExactlyOnceWith(false);
     expect(second.onChoose).not.toHaveBeenCalled();
   });
 
-  it('takes the move back on a press on the board around the vertical column', () => {
-    const { view, onCancel } = open('vertical', 'e8', 'white', 'white');
-    fireEvent.pointerDown(view.container.querySelector('.promotion-layer__shade')!);
+  it.each(['vertical', 'horizontal'] as const)('%s: a press on the board takes the move back and reaches nothing under the picker', layout => {
+    const { view, onCancel } = open(layout, 'e8', 'white', 'white');
+    expect(fireEvent.pointerDown(view.container.querySelector('.promotion-layer__shade')!)).toBe(false);
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(false);
   });
 
