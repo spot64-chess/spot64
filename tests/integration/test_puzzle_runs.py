@@ -222,6 +222,42 @@ def test_wrong_submission_budget_follows_the_lesson(
         assert run["state"] == ("failed" if wrong == maximum_attempts else "active")
 
 
+@pytest.mark.parametrize(
+    ("maximum_attempts", "wrong", "state"),
+    [(1, 1, "failed"), (5, 5, "failed"), (5, 4, "solved")],
+)
+def test_a_run_under_the_lesson_limit_survives_export_and_import(
+    client: TestClient,
+    db_session: Session,
+    maximum_attempts: int,
+    wrong: int,
+    state: str,
+) -> None:
+    auth = _auth(client)
+    _seed(db_session, maximum_attempts=maximum_attempts)
+    run = _start(client, auth)
+    for _ in range(wrong):
+        run = _action(client, auth, run, "moves", move="a7a6").json()
+    if state == "solved":
+        for move in ("e7e5", "b8c6"):
+            run = _action(client, auth, run, "moves", move=move).json()
+    assert (run["state"], run["wrong_attempts"]) == (state, wrong)
+    exported = client.post("/v1/exports", json={"player_id": "puzzle-player"}, headers=auth)
+    assert exported.status_code == 200, exported.text
+    deleted = client.request(
+        "DELETE",
+        "/v1/players/puzzle-player/data",
+        headers=auth,
+        json={"dry_run": False, "confirmation": "delete-puzzle-player"},
+    )
+    assert deleted.status_code == 200, deleted.text
+    restored = client.post("/v1/imports", json=exported.json(), headers=auth)
+    assert restored.status_code == 200, restored.text
+    db_session.expire_all()
+    stored = db_session.exec(select(PuzzleRun)).one()
+    assert (stored.state, stored.wrong_attempts) == (state, wrong)
+
+
 def test_requested_hints_are_scoped_to_current_turn_and_mark_assistance(
     client: TestClient,
     db_session: Session,

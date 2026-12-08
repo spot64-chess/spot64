@@ -1440,10 +1440,11 @@ def _validate_puzzle_archive(
             or run.state not in {"active", "solved", "failed", "abandoned"}
             or run.cursor < 0
             or run.revision < 0
-            or not 0 <= run.wrong_attempts <= 3
+            or not 0 <= run.wrong_attempts <= specs[run.item_id].interaction.maximum_attempts
         ):
             raise ValueError("Invalid puzzle run references or counters")
         solution = specs[run.item_id].interaction.solution
+        maximum_attempts = specs[run.item_id].interaction.maximum_attempts
         board = chess.Board(specs[run.item_id].source.fen)
         for index, move in enumerate(run.played_moves):
             if index >= len(solution):
@@ -1463,7 +1464,7 @@ def _validate_puzzle_archive(
             or run.cursor % 2 != (1 if solved else 0)
             or (solved and not (run.cursor == len(solution) or board.is_checkmate()))
             or (not solved and run.cursor >= len(solution))
-            or (run.state == "failed") != (run.wrong_attempts == 3)
+            or (run.state == "failed") != (run.wrong_attempts == maximum_attempts)
             or (run.state == "active") != (run.completed_at is None)
             or (run.completed_at is not None and run.completed_at < run.started_at)
             or any(
