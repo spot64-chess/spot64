@@ -16,7 +16,9 @@ const FIXTURE_FILES = [
   ...['screens.ts', 'photo.ts', 'seed.ts', 'serve.sh', 'make-puzzles.py', 'playwright.config.ts', 'access.ts']
     .map(name => `apps/spot64-web/tests/design/${name}`),
   'apps/spot64-web/tests/e2e/board.ts',
+  // File inputs read by seed.ts, screens.ts and the generator invoked by serve.sh.
   'tests/fixtures/reference_amateur_game.pgn',
+  'tests/fixtures/lichess_themes/puzzles.csv',
   'docs/lesson-packs-example.json',
 ];
 // Initial visual aid, not a correctness threshold: in the reviewed CI pair
@@ -26,6 +28,7 @@ const PIXEL_POLICY = {
   version: 1, channelTolerance: 32,
   basis: 'Observed low-amplitude WebP differences in CI runs 48155808344 and 48166461897; heuristic, not a calibrated noise detector.',
 };
+const CAPTURE_CAVEAT = 'Even with the same fixture version, random invitation codes, list ordering or timing can vary across captures. Changed means an observed pixel difference, not an established product change.';
 const runLink = id => `https://github.com/${REPO}/actions/runs/${id}`;
 const artifactLink = (run, id) => `${runLink(run)}/artifacts/${id}`;
 const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
@@ -301,6 +304,7 @@ export function renderReport(base, head, projects, rows, onlyScreen) {
   return `<!doctype html><html lang="en"><meta charset="utf-8"><title>Spot64 visual review</title><style>body{font:16px system-ui;margin:2rem;color:#222}code{overflow-wrap:anywhere}article{border-top:1px solid #bbb;padding:1rem 0}.images{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}.images img{width:100%;height:auto}.images h4{margin:.5rem 0}a{color:#0645ad}@media(max-width:700px){.images{grid-template-columns:1fr}}</style>
 <h1>Spot64 visual review — advisory only</h1><p>${html(coverage)}. ${onlyScreen ? `Screen filter: ${html(onlyScreen)}.` : ''}</p>
 <p>All exact decoded WebP pixel differences are counted in the raw metrics. Magenta marks pixels with an absolute RGBA channel delta above ${PIXEL_POLICY.channelTolerance} (0–255) or pixels outside the other image's extent. Amber marks nonzero differences at or below the tolerance. A low-amplitude row has only the latter; it can reflect compression or a real subtle change, so inspect the before and after images. ${html(PIXEL_POLICY.basis)} Unchanged pixels do not establish behaviour, accessibility or chess correctness. Added/missing mean absent on one evidence side, not a confirmed product addition/removal. The measurement contrast probe samples CSS colours, not all backgrounds; the combined access suite samples screens, not every capture. Pictures can be cropped at 5000 px.</p>
+<p>${html(CAPTURE_CAVEAT)}</p>
 ${source('Base', base)}${source('Head', head)}
 ${rows.map(row => `<article><h3>${html(row.screen)} — ${html(row.theme)} ${row.viewport ? html(row.viewport) : `${val(row.beforeViewport)} → ${val(row.afterViewport)}`} — ${html(row.status)}</h3>
 ${row.reason ? `<p>${html(row.reason)}</p>` : ''}${row.pixels ? `<p>${row.pixels.aboveTolerance} / ${row.pixels.total} above tolerance or outside the other image's extent; highlighted region ${html(JSON.stringify(row.pixels.aboveToleranceRegion))}. Raw: ${row.pixels.changed} changed pixels, region ${html(JSON.stringify(row.pixels.region))}, maximum overlapping channel delta ${row.pixels.maxChannelDelta}, extent-only pixels ${row.pixels.extentChanged}. Images ${row.pixels.beforeSize.join('×')} → ${row.pixels.afterSize.join('×')}.</p>` : ''}
@@ -333,7 +337,7 @@ async function main() {
     try {
       const rows = await compare(base, head, projects, directory, await browser.newPage(), values.screen);
       writeFileSync(join(directory, 'report.html'), renderReport(base, head, projects, rows, values.screen));
-      writeFileSync(join(directory, 'report.json'), JSON.stringify({ pixelDifferencePolicy: PIXEL_POLICY, base: publicSource(base), head: publicSource(head), projects, screen: values.screen ?? null, rows }, null, 2) + '\n');
+      writeFileSync(join(directory, 'report.json'), JSON.stringify({ pixelDifferencePolicy: PIXEL_POLICY, captureCaveat: CAPTURE_CAVEAT, base: publicSource(base), head: publicSource(head), projects, screen: values.screen ?? null, rows }, null, 2) + '\n');
       console.log(join(directory, 'report.html'));
     } finally { await browser.close(); }
   } finally { rmSync(scratch, { recursive: true, force: true }); }

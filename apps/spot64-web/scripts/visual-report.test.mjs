@@ -19,17 +19,18 @@ test('checkout evidence rejects a synthetic merge, an ambiguous checkout and a s
   assert.equal(artifactProvenance(logs(SHA, 424), SHA, name, 42).reason, 'Artifact not tied to this job attempt');
 });
 
-test('a changed puzzle generator changes the fixture identity of otherwise identical immutable trees', t => {
+test('each direct data fixture and the puzzle generator changes the identity of otherwise identical immutable trees', t => {
   const folder = mkdtempSync(join(tmpdir(), 'spot64-fixtures-'));
   t.onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
   const git = (...args) => execFileSync('git', args, { cwd: folder, encoding: 'utf8' }).trim();
   git('init', '-q');
   const design = 'apps/spot64-web/tests/design';
+  const inputs = ['tests/fixtures/reference_amateur_game.pgn', 'tests/fixtures/lichess_themes/puzzles.csv', 'docs/lesson-packs-example.json'];
   const generator = `${design}/make-puzzles.py`;
   for (const file of [
     ...['screens.ts', 'photo.ts', 'seed.ts', 'serve.sh', 'access.ts', 'playwright.config.ts', 'make-puzzles.py']
       .map(name => `${design}/${name}`),
-    'apps/spot64-web/tests/e2e/board.ts', 'tests/fixtures/reference_amateur_game.pgn', 'docs/lesson-packs-example.json',
+    'apps/spot64-web/tests/e2e/board.ts', ...inputs,
   ]) {
     const path = join(folder, file);
     mkdirSync(dirname(path), { recursive: true });
@@ -39,13 +40,18 @@ test('a changed puzzle generator changes the fixture identity of otherwise ident
   const before = git('write-tree');
   const initial = fixtureVersion(before, folder);
   assert.ok(initial);
-  writeFileSync(join(folder, generator), 'different puzzle fixture');
-  git('add', generator);
-  const after = git('write-tree');
-  const next = fixtureVersion(after, folder);
-  assert.ok(next);
-  assert.notEqual(next.digest, initial.digest);
-  assert.deepEqual(fixtureVersion(before, folder), initial);
+  for (const file of [generator, ...inputs]) {
+    const path = join(folder, file);
+    writeFileSync(path, `changed ${file}`);
+    git('add', file);
+    const after = git('write-tree');
+    const next = fixtureVersion(after, folder);
+    assert.ok(next);
+    assert.notEqual(next.digest, initial.digest, `${file} must change fixture identity`);
+    assert.deepEqual(fixtureVersion(before, folder), initial);
+    writeFileSync(path, file);
+    git('add', file);
+  }
 });
 
 test('missing measurement fields are unavailable, genuine zero/no-board retained without copying text', () => {
@@ -154,6 +160,8 @@ test('real Chromium WebP pixel comparison, evidence states, regions and report l
   assert.match(report, /change-light-desktop-difference\.png/);
   assert.match(report, /Before: Unavailable/);
   assert.match(report, /it can reflect compression or a real subtle change/);
+  assert.match(report, /random invitation codes, list ordering or timing/);
+  assert.match(report, /not an established product change/);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.setContent(report);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
