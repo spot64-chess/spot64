@@ -171,6 +171,8 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
         events: { select: undefined } });
       return;
     }
+    // While its piece is chosen, the pawn stays where it was dropped; taking the move back runs this again.
+    if (promotions) return;
     const dests = new Map<Key, Key[]>();
     for (const uci of read.legal_moves) {
       if (uci.includes('@')) continue;
@@ -207,7 +209,7 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
         },
       },
     });
-  }, [read, moves, selected, pocketPiece, play]);
+  }, [read, moves, selected, pocketPiece, play, promotions]);
 
   const enterMove = () => {
     const uci = moveInput.trim();
@@ -234,7 +236,7 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
           {promotions && read && <PromotionPicker square={promotions[0].slice(2, 4)} orientation="white" colour={read.turn}
             pieces={promotionPieces(promotions.map(uci => uci[4]))}
             onChoose={piece => play([`${promotions[0].slice(0, 4)}${piece}`])}
-            onCancel={() => { setPromotions(null); board.current?.set({ fen: boardFen(read.fen) }); }} />}
+            onCancel={() => setPromotions(null)} />}
         </div>
         <div className="replay-rail" role="group" aria-label="Replay navigation">
           <Button disabled={selected === 0} onClick={() => goTo(0)} title="First" data-step="First"><BoardIcon name="First" /><span className="visually-hidden">First</span></Button>
