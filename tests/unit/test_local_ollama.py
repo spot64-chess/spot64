@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from sys import getrecursionlimit
 
 import httpx
@@ -308,6 +308,54 @@ async def test_stream_is_bounded_before_buffering(peer: Callable) -> None:
     assert await local.detect_local_ollama() is None
 
 
+class FixtureReply(httpx.AsyncByteStream):
+    def __init__(self, body: bytes) -> None:
+        self.body = body
+        self.closed = False
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        for offset in range(0, len(self.body), 7):
+            yield self.body[offset : offset + 7]
+
+    async def aclose(self) -> None:
+        self.closed = True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("fault", [None, "truncated", "invalid_claim"])
+async def test_fragmented_chat_response_is_validated_and_closed(
+    peer: Callable[[Callable[[httpx.Request], httpx.Response]], None], fault: str | None
+) -> None:
+    claim = {
+        "text": "Fixture reply.",
+        "evidence_ref": "ev_fixture",
+        "line": ["e2e4"],
+        "certainty": "observed",
+        "disclosure_level": 1,
+    }
+    if fault == "invalid_claim":
+        claim["disclosure_level"] = -1
+    body = json.dumps({"message": {"content": json.dumps({"claims": [claim]})}}).encode()
+    stream = FixtureReply(body[:-1] if fault == "truncated" else body)
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/api/tags":
+            return tags({"name": "local"})
+        assert req.url.path == "/api/chat"
+        assert json.loads(req.content)["stream"] is False
+        return httpx.Response(200, headers={"content-length": str(len(body))}, stream=stream)
+
+    peer(handler)
+    provider = local.LocalOllamaExplanationProvider("local", authorized)
+    if fault is None:
+        result = await provider.generate(request())
+        assert result.claims[0].evidence_ref == "ev_fixture"
+    else:
+        with pytest.raises(LLMProviderError):
+            await provider.generate(request())
+    assert stream.closed
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(("context", "prompt_tokens"), [(None, 4096), ("8192", 8192)])
 async def test_prompt_that_fills_the_context_is_rejected(
@@ -390,16 +438,36 @@ async def test_call_over_the_process_limit_fails_at_once(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("stage", ["dispatch", "body"])
 async def test_a_cancelled_call_frees_its_slot(
-    peer: Callable, monkeypatch: pytest.MonkeyPatch
+    peer: Callable[[Callable[[httpx.Request], Awaitable[httpx.Response]]], None],
+    monkeypatch: pytest.MonkeyPatch,
+    stage: str,
 ) -> None:
     """A new explanation cancels the player's running one; its slot must come back."""
     monkeypatch.setenv(MAX_CONCURRENT_CALLS_ENV, "1")
     entered = asyncio.Semaphore(0)
+    streams: list[CancelledReply] = []
+
+    class CancelledReply(httpx.AsyncByteStream):
+        closed = False
+
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            yield b'{"message":'
+            entered.release()
+            await asyncio.Event().wait()
+            raise AssertionError("the stream only ends by cancellation")
+
+        async def aclose(self) -> None:
+            self.closed = True
 
     async def handler(req: httpx.Request) -> httpx.Response:
         if req.url.path == "/api/tags":
             return tags({"name": "local"})
+        if stage == "body":
+            stream = CancelledReply()
+            streams.append(stream)
+            return httpx.Response(200, stream=stream)
         entered.release()
         await asyncio.Event().wait()
         raise AssertionError("the chat only ends by cancellation")
@@ -422,3 +490,5 @@ async def test_a_cancelled_call_frees_its_slot(
             async with asyncio.timeout(10):
                 await asyncio.wait({call, reached})
         assert call.cancelled()
+    if stage == "body":
+        assert len(streams) == 2 and all(stream.closed for stream in streams)
