@@ -92,6 +92,9 @@ export default defineConfig({
   ],
   test: {
     environment: 'jsdom',
+    // Node.js 25 and later define their own localStorage, which hides jsdom's from the tests
+    // (vitest-dev/vitest#10867, fixed in Vitest 5). Node 24 and earlier reject the flag.
+    execArgv: Number(process.versions.node.split('.')[0]) >= 25 ? ['--no-webstorage'] : [],
     setupFiles: ['./src/setupTests.ts'],
     globals: true,
     exclude: [...configDefaults.exclude, 'tests/e2e/**']
