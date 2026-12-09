@@ -20,6 +20,7 @@
     <clipPath id="profile"><path d="M35 20 L37 10 L45 17 L51 12 L54 19 Q72 23 75 48 Q78 63 67 73 Q71 76 69 78 Q78 81 78 86 L78 88 Q50 95 22 88 L22 85 Q23 80 31 78 Q29 75 34 72 Q35 65 48 53 Q54 48 54 42 Q47 45 42 45 L36 52 Q33 55 29 52 L23 48 Q20 46 23 41 L33 24 Z"/></clipPath>
   </defs>
   <g transform="translate(0.25 -0.75)">
+    <path d="M35 20 L37 10 L45 17 L51 12 L54 19 Q72 23 75 48 Q78 63 67 73 Q71 76 69 78 Q78 81 78 86 L78 88 Q50 95 22 88 L22 85 Q23 80 31 78 Q29 75 34 72 Q35 65 48 53 Q54 48 54 42 Q47 45 42 45 L36 52 Q33 55 29 52 L23 48 Q20 46 23 41 L33 24 Z" fill="none" stroke="#f6dfb7" stroke-width="4.8" stroke-linejoin="round"/>
     <path d="M35 20 L37 10 L45 17 L51 12 L54 19 Q72 23 75 48 Q78 63 67 73 Q71 76 69 78 Q78 81 78 86 L78 88 Q50 95 22 88 L22 85 Q23 80 31 78 Q29 75 34 72 Q35 65 48 53 Q54 48 54 42 Q47 45 42 45 L36 52 Q33 55 29 52 L23 48 Q20 46 23 41 L33 24 Z" fill="url(#wood)"/>
     <path d="M35 20 L37 10 L45 17 L51 12 L54 19 Q72 23 75 48 Q78 63 67 73 Q71 76 69 78 Q78 81 78 86 L78 88 Q50 95 22 88 L22 85 Q23 80 31 78 Q29 75 34 72 Q35 65 48 53 Q54 48 54 42 Q47 45 42 45 L36 52 Q33 55 29 52 L23 48 Q20 46 23 41 L33 24 Z" fill="url(#turn)"/>
     <g clip-path="url(#profile)">
@@ -33,6 +34,6 @@
       <path d="M33 73 Q48 77 65 73 M30 77.5 Q50 84 70 77.5" fill="none" stroke="#fff0ce" stroke-width="1.35"
         opacity=".42" stroke-linecap="round"/>
     </g>
-    <path d="M35 20 L37 10 L45 17 L51 12 L54 19 Q72 23 75 48 Q78 63 67 73 Q71 76 69 78 Q78 81 78 86 L78 88 Q50 95 22 88 L22 85 Q23 80 31 78 Q29 75 34 72 Q35 65 48 53 Q54 48 54 42 Q47 45 42 45 L36 52 Q33 55 29 52 L23 48 Q20 46 23 41 L33 24 Z" fill="none" stroke="#574538" stroke-width="3.2" stroke-linejoin="round"/>
+    <path d="M35 20 L37 10 L45 17 L51 12 L54 19 Q72 23 75 48 Q78 63 67 73 Q71 76 69 78 Q78 81 78 86 L78 88 Q50 95 22 88 L22 85 Q23 80 31 78 Q29 75 34 72 Q35 65 48 53 Q54 48 54 42 Q47 45 42 45 L36 52 Q33 55 29 52 L23 48 Q20 46 23 41 L33 24 Z" fill="none" stroke="#3a2c22" stroke-width="3.2" stroke-linejoin="round"/>
   </g>
 </svg>

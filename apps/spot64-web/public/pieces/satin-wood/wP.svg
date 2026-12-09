@@ -20,6 +20,7 @@
     <clipPath id="profile"><path d="M50 26 C67 26 69 46 57 52 Q65 53 62 57 Q60 60 55 60 Q56 68 61 73 Q68 74 66 79 Q73 80 73 86 L73 88 Q50 94 27 88 L27 86 Q27 80 34 79 Q32 75 39 73 Q44 67 45 60 Q39 59 38 56 Q37 53 43 52 C31 45 34 26 50 26 Z"/></clipPath>
   </defs>
   <g transform="translate(0 -8.5)">
+    <path d="M50 26 C67 26 69 46 57 52 Q65 53 62 57 Q60 60 55 60 Q56 68 61 73 Q68 74 66 79 Q73 80 73 86 L73 88 Q50 94 27 88 L27 86 Q27 80 34 79 Q32 75 39 73 Q44 67 45 60 Q39 59 38 56 Q37 53 43 52 C31 45 34 26 50 26 Z" fill="none" stroke="#f6dfb7" stroke-width="4.8" stroke-linejoin="round"/>
     <path d="M50 26 C67 26 69 46 57 52 Q65 53 62 57 Q60 60 55 60 Q56 68 61 73 Q68 74 66 79 Q73 80 73 86 L73 88 Q50 94 27 88 L27 86 Q27 80 34 79 Q32 75 39 73 Q44 67 45 60 Q39 59 38 56 Q37 53 43 52 C31 45 34 26 50 26 Z" fill="url(#wood)"/>
     <path d="M50 26 C67 26 69 46 57 52 Q65 53 62 57 Q60 60 55 60 Q56 68 61 73 Q68 74 66 79 Q73 80 73 86 L73 88 Q50 94 27 88 L27 86 Q27 80 34 79 Q32 75 39 73 Q44 67 45 60 Q39 59 38 56 Q37 53 43 52 C31 45 34 26 50 26 Z" fill="url(#turn)"/>
     <g clip-path="url(#profile)">
@@ -29,6 +30,6 @@
       <path d="M41 55 Q50 59 59 55 M35 77.5 Q50 84 65 77.5" fill="none" stroke="#fff0ce" stroke-width="1.35"
         opacity=".42" stroke-linecap="round"/>
     </g>
-    <path d="M50 26 C67 26 69 46 57 52 Q65 53 62 57 Q60 60 55 60 Q56 68 61 73 Q68 74 66 79 Q73 80 73 86 L73 88 Q50 94 27 88 L27 86 Q27 80 34 79 Q32 75 39 73 Q44 67 45 60 Q39 59 38 56 Q37 53 43 52 C31 45 34 26 50 26 Z" fill="none" stroke="#574538" stroke-width="3.2" stroke-linejoin="round"/>
+    <path d="M50 26 C67 26 69 46 57 52 Q65 53 62 57 Q60 60 55 60 Q56 68 61 73 Q68 74 66 79 Q73 80 73 86 L73 88 Q50 94 27 88 L27 86 Q27 80 34 79 Q32 75 39 73 Q44 67 45 60 Q39 59 38 56 Q37 53 43 52 C31 45 34 26 50 26 Z" fill="none" stroke="#3a2c22" stroke-width="3.2" stroke-linejoin="round"/>
   </g>
 </svg>
