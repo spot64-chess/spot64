@@ -25,10 +25,7 @@ function contrast(a: string, b: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
-/**
- * The line on the piece's silhouette: the last stroked path that traces the wood-filled body, so it is drawn on top.
- * A wider light stroke under the body only shows as a thin rim outside it.
- */
+/** The line on the piece's silhouette: the last stroked path that traces the wood-filled body, drawn on top of it. */
 function outline(name: string): string {
   const svg = new DOMParser().parseFromString(readFileSync(join(PIECE_DIR, `${name}.svg`), 'utf8'), 'image/svg+xml');
   const paths = [...svg.querySelectorAll('path')];
