@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StrictMode, useRef, useState } from 'react';
 import { LinePlayback, PLAYBACK_START_MS, PLAYBACK_STEP_MS, ROOM } from './LinePlayback';
-import type { PlaybackFrame } from './linePlayback';
+import type { PlaybackFrame } from './playbackFrames';
 
 const FEN = '1b2k3/8/8/4N3/8/8/8/3QK3 w - - 0 1';
 const MOVES = ['d1d4', 'e8e7', 'e1f2'];

@@ -2,7 +2,7 @@ import { errorNotice } from './ErrorNotice';
 import type { ReactNode, RefObject } from 'react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { LinePlayback } from './LinePlayback';
-import type { PlaybackFrame } from './linePlayback';
+import type { PlaybackFrame } from './playbackFrames';
 import { ApiClient } from '../api/client';
 import type { MoveInsight, PositionInsight, Visualization } from '../api/types';
 import { Panel } from './Primitives';
