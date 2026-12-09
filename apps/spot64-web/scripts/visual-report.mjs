@@ -1,15 +1,16 @@
 // Read existing synthetic CI screenshots only; never start a build or change a PR.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { chromium } from '@playwright/test';
 
 const REPO = 'spot64-chess/spot64';
 const PROJECTS = ['light-desktop', 'light-phone', 'dark-desktop', 'dark-phone'];
+const CI = '.github/workflows/ci.yml';
+const ADVISORY = '.github/workflows/visual-review.yml';
 const SHA = /^[a-f0-9]{40}$/;
 const SCREEN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const FIXTURE_FILES = [
@@ -51,6 +52,20 @@ export function fixtureVersion(commit, root = fileURLToPath(new URL('../../../',
   } catch {
     return null;
   }
+}
+
+export function captureIdentity(commit, project, runId, attempt, job, fixture = fixtureVersion(commit)) {
+  const viewport = fixture?.viewports?.[project.split('-')[1]];
+  if (!SHA.test(commit) || !PROJECTS.includes(project) || !viewport || !/^\d+$/.test(runId)
+    || !/^\d+$/.test(attempt) || job !== 'capture') throw new Error('Exact capture identity unavailable');
+  return { commit, project, runId: String(runId), attempt: String(attempt), job, fixture: fixture.digest, viewport };
+}
+
+export function captureMatches(identity, commit, project, run, fixture) {
+  try {
+    const expected = captureIdentity(commit, project, String(run.id), String(run.run_attempt), 'capture', fixture);
+    return Object.entries(expected).every(([key, value]) => identity?.[key] === value);
+  } catch { return false; }
 }
 
 // GitHub's run.head_sha is the PR head, but the default checkout actually runs a merge commit.
@@ -117,40 +132,57 @@ function downloadArtifact(artifact, target, project) {
   const archive = join(target, 'artifact.zip');
   writeFileSync(archive, bytes);
   const names = execFileSync('unzip', ['-Z1', archive], { encoding: 'utf8', maxBuffer: 1024 * 1024 }).split(/\r?\n/);
-  const pictures = names.filter(name => name === 'measurements.json' || (name.endsWith(`-${project}.webp`) && SCREEN.test(name.slice(0, -5))));
+  const pictures = names.filter(name => name === 'measurements.json' || name === 'identity.json'
+    || (name.endsWith(`-${project}.webp`) && SCREEN.test(name.slice(0, -5))));
   if (new Set(pictures).size !== pictures.length) throw new Error('Duplicate artifact member');
-  // Stream only the known flat capture format; never extract untrusted paths or symlinks.
+  // Fork-produced archives are untrusted. Bound the expanded total as well as
+  // individual members, and stream only the known flat format (no path extraction).
+  if (pictures.length > 256) throw new Error('Too many picture members');
+  let expanded = 0;
   for (const name of pictures) {
     const member = execFileSync('unzip', ['-p', archive, name], { maxBuffer: 4 * 1024 * 1024 });
+    expanded += member.length;
+    if (expanded > 64 * 1024 * 1024) throw new Error('Picture artifact expands beyond limit');
     writeFileSync(join(target, name), member);
   }
 }
 
-function acquire(side, commit, runId, projects, directory) {
-  const source = { commit, runId, url: runLink(runId), fixture: fixtureVersion(commit), projects: {} };
+function unavailableItem(reason) {
+  return { available: false, reason, checkout: null, artifact: null, artifactDigest: null, access: 'Unavailable', pictures: {} };
+}
+
+function acquire(side, commit, runId, projects, directory, fixture) {
+  const items = Object.fromEntries(projects.map(project => [project, unavailableItem('Run metadata unavailable')]));
   let run, artifacts, jobs;
-  let unavailable;
   try {
     run = api(`actions/runs/${runId}`);
-    if (run.head_sha !== commit || run.path !== '.github/workflows/ci.yml') {
-      unavailable = 'Run is not Spot64 CI on the requested exact commit';
-    } else {
-      artifacts = api(`actions/runs/${runId}/artifacts?per_page=100`).artifacts;
-      jobs = api(`actions/runs/${runId}/attempts/${run.run_attempt}/jobs?per_page=100`).jobs;
+    if (run.head_sha !== commit || ![CI, ADVISORY].includes(run.path)) {
+      return Object.fromEntries(projects.map(project => [project, unavailableItem('Run is not a supported picture workflow on the requested exact commit')]));
     }
-  } catch { unavailable = 'Run metadata unavailable'; }
+    artifacts = api(`actions/runs/${runId}/artifacts?per_page=100`).artifacts;
+    jobs = api(`actions/runs/${runId}/attempts/${run.run_attempt}/jobs?per_page=100`).jobs;
+  } catch { return items; }
+  const advisory = run.path === ADVISORY;
   for (const project of projects) {
-    const item = { available: false, reason: unavailable ?? null, checkout: null, artifact: null, artifactDigest: null, access: 'Unavailable', pictures: {} };
-    source.projects[project] = item;
-    if (unavailable) continue;
-    const name = `ui-pictures-${project}`;
+    const item = items[project];
+    const name = advisory ? `ui-exact-pictures-${project}-${run.run_attempt}` : `ui-pictures-${project}`;
     const matches = artifacts.filter(artifact => artifact.name === name && !artifact.expired);
-    const matchingJobs = jobs.filter(candidate => candidate.name === `UI access checks and pictures (${project})`);
-    if (matches.length !== 1 || matchingJobs.length !== 1) {
+    const matchingJobs = jobs.filter(candidate => candidate.name === (advisory
+      ? `Exact-head pictures (${project})` : `UI access checks and pictures (${project})`));
+    const job = matchingJobs.length === 1 ? matchingJobs[0] : null;
+    if (job && job.conclusion !== 'skipped') {
+      item.jobId = job.id;
+      item.runId = runId;
+      item.runAttempt = run.run_attempt;
+    }
+    if (advisory && job && job.conclusion !== 'success') {
+      item.reason = `Advisory capture ${job.conclusion ?? 'unavailable'}; exact pictures unavailable`;
+      continue;
+    }
+    if (matches.length !== 1 || !job) {
       item.reason = 'Artifact or matching job absent, expired or ambiguous';
       continue;
     }
-    const job = matchingJobs[0];
     const artifact = matches[0];
     item.artifact = artifactLink(runId, artifact.id);
     try {
@@ -160,15 +192,59 @@ function acquire(side, commit, runId, projects, directory) {
       const access = job.steps?.find(step => step.name === 'UI access checks and design pictures');
       if (access?.conclusion === 'success') item.access = 'Combined access/picture step passed (sampled access screens only)';
       else if (access) item.access = `Combined access/picture step: ${access.conclusion ?? 'unavailable'}; access result unavailable`;
-      const target = join(directory, side, project);
+      else if (advisory) item.access = 'Not run by the picture-only advisory job';
+      const target = join(directory, side, String(runId), project);
       mkdirSync(target, { recursive: true });
       downloadArtifact(artifact, target, project);
+      if (advisory) {
+        const identity = JSON.parse(readFileSync(join(target, 'identity.json'), 'utf8'));
+        if (!captureMatches(identity, commit, project, run, fixture)) {
+          item.reason = 'Advisory capture identity does not match its commit, fixture, project, viewport or job attempt';
+          continue;
+        }
+      }
       item.artifactDigest = artifact.digest;
       item.pictures = pictureEvidence(target, project);
+      if (!Object.values(item.pictures).some(picture => picture.image)) {
+        item.reason = 'No pictures in exact-commit artifact';
+        continue;
+      }
       item.available = true;
+      item.reason = null;
     } catch { item.reason = 'Checkout logs or artifact contents unavailable'; }
   }
-  return source;
+  return items;
+}
+
+function discover(commit) {
+  const runs = [];
+  for (const workflow of [CI, ADVISORY]) {
+    try {
+      const { workflow_runs: candidates } = api(`actions/workflows/${workflow.split('/').at(-1)}/runs?head_sha=${commit}&status=completed&per_page=10`);
+      // Required PR CI runs are synthetic merge-context, not exact-head evidence.
+      runs.push(...candidates.filter(run => workflow !== CI || run.event !== 'pull_request'));
+    } catch { /* Missing/expired workflow evidence is unavailable. */ }
+  }
+  return runs.sort((a, b) => b.id - a.id).map(run => String(run.id));
+}
+
+export function sourceEvidence(side, commit, runId, projects, directory, {
+  currentRun, captureProjects = [], fixture = fixtureVersion(commit), find = discover, read = acquire,
+} = {}) {
+  const candidates = runId ? [runId] : [...new Set([...(currentRun ? [currentRun] : []), ...find(commit)])];
+  const items = Object.fromEntries(projects.map(project => [project, unavailableItem('No exact-commit artifact found')]));
+  const remaining = new Set(projects);
+  for (const candidate of candidates) {
+    if (!remaining.size) break;
+    const found = read(side, commit, candidate, [...remaining], directory, fixture);
+    for (const project of remaining) {
+      const item = found[project];
+      // Never hide a requested current capture's failure (including unavailable run metadata) with older evidence.
+      if (item.available || (candidate === currentRun && captureProjects.includes(project))) remaining.delete(project);
+      if (item.available || item.jobId || !items[project].jobId) items[project] = item;
+    }
+  }
+  return { commit, fixture, runId: runId ?? null, url: runId ? runLink(runId) : null, projects: items };
 }
 
 // Isolated Chromium decodes the existing WebP format, as in the capture suite. It visits no site.
@@ -296,10 +372,11 @@ function facts(measure) {
 const image = file => file ? `<a href="${html(file)}"><img loading="lazy" src="${html(file)}" alt="${html(file)}"></a>` : 'Unavailable';
 export function renderReport(base, head, projects, rows, onlyScreen) {
   const coverage = ['changed', 'low-amplitude', 'added', 'missing', 'incomparable', 'unchanged'].map(status => `${status}: ${rows.filter(row => row.status === status).length}`).join(' · ');
-  const source = (title, side) => `<h2>${title}</h2><p>Requested commit: <code>${html(side.commit)}</code><br>Fixture SHA-256: <code>${val(side.fixture?.digest ?? null)}</code><br><a href="${html(side.url)}">CI run ${html(side.runId)}</a></p><ul>`
+  const source = (title, side) => `<h2>${title}</h2><p>Requested commit: <code>${html(side.commit)}</code><br>Fixture SHA-256: <code>${val(side.fixture?.digest ?? null)}</code>${side.url ? `<br><a href="${html(side.url)}">CI run ${html(side.runId)}</a>` : ''}</p><ul>`
     + projects.map(project => {
       const item = side.projects[project];
-      return `<li>${html(project)}: ${item.available ? `${Object.keys(item.pictures).length} screen records` : html(item.reason)}; checked out: <code>${val(item.checkout)}</code>; accessibility: ${html(item.access)}; ${item.artifact ? `<a href="${html(item.artifact)}">complete artifact</a>` : 'artifact unavailable'}</li>`;
+      const job = item.jobId ? `; <a href="${runLink(item.runId)}/job/${item.jobId}">run ${item.runId}, attempt ${item.runAttempt}, job ${item.jobId}</a>` : '';
+      return `<li>${html(project)}: ${item.available ? `${Object.keys(item.pictures).length} screen records` : html(item.reason)}; checked out: <code>${val(item.checkout)}</code>; accessibility: ${html(item.access)}; ${item.artifact ? `<a href="${html(item.artifact)}">complete artifact</a>` : 'artifact unavailable'}${job}</li>`;
     }).join('') + '</ul>';
   return `<!doctype html><html lang="en"><meta charset="utf-8"><title>Spot64 visual review</title><style>body{font:16px system-ui;margin:2rem;color:#222}code{overflow-wrap:anywhere}article{border-top:1px solid #bbb;padding:1rem 0}.images{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}.images img{width:100%;height:auto}.images h4{margin:.5rem 0}a{color:#0645ad}@media(max-width:700px){.images{grid-template-columns:1fr}}</style>
 <h1>Spot64 visual review — advisory only</h1><p>${html(coverage)}. ${onlyScreen ? `Screen filter: ${html(onlyScreen)}.` : ''}</p>
@@ -312,32 +389,67 @@ ${row.reason ? `<p>${html(row.reason)}</p>` : ''}${row.pixels ? `<p>${row.pixels
 </html>`;
 }
 
+export function renderSummary(base, head, projects, rows) {
+  const lines = ['## Exact-commit visual review — advisory only', '',
+    `Base: \`${base.commit}\` · Head: \`${head.commit}\``, '',
+    'Unavailable or unchanged evidence is not a pass and does not establish UI correctness.', '',
+    '| Project | Base evidence | Head evidence |', '| --- | --- | --- |'];
+  const evidence = item => `${item.available ? 'Available' : `Unavailable: ${item.reason}`}${item.artifact ? ` ([artifact](${item.artifact}))` : ''}`;
+  for (const project of projects) lines.push(`| ${project} | ${evidence(base.projects[project])} | ${evidence(head.projects[project])} |`);
+  lines.push('', ...['changed', 'low-amplitude', 'added', 'missing', 'incomparable', 'unchanged'].map(status => {
+    const selected = rows.filter(row => row.status === status);
+    const names = status === 'unchanged' ? '' : selected.map(row => `${row.screen} (${row.project})`).join(', ');
+    return `- **${status}: ${selected.length}**${names ? ` — ${names}` : ''}`;
+  }), '', 'Open the report artifact for before/after images, highlighted regions, measurements and immutable source identities.', '');
+  return lines.join('\n');
+}
+
 function publicSource(source) {
   return { ...source, projects: Object.fromEntries(Object.entries(source.projects).map(([project, { pictures, ...item }]) => [project, { ...item, screens: Object.keys(pictures) }])) };
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { base: { type: 'string' }, 'base-run': { type: 'string' }, head: { type: 'string' }, 'head-run': { type: 'string' }, output: { type: 'string' }, project: { type: 'string', multiple: true }, screen: { type: 'string' }, help: { type: 'boolean' } } });
+  const { values } = parseArgs({ options: {
+    base: { type: 'string' }, 'base-run': { type: 'string' }, head: { type: 'string' }, 'head-run': { type: 'string' },
+    'current-run': { type: 'string' }, 'capture-projects': { type: 'string' }, output: { type: 'string' }, project: { type: 'string', multiple: true },
+    screen: { type: 'string' }, help: { type: 'boolean' }, missing: { type: 'boolean' }, fixture: { type: 'boolean' },
+  } });
   if (values.help) {
-    console.log('node apps/spot64-web/scripts/visual-report.mjs --base SHA --base-run RUN --head SHA --head-run RUN --output NEW_DIR [--project light-desktop] [--screen NAME]\nUses existing Spot64 CI artifacts; requires gh, unzip, the commits in local git, installed frontend dependencies and Playwright Chromium. No CI or PR changes.');
+    console.log('node apps/spot64-web/scripts/visual-report.mjs --base SHA [--base-run RUN] --head SHA [--head-run RUN] --output NEW_DIR [--project light-desktop] [--screen NAME]\nAutomatically finds exact-commit CI/advisory artifacts unless run IDs are specified. Requires gh, unzip, the commits in local git, installed frontend dependencies and Playwright Chromium. No CI or PR changes.');
     return;
   }
   const projects = [...new Set(values.project ?? PROJECTS)];
-  if (![values.base, values.head].every(value => SHA.test(value ?? '')) || ![values['base-run'], values['head-run']].every(value => /^\d+$/.test(value ?? ''))
-    || !values.output || !projects.every(project => PROJECTS.includes(project)) || (values.screen && !SCREEN.test(values.screen))) {
-    throw new Error('Specify full base/head SHAs, CI run IDs, a new output directory and valid project/screen filters (see --help)');
+  const captureProjects = JSON.parse(values['capture-projects'] ?? '[]');
+  if (!Array.isArray(captureProjects) || !captureProjects.every(project => PROJECTS.includes(project))
+    || (captureProjects.length && !values['current-run'])) throw new Error('Invalid current capture projects');
+  if (!projects.every(project => PROJECTS.includes(project))) throw new Error('Invalid project');
+  if (values.fixture) {
+    if (!SHA.test(values.head ?? '')) throw new Error('Fixture requires the full commit SHA');
+    const fixture = fixtureVersion(values.head);
+    if (!fixture || !Object.values(fixture.viewports).every(Boolean)) throw new Error('Exact fixture identity unavailable');
+    console.log(JSON.stringify(fixture));
+    return;
   }
-  const directory = resolve(values.output);
-  mkdirSync(directory); // Never overwrite earlier evidence.
+  if (!SHA.test(values.head ?? '') || (!values.missing && (!SHA.test(values.base ?? '') || !values.output))
+    || [values['base-run'], values['head-run'], values['current-run']].some(value => value !== undefined && !/^\d+$/.test(value))
+    || (values.screen && !SCREEN.test(values.screen))) throw new Error('Specify full commit SHAs and valid run/output/screen options (see --help)');
   const scratch = mkdtempSync(join(tmpdir(), 'spot64-visual-artifacts-'));
   try {
-    const base = acquire('base', values.base, values['base-run'], projects, scratch);
-    const head = acquire('head', values.head, values['head-run'], projects, scratch);
+    const head = sourceEvidence('head', values.head, values['head-run'], projects, scratch, { currentRun: values['current-run'], captureProjects });
+    if (values.missing) {
+      console.log(JSON.stringify(projects.filter(project => !head.projects[project].available)));
+      return;
+    }
+    const base = sourceEvidence('base', values.base, values['base-run'], projects, scratch);
+    const directory = resolve(values.output);
+    mkdirSync(directory); // Never overwrite earlier evidence.
+    const { chromium } = await import('@playwright/test');
     const browser = await chromium.launch();
     try {
       const rows = await compare(base, head, projects, directory, await browser.newPage(), values.screen);
       writeFileSync(join(directory, 'report.html'), renderReport(base, head, projects, rows, values.screen));
       writeFileSync(join(directory, 'report.json'), JSON.stringify({ pixelDifferencePolicy: PIXEL_POLICY, captureCaveat: CAPTURE_CAVEAT, base: publicSource(base), head: publicSource(head), projects, screen: values.screen ?? null, rows }, null, 2) + '\n');
+      if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, renderSummary(base, head, projects, rows));
       console.log(join(directory, 'report.html'));
     } finally { await browser.close(); }
   } finally { rmSync(scratch, { recursive: true, force: true }); }

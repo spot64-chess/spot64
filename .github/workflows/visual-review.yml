@@ -1,0 +1,180 @@
+name: Visual review (advisory)
+
+on:
+  pull_request:
+
+# This workflow is not CI or a release prerequisite. In particular, never run head
+# code on pull_request_target or supply a write token, secrets or shared caches.
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: visual-review-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: Find exact-commit evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      relevant: ${{ steps.plan.outputs.relevant }}
+      projects: ${{ steps.plan.outputs.projects }}
+      fixture: ${{ steps.plan.outputs.fixture }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_RUN_ATTEMPT" -gt 1 ]; then
+            # Re-run all jobs on this PR workflow to request a fresh capture.
+            projects='["light-desktop","light-phone","dark-desktop","dark-phone"]'
+          else
+            # Use the same area mapping as CI without accessing the PR files API.
+            git diff --name-only --no-renames "$BASE...$HEAD" > "$RUNNER_TEMP/visual-paths"
+            python3 scripts/ci_areas.py < "$RUNNER_TEMP/visual-paths" > "$RUNNER_TEMP/visual-areas"
+            if ! grep -qx 'ui=true' "$RUNNER_TEMP/visual-areas"; then
+              echo 'relevant=false' >> "$GITHUB_OUTPUT"
+              echo 'projects=[]' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            projects=$(node apps/spot64-web/scripts/visual-report.mjs --missing --head "$HEAD")
+          fi
+          if [ "$projects" != '[]' ]; then
+            fixture=$(node apps/spot64-web/scripts/visual-report.mjs --fixture --head "$HEAD")
+            echo "fixture=$fixture" >> "$GITHUB_OUTPUT"
+          fi
+          echo 'relevant=true' >> "$GITHUB_OUTPUT"
+          echo "projects=$projects" >> "$GITHUB_OUTPUT"
+      - name: Note unavailable discovery
+        if: failure()
+        run: echo 'Advisory discovery unavailable; required CI is unaffected.' >> "$GITHUB_STEP_SUMMARY"
+
+  capture:
+    name: Exact-head pictures (${{ matrix.project }})
+    needs: plan
+    if: needs.plan.outputs.projects != '[]' && needs.plan.outputs.relevant == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(needs.plan.outputs.projects) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version-file: .python-version
+      - name: Install pinned Stockfish 18
+        run: |
+          stockfish_archive="$RUNNER_TEMP/stockfish-18.tar"
+          stockfish_dir="$RUNNER_TEMP/stockfish"
+          curl --fail --location --retry 3 --output "$stockfish_archive" "https://github.com/official-stockfish/Stockfish/releases/download/sf_18/stockfish-ubuntu-x86-64.tar"
+          echo "5c6f38b02a4da5f3ffe763f27da6c3e743eebefd92b50cb3661623b96696adff  $stockfish_archive" | sha256sum --check
+          mkdir "$stockfish_dir"
+          tar --extract --file "$stockfish_archive" --directory "$stockfish_dir" --strip-components=1
+          mv "$stockfish_dir/stockfish-ubuntu-x86-64" "$stockfish_dir/stockfish"
+          echo "$stockfish_dir" >> "$GITHUB_PATH"
+      - uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
+        with:
+          enable-cache: false
+      - name: Sync Python dependencies
+        run: uv sync --frozen --all-groups
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+        with:
+          version: 10.33.3
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Install frontend dependencies
+        run: pnpm --dir apps/spot64-web install --frozen-lockfile
+      - name: Install Playwright Chromium
+        run: pnpm --dir apps/spot64-web exec playwright install --with-deps chromium
+      - name: Capture pictures only
+        env:
+          PROJECT: ${{ matrix.project }}
+          SCREENS_SET: check
+        run: pnpm --dir apps/spot64-web exec playwright test -c tests/design/playwright.config.ts --project "$PROJECT" --output test-results/design-pictures
+      - name: Identify actual checkout and fixture
+        env:
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          PROJECT: ${{ matrix.project }}
+          FIXTURE: ${{ needs.plan.outputs.fixture }}
+        # Calculate fixture identity from the exact Git tree in plan, not by
+        # requiring the head branch to already contain the reporting tool.
+        run: |
+          actual=$(git rev-parse HEAD)
+          test "$actual" = "$HEAD"
+          jq -n --arg commit "$actual" --arg project "$PROJECT" --argjson fixture "$FIXTURE" \
+            '{commit: $commit, project: $project, runId: env.GITHUB_RUN_ID, attempt: env.GITHUB_RUN_ATTEMPT, job: env.GITHUB_JOB, fixture: $fixture.digest, viewport: $fixture.viewports[($project | split("-")[1])]}' \
+            > docs/design/screens/check/identity.json
+      - name: Keep exact-head pictures
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ui-exact-pictures-${{ matrix.project }}-${{ github.run_attempt }}
+          path: docs/design/screens/check
+          if-no-files-found: error
+          retention-days: 14
+      - name: Note unavailable capture
+        if: failure()
+        run: echo 'Exact-head pictures unavailable; required CI is unaffected.' >> "$GITHUB_STEP_SUMMARY"
+
+  report:
+    name: Compare exact commits (advisory)
+    needs: [plan, capture]
+    if: ${{ !cancelled() && (needs.plan.outputs.relevant == 'true' || needs.plan.result == 'failure') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+        with:
+          version: 10.33.3
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Install frontend dependencies
+        run: pnpm --dir apps/spot64-web install --frozen-lockfile
+      - name: Install Playwright Chromium
+        run: pnpm --dir apps/spot64-web exec playwright install --with-deps chromium
+      - name: Compare exact-commit artifacts
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          CAPTURE_PROJECTS: ${{ needs.plan.outputs.projects || '[]' }}
+          GH_TOKEN: ${{ github.token }}
+        run: node apps/spot64-web/scripts/visual-report.mjs --base "$BASE" --head "$HEAD" --current-run "$GITHUB_RUN_ID" --capture-projects "$CAPTURE_PROJECTS" --output "$RUNNER_TEMP/visual-report"
+      - id: artifact
+        name: Keep comparison report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: exact-commit-visual-report-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/visual-report
+          if-no-files-found: error
+          retention-days: 14
+      - name: Link report or note unavailability
+        if: always()
+        env:
+          REPORT_URL: ${{ steps.artifact.outputs.artifact-url }}
+        run: |
+          if [ -n "$REPORT_URL" ]; then
+            echo "[Download the visual report]($REPORT_URL) and open report.html." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Exact-commit report unavailable; required CI is unaffected.' >> "$GITHUB_STEP_SUMMARY"
+          fi

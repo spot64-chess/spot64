@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'vitest';
 import { chromium } from '@playwright/test';
-import { artifactProvenance, compare, compareImages, fixtureVersion, measurementFacts, pictureEvidence, renderReport } from './visual-report.mjs';
+import { artifactProvenance, captureIdentity, captureMatches, compare, compareImages, fixtureVersion, measurementFacts, pictureEvidence, renderReport, renderSummary, sourceEvidence } from './visual-report.mjs';
 
 const SHA = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
@@ -17,6 +17,51 @@ test('checkout evidence rejects a synthetic merge, an ambiguous checkout and a s
   assert.deepEqual(artifactProvenance(logs(OTHER), SHA, name, 42), { commit: OTHER, reason: 'Checkout is not the requested exact commit' });
   assert.equal(artifactProvenance(logs(SHA) + logs(SHA), SHA, name, 42).commit, null);
   assert.equal(artifactProvenance(logs(SHA, 424), SHA, name, 42).reason, 'Artifact not tied to this job attempt');
+});
+
+test('advisory identity must match the actual checkout, fixture, project, viewport and job attempt', () => {
+  const project = 'light-desktop';
+  const fixture = { digest: 'c'.repeat(64), viewports: { desktop: '1440×900' } };
+  const run = { id: 42, run_attempt: 2 };
+  const identity = captureIdentity(SHA, project, '42', '2', 'capture', fixture);
+  assert.equal(captureMatches(identity, SHA, project, run, fixture), true);
+  for (const [key, value] of Object.entries({
+    commit: OTHER, project: 'dark-desktop', runId: '43', attempt: '1', job: 'report', fixture: 'd'.repeat(64), viewport: '390×844',
+  })) {
+    assert.equal(captureMatches({ ...identity, [key]: value }, SHA, project, run, fixture), false, key);
+  }
+  assert.equal(captureMatches(null, SHA, project, run, fixture), false);
+  assert.equal(captureMatches(identity, SHA, project, run, null), false);
+});
+
+test('job summary identifies unavailable projects even when neither supplied a single screen', () => {
+  const project = 'light-phone';
+  const sources = commit => ({ commit, projects: {
+    [project]: { available: false, reason: 'Advisory capture failure; exact pictures unavailable' },
+  } });
+  const summary = renderSummary(sources(SHA), sources(OTHER), [project], []);
+  assert.match(summary, /light-phone.*Unavailable: Advisory capture failure/);
+  assert.match(summary, /not a pass/);
+  assert.match(summary, new RegExp(SHA));
+  assert.match(summary, new RegExp(OTHER));
+});
+
+test('a failed current capture remains unavailable while other projects reuse exact evidence', () => {
+  const projects = ['light-desktop', 'dark-phone', 'light-phone'];
+  const unavailable = { available: false, reason: 'Run metadata unavailable' };
+  const good = runId => ({ available: true, runId });
+  const runs = {
+    10: Object.fromEntries(projects.map(project => [project, unavailable])),
+    9: { 'light-desktop': good('9'), 'dark-phone': good('9'), 'light-phone': unavailable },
+    8: { 'light-phone': good('8') },
+  };
+  const result = sourceEvidence('head', SHA, undefined, projects, '', {
+    currentRun: '10', captureProjects: ['light-desktop'], fixture: null,
+    find: () => ['9', '8'], read: (_side, _sha, runId) => runs[runId],
+  });
+  assert.deepEqual(result.projects, {
+    'light-desktop': unavailable, 'dark-phone': good('9'), 'light-phone': good('8'),
+  });
 });
 
 test('each direct data fixture and the puzzle generator changes the identity of otherwise identical immutable trees', t => {
@@ -162,6 +207,12 @@ test('real Chromium WebP pixel comparison, evidence states, regions and report l
   assert.match(report, /it can reflect compression or a real subtle change/);
   assert.match(report, /random invitation codes, list ordering or timing/);
   assert.match(report, /not an established product change/);
+  const summary = renderSummary(base, head, [project], rows);
+  assert.match(summary, /\*\*changed: 2\*\* — change \(light-desktop\), spot \(light-desktop\)/);
+  assert.match(summary, /\*\*added: 1\*\* — added \(light-desktop\)/);
+  assert.match(summary, /\*\*missing: 1\*\* — missing \(light-desktop\)/);
+  assert.match(summary, /\*\*incomparable: 2\*\*/);
+  assert.match(summary, /\*\*unchanged: 1\*\*/);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.setContent(report);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
