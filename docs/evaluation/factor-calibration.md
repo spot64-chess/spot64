@@ -7,7 +7,7 @@ Status: measured again on 2026-12-09, linux-5090, for [issue #7](https://github.
 | File | Content | Provenance |
 |---|---|---|
 | `positions.json` | the `slow` and `null` positions | commit `e52f8c1`, clean tree, SHA-256 of `games.json`, the script and the search config, engine binary SHA-256 |
-| `calibrate.json` | the fit, the health scale, the tables below and the facts per position | commit `290f487`, clean tree, SHA-256 of every input file, of the script and of the fit config, the engine digest each input names |
+| `calibrate.json` | the fit, the health scale, the tables below and the facts per position | commit `290f487`, clean tree, SHA-256 of every input file, of the script and of the fit config, the engine binary and network digests each input names |
 | `hand-check.md` | the 20 hand-check positions | as `calibrate.json` |
 
 `calibrate.py` reads `runs/2026-12/positions.json` and refuses it when its SHA-256 differs from the pinned value (`RECORDS_SHA256`); a `.gitattributes` in `benchmarks/factor_calibration` keeps the run files LF on every checkout.
@@ -355,6 +355,6 @@ uv run python -m benchmarks.factor_calibration.calibrate --out calibrate.json
 uv run python -m benchmarks.factor_calibration.hand_check --out hand-check.md
 ```
 
-`record_positions` writes the provenance into its output: `provenance` holds the commit, the dirty flag (`src` and `benchmarks`, the output and its partial file excluded) and the sha256 of the script, of `games.json` and of the search and selection settings; `engine` holds the binary sha256 and each network's name and file sha256, or `embedded` for a network built into the binary. `calibrate --out` and `hand_check --out` record the commit, the dirty flag, the sha256 of each input file, of the script and of the fit settings (`fit_settings`), and the engine name and binary sha256 each input names. The narrator benchmark set names no engine binary (`null`).
+`record_positions` writes the provenance into its output: `provenance` holds the commit, the dirty flag (`src` and `benchmarks`, the output and its partial file excluded) and the sha256 of the script, of `games.json` and of the search and selection settings; `engine` holds the binary sha256 and each network's name and file sha256, or `embedded` for a network built into the binary. `calibrate --out` and `hand_check --out` record the commit, the dirty flag, the sha256 of each input file, of the script and of the fit settings (`fit_settings`), and the engine name, binary sha256 and networks each input names. The narrator benchmark set names no engine (`null`).
 
 The ported `positions.json` predates this: its `provenance.commit` is the commit that added it to the earlier repository (`8ebea06`), and its dirty flag was not recorded at the time (`null`).

@@ -701,6 +701,7 @@ def result_provenance(script: Path, output: Path | None) -> dict[str, Any]:
         engines[name] = {
             "id_name": engine.get("id_name"),
             "binary_sha256": engine.get("binary_sha256"),
+            "network": engine.get("network"),
         }
     settings = fit_settings()
     return {
