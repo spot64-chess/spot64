@@ -1,0 +1,6034 @@
+{
+ "fit": {
+  "groups": {
+   "King": 0.75,
+   "Mobility": 0.35,
+   "Passed pawns": 0.1,
+   "Pawns": 0.25,
+   "Pieces": 0.35,
+   "Space": 0.1,
+   "Threats": 0.6
+  },
+  "quantile": 0.9,
+  "term": 0.1,
+  "terms": {
+   "Bishop pawns": 0.15,
+   "Connected bonus": 0.15,
+   "Flank attack": 0.2,
+   "Hanging": 0.35,
+   "King danger": 0.45,
+   "King protector": 0.15,
+   "Minor threat": 0.3,
+   "Passed file": 0.15,
+   "Pawn push threat": 0.25,
+   "Restricted": 0.15,
+   "Rook on file": 0.15,
+   "Rook threat": 0.15,
+   "Slider on queen": 0.3,
+   "Trapped rook": 0.2
+  }
+ },
+ "health_scale": {
+  "King": {
+   "empty": -0.55,
+   "full": 0.3
+  },
+  "Material": {
+   "empty": -5.15,
+   "full": 0.5
+  },
+  "Mobility": {
+   "empty": -0.65,
+   "full": 0.45
+  },
+  "Overall": {
+   "empty": -5.65,
+   "full": 0.85
+  },
+  "Passed pawns": {
+   "empty": -0.45,
+   "full": 0.1
+  },
+  "Pawns": {
+   "empty": -0.25,
+   "full": 0.15
+  },
+  "Pieces": {
+   "empty": -0.25,
+   "full": 0.25
+  },
+  "Space": {
+   "empty": -0.1,
+   "full": 0.15
+  },
+  "Threats": {
+   "empty": -0.4,
+   "full": 0.25
+  }
+ },
+ "positions": [
+  {
+   "code": "threat_processing.missed_capture",
+   "facts": [
+    {
+     "change_pawns": -1.09,
+     "compared_with": "before",
+     "guide_name": "Threats",
+     "key": "threats",
+     "kind": "group",
+     "name": "threats"
+    },
+    {
+     "change_pawns": -0.63,
+     "compared_with": "before",
+     "guide_name": "Threat safe pawn",
+     "key": "safe_pawn_threats",
+     "kind": "term",
+     "name": "safe pawn threats"
+    },
+    {
+     "change_pawns": -0.5,
+     "compared_with": "before",
+     "guide_name": "Hanging",
+     "key": "hanging_pieces",
+     "kind": "term",
+     "name": "hanging pieces"
+    },
+    {
+     "change_pawns": -0.49,
+     "compared_with": "best",
+     "guide_name": "Hanging",
+     "key": "hanging_pieces",
+     "kind": "term",
+     "name": "hanging pieces"
+    },
+    {
+     "change_pawns": -0.43,
+     "compared_with": "best",
+     "guide_name": "Mobility",
+     "key": "mobility",
+     "kind": "group",
+     "name": "mobility"
+    },
+    {
+     "change_pawns": -0.22,
+     "compared_with": "best",
+     "guide_name": "Flank attack",
+     "key": "flank_attack",
+     "kind": "term",
+     "name": "flank attack"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "b6c5"
+    ],
+    "played": [
+     "b6b5"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/6x5nq6qd:25",
+   "set": "benchmark",
+   "swing_cp": -1007
+  },
+  {
+   "code": "threat_processing.missed_direct_threat",
+   "facts": [
+    {
+     "change_pawns": -0.58,
+     "compared_with": "before",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": -0.49,
+     "compared_with": "best",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "e7d7",
+     "h8h6"
+    ],
+    "played": [
+     "d6d5",
+     "h8e5",
+     "e7d7"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/6x5nq6qd:57",
+   "set": "benchmark",
+   "swing_cp": -369
+  },
+  {
+   "code": "board_awareness.hanging_piece",
+   "facts": [
+    {
+     "change_pawns": -0.75,
+     "compared_with": "before",
+     "guide_name": "Threats",
+     "key": "threats",
+     "kind": "group",
+     "name": "threats"
+    },
+    {
+     "change_pawns": -0.61,
+     "compared_with": "before",
+     "guide_name": "Slider on queen",
+     "key": "slider_on_the_queen",
+     "kind": "term",
+     "name": "slider on the queen"
+    },
+    {
+     "change_pawns": -0.37,
+     "compared_with": "before",
+     "guide_name": "Pieces",
+     "key": "piece_placement",
+     "kind": "group",
+     "name": "piece placement"
+    },
+    {
+     "change_pawns": -1.38,
+     "compared_with": "best",
+     "guide_name": "Threats",
+     "key": "threats",
+     "kind": "group",
+     "name": "threats"
+    },
+    {
+     "change_pawns": -0.83,
+     "compared_with": "best",
+     "guide_name": "Threat safe pawn",
+     "key": "safe_pawn_threats",
+     "kind": "term",
+     "name": "safe pawn threats"
+    },
+    {
+     "change_pawns": -0.61,
+     "compared_with": "best",
+     "guide_name": "Slider on queen",
+     "key": "slider_on_the_queen",
+     "kind": "term",
+     "name": "slider on the queen"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "h7h6"
+    ],
+    "played": [
+     "b2d2",
+     "f3d2"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/fl7asfa0:23",
+   "set": "benchmark",
+   "swing_cp": -302
+  },
+  {
+   "code": "board_awareness.hanging_piece",
+   "facts": [
+    {
+     "change_pawns": -0.17,
+     "compared_with": "before",
+     "guide_name": "Restricted",
+     "key": "restricted_pieces",
+     "kind": "term",
+     "name": "restricted pieces"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "h3g4"
+    ],
+    "played": [
+     "d7g4",
+     "g5h3"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/fl7asfa0:37",
+   "set": "benchmark",
+   "swing_cp": -472
+  },
+  {
+   "code": "threat_processing.missed_direct_threat",
+   "facts": [
+    {
+     "change_pawns": -0.32,
+     "compared_with": "before",
+     "guide_name": "Space",
+     "key": "space",
+     "kind": "group",
+     "name": "space"
+    },
+    {
+     "change_pawns": -0.55,
+     "compared_with": "best",
+     "guide_name": "Space",
+     "key": "space",
+     "kind": "group",
+     "name": "space"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d4d5"
+    ],
+    "played": [
+     "c1f4",
+     "c5d4"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/7rzcutsf:4",
+   "set": "benchmark",
+   "swing_cp": -250
+  },
+  {
+   "code": "threat_processing.missed_direct_threat",
+   "facts": [
+    {
+     "change_pawns": -0.42,
+     "compared_with": "before",
+     "guide_name": "Pieces",
+     "key": "piece_placement",
+     "kind": "group",
+     "name": "piece placement"
+    },
+    {
+     "change_pawns": -0.27,
+     "compared_with": "before",
+     "guide_name": "Weak queen",
+     "key": "weak_queen",
+     "kind": "term",
+     "name": "weak queen"
+    },
+    {
+     "change_pawns": -0.15,
+     "compared_with": "before",
+     "guide_name": "Shelter storm",
+     "key": "pawn_storm",
+     "kind": "term",
+     "name": "pawn storm"
+    },
+    {
+     "change_pawns": -0.4,
+     "compared_with": "best",
+     "guide_name": "Pieces",
+     "key": "piece_placement",
+     "kind": "group",
+     "name": "piece placement"
+    },
+    {
+     "change_pawns": -0.27,
+     "compared_with": "best",
+     "guide_name": "Weak queen",
+     "key": "weak_queen",
+     "kind": "term",
+     "name": "weak queen"
+    },
+    {
+     "change_pawns": -0.15,
+     "compared_with": "best",
+     "guide_name": "Shelter storm",
+     "key": "pawn_storm",
+     "kind": "term",
+     "name": "pawn storm"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "c5d4"
+    ],
+    "played": [
+     "g7g6",
+     "d4c5",
+     "d8a5",
+     "b1c3",
+     "d6c5"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/7rzcutsf:5",
+   "set": "benchmark",
+   "swing_cp": -201
+  },
+  {
+   "code": "board_awareness.hanging_piece",
+   "facts": [
+    {
+     "change_pawns": -0.47,
+     "compared_with": "best",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "h6d2"
+    ],
+    "played": [
+     "f3e4",
+     "g6e4"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/9opx3qh7:58",
+   "set": "benchmark",
+   "swing_cp": -567
+  },
+  {
+   "code": "board_awareness.hanging_piece",
+   "facts": [
+    {
+     "change_pawns": -0.83,
+     "compared_with": "before",
+     "guide_name": "Threat safe pawn",
+     "key": "safe_pawn_threats",
+     "kind": "term",
+     "name": "safe pawn threats"
+    },
+    {
+     "change_pawns": -1.31,
+     "compared_with": "best",
+     "guide_name": "Threats",
+     "key": "threats",
+     "kind": "group",
+     "name": "threats"
+    },
+    {
+     "change_pawns": -0.83,
+     "compared_with": "best",
+     "guide_name": "Threat safe pawn",
+     "key": "safe_pawn_threats",
+     "kind": "term",
+     "name": "safe pawn threats"
+    },
+    {
+     "change_pawns": -0.57,
+     "compared_with": "best",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d8b6"
+    ],
+    "played": [
+     "c4f1",
+     "c6d8"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/z2ncoii6:29",
+   "set": "benchmark",
+   "swing_cp": -579
+  },
+  {
+   "code": "board_awareness.hanging_piece",
+   "facts": [
+    {
+     "change_pawns": -0.35,
+     "compared_with": "before",
+     "guide_name": "Slider on queen",
+     "key": "slider_on_the_queen",
+     "kind": "term",
+     "name": "slider on the queen"
+    },
+    {
+     "change_pawns": -0.15,
+     "compared_with": "before",
+     "guide_name": "Shelter storm",
+     "key": "pawn_storm",
+     "kind": "term",
+     "name": "pawn storm"
+    },
+    {
+     "change_pawns": -0.11,
+     "compared_with": "best",
+     "guide_name": "Shelter storm",
+     "key": "pawn_storm",
+     "kind": "term",
+     "name": "pawn storm"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "a8e8",
+     "a4b3",
+     "e8e6",
+     "b3e6",
+     "d7e6"
+    ],
+    "played": [
+     "f7g8",
+     "e4g6"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/z2ncoii6:37",
+   "set": "benchmark",
+   "swing_cp": -298
+  },
+  {
+   "code": "board_awareness.hanging_piece",
+   "facts": [
+    {
+     "change_pawns": -0.28,
+     "compared_with": "before",
+     "guide_name": "Shelter storm",
+     "key": "pawn_storm",
+     "kind": "term",
+     "name": "pawn storm"
+    },
+    {
+     "change_pawns": -0.15,
+     "compared_with": "before",
+     "guide_name": "Knight on queen",
+     "key": "knight_on_the_queen",
+     "kind": "term",
+     "name": "knight on the queen"
+    },
+    {
+     "change_pawns": -0.47,
+     "compared_with": "best",
+     "guide_name": "Pawn push threat",
+     "key": "pawn_push_threats",
+     "kind": "term",
+     "name": "pawn push threats"
+    },
+    {
+     "change_pawns": -0.28,
+     "compared_with": "best",
+     "guide_name": "Shelter storm",
+     "key": "pawn_storm",
+     "kind": "term",
+     "name": "pawn storm"
+    },
+    {
+     "change_pawns": -0.15,
+     "compared_with": "best",
+     "guide_name": "Knight on queen",
+     "key": "knight_on_the_queen",
+     "kind": "term",
+     "name": "knight on the queen"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "c7c6"
+    ],
+    "played": [
+     "c5f2",
+     "e1f2",
+     "f6e4",
+     "d3e4",
+     "d8g5"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/mntamgdj:7",
+   "set": "benchmark",
+   "swing_cp": -466
+  },
+  {
+   "code": "threat_processing.missed_direct_threat",
+   "facts": [
+    {
+     "change_pawns": -0.12,
+     "compared_with": "before",
+     "guide_name": "Weak queen protection",
+     "key": "weak_queen_protection",
+     "kind": "term",
+     "name": "weak queen protection"
+    },
+    {
+     "change_pawns": -1.18,
+     "compared_with": "best",
+     "guide_name": "Threats",
+     "key": "threats",
+     "kind": "group",
+     "name": "threats"
+    },
+    {
+     "change_pawns": -0.46,
+     "compared_with": "best",
+     "guide_name": "Pawn push threat",
+     "key": "pawn_push_threats",
+     "kind": "term",
+     "name": "pawn push threats"
+    },
+    {
+     "change_pawns": -0.44,
+     "compared_with": "best",
+     "guide_name": "Minor threat",
+     "key": "minor_piece_threats",
+     "kind": "term",
+     "name": "minor piece threats"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d5d2"
+    ],
+    "played": [
+     "d5e5",
+     "b4c2"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/mntamgdj:20",
+   "set": "benchmark",
+   "swing_cp": -291
+  },
+  {
+   "code": "board_awareness.hanging_piece",
+   "facts": [
+    {
+     "change_pawns": -0.52,
+     "compared_with": "before",
+     "guide_name": "Hanging",
+     "key": "hanging_pieces",
+     "kind": "term",
+     "name": "hanging pieces"
+    },
+    {
+     "change_pawns": -0.24,
+     "compared_with": "before",
+     "guide_name": "Outpost total",
+     "key": "outposts",
+     "kind": "term",
+     "name": "outposts"
+    },
+    {
+     "change_pawns": -0.19,
+     "compared_with": "before",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    },
+    {
+     "change_pawns": -0.14,
+     "compared_with": "best",
+     "guide_name": "Isolated",
+     "key": "isolated_pawns",
+     "kind": "term",
+     "name": "isolated pawns"
+    },
+    {
+     "change_pawns": -0.12,
+     "compared_with": "best",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    },
+    {
+     "change_pawns": -0.11,
+     "compared_with": "best",
+     "guide_name": "Shelter storm",
+     "key": "pawn_storm",
+     "kind": "term",
+     "name": "pawn storm"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d5c7",
+     "e8c6",
+     "c7a8",
+     "c6e4"
+    ],
+    "played": [
+     "d5f4",
+     "e5f4"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/55a83jiu:42",
+   "set": "benchmark",
+   "swing_cp": -408
+  },
+  {
+   "code": "threat_processing.missed_direct_threat",
+   "facts": [
+    {
+     "change_pawns": -0.27,
+     "compared_with": "before",
+     "guide_name": "Passed rank",
+     "key": "passed_pawn_rank",
+     "kind": "term",
+     "name": "passed pawn rank"
+    },
+    {
+     "change_pawns": -0.23,
+     "compared_with": "before",
+     "guide_name": "Passed pawns",
+     "key": "passed_pawns",
+     "kind": "group",
+     "name": "passed pawns"
+    },
+    {
+     "change_pawns": -0.1,
+     "compared_with": "before",
+     "guide_name": "King pawn distance",
+     "key": "king_distance_to_pawns",
+     "kind": "term",
+     "name": "king distance to pawns"
+    },
+    {
+     "change_pawns": -0.27,
+     "compared_with": "best",
+     "guide_name": "Passed rank",
+     "key": "passed_pawn_rank",
+     "kind": "term",
+     "name": "passed pawn rank"
+    },
+    {
+     "change_pawns": -0.23,
+     "compared_with": "best",
+     "guide_name": "Passed pawns",
+     "key": "passed_pawns",
+     "kind": "group",
+     "name": "passed pawns"
+    },
+    {
+     "change_pawns": -0.1,
+     "compared_with": "best",
+     "guide_name": "King pawn distance",
+     "key": "king_distance_to_pawns",
+     "kind": "term",
+     "name": "king distance to pawns"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "c6e4"
+    ],
+    "played": [
+     "c6d7",
+     "f6g6",
+     "d7g7",
+     "g6g7",
+     "g8g7"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/55a83jiu:49",
+   "set": "benchmark",
+   "swing_cp": -432
+  },
+  {
+   "code": "threat_processing.missed_check",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "d8g5",
+     "g6g5",
+     "h6g5"
+    ],
+    "played": [
+     "h8g8"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/ufcqmfxx:33",
+   "set": "benchmark",
+   "swing_cp": -965
+  },
+  {
+   "code": "threat_processing.missed_check",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "g6h7",
+     "g8f7"
+    ],
+    "played": [
+     "e5e6"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/ufcqmfxx:34",
+   "set": "benchmark",
+   "swing_cp": -402
+  },
+  {
+   "code": "threat_processing.missed_capture",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "b8c6"
+    ],
+    "played": [
+     "d7c6"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/fiv37vzi:35",
+   "set": "benchmark",
+   "swing_cp": -238
+  },
+  {
+   "code": "threat_processing.missed_direct_threat",
+   "facts": [
+    {
+     "change_pawns": -0.16,
+     "compared_with": "best",
+     "guide_name": "Space",
+     "key": "space",
+     "kind": "group",
+     "name": "space"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "h1h7"
+    ],
+    "played": [
+     "g5g6",
+     "h7g6"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/fiv37vzi:42",
+   "set": "benchmark",
+   "swing_cp": -333
+  },
+  {
+   "code": "threat_processing.missed_direct_threat",
+   "facts": [
+    {
+     "change_pawns": -1.41,
+     "compared_with": "before",
+     "guide_name": "King",
+     "key": "king_safety",
+     "kind": "group",
+     "name": "king safety"
+    },
+    {
+     "change_pawns": -1.1,
+     "compared_with": "before",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": -0.67,
+     "compared_with": "before",
+     "guide_name": "Hanging",
+     "key": "hanging_pieces",
+     "kind": "term",
+     "name": "hanging pieces"
+    },
+    {
+     "change_pawns": -1.38,
+     "compared_with": "best",
+     "guide_name": "King",
+     "key": "king_safety",
+     "kind": "group",
+     "name": "king safety"
+    },
+    {
+     "change_pawns": -1.07,
+     "compared_with": "best",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": -0.67,
+     "compared_with": "best",
+     "guide_name": "Hanging",
+     "key": "hanging_pieces",
+     "kind": "term",
+     "name": "hanging pieces"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "b5c4",
+     "f1c4"
+    ],
+    "played": [
+     "c6d5",
+     "d1d5"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/15lzmn9d:7",
+   "set": "benchmark",
+   "swing_cp": -574
+  },
+  {
+   "code": "threat_processing.missed_capture",
+   "facts": [
+    {
+     "change_pawns": -0.16,
+     "compared_with": "before",
+     "guide_name": "Passed file",
+     "key": "passed_pawn_file",
+     "kind": "term",
+     "name": "passed pawn file"
+    },
+    {
+     "change_pawns": -1.0,
+     "compared_with": "best",
+     "guide_name": "King",
+     "key": "king_safety",
+     "kind": "group",
+     "name": "king safety"
+    },
+    {
+     "change_pawns": -0.73,
+     "compared_with": "best",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": -0.27,
+     "compared_with": "best",
+     "guide_name": "Flank attack",
+     "key": "flank_attack",
+     "kind": "term",
+     "name": "flank attack"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d1d5"
+    ],
+    "played": [
+     "c4d5"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/15lzmn9d:8",
+   "set": "benchmark",
+   "swing_cp": -544
+  },
+  {
+   "code": "threat_processing.missed_check",
+   "facts": [
+    {
+     "change_pawns": -2.48,
+     "compared_with": "before",
+     "guide_name": "King",
+     "key": "king_safety",
+     "kind": "group",
+     "name": "king safety"
+    },
+    {
+     "change_pawns": -2.38,
+     "compared_with": "before",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "f3g4"
+    ],
+    "played": [
+     "f3h1"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/descpsmi:82",
+   "set": "benchmark",
+   "swing_cp": -98895
+  },
+  {
+   "code": "threat_processing.missed_direct_threat",
+   "facts": [
+    {
+     "change_pawns": -0.76,
+     "compared_with": "before",
+     "guide_name": "King",
+     "key": "king_safety",
+     "kind": "group",
+     "name": "king safety"
+    },
+    {
+     "change_pawns": -0.41,
+     "compared_with": "before",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    },
+    {
+     "change_pawns": -0.17,
+     "compared_with": "before",
+     "guide_name": "Connected bonus",
+     "key": "connected_pawns",
+     "kind": "term",
+     "name": "connected pawns"
+    },
+    {
+     "change_pawns": -0.33,
+     "compared_with": "best",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    },
+    {
+     "change_pawns": -0.22,
+     "compared_with": "best",
+     "guide_name": "Connected bonus",
+     "key": "connected_pawns",
+     "kind": "term",
+     "name": "connected pawns"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d7d6"
+    ],
+    "played": [
+     "g8f6",
+     "f4c7"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/8ok6jtv5:17",
+   "set": "benchmark",
+   "swing_cp": -289
+  },
+  {
+   "code": "board_awareness.hanging_piece",
+   "facts": [
+    {
+     "change_pawns": -0.36,
+     "compared_with": "before",
+     "guide_name": "Mobility",
+     "key": "mobility",
+     "kind": "group",
+     "name": "mobility"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "e5g3"
+    ],
+    "played": [
+     "e5g7",
+     "g6g7"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/8ok6jtv5:32",
+   "set": "benchmark",
+   "swing_cp": -308
+  },
+  {
+   "code": "board_awareness.hanging_piece",
+   "facts": [
+    {
+     "change_pawns": -2.42,
+     "compared_with": "before",
+     "guide_name": "King",
+     "key": "king_safety",
+     "kind": "group",
+     "name": "king safety"
+    },
+    {
+     "change_pawns": -2.34,
+     "compared_with": "before",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": -0.3,
+     "compared_with": "before",
+     "guide_name": "Minor threat",
+     "key": "minor_piece_threats",
+     "kind": "term",
+     "name": "minor piece threats"
+    },
+    {
+     "change_pawns": -1.97,
+     "compared_with": "best",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": -1.93,
+     "compared_with": "best",
+     "guide_name": "King",
+     "key": "king_safety",
+     "kind": "group",
+     "name": "king safety"
+    },
+    {
+     "change_pawns": -0.3,
+     "compared_with": "best",
+     "guide_name": "Minor threat",
+     "key": "minor_piece_threats",
+     "kind": "term",
+     "name": "minor piece threats"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "f3d2"
+    ],
+    "played": [
+     "f3d4",
+     "c6d4"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/a301qp92:20",
+   "set": "benchmark",
+   "swing_cp": -386
+  },
+  {
+   "code": "threat_processing.missed_capture",
+   "facts": [
+    {
+     "change_pawns": -2.05,
+     "compared_with": "best",
+     "guide_name": "King",
+     "key": "king_safety",
+     "kind": "group",
+     "name": "king safety"
+    },
+    {
+     "change_pawns": -1.93,
+     "compared_with": "best",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "c6d4"
+    ],
+    "played": [
+     "d8c7"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/a301qp92:21",
+   "set": "benchmark",
+   "swing_cp": -557
+  },
+  {
+   "code": "threat_processing.missed_direct_threat",
+   "facts": [
+    {
+     "change_pawns": -2.06,
+     "compared_with": "before",
+     "guide_name": "King",
+     "key": "king_safety",
+     "kind": "group",
+     "name": "king safety"
+    },
+    {
+     "change_pawns": -1.17,
+     "compared_with": "before",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": -0.94,
+     "compared_with": "before",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    },
+    {
+     "change_pawns": -3.7,
+     "compared_with": "best",
+     "guide_name": "King",
+     "key": "king_safety",
+     "kind": "group",
+     "name": "king safety"
+    },
+    {
+     "change_pawns": -2.82,
+     "compared_with": "best",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": -0.94,
+     "compared_with": "best",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "f1f2"
+    ],
+    "played": [
+     "g1f2",
+     "d5g2",
+     "f2e1",
+     "f8b4",
+     "c1d2"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/61wsdfp4:30",
+   "set": "benchmark",
+   "swing_cp": -240
+  },
+  {
+   "code": "threat_processing.allowed_mate",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "b8b7"
+    ],
+    "played": [
+     "b8d8"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/61wsdfp4:43",
+   "set": "benchmark",
+   "swing_cp": -99357
+  },
+  {
+   "code": "threat_processing.missed_capture",
+   "facts": [
+    {
+     "change_pawns": -1.27,
+     "compared_with": "before",
+     "guide_name": "King",
+     "key": "king_safety",
+     "kind": "group",
+     "name": "king safety"
+    },
+    {
+     "change_pawns": -0.84,
+     "compared_with": "before",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": -0.75,
+     "compared_with": "before",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    },
+    {
+     "change_pawns": -1.66,
+     "compared_with": "best",
+     "guide_name": "King",
+     "key": "king_safety",
+     "kind": "group",
+     "name": "king safety"
+    },
+    {
+     "change_pawns": -1.03,
+     "compared_with": "best",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": -0.75,
+     "compared_with": "best",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "h3g4"
+    ],
+    "played": [
+     "f3g2",
+     "g4e2",
+     "e1e2"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/7hvhc1t7:16",
+   "set": "benchmark",
+   "swing_cp": -479
+  },
+  {
+   "code": "threat_processing.missed_capture",
+   "facts": [
+    {
+     "change_pawns": -0.9,
+     "compared_with": "before",
+     "guide_name": "Threats",
+     "key": "threats",
+     "kind": "group",
+     "name": "threats"
+    },
+    {
+     "change_pawns": -0.83,
+     "compared_with": "before",
+     "guide_name": "Threat safe pawn",
+     "key": "safe_pawn_threats",
+     "kind": "term",
+     "name": "safe pawn threats"
+    },
+    {
+     "change_pawns": -0.4,
+     "compared_with": "best",
+     "guide_name": "Mobility",
+     "key": "mobility",
+     "kind": "group",
+     "name": "mobility"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "b1c3"
+    ],
+    "played": [
+     "b2c3"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/7hvhc1t7:20",
+   "set": "benchmark",
+   "swing_cp": -207
+  },
+  {
+   "code": "threat_processing.missed_capture",
+   "facts": [
+    {
+     "change_pawns": -0.2,
+     "compared_with": "best",
+     "guide_name": "Space",
+     "key": "space",
+     "kind": "group",
+     "name": "space"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d3f5"
+    ],
+    "played": [
+     "c1d2"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/y3m3quag:6",
+   "set": "benchmark",
+   "swing_cp": -786
+  },
+  {
+   "code": "threat_processing.missed_check",
+   "facts": [
+    {
+     "change_pawns": -2.83,
+     "compared_with": "before",
+     "guide_name": "King",
+     "key": "king_safety",
+     "kind": "group",
+     "name": "king safety"
+    },
+    {
+     "change_pawns": -2.68,
+     "compared_with": "before",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": -0.25,
+     "compared_with": "before",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d4d3"
+    ],
+    "played": [
+     "d4f6",
+     "f3e2"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/y3m3quag:35",
+   "set": "benchmark",
+   "swing_cp": -532
+  },
+  {
+   "code": "threat_processing.missed_check",
+   "facts": [
+    {
+     "change_pawns": -0.62,
+     "compared_with": "before",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": -0.5,
+     "compared_with": "best",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    },
+    {
+     "change_pawns": -0.39,
+     "compared_with": "best",
+     "guide_name": "Pawns",
+     "key": "pawn_structure",
+     "kind": "group",
+     "name": "pawn structure"
+    },
+    {
+     "change_pawns": -0.31,
+     "compared_with": "best",
+     "guide_name": "Connected bonus",
+     "key": "connected_pawns",
+     "kind": "term",
+     "name": "connected pawns"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d5f6",
+     "g7f6"
+    ],
+    "played": [
+     "g5h3"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/8dqmtc5l:26",
+   "set": "benchmark",
+   "swing_cp": -439
+  },
+  {
+   "code": "threat_processing.missed_capture",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "d5f6"
+    ],
+    "played": [
+     "b2c3"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/8dqmtc5l:28",
+   "set": "benchmark",
+   "swing_cp": -449
+  },
+  {
+   "code": "threat_processing.missed_capture",
+   "facts": [
+    {
+     "change_pawns": -0.15,
+     "compared_with": "before",
+     "guide_name": "Restricted",
+     "key": "restricted_pieces",
+     "kind": "term",
+     "name": "restricted pieces"
+    },
+    {
+     "change_pawns": -0.12,
+     "compared_with": "before",
+     "guide_name": "Passed rank",
+     "key": "passed_pawn_rank",
+     "kind": "term",
+     "name": "passed pawn rank"
+    },
+    {
+     "change_pawns": -0.15,
+     "compared_with": "best",
+     "guide_name": "Restricted",
+     "key": "restricted_pieces",
+     "kind": "term",
+     "name": "restricted pieces"
+    },
+    {
+     "change_pawns": -0.12,
+     "compared_with": "best",
+     "guide_name": "Passed rank",
+     "key": "passed_pawn_rank",
+     "kind": "term",
+     "name": "passed pawn rank"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "c3d5"
+    ],
+    "played": [
+     "a1e1",
+     "f5c2",
+     "c6e7",
+     "e8e7",
+     "e1e7"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/ce12lh0d:32",
+   "set": "benchmark",
+   "swing_cp": -211
+  },
+  {
+   "code": "threat_processing.allowed_mate",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "h5g6",
+     "g1g6",
+     "b4a2",
+     "a7a2",
+     "d6g6"
+    ],
+    "played": [
+     "h5d1"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/l0gjct48:47",
+   "set": "benchmark",
+   "swing_cp": -99354
+  },
+  {
+   "code": "threat_processing.allowed_mate",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "d1h5",
+     "h6f7",
+     "b4d3",
+     "c1b1",
+     "b8b2",
+     "b1a1"
+    ],
+    "played": [
+     "e5d4"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/l0gjct48:49",
+   "set": "benchmark",
+   "swing_cp": -99890
+  },
+  {
+   "code": "threat_processing.missed_check",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "c1c8"
+    ],
+    "played": [
+     "b5a7",
+     "c8c1",
+     "d2c1",
+     "b7a7"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/ui2g2idg:42",
+   "set": "benchmark",
+   "swing_cp": -770
+  },
+  {
+   "code": "threat_processing.missed_check",
+   "facts": [
+    {
+     "change_pawns": -0.48,
+     "compared_with": "before",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": -0.11,
+     "compared_with": "best",
+     "guide_name": "Passed pawns",
+     "key": "passed_pawns",
+     "kind": "group",
+     "name": "passed pawns"
+    },
+    {
+     "change_pawns": -0.11,
+     "compared_with": "best",
+     "guide_name": "Passed block",
+     "key": "passed_pawn_blockade",
+     "kind": "term",
+     "name": "passed pawn blockade"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "b5b7",
+     "e7f8"
+    ],
+    "played": [
+     "b5e5",
+     "e7d8"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/r5urywfn:74",
+   "set": "benchmark",
+   "swing_cp": -98967
+  },
+  {
+   "code": "threat_processing.missed_check",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "h6h7",
+     "d7e8"
+    ],
+    "played": [
+     "e3g4"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/r5urywfn:86",
+   "set": "benchmark",
+   "swing_cp": -98754
+  },
+  {
+   "code": "threat_processing.allowed_mate",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "f6f5",
+     "d7e5",
+     "g6f6"
+    ],
+    "played": [
+     "b4b3"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/fwbxa5oz:71",
+   "set": "benchmark",
+   "swing_cp": -99673
+  },
+  {
+   "code": "threat_processing.allowed_mate",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "f8e7",
+     "c7b7"
+    ],
+    "played": [
+     "b8c6"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/0sara2m9:23",
+   "set": "benchmark",
+   "swing_cp": -98232
+  },
+  {
+   "code": "tactics.fork.knight",
+   "facts": [
+    {
+     "change_pawns": -0.8,
+     "compared_with": "best",
+     "guide_name": "Minor threat",
+     "key": "minor_piece_threats",
+     "kind": "term",
+     "name": "minor piece threats"
+    },
+    {
+     "change_pawns": -0.19,
+     "compared_with": "best",
+     "guide_name": "Connected bonus",
+     "key": "connected_pawns",
+     "kind": "term",
+     "name": "connected pawns"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "c4b6"
+    ],
+    "played": [
+     "d1b3"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/wkc0hzao:30",
+   "set": "benchmark",
+   "swing_cp": -470
+  },
+  {
+   "code": "threat_processing.allowed_mate",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "e1g3"
+    ],
+    "played": [
+     "f3f4"
+    ]
+   },
+   "position_id": "fresh80_recorded:https://lichess.org/grcc15yt:30",
+   "set": "benchmark",
+   "swing_cp": -100071
+  },
+  {
+   "code": "threat_processing.allowed_mate",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "f8e8",
+     "h7h8",
+     "d7f8"
+    ],
+    "played": [
+     "f8g8"
+    ]
+   },
+   "position_id": "fresh80_recorded:https://lichess.org/grcc15yt:51",
+   "set": "benchmark",
+   "swing_cp": -99039
+  },
+  {
+   "code": "tactics.fork.knight",
+   "facts": [
+    {
+     "change_pawns": -0.56,
+     "compared_with": "best",
+     "guide_name": "Mobility",
+     "key": "mobility",
+     "kind": "group",
+     "name": "mobility"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d5e7",
+     "d6e7",
+     "f6e7",
+     "e8e7"
+    ],
+    "played": [
+     "d5e3"
+    ]
+   },
+   "position_id": "fresh80_recorded:https://lichess.org/cnw6r6h7:34",
+   "set": "benchmark",
+   "swing_cp": -525
+  },
+  {
+   "code": "threat_processing.allowed_mate",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "e2c1"
+    ],
+    "played": [
+     "a2a3"
+    ]
+   },
+   "position_id": "fresh80_recorded:https://lichess.org/mfm4dwt8:22",
+   "set": "benchmark",
+   "swing_cp": -99755
+  },
+  {
+   "code": "threat_processing.allowed_mate",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "g4g3"
+    ],
+    "played": [
+     "g4f5"
+    ]
+   },
+   "position_id": "fresh80_recorded:https://lichess.org/vnzp3o18:76",
+   "set": "benchmark",
+   "swing_cp": -100654
+  },
+  {
+   "code": "tactics.fork.knight",
+   "facts": [
+    {
+     "change_pawns": -1.2,
+     "compared_with": "before",
+     "guide_name": "Threats",
+     "key": "threats",
+     "kind": "group",
+     "name": "threats"
+    },
+    {
+     "change_pawns": -0.71,
+     "compared_with": "before",
+     "guide_name": "Hanging",
+     "key": "hanging_pieces",
+     "kind": "term",
+     "name": "hanging pieces"
+    },
+    {
+     "change_pawns": -0.67,
+     "compared_with": "before",
+     "guide_name": "Mobility",
+     "key": "mobility",
+     "kind": "group",
+     "name": "mobility"
+    },
+    {
+     "change_pawns": -1.25,
+     "compared_with": "best",
+     "guide_name": "Threats",
+     "key": "threats",
+     "kind": "group",
+     "name": "threats"
+    },
+    {
+     "change_pawns": -0.85,
+     "compared_with": "best",
+     "guide_name": "Mobility",
+     "key": "mobility",
+     "kind": "group",
+     "name": "mobility"
+    },
+    {
+     "change_pawns": -0.7,
+     "compared_with": "best",
+     "guide_name": "Hanging",
+     "key": "hanging_pieces",
+     "kind": "term",
+     "name": "hanging pieces"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "e4d6",
+     "e8f8",
+     "d6f5"
+    ],
+    "played": [
+     "e4f6",
+     "e8e7"
+    ]
+   },
+   "position_id": "fresh80_recorded:https://lichess.org/zyhneh6b:28",
+   "set": "benchmark",
+   "swing_cp": -530
+  },
+  {
+   "code": "tactics.fork.knight",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "d5f6"
+    ],
+    "played": [
+     "b4c5"
+    ]
+   },
+   "position_id": "fresh80_recorded:https://lichess.org/vwa8ajti:54",
+   "set": "benchmark",
+   "swing_cp": -832
+  },
+  {
+   "code": "tactics.fork.knight",
+   "facts": [
+    {
+     "change_pawns": -0.56,
+     "compared_with": "before",
+     "guide_name": "Hanging",
+     "key": "hanging_pieces",
+     "kind": "term",
+     "name": "hanging pieces"
+    },
+    {
+     "change_pawns": -0.13,
+     "compared_with": "before",
+     "guide_name": "Shelter storm",
+     "key": "pawn_storm",
+     "kind": "term",
+     "name": "pawn storm"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d4e6"
+    ],
+    "played": [
+     "f1a6"
+    ]
+   },
+   "position_id": "fresh80_recorded:https://lichess.org/1ronesu1:56",
+   "set": "benchmark",
+   "swing_cp": -99087
+  },
+  {
+   "code": "threat_processing.missed_capture",
+   "facts": [
+    {
+     "change_pawns": -1.09,
+     "compared_with": "before",
+     "guide_name": "Threats",
+     "key": "threats",
+     "kind": "group",
+     "name": "threats"
+    },
+    {
+     "change_pawns": -0.63,
+     "compared_with": "before",
+     "guide_name": "Threat safe pawn",
+     "key": "safe_pawn_threats",
+     "kind": "term",
+     "name": "safe pawn threats"
+    },
+    {
+     "change_pawns": -0.5,
+     "compared_with": "before",
+     "guide_name": "Hanging",
+     "key": "hanging_pieces",
+     "kind": "term",
+     "name": "hanging pieces"
+    },
+    {
+     "change_pawns": -0.49,
+     "compared_with": "best",
+     "guide_name": "Hanging",
+     "key": "hanging_pieces",
+     "kind": "term",
+     "name": "hanging pieces"
+    },
+    {
+     "change_pawns": -0.43,
+     "compared_with": "best",
+     "guide_name": "Mobility",
+     "key": "mobility",
+     "kind": "group",
+     "name": "mobility"
+    },
+    {
+     "change_pawns": -0.22,
+     "compared_with": "best",
+     "guide_name": "Flank attack",
+     "key": "flank_attack",
+     "kind": "term",
+     "name": "flank attack"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "b6c5"
+    ],
+    "played": [
+     "b6b5"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/6x5nq6qd:25",
+   "set": "caissa",
+   "swing_cp": -598
+  },
+  {
+   "code": "board_awareness.hanging_piece",
+   "facts": [
+    {
+     "change_pawns": -0.75,
+     "compared_with": "before",
+     "guide_name": "Threats",
+     "key": "threats",
+     "kind": "group",
+     "name": "threats"
+    },
+    {
+     "change_pawns": -0.61,
+     "compared_with": "before",
+     "guide_name": "Slider on queen",
+     "key": "slider_on_the_queen",
+     "kind": "term",
+     "name": "slider on the queen"
+    },
+    {
+     "change_pawns": -0.37,
+     "compared_with": "before",
+     "guide_name": "Pieces",
+     "key": "piece_placement",
+     "kind": "group",
+     "name": "piece placement"
+    },
+    {
+     "change_pawns": -1.38,
+     "compared_with": "best",
+     "guide_name": "Threats",
+     "key": "threats",
+     "kind": "group",
+     "name": "threats"
+    },
+    {
+     "change_pawns": -0.83,
+     "compared_with": "best",
+     "guide_name": "Threat safe pawn",
+     "key": "safe_pawn_threats",
+     "kind": "term",
+     "name": "safe pawn threats"
+    },
+    {
+     "change_pawns": -0.61,
+     "compared_with": "best",
+     "guide_name": "Slider on queen",
+     "key": "slider_on_the_queen",
+     "kind": "term",
+     "name": "slider on the queen"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "h7h6"
+    ],
+    "played": [
+     "b2d2",
+     "f3d2"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/fl7asfa0:23",
+   "set": "caissa",
+   "swing_cp": -275
+  },
+  {
+   "code": "board_awareness.hanging_piece",
+   "facts": [
+    {
+     "change_pawns": -0.17,
+     "compared_with": "before",
+     "guide_name": "Restricted",
+     "key": "restricted_pieces",
+     "kind": "term",
+     "name": "restricted pieces"
+    },
+    {
+     "change_pawns": -0.76,
+     "compared_with": "best",
+     "guide_name": "Threat safe pawn",
+     "key": "safe_pawn_threats",
+     "kind": "term",
+     "name": "safe pawn threats"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "h3g4",
+     "h2e5"
+    ],
+    "played": [
+     "d7g4",
+     "g5h3"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/fl7asfa0:37",
+   "set": "caissa",
+   "swing_cp": -375
+  },
+  {
+   "code": "board_awareness.hanging_piece",
+   "facts": [
+    {
+     "change_pawns": -0.47,
+     "compared_with": "best",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "h6d2"
+    ],
+    "played": [
+     "f3e4",
+     "g6e4"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/9opx3qh7:58",
+   "set": "caissa",
+   "swing_cp": -479
+  },
+  {
+   "code": "board_awareness.hanging_piece",
+   "facts": [
+    {
+     "change_pawns": -0.84,
+     "compared_with": "before",
+     "guide_name": "Threats",
+     "key": "threats",
+     "kind": "group",
+     "name": "threats"
+    },
+    {
+     "change_pawns": -0.83,
+     "compared_with": "before",
+     "guide_name": "Threat safe pawn",
+     "key": "safe_pawn_threats",
+     "kind": "term",
+     "name": "safe pawn threats"
+    },
+    {
+     "change_pawns": -0.5,
+     "compared_with": "before",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": -0.5,
+     "compared_with": "best",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": -0.46,
+     "compared_with": "best",
+     "guide_name": "Minor threat",
+     "key": "minor_piece_threats",
+     "kind": "term",
+     "name": "minor piece threats"
+    },
+    {
+     "change_pawns": -0.44,
+     "compared_with": "best",
+     "guide_name": "Shelter storm",
+     "key": "pawn_storm",
+     "kind": "term",
+     "name": "pawn storm"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d7c6",
+     "a4c6",
+     "e8e7"
+    ],
+    "played": [
+     "c4f1",
+     "c6d8",
+     "f1g2",
+     "d8f7"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/z2ncoii6:29",
+   "set": "caissa",
+   "swing_cp": -626
+  },
+  {
+   "code": "board_awareness.hanging_piece",
+   "facts": [
+    {
+     "change_pawns": -0.28,
+     "compared_with": "before",
+     "guide_name": "Shelter storm",
+     "key": "pawn_storm",
+     "kind": "term",
+     "name": "pawn storm"
+    },
+    {
+     "change_pawns": -0.15,
+     "compared_with": "before",
+     "guide_name": "Knight on queen",
+     "key": "knight_on_the_queen",
+     "kind": "term",
+     "name": "knight on the queen"
+    },
+    {
+     "change_pawns": -1.05,
+     "compared_with": "best",
+     "guide_name": "Threats",
+     "key": "threats",
+     "kind": "group",
+     "name": "threats"
+    },
+    {
+     "change_pawns": -0.84,
+     "compared_with": "best",
+     "guide_name": "Threat safe pawn",
+     "key": "safe_pawn_threats",
+     "kind": "term",
+     "name": "safe pawn threats"
+    },
+    {
+     "change_pawns": -0.26,
+     "compared_with": "best",
+     "guide_name": "Shelter storm",
+     "key": "pawn_storm",
+     "kind": "term",
+     "name": "pawn storm"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "h7h6"
+    ],
+    "played": [
+     "c5f2",
+     "e1f2",
+     "f6e4",
+     "d3e4",
+     "d8g5"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/mntamgdj:7",
+   "set": "caissa",
+   "swing_cp": -326
+  },
+  {
+   "code": "board_awareness.hanging_piece",
+   "facts": [
+    {
+     "change_pawns": -0.52,
+     "compared_with": "before",
+     "guide_name": "Hanging",
+     "key": "hanging_pieces",
+     "kind": "term",
+     "name": "hanging pieces"
+    },
+    {
+     "change_pawns": -0.24,
+     "compared_with": "before",
+     "guide_name": "Outpost total",
+     "key": "outposts",
+     "kind": "term",
+     "name": "outposts"
+    },
+    {
+     "change_pawns": -0.19,
+     "compared_with": "before",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    },
+    {
+     "change_pawns": -0.14,
+     "compared_with": "best",
+     "guide_name": "Isolated",
+     "key": "isolated_pawns",
+     "kind": "term",
+     "name": "isolated pawns"
+    },
+    {
+     "change_pawns": -0.12,
+     "compared_with": "best",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    },
+    {
+     "change_pawns": -0.11,
+     "compared_with": "best",
+     "guide_name": "Shelter storm",
+     "key": "pawn_storm",
+     "kind": "term",
+     "name": "pawn storm"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d5c7",
+     "e8c6",
+     "c7a8",
+     "c6e4"
+    ],
+    "played": [
+     "d5f4",
+     "e5f4"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/55a83jiu:42",
+   "set": "caissa",
+   "swing_cp": -369
+  },
+  {
+   "code": "threat_processing.missed_direct_threat",
+   "facts": [
+    {
+     "change_pawns": -0.27,
+     "compared_with": "before",
+     "guide_name": "Passed rank",
+     "key": "passed_pawn_rank",
+     "kind": "term",
+     "name": "passed pawn rank"
+    },
+    {
+     "change_pawns": -0.23,
+     "compared_with": "before",
+     "guide_name": "Passed pawns",
+     "key": "passed_pawns",
+     "kind": "group",
+     "name": "passed pawns"
+    },
+    {
+     "change_pawns": -0.1,
+     "compared_with": "before",
+     "guide_name": "King pawn distance",
+     "key": "king_distance_to_pawns",
+     "kind": "term",
+     "name": "king distance to pawns"
+    },
+    {
+     "change_pawns": -0.27,
+     "compared_with": "best",
+     "guide_name": "Passed rank",
+     "key": "passed_pawn_rank",
+     "kind": "term",
+     "name": "passed pawn rank"
+    },
+    {
+     "change_pawns": -0.23,
+     "compared_with": "best",
+     "guide_name": "Passed pawns",
+     "key": "passed_pawns",
+     "kind": "group",
+     "name": "passed pawns"
+    },
+    {
+     "change_pawns": -0.1,
+     "compared_with": "best",
+     "guide_name": "King pawn distance",
+     "key": "king_distance_to_pawns",
+     "kind": "term",
+     "name": "king distance to pawns"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "c6e4"
+    ],
+    "played": [
+     "c6d7",
+     "f6g6",
+     "d7g7",
+     "g6g7",
+     "g8g7"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/55a83jiu:49",
+   "set": "caissa",
+   "swing_cp": -369
+  },
+  {
+   "code": "threat_processing.missed_check",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "d8g5",
+     "g6g5",
+     "h6g5"
+    ],
+    "played": [
+     "h8g8"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/ufcqmfxx:33",
+   "set": "caissa",
+   "swing_cp": -692
+  },
+  {
+   "code": "threat_processing.missed_capture",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "b8c6"
+    ],
+    "played": [
+     "d7c6"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/fiv37vzi:35",
+   "set": "caissa",
+   "swing_cp": -283
+  },
+  {
+   "code": "threat_processing.missed_direct_threat",
+   "facts": [
+    {
+     "change_pawns": -1.41,
+     "compared_with": "before",
+     "guide_name": "King",
+     "key": "king_safety",
+     "kind": "group",
+     "name": "king safety"
+    },
+    {
+     "change_pawns": -1.1,
+     "compared_with": "before",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": -0.67,
+     "compared_with": "before",
+     "guide_name": "Hanging",
+     "key": "hanging_pieces",
+     "kind": "term",
+     "name": "hanging pieces"
+    },
+    {
+     "change_pawns": -1.38,
+     "compared_with": "best",
+     "guide_name": "King",
+     "key": "king_safety",
+     "kind": "group",
+     "name": "king safety"
+    },
+    {
+     "change_pawns": -1.07,
+     "compared_with": "best",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": -0.67,
+     "compared_with": "best",
+     "guide_name": "Hanging",
+     "key": "hanging_pieces",
+     "kind": "term",
+     "name": "hanging pieces"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "b5c4",
+     "f1c4"
+    ],
+    "played": [
+     "c6d5",
+     "d1d5"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/15lzmn9d:7",
+   "set": "caissa",
+   "swing_cp": -418
+  },
+  {
+   "code": "threat_processing.missed_capture",
+   "facts": [
+    {
+     "change_pawns": -0.16,
+     "compared_with": "before",
+     "guide_name": "Passed file",
+     "key": "passed_pawn_file",
+     "kind": "term",
+     "name": "passed pawn file"
+    },
+    {
+     "change_pawns": -1.0,
+     "compared_with": "best",
+     "guide_name": "King",
+     "key": "king_safety",
+     "kind": "group",
+     "name": "king safety"
+    },
+    {
+     "change_pawns": -0.73,
+     "compared_with": "best",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": -0.27,
+     "compared_with": "best",
+     "guide_name": "Flank attack",
+     "key": "flank_attack",
+     "kind": "term",
+     "name": "flank attack"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d1d5"
+    ],
+    "played": [
+     "c4d5"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/15lzmn9d:8",
+   "set": "caissa",
+   "swing_cp": -405
+  },
+  {
+   "code": "threat_processing.missed_direct_threat",
+   "facts": [
+    {
+     "change_pawns": -0.76,
+     "compared_with": "before",
+     "guide_name": "King",
+     "key": "king_safety",
+     "kind": "group",
+     "name": "king safety"
+    },
+    {
+     "change_pawns": -0.41,
+     "compared_with": "before",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    },
+    {
+     "change_pawns": -0.17,
+     "compared_with": "before",
+     "guide_name": "Connected bonus",
+     "key": "connected_pawns",
+     "kind": "term",
+     "name": "connected pawns"
+    },
+    {
+     "change_pawns": -0.33,
+     "compared_with": "best",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    },
+    {
+     "change_pawns": -0.22,
+     "compared_with": "best",
+     "guide_name": "Connected bonus",
+     "key": "connected_pawns",
+     "kind": "term",
+     "name": "connected pawns"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d7d6"
+    ],
+    "played": [
+     "g8f6",
+     "f4c7"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/8ok6jtv5:17",
+   "set": "caissa",
+   "swing_cp": -242
+  },
+  {
+   "code": "board_awareness.hanging_piece",
+   "facts": [
+    {
+     "change_pawns": -0.36,
+     "compared_with": "before",
+     "guide_name": "Mobility",
+     "key": "mobility",
+     "kind": "group",
+     "name": "mobility"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "e5g3"
+    ],
+    "played": [
+     "e5g7",
+     "g6g7"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/8ok6jtv5:32",
+   "set": "caissa",
+   "swing_cp": -283
+  },
+  {
+   "code": "board_awareness.hanging_piece",
+   "facts": [
+    {
+     "change_pawns": -2.42,
+     "compared_with": "before",
+     "guide_name": "King",
+     "key": "king_safety",
+     "kind": "group",
+     "name": "king safety"
+    },
+    {
+     "change_pawns": -2.34,
+     "compared_with": "before",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": -0.3,
+     "compared_with": "before",
+     "guide_name": "Minor threat",
+     "key": "minor_piece_threats",
+     "kind": "term",
+     "name": "minor piece threats"
+    },
+    {
+     "change_pawns": -2.45,
+     "compared_with": "best",
+     "guide_name": "King",
+     "key": "king_safety",
+     "kind": "group",
+     "name": "king safety"
+    },
+    {
+     "change_pawns": -2.33,
+     "compared_with": "best",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": -0.12,
+     "compared_with": "best",
+     "guide_name": "Space",
+     "key": "space",
+     "kind": "group",
+     "name": "space"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "a4c6",
+     "b7c6"
+    ],
+    "played": [
+     "f3d4",
+     "c6d4"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/a301qp92:20",
+   "set": "caissa",
+   "swing_cp": -267
+  },
+  {
+   "code": "threat_processing.missed_capture",
+   "facts": [
+    {
+     "change_pawns": -2.05,
+     "compared_with": "best",
+     "guide_name": "King",
+     "key": "king_safety",
+     "kind": "group",
+     "name": "king safety"
+    },
+    {
+     "change_pawns": -1.93,
+     "compared_with": "best",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "c6d4"
+    ],
+    "played": [
+     "d8c7"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/a301qp92:21",
+   "set": "caissa",
+   "swing_cp": -352
+  },
+  {
+   "code": "threat_processing.allowed_mate",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "g2f1",
+     "e1f1",
+     "h8f8",
+     "d6f8",
+     "e8f8"
+    ],
+    "played": [
+     "b8d8"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/61wsdfp4:43",
+   "set": "caissa",
+   "swing_cp": -99590
+  },
+  {
+   "code": "threat_processing.missed_capture",
+   "facts": [
+    {
+     "change_pawns": -0.9,
+     "compared_with": "before",
+     "guide_name": "Threats",
+     "key": "threats",
+     "kind": "group",
+     "name": "threats"
+    },
+    {
+     "change_pawns": -0.83,
+     "compared_with": "before",
+     "guide_name": "Threat safe pawn",
+     "key": "safe_pawn_threats",
+     "kind": "term",
+     "name": "safe pawn threats"
+    },
+    {
+     "change_pawns": -0.4,
+     "compared_with": "best",
+     "guide_name": "Mobility",
+     "key": "mobility",
+     "kind": "group",
+     "name": "mobility"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "b1c3"
+    ],
+    "played": [
+     "b2c3"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/7hvhc1t7:20",
+   "set": "caissa",
+   "swing_cp": -232
+  },
+  {
+   "code": "threat_processing.missed_capture",
+   "facts": [
+    {
+     "change_pawns": -0.21,
+     "compared_with": "before",
+     "guide_name": "Bishop pawns",
+     "key": "pawns_on_the_bishop_s_colour",
+     "kind": "term",
+     "name": "pawns on the bishop's colour"
+    },
+    {
+     "change_pawns": -0.2,
+     "compared_with": "best",
+     "guide_name": "Space",
+     "key": "space",
+     "kind": "group",
+     "name": "space"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d3f5"
+    ],
+    "played": [
+     "c1d2",
+     "f5d3",
+     "c2d3"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/y3m3quag:6",
+   "set": "caissa",
+   "swing_cp": -568
+  },
+  {
+   "code": "threat_processing.allowed_mate",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "b4a2",
+     "a7a2",
+     "e5d4",
+     "d1d4",
+     "d6c5",
+     "c1b1"
+    ],
+    "played": [
+     "h5d1"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/l0gjct48:47",
+   "set": "caissa",
+   "swing_cp": -99579
+  },
+  {
+   "code": "threat_processing.allowed_mate",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "d1h5",
+     "h6f7",
+     "b4d3",
+     "c1b1",
+     "b8b2",
+     "b1a1",
+     "b2b1",
+     "f1b1"
+    ],
+    "played": [
+     "e5d4"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/l0gjct48:49",
+   "set": "caissa",
+   "swing_cp": -100000
+  },
+  {
+   "code": "threat_processing.allowed_mate",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "f6f5",
+     "d7e5",
+     "g6f6"
+    ],
+    "played": [
+     "b4b3"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/fwbxa5oz:71",
+   "set": "caissa",
+   "swing_cp": -99842
+  },
+  {
+   "code": "threat_processing.allowed_mate",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "f8e7",
+     "c7b7"
+    ],
+    "played": [
+     "b8c6"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/0sara2m9:23",
+   "set": "caissa",
+   "swing_cp": -99288
+  },
+  {
+   "code": "tactics.fork.knight",
+   "facts": [
+    {
+     "change_pawns": -0.8,
+     "compared_with": "best",
+     "guide_name": "Minor threat",
+     "key": "minor_piece_threats",
+     "kind": "term",
+     "name": "minor piece threats"
+    },
+    {
+     "change_pawns": -0.19,
+     "compared_with": "best",
+     "guide_name": "Connected bonus",
+     "key": "connected_pawns",
+     "kind": "term",
+     "name": "connected pawns"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "c4b6"
+    ],
+    "played": [
+     "d1b3"
+    ]
+   },
+   "position_id": "recorded:https://lichess.org/wkc0hzao:30",
+   "set": "caissa",
+   "swing_cp": -357
+  },
+  {
+   "code": "threat_processing.allowed_mate",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "e1g3"
+    ],
+    "played": [
+     "f3f4"
+    ]
+   },
+   "position_id": "fresh80_recorded:https://lichess.org/grcc15yt:30",
+   "set": "caissa",
+   "swing_cp": -100064
+  },
+  {
+   "code": "threat_processing.allowed_mate",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "f8e8"
+    ],
+    "played": [
+     "f8g8"
+    ]
+   },
+   "position_id": "fresh80_recorded:https://lichess.org/grcc15yt:51",
+   "set": "caissa",
+   "swing_cp": -99389
+  },
+  {
+   "code": "tactics.fork.knight",
+   "facts": [
+    {
+     "change_pawns": -0.56,
+     "compared_with": "best",
+     "guide_name": "Mobility",
+     "key": "mobility",
+     "kind": "group",
+     "name": "mobility"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d5e7",
+     "d6e7",
+     "f6e7",
+     "e8e7"
+    ],
+    "played": [
+     "d5e3"
+    ]
+   },
+   "position_id": "fresh80_recorded:https://lichess.org/cnw6r6h7:34",
+   "set": "caissa",
+   "swing_cp": -499
+  },
+  {
+   "code": "threat_processing.allowed_mate",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "e2c1"
+    ],
+    "played": [
+     "a2a3"
+    ]
+   },
+   "position_id": "fresh80_recorded:https://lichess.org/mfm4dwt8:22",
+   "set": "caissa",
+   "swing_cp": -99836
+  },
+  {
+   "code": "threat_processing.allowed_mate",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "g4g3"
+    ],
+    "played": [
+     "g4f5"
+    ]
+   },
+   "position_id": "fresh80_recorded:https://lichess.org/vnzp3o18:76",
+   "set": "caissa",
+   "swing_cp": -100496
+  },
+  {
+   "code": "tactics.fork.knight",
+   "facts": [
+    {
+     "change_pawns": -1.2,
+     "compared_with": "before",
+     "guide_name": "Threats",
+     "key": "threats",
+     "kind": "group",
+     "name": "threats"
+    },
+    {
+     "change_pawns": -0.71,
+     "compared_with": "before",
+     "guide_name": "Hanging",
+     "key": "hanging_pieces",
+     "kind": "term",
+     "name": "hanging pieces"
+    },
+    {
+     "change_pawns": -0.67,
+     "compared_with": "before",
+     "guide_name": "Mobility",
+     "key": "mobility",
+     "kind": "group",
+     "name": "mobility"
+    },
+    {
+     "change_pawns": -1.11,
+     "compared_with": "best",
+     "guide_name": "Threats",
+     "key": "threats",
+     "kind": "group",
+     "name": "threats"
+    },
+    {
+     "change_pawns": -0.71,
+     "compared_with": "best",
+     "guide_name": "Mobility",
+     "key": "mobility",
+     "kind": "group",
+     "name": "mobility"
+    },
+    {
+     "change_pawns": -0.47,
+     "compared_with": "best",
+     "guide_name": "Hanging",
+     "key": "hanging_pieces",
+     "kind": "term",
+     "name": "hanging pieces"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "e4d6",
+     "e8d7",
+     "d6f5",
+     "e3g1",
+     "h1g1"
+    ],
+    "played": [
+     "e4f6",
+     "e8e7"
+    ]
+   },
+   "position_id": "fresh80_recorded:https://lichess.org/zyhneh6b:28",
+   "set": "caissa",
+   "swing_cp": -424
+  },
+  {
+   "code": "tactics.fork.knight",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "d5f6"
+    ],
+    "played": [
+     "b4c5"
+    ]
+   },
+   "position_id": "fresh80_recorded:https://lichess.org/vwa8ajti:54",
+   "set": "caissa",
+   "swing_cp": -464
+  },
+  {
+   "code": "tactics.fork.knight",
+   "facts": [
+    {
+     "change_pawns": -0.56,
+     "compared_with": "before",
+     "guide_name": "Hanging",
+     "key": "hanging_pieces",
+     "kind": "term",
+     "name": "hanging pieces"
+    },
+    {
+     "change_pawns": -0.13,
+     "compared_with": "before",
+     "guide_name": "Shelter storm",
+     "key": "pawn_storm",
+     "kind": "term",
+     "name": "pawn storm"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d4e6"
+    ],
+    "played": [
+     "f1a6"
+    ]
+   },
+   "position_id": "fresh80_recorded:https://lichess.org/1ronesu1:56",
+   "set": "caissa",
+   "swing_cp": -99660
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.48,
+     "compared_with": "before",
+     "guide_name": "Passed pawns",
+     "key": "passed_pawns",
+     "kind": "group",
+     "name": "passed pawns"
+    },
+    {
+     "change_pawns": -0.29,
+     "compared_with": "before",
+     "guide_name": "Passed block",
+     "key": "passed_pawn_blockade",
+     "kind": "term",
+     "name": "passed pawn blockade"
+    },
+    {
+     "change_pawns": -0.22,
+     "compared_with": "before",
+     "guide_name": "King proximity",
+     "key": "king_proximity_to_passed_pawns",
+     "kind": "term",
+     "name": "king proximity to passed pawns"
+    },
+    {
+     "change_pawns": -4.26,
+     "compared_with": "best",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": -4.2,
+     "compared_with": "best",
+     "guide_name": "King",
+     "key": "king_safety",
+     "kind": "group",
+     "name": "king safety"
+    },
+    {
+     "change_pawns": -0.22,
+     "compared_with": "best",
+     "guide_name": "King proximity",
+     "key": "king_proximity_to_passed_pawns",
+     "kind": "term",
+     "name": "king proximity to passed pawns"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d5b5",
+     "e6c4",
+     "b5c4",
+     "c7d6"
+    ],
+    "played": [
+     "d5d3",
+     "g6d3",
+     "c4d3"
+    ]
+   },
+   "position_id": "lichess:6GO42oZu:22",
+   "set": "slow",
+   "swing_cp": -68
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.19,
+     "compared_with": "best",
+     "guide_name": "Bishop pawns",
+     "key": "pawns_on_the_bishop_s_colour",
+     "kind": "term",
+     "name": "pawns on the bishop's colour"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "f3d4"
+    ],
+    "played": [
+     "a3e7"
+    ]
+   },
+   "position_id": "lichess:6GO42oZu:34",
+   "set": "slow",
+   "swing_cp": -52
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.31,
+     "compared_with": "before",
+     "guide_name": "Minor threat",
+     "key": "minor_piece_threats",
+     "kind": "term",
+     "name": "minor piece threats"
+    },
+    {
+     "change_pawns": -0.16,
+     "compared_with": "before",
+     "guide_name": "Bishop pawns",
+     "key": "pawns_on_the_bishop_s_colour",
+     "kind": "term",
+     "name": "pawns on the bishop's colour"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d4e6",
+     "f7e6"
+    ],
+    "played": [
+     "d4f3"
+    ]
+   },
+   "position_id": "lichess:6GO42oZu:42",
+   "set": "slow",
+   "swing_cp": -57
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "c8f5"
+    ],
+    "played": [
+     "c8e6"
+    ]
+   },
+   "position_id": "lichess:8scydVYc:35",
+   "set": "slow",
+   "swing_cp": -69
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.16,
+     "compared_with": "best",
+     "guide_name": "Rook on file",
+     "key": "rook_on_an_open_file",
+     "kind": "term",
+     "name": "rook on an open file"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "a8c8"
+    ],
+    "played": [
+     "b7b6"
+    ]
+   },
+   "position_id": "lichess:8scydVYc:37",
+   "set": "slow",
+   "swing_cp": -77
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "g4c8"
+    ],
+    "played": [
+     "g4h5"
+    ]
+   },
+   "position_id": "lichess:8scydVYc:41",
+   "set": "slow",
+   "swing_cp": -149
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "c3e2"
+    ],
+    "played": [
+     "h2h3"
+    ]
+   },
+   "position_id": "lichess:FGrhzqZf:24",
+   "set": "slow",
+   "swing_cp": -94
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -1.01,
+     "compared_with": "before",
+     "guide_name": "King",
+     "key": "king_safety",
+     "kind": "group",
+     "name": "king safety"
+    },
+    {
+     "change_pawns": -0.9,
+     "compared_with": "before",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": -1.9,
+     "compared_with": "best",
+     "guide_name": "King",
+     "key": "king_safety",
+     "kind": "group",
+     "name": "king safety"
+    },
+    {
+     "change_pawns": -1.6,
+     "compared_with": "best",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": -0.39,
+     "compared_with": "best",
+     "guide_name": "Pieces",
+     "key": "piece_placement",
+     "kind": "group",
+     "name": "piece placement"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "f2h4"
+    ],
+    "played": [
+     "e3b6",
+     "a7b6"
+    ]
+   },
+   "position_id": "lichess:FGrhzqZf:34",
+   "set": "slow",
+   "swing_cp": -65
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -1.09,
+     "compared_with": "before",
+     "guide_name": "King",
+     "key": "king_safety",
+     "kind": "group",
+     "name": "king safety"
+    },
+    {
+     "change_pawns": -1.09,
+     "compared_with": "before",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": -1.09,
+     "compared_with": "best",
+     "guide_name": "King",
+     "key": "king_safety",
+     "kind": "group",
+     "name": "king safety"
+    },
+    {
+     "change_pawns": -1.09,
+     "compared_with": "best",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": -0.17,
+     "compared_with": "best",
+     "guide_name": "Connected bonus",
+     "key": "connected_pawns",
+     "kind": "term",
+     "name": "connected pawns"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "a2a4"
+    ],
+    "played": [
+     "e4g5",
+     "a8a2"
+    ]
+   },
+   "position_id": "lichess:FGrhzqZf:46",
+   "set": "slow",
+   "swing_cp": -129
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.16,
+     "compared_with": "before",
+     "guide_name": "Connected bonus",
+     "key": "connected_pawns",
+     "kind": "term",
+     "name": "connected pawns"
+    },
+    {
+     "change_pawns": -0.41,
+     "compared_with": "best",
+     "guide_name": "Mobility",
+     "key": "mobility",
+     "kind": "group",
+     "name": "mobility"
+    },
+    {
+     "change_pawns": -0.27,
+     "compared_with": "best",
+     "guide_name": "Trapped rook",
+     "key": "trapped_rook",
+     "kind": "term",
+     "name": "trapped rook"
+    },
+    {
+     "change_pawns": -0.23,
+     "compared_with": "best",
+     "guide_name": "Flank attack",
+     "key": "flank_attack",
+     "kind": "term",
+     "name": "flank attack"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "e8g8",
+     "c4d5",
+     "f6d5",
+     "c3d5",
+     "e6d5"
+    ],
+    "played": [
+     "g5g4"
+    ]
+   },
+   "position_id": "lichess:JS7wagnf:21",
+   "set": "slow",
+   "swing_cp": -94
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.37,
+     "compared_with": "before",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    },
+    {
+     "change_pawns": -0.37,
+     "compared_with": "best",
+     "guide_name": "Minor threat",
+     "key": "minor_piece_threats",
+     "kind": "term",
+     "name": "minor piece threats"
+    },
+    {
+     "change_pawns": -0.37,
+     "compared_with": "best",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "c6c5"
+    ],
+    "played": [
+     "f7f5"
+    ]
+   },
+   "position_id": "lichess:JS7wagnf:31",
+   "set": "slow",
+   "swing_cp": -78
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "a8a7"
+    ],
+    "played": [
+     "f5f4"
+    ]
+   },
+   "position_id": "lichess:JS7wagnf:37",
+   "set": "slow",
+   "swing_cp": -98
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.22,
+     "compared_with": "before",
+     "guide_name": "Long diagonal bishop",
+     "key": "long_diagonal_bishop",
+     "kind": "term",
+     "name": "long diagonal bishop"
+    },
+    {
+     "change_pawns": -0.22,
+     "compared_with": "best",
+     "guide_name": "Long diagonal bishop",
+     "key": "long_diagonal_bishop",
+     "kind": "term",
+     "name": "long diagonal bishop"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "b7b6"
+    ],
+    "played": [
+     "e7e5"
+    ]
+   },
+   "position_id": "lichess:JsHffN1V:15",
+   "set": "slow",
+   "swing_cp": -40
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.48,
+     "compared_with": "best",
+     "guide_name": "Mobility",
+     "key": "mobility",
+     "kind": "group",
+     "name": "mobility"
+    },
+    {
+     "change_pawns": -0.2,
+     "compared_with": "best",
+     "guide_name": "Space",
+     "key": "space",
+     "kind": "group",
+     "name": "space"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "f6g4",
+     "e2g4",
+     "c8g4"
+    ],
+    "played": [
+     "a6b8"
+    ]
+   },
+   "position_id": "lichess:JsHffN1V:29",
+   "set": "slow",
+   "swing_cp": -69
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.12,
+     "compared_with": "best",
+     "guide_name": "Outpost total",
+     "key": "outposts",
+     "kind": "term",
+     "name": "outposts"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d7c5"
+    ],
+    "played": [
+     "a7a6"
+    ]
+   },
+   "position_id": "lichess:N3F2hq58:35",
+   "set": "slow",
+   "swing_cp": -42
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "g8h8",
+     "e5f6",
+     "d7f6"
+    ],
+    "played": [
+     "d7c5"
+    ]
+   },
+   "position_id": "lichess:N3F2hq58:37",
+   "set": "slow",
+   "swing_cp": -76
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "d1c1"
+    ],
+    "played": [
+     "d1d2"
+    ]
+   },
+   "position_id": "lichess:RlcvuHHH:22",
+   "set": "slow",
+   "swing_cp": -93
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "a1b1"
+    ],
+    "played": [
+     "g1h1"
+    ]
+   },
+   "position_id": "lichess:RlcvuHHH:30",
+   "set": "slow",
+   "swing_cp": -41
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "b2b4"
+    ],
+    "played": [
+     "e2c4"
+    ]
+   },
+   "position_id": "lichess:RlcvuHHH:40",
+   "set": "slow",
+   "swing_cp": -91
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.56,
+     "compared_with": "before",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    },
+    {
+     "change_pawns": -0.16,
+     "compared_with": "before",
+     "guide_name": "Doubled",
+     "key": "doubled_pawns",
+     "kind": "term",
+     "name": "doubled pawns"
+    },
+    {
+     "change_pawns": -0.14,
+     "compared_with": "before",
+     "guide_name": "Isolated",
+     "key": "isolated_pawns",
+     "kind": "term",
+     "name": "isolated pawns"
+    },
+    {
+     "change_pawns": -0.56,
+     "compared_with": "best",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    },
+    {
+     "change_pawns": -0.5,
+     "compared_with": "best",
+     "guide_name": "Pawns",
+     "key": "pawn_structure",
+     "kind": "group",
+     "name": "pawn structure"
+    },
+    {
+     "change_pawns": -0.2,
+     "compared_with": "best",
+     "guide_name": "Connected bonus",
+     "key": "connected_pawns",
+     "kind": "term",
+     "name": "connected pawns"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "e5d4"
+    ],
+    "played": [
+     "d7d5",
+     "d4e5",
+     "d5c4",
+     "d1d8",
+     "e8d8",
+     "e5f6",
+     "g7f6"
+    ]
+   },
+   "position_id": "lichess:TEjN0t6H:5",
+   "set": "slow",
+   "swing_cp": -119
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -1.38,
+     "compared_with": "before",
+     "guide_name": "Threats",
+     "key": "threats",
+     "kind": "group",
+     "name": "threats"
+    },
+    {
+     "change_pawns": -1.0,
+     "compared_with": "before",
+     "guide_name": "Hanging",
+     "key": "hanging_pieces",
+     "kind": "term",
+     "name": "hanging pieces"
+    },
+    {
+     "change_pawns": -0.3,
+     "compared_with": "before",
+     "guide_name": "Minor threat",
+     "key": "minor_piece_threats",
+     "kind": "term",
+     "name": "minor piece threats"
+    },
+    {
+     "change_pawns": -0.53,
+     "compared_with": "best",
+     "guide_name": "Mobility",
+     "key": "mobility",
+     "kind": "group",
+     "name": "mobility"
+    },
+    {
+     "change_pawns": -0.3,
+     "compared_with": "best",
+     "guide_name": "Minor threat",
+     "key": "minor_piece_threats",
+     "kind": "term",
+     "name": "minor piece threats"
+    },
+    {
+     "change_pawns": -0.28,
+     "compared_with": "best",
+     "guide_name": "Space",
+     "key": "space",
+     "kind": "group",
+     "name": "space"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d5c4",
+     "d1d8",
+     "e8d8",
+     "e5f6",
+     "g7f6"
+    ],
+    "played": [
+     "f6e4",
+     "c4d5"
+    ]
+   },
+   "position_id": "lichess:TEjN0t6H:7",
+   "set": "slow",
+   "swing_cp": -106
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.13,
+     "compared_with": "before",
+     "guide_name": "Outpost total",
+     "key": "outposts",
+     "kind": "term",
+     "name": "outposts"
+    },
+    {
+     "change_pawns": -0.13,
+     "compared_with": "best",
+     "guide_name": "Outpost total",
+     "key": "outposts",
+     "kind": "term",
+     "name": "outposts"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "c5e6"
+    ],
+    "played": [
+     "g7g6"
+    ]
+   },
+   "position_id": "lichess:TEjN0t6H:21",
+   "set": "slow",
+   "swing_cp": -124
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "c3c4"
+    ],
+    "played": [
+     "b1d2"
+    ]
+   },
+   "position_id": "lichess:UQLHfBx3:22",
+   "set": "slow",
+   "swing_cp": -88
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.1,
+     "compared_with": "best",
+     "guide_name": "Space",
+     "key": "space",
+     "kind": "group",
+     "name": "space"
+    },
+    {
+     "change_pawns": -0.1,
+     "compared_with": "best",
+     "guide_name": "Shelter storm",
+     "key": "pawn_storm",
+     "kind": "term",
+     "name": "pawn storm"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "g2g4"
+    ],
+    "played": [
+     "h2h3"
+    ]
+   },
+   "position_id": "lichess:UQLHfBx3:24",
+   "set": "slow",
+   "swing_cp": -69
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.35,
+     "compared_with": "before",
+     "guide_name": "Mobility",
+     "key": "mobility",
+     "kind": "group",
+     "name": "mobility"
+    },
+    {
+     "change_pawns": -0.34,
+     "compared_with": "before",
+     "guide_name": "Minor threat",
+     "key": "minor_piece_threats",
+     "kind": "term",
+     "name": "minor piece threats"
+    },
+    {
+     "change_pawns": -0.26,
+     "compared_with": "before",
+     "guide_name": "Trapped rook",
+     "key": "trapped_rook",
+     "kind": "term",
+     "name": "trapped rook"
+    },
+    {
+     "change_pawns": -0.53,
+     "compared_with": "best",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": -0.41,
+     "compared_with": "best",
+     "guide_name": "Mobility",
+     "key": "mobility",
+     "kind": "group",
+     "name": "mobility"
+    },
+    {
+     "change_pawns": -0.26,
+     "compared_with": "best",
+     "guide_name": "Trapped rook",
+     "key": "trapped_rook",
+     "kind": "term",
+     "name": "trapped rook"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "f3h2",
+     "e7d5",
+     "h2g4"
+    ],
+    "played": [
+     "f3g1",
+     "e7d5"
+    ]
+   },
+   "position_id": "lichess:UQLHfBx3:32",
+   "set": "slow",
+   "swing_cp": -89
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.14,
+     "compared_with": "before",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    },
+    {
+     "change_pawns": -0.14,
+     "compared_with": "best",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "g6c2"
+    ],
+    "played": [
+     "f8e7"
+    ]
+   },
+   "position_id": "lichess:Vetlg2yk:55",
+   "set": "slow",
+   "swing_cp": -71
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.1,
+     "compared_with": "before",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    },
+    {
+     "change_pawns": -0.1,
+     "compared_with": "best",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "g6c2"
+    ],
+    "played": [
+     "e7d7"
+    ]
+   },
+   "position_id": "lichess:Vetlg2yk:57",
+   "set": "slow",
+   "swing_cp": -100
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.54,
+     "compared_with": "best",
+     "guide_name": "Minor threat",
+     "key": "minor_piece_threats",
+     "kind": "term",
+     "name": "minor piece threats"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "g6c2"
+    ],
+    "played": [
+     "e8h8"
+    ]
+   },
+   "position_id": "lichess:Vetlg2yk:67",
+   "set": "slow",
+   "swing_cp": -56
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.13,
+     "compared_with": "before",
+     "guide_name": "Shelter storm",
+     "key": "pawn_storm",
+     "kind": "term",
+     "name": "pawn storm"
+    },
+    {
+     "change_pawns": -0.11,
+     "compared_with": "before",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    },
+    {
+     "change_pawns": -0.67,
+     "compared_with": "best",
+     "guide_name": "Threats",
+     "key": "threats",
+     "kind": "group",
+     "name": "threats"
+    },
+    {
+     "change_pawns": -0.13,
+     "compared_with": "best",
+     "guide_name": "Shelter storm",
+     "key": "pawn_storm",
+     "kind": "term",
+     "name": "pawn storm"
+    },
+    {
+     "change_pawns": -0.11,
+     "compared_with": "best",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "f6h5"
+    ],
+    "played": [
+     "g7g6"
+    ]
+   },
+   "position_id": "lichess:XCyhM64M:29",
+   "set": "slow",
+   "swing_cp": -40
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "g4c8"
+    ],
+    "played": [
+     "g4f5"
+    ]
+   },
+   "position_id": "lichess:XCyhM64M:31",
+   "set": "slow",
+   "swing_cp": -71
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.23,
+     "compared_with": "best",
+     "guide_name": "Rook on file",
+     "key": "rook_on_an_open_file",
+     "kind": "term",
+     "name": "rook on an open file"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "a1c1"
+    ],
+    "played": [
+     "c4a2"
+    ]
+   },
+   "position_id": "lichess:Xj37BrJe:24",
+   "set": "slow",
+   "swing_cp": -62
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "g3e3"
+    ],
+    "played": [
+     "g3g5",
+     "f6e4",
+     "c3e4",
+     "c6e4"
+    ]
+   },
+   "position_id": "lichess:Xj37BrJe:34",
+   "set": "slow",
+   "swing_cp": -97
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.37,
+     "compared_with": "best",
+     "guide_name": "Minor threat",
+     "key": "minor_piece_threats",
+     "kind": "term",
+     "name": "minor piece threats"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "b5b4",
+     "a3b4",
+     "c6b4"
+    ],
+    "played": [
+     "c6a5"
+    ]
+   },
+   "position_id": "lichess:ZzASDeMz:23",
+   "set": "slow",
+   "swing_cp": -112
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.48,
+     "compared_with": "before",
+     "guide_name": "Pieces",
+     "key": "piece_placement",
+     "kind": "group",
+     "name": "piece placement"
+    },
+    {
+     "change_pawns": -0.37,
+     "compared_with": "before",
+     "guide_name": "Minor threat",
+     "key": "minor_piece_threats",
+     "kind": "term",
+     "name": "minor piece threats"
+    },
+    {
+     "change_pawns": -0.27,
+     "compared_with": "before",
+     "guide_name": "Outpost total",
+     "key": "outposts",
+     "kind": "term",
+     "name": "outposts"
+    },
+    {
+     "change_pawns": -0.76,
+     "compared_with": "best",
+     "guide_name": "Pieces",
+     "key": "piece_placement",
+     "kind": "group",
+     "name": "piece placement"
+    },
+    {
+     "change_pawns": -0.37,
+     "compared_with": "best",
+     "guide_name": "Minor threat",
+     "key": "minor_piece_threats",
+     "kind": "term",
+     "name": "minor piece threats"
+    },
+    {
+     "change_pawns": -0.27,
+     "compared_with": "best",
+     "guide_name": "Space",
+     "key": "space",
+     "kind": "group",
+     "name": "space"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "a5c4",
+     "d3c4",
+     "c7c4",
+     "g6f7",
+     "e8f7"
+    ],
+    "played": [
+     "g4e3",
+     "f3e3"
+    ]
+   },
+   "position_id": "lichess:ZzASDeMz:29",
+   "set": "slow",
+   "swing_cp": -98
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "e3e1"
+    ],
+    "played": [
+     "b4c3"
+    ]
+   },
+   "position_id": "lichess:dP7ZTSwD:92",
+   "set": "slow",
+   "swing_cp": -73
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.27,
+     "compared_with": "before",
+     "guide_name": "Weak queen",
+     "key": "weak_queen",
+     "kind": "term",
+     "name": "weak queen"
+    },
+    {
+     "change_pawns": -0.13,
+     "compared_with": "before",
+     "guide_name": "Weak queen protection",
+     "key": "weak_queen_protection",
+     "kind": "term",
+     "name": "weak queen protection"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d8d5"
+    ],
+    "played": [
+     "e6d5"
+    ]
+   },
+   "position_id": "lichess:e1dRPYZ5:21",
+   "set": "slow",
+   "swing_cp": -41
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.47,
+     "compared_with": "best",
+     "guide_name": "Minor threat",
+     "key": "minor_piece_threats",
+     "kind": "term",
+     "name": "minor piece threats"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "e7a3"
+    ],
+    "played": [
+     "c8e6"
+    ]
+   },
+   "position_id": "lichess:e1dRPYZ5:33",
+   "set": "slow",
+   "swing_cp": -87
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.55,
+     "compared_with": "best",
+     "guide_name": "Pawns",
+     "key": "pawn_structure",
+     "kind": "group",
+     "name": "pawn structure"
+    },
+    {
+     "change_pawns": -0.29,
+     "compared_with": "best",
+     "guide_name": "Connected bonus",
+     "key": "connected_pawns",
+     "kind": "term",
+     "name": "connected pawns"
+    },
+    {
+     "change_pawns": -0.16,
+     "compared_with": "best",
+     "guide_name": "Passed file",
+     "key": "passed_pawn_file",
+     "kind": "term",
+     "name": "passed pawn file"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d6d5",
+     "e4d5"
+    ],
+    "played": [
+     "d7b6"
+    ]
+   },
+   "position_id": "lichess:ezWiqlCs:41",
+   "set": "slow",
+   "swing_cp": -72
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "h7h6"
+    ],
+    "played": [
+     "b6c4",
+     "b3c4"
+    ]
+   },
+   "position_id": "lichess:ezWiqlCs:43",
+   "set": "slow",
+   "swing_cp": -86
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.52,
+     "compared_with": "best",
+     "guide_name": "Slider on queen",
+     "key": "slider_on_the_queen",
+     "kind": "term",
+     "name": "slider on the queen"
+    },
+    {
+     "change_pawns": -0.24,
+     "compared_with": "best",
+     "guide_name": "Weak queen",
+     "key": "weak_queen",
+     "kind": "term",
+     "name": "weak queen"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "c6b6"
+    ],
+    "played": [
+     "g8h8"
+    ]
+   },
+   "position_id": "lichess:ezWiqlCs:63",
+   "set": "slow",
+   "swing_cp": -173
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "a7a5"
+    ],
+    "played": [
+     "a7a6"
+    ]
+   },
+   "position_id": "lichess:gxeABQRi:19",
+   "set": "slow",
+   "swing_cp": -91
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.2,
+     "compared_with": "best",
+     "guide_name": "Space",
+     "key": "space",
+     "kind": "group",
+     "name": "space"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "c8f5"
+    ],
+    "played": [
+     "c7e7"
+    ]
+   },
+   "position_id": "lichess:gxeABQRi:29",
+   "set": "slow",
+   "swing_cp": -136
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.15,
+     "compared_with": "before",
+     "guide_name": "Knight on queen",
+     "key": "knight_on_the_queen",
+     "kind": "term",
+     "name": "knight on the queen"
+    },
+    {
+     "change_pawns": -0.65,
+     "compared_with": "best",
+     "guide_name": "Threats",
+     "key": "threats",
+     "kind": "group",
+     "name": "threats"
+    },
+    {
+     "change_pawns": -0.15,
+     "compared_with": "best",
+     "guide_name": "Knight on queen",
+     "key": "knight_on_the_queen",
+     "kind": "term",
+     "name": "knight on the queen"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "e7d7"
+    ],
+    "played": [
+     "e7f6"
+    ]
+   },
+   "position_id": "lichess:gxeABQRi:39",
+   "set": "slow",
+   "swing_cp": -198
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.15,
+     "compared_with": "before",
+     "guide_name": "Outpost total",
+     "key": "outposts",
+     "kind": "term",
+     "name": "outposts"
+    },
+    {
+     "change_pawns": -0.2,
+     "compared_with": "best",
+     "guide_name": "Space",
+     "key": "space",
+     "kind": "group",
+     "name": "space"
+    },
+    {
+     "change_pawns": -0.17,
+     "compared_with": "best",
+     "guide_name": "Connected bonus",
+     "key": "connected_pawns",
+     "kind": "term",
+     "name": "connected pawns"
+    },
+    {
+     "change_pawns": -0.15,
+     "compared_with": "best",
+     "guide_name": "Outpost total",
+     "key": "outposts",
+     "kind": "term",
+     "name": "outposts"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "c2c4"
+    ],
+    "played": [
+     "a4c3"
+    ]
+   },
+   "position_id": "lichess:hFKp2oGC:26",
+   "set": "slow",
+   "swing_cp": -71
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.88,
+     "compared_with": "before",
+     "guide_name": "Threats",
+     "key": "threats",
+     "kind": "group",
+     "name": "threats"
+    },
+    {
+     "change_pawns": -0.33,
+     "compared_with": "before",
+     "guide_name": "Minor threat",
+     "key": "minor_piece_threats",
+     "kind": "term",
+     "name": "minor piece threats"
+    },
+    {
+     "change_pawns": -0.17,
+     "compared_with": "before",
+     "guide_name": "Restricted",
+     "key": "restricted_pieces",
+     "kind": "term",
+     "name": "restricted pieces"
+    },
+    {
+     "change_pawns": -0.94,
+     "compared_with": "best",
+     "guide_name": "Threats",
+     "key": "threats",
+     "kind": "group",
+     "name": "threats"
+    },
+    {
+     "change_pawns": -0.36,
+     "compared_with": "best",
+     "guide_name": "Minor threat",
+     "key": "minor_piece_threats",
+     "kind": "term",
+     "name": "minor piece threats"
+    },
+    {
+     "change_pawns": -0.2,
+     "compared_with": "best",
+     "guide_name": "Restricted",
+     "key": "restricted_pieces",
+     "kind": "term",
+     "name": "restricted pieces"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "b1c1"
+    ],
+    "played": [
+     "b3a5",
+     "c7a5"
+    ]
+   },
+   "position_id": "lichess:hFKp2oGC:36",
+   "set": "slow",
+   "swing_cp": -85
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.79,
+     "compared_with": "before",
+     "guide_name": "Pieces",
+     "key": "piece_placement",
+     "kind": "group",
+     "name": "piece placement"
+    },
+    {
+     "change_pawns": -0.37,
+     "compared_with": "before",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    },
+    {
+     "change_pawns": -0.24,
+     "compared_with": "before",
+     "guide_name": "King protector",
+     "key": "king_protectors",
+     "kind": "term",
+     "name": "king protectors"
+    },
+    {
+     "change_pawns": -0.67,
+     "compared_with": "best",
+     "guide_name": "Pieces",
+     "key": "piece_placement",
+     "kind": "group",
+     "name": "piece placement"
+    },
+    {
+     "change_pawns": -0.37,
+     "compared_with": "best",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    },
+    {
+     "change_pawns": -0.21,
+     "compared_with": "best",
+     "guide_name": "Bishop pawns",
+     "key": "pawns_on_the_bishop_s_colour",
+     "kind": "term",
+     "name": "pawns on the bishop's colour"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "e2g3"
+    ],
+    "played": [
+     "e2f4",
+     "a6f1",
+     "e1f1"
+    ]
+   },
+   "position_id": "lichess:hFKp2oGC:40",
+   "set": "slow",
+   "swing_cp": -63
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.42,
+     "compared_with": "best",
+     "guide_name": "Pawns",
+     "key": "pawn_structure",
+     "kind": "group",
+     "name": "pawn structure"
+    },
+    {
+     "change_pawns": -0.37,
+     "compared_with": "best",
+     "guide_name": "Connected bonus",
+     "key": "connected_pawns",
+     "kind": "term",
+     "name": "connected pawns"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d7d6"
+    ],
+    "played": [
+     "e7e5"
+    ]
+   },
+   "position_id": "lichess:lGioQ5ut:3",
+   "set": "slow",
+   "swing_cp": -62
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.15,
+     "compared_with": "before",
+     "guide_name": "Shelter storm",
+     "key": "pawn_storm",
+     "kind": "term",
+     "name": "pawn storm"
+    },
+    {
+     "change_pawns": -0.13,
+     "compared_with": "before",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    },
+    {
+     "change_pawns": -0.84,
+     "compared_with": "best",
+     "guide_name": "Threat safe pawn",
+     "key": "safe_pawn_threats",
+     "kind": "term",
+     "name": "safe pawn threats"
+    },
+    {
+     "change_pawns": -0.61,
+     "compared_with": "best",
+     "guide_name": "Threats",
+     "key": "threats",
+     "kind": "group",
+     "name": "threats"
+    },
+    {
+     "change_pawns": -0.18,
+     "compared_with": "best",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "h7h6"
+    ],
+    "played": [
+     "g7g6"
+    ]
+   },
+   "position_id": "lichess:lGioQ5ut:19",
+   "set": "slow",
+   "swing_cp": -62
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.19,
+     "compared_with": "before",
+     "guide_name": "Bishop pawns",
+     "key": "pawns_on_the_bishop_s_colour",
+     "kind": "term",
+     "name": "pawns on the bishop's colour"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d1e2",
+     "f5e4",
+     "d3e4"
+    ],
+    "played": [
+     "c1f4",
+     "f5e4",
+     "d3e4",
+     "d8d1",
+     "a1d1"
+    ]
+   },
+   "position_id": "lichess:zqTcVM5N:12",
+   "set": "slow",
+   "swing_cp": -71
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "c2c4"
+    ],
+    "played": [
+     "f4e5"
+    ]
+   },
+   "position_id": "lichess:zqTcVM5N:24",
+   "set": "slow",
+   "swing_cp": -49
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "f1e1"
+    ],
+    "played": [
+     "b2b3"
+    ]
+   },
+   "position_id": "lichess:zqTcVM5N:34",
+   "set": "slow",
+   "swing_cp": -52
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": 1.6,
+     "compared_with": "before",
+     "guide_name": "King",
+     "key": "king_safety",
+     "kind": "group",
+     "name": "king safety"
+    },
+    {
+     "change_pawns": 1.52,
+     "compared_with": "before",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": 2.0,
+     "compared_with": "best",
+     "guide_name": "King",
+     "key": "king_safety",
+     "kind": "group",
+     "name": "king safety"
+    },
+    {
+     "change_pawns": 1.69,
+     "compared_with": "best",
+     "guide_name": "King danger",
+     "key": "king_attack",
+     "kind": "term",
+     "name": "king attack"
+    },
+    {
+     "change_pawns": 0.31,
+     "compared_with": "best",
+     "guide_name": "Flank attack",
+     "key": "flank_attack",
+     "kind": "term",
+     "name": "flank attack"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d5d1"
+    ],
+    "played": [
+     "c1a3"
+    ]
+   },
+   "position_id": "lichess:6GO42oZu:18",
+   "set": "null",
+   "swing_cp": 4
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.22,
+     "compared_with": "before",
+     "guide_name": "King proximity",
+     "key": "king_proximity_to_passed_pawns",
+     "kind": "term",
+     "name": "king proximity to passed pawns"
+    },
+    {
+     "change_pawns": -0.14,
+     "compared_with": "before",
+     "guide_name": "Outpost total",
+     "key": "outposts",
+     "kind": "term",
+     "name": "outposts"
+    },
+    {
+     "change_pawns": -0.22,
+     "compared_with": "best",
+     "guide_name": "King proximity",
+     "key": "king_proximity_to_passed_pawns",
+     "kind": "term",
+     "name": "king proximity to passed pawns"
+    },
+    {
+     "change_pawns": -0.14,
+     "compared_with": "best",
+     "guide_name": "Outpost total",
+     "key": "outposts",
+     "kind": "term",
+     "name": "outposts"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "e8c8"
+    ],
+    "played": [
+     "c7d6"
+    ]
+   },
+   "position_id": "lichess:6GO42oZu:25",
+   "set": "null",
+   "swing_cp": -4
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.48,
+     "compared_with": "best",
+     "guide_name": "Minor threat",
+     "key": "minor_piece_threats",
+     "kind": "term",
+     "name": "minor piece threats"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "f3g5"
+    ],
+    "played": [
+     "b1d2"
+    ]
+   },
+   "position_id": "lichess:6GO42oZu:28",
+   "set": "null",
+   "swing_cp": -21
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.61,
+     "compared_with": "before",
+     "guide_name": "Mobility",
+     "key": "mobility",
+     "kind": "group",
+     "name": "mobility"
+    },
+    {
+     "change_pawns": -0.12,
+     "compared_with": "before",
+     "guide_name": "Shelter storm",
+     "key": "pawn_storm",
+     "kind": "term",
+     "name": "pawn storm"
+    },
+    {
+     "change_pawns": -0.12,
+     "compared_with": "best",
+     "guide_name": "Shelter storm",
+     "key": "pawn_storm",
+     "kind": "term",
+     "name": "pawn storm"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "a5b6"
+    ],
+    "played": [
+     "a5d2",
+     "e1d2"
+    ]
+   },
+   "position_id": "lichess:8scydVYc:25",
+   "set": "null",
+   "swing_cp": -10
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "d7c5"
+    ],
+    "played": [
+     "f8e8"
+    ]
+   },
+   "position_id": "lichess:8scydVYc:29",
+   "set": "null",
+   "swing_cp": -15
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.38,
+     "compared_with": "best",
+     "guide_name": "Pieces",
+     "key": "piece_placement",
+     "kind": "group",
+     "name": "piece placement"
+    },
+    {
+     "change_pawns": -0.17,
+     "compared_with": "best",
+     "guide_name": "Minor behind pawn",
+     "key": "minor_pieces_behind_pawns",
+     "kind": "term",
+     "name": "minor pieces behind pawns"
+    },
+    {
+     "change_pawns": -0.15,
+     "compared_with": "best",
+     "guide_name": "Outpost total",
+     "key": "outposts",
+     "kind": "term",
+     "name": "outposts"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d5c4",
+     "e2c4"
+    ],
+    "played": [
+     "b8c6"
+    ]
+   },
+   "position_id": "lichess:JS7wagnf:17",
+   "set": "null",
+   "swing_cp": -13
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": 0.27,
+     "compared_with": "before",
+     "guide_name": "Trapped rook",
+     "key": "trapped_rook",
+     "kind": "term",
+     "name": "trapped rook"
+    },
+    {
+     "change_pawns": 0.27,
+     "compared_with": "best",
+     "guide_name": "Trapped rook",
+     "key": "trapped_rook",
+     "kind": "term",
+     "name": "trapped rook"
+    },
+    {
+     "change_pawns": 0.14,
+     "compared_with": "best",
+     "guide_name": "Space",
+     "key": "space",
+     "kind": "group",
+     "name": "space"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "f3e5",
+     "d5c4",
+     "e5c6",
+     "b7c6"
+    ],
+    "played": [
+     "e1g1",
+     "d5c4",
+     "e2c4"
+    ]
+   },
+   "position_id": "lichess:JS7wagnf:18",
+   "set": "null",
+   "swing_cp": 4
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.17,
+     "compared_with": "best",
+     "guide_name": "Minor behind pawn",
+     "key": "minor_pieces_behind_pawns",
+     "kind": "term",
+     "name": "minor pieces behind pawns"
+    },
+    {
+     "change_pawns": -0.17,
+     "compared_with": "best",
+     "guide_name": "Bishop pawns",
+     "key": "pawns_on_the_bishop_s_colour",
+     "kind": "term",
+     "name": "pawns on the bishop's colour"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "c1e3"
+    ],
+    "played": [
+     "g1f3"
+    ]
+   },
+   "position_id": "lichess:JsHffN1V:10",
+   "set": "null",
+   "swing_cp": -11
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "f8e7"
+    ],
+    "played": [
+     "b8c6"
+    ]
+   },
+   "position_id": "lichess:N3F2hq58:11",
+   "set": "null",
+   "swing_cp": 10
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "c8d7"
+    ],
+    "played": [
+     "e8g8"
+    ]
+   },
+   "position_id": "lichess:N3F2hq58:23",
+   "set": "null",
+   "swing_cp": -18
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": 0.41,
+     "compared_with": "before",
+     "guide_name": "Pieces",
+     "key": "piece_placement",
+     "kind": "group",
+     "name": "piece placement"
+    },
+    {
+     "change_pawns": 0.25,
+     "compared_with": "before",
+     "guide_name": "Rook threat",
+     "key": "rook_threats",
+     "kind": "term",
+     "name": "rook threats"
+    },
+    {
+     "change_pawns": 0.19,
+     "compared_with": "before",
+     "guide_name": "Rook on file",
+     "key": "rook_on_an_open_file",
+     "kind": "term",
+     "name": "rook on an open file"
+    },
+    {
+     "change_pawns": 0.25,
+     "compared_with": "best",
+     "guide_name": "Rook threat",
+     "key": "rook_threats",
+     "kind": "term",
+     "name": "rook threats"
+    },
+    {
+     "change_pawns": 0.19,
+     "compared_with": "best",
+     "guide_name": "Rook on file",
+     "key": "rook_on_an_open_file",
+     "kind": "term",
+     "name": "rook on an open file"
+    },
+    {
+     "change_pawns": 0.17,
+     "compared_with": "best",
+     "guide_name": "Shelter storm",
+     "key": "pawn_storm",
+     "kind": "term",
+     "name": "pawn storm"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "c5e6"
+    ],
+    "played": [
+     "e8c8"
+    ]
+   },
+   "position_id": "lichess:TEjN0t6H:19",
+   "set": "null",
+   "swing_cp": 5
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "f1c4"
+    ],
+    "played": [
+     "f1b5"
+    ]
+   },
+   "position_id": "lichess:UQLHfBx3:10",
+   "set": "null",
+   "swing_cp": -16
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "c3c4"
+    ],
+    "played": [
+     "f3h4"
+    ]
+   },
+   "position_id": "lichess:UQLHfBx3:20",
+   "set": "null",
+   "swing_cp": -9
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "h7f5"
+    ],
+    "played": [
+     "d7f5"
+    ]
+   },
+   "position_id": "lichess:UQLHfBx3:47",
+   "set": "null",
+   "swing_cp": 0
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.52,
+     "compared_with": "best",
+     "guide_name": "Minor threat",
+     "key": "minor_piece_threats",
+     "kind": "term",
+     "name": "minor piece threats"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "g6d3"
+    ],
+    "played": [
+     "f8c8"
+    ]
+   },
+   "position_id": "lichess:UQLHfBx3:55",
+   "set": "null",
+   "swing_cp": -16
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "c8c4"
+    ],
+    "played": [
+     "c8c7"
+    ]
+   },
+   "position_id": "lichess:UQLHfBx3:61",
+   "set": "null",
+   "swing_cp": -25
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "d1b3"
+    ],
+    "played": [
+     "f1b5"
+    ]
+   },
+   "position_id": "lichess:Vetlg2yk:14",
+   "set": "null",
+   "swing_cp": -20
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "b5c6",
+     "b7c6"
+    ],
+    "played": [
+     "b5f1"
+    ]
+   },
+   "position_id": "lichess:Vetlg2yk:24",
+   "set": "null",
+   "swing_cp": -8
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.18,
+     "compared_with": "before",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    },
+    {
+     "change_pawns": -0.18,
+     "compared_with": "best",
+     "guide_name": "Shelter strength",
+     "key": "pawn_shelter",
+     "kind": "term",
+     "name": "pawn shelter"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "c3c4"
+    ],
+    "played": [
+     "f2f3"
+    ]
+   },
+   "position_id": "lichess:Vetlg2yk:44",
+   "set": "null",
+   "swing_cp": -22
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": 0.21,
+     "compared_with": "before",
+     "guide_name": "Weak queen",
+     "key": "weak_queen",
+     "kind": "term",
+     "name": "weak queen"
+    },
+    {
+     "change_pawns": 0.21,
+     "compared_with": "best",
+     "guide_name": "Weak queen",
+     "key": "weak_queen",
+     "kind": "term",
+     "name": "weak queen"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "f8c8"
+    ],
+    "played": [
+     "a8b8"
+    ]
+   },
+   "position_id": "lichess:Vetlg2yk:47",
+   "set": "null",
+   "swing_cp": 12
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "d6d5"
+    ],
+    "played": [
+     "f8e8"
+    ]
+   },
+   "position_id": "lichess:XCyhM64M:23",
+   "set": "null",
+   "swing_cp": -2
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "g3g2"
+    ],
+    "played": [
+     "g3h2"
+    ]
+   },
+   "position_id": "lichess:XCyhM64M:70",
+   "set": "null",
+   "swing_cp": 0
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.16,
+     "compared_with": "before",
+     "guide_name": "Passed file",
+     "key": "passed_pawn_file",
+     "kind": "term",
+     "name": "passed pawn file"
+    },
+    {
+     "change_pawns": -0.16,
+     "compared_with": "best",
+     "guide_name": "Passed file",
+     "key": "passed_pawn_file",
+     "kind": "term",
+     "name": "passed pawn file"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "a7a6"
+    ],
+    "played": [
+     "e7e6"
+    ]
+   },
+   "position_id": "lichess:Xj37BrJe:11",
+   "set": "null",
+   "swing_cp": -7
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.17,
+     "compared_with": "before",
+     "guide_name": "King protector",
+     "key": "king_protectors",
+     "kind": "term",
+     "name": "king protectors"
+    },
+    {
+     "change_pawns": -0.17,
+     "compared_with": "best",
+     "guide_name": "King protector",
+     "key": "king_protectors",
+     "kind": "term",
+     "name": "king protectors"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "d1e2"
+    ],
+    "played": [
+     "e1g1"
+    ]
+   },
+   "position_id": "lichess:Xj37BrJe:12",
+   "set": "null",
+   "swing_cp": -10
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "f8e7"
+    ],
+    "played": [
+     "a7a6"
+    ]
+   },
+   "position_id": "lichess:Xj37BrJe:15",
+   "set": "null",
+   "swing_cp": 3
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -0.16,
+     "compared_with": "before",
+     "guide_name": "Passed file",
+     "key": "passed_pawn_file",
+     "kind": "term",
+     "name": "passed pawn file"
+    },
+    {
+     "change_pawns": -0.66,
+     "compared_with": "best",
+     "guide_name": "Mobility",
+     "key": "mobility",
+     "kind": "group",
+     "name": "mobility"
+    },
+    {
+     "change_pawns": -0.16,
+     "compared_with": "best",
+     "guide_name": "Passed file",
+     "key": "passed_pawn_file",
+     "kind": "term",
+     "name": "passed pawn file"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "c1f4",
+     "e5f3",
+     "e2f3"
+    ],
+    "played": [
+     "f3e5",
+     "d6e5"
+    ]
+   },
+   "position_id": "lichess:Xj37BrJe:18",
+   "set": "null",
+   "swing_cp": -7
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "e2f3"
+    ],
+    "played": [
+     "f1d1"
+    ]
+   },
+   "position_id": "lichess:Xj37BrJe:20",
+   "set": "null",
+   "swing_cp": -3
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "c4b3"
+    ],
+    "played": [
+     "c1e3"
+    ]
+   },
+   "position_id": "lichess:Xj37BrJe:22",
+   "set": "null",
+   "swing_cp": -16
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "d7d6"
+    ],
+    "played": [
+     "d8c7"
+    ]
+   },
+   "position_id": "lichess:ZzASDeMz:11",
+   "set": "null",
+   "swing_cp": -3
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "g2g4"
+    ],
+    "played": [
+     "c1e3"
+    ]
+   },
+   "position_id": "lichess:ZzASDeMz:14",
+   "set": "null",
+   "swing_cp": -17
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "e3e6",
+     "h1c1",
+     "c3d4"
+    ],
+    "played": [
+     "c3d4"
+    ]
+   },
+   "position_id": "lichess:dP7ZTSwD:108",
+   "set": "null",
+   "swing_cp": -5
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [
+    {
+     "change_pawns": -1.21,
+     "compared_with": "before",
+     "guide_name": "Threats",
+     "key": "threats",
+     "kind": "group",
+     "name": "threats"
+    },
+    {
+     "change_pawns": -0.84,
+     "compared_with": "before",
+     "guide_name": "Threat safe pawn",
+     "key": "safe_pawn_threats",
+     "kind": "term",
+     "name": "safe pawn threats"
+    },
+    {
+     "change_pawns": -0.41,
+     "compared_with": "before",
+     "guide_name": "Pieces",
+     "key": "piece_placement",
+     "kind": "group",
+     "name": "piece placement"
+    },
+    {
+     "change_pawns": -1.35,
+     "compared_with": "best",
+     "guide_name": "Threats",
+     "key": "threats",
+     "kind": "group",
+     "name": "threats"
+    },
+    {
+     "change_pawns": -0.84,
+     "compared_with": "best",
+     "guide_name": "Threat safe pawn",
+     "key": "safe_pawn_threats",
+     "kind": "term",
+     "name": "safe pawn threats"
+    },
+    {
+     "change_pawns": -0.51,
+     "compared_with": "best",
+     "guide_name": "Pieces",
+     "key": "piece_placement",
+     "kind": "group",
+     "name": "piece placement"
+    }
+   ],
+   "points": {
+    "before": [],
+    "best": [
+     "e8g8",
+     "b3b7"
+    ],
+    "played": [
+     "e4c3",
+     "b3b7"
+    ]
+   },
+   "position_id": "lichess:e1dRPYZ5:13",
+   "set": "null",
+   "swing_cp": -20
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "h2h3"
+    ],
+    "played": [
+     "b1d2"
+    ]
+   },
+   "position_id": "lichess:ezWiqlCs:26",
+   "set": "null",
+   "swing_cp": 2
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "d2c4"
+    ],
+    "played": [
+     "c3d4",
+     "f6d4"
+    ]
+   },
+   "position_id": "lichess:ezWiqlCs:36",
+   "set": "null",
+   "swing_cp": 0
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "f8e8"
+    ],
+    "played": [
+     "f6g4"
+    ]
+   },
+   "position_id": "lichess:gxeABQRi:21",
+   "set": "null",
+   "swing_cp": -19
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "e2d3"
+    ],
+    "played": [
+     "f3g5"
+    ]
+   },
+   "position_id": "lichess:gxeABQRi:28",
+   "set": "null",
+   "swing_cp": 13
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "b6d8"
+    ],
+    "played": [
+     "b6c7"
+    ]
+   },
+   "position_id": "lichess:hFKp2oGC:33",
+   "set": "null",
+   "swing_cp": -11
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "a7a5"
+    ],
+    "played": [
+     "f8e7"
+    ]
+   },
+   "position_id": "lichess:zqTcVM5N:21",
+   "set": "null",
+   "swing_cp": -19
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "c2c4"
+    ],
+    "played": [
+     "e1g1"
+    ]
+   },
+   "position_id": "lichess:zqTcVM5N:22",
+   "set": "null",
+   "swing_cp": -3
+  },
+  {
+   "code": "slow_loss (no tactical diagnosis)",
+   "facts": [],
+   "points": {
+    "before": [],
+    "best": [
+     "a7a5"
+    ],
+    "played": [
+     "f8d8"
+    ]
+   },
+   "position_id": "lichess:zqTcVM5N:29",
+   "set": "null",
+   "swing_cp": -5
+  }
+ ],
+ "provenance": {
+  "commit": "290f4878b29889700925ee89cb70089484fcbb10",
+  "config": {
+   "expected": {
+    "board_awareness.hanging_piece": [
+     "Threats"
+    ],
+    "slow_loss (no tactical diagnosis)": [
+     "King",
+     "Mobility",
+     "Passed pawns",
+     "Pawns",
+     "Pieces",
+     "Space"
+    ],
+    "tactics.fork.knight": [
+     "Threats"
+    ],
+    "threat_processing.allowed_mate": [
+     "King",
+     "King threat"
+    ],
+    "threat_processing.missed_capture": [
+     "Threats"
+    ],
+    "threat_processing.missed_check": [
+     "King",
+     "King threat"
+    ],
+    "threat_processing.missed_direct_threat": [
+     "Threats"
+    ]
+   },
+   "floor": 0.1,
+   "floors": [
+    0.1,
+    0.15,
+    0.2,
+    0.25
+   ],
+   "health": {
+    "empty_quantile": 0.2,
+    "full_quantile": 0.8,
+    "game_from_ply": 10,
+    "level_cp": 100,
+    "min": 0.1,
+    "trouble_cp": -300
+   },
+   "placeholder_code": "threat_processing.missed_capture",
+   "quantiles": [
+    0.8,
+    0.85,
+    0.9,
+    0.95,
+    0.975
+   ],
+   "step": 0.05
+  },
+  "config_sha256": "c24f300a95c71680cdbf33099d74b752f6e55603db2069be73bf0f606bc98b19",
+  "dirty": false,
+  "engines": {
+   "benchmark": {
+    "binary_sha256": null,
+    "id_name": null
+   },
+   "caissa": {
+    "binary_sha256": "e6d59548829a81b720b9c45a5a7826da32d1433718850960a68e706ab526c551",
+    "id_name": "Caissa 2.0 BMI2"
+   },
+   "null": {
+    "binary_sha256": "e16866e09afd5be00990e69e3ac7b3c0794abcce133a2dd7b99f13570385b73d",
+    "id_name": "Stockfish 18"
+   },
+   "slow": {
+    "binary_sha256": "e16866e09afd5be00990e69e3ac7b3c0794abcce133a2dd7b99f13570385b73d",
+    "id_name": "Stockfish 18"
+   }
+  },
+  "inputs": {
+   "benchmarks/factor_calibration/games.json": "fddd644245db8d32e5427e0bbbe0127db06194cc43b28e165c8733657619d6e5",
+   "benchmarks/factor_calibration/runs/2026-12/positions.json": "9926f950ab576c3966a7f19afb0e4adc59bda7c598adf12644ce74a597a3e732",
+   "benchmarks/narrator/positions-caissa.json": "99cf2d83f7db87ab0f1a6f7c26864322f77c685046c9715dd4860fbd139970c4",
+   "benchmarks/narrator/positions.json": "5cc440f08f1c9b0abcffffb69ad6652eb15583b40dda585296bcec65dd95afe6"
+  },
+  "script": "benchmarks/factor_calibration/calibrate.py",
+  "script_sha256": "168736650e66ace4a689fa02477110986bc839f8e3b8eae96defb5a47fb80be1"
+ },
+ "same_as_constants": {
+  "factor_config": true,
+  "health_scale": true
+ },
+ "tables": {
+  "floor": "| Floor (pawns) | Quantile | Mistakes with a fact | Null moves with a fact | Separation | Class match (positions with a fact) |\n|---|---|---|---|---|---|\n| 0.10 | 0.9 | 68% | 38% | +0.31 | 72% |\n| 0.15 | 0.9 | 63% | 38% | +0.26 | 68% |\n| 0.20 | 0.9 | 54% | 28% | +0.27 | 63% |\n| 0.25 | 0.9 | 52% | 22% | +0.30 | 60% |\n",
+  "health": "| Label | Source | Samples |\n|---|---|---|\n| healthy | game | 586 |\n| healthy | null before | 33 |\n| healthy | null best | 39 |\n| healthy | null played | 40 |\n| trouble | game | 402 |\n| trouble | slow played | 50 |\n\n| Meter | Healthy median | Healthy 80th pct | Trouble median | Trouble 20th pct | Full | Empty | Start reads | Healthy reads >= 2/3 | Trouble reads < 1/3 | AUC |\n|---|---|---|---|---|---|---|---|---|---|---|\n| King | +0.00 | +0.28 | -0.12 | -0.54 | +0.30 | -0.55 | 0.65 | 46% | 34% | 0.60 |\n| Material | -0.00 | +0.45 | -1.96 | -5.13 | +0.50 | -5.15 | 0.91 | 100% | 36% | 0.89 |\n| Threats | +0.01 | +0.24 | -0.09 | -0.38 | +0.25 | -0.40 | 0.62 | 48% | 38% | 0.58 |\n| Pieces | +0.00 | +0.22 | +0.01 | -0.20 | +0.25 | -0.25 | 0.50 | 35% | 35% | 0.49 |\n| Mobility | +0.00 | +0.41 | -0.31 | -0.61 | +0.45 | -0.65 | 0.59 | 43% | 54% | 0.70 |\n| Pawns | +0.00 | +0.14 | -0.04 | -0.24 | +0.15 | -0.25 | 0.62 | 44% | 38% | 0.58 |\n| Passed pawns | +0.00 | +0.00 | -0.00 | -0.43 | +0.10 | -0.45 | 0.82 | 98% | 25% | 0.62 |\n| Space | +0.00 | +0.12 | -0.00 | +0.00 | +0.15 | -0.10 | 0.40 | 27% | 12% | 0.54 |\n| Overall | +0.00 | +0.84 | -2.80 | -5.64 | +0.85 | -5.65 | 0.87 | 92% | 42% | 0.93 |\n\nSide to move (check, not used in the fit):\n\n| Meter | Full, to move | Empty, to move | Full, waiting | Empty, waiting |\n|---|---|---|---|---|\n| King | +0.25 | -0.65 | +0.35 | -0.40 |\n| Material | +0.30 | -5.60 | +0.55 | -4.75 |\n| Threats | +0.20 | -0.50 | +0.35 | -0.25 |\n| Pieces | +0.25 | -0.25 | +0.25 | -0.20 |\n| Mobility | +0.35 | -0.70 | +0.50 | -0.60 |\n| Pawns | +0.15 | -0.30 | +0.20 | -0.25 |\n| Passed pawns | +0.10 | -0.50 | +0.10 | -0.35 |\n| Space | +0.15 | -0.10 | +0.15 | -0.10 |\n| Overall | +0.55 | -6.50 | +1.20 | -4.55 |\n",
+  "null": "| Group or term | Kind | Null samples | Null median | Null 90th percentile | Fitted | Baseline |\n|---|---|---|---|---|---|---|\n| King (king safety) | group | 79 | 0.05 | 0.54 | 0.75 | 0.30 |\n| Mobility (mobility) | group | 79 | 0.12 | 0.31 | 0.35 | 0.30 |\n| Passed pawns (passed pawns) | group | 79 | 0.00 | 0.08 | 0.10 | 0.30 |\n| Pawns (pawn structure) | group | 79 | 0.00 | 0.14 | 0.25 | 0.30 |\n| Pieces (piece placement) | group | 79 | 0.09 | 0.33 | 0.35 | 0.30 |\n| Space (space) | group | 79 | 0.00 | 0.04 | 0.10 | 0.30 |\n| Threats (threats) | group | 79 | 0.13 | 0.58 | 0.60 | 0.30 |\n| Backward (backward pawns) | term | 79 | 0.00 | 0.00 | 0.10 (term default) | 0.15 |\n| Bishop on king ring (bishop aimed at the king) | term | 79 | 0.00 | 0.00 | 0.10 (term default) | 0.15 |\n| Bishop pawns (pawns on the bishop's colour) | term | 79 | 0.00 | 0.12 | 0.15 | 0.15 |\n| Bishop xray pawns (bishop x-ray on pawns) | term | 79 | 0.00 | 0.02 | 0.10 (term default) | 0.15 |\n| Blocked (blocked pawns) | term | 79 | 0.00 | 0.00 | 0.10 (term default) | 0.15 |\n| Connected bonus (connected pawns) | term | 79 | 0.00 | 0.13 | 0.15 | 0.15 |\n| Doubled (doubled pawns) | term | 79 | 0.00 | 0.00 | 0.10 (term default) | 0.15 |\n| Flank attack (flank attack) | term | 79 | 0.04 | 0.13 | 0.20 | 0.15 |\n| Hanging (hanging pieces) | term | 79 | 0.00 | 0.31 | 0.35 | 0.15 |\n| Isolated (isolated pawns) | term | 79 | 0.00 | 0.02 | 0.10 (term default) | 0.15 |\n| King danger (king attack) | term | 79 | 0.00 | 0.36 | 0.45 | 0.15 |\n| King pawn distance (king distance to pawns) | term | 79 | 0.00 | 0.00 | 0.10 (term default) | 0.15 |\n| King protector (king protectors) | term | 79 | 0.04 | 0.12 | 0.15 | 0.15 |\n| King proximity (king proximity to passed pawns) | term | 79 | 0.00 | 0.00 | 0.10 (term default) | 0.15 |\n| King threat (king threats) | term | 79 | 0.00 | 0.00 | 0.10 (term default) | 0.15 |\n| Knight on queen (knight on the queen) | term | 79 | 0.00 | 0.07 | 0.10 (term default) | 0.15 |\n| Long diagonal bishop (long diagonal bishop) | term | 79 | 0.00 | 0.00 | 0.10 (term default) | 0.15 |\n| Minor behind pawn (minor pieces behind pawns) | term | 79 | 0.00 | 0.09 | 0.10 (term default) | 0.15 |\n| Minor threat (minor piece threats) | term | 79 | 0.00 | 0.28 | 0.30 | 0.15 |\n| Outpost total (outposts) | term | 79 | 0.00 | 0.00 | 0.10 (term default) | 0.15 |\n| Passed block (passed pawn blockade) | term | 79 | 0.00 | 0.00 | 0.10 (term default) | 0.15 |\n| Passed file (passed pawn file) | term | 79 | 0.00 | 0.04 | 0.15 | 0.15 |\n| Passed rank (passed pawn rank) | term | 79 | 0.00 | 0.06 | 0.10 (term default) | 0.15 |\n| Pawn push threat (pawn push threats) | term | 79 | 0.00 | 0.23 | 0.25 | 0.15 |\n| Queen infiltration (queen infiltration) | term | 79 | 0.00 | 0.00 | 0.10 (term default) | 0.15 |\n| Restricted (restricted pieces) | term | 79 | 0.03 | 0.10 | 0.15 | 0.15 |\n| Rook on file (rook on an open file) | term | 79 | 0.00 | 0.10 | 0.15 | 0.15 |\n| Rook on king ring (rook aimed at the king) | term | 79 | 0.00 | 0.03 | 0.10 (term default) | 0.15 |\n| Rook on queen file (rook on the queen's file) | term | 79 | 0.00 | 0.00 | 0.10 (term default) | 0.15 |\n| Rook threat (rook threats) | term | 79 | 0.00 | 0.10 | 0.15 | 0.15 |\n| Shelter storm (pawn storm) | term | 79 | 0.00 | 0.03 | 0.10 (term default) | 0.15 |\n| Shelter strength (pawn shelter) | term | 79 | 0.00 | 0.06 | 0.10 (term default) | 0.15 |\n| Slider on queen (slider on the queen) | term | 79 | 0.00 | 0.29 | 0.30 | 0.15 |\n| Threat safe pawn (safe pawn threats) | term | 79 | 0.00 | 0.00 | 0.10 (term default) | 0.15 |\n| Trapped rook (trapped rook) | term | 79 | 0.00 | 0.18 | 0.20 | 0.15 |\n| Weak queen (weak queen) | term | 79 | 0.00 | 0.00 | 0.10 (term default) | 0.15 |\n| Weak queen protection (weak queen protection) | term | 79 | 0.00 | 0.07 | 0.10 (term default) | 0.15 |\n| Weak unopposed pawn (weak unopposed pawns) | term | 79 | 0.00 | 0.00 | 0.10 (term default) | 0.15 |\n",
+  "report": "| Set | Measured | Played point quiet | Best point quiet | Swing known |\n|---|---|---|---|---|\n| benchmark | 49 | 38 | 43 | 49 |\n| slow | 51 | 50 | 49 | 51 |\n| caissa | 32 | 22 | 28 | 32 |\n| null | 40 | 40 | 39 | 37 |\n\nPosition-level fire rate (at least one fact):\n\n| Set | Baseline thresholds | Fitted thresholds |\n|---|---|---|\n| benchmark | 37/49 (76%) | 33/49 (67%) |\n| slow | 34/51 (67%) | 35/51 (69%) |\n| caissa | 21/32 (66%) | 20/32 (62%) |\n| null | 26/40 (65%) | 15/40 (38%) |\n\nPer diagnosis class (benchmark and slow sets, fitted thresholds):\n\n| Class | Positions | With a fact | Class match (any fact) | Class match (largest fact) | Size-rule changes whose sign agrees with the swing |\n|---|---|---|---|---|---|\n| `threat_processing.allowed_mate` | 9 | 0/9 (0%) | \u2014 | \u2014 | \u2014 |\n| `threat_processing.missed_check` | 8 | 4/8 (50%) | 4/4 (100%) | 4/4 (100%) | 13/39 (33%) |\n| `threat_processing.missed_capture` | 9 | 7/9 (78%) | 3/7 (43%) | 3/7 (43%) | 28/71 (39%) |\n| `board_awareness.hanging_piece` | 9 | 9/9 (100%) | 7/9 (78%) | 6/9 (67%) | 43/86 (50%) |\n| `threat_processing.missed_direct_threat` | 9 | 9/9 (100%) | 2/9 (22%) | 1/9 (11%) | 45/72 (62%) |\n| `tactics.fork.knight` | 5 | 4/5 (80%) | 3/4 (75%) | 3/4 (75%) | 24/39 (62%) |\n| `slow_loss (no tactical diagnosis)` | 51 | 35/51 (69%) | 30/35 (86%) | 25/35 (71%) | 132/248 (53%) |\n\nFacts per position (fitted thresholds, both comparisons, at most 6):\n\n| Set | 0 | 1 | 2 | 3 | 4 | 5 | 6 | Mean |\n|---|---|---|---|---|---|---|---|---|\n| benchmark | 16 | 6 | 6 | 4 | 5 | 2 | 10 | 2.45 |\n| slow | 16 | 9 | 10 | 3 | 2 | 4 | 7 | 2.12 |\n| caissa | 12 | 3 | 5 | 1 | 1 | 2 | 8 | 2.44 |\n| null | 25 | 2 | 5 | 4 | 1 | 1 | 2 | 1.12 |\n\nMost frequent facts (benchmark and slow sets, fitted thresholds):\n\n| Set | Fact name | Facts |\n|---|---|---|\n| benchmark | king attack | 18 |\n| benchmark | king safety | 13 |\n| benchmark | pawn shelter | 10 |\n| benchmark | threats | 8 |\n| benchmark | pawn storm | 8 |\n| benchmark | hanging pieces | 8 |\n| benchmark | mobility | 6 |\n| benchmark | safe pawn threats | 5 |\n| slow | pawn shelter | 14 |\n| slow | minor piece threats | 12 |\n| slow | threats | 6 |\n| slow | space | 6 |\n| slow | outposts | 6 |\n| slow | king attack | 6 |\n| slow | connected pawns | 6 |\n| slow | piece placement | 5 |\n",
+  "sweep": "| Null quantile | Mistakes with a fact | Null moves with a fact | Separation | King safety | Threats | Term default |\n|---|---|---|---|---|---|---|\n| 0.8 | 75% | 60% | +0.15 | 0.2 | 0.45 | 0.1 |\n| 0.85 | 73% | 55% | +0.18 | 0.4 | 0.5 | 0.1 |\n| 0.9 | 68% | 38% | +0.31 | 0.75 | 0.6 | 0.1 |\n| 0.95 | 50% | 28% | +0.22 | 1.65 | 0.7 | 0.15 |\n| 0.975 | 30% | 8% | +0.22 | 4.05 | 1.25 | 0.25 |\n"
+ }
+}
