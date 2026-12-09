@@ -468,9 +468,11 @@ Measured on 2026-11-25 (`benchmarks/engines/results/results_20261125_224843.json
 
 Start a new comparison with `uv run python -m benchmarks.engines.compare_engines benchmarks/engines/engines.toml`.
 The configuration names Windows executables. Missing binaries are recorded as
-"not installed". Use `--resume <results.jsonl>` only for an interrupted run
-with the same configuration and binaries. The benchmark refuses to append to
-a tracked file.
+"not installed". `--resume <results.jsonl>` continues an interrupted run. It
+first compares the run identity in `<results>.manifest.json` (commit and dirty
+state, config digest and settings, each executable, network and UCI option)
+and refuses any difference before it writes output. The benchmark refuses to
+append to a tracked file.
 
 ## Engine compatibility set
 
@@ -489,11 +491,14 @@ uv run python -m benchmarks.engines.compat benchmarks/engines/compat.toml --only
 uv run python -m benchmarks.engines.compat CONFIG --resume RESULTS.jsonl
 ```
 
-Resume only with the same code, configuration, engine profiles, binaries and
-networks as the interrupted run. The compatibility and comparison tools skip
-completed keys without checking that identity. Start a fresh file when an input
-changes. Enforced resume checks for the next measurement are tracked in
-[#8](https://github.com/spot64-chess/spot64/issues/8).
+A run writes its identity to `<results>.manifest.json` before the first
+record: the commit and dirty state, the config digest, the node budgets, and
+each engine's profile digest, executable digest, resolved network digests and
+UCI options. Every record carries its `run_id`. `--resume` recomputes the
+identity and refuses a different code, configuration, profile, binary or
+network before it writes output; start a fresh file when an input changes.
+`compat_20261209_040053` predates this check: its manifest holds no run
+identity, so it cannot be resumed.
 
 Features: `game_analysis` (fast pass, `REVIEW_NODES`), `focused_pass`
 (1,000,000 nodes, MultiPV 4), `hints` (play assistance), `lesson_verification`

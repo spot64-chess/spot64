@@ -9,6 +9,14 @@ soon as it finishes; ``--resume`` skips entries already present in that file.
 A markdown summary is written next to it. Searches go through Spot64's own
 line extraction (``spot64.providers.engine.uci.line_from_info``), so the
 recorded fields are exactly what Spot64 would store.
+
+Before the first record, the run identity is written to
+``<results>.manifest.json`` (``benchmarks.engines.run_identity``): the code
+commit and dirty state, the config digest and settings (node budget, MultiPV,
+threads, hash, positions), and for every engine its executable digest and the
+identity of the started engine (resolved network digests, every UCI option).
+Every record carries its ``run_id``. ``--resume`` recomputes the identity and
+refuses any difference before it writes output.
 """
 
 from __future__ import annotations
@@ -29,8 +37,11 @@ from typing import Any
 import chess
 import chess.engine
 
+from benchmarks.engines.compat import code_provenance, file_sha256, shown
+from benchmarks.engines.run_identity import check_records, manifest_path, write_or_check_manifest
 from benchmarks.stored import refuse_stored
 from spot64.providers.engine.uci import lines_from_result
+from spot64.providers.stockfish.identity import engine_identity, executable_signature
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 LOG = logging.getLogger("compare_engines")
@@ -83,28 +94,14 @@ def load_config(path: Path) -> RunConfig:
     )
 
 
-def done_keys(results: Path) -> set[tuple[str, str]]:
-    if not results.exists():
-        return set()
-    keys = set()
-    for line in results.read_text(encoding="utf-8").splitlines():
-        record = json.loads(line)
-        keys.add((record["engine"], record["position"]))
-    return keys
+def done_keys(results: Path, run_id: str) -> set[tuple[str, str]]:
+    return {(record["engine"], record["position"]) for record in check_records(results, run_id)}
 
 
-def append(results: Path, record: dict[str, Any]) -> None:
-    with results.open("a", encoding="utf-8") as stream:
-        stream.write(json.dumps(record, sort_keys=True) + "\n")
-
-
-async def run_engine(
-    entry: EngineEntry, config: RunConfig, results: Path, done: set[tuple[str, str]]
-) -> None:
-    if not entry.binary_path.is_file():
-        LOG.warning("%s: binary not installed at %s", entry.name, entry.binary_path)
-        append(results, {"engine": entry.name, "position": "*", "status": "not installed"})
-        return
+async def start_engine(
+    entry: EngineEntry, config: RunConfig
+) -> tuple[chess.engine.UciProtocol, int, dict[str, Any]]:
+    """The configured engine, the MultiPV it gets and its declared capabilities."""
     _, engine = await chess.engine.popen_uci(str(entry.binary_path))
     try:
         declared = set(engine.options)
@@ -116,13 +113,76 @@ async def run_engine(
         if "UCI_ShowWDL" in declared:
             options["UCI_ShowWDL"] = True
         await engine.configure(options)
-        multipv = config.multipv if "MultiPV" in declared else 1
-        capabilities = {
-            "id_name": engine.id.get("name"),
-            "multipv_option": "MultiPV" in declared,
-            "wdl_option": "UCI_ShowWDL" in declared,
-            "strength_options": sorted(declared & {"Skill Level", "UCI_LimitStrength", "UCI_Elo"}),
+    except BaseException:
+        await engine.quit()
+        raise
+    capabilities = {
+        "id_name": engine.id.get("name"),
+        "multipv_option": "MultiPV" in declared,
+        "wdl_option": "UCI_ShowWDL" in declared,
+        "strength_options": sorted(declared & {"Skill Level", "UCI_LimitStrength", "UCI_Elo"}),
+    }
+    return engine, config.multipv if "MultiPV" in declared else 1, capabilities
+
+
+async def engine_run_identity(entry: EngineEntry, config: RunConfig) -> dict[str, Any]:
+    """Executable digest and started-engine identity (networks, every option)."""
+    identity: dict[str, Any] = {"binary_path": shown(entry.binary_path)}
+    if not entry.binary_path.is_file():
+        return {**identity, "installed": False}
+    identity["binary_sha256"] = file_sha256(executable_signature(str(entry.binary_path))[0])
+    engine, multipv, capabilities = await start_engine(entry, config)
+    try:
+        return {
+            **identity,
+            **engine_identity(engine, str(entry.binary_path)),
+            "multipv_used": multipv,
+            "capabilities": capabilities,
+            "options": {name: str(value) for name, value in sorted(engine.config.items())},
         }
+    finally:
+        await engine.quit()
+
+
+async def run_manifest(config: RunConfig, config_path: Path) -> dict[str, Any]:
+    """Everything a record depends on; a resumed run must match it exactly."""
+    return {
+        "code": code_provenance(config.results_dir),
+        "config": {"path": shown(config_path), "sha256": file_sha256(config_path)},
+        "settings": {
+            "nodes": config.nodes,
+            "multipv": config.multipv,
+            "threads": config.threads,
+            "hash_mb": config.hash_mb,
+            "positions": [list(position) for position in config.positions],
+        },
+        "engines": {
+            entry.name: await engine_run_identity(entry, config) for entry in config.engines
+        },
+    }
+
+
+def append(results: Path, record: dict[str, Any]) -> None:
+    with results.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(record, sort_keys=True) + "\n")
+
+
+async def run_engine(
+    entry: EngineEntry,
+    config: RunConfig,
+    results: Path,
+    done: set[tuple[str, str]],
+    run_id: str | None = None,
+) -> None:
+    if not entry.binary_path.is_file():
+        LOG.warning("%s: binary not installed at %s", entry.name, entry.binary_path)
+        append(
+            results,
+            {"run_id": run_id, "engine": entry.name, "position": "*", "status": "not installed"},
+        )
+        return
+    engine, multipv, capabilities = await start_engine(entry, config)
+    try:
         for position_id, fen in config.positions:
             if (entry.name, position_id) in done:
                 continue
@@ -133,6 +193,7 @@ async def run_engine(
             # Raw engine centipawns: this benchmark measures the scale.
             lines = lines_from_result(result, board.turn, score_scale=1.0)
             record = {
+                "run_id": run_id,
                 "engine": entry.name,
                 "position": position_id,
                 "status": "ok",
@@ -224,6 +285,8 @@ def main(argv: list[str] | None = None) -> int:
     summary = results.with_suffix(".md")
     log_path = config.results_dir / f"compare_engines_{stamp}.log"
     refuse_stored(results, summary, log_path)
+    if not manifest_path(results).exists():
+        refuse_stored(manifest_path(results))
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(message)s",
@@ -232,11 +295,16 @@ def main(argv: list[str] | None = None) -> int:
             logging.FileHandler(log_path),
         ],
     )
-    done = done_keys(results)
 
     async def run_all() -> None:
+        # Checked before any record is written: a resume never mixes two runs.
+        try:
+            run_id = write_or_check_manifest(results, await run_manifest(config, args.config))
+        except ValueError as error:
+            raise SystemExit(f"Resume refused: {error}") from error
+        done = done_keys(results, run_id)
         for entry in config.engines:
-            await run_engine(entry, config, results, done)
+            await run_engine(entry, config, results, done, run_id)
 
     asyncio.run(run_all())
     summary.write_text(summarise(results, config), encoding="utf-8", newline="\n")
