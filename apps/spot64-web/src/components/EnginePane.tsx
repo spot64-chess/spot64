@@ -169,7 +169,8 @@ export function EnginePane({ engine, fen, onPlay, onPreview, selectedClaim, boar
                   active onFrame={frame => {
                     example.current = { claim, moves: frame.moves, marks: frame.marks };
                     onPreview(frame.moves, claim, frame.marks);
-                  }} />}
+                  }}
+                  onStop={() => { example.current = null; onPreview(claim.moves, claim); }} />}
               </li>;
             })}
           </ol>

@@ -48,7 +48,8 @@ export function ReviewMoveExplanation({ gameId, move, preview, onPreview, board 
     <p>{line.explanation}</p>
     <LinePlayback fen={move.source_fen} moves={movesOf(line)} explanation={line.explanation} label={title} board={board}
       active={playing === title && preview !== null}
-      onFrame={frame => { setPlaying(title); onPreview(frame.moves, frame.marks); }} />
+      onFrame={frame => { setPlaying(title); onPreview(frame.moves, frame.marks); }}
+      onStop={() => { if (playing === title) show(null); }} />
     <details><summary>Show moves on the board</summary>
       <div className="review-explanation__moves">
         {line.moves.map((item, index) => {

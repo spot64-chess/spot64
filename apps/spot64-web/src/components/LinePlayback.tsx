@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { activeLinePlayback, claimLinePlayback, releaseLinePlayback, subscribeLinePlayback } from './activeLinePlayback';
 import { playbackFrames, type PlaybackFrame } from './linePlayback';
 import { Button } from './Primitives';
 import './LinePlayback.css';
@@ -25,6 +26,8 @@ interface Props {
   /** The board this example drives. On a phone each step brings it into view; with no board nothing scrolls. */
   board?: RefObject<HTMLElement | null>;
   onFrame: (frame: PlaybackFrame) => void;
+  /** Another example on the page started, so this one stopped: the caller takes its board back. */
+  onStop?: () => void;
 }
 
 /** Room the example's own bar and the phone's bottom bar take at the foot of the window. */
@@ -47,7 +50,7 @@ function bringBoardIntoView(board: HTMLElement | null | undefined) {
 }
 
 /** Start, pause, step through and replay an example line beside the words that explain it. */
-export function LinePlayback({ fen, moves, explanation = '', label, markMove = false, initialStep, active, board, onFrame }: Props) {
+export function LinePlayback({ fen, moves, explanation = '', label, markMove = false, initialStep, active, board, onFrame, onStop }: Props) {
   const frames = useMemo(() => playbackFrames(fen, moves, explanation, markMove), [fen, moves, explanation, markMove]);
   const last = frames.length - 1;
   const [step, setStep] = useState<number | null>(null);
@@ -56,8 +59,19 @@ export function LinePlayback({ fen, moves, explanation = '', label, markMove = f
   const emit = useRef(onFrame);
   emit.current = onFrame;
   const opened = useRef(false);
+  // One example plays per page: the shared store names it, and only it shows a bar and owns the page room.
+  const id = useId();
+  const owner = useSyncExternalStore(subscribeLinePlayback, activeLinePlayback, activeLinePlayback);
+  const mine = owner === id;
+  const stopped = useRef(onStop);
+  stopped.current = onStop;
+  // True while this example holds the store, so a remount (React's StrictMode check) takes it back.
+  const held = useRef(false);
+  const stop = useRef(() => { held.current = false; setStep(null); setPlaying(false); stopped.current?.(); }).current;
+  const claim = () => { held.current = true; claimLinePlayback(id, stop); };
 
   const go = (next: number) => {
+    claim();
     bringBoardIntoView(board?.current);
     setStep(next);
     emit.current(frames[next]);
@@ -67,17 +81,25 @@ export function LinePlayback({ fen, moves, explanation = '', label, markMove = f
     if (opened.current || initialStep === undefined || !active) return;
     opened.current = true;
     const start = Math.min(initialStep, last);
+    held.current = true;
+    claimLinePlayback(id, stop);
     bringBoardIntoView(board?.current);
     setStep(start);
     emit.current(frames[start]);
-  }, [initialStep, active, last, frames, board]);
+  }, [initialStep, active, last, frames, board, id, stop]);
   useEffect(() => {
     if (active) return;
     setStep(null);
     setPlaying(false);
-  }, [active]);
+    held.current = false;
+    releaseLinePlayback(id);
+  }, [active, id]);
   useEffect(() => {
-    if (!playing || step === null || !active) return;
+    if (held.current) claimLinePlayback(id, stop);
+    return () => releaseLinePlayback(id);
+  }, [id, stop]);
+  useEffect(() => {
+    if (!playing || step === null || !active || !mine) return;
     const timer = window.setTimeout(() => {
       const next = step + 1;
       if (next > last) { setPlaying(false); return; }
@@ -87,9 +109,9 @@ export function LinePlayback({ fen, moves, explanation = '', label, markMove = f
       if (frames[next].focus.length || next === last) setPlaying(false);
     }, step === 0 ? PLAYBACK_START_MS : PLAYBACK_STEP_MS);
     return () => window.clearTimeout(timer);
-  }, [playing, step, frames, last, active]);
+  }, [playing, step, frames, last, active, mine]);
 
-  const shown = active && step !== null ? frames[step] : null;
+  const shown = active && mine && step !== null ? frames[step] : null;
   const fixed = shown !== null;
   // On a phone the active bar is fixed at the foot of the window: the page gets the same room at its end,
   // so the bar never covers the page's last controls.
@@ -101,8 +123,12 @@ export function LinePlayback({ fen, moves, explanation = '', label, markMove = f
     measure();
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
     observer?.observe(element);
-    return () => { observer?.disconnect(); root.style.removeProperty(ROOM); };
-  }, [fixed]);
+    return () => {
+      observer?.disconnect();
+      // The example that took over sets its own room; only the last example to stop removes it.
+      if (activeLinePlayback() === null || activeLinePlayback() === id) root.style.removeProperty(ROOM);
+    };
+  }, [fixed, id]);
 
   if (last === 0) return null;
   const atPoint = !playing && shown !== null && shown.focus.length > 0 && shown.step < last;
@@ -120,7 +146,7 @@ export function LinePlayback({ fen, moves, explanation = '', label, markMove = f
         <Button variant={playing ? 'secondary' : 'primary'} onClick={() => {
           if (playing) { setPlaying(false); return; }
           if (shown === null || shown.step === last) go(0);
-          else bringBoardIntoView(board?.current);
+          else { claim(); bringBoardIntoView(board?.current); }
           setPlaying(true);
         }}>{toggle}</Button>
         <Button disabled={!shown || shown.step === 0} onClick={() => { setPlaying(false); go(shown!.step - 1); }}>Previous move</Button>

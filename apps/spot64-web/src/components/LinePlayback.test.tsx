@@ -1,6 +1,6 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useRef, useState } from 'react';
+import { StrictMode, useRef, useState } from 'react';
 import { LinePlayback, PLAYBACK_START_MS, PLAYBACK_STEP_MS, ROOM } from './LinePlayback';
 import type { PlaybackFrame } from './linePlayback';
 
@@ -144,6 +144,60 @@ describe('LinePlayback', () => {
     height.mockRestore();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  // A lesson example and a review example on one page (#206): one plays at a time, and only it owns the room.
+  function Example({ label, height, onStop }: { label: string; height: number; onStop: () => void }) {
+    const [shown, setShown] = useState(false);
+    return <div data-height={height}>
+      <LinePlayback fen={FEN} moves={MOVES} label={label} active={shown} onFrame={() => setShown(true)} onStop={() => { setShown(false); onStop(); }} />
+      <button type="button" onClick={() => setShown(false)}>{`Stop ${label}`}</button>
+    </div>;
+  }
+  it('on a phone, starting one example stops the other, and only the playing example owns the room', () => {
+    onPhone();
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const height = Number(this.closest<HTMLElement>('[data-height]')?.dataset.height ?? 0);
+      return { top: 0, bottom: height, left: 0, right: 0, width: 0, height, x: 0, y: 0, toJSON: () => ({}) };
+    });
+    const lessonStop = vi.fn();
+    const reviewStop = vi.fn();
+    render(<><Example label="Lesson" height={100} onStop={lessonStop} /><Example label="You played" height={140} onStop={reviewStop} /></>);
+    const lesson = screen.getByRole('group', { name: 'Example: Lesson' });
+    const review = screen.getByRole('group', { name: 'Example: You played' });
+    const next = (example: HTMLElement) => fireEvent.click(within(example).getByRole('button', { name: 'Next move' }));
+    const room = () => document.documentElement.style.getPropertyValue(ROOM);
+    const active = () => screen.getAllByRole('group').filter(group => group.dataset.active).map(group => group.getAttribute('aria-label'));
+
+    next(lesson);
+    expect(active()).toEqual(['Example: Lesson']);
+    expect(room()).toBe('100px');
+    next(review);
+    expect(lessonStop).toHaveBeenCalledTimes(1);
+    expect(active()).toEqual(['Example: You played']);
+    expect(lesson).toHaveTextContent('3-move example.');
+    expect(review).toHaveTextContent('Move 1 of 3: Qd4.');
+    expect(room()).toBe('140px');
+    // Back to the lesson: the review example stops, and the room is the lesson bar's.
+    next(lesson);
+    expect(reviewStop).toHaveBeenCalledTimes(1);
+    expect(active()).toEqual(['Example: Lesson']);
+    expect(room()).toBe('100px');
+    // A stopped example cannot remove the room of the one that plays.
+    fireEvent.click(button('Stop You played'));
+    expect(room()).toBe('100px');
+    fireEvent.click(button('Stop Lesson'));
+    expect(active()).toEqual([]);
+    expect(room()).toBe('');
+    expect(lessonStop).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('a preview stays active through React\'s StrictMode remount', () => {
+    render(<StrictMode><LinePlayback fen={FEN} moves={MOVES} label="Line 1" initialStep={1} active onFrame={vi.fn()} /></StrictMode>);
+    expect(group()).toHaveAttribute('data-active', 'true');
+    expect(group()).toHaveTextContent('Move 1 of 3: Qd4.');
   });
 
   it('opens at a preview step and shows nothing for a line without moves', () => {

@@ -431,7 +431,8 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
       <p className="board-visualization-description">{visualization.description}</p>
       {visualization.command === 'animate_line' && visualization.moves?.length ? <LinePlayback fen={lineStart} moves={visualization.moves}
         explanation={visualization.description} label={visualization.description} markMove active={animation?.line === index} board={frame}
-        onFrame={frame => setAnimation({ line: index, fen: frame.fen, step: frame.step, marks: frame.marks })} /> : null}
+        onFrame={frame => setAnimation({ line: index, fen: frame.fen, step: frame.step, marks: frame.marks })}
+        onStop={() => setAnimation(current => current?.line === index ? null : current)} /> : null}
       {visualization.command === 'animate_line' && animation?.line === index && <button type="button" onClick={() => setAnimation(null)}>Return to original position</button>}
     </div>)}
     {showMoves && <ol aria-label="Moves" data-testid={`${testId}-san-move-list`} className="coach-board__moves">
