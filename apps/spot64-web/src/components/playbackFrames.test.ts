@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Chess } from 'chess.js';
-import { namedSquares, playbackFrames } from './linePlayback';
+import { namedSquares, playbackFrames } from './playbackFrames';
 
 // White: king e1, queen d1, knight e5. Black: king e8, bishop b8.
 const FEN = '1b2k3/8/8/4N3/8/8/8/3QK3 w - - 0 1';

@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { activeLinePlayback, claimLinePlayback, releaseLinePlayback, subscribeLinePlayback } from './activeLinePlayback';
-import { playbackFrames, type PlaybackFrame } from './linePlayback';
+import { playbackFrames, type PlaybackFrame } from './playbackFrames';
 import { Button } from './Primitives';
 import './LinePlayback.css';
 
