@@ -151,7 +151,7 @@ def layer_findings(root: Path, graph: grimp.ImportGraph) -> list[Finding]:
 
 def duplicate_findings(root: Path) -> list[Finding]:
     # Exact structural matches only: no guesses based on names, whitespace or similar code.
-    groups: dict[str, list[tuple[str, str, int]]] = defaultdict(list)
+    groups: dict[tuple[int, str], list[tuple[str, str, int, int]]] = defaultdict(list)
     for path in sorted((root / "src/spot64").rglob("*.py")):
         if "migrations" in path.relative_to(root).parts:
             continue
@@ -159,25 +159,43 @@ def duplicate_findings(root: Path) -> list[Finding]:
             if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
             body = ast.Module(body=node.body, type_ignores=[])
-            if (node.end_lineno or node.lineno) - node.lineno < 5 or sum(
-                1 for _ in ast.walk(body)
-            ) < 25:
+            end = node.end_lineno or node.lineno
+            size = sum(1 for _ in ast.walk(body))
+            if end - node.lineno < 5 or size < 25:
                 continue
             digest = hashlib.sha256(ast.dump(body).encode()).hexdigest()
-            groups[digest].append((str(path.relative_to(root)), node.name, node.lineno))
-    return [
-        Finding(
-            f"duplicate:{digest[:16]}",
-            "duplication",
-            "P3",
-            "maintainer",
-            "Identical Python function bodies in separate files; "
-            "consider whether changes must stay in sync.",
-            tuple(f"{path}:{line} ({name})" for path, name, line in matches),
+            groups[-size, digest].append((str(path.relative_to(root)), node.name, node.lineno, end))
+    findings = []
+    reported: list[list[tuple[str, str, int, int]]] = []
+    for (_, digest), matches in sorted(groups.items()):
+        if len({path for path, _, _, _ in matches}) < 2:
+            continue
+        # Report the containing duplicate once. Keep a nested duplicate when it also
+        # has independent occurrences outside that group of containing functions.
+        if any(
+            all(
+                any(
+                    p == path and outer_start < start and end <= outer_end
+                    for p, _, outer_start, outer_end in outer
+                )
+                for path, _, start, end in matches
+            )
+            for outer in reported
+        ):
+            continue
+        reported.append(matches)
+        findings.append(
+            Finding(
+                f"duplicate:{digest[:16]}",
+                "duplication",
+                "P3",
+                "maintainer",
+                "Identical Python function bodies in separate files; "
+                "consider whether changes must stay in sync.",
+                tuple(f"{path}:{line} ({name})" for path, name, line, _ in matches),
+            )
         )
-        for digest, matches in sorted(groups.items())
-        if len({path for path, _, _ in matches}) > 1
-    ]
+    return findings
 
 
 def pnpm_importers(text: str) -> dict[str, dict[str, dict[str, str]]]:
@@ -399,6 +417,38 @@ def tracked_links(finding: Finding, issues: list[dict[str, Any]]) -> list[str]:
     return sorted({str(issue["html_url"]) for issue in issues if matches(issue)})
 
 
+def classify_findings(
+    findings: list[Finding],
+    issues: list[dict[str, Any]] | None,
+) -> dict[str, list[dict[str, Any]]]:
+    data: dict[str, list[dict[str, Any]]] = {
+        "new": [],
+        "unverified": [],
+        "tracked": [],
+        "accepted": [],
+    }
+    # Merge repeated evidence from overlapping picture inputs; preserve each evidence link.
+    for finding in sorted(findings, key=lambda item: (item.priority, item.id)):
+        links = tracked_links(finding, issues) if issues is not None else []
+        group = (
+            "accepted"
+            if finding.accepted
+            else "tracked"
+            if links
+            else ("new" if issues is not None else "unverified")
+        )
+        existing = next((item for item in data[group] if item["id"] == finding.id), None)
+        if existing:
+            existing["evidence"] = sorted(set(existing["evidence"]) | set(finding.evidence))
+            if finding.message not in existing["observations"]:
+                existing["observations"].append(finding.message)
+        else:
+            data[group].append(
+                {**asdict(finding), "open_issues": links, "observations": [finding.message]}
+            )
+    return data
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -469,33 +519,7 @@ def main() -> int:
         if args.issues
         else (None, "unavailable: offline (use --issues to opt in)")
     )
-    data: dict[str, Any] = {
-        "advisory": True,
-        "coverage": coverage,
-        "new": [],
-        "unverified": [],
-        "tracked": [],
-        "accepted": [],
-    }
-    # Merge repeated evidence from overlapping picture inputs; preserve each evidence link.
-    for finding in sorted(findings, key=lambda item: (item.priority, item.id)):
-        links = tracked_links(finding, issues) if issues is not None else []
-        group = (
-            "accepted"
-            if finding.accepted
-            else "tracked"
-            if links
-            else ("new" if issues is not None else "unverified")
-        )
-        existing = next((item for item in data[group] if item["id"] == finding.id), None)
-        if existing:
-            existing["evidence"] = sorted(set(existing["evidence"]) | set(finding.evidence))
-            if finding.message not in existing["observations"]:
-                existing["observations"].append(finding.message)
-        else:
-            data[group].append(
-                {**asdict(finding), "open_issues": links, "observations": [finding.message]}
-            )
+    data = {"advisory": True, "coverage": coverage, **classify_findings(findings, issues)}
     print(json.dumps(data, indent=2, sort_keys=True))
     return 0  # Never a gate; findings do not change CI, the checkout or issues.
 

@@ -10,6 +10,7 @@ import pytest
 from scripts import health_report
 from scripts.health_report import (
     Finding,
+    classify_findings,
     duplicate_findings,
     layer_findings,
     lock_findings,
@@ -27,7 +28,7 @@ def test_contract_separates_recorded_debt_new_upward_imports_and_legal_imports(
     )
     (tmp_path / "pyproject.toml").write_text(
         '[[tool.importlinter.contracts]]\ntype = "layers"\n'
-        'layers = ["api", "chess : learning"]\n'
+        'layers = ["api", "chess : learning : coach"]\n'
         'ignore_imports = ["spot64.chess -> spot64.api"]\n'
     )
     graph = grimp.ImportGraph()
@@ -37,6 +38,7 @@ def test_contract_separates_recorded_debt_new_upward_imports_and_legal_imports(
         ("api", "learning", 8),
         ("chess", "learning", 4),
         ("learning", "chess", 9),
+        ("chess", "coach", 10),  # Legal one-way coupling must not be reported.
     ):
         graph.add_import(
             importer=f"spot64.{source}",
@@ -44,11 +46,17 @@ def test_contract_separates_recorded_debt_new_upward_imports_and_legal_imports(
             line_number=line,
             line_contents=f"import spot64.{target}",
         )
+    package = tmp_path / "src/spot64/orphan"
+    package.mkdir(parents=True)
+    (package / "__init__.py").touch()
+    graph.add_module("spot64.orphan")
+    graph.add_module("spot64.orphan.detail")
     findings = {item.id: item for item in layer_findings(tmp_path, graph)}
     assert set(findings) == {
         "layer:spot64.chess:spot64.api",
         "layer:spot64.learning:spot64.api",
         "coupling:chess:learning",
+        "layer:unclassified:spot64.orphan",
     }
     assert findings["layer:spot64.chess:spot64.api"].accepted == "Previously recorded debt"
     new = findings["layer:spot64.learning:spot64.api"]
@@ -57,6 +65,9 @@ def test_contract_separates_recorded_debt_new_upward_imports_and_legal_imports(
         "src/spot64/chess.py:4",
         "src/spot64/learning.py:9",
     }
+    assert findings["layer:unclassified:spot64.orphan"].evidence[0] == (
+        "src/spot64/orphan/__init__.py"
+    )
 
 
 def test_only_substantial_cross_file_exact_function_duplicates(tmp_path: Path) -> None:
@@ -77,6 +88,67 @@ def test_only_substantial_cross_file_exact_function_duplicates(tmp_path: Path) -
     assert len(findings) == 1
     assert findings[0].evidence == ("src/spot64/a.py:1 (transform)", "src/spot64/b.py:2 (other)")
     assert findings[0].impact == "maintainer"
+
+
+def test_duplication_requires_two_distinct_files(tmp_path: Path) -> None:
+    source = tmp_path / "src/spot64"
+    source.mkdir(parents=True)
+    body = """def transform(rows):
+    result = []
+    for row in rows:
+        if row > 0:
+            value = row * 2
+            result.append(value)
+    return result
+"""
+    (source / "only.py").write_text(body + body.replace("transform", "other"))
+    assert duplicate_findings(tmp_path) == []
+
+
+def test_duplication_ignores_both_short_and_trivial_bodies(tmp_path: Path) -> None:
+    source = tmp_path / "src/spot64"
+    source.mkdir(parents=True)
+    body = """def short(rows):
+    return [x * 2 if x > 0 else -x for x in rows if x != 0]
+
+def sparse():
+    pass
+    pass
+    pass
+    pass
+    pass
+"""
+    for filename in ("a.py", "b.py"):
+        (source / filename).write_text(body)
+    assert duplicate_findings(tmp_path) == []
+
+
+def test_nested_duplicates_are_only_reported_for_independent_occurrences(tmp_path: Path) -> None:
+    source = tmp_path / "src/spot64"
+    source.mkdir(parents=True)
+    nested = """def inner(rows):
+    result = []
+    for row in rows:
+        if row > 0:
+            value = row * 2
+            result.append(value)
+    return result
+"""
+    outer = "def outer():\n" + "".join(f"    {line}\n" for line in nested.splitlines())
+    outer += "    return inner\n"
+    (source / "a.py").write_text(outer)
+    (source / "b.py").write_text(outer)
+    findings = duplicate_findings(tmp_path)
+    assert [item.evidence for item in findings] == [
+        ("src/spot64/a.py:1 (outer)", "src/spot64/b.py:1 (outer)")
+    ]
+
+    (source / "c.py").write_text(nested)
+    findings = duplicate_findings(tmp_path)
+    assert {item.evidence for item in findings} == {
+        ("src/spot64/a.py:1 (outer)", "src/spot64/b.py:1 (outer)"),
+        ("src/spot64/a.py:2 (inner)", "src/spot64/b.py:2 (inner)", "src/spot64/c.py:1 (inner)"),
+    }
 
 
 def test_workspace_lock_mismatch_not_installed_packages(tmp_path: Path) -> None:
@@ -207,6 +279,17 @@ def test_failed_online_lookup_never_means_no_open_issues_or_alerts(
     issues, status = health_report.open_issues(tmp_path)
     assert issues is None and status.startswith("unavailable")
     assert health_report.advisory_coverage(tmp_path).startswith("unavailable")
+    finding = Finding(
+        "ui:play:light-phone:sidewaysScroll",
+        "ui",
+        "P2",
+        "player",
+        "horizontal overflow",
+        ("measurement.json",),
+    )
+    report = classify_findings([finding], issues)
+    assert report["new"] == []
+    assert [item["id"] for item in report["unverified"]] == [finding.id]
 
 
 def test_import_edge_issue_match_uses_exact_directed_edge() -> None:
@@ -221,5 +304,54 @@ def test_import_edge_issue_match_uses_exact_directed_edge() -> None:
     issues = [
         {"html_url": "one", "body": "Move spot64.chess -> spot64.api to core"},
         {"html_url": "two", "body": "Move spot64.api -> spot64.chess to core"},
+        {"html_url": "three", "body": "Move spot64.chess -> spot64.api_extra"},
+        {"html_url": "four", "body": "Move other.spot64.chess -> spot64.api"},
+        {"html_url": "five", "body": "Move spot64.chess -> spot64.api.detail"},
     ]
     assert tracked_links(finding, issues) == ["one"]
+
+
+def test_classification_prioritises_accepted_and_merges_picture_evidence(tmp_path: Path) -> None:
+    inputs = []
+    for filename, overflow in (("first.json", 12), ("second.json", 20)):
+        path = tmp_path / filename
+        path.write_text(
+            json.dumps(
+                {
+                    "play-light-phone": {"sidewaysScroll": overflow, "smallTargets": ["Move"]},
+                }
+            )
+        )
+        findings, _ = visual_findings(path, False)
+        inputs.extend(findings)
+    accepted = Finding(
+        "layer:spot64.chess:spot64.api",
+        "boundary",
+        "P2",
+        "maintainer",
+        "upward import",
+        ("src/spot64/chess.py:3",),
+        "Already accepted",
+    )
+    tracked_id = "ui:play:light-phone:sidewaysScroll"
+    new_id = "ui:play:light-phone:smallTargets"
+    issues = [
+        {"html_url": "one", "body": tracked_id},
+        {"html_url": "two", "body": accepted.id},
+    ]
+    report = classify_findings([*inputs, accepted], issues)
+    assert report["unverified"] == []
+    assert [item["id"] for item in report["new"]] == [new_id]
+    assert [item["id"] for item in report["tracked"]] == [tracked_id]
+    assert [item["id"] for item in report["accepted"]] == [accepted.id]
+    assert report["accepted"][0]["open_issues"] == ["two"]
+    tracked = report["tracked"][0]
+    assert tracked["open_issues"] == ["one"]
+    assert {ref for ref in tracked["evidence"] if ref.startswith(str(tmp_path))} == {
+        f"{tmp_path / 'first.json'} (play-light-phone)",
+        f"{tmp_path / 'second.json'} (play-light-phone)",
+    }
+    assert len(tracked["observations"]) == 2
+    assert "12 horizontal" in tracked["observations"][0]
+    assert "20 horizontal" in tracked["observations"][1]
+    assert len(report["new"][0]["observations"]) == 1
