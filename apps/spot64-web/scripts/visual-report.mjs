@@ -121,13 +121,14 @@ export function measurementFacts(raw) {
   };
 }
 
-function downloadArtifact(artifact, target, project) {
+export function downloadArtifact(artifact, target, project, readBytes = (id, limit) => execFileSync('gh',
+  ['api', `repos/${REPO}/actions/artifacts/${id}/zip`, '--allow-escape-sequences'], { maxBuffer: limit })) {
   // Download by immutable ID, not name (which may be replaced during a rerun).
   const limit = 32 * 1024 * 1024;
   if (!/^sha256:[a-f0-9]{64}$/.test(artifact.digest ?? '') || artifact.size_in_bytes > limit) {
     throw new Error('Artifact digest or size unavailable');
   }
-  const bytes = execFileSync('gh', ['api', `repos/${REPO}/actions/artifacts/${artifact.id}/zip`, '--allow-escape-sequences'], { maxBuffer: limit });
+  const bytes = readBytes(artifact.id, limit);
   if (`sha256:${createHash('sha256').update(bytes).digest('hex')}` !== artifact.digest) throw new Error('Artifact digest mismatch');
   const archive = join(target, 'artifact.zip');
   writeFileSync(archive, bytes);
@@ -151,16 +152,20 @@ function unavailableItem(reason) {
   return { available: false, reason, checkout: null, artifact: null, artifactDigest: null, access: 'Unavailable', pictures: {} };
 }
 
-function acquire(side, commit, runId, projects, directory, fixture) {
+export function acquire(side, commit, runId, projects, directory, fixture, {
+  readApi = api,
+  readLog = id => gh('api', `repos/${REPO}/actions/jobs/${id}/logs`, '--allow-escape-sequences'),
+  download = downloadArtifact,
+} = {}) {
   const items = Object.fromEntries(projects.map(project => [project, unavailableItem('Run metadata unavailable')]));
   let run, artifacts, jobs;
   try {
-    run = api(`actions/runs/${runId}`);
+    run = readApi(`actions/runs/${runId}`);
     if (run.head_sha !== commit || ![CI, ADVISORY].includes(run.path)) {
       return Object.fromEntries(projects.map(project => [project, unavailableItem('Run is not a supported picture workflow on the requested exact commit')]));
     }
-    artifacts = api(`actions/runs/${runId}/artifacts?per_page=100`).artifacts;
-    jobs = api(`actions/runs/${runId}/attempts/${run.run_attempt}/jobs?per_page=100`).jobs;
+    artifacts = readApi(`actions/runs/${runId}/artifacts?per_page=100`).artifacts;
+    jobs = readApi(`actions/runs/${runId}/attempts/${run.run_attempt}/jobs?per_page=100`).jobs;
   } catch { return items; }
   const advisory = run.path === ADVISORY;
   for (const project of projects) {
@@ -186,7 +191,7 @@ function acquire(side, commit, runId, projects, directory, fixture) {
     const artifact = matches[0];
     item.artifact = artifactLink(runId, artifact.id);
     try {
-      const proof = artifactProvenance(gh('api', `repos/${REPO}/actions/jobs/${job.id}/logs`, '--allow-escape-sequences'), commit, name, artifact.id);
+      const proof = artifactProvenance(readLog(job.id), commit, name, artifact.id);
       item.checkout = proof.commit;
       if (proof.reason) { item.reason = proof.reason; continue; }
       const access = job.steps?.find(step => step.name === 'UI access checks and design pictures');
@@ -195,7 +200,7 @@ function acquire(side, commit, runId, projects, directory, fixture) {
       else if (advisory) item.access = 'Not run by the picture-only advisory job';
       const target = join(directory, side, String(runId), project);
       mkdirSync(target, { recursive: true });
-      downloadArtifact(artifact, target, project);
+      download(artifact, target, project);
       if (advisory) {
         const identity = JSON.parse(readFileSync(join(target, 'identity.json'), 'utf8'));
         if (!captureMatches(identity, commit, project, run, fixture)) {
@@ -396,6 +401,11 @@ export function renderSummary(base, head, projects, rows) {
     '| Project | Base evidence | Head evidence |', '| --- | --- | --- |'];
   const evidence = item => `${item.available ? 'Available' : `Unavailable: ${item.reason}`}${item.artifact ? ` ([artifact](${item.artifact}))` : ''}`;
   for (const project of projects) lines.push(`| ${project} | ${evidence(base.projects[project])} | ${evidence(head.projects[project])} |`);
+  if (projects.some(project => !base.projects[project].available)) {
+    lines.push('', 'Exact base pictures are unavailable for one or more projects. Re-running this advisory workflow retains the same base SHA and captures only the head. '
+      + 'Ask a maintainer to check or re-run existing CI for that exact base, then re-run the advisory workflow. If exact base pictures cannot be obtained, update the PR onto a newer main commit with picture artifacts and use its new report. '
+      + 'A local comparison against an older ancestor can provide context, but label it as non-exact PR-base evidence; it cannot replace the exact comparison.');
+  }
   lines.push('', ...['changed', 'low-amplitude', 'added', 'missing', 'incomparable', 'unchanged'].map(status => {
     const selected = rows.filter(row => row.status === status);
     const names = status === 'unchanged' ? '' : selected.map(row => `${row.screen} (${row.project})`).join(', ');
@@ -415,7 +425,14 @@ async function main() {
     screen: { type: 'string' }, help: { type: 'boolean' }, missing: { type: 'boolean' }, fixture: { type: 'boolean' },
   } });
   if (values.help) {
-    console.log('node apps/spot64-web/scripts/visual-report.mjs --base SHA [--base-run RUN] --head SHA [--head-run RUN] --output NEW_DIR [--project light-desktop] [--screen NAME]\nAutomatically finds exact-commit CI/advisory artifacts unless run IDs are specified. Requires gh, unzip, the commits in local git, installed frontend dependencies and Playwright Chromium. No CI or PR changes.');
+    console.log(`node apps/spot64-web/scripts/visual-report.mjs --base SHA [--base-run RUN] --head SHA [--head-run RUN] --output NEW_DIR [--project light-desktop] [--screen NAME]
+Automatically finds exact-commit CI/advisory artifacts unless run IDs are specified. Requires gh, unzip, the commits in local git, installed frontend dependencies and Playwright Chromium. No CI or PR changes.
+
+Workflow options:
+  --missing --head SHA [--head-run RUN] [--project PROJECT]  Print JSON array of projects with no available exact-head pictures.
+  --fixture --head SHA                                    Print fixture digest, file identities and viewports from the exact Git tree.
+  --current-run RUN                                       Also inspect this in-progress advisory run for head evidence.
+  --capture-projects JSON                                 Expected capture projects in --current-run (JSON array); failed current captures stay unavailable, without falling back to older runs.`);
     return;
   }
   const projects = [...new Set(values.project ?? PROJECTS)];
