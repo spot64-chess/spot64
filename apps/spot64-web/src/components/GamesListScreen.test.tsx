@@ -182,6 +182,23 @@ describe('GamesListScreen', () => {
     await waitFor(() => expect(names()).toEqual(['Al vs Bo', 'Cy vs Di']));
   });
 
+  it('opens a game from anywhere on its row, but not from its selection box (#251)', async () => {
+    vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({ next_cursor: null, items: [game('1', 'Al', 'Bo', '1-0', '2026.01.01'), game('2', 'Cy', 'Di', '0-1', '2026.01.02')] });
+    const onOpenGame = vi.fn();
+    render(<GamesListScreen onOpenGame={onOpenGame} onImportGames={vi.fn()} />);
+    const row = (await screen.findByRole('button', { name: 'Cy vs Di' })).closest('tr')!;
+    fireEvent.click(row.querySelector('.games-table__date')!);
+    expect(onOpenGame).toHaveBeenCalledExactlyOnceWith('2');
+    fireEvent.click(within(row).getByText('Di'));
+    expect(onOpenGame).toHaveBeenLastCalledWith('2');
+    fireEvent.click(within(row).getByRole('button', { name: 'Cy vs Di' }));
+    expect(onOpenGame).toHaveBeenCalledTimes(3);
+    fireEvent.click(within(row).getByRole('checkbox'));
+    fireEvent.click(row.querySelector('.games-table__select')!);
+    expect(onOpenGame).toHaveBeenCalledTimes(3);
+    expect(within(row).getByRole('checkbox')).toBeChecked();
+  });
+
   it('moves between the games with the keyboard', async () => {
     vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({ next_cursor: null, items: [game('1', 'Al', 'Bo', '1-0', '2026.01.01'), game('2', 'Cy', 'Di', '1-0', '2026.01.01')] });
     render(<GamesListScreen onOpenGame={vi.fn()} onImportGames={vi.fn()} />);
