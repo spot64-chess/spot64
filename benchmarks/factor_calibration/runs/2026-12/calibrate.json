@@ -5934,7 +5934,7 @@
   }
  ],
  "provenance": {
-  "commit": "290f4878b29889700925ee89cb70089484fcbb10",
+  "commit": "2ba51dfec0b1da8ad87a52d74953ebf5c604bb8f",
   "config": {
    "expected": {
     "board_awareness.hanging_piece": [
@@ -5996,19 +5996,43 @@
   "engines": {
    "benchmark": {
     "binary_sha256": null,
-    "id_name": null
+    "id_name": null,
+    "network": null
    },
    "caissa": {
     "binary_sha256": "e6d59548829a81b720b9c45a5a7826da32d1433718850960a68e706ab526c551",
-    "id_name": "Caissa 2.0 BMI2"
+    "id_name": "Caissa 2.0 BMI2",
+    "network": {
+     "eval-ml-8-152B-spsa.pnn": "ee9f6bbb0ef6cd1f38a13cf095340968c2ad18d0fa1359d493043e61acc829fa"
+    }
    },
    "null": {
     "binary_sha256": "e16866e09afd5be00990e69e3ac7b3c0794abcce133a2dd7b99f13570385b73d",
-    "id_name": "Stockfish 18"
+    "id_name": "Stockfish 18",
+    "network": {
+     "EvalFile": {
+      "name": "nn-c288c895ea92.nnue",
+      "sha256": "embedded"
+     },
+     "EvalFileSmall": {
+      "name": "nn-37f18f62d772.nnue",
+      "sha256": "embedded"
+     }
+    }
    },
    "slow": {
     "binary_sha256": "e16866e09afd5be00990e69e3ac7b3c0794abcce133a2dd7b99f13570385b73d",
-    "id_name": "Stockfish 18"
+    "id_name": "Stockfish 18",
+    "network": {
+     "EvalFile": {
+      "name": "nn-c288c895ea92.nnue",
+      "sha256": "embedded"
+     },
+     "EvalFileSmall": {
+      "name": "nn-37f18f62d772.nnue",
+      "sha256": "embedded"
+     }
+    }
    }
   },
   "inputs": {
@@ -6018,7 +6042,7 @@
    "benchmarks/narrator/positions.json": "5cc440f08f1c9b0abcffffb69ad6652eb15583b40dda585296bcec65dd95afe6"
   },
   "script": "benchmarks/factor_calibration/calibrate.py",
-  "script_sha256": "168736650e66ace4a689fa02477110986bc839f8e3b8eae96defb5a47fb80be1"
+  "script_sha256": "3a62964b94d70dfcc31e32ee6726773d033636b9184654c13007cf05583054d0"
  },
  "same_as_constants": {
   "factor_config": true,
