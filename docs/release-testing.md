@@ -35,9 +35,9 @@ Work in order, and stop at the first step that blocks the rest. A step that need
 5. **Review.** Both games appear under **Review**, and their analysis finishes. Open one: accuracy, the win-probability graph and key moments show, and a lesson retry accepts a correct move.
 6. **Import games** (network). Import 10 games by a Lichess username, then 5 by a Chess.com username. New and duplicate counts are reported, and analysis finishes for every game.
 7. **Train.** Complete one Daily Training lesson. **Profile** then shows the updated skill.
-8. **Puzzles** (network). Choose **Download puzzles**, navigate away and back while it runs, and let it finish. Solve one daily puzzle and miss one on purpose; the miss shows up under **Your mistakes**.
+8. **Puzzles** (network). Choose **Download puzzles**, navigate away and back while it runs, and let it finish. Solve one daily puzzle and miss one on purpose. The miss goes into the review schedule, not under **Your mistakes**, which lists game lessons only: reopen **Puzzles** after a minute or two, and its overdue review count has gone up by one.
 9. **Analysis Board.** Engine lines appear. **Explain lines** gives an explanation, and the position health panel shows both sides.
-10. **Library.** Open a famous game, and import a short repertoire PGN into Opening Explorer and practise one decision from it.
+10. **Library.** Open a famous game, and import a short repertoire PGN under **Library → Your repertoires** and practise one decision from it.
 11. **Settings.** Change the piece set and the board, turn on move sounds, and choose **Send feedback → Open GitHub issue**: your browser opens the prefilled form. Don't submit it.
 12. **Relaunch.** Quit and reopen Spot64. Games, progress and settings are all still there.
 13. **Logs.** `logs/server.log` in the [data directory](user-guide.md#desktop-first-run-and-data) contains no tracebacks.

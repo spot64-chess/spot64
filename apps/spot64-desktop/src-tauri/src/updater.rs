@@ -580,6 +580,12 @@ pub async fn restart_to_update(app: AppHandle) -> Result<UpdateStatus, String> {
     }
     // Windows's verified installer exits and relaunches the app itself. Other
     // platforms reach here only after install succeeds, never on download alone.
+    // An AppImage relaunches from the exit handler without the old bundle's paths.
+    #[cfg(target_os = "linux")]
+    if crate::relaunch::schedule(&app.env()) {
+        app.exit(0);
+        return update_status(app);
+    }
     app.request_restart();
     update_status(app)
 }
