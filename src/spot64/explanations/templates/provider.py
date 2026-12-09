@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Mapping, Sequence
+import re
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from typing import Any
 
 import chess
@@ -57,6 +58,30 @@ def _move(payload: Mapping[str, Any], field: str, code: str) -> str:
     except ValueError:
         return move
     return board.san(parsed) if parsed in board.legal_moves else move
+
+
+# The single engine moves a template names, as the composer stores them (UCI).
+_STORED_MOVE_FIELDS = ("best_move", "threat_move", "pinning_move", "incoming_threat")
+
+
+def name_stored_moves(text: str, payloads: Iterable[Mapping[str, Any]]) -> str:
+    """Show the evidence's stored UCI moves in ``text`` in algebraic notation.
+
+    Lessons saved before the templates named moves in algebraic notation keep
+    their text, so it can still read "c2c3" for Kxc3. Each stored move that
+    appears in the text as a whole word is shown as its SAN on the position it
+    belongs to. Moves that do not replay there, and all other words, stay as
+    they are.
+    """
+    for payload in payloads:
+        for field in _STORED_MOVE_FIELDS:
+            move = payload.get(field)
+            if not isinstance(move, str) or move not in text:
+                continue
+            name = _move(payload, field, "")
+            if name != move:
+                text = re.sub(rf"(?<![\w-]){re.escape(move)}(?![\w-])", name, text)
+    return text
 
 
 def better_move_sentences(
