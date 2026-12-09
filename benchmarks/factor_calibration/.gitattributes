@@ -1,0 +1,2 @@
+# Pin the bytes of the recorded calibration runs (their SHA-256 is checked).
+runs/** text eol=lf

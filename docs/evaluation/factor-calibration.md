@@ -1,8 +1,26 @@
 # Factor calibration
 
-Status: measured on 2026-11-27, linux-5090. No LLM call was made. This report measures factor facts, not teaching quality.
+Status: measured again on 2026-12-09, linux-5090, for [issue #7](https://github.com/spot64-chess/spot64/issues/7). No LLM call was made. This report measures factor facts, not teaching quality.
 
-These results were recorded before the project moved to this repository. The commits, branches, paths and file digests they name belong to the earlier repository and are not in this history (see [PORTED.md](../../benchmarks/factor_calibration/PORTED.md)).
+**The 2026-12 run.** The method was preregistered before the recording ([PREREGISTRATION.md](../../benchmarks/factor_calibration/PREREGISTRATION.md), commit `e52f8c1`). The positions were recorded from a clean tree at that commit, and the fit and the hand check ran from a clean tree at `2ba51df`. Records, in `benchmarks/factor_calibration/runs/2026-12/`:
+
+| File | Content | Provenance |
+|---|---|---|
+| `positions.json` | the `slow` and `null` positions | commit `e52f8c1`, clean tree, SHA-256 of `games.json`, the script and the search config, engine binary SHA-256 |
+| `calibrate.json` | the fit, the health scale, the tables below and the facts per position | commit `2ba51df`, clean tree, SHA-256 of every input file, of the script and of the fit config, the engine binary and network digests each input names |
+| `hand-check.md` | the 20 hand-check positions | as `calibrate.json` |
+
+`calibrate.py` reads `runs/2026-12/positions.json` and refuses it when its SHA-256 differs from the pinned value (`RECORDS_SHA256`); a `.gitattributes` in `benchmarks/factor_calibration` keeps the run files LF on every checkout.
+
+| Check | Result |
+|---|---|
+| Positions against the ported records (`positions.json`) | 92 of 92 the same: positions, scores, lines, moves and evidence; only the detector rule labels differ (`m48-fast-local-v1` is now `fast-local-v1`; three `m94-` labels lost the prefix) |
+| `calibrate --check` | passes: the fitted `FACTOR_CONFIG` and `HEALTH_SCALE` equal the constants, so the constants do not change |
+| Tables of this report | every number the same as the ported study |
+| Hand check | the same 20 positions with the same 65 facts, values and lines; the verdicts below stand |
+| Resume | a run cut after 120 of 249 candidates and resumed wrote the same bytes |
+
+The ported records of 2026-11-27 stay in `benchmarks/factor_calibration/positions.json` (see [PORTED.md](../../benchmarks/factor_calibration/PORTED.md)). Their commits, branches, paths and file digests belong to the earlier repository.
 
 The factors are those of the [Stockfish Evaluation Guide](https://github.com/hxim/Stockfish-Evaluation-Guide) by hxim (with one commit by Martin Bennedik; GPL-3.0), called "the guide" below. `src/spot64/explanations/factors/` is a Python port of it. The notice is in [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md#stockfish-evaluation-guide). The games come from [Lichess](https://lichess.org/) (CC0).
 
@@ -27,7 +45,7 @@ The factor facts (`docs/narrator-pipeline.md` section 16) state a change in the 
 |---|---|---|---|
 | `benchmark` | the 50 narrator-benchmark positions, from Lichess games, `benchmarks/narrator/positions.json` | 50 (49 measured; `ui2g2idg:59` has best move = played move) | recorded Stockfish 19 searches, 1M nodes, MultiPV 4 |
 | `caissa` | same games and moves, `benchmarks/narrator/positions-caissa.json` | 32 | Caissa 2.0 |
-| `slow` | mistakes from Lichess games lost slowly, `benchmarks/factor_calibration/positions.json` | 52 (51 measured) | Stockfish 18, 1M nodes, MultiPV 4, 1 thread, 16 MB hash |
+| `slow` | mistakes from Lichess games lost slowly, `benchmarks/factor_calibration/runs/2026-12/positions.json` | 52 (51 measured) | Stockfish 18, 1M nodes, MultiPV 4, 1 thread, 16 MB hash |
 | `null` | moves from the same games that Stockfish scores within 25 cp of its best move | 40 | as `slow` |
 
 **Slow-loss games.** The recorded corpora in `tests/fixtures/real_games` hold 600 to 1600 Elo games, decided mostly by blunders, with fast-pass searches at 10,000 nodes only. They have too few slow losses, so the games come from the Lichess API (no account; the per-user export needs one, the tournament export does not):
@@ -37,7 +55,7 @@ The factor facts (`docs/narrator-pipeline.md` section 16) state a change in the 
 
 `benchmarks/factor_calibration/select_games.py` read 3297 games, of which 700 have the Lichess server analysis. A game is "lost slowly" when it is decisive, has at least 50 plies, and the loser's Lichess eval falls from -60 cp or better to -300 cp or worse over at least 16 plies with no loser move losing more than 200 cp. 20 games match (15 classical, 5 rapid; ratings 1215 to 2476). Their URLs, ratings, moves and evals are in `benchmarks/factor_calibration/games.json` (no user names). Lichess game data is CC0.
 
-Candidates are the loser's moves in the decline that lose at least 40 cp by the Lichess evals (at most 3 per game). Null candidates are moves of either side that lose at most 10 cp while the eval is within ±200 cp (12 per game, seeded shuffle). `record_positions.py` searches each candidate before and after the move with Stockfish 18, then runs Spot64's pipeline as the analysis job does: `compose_candidate_evidence`, every registered detector and `arbitrate_diagnoses`. A slow candidate is kept when the Stockfish swing is at least 40 cp. A null candidate is kept when the swing is within ±25 cp and the played move is not Stockfish's best move. No slow position gets a trusted diagnosis: the detectors are tactical. These positions form the class `slow_loss (no tactical diagnosis)`. In the earlier repository, a rerun wrote the same bytes. A rerun here has the same positions, scores, lines and moves, but four rule labels have other names (`fast-local-v1`, `back-rank-v2`, `skewer-v2`, `discovered-attack-v2`).
+Candidates are the loser's moves in the decline that lose at least 40 cp by the Lichess evals (at most 3 per game). Null candidates are moves of either side that lose at most 10 cp while the eval is within ±200 cp (12 per game, seeded shuffle). `record_positions.py` searches each candidate before and after the move with Stockfish 18, then runs Spot64's pipeline as the analysis job does: `compose_candidate_evidence`, every registered detector and `arbitrate_diagnoses`. A slow candidate is kept when the Stockfish swing is at least 40 cp. A null candidate is kept when the swing is within ±25 cp and the played move is not Stockfish's best move. No slow position gets a trusted diagnosis: the detectors are tactical. These positions form the class `slow_loss (no tactical diagnosis)`. Every search is limited by nodes only (the deadline is one day), so a pause of the processes does not change a result. A run appends each finished candidate to `<output>.partial.jsonl`; a rerun skips those and refuses a partial file from another commit, script, input, config or engine.
 
 Measured points per set (`build_narrator_facts` picks the lines and the quiet points, as in production):
 
@@ -197,7 +215,7 @@ Reading the table:
 
 ## Hand check
 
-20 positions: ten evenly spaced positions with a fact per set, in position-id order, from the benchmark set (10) and the slow set (10); `uv run python -m benchmarks.factor_calibration.hand_check` prints them. For each fact, the engine lines, the board at the measured points and the per-side term values were read. A Stockfish 18 search (2M nodes) checked two positions where the line was unclear. Verdicts:
+20 positions: ten evenly spaced positions with a fact per set, in position-id order, from the benchmark set (10) and the slow set (10); `uv run python -m benchmarks.factor_calibration.hand_check` prints them (`runs/2026-12/hand-check.md`). The verdicts were made on the ported records; the 2026-12 run gives the same positions, lines, boards and facts, so they apply unchanged. For each fact, the engine lines, the board at the measured points and the per-side term values were read. A Stockfish 18 search (2M nodes) checked two positions where the line was unclear. Verdicts:
 
 - **cause**: the fact names the reason the engine's line shows;
 - **secondary**: the change is true on the board, but the engine's reason is another one (mostly material);
@@ -326,6 +344,17 @@ uv run python -m benchmarks.factor_calibration.calibrate --check  # FACTOR_CONFI
 uv run python -m benchmarks.factor_calibration.hand_check         # the 20 hand-check positions
 ```
 
-The committed `games.json` is the tournament snapshot from 2026-11-27. [Issue #7](https://github.com/spot64-chess/spot64/issues/7) tracks a new calibration run.
+The committed `games.json` is the tournament snapshot from 2026-11-27.
 
-`record_positions` writes the provenance into `positions.json`: `provenance` holds the commit, the dirty flag (`src` and `benchmarks`, the output excluded) and the sha256 of the script, of `games.json` and of the search and selection settings; `engine` holds the binary sha256 and each network's name and file sha256, or `embedded` for a network built into the binary. The committed file predates this: its `provenance.commit` is the commit that added it to the earlier repository (`8ebea06`), and its dirty flag was not recorded at the time (`null`). Its engine digest is that of the Stockfish 18 binary `record_positions` uses on the recording machine. A rerun with that binary on 2026-11-28 reproduced the file's positions byte for byte, and both networks are embedded in it (`provenance.recorded` says so).
+Record and write the result files again (clean tree; `record_positions` refuses a dirty `src` or `benchmarks`):
+
+```sh
+uv run python -m benchmarks.factor_calibration.record_positions \
+    benchmarks/factor_calibration/games.json fresh-positions.json
+uv run python -m benchmarks.factor_calibration.calibrate --out calibrate.json
+uv run python -m benchmarks.factor_calibration.hand_check --out hand-check.md
+```
+
+`record_positions` writes the provenance into its output: `provenance` holds the commit, the dirty flag (`src` and `benchmarks`, the output and its partial file excluded) and the sha256 of the script, of `games.json` and of the search and selection settings; `engine` holds the binary sha256 and each network's name and file sha256, or `embedded` for a network built into the binary. `calibrate --out` and `hand_check --out` record the commit, the dirty flag, the sha256 of each input file, of the script and of the fit settings (`fit_settings`), and the engine name, binary sha256 and networks each input names. The narrator benchmark set names no engine (`null`).
+
+The ported `positions.json` predates this: its `provenance.commit` is the commit that added it to the earlier repository (`8ebea06`), and its dirty flag was not recorded at the time (`null`).

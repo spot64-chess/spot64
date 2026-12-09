@@ -624,7 +624,7 @@ Factor changes across each mistake are narrator facts, so the narrator can name 
 
 `FactorFacts.swings` records the swing each comparison used and its `source`: `points` (scores at both measured positions) or `mistake` (the fallback).
 
-**Config table** (`FACTOR_CONFIG`):
+**Config table** (`FACTOR_CONFIG`). The thresholds and overrides are fitted on recorded positions; the fit and its records are in [the factor calibration report](evaluation/factor-calibration.md).
 
 | Field | Value | Meaning |
 |---|---|---|

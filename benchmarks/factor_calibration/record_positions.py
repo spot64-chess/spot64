@@ -24,6 +24,18 @@ payload carries the lines and scores the factor facts read. Analysis UUIDs are
 UUID5 values from the position id and ``nps`` is dropped, so a rerun with the
 same engine writes the same positions.
 
+Resume: every finished candidate (kept or not) is appended to
+``<output>.partial.jsonl`` with its record. A rerun with the same output path
+skips the candidates already there; it refuses to resume when the commit, the
+script, ``games.json``, the config or the engine differ from the run that
+started the file. The final file is written in candidate order, so a resumed
+run writes the same bytes as an uninterrupted one. The tree must be clean
+(``src`` and ``benchmarks``, the output and its partial file excluded).
+
+Searches are limited by nodes only. The search deadline is ``DEADLINE_S`` (one
+day): a pause of the processes (SIGSTOP) must not fail a search, and the
+deadline never ends a search that finishes.
+
 Provenance (rule 6): ``provenance`` records the commit, whether ``src`` or
 ``benchmarks`` had uncommitted changes (the output file excluded), and the
 sha256 of this script, of ``games.json`` and of the search and selection
@@ -61,6 +73,7 @@ CONCURRENCY = 16
 MIN_SWING_CP = 40
 NULL_SWING_CP = 25
 MATE_CP = 10_000
+DEADLINE_S = 86_400.0
 
 
 def _git(*args: str) -> str:
@@ -112,11 +125,17 @@ def engine_manifest(identity: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def partial_path(output: Path) -> Path:
+    """The resume file of ``output``."""
+    return output.with_name(output.name + ".partial.jsonl")
+
+
 def code_provenance(games_path: Path, output: Path) -> dict[str, Any]:
     paths = ["src", "benchmarks"]
-    resolved = output.resolve()
-    if resolved.is_relative_to(REPO_ROOT):
-        paths.append(f":(exclude){resolved.relative_to(REPO_ROOT).as_posix()}")
+    for path in (output, partial_path(output)):
+        resolved = path.resolve()
+        if resolved.is_relative_to(REPO_ROOT):
+            paths.append(f":(exclude){resolved.relative_to(REPO_ROOT).as_posix()}")
     return {
         "commit": _git("rev-parse", "HEAD"),
         "dirty": bool(_git("status", "--porcelain", "--", *paths)),
@@ -220,30 +239,75 @@ async def _position(
     return _stable_uuids(record, position_id)
 
 
+def _run_header(provenance: dict[str, Any], engine: dict[str, Any]) -> dict[str, Any]:
+    """What a resumed run must share with the run that started the partial file."""
+    return {"provenance": provenance, "engine": engine}
+
+
+def load_partial(path: Path, header: dict[str, Any]) -> dict[str, dict[str, Any] | None]:
+    """Finished candidates by key; raises ``SystemExit`` when the header differs."""
+    if not path.exists():
+        path.write_text(json.dumps({"header": header}, sort_keys=True) + "\n", encoding="utf-8")
+        return {}
+    lines = path.read_text(encoding="utf-8").splitlines()
+    found = json.loads(lines[0])["header"]
+    if found != header:
+        raise SystemExit(f"{path} was started by another run: {found} != {header}")
+    done: dict[str, dict[str, Any] | None] = {}
+    for line in lines[1:]:
+        try:
+            entry = json.loads(line)
+        except json.JSONDecodeError:
+            continue  # a line cut by an interrupted write; the candidate runs again
+        done[entry["key"]] = entry["record"]
+    return done
+
+
 async def record(games_path: Path, output: Path) -> None:
+    if output.exists():
+        raise SystemExit(f"{output} exists")
     data = json.loads(games_path.read_text(encoding="utf-8"))
     provenance = code_provenance(games_path, output)
-    adapter = StockfishAdapter(StockfishConfig(binary_path=str(STOCKFISH), threads=1, hash_size=16))
+    if provenance["dirty"]:
+        raise SystemExit("src or benchmarks has uncommitted changes; record from a clean tree")
+    adapter = StockfishAdapter(
+        StockfishConfig(
+            binary_path=str(STOCKFISH), threads=1, hash_size=16, search_deadline_s=DEADLINE_S
+        )
+    )
     identity = await adapter.analysis_identity()
+    engine = {
+        "id_name": identity.get("engine_name"),
+        **search_config()["engine"],
+        **engine_manifest(identity),
+    }
+    partial = partial_path(output)
+    done = load_partial(partial, _run_header(provenance, engine))
     gate = asyncio.Semaphore(CONCURRENCY)
     detectors = _detectors()
-    jobs = [
-        _position(adapter, gate, detectors, game, index, kind)
+    keys = [
+        (f"{kind}:{game['id']}:{index}", game, index, kind)
         for game in data["games"]
         for kind, indices in (("slow", game["candidates"]), ("null", game["nulls"]))
         for index in indices
     ]
-    positions = [found for found in await asyncio.gather(*jobs) if found is not None]
+
+    async def job(key: str, game: dict[str, Any], index: int, kind: str) -> None:
+        found = await _position(adapter, gate, detectors, game, index, kind)
+        done[key] = found
+        with partial.open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps({"key": key, "record": found}, sort_keys=True) + "\n")
+
+    todo = [job(*item) for item in keys if item[0] not in done]
+    print(f"{len(keys) - len(todo)} of {len(keys)} candidates done; {len(todo)} to run")
+    await asyncio.gather(*todo)
+    positions = [found for key, *_ in keys if (found := done[key]) is not None]
     payload = json.dumps(
         {
             "source": "Lichess games lost slowly, Spot64 evidence and diagnosis pipeline",
             "games": _repo_label(games_path),
             "provenance": provenance,
-            "engine": {
-                "id_name": identity.get("engine_name"),
-                **search_config()["engine"],
-                **engine_manifest(identity),
-            },
+            "engine": engine,
             "selection": search_config()["selection"],
             "counts": {kind: sum(p["set"] == kind for p in positions) for kind in ("slow", "null")},
             "diagnosed": sum(p["diagnosis"] is not None for p in positions),
