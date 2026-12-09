@@ -88,6 +88,13 @@ describe('owned move-by-move review', () => {
     expect(boards.get('review-board')!.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen: capture.after }));
     fireEvent.click(claim);
     expect(boards.get('review-board')!.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen: recapture.after }));
+    // A line explanation has its own example: it starts from the position the line explains.
+    const claimExample = screen.getByRole('group', { name: 'Example: Line 1 · Kxf2' });
+    expect(within(claimExample).getByRole('button', { name: 'Previous move' })).toBeDisabled();
+    expect(claimExample).toHaveTextContent('1-move example.');
+    fireEvent.click(within(claimExample).getByRole('button', { name: 'Next move' }));
+    expect(claimExample).toHaveTextContent('Move 1 of 1: Kxf2.');
+    expect(boards.get('review-board')!.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen: recapture.after }));
     fireEvent.click(within(preferred).getByRole('button', { name: 'Show 10… Qe4+' }));
     expect(claim).toHaveAttribute('aria-pressed', 'false');
     for (const [name, expectedFen, side, label] of [
@@ -107,6 +114,18 @@ describe('owned move-by-move review', () => {
         owner_color: side, pgn: `[FEN "${expectedFen}"]\n[SetUp "1"]\n\n`,
       }));
     }
+    // The example beside "You played" steps through the line and gives the game position back.
+    const example = within(played).getByRole('group', { name: 'Example: You played' });
+    fireEvent.click(within(example).getByRole('button', { name: 'Next move' }));
+    fireEvent.click(within(example).getByRole('button', { name: 'Next move' }));
+    expect(example).toHaveTextContent('Move 2 of 2: Kxf2.');
+    expect(boards.get('review-board')!.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen: recapture.after }));
+    fireEvent.click(within(example).getByRole('button', { name: 'Replay' }));
+    expect(boards.get('review-board')!.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen }));
+    fireEvent.click(within(example).getByRole('button', { name: 'Pause' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Return to game' }));
+    expect(boards.get('review-board')!.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen: capture.after }));
+    expect(example).toHaveTextContent('2-move example.');
     fireEvent.click(screen.getByTestId('review-move-2'));
     expect(screen.queryByRole('region', { name: 'Move explanation' })).not.toBeInTheDocument();
     expect(explain).toHaveBeenCalledExactlyOnceWith('game-1', 1);

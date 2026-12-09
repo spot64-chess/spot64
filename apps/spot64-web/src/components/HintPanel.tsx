@@ -1,15 +1,18 @@
 import { errorNotice } from './ErrorNotice';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { linePosition } from './linePosition';
+import { LinePlayback } from './LinePlayback';
+import type { PlaybackFrame } from './linePlayback';
 import { ApiClient } from '../api/client';
 import type { MoveInsight, PositionInsight, Visualization } from '../api/types';
 import { Panel } from './Primitives';
 
 export interface HintPreview { sourceFen: string; fen: string; visualizations: Visualization[] }
 
-export function HintPanel({ playerId, sessionId, fen, disabled = false, onPreview, onRecorded }: {
+export function HintPanel({ playerId, sessionId, fen, disabled = false, onPreview, onRecorded, board }: {
   playerId: string; sessionId?: string; fen: string; disabled?: boolean;
+  /** The game board the candidate examples drive. */
+  board?: RefObject<HTMLElement | null>;
   onPreview: (preview: HintPreview | null) => void;
   /** The server has recorded a hint for this session, also when its text is no longer shown. */
   onRecorded?: (sessionId: string) => void;
@@ -75,14 +78,13 @@ export function HintPanel({ playerId, sessionId, fen, disabled = false, onPrevie
       if (requestGeneration === generation.current) setError(errorNotice(failure, 'get a hint'));
     } finally { if (requestGeneration === generation.current) setBusy(false); }
   };
-  const preview = (candidate: number, step: number) => {
+  // The example plays on a copy: the game position stays as it is.
+  const show = (candidate: number, frame: PlaybackFrame) => {
     if (!result || result.step !== 3) return;
-    try {
-      const item = result.candidates[candidate];
-      const previewFen = linePosition(result.fen, item.line, step);
-      setSelection({ candidate, step });
-      onPreview({ sourceFen: fen, fen: previewFen, visualizations: step ? item.visualizations.filter(v => v.command !== 'draw_arrow') : arrows(result) });
-    } catch { setError('This candidate line cannot be previewed.'); }
+    const item = result.candidates[candidate];
+    setSelection({ candidate, step: frame.step });
+    onPreview({ sourceFen: fen, fen: frame.fen, visualizations: frame.step
+      ? [...item.visualizations.filter(v => v.command !== 'draw_arrow'), ...frame.marks] : arrows(result) });
   };
   return <Panel className="hint-panel" aria-label="Position hints" onKeyDown={event => {
     if (event.key === 'Escape' && result) { event.preventDefault(); close(); }
@@ -100,13 +102,11 @@ export function HintPanel({ playerId, sessionId, fen, disabled = false, onPrevie
       <ol>{result.candidates.slice(0, 3).map((candidate, index) => <li key={candidate.move}>
         <strong>{index + 1}. {candidate.san}</strong>
         {candidate.reasons.length ? <ul>{candidate.reasons.map((reason, i) => <li key={i}><strong>{reason.tier === 'principle' ? 'Principle' : 'Tactical'}:</strong> {reason.description}</li>)}</ul> : <p>engine preference</p>}
-        <button type="button" onClick={() => preview(index, 1)}>Preview candidate {index + 1}</button>
-        <button type="button" onClick={() => preview(index, candidate.line.length)}>Full line {index + 1}</button>
-        {selection?.candidate === index && <>
-          <span role="status">Step {selection.step} of {candidate.line.length}</span>
-          <button type="button" disabled={!selection.step} onClick={() => preview(index, selection.step - 1)}>Previous step</button>
-          <button type="button" disabled={selection.step >= candidate.line.length} onClick={() => preview(index, selection.step + 1)}>Next step</button>
-        </>}
+        <button type="button" aria-expanded={selection?.candidate === index} onClick={() => setSelection({ candidate: index, step: 1 })}>Preview candidate {index + 1}</button>
+        {selection?.candidate === index && <LinePlayback key={`${result.fen}-${index}`} fen={result.fen} moves={candidate.line}
+          explanation={[candidate.san, ...candidate.reasons.flatMap(reason => [reason.description, ...reason.squares])].join(' ')}
+          label={`Candidate ${index + 1}`} board={board} markMove initialStep={1} active onFrame={frame => show(index, frame)}
+          onStop={() => { setSelection(null); onPreview({ sourceFen: fen, fen, visualizations: arrows(result) }); }} />}
       </li>)}</ol>
       <button type="button" onClick={() => { setSelection(null); onPreview({ sourceFen: fen, fen, visualizations: arrows(result) }); }}>Return to game position</button>
       </>}

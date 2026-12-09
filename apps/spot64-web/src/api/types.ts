@@ -10,6 +10,8 @@ export interface Visualization {
   piece?: string;
   fen_a?: string;
   fen_b?: string;
+  /** Client only: the mark pulses briefly when it appears, unless reduced motion is on. */
+  pulse?: boolean;
 }
 
 export type PositionInsightRequest = { player_id: string; step: 1 | 2 | 3 } & (

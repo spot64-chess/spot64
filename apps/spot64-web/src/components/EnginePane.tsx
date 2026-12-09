@@ -1,8 +1,9 @@
-import { useId, useState, type KeyboardEvent } from 'react';
+import { useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { Chess } from 'chess.js';
-import type { PositionExplanationClaim } from '../api/types';
+import type { PositionExplanationClaim, Visualization } from '../api/types';
 import type { Engine } from './useEngine';
 import { evaluationLabel } from './evaluation';
+import { LinePlayback } from './LinePlayback';
 import { Button } from './Primitives';
 import { San } from './San';
 import './EnginePane.css';
@@ -14,7 +15,10 @@ interface Props {
   onPlay: (moves: string[]) => void;
   /** The claim retained by the board while a move is temporarily previewed. */
   selectedClaim?: PositionExplanationClaim;
-  onPreview: (moves: string[] | null, claim?: PositionExplanationClaim) => void;
+  /** `marks` point at what an example's move does, such as the piece it now defends. */
+  onPreview: (moves: string[] | null, claim?: PositionExplanationClaim, marks?: Visualization[]) => void;
+  /** The board the examples drive. */
+  board?: RefObject<HTMLElement | null>;
 }
 
 const engineLineId = (index: number) => `line-${index + 1}`;
@@ -57,7 +61,7 @@ function moveAlong(event: KeyboardEvent<HTMLElement>) {
 }
 
 /** One row per line: the score, then the moves. A row opens to show a long line. */
-export function EnginePane({ engine, fen, onPlay, onPreview, selectedClaim }: Props) {
+export function EnginePane({ engine, fen, onPlay, onPreview, selectedClaim, board }: Props) {
   const { evaluation, explanation } = engine;
   const [hovered, setHovered] = useState<PositionExplanationClaim | null>(null);
   const [opened, setOpened] = useState<{ of: unknown; lines: number[] } | null>(null);
@@ -72,7 +76,13 @@ export function EnginePane({ engine, fen, onPlay, onPreview, selectedClaim }: Pr
   const selected = claims.find(claim => claim === selectedClaim);
   // Opening a long row can put another claim under a stationary pointer.
   const highlight = selected ?? claims.find(claim => claim === hovered);
-  const restorePreview = () => onPreview(selected?.moves ?? null, selected);
+  // The step an example of the selected claim shows: leaving the lines returns to it, not to the claim's end.
+  const example = useRef<{ claim: PositionExplanationClaim; moves: string[]; marks: Visualization[] } | null>(null);
+  const restorePreview = () => {
+    const shown = example.current?.claim === selected ? example.current : null;
+    if (shown) onPreview(shown.moves, selected, shown.marks);
+    else onPreview(selected?.moves ?? null, selected);
+  };
   const cites = (index: number, move: number) =>
     highlight !== undefined && highlight.line_id === engineLineId(index) && move < highlight.moves.length;
   const result = explanation.state === 'ready' ? explanation.result : null;
@@ -140,6 +150,7 @@ export function EnginePane({ engine, fen, onPlay, onPreview, selectedClaim }: Pr
               const label = `Line ${candidate.rank} · ${candidate.moves[0].san}`;
               const select = () => {
                 const next = selected === claim ? undefined : claim;
+                example.current = null;
                 onPreview(next?.moves ?? null, next);
                 if (next && claim.moves.length > 1 && !open.includes(row)) {
                   setOpened({ of: fen, lines: [...open, row] });
@@ -154,6 +165,12 @@ export function EnginePane({ engine, fen, onPlay, onPreview, selectedClaim }: Pr
                   <span className="analysis-line-claim__line" aria-hidden="true">{label}</span>
                   <span>{claim.text}</span>
                 </button>
+                {selected === claim && <LinePlayback fen={fen} moves={claim.moves} explanation={claim.text} label={label} board={board}
+                  active onFrame={frame => {
+                    example.current = { claim, moves: frame.moves, marks: frame.marks };
+                    onPreview(frame.moves, claim, frame.marks);
+                  }}
+                  onStop={() => { example.current = null; onPreview(claim.moves, claim); }} />}
               </li>;
             })}
           </ol>

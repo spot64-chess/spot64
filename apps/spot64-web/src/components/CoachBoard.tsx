@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Chess, type Move } from 'chess.js';
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
@@ -6,7 +6,7 @@ import type { Key } from 'chessground/types';
 import type { Visualization } from '../api/types';
 import { BoardVisualizations, VisualizationDescriptions } from './BoardVisualizations';
 import { DRAWN_COMMANDS } from './boardCommands';
-import { linePosition } from './linePosition';
+import { LinePlayback } from './LinePlayback';
 import { resolveMove } from './moveEntry';
 import { playBoardSound, playMoveSound } from '../boardSounds';
 
@@ -56,6 +56,8 @@ interface CoachBoardProps {
   lastMove?: string;
   /** Replaces the turn sentence when the board shows something other than the position to play. */
   statusLabel?: string;
+  /** Receives the board's frame, so an example beside the board can bring it into view. */
+  frameRef?: RefObject<HTMLDivElement | null>;
 }
 
 function position(fen: string, pgn?: string): Chess {
@@ -66,7 +68,9 @@ function position(fen: string, pgn?: string): Chess {
 
 export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, preview = false, previewLabel = 'Line preview.',
   resetAfterAttempt = false, deferMoveToParent = false, onMove, selectedPly, onSelectedPlyChange, editableReplay = false, flippable = false, premoveColor, gameEnded = false, showMoves = true,
-  testId = 'coach-board', visualizations = EMPTY_VISUALIZATIONS, controls, flipped: turned, positionLabel, verdict, lastMove, statusLabel }: CoachBoardProps) {
+  testId = 'coach-board', visualizations = EMPTY_VISUALIZATIONS, controls, flipped: turned, positionLabel, verdict, lastMove, statusLabel, frameRef }: CoachBoardProps) {
+  const ownFrame = useRef<HTMLDivElement>(null);
+  const frame = frameRef ?? ownFrame;
   const [ownFlipped, setFlipped] = useState(false);
   const flipped = turned ?? ownFlipped;
   const [helpOpen, setHelpOpen] = useState(false);
@@ -112,7 +116,7 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
   const ended = useRef(gameEnded);
   const submittedMove = useRef(false);
   const [ready, setReady] = useState(false);
-  const [animation, setAnimation] = useState<{ fen: string; step: number } | null>(null);
+  const [animation, setAnimation] = useState<{ line: number; fen: string; step: number; marks: Visualization[] } | null>(null);
   const animationFen = animation?.fen;
   const animationRef = useRef<string | undefined>(undefined);
   animationRef.current = animationFen;
@@ -141,7 +145,8 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
     board.current?.set({
       fen: animationRef.current ?? game.fen(), orientation: latest.current.orientation, turnColor: color,
       check: animationRef.current === undefined && game.isCheck(),
-      lastMove: pending ? [pending.from, pending.to] : last ? [last.from as Key, last.to as Key]
+      // An example line marks its own moves; the game's last move would point at the wrong squares.
+      lastMove: animationRef.current !== undefined ? [] : pending ? [pending.from, pending.to] : last ? [last.from as Key, last.to as Key]
         : !replay && latest.current.lastMove ? [latest.current.lastMove.slice(0, 2) as Key, latest.current.lastMove.slice(2, 4) as Key] : [],
       movable: { color: waitingForOpponent ? latest.current.premoveColor : blocked ? undefined : color, dests: blocked ? undefined : dests },
       premovable: { enabled: canPremove },
@@ -336,6 +341,11 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
     };
   }, [requestMove, draw]);
 
+  // Parse the game only when a lesson line needs its start: a rerender must not reparse the PGN.
+  const hasLine = visualizations.some(visualization => visualization.command === 'animate_line');
+  const lineStart = useMemo(() => hasLine ? selectedFen ?? position(fen, pgn).fen() : '', [hasLine, selectedFen, fen, pgn]);
+  const shownVisualizations = useMemo(() => animation?.marks.length ? [...visualizations, ...animation.marks] : visualizations,
+    [animation, visualizations]);
   const displayed = useMemo(() => {
     return animationFen ? new Chess(animationFen) : selectedPosition;
   }, [animationFen, selectedPosition]) ?? chess.current;
@@ -350,12 +360,12 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
   return <div className="coach-board" onKeyDown={event => {
     if (event.key === 'Escape' && premove) { event.preventDefault(); cancelPremove(); }
   }}>
-    <div className="coach-board__frame">
+    <div ref={frame} className="coach-board__frame">
       <div ref={element} data-testid={testId}
         aria-hidden="true"
         aria-busy={!ready || disabled || moving.current || pendingPromotion !== null}
         className="coach-board__ground" />
-      <BoardVisualizations visualizations={visualizations} orientation={viewOrientation} fen={selectedFen ?? chess.current.fen()} />
+      <BoardVisualizations visualizations={shownVisualizations} orientation={viewOrientation} fen={selectedFen ?? chess.current.fen()} />
       {pendingPromotion !== null && <PromotionPicker square={pendingPromotion.to} orientation={viewOrientation}
         colour={chess.current.turn() === 'w' ? 'white' : 'black'} pieces={PROMOTIONS} onChoose={choosePromotion} onCancel={cancelPromotion} />}
     </div>
@@ -363,7 +373,7 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
     {premove && <div role="status">Premove {premove.slice(0, 2)} to {premove.slice(2)} queued.
       <button type="button" onClick={cancelPremove}>Cancel premove</button>
     </div>}
-    <VisualizationDescriptions visualizations={visualizations} fen={selectedFen ?? chess.current.fen()} />
+    <VisualizationDescriptions visualizations={shownVisualizations} fen={selectedFen ?? chess.current.fen()} />
     <div className="coach-board__foot">
     <p role="status" aria-atomic="true">{moving.current ? 'Submitting move.' : <>
       {animationFen || preview ? `${animationFen ? 'Line preview.' : previewLabel} ` : controlled ? `${positionLabel ?? `Review position ${selectedPly}.`} ` : ''}
@@ -419,18 +429,11 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
     {visualizations.filter(visualization => visualization.command === 'animate_line'
       || !DRAWN_COMMANDS.includes(visualization.command)).map((visualization, index) => <div key={index}>
       <p className="board-visualization-description">{visualization.description}</p>
-      {visualization.command === 'animate_line' && visualization.moves?.length ? <>
-        <button type="button" onClick={() => {
-          const step = Math.min((animation?.step ?? 0) + 1, visualization.moves!.length);
-          try { setAnimation({ fen: linePosition(controlled ? chess.current.fen() : position(fen, pgn).fen(), visualization.moves!, step), step }); }
-          catch { setAnimation(null); }
-        }}>Next line move</button>
-        <button type="button" onClick={() => {
-          try { setAnimation({ fen: linePosition(controlled ? chess.current.fen() : position(fen, pgn).fen(), visualization.moves!, visualization.moves!.length), step: visualization.moves!.length }); }
-          catch { setAnimation(null); }
-        }}>Show full line</button>
-        <button type="button" onClick={() => setAnimation(null)}>Return to original position</button>
-      </> : null}
+      {visualization.command === 'animate_line' && visualization.moves?.length ? <LinePlayback fen={lineStart} moves={visualization.moves}
+        explanation={visualization.description} label={visualization.description} markMove active={animation?.line === index} board={frame}
+        onFrame={frame => setAnimation({ line: index, fen: frame.fen, step: frame.step, marks: frame.marks })}
+        onStop={() => setAnimation(current => current?.line === index ? null : current)} /> : null}
+      {visualization.command === 'animate_line' && animation?.line === index && <button type="button" onClick={() => setAnimation(null)}>Return to original position</button>}
     </div>)}
     {showMoves && <ol aria-label="Moves" data-testid={`${testId}-san-move-list`} className="coach-board__moves">
       {controlled && <li><button type="button" aria-current={selectedPly === 0 ? 'step' : undefined}

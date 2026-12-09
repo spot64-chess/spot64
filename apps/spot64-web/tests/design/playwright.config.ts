@@ -27,7 +27,7 @@ export default defineConfig({
   projects: [
     ...(['light', 'dark'] as const).flatMap(colorScheme => [
       { name: `${colorScheme}-desktop`, testMatch: photos ? 'screens.ts' : 'access.ts', use: { colorScheme, viewport: desktop } },
-      { name: `${colorScheme}-phone`, testMatch: photos ? 'screens.ts' : 'access.ts', use: { colorScheme, viewport: phone, hasTouch: true } },
+      { name: `${colorScheme}-phone`, testMatch: photos ? 'screens.ts' : ['access.ts', 'examples.ts'], use: { colorScheme, viewport: phone, hasTouch: true } },
     ]),
     // Each check opens its own window per size (layout.ts), so one project covers desktop, wide and phone sizes.
     ...(photos ? [] : [{ name: 'layout', testMatch: 'layout.ts', use: { colorScheme: 'light' as const, viewport: desktop } }]),

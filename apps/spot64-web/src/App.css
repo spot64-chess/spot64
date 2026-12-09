@@ -1,4 +1,5 @@
-:root { --shell-clearance: 0px; scroll-padding-block-end: var(--shell-clearance); }
+/* A control reached by keyboard or scrolled to stops above the bottom bar and above a playing example's bar (LinePlayback). */
+:root { --shell-clearance: 0px; scroll-padding-block-end: calc(var(--shell-clearance) + var(--line-playback-room, 0px)); }
 .app-shell { --sidebar-width: var(--sidebar-compact); display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); min-height: 100svh; }
 
 /* Sidebar: a walnut plank with a brass line inlaid along its edge. */

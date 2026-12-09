@@ -87,8 +87,8 @@ describe('HintPanel', () => {
     expect(onPreview).toHaveBeenLastCalledWith(expect.objectContaining({ visualizations: [expect.objectContaining({ origin: 'e2', target: 'e4' })] }));
     fireEvent.click(screen.getByText('Preview candidate 1'));
     expect(onPreview).toHaveBeenLastCalledWith(expect.objectContaining({ fen: linePosition(fen, ['e2e4'], 1) }));
-    fireEvent.click(screen.getByText('Next step'));
-    expect(screen.getByText('Step 2 of 2')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Next move' }));
+    expect(screen.getByRole('group', { name: 'Example: Candidate 1' })).toHaveTextContent('Move 2 of 2');
     fireEvent.click(screen.getByText('Return to game position'));
     expect(onPreview).toHaveBeenLastCalledWith(expect.objectContaining({ fen }));
     expect(submit).not.toHaveBeenCalled();
@@ -125,5 +125,31 @@ describe('HintPanel', () => {
     fireEvent.click(screen.getByText('Hint'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Engine busy');
     expect(screen.getByText('Hint')).not.toBeDisabled();
+  });
+
+  it('shows an early hint without an example, then plays a candidate from the game position', async () => {
+    const start = '1b2k3/8/8/4N3/8/8/8/3QK3 w - - 0 1';
+    vi.spyOn(ApiClient, 'getPositionInsight')
+      .mockResolvedValueOnce({ step: 1, text: 'What can you notice around the highlighted square?', visualizations: [{ command: 'highlight_square', description: 'Inspect e5.', square: 'e5' }] })
+      .mockResolvedValueOnce({ step: 3, fen: start, visualizations: [], candidates: [{ number: 1, move: 'd1d4', san: 'Qd4', line: ['d1d4', 'e8e7'],
+        reasons: [{ kind: 'defence', tier: 'tactical', description: 'Qd4 defends the knight on e5.', line: ['d1d4'], squares: ['e5'] }], fallback: false, visualizations: [] }] });
+    const onPreview = vi.fn();
+    render(<HintPanel playerId="p" fen={start} onPreview={onPreview} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Hint' }));
+    await screen.findByText('What can you notice around the highlighted square?');
+    // The first hint shows its square and nothing else: no move, no line to play.
+    expect(onPreview).toHaveBeenLastCalledWith({ sourceFen: start, fen: start, visualizations: [expect.objectContaining({ square: 'e5' })] });
+    expect(screen.queryByRole('group', { name: /Example/ })).toBeNull();
+    expect(screen.queryByText(/Qd4/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Hint' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Preview candidate 1' }));
+    expect(onPreview).toHaveBeenLastCalledWith(expect.objectContaining({ sourceFen: start, visualizations: expect.arrayContaining([
+      expect.objectContaining({ command: 'highlight_square', squares: ['d1', 'd4'] }),
+      expect.objectContaining({ command: 'highlight_piece', squares: ['d4', 'e5'], description: 'The queen on d4 now defends the knight on e5.' }),
+    ]) }));
+    expect(screen.getByRole('group', { name: 'Example: Candidate 1' })).toHaveTextContent('The queen on d4 now defends the knight on e5.');
+    fireEvent.click(screen.getByRole('button', { name: 'Return to game position' }));
+    expect(onPreview).toHaveBeenLastCalledWith(expect.objectContaining({ sourceFen: start, fen: start }));
+    expect(screen.queryByRole('group', { name: 'Example: Candidate 1' })).toBeNull();
   });
 });

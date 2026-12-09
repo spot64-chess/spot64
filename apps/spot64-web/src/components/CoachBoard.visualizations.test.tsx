@@ -1,8 +1,9 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Chess } from 'chess.js';
 import { CoachBoard } from './CoachBoard';
 import { BoardVisualizations } from './BoardVisualizations';
+import { PLAYBACK_START_MS, PLAYBACK_STEP_MS } from './LinePlayback';
 
 const ground = vi.hoisted(() => ({ set: vi.fn(), destroy: vi.fn(), redrawAll: vi.fn() }));
 vi.mock('chessground', () => ({ Chessground: vi.fn(() => ground) }));
@@ -89,7 +90,7 @@ describe('board visualizations', () => {
       { command: 'future_command', description: 'Unsupported description' },
     ]} />);
     expect([...container.querySelectorAll('.board-visualization-description')].map(paragraph => paragraph.textContent)).toEqual(['Animation description', 'Unsupported description']);
-    expect(screen.getByRole('button', { name: 'Next line move' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Example: Animation description' })).toHaveTextContent('Play example');
   });
   it('previews animate_line without moving and retains unknown descriptions', async () => {
     const fen = new Chess().fen();
@@ -100,15 +101,44 @@ describe('board visualizations', () => {
       { command: 'future_command', description: 'Readable fallback' },
     ]} />);
     expect(screen.getByText('Readable fallback')).toBeTruthy();
-    fireEvent.click(screen.getByText('Next line move'));
+    fireEvent.click(screen.getByRole('button', { name: 'Next move' }));
     const expected = new Chess(); expected.move('e4');
     await waitFor(() => expect(ground.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen: expected.fen() })));
     expect(container.querySelector('.board-visualizations line')).toHaveAttribute('stroke', 'var(--annotation-best)');
     expect(screen.getByRole('list', { name: 'Board annotations' })).toHaveTextContent('Main move: 1. Nf3');
-    fireEvent.click(screen.getByText('Show full line')); expected.move('e5');
+    fireEvent.click(screen.getByRole('button', { name: 'Next move' })); expected.move('e5');
     await waitFor(() => expect(ground.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen: expected.fen() })));
     fireEvent.click(screen.getByText('Return to original position'));
     await waitFor(() => expect(ground.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen })));
     expect(onMove).not.toHaveBeenCalled();
+  });
+});
+
+describe('several example lines on one board', () => {
+  it('starting line B stops line A, and only the active line shows its bar', async () => {
+    vi.useFakeTimers();
+    try {
+      const fen = new Chess().fen();
+      render(<CoachBoard fen={fen} onMove={vi.fn()} visualizations={[
+        { command: 'animate_line', description: 'Line A', moves: ['e2e4', 'e7e5', 'g1f3'] },
+        { command: 'animate_line', description: 'Line B', moves: ['d2d4', 'd7d5'] },
+      ]} />);
+      const lineA = screen.getByRole('group', { name: 'Example: Line A' });
+      const lineB = screen.getByRole('group', { name: 'Example: Line B' });
+      const within = (group: HTMLElement, name: string) => [...group.querySelectorAll('button')].find(item => item.textContent === name)!;
+      fireEvent.click(within(lineA, 'Play example'));
+      act(() => { vi.advanceTimersByTime(PLAYBACK_START_MS); });
+      expect(lineA).toHaveTextContent('Move 1 of 3: e4.');
+      fireEvent.click(within(lineB, 'Next move'));
+      expect(lineB).toHaveTextContent('Move 1 of 2: d4.');
+      expect(lineA).toHaveTextContent('3-move example.');
+      expect(lineA).not.toHaveAttribute('data-active');
+      expect(lineB).toHaveAttribute('data-active', 'true');
+      expect(screen.getAllByText('Return to original position')).toHaveLength(1);
+      // Line A's timer is gone: the board keeps line B's position.
+      act(() => { vi.advanceTimersByTime(PLAYBACK_STEP_MS * 4); });
+      const expected = new Chess(); expected.move('d4');
+      expect(ground.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen: expected.fen() }));
+    } finally { vi.useRealTimers(); }
   });
 });

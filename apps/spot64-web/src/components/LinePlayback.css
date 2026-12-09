@@ -1,0 +1,25 @@
+.line-playback { margin-block: var(--space-2); }
+.line-playback__bar { display: grid; gap: var(--space-1); }
+.line-playback__status { margin: 0; }
+.line-playback__point { font-weight: 600; }
+.line-playback__controls { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.line-playback__controls .btn { margin: 0; }
+/* Phone: the board sits above the words. While an example runs, its words and controls stay at the
+   bottom of the window, so they are on screen together with the board. The bar is wood, like the
+   phone's replay bar under it, with the same roles as `.on-wood`, so it reads the same in any panel. */
+@media (max-width: 959px) {
+  .line-playback[data-active] .line-playback__bar {
+    --ink: var(--wood-ink); --muted: var(--wood-muted); --line: var(--wood-line); --border: var(--oak); --focus: var(--brass-2);
+    --button-top: var(--wood-button-top); --button-bottom: var(--wood-button-bottom); --edge-light: var(--wood-sheen); --edge-shadow: var(--wood-edge);
+    /* Above the phone's own bottom bar (navigation, the play dock or the replay bar). */
+    position: fixed; inset-inline: 0; bottom: var(--shell-clearance, 0px); z-index: 6;
+    padding: var(--space-2) var(--space-3);
+    color: var(--ink);
+    background: linear-gradient(var(--wood-shade), var(--wood-shade)), var(--walnut) var(--tex-walnut) center / 900px 450px;
+    border-top: 1px solid var(--brass); box-shadow: 0 -3px 10px var(--piece-lift);
+  }
+}
+/* The fixed bar takes this room at the foot of the window; the page ends that much lower, so its last controls scroll clear of the bar. */
+@media (max-width: 959px) {
+  body { padding-bottom: var(--line-playback-room, 0px); }
+}
