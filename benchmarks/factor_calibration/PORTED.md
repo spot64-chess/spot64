@@ -9,9 +9,9 @@ These records were made before the project moved to this repository. The commits
 | `tests/fixtures/factors/seg_reference.json.gz` | `cff6d03c668854b4d5b4327e1773a10512d7053d626841e436f379a78567ea3e` | the same |
 | `tests/fixtures/factors/sf11_comparison.json` | `a9b92a7e0af0a3647b2dd03a865dc31b09a33626412bebaf2fb82e8e8d31379d` | the same |
 | `tests/fixtures/factors/sf11_comparison.md` | `4d5195fe16a52fabdb5f867b27c3ae187ff4b5aca05a480fb87662cf9f267f93` | `6e4eac991d2c0539ff4494e744ca4db7f80bc93b87b3d753804e7d873e507bf6` |
-| `tests/fixtures/factors/sf11_trace.json` | `56a6a5465464808c95cadb45cdecbdb3bb7583162cb27bb28101488ebb271f28` | `4fe0514a043c22bcec4fd049225eca0d2ccac5bc1870a0c96b855097b78d2a62` (recollected for #9; the traces are the same) |
+| `tests/fixtures/factors/sf11_trace.json` | `56a6a5465464808c95cadb45cdecbdb3bb7583162cb27bb28101488ebb271f28` | the same |
 
-The ported `tests/fixtures/factors/sf11_trace.json` recorded the name of the engine, but no commit, date, binary digest or positions digest. #9 collected it again with that provenance; the per-position traces did not change. The Stockfish 11 binary in `tests/fixtures/engine_traces/README.md` (SHA-256 `4d3ae69a83fe356e9a20e33bbbebbec839e7f122e9048d4a182c0a21f1049474`) reproduces the per-position traces. Fresh trace files also record the collector's commit, working tree state, eval command, and SHA-256 digests of the script, binary and positions.
+`tests/fixtures/factors/sf11_trace.json` records the name of the engine, but no commit, date, binary digest or positions digest. The Stockfish 11 binary in `tests/fixtures/engine_traces/README.md` (SHA-256 `4d3ae69a83fe356e9a20e33bbbebbec839e7f122e9048d4a182c0a21f1049474`) reproduces the per-position traces. Fresh trace files also record the collector's commit, working tree state, eval command, and SHA-256 digests of the script, binary and positions.
 
 The narrator positions sets that the fit reads were rebuilt here after the measurement. The report tables come out the same from them.
 
