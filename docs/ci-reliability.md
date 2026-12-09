@@ -1,6 +1,6 @@
 # CI reliability report
 
-Before changing test coverage, measure which checks take time and which fail or need reruns. The weekly report is scheduled through the organisation's advisory campaign registry; a maintainer can also generate it on demand before proposing changes to CI. It reads GitHub Actions evidence and writes to standard output; it does not change checks, start reruns, or keep a metrics store. The [contribution rules](../CONTRIBUTING.md#pull-requests-ci-and-releases) still govern merging and releasing.
+Before changing test coverage, measure which checks take time and which fail or need reruns. A weekly scheduled run is planned through the organisation's advisory campaign registry ([spot64-chess/.github#20](https://github.com/spot64-chess/.github/issues/20)); until it exists, a maintainer generates the report on demand, for example weekly and before proposing changes to CI. It reads GitHub Actions evidence and writes to standard output; it does not change checks, start reruns, or keep a metrics store. The [contribution rules](../CONTRIBUTING.md#pull-requests-ci-and-releases) still govern merging and releasing.
 
 From the repository root, with an authenticated GitHub CLI (`gh`) and Python available:
 
