@@ -1,5 +1,13 @@
 {
  "engine": "Stockfish 11 64 POPCNT by T. Romstad, M. Costalba, J. Kiiski, G. Linscott",
+ "provenance": {
+  "commit": "f094da4eeec817ff012b098de141da835e91d32f",
+  "dirty": false,
+  "binary_sha256": "4d3ae69a83fe356e9a20e33bbbebbec839e7f122e9048d4a182c0a21f1049474",
+  "positions_sha256": "f0002e5bbd16e78ae9185191049ed00f8bc99e81cc25af58a34ae4490979eac5",
+  "script_sha256": "2948219f2c974eb007794cac31877fb96734f9360cb97c29c52276d1b1a82ab2",
+  "command": "position fen <fen>, eval (engine defaults)"
+ },
  "traces": [
   {
    "id": "curated-start",

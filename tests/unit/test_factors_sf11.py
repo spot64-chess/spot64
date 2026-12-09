@@ -19,6 +19,16 @@ from tests.helpers.factors.sf11_compare import (
     render,
 )
 
+# The Stockfish 11 build of the #9 run (tests/fixtures/engine_traces/README.md).
+SF11_BINARY_SHA256 = "4d3ae69a83fe356e9a20e33bbbebbec839e7f122e9048d4a182c0a21f1049474"
+
+
+def _ported_trace_bytes() -> bytes:
+    """The trace file as ported: the #9 collection without its provenance."""
+    data = json.loads(TRACE.read_text())
+    ported = {"engine": data["engine"], "traces": data["traces"]}
+    return (json.dumps(ported, indent=1) + "\n").encode()
+
 
 def test_ported_files_match_their_recorded_digests() -> None:
     manifest = (ROOT / "benchmarks/factor_calibration/PORTED.md").read_text()
@@ -27,7 +37,17 @@ def test_ported_files_match_their_recorded_digests() -> None:
     for _, name, original, current, _ in records:
         path = ROOT / name.strip(" `")
         digest = original if current.strip() == "the same" else current
-        assert hashlib.sha256(path.read_bytes()).hexdigest() == digest.strip(" `"), name
+        # The #9 run added a provenance block to the trace and nothing else.
+        content = _ported_trace_bytes() if path == TRACE else path.read_bytes()
+        assert hashlib.sha256(content).hexdigest() == digest.strip(" `"), name
+
+
+def test_the_trace_names_its_engine_positions_and_clean_commit() -> None:
+    provenance = json.loads(TRACE.read_text())["provenance"]
+    assert provenance["binary_sha256"] == SF11_BINARY_SHA256
+    assert provenance["positions_sha256"] == hashlib.sha256(POSITIONS.read_bytes()).hexdigest()
+    assert provenance["dirty"] is False
+    assert len(provenance["commit"]) == 40
 
 
 def test_the_trace_covers_the_committed_positions() -> None:
