@@ -337,3 +337,48 @@ The binary SHA-256 below identifies each build. For Triumviratus, Rodent V, Maia
 - Binary: `d65e7b858268df6cd58a76e10a5f520141b4d9a93a05d9c5ba7391de03680a45`.
 - Network (embedded): `networks/default.net` from that submodule commit,
   `cbca457c7e0f1cb9b2ff9a84c2e733479aafed3349cc44eac4fa0dd6af17dab7`.
+
+
+## Results (2026-12-09)
+
+Every binary and wrapper above was hashed again on linux-5090 on
+2026-12-09; all 22 SHA-256 values equal the ones listed, so nothing was
+rebuilt. The three benchmarks then ran from commit `c1eb531` with a clean
+tree. Each record file carries the commit, the config SHA-256 and the engine
+SHA-256:
+
+| Benchmark | Config (SHA-256) | Records | Run |
+| --- | --- | --- | --- |
+| Compatibility | `compat-linux.toml` (`d156df71…c3c19`) | `results/compat_20261209_040053.jsonl`, 126 records; config and versions in its `.manifest.json` | one pass |
+| Ladder strength | `ladder_strength_linux.toml` (`b5f721f8…189050`) | `results/ladder_strength_20261209_040258.jsonl`, 320 games | `fde6292655b9`, resumed once |
+| Variants probe | `variants_probe_linux.toml` (`6c0e3acb…98ffb`) | `results/variants_probe_20261209_040037.jsonl`, 22 positions | `dcb580a03d8c` |
+| Variants probe, Stockfish control | `variants_probe_linux_stockfish.toml` (`f2f70af4…ec309b`) | `results/variants_probe_20261209_040047.jsonl`, 22 positions | `70633c074f09` |
+
+Feature states per engine in the compatibility run (7 features each). The
+binary digest is the file the profile starts, so wrapper engines show the
+wrapper. [`docs/engines.md`](../../docs/engines.md#results) has the
+per-feature table, the ladder table and the variants table.
+
+| Engine | Version | Binary SHA-256 (profile target) | Works | Unavailable | Blocked |
+| --- | --- | --- | ---: | ---: | ---: |
+| Stockfish 18 | 18 | `e16866e0…85b73d` | 7 | 0 | 0 |
+| Alexandria | 9.1.0 | `874523b9…e08947` | 1 | 6 | 0 |
+| Minic | 3.46 | `4a39dc01…8a0357` | 5 | 2 | 0 |
+| Obsidian | 16.0 | `708688fc…23c221` | 5 | 2 | 0 |
+| Triumviratus | 8.1 | `ac682e4b…89d865` | 5 | 2 | 0 |
+| Fairy-Max | 5.0b | `264e8be5…05aa39` | 0 | 6 | 1 |
+| Fairy-Stockfish | 14 | `ab6b8582…ee150f` | 7 | 0 | 0 |
+| Rodent V | 1.2 | `6e0447bb…d53c9f` | 2 | 4 | 1 |
+| PZChessBot | 8.0 | `bbaa376a…a463a5` | 1 | 6 | 0 |
+| Lc0 | 0.32.1 (T1 net) | `24d74033…e9005b` | 5 | 2 | 0 |
+| Lc0 (BT4) | 0.32.1 (BT4 net) | `6a187d86…f42bed` | 5 | 2 | 0 |
+| Maia-3 | 0.1.0 | `418fba1d…7ebfb1` | 5 | 2 | 0 |
+| Caissa | 2.0 | `e6d59548…26c551` | 5 | 2 | 0 |
+| Arasan | 26.1 | `0d522d48…35617c` | 5 | 2 | 0 |
+| Stockfish 11 | 11 | `4d3ae69a…049474` | 7 | 0 | 0 |
+| Ethereal | 14.40 | `9b5dcf5d…544546` | 5 | 2 | 0 |
+| Berserk | 14 | `bc6df977…8872f5` | 5 | 2 | 0 |
+| Koivisto | 9.0 | `d65e7b85…680a45` | 1 | 6 | 0 |
+
+Every state equals the ported Linux records `compat_20261127_202247` and
+`compat_20261127_233522`.

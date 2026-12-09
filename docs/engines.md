@@ -289,27 +289,44 @@ The [`ladder_strength.py`](../benchmarks/engines/ladder_strength.py) benchmark p
 
 The Elo figures it computes are estimates on the Stockfish-anchor scale (`anchor + 400 * log10(score / (1 - score))`), not calibrated human ratings.
 
-These results were recorded before the project moved to this repository; the commits they name are not in its history.
-
-Run 3c32f49e7444, commit 2b640f76e914, profile
-`config/engines/linux/arasan.toml`; the full record is
-`benchmarks/engines/results/ladder_strength_20261127_231952.md`.
-[Rebuild the summary from the stored games](../benchmarks/engines/PORTED.md).
+linux-5090, 2026-12-09: run `fde6292655b9`, commit `c1eb531` (clean
+tree), config `benchmarks/engines/ladder_strength_linux.toml` (SHA-256
+`b5f721f8…189050`), profile `config/engines/linux/arasan.toml`. Arasan v26.1
+(SHA-256 `0d522d48…35617c`, network `1f98bc6c…31927`) plays Stockfish 18
+(SHA-256 `e16866e0…85b73d`), one thread each. The records are
+`benchmarks/engines/results/ladder_strength_20261209_040258.jsonl` (320
+games); the manifest and the generated summary are the `.manifest.json` and
+`.md` files next to it.
 
 | Level | `UCI_Elo` sent | Anchor | W-D-L | Score | Estimated Elo vs Stockfish (95%) |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 1000 | 1320 | 0-0-40 | 0.000 | below what anchor 1320 can measure |
+| 1 | 1000 | 1320 | 0-1-39 | 0.013 | 561 (167 to 955) |
 | 2 | 1200 | 1320 | 0-0-40 | 0.000 | below what anchor 1320 can measure |
-| 3 | 1400 | 1400 | 0-0-40 | 0.000 | below what anchor 1400 can measure |
-| 4 | 1600 | 1600 | 0-2-38 | 0.025 | 964 (659 to 1268) |
-| 5 | 1800 | 1800 | 0-4-36 | 0.050 | 1288 (1059 to 1518) |
-| 6 | 2000 | 2000 | 10-4-26 | 0.300 | 1853 (1737 to 1968) |
-| 7 | 2200 | 2200 | 27-3-10 | 0.713 | 2358 (2241 to 2474) |
-| 8 | 2500 | 2500 | 31-5-4 | 0.838 | 2785 (2643 to 2927) |
+| 3 | 1400 | 1400 | 0-2-38 | 0.025 | 764 (459 to 1068) |
+| 4 | 1600 | 1600 | 1-3-36 | 0.062 | 1130 (920 to 1339) |
+| 5 | 1800 | 1800 | 1-3-36 | 0.062 | 1330 (1120 to 1539) |
+| 6 | 2000 | 2000 | 11-4-25 | 0.325 | 1873 (1760 to 1986) |
+| 7 | 2200 | 2200 | 17-5-18 | 0.487 | 2191 (2085 to 2297) |
+| 8 | 2500 | 2500 | 34-5-1 | 0.912 | 2907 (2725 to 3089) |
 
-Levels 4 to 6 play below the `UCI_Elo` they are sent (4 and 5 well below), and levels 7 and 8
-above it. Levels 1 to 3 lost every game: Stockfish's lowest `UCI_Elo` is 1320,
-so their strength needs a weaker reference and is not measured yet.
+Levels 1 to 6 play below the `UCI_Elo` they are sent (1 to 5 far below),
+level 7 plays at it, and level 8 plays above it. No game reached the ply
+limit. Levels 1 to 3 score at most one draw in 40 games: a level below
+Stockfish's minimum `UCI_Elo` of 1320 needs a weaker reference before it can
+be measured.
+
+Both engines stop each move on their own clock (`movetime` 500 ms), so a
+paused process would lose search time. The machine's thermal guard
+(SIGSTOP at 55 °C) logged no pause during the run. The harness stopped the
+run once after 249 games; `--resume` checked the manifest and played the
+other 71 games under the same run id.
+
+The ported run `ladder_strength_20261127_231952.jsonl` (run `3c32f49e7444`,
+the earlier repository's commit `2b640f76e914`) measured the same profile.
+On levels 4 to 8 its estimates differ from this run by 20 to 167 Elo. Four
+of them lie inside this run's 95% interval; level 7 does not (2358 then,
+2191 now).
+[Rebuild either summary from the stored games](../benchmarks/engines/PORTED.md).
 
 ## Chess variants
 
@@ -539,18 +556,20 @@ the comparison above, and the XBoard test engine
    XBoard" (lesson verification: 2 lines).
 4. As 1, plus `MultiPV`.
 
-Linux run (linux-5090, 2026-11-27, commit `edda2ed`): 18 engines. They are
-the rows of the table below, from `benchmarks/engines/compat-linux.toml` with the
-profiles in `config/engines/compat/linux/`. The states are copied from
-`benchmarks/engines/results/compat_20261127_202247.jsonl`, except the two Lc0
-rows, which come from `compat_20261127_233522.jsonl` (an Lc0-only rerun at
-`747152f`, after the profiles moved to wrapper scripts; same states as
-`202247`). The generated tables with the reason for every `unavailable` and
-`blocked` cell, and the run notes, are the `.md` files next to them. The sources and digests of the builds,
-and what was not recorded about them, are in
-[`benchmarks/engines/linux-builds.md`](../benchmarks/engines/linux-builds.md);
-the binary SHA-256 is also in every record of these two files. 119 of the 126 records
-of `202247` say `dirty: true`; the notes next to it give the reason. This table replaces nothing above.
+Linux run (linux-5090, 2026-12-09, commit `c1eb531`, clean tree): 18
+engines from `benchmarks/engines/compat-linux.toml` (SHA-256 `d156df71…c3c19`)
+with the profiles in `config/engines/compat/linux/`. The states are from
+`benchmarks/engines/results/compat_20261209_040053.jsonl`: 126 records, every
+one with `dirty: false`, the profile SHA-256 and the binary SHA-256. The
+`.md` file next to it gives the reason for every `unavailable` and `blocked`
+cell. `compat_20261209_040053.manifest.json` adds the config digest and each
+engine's version. The binary digests equal those in
+[`benchmarks/engines/linux-builds.md`](../benchmarks/engines/linux-builds.md),
+which gives sources, builds and networks. Every state equals the ported
+records `compat_20261127_202247.jsonl` and `compat_20261127_233522.jsonl`
+(the earlier repository's commits `edda2ed` and `747152f`). The records'
+`seconds` field is wall time and includes thermal pauses; no table here uses
+it. This table replaces nothing above.
 
 | Engine | Version | Protocol | node_scale | game_analysis | focused_pass | hints | lesson_verification | analysis_board | bot_ladder | skill_level_opponent |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -855,46 +874,56 @@ list is recorded as `not declared` and not searched. Every move of each raw
 `pv` counts as not legal (python-chess itself drops a `pv` it cannot play, so
 its parsed lines cannot show an illegal move).
 
-These results were recorded before the project moved to this repository; the commits they name are not in its history.
-
-linux-5090, 2026-11-28, commit `f10d6d6` (clean tree), Fairy-Stockfish 14
+linux-5090, 2026-12-09, commit `c1eb531` (clean tree), Fairy-Stockfish 14
 release binary `fairy-stockfish_x86-64` (SHA-256 `ab6b8582…e150f`, no
-network file: `EvalFile` unset), python-chess 1.11.2, CPUs 32-39. Raw records:
-`benchmarks/engines/results/variants_probe_20261128_002851.jsonl`; the
-manifest and the per-position table (scores included) are the `.manifest.json`
-and `.md` files next to it. One run on one machine; PV length and time are
-not playing strength.
+network file: `EvalFile` unset), python-chess 1.11.2, CPUs 0-47, one search
+at a time. Raw records:
+`benchmarks/engines/results/variants_probe_20261209_040037.jsonl` (run
+`dcb580a03d8c`); the manifest (commit, config, profile and executable
+digests) and the per-position table (scores included) are the
+`.manifest.json` and `.md` files next to it. One run on one machine; PV
+length and time are not playing strength.
 
-| Variant | Positions | Lines per position | PV lengths in plies, per position | All PV moves legal | Time per position |
+The time column is the engine's own `time` from the best line's last `info`
+line, not wall time; the search budget is nodes, so a thermal pause of the
+process does not change the result.
+
+| Variant | Positions | Lines per position | PV lengths in plies, per position | All PV moves legal | Engine time per position |
 | --- | --- | --- | --- | --- | --- |
-| Crazyhouse | start, fried-liver, alekhine, scandinavian | 3 | 14-16-17 / 2-8-12 / 2-11-11 / 13-2-11 | yes | 0.354–0.383 s |
-| Three-check | start, white-two-checks, black-two-checks | 3 | 2-2-13 / 2-2-2 / 1-2-12 | yes | 0.316–0.349 s |
-| Atomic | start, knight-threat, pinned-knight | 3 | 6-2-11 / 1-3-3 / 3-5-2 | yes | 0.037–0.294 s |
-| Antichess | start, forced-capture, middlegame | 3; 1 in forced-capture | 15-2-16 / 12 / 12-14-2 | yes | 0.309–0.357 s |
-| King of the hill | start, king-walk, italian | 3 | 11-13-10 / 10-2-13 / 14-2-14 | yes | 0.354–0.410 s |
-| Horde | start, opening, pawn-wedge | 3 | 15-13-12 / 13-13-2 / 15-14-15 | yes | 0.355–0.401 s |
-| Racing kings | start, race, knights-out | 3 | 13-12-2 / 9-8-13 / 11-12-9 | yes | 0.337–0.352 s |
+| Crazyhouse | start, fried-liver, alekhine, scandinavian | 3 | 14-16-17 / 2-8-12 / 2-11-11 / 13-2-11 | yes | 0.344–0.365 s |
+| Three-check | start, white-two-checks, black-two-checks | 3 | 2-2-13 / 2-2-2 / 1-2-12 | yes | 0.317–0.336 s |
+| Atomic | start, knight-threat, pinned-knight | 3 | 6-2-11 / 1-3-3 / 3-5-2 | yes | 0.011–0.299 s |
+| Antichess | start, forced-capture, middlegame | 3; 1 in forced-capture | 15-2-16 / 12 / 12-14-2 | yes | 0.306–0.337 s |
+| King of the hill | start, king-walk, italian | 3 | 11-13-10 / 10-2-13 / 14-2-14 | yes | 0.344–0.394 s |
+| Horde | start, opening, pawn-wedge | 3 | 15-13-12 / 13-13-2 / 15-14-15 | yes | 0.341–0.382 s |
+| Racing kings | start, race, knights-out | 3 | 13-12-2 / 9-8-13 / 11-12-9 | yes | 0.330–0.344 s |
 
 - The forced-capture antichess position has one legal move, so it returns one
   line.
 - Mates end the line: black-two-checks (`...Bb4#`, the third check) and
   knight-threat (`Nxf7`, whose explosion takes the e8 king) are `mate 1` with a
-  one-ply first line, and pinned-knight is `mate 2`. Knight-threat finished in
-  0.037 s.
+  one-ply first line, and pinned-knight is `mate 2`. Knight-threat stopped at
+  49,445 nodes.
 - Many lines are 2 plies long. The probe does not show why; standard-chess
   engines also return short MultiPV lines (Stockfish 18's 1-ply second line in
   the comparison above).
+- Every PV length and best score equals the ported record
+  `variants_probe_20261128_002851.jsonl` (commit `f10d6d6` of the earlier
+  repository, CPUs 32-39).
 
-Stockfish 18 through the same probe (`variants_probe_20261128_002924.jsonl`,
-commit `ee61d81`, profile `config/engines/compat/linux/stockfish-18.toml`):
-every position is `not declared` ("Stockfish 18 declares no UCI_Variant option") and no search starts.
+Stockfish 18 through the same probe (`variants_probe_20261209_040047.jsonl`,
+run `70633c074f09`, commit `c1eb531`, profile
+`config/engines/compat/linux/stockfish-18.toml`, SHA-256 `e16866e0…85b73d`):
+every position is `not declared` ("Stockfish 18 declares no UCI_Variant
+option") and no search starts. The ported control
+`variants_probe_20261128_002924.jsonl` has the same result.
 
-Both manifests record CPU affinity 32–39 and batch concurrency 2. On a Linux
-machine with those CPUs and engines installed, the current commands are:
+Both 2026-12-09 manifests record CPU affinity 0-47 and batch concurrency 2
+(the ported ones record CPUs 32-39). The commands were:
 
 ```
-SPOT64_ENGINE_POOL_BATCH_CONCURRENCY=2 taskset -c 32-39 uv run python -m benchmarks.engines.variants_probe benchmarks/engines/variants_probe_linux.toml
-SPOT64_ENGINE_POOL_BATCH_CONCURRENCY=2 taskset -c 32-39 uv run python -m benchmarks.engines.variants_probe benchmarks/engines/variants_probe_linux_stockfish.toml
+uv run python -m benchmarks.engines.variants_probe benchmarks/engines/variants_probe_linux.toml
+uv run python -m benchmarks.engines.variants_probe benchmarks/engines/variants_probe_linux_stockfish.toml
 ```
 
 A run writes `variants_probe_<UTC stamp>.jsonl`, its `.manifest.json` and a
