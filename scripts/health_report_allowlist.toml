@@ -1,0 +1,4 @@
+# The gate owns the exact allowlist in pyproject.toml; do not duplicate or expand it here.
+# Reasons are documented alongside each group of ignored imports in that contract.
+[layer_exceptions]
+reason = "Previously recorded layer debt: account and pattern reads, shared adapter types and analysis orchestration still cross layers. Remove exceptions when responsibilities move; never add an exception to silence this report."

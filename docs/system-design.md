@@ -53,6 +53,8 @@ The API exposes `GET /health`, generated interactive documentation at `/docs`, a
 
 `scripts/check.sh python-static` runs import-linter against the contract in `pyproject.toml`. Its `ignore_imports` list records the imports that break the layers today; a change that removes one of them deletes its entry, and a new top-level module must be placed in a layer before the check passes.
 
+The [advisory architecture and UI health report](health-report.md) uses this contract and existing picture evidence to help maintainers review recurring debt. It does not change the gate.
+
 ## Owned learning loop
 
 ```mermaid
