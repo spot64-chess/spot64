@@ -19,6 +19,7 @@ import asyncio
 import logging
 import os
 import threading
+import time
 from collections import Counter
 from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -272,17 +273,24 @@ async def _attempt_grounded_generation(
 class _BudgetedProvider:
     """All generations for this explanation must finish by the same monotonic deadline."""
 
-    def __init__(self, provider: LLMExplanationProvider, seconds: float) -> None:
+    def __init__(
+        self,
+        provider: LLMExplanationProvider,
+        seconds: float,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
         self.provider = provider
-        self.deadline = asyncio.get_running_loop().time() + seconds
+        self.clock = clock
+        self.deadline = clock() + seconds
 
     async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
-        # timeout_at cancels on the next loop tick. Avoid even starting a new
+        # The timeout cancels on the next loop tick. Avoid even starting a new
         # local model probe or HTTP dispatch when the first call used the budget.
-        if asyncio.get_running_loop().time() >= self.deadline:
+        remaining = self.deadline - self.clock()
+        if remaining <= 0:
             raise LLMProviderError("Explanation deadline expired")
         try:
-            async with asyncio.timeout_at(self.deadline):
+            async with asyncio.timeout(remaining):
                 return await self.provider.generate(request)
         except TimeoutError as error:
             raise LLMProviderError("Explanation deadline expired") from error

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import functools
 import json
 from datetime import UTC, datetime
 from pathlib import Path
@@ -15,6 +16,7 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
 import spot64.chess.analysis.jobs as jobs
+import spot64.explanations.assembly as assembly
 import spot64.learning.tolerance as policy
 from spot64.api.review_move import (
     Branch,
@@ -93,10 +95,19 @@ async def test_supported_review_branches_share_one_narrator_deadline(
     assert "checks the king on e2" in template.preferred.explanation
     lipschuetz_assessment.reset_mock()
     searches_before_dispatch = []
+    # The test owns the narrator clock, so machine speed cannot use up the budget.
+    # Only the stalled call moves it, to the end of the 0.1 s budget.
+    now = [0.0]
+    monkeypatch.setattr(
+        assembly,
+        "_BudgetedProvider",
+        functools.partial(assembly._BudgetedProvider, clock=lambda: now[0]),
+    )
 
     async def generate(request: ExplanationRequest) -> GeneratedExplanation:
         searches_before_dispatch.append(lipschuetz_assessment.await_count)
         if len(searches_before_dispatch) >= stall_on:
+            now[0] += 0.1
             await asyncio.Event().wait()
         return GeneratedExplanation(
             claims=(
