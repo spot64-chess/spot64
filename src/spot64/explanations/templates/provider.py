@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from typing import Any
 
 import chess
@@ -21,6 +21,11 @@ class ExplanationTemplateError(ValueError):
     """
 
 
+_AFTER_MOVE_FIELDS = frozenset({"threat_move", "incoming_threat"})
+# Render-time key, never stored: the UCI moves the lesson's retry accepts.
+ACCEPTED_MOVES_FIELD = "accepted_moves"
+
+
 def _piece_name(symbol: str) -> str:
     return chess.piece_name(chess.Piece.from_symbol(symbol).piece_type)
 
@@ -32,6 +37,84 @@ def _field(payload: Mapping[str, Any], field: str, code: str) -> Any:
             f"Evidence for taxonomy code {code!r} is missing required field {field!r}"
         )
     return value
+
+
+def _move(payload: Mapping[str, Any], field: str, code: str) -> str:
+    """A stored move in the notation players read.
+
+    The composer stores engine moves as UCI. ``threat_move`` and
+    ``incoming_threat`` are replies, so they are read on the position after
+    the played move; the others on the position before it. A move that does
+    not parse there (older evidence written in SAN) is shown as stored.
+    """
+    move = _field(payload, field, code)
+    fen = payload.get("after_fen" if field in _AFTER_MOVE_FIELDS else "before_fen")
+    if not isinstance(move, str) or not isinstance(fen, str):
+        return str(move)
+    try:
+        board = chess.Board(fen)
+        parsed = chess.Move.from_uci(move)
+    except ValueError:
+        return move
+    return board.san(parsed) if parsed in board.legal_moves else move
+
+
+def better_move_sentences(
+    payload: Mapping[str, Any], board: chess.Board | None = None
+) -> tuple[tuple[str, str], ...]:
+    """Each "better move" sentence the evidence can ground, with its UCI move.
+
+    The deep mate-source search comes first, then the stored fast line. Only a
+    legal move from the position before the played move, other than the
+    played move, is named. Saved-replay checks use this list to recognise the
+    sentence; the renderer also gates it on the retry's accepted moves.
+    ``board`` replaces the stored ``before_fen`` when the caller has the
+    verified position.
+    """
+    fen = board.fen() if board is not None else payload.get("before_fen")
+    if not isinstance(fen, str):
+        return ()
+    candidates: list[object] = []
+    deep = payload.get("mate_source_multipv")
+    if isinstance(deep, list) and deep and isinstance(deep[0], Mapping):
+        deep_line = deep[0].get("pv")
+        if isinstance(deep_line, list) and deep_line:
+            candidates.append(deep_line[0])
+    fast = payload.get("fast_line")
+    if isinstance(fast, list) and fast:
+        candidates.append(fast[0])
+    try:
+        board = chess.Board(fen)
+        played = board.parse_san(str(payload.get("played_move")))
+    except ValueError:
+        return ()
+    sentences: list[tuple[str, str]] = []
+    for candidate in candidates:
+        if not isinstance(candidate, str):
+            continue
+        try:
+            move = chess.Move.from_uci(candidate)
+        except ValueError:
+            continue
+        if move in board.legal_moves and move != played:
+            sentences.append((candidate, f" A better move was {board.san(move)}."))
+    return tuple(sentences)
+
+
+def _better_move_sentence(payload: Mapping[str, Any]) -> str:
+    """Name the engine's first move from the position before the played move.
+
+    A move is named only if the lesson's retry accepts it (``accepted_moves``,
+    UCI, from the deep source search): the fast line can disagree with it.
+    Without accepted moves, or for an illegal or played move, no move is named.
+    """
+    accepted = payload.get(ACCEPTED_MOVES_FIELD)
+    if not isinstance(accepted, (list, tuple, frozenset, set)):
+        return ""
+    for candidate, sentence in better_move_sentences(payload):
+        if candidate in accepted:
+            return sentence
+    return ""
 
 
 def _target_list_description(targets: Sequence[Mapping[str, Any]]) -> str:
@@ -59,13 +142,14 @@ def _hanging_piece_text(payload: Mapping[str, Any], code: str) -> str:
         raise ExplanationTemplateError("The engine line does not win the named hanging piece")
     return (
         f"After {played_move}, your opponent can take your {piece} on {square} "
-        "and come out ahead after the captures. Before moving, check what can be taken."
+        f"and come out ahead after the captures.{_better_move_sentence(payload)} "
+        "Before moving, check what can be taken."
     )
 
 
 def _missed_check_text(payload: Mapping[str, Any], code: str) -> str:
     played_move = _field(payload, "played_move", code)
-    best_move = _field(payload, "best_move", code)
+    best_move = _move(payload, "best_move", code)
     return (
         f"You played {played_move}. Look for {best_move} instead: it gives check "
         "and your opponent has to answer it."
@@ -74,7 +158,7 @@ def _missed_check_text(payload: Mapping[str, Any], code: str) -> str:
 
 def _missed_capture_text(payload: Mapping[str, Any], code: str) -> str:
     played_move = _field(payload, "played_move", code)
-    best_move = _field(payload, "best_move", code)
+    best_move = _move(payload, "best_move", code)
     captured_square = _field(payload, "captured_square", code)
     captured_piece = _piece_name(_field(payload, "captured_piece", code))
     return (
@@ -84,12 +168,13 @@ def _missed_capture_text(payload: Mapping[str, Any], code: str) -> str:
 
 def _missed_direct_threat_text(payload: Mapping[str, Any], code: str) -> str:
     played_move = _field(payload, "played_move", code)
-    threat_move = _field(payload, "threat_move", code)
+    threat_move = _move(payload, "threat_move", code)
     threatened_square = _field(payload, "threatened_square", code)
     threatened_piece = _piece_name(_field(payload, "threatened_piece", code))
     return (
         f"After {played_move}, your opponent can play {threat_move} "
         f"to capture your {threatened_piece} on {threatened_square}."
+        f"{_better_move_sentence(payload)}"
     )
 
 
@@ -109,15 +194,14 @@ def _allowed_mate_text(payload: Mapping[str, Any], code: str) -> str:
         threat = f"The engine's mating line is: {' '.join(line)}."
     else:
         threat = f"The threat starts with {line[0]}."
-    return (
-        f"{played_mate_sentence(played_move, mate_in)} "
-        f"{threat} Look for a move that keeps your king safe."
-    )
+    better = _better_move_sentence(payload)
+    advice = better or " Look for a move that keeps your king safe."
+    return f"{played_mate_sentence(played_move, mate_in)} {threat}{advice}"
 
 
 def _knight_fork_text(payload: Mapping[str, Any], code: str) -> str:
     played_move = _field(payload, "played_move", code)
-    best_move = _field(payload, "best_move", code)
+    best_move = _move(payload, "best_move", code)
     fork_square = _field(payload, "fork_square", code)
     targets = _field(payload, "targets", code)
     description = _target_list_description(targets)
@@ -129,7 +213,7 @@ def _knight_fork_text(payload: Mapping[str, Any], code: str) -> str:
 
 def _pin_text(payload: Mapping[str, Any], code: str) -> str:
     played_move = _field(payload, "played_move", code)
-    pinning_move = _field(payload, "pinning_move", code)
+    pinning_move = _move(payload, "pinning_move", code)
     pinned_square = _field(payload, "pinned_square", code)
     pinned_piece = _piece_name(_field(payload, "pinned_piece", code))
     return (
@@ -145,9 +229,8 @@ def _overloaded_defender_text(payload: Mapping[str, Any], code: str) -> str:
     defended_targets = _field(payload, "defended_targets", code)
     description = _target_list_description(defended_targets)
     return (
-        f"Your {defender_piece} on {defender_square} is overloaded defending "
-        f"{description}; the opponent's principal line exploits it after "
-        f"{played_move}."
+        f"Your {defender_piece} on {defender_square} has too much to defend: "
+        f"{description}. After {played_move}, your opponent's best line uses this."
     )
 
 
@@ -163,7 +246,7 @@ def _motif_text(payload: Mapping[str, Any], code: str) -> str:
             f"Instead of {played_text}, {best} skewers the "
             f"{_piece_name(payload['front_piece'])} on {payload['front_square']}; "
             f"its retreat exposes the {_piece_name(payload['target_piece'])} on "
-            f"{payload['target_square']}, won net of exchanges in the engine line."
+            f"{payload['target_square']}, and the engine line wins it after the exchanges."
         )
     if code == "tactics.discovered_attack":
         return (
@@ -203,10 +286,10 @@ def _delayed_development_text(payload: Mapping[str, Any], code: str) -> str:
 
 def _king_safety_neglect_text(payload: Mapping[str, Any], code: str) -> str:
     played_move = _field(payload, "played_move", code)
-    incoming_threat = _field(payload, "incoming_threat", code)
+    incoming_threat = _move(payload, "incoming_threat", code)
     return (
-        f"After {played_move}, the opponent's principal line begins with the "
-        f"incoming threat {incoming_threat}, exposing your king."
+        f"After {played_move}, your opponent's best line starts with "
+        f"{incoming_threat}, which exposes your king."
     )
 
 
@@ -249,7 +332,14 @@ class TemplateExplanationProvider:
     ``ExplanationTemplateError`` rather than rendering a generic sentence.
     """
 
-    async def explain(self, diagnosis: Diagnosis, evidence: Sequence[Evidence]) -> Explanation:
+    async def explain(
+        self,
+        diagnosis: Diagnosis,
+        evidence: Sequence[Evidence],
+        *,
+        accepted_moves: Collection[chess.Move] | None = None,
+    ) -> Explanation:
+        """Render the template; ``accepted_moves`` gates the "better move" sentence."""
         if diagnosis.primary not in TRUSTED_CODES:
             raise ExplanationTemplateError(f"Untrusted detector diagnosis: {diagnosis.primary!r}")
         if diagnosis.secondary:
@@ -260,7 +350,12 @@ class TemplateExplanationProvider:
                 f"No grounded template is registered for taxonomy code {diagnosis.primary!r}"
             )
         matched = _matched_evidence(diagnosis, evidence)
-        payload = matched.payload
+        payload: Mapping[str, Any] = matched.payload
+        if accepted_moves is not None:
+            payload = {
+                **payload,
+                ACCEPTED_MOVES_FIELD: frozenset(move.uci() for move in accepted_moves),
+            }
         text = render(payload, diagnosis.primary)
         if (
             diagnosis.primary == "threat_processing.allowed_mate"

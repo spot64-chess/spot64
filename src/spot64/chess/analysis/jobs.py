@@ -364,7 +364,11 @@ async def run_analysis_for_game(
             session, game.owner_player_id, owner_generation
         )
         lesson.explanation = await resolve_explanation(
-            diagnosis, item.evidence, fen_before, local_provider=local_provider
+            diagnosis,
+            item.evidence,
+            fen_before,
+            local_provider=local_provider,
+            accepted_moves=accepted,
         )
 
         try:

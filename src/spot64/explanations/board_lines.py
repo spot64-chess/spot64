@@ -705,8 +705,11 @@ def _line_claim(board: chess.Board, line: BoardLineFacts) -> ExplanationClaim:
     if move.checkmate:
         text = f"{first} gives checkmate."
     elif outcome.ends_in_checkmate:
-        winner = "the side to move" if line.moves[-1].side == move.side else "the opponent"
-        text = f"After {first}, {winner} gives checkmate in the continuation shown."
+        # Name the mating side and move: "the side to move" reads as the other
+        # side once the first move is played. "White plays Qa1#" is the claim
+        # grammar's checked form of a side's move.
+        winner = line.moves[-1].side.capitalize()
+        text = f"After {first}, {winner} plays {line.moves[-1].san}, which is checkmate."
         witness = line.uci
     elif outcome.ends_in_stalemate:
         text = f"The continuation after {first} ends in stalemate."
@@ -738,8 +741,31 @@ def _line_claim(board: chess.Board, line: BoardLineFacts) -> ExplanationClaim:
                     line.line_id,
                     witness,
                 )
-        text = f"{first} moves the {move.piece} to {move.uci[2:4]}."
+        text = _score_change_text(first, line) or (
+            f"{first} moves the {move.piece} to {move.uci[2:4]}."
+        )
     return _claim(text, line.line_id, witness)
+
+
+def _score_change_text(first: str, line: BoardLineFacts) -> str | None:
+    """What a quiet move costs against line 1, when no board fact explains it (#43)."""
+    if line.rank == 1:
+        return f"{first} is the engine's first choice."
+    difference = line.difference_from_best_cp
+    if difference is None:
+        # Line 1 is a mate score: give this line's own score, side to move's view.
+        if not isinstance(line.evaluation, CentipawnEvaluation):
+            return None
+        score = line.evaluation.centipawns
+        if score == 0:
+            return f"{first} keeps the score level."
+        if score > 0:
+            return f"{first} keeps an advantage of {pawn_units(score, signed=False)}."
+        return f"{first} leaves the opponent ahead by {pawn_units(score, signed=False)}."
+    if difference == 0:
+        return f"{first} scores the same as line 1."
+    relation = "less" if difference > 0 else "more"
+    return f"{first} scores {pawn_units(difference, signed=False)} {relation} than line 1."
 
 
 def template_board_claims(facts: BoardLinesFacts) -> GeneratedExplanation:

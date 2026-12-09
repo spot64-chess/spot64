@@ -431,3 +431,35 @@ test('explains the engine lines and highlights the moves a claim cites', async (
     explanation.lines[0].moves.slice(0, first.moves.length).map(move => move.san),
   );
 });
+
+for (const viewport of [{ width: 1919, height: 1024 }, { width: 320, height: 640 }]) {
+  test(`Review explanation labels sit beside their text at ${viewport.width} px`, async ({ page }) => {
+    // The label names the line and its first move, which outgrew a fixed column and covered the text (#43).
+    const explanation = JSON.parse(await readFile(
+      new URL('./fixtures/analysis-explanation-start.json', import.meta.url), 'utf8',
+    )) as PositionExplanationRead;
+    await page.route('**/v1/analysis/position/explanation', route => route.fulfill({ json: explanation }));
+    const gameId = '00000000-0000-0000-0000-000000000001';
+    await page.route(`**/v1/games/${gameId}/review`, route => route.fulfill({ json: makeGameReview({ game_id: gameId }) }));
+    await page.route(`**/v1/games/${gameId}/analysis-status`, route => route.fulfill({ json: { status: 'completed' } }));
+    await page.setViewportSize(viewport);
+    await page.goto(`/games/${gameId}/analysis`);
+    const engine = page.getByTestId('multipv-lines');
+    // A phone turns the engine on from the replay bar.
+    const toggle = engine.getByRole('switch', { name: 'Engine' });
+    const phoneToggle = page.getByRole('button', { name: 'Engine lines' });
+    await expect(toggle.or(phoneToggle)).toBeVisible();
+    await (await toggle.isVisible() ? toggle : phoneToggle).click();
+    await engine.getByRole('button', { name: 'Explain lines' }).click();
+    const rows = page.getByRole('list', { name: 'Explanation claims' }).locator('.analysis-line-claim');
+    await expect(rows).toHaveCount(explanation.claims.length);
+    const placed = await rows.evaluateAll(items => items.map(item => {
+      const [label, text] = [...item.children] as HTMLElement[];
+      return {
+        beside: label.getBoundingClientRect().right <= text.getBoundingClientRect().left,
+        whole: label.scrollWidth <= label.clientWidth,
+      };
+    }));
+    expect(placed).toEqual(explanation.claims.map(() => ({ beside: true, whole: true })));
+  });
+}
