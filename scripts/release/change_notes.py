@@ -1,6 +1,6 @@
 """Render release notes from exact Git snapshots, never the working tree.
 
-Fragments stay in the tree after publication; their names identify changes.
+Compare changelog bullets at the two snapshots, including legacy fragments.
 Use ``stable-section PREVIOUS HEAD VERSION DATE`` before editing CHANGELOG.md
 for a Stable release (use ``-`` for PREVIOUS for the first release).
 """
@@ -12,6 +12,7 @@ import re
 import subprocess
 from collections import defaultdict
 from datetime import date
+from difflib import SequenceMatcher
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -74,20 +75,36 @@ def _fragment(root: Path, name: str, oid: str) -> tuple[str, str]:
     return lines[0][4:], lines[1].rstrip()
 
 
-def _legacy(root: Path, sha: str) -> list[tuple[str, str]]:
+def _changelog(root: Path, sha: str) -> tuple[list[tuple[str, str]] | None, list[tuple[str, str]]]:
+    """Separate the working Unreleased section from the historical sections."""
     oid = _tree(root, sha, "CHANGELOG.md").get("CHANGELOG.md")
     if oid is None:
-        return []
+        return None, []
+    unreleased: list[tuple[str, str]] | None = None
+    released: list[tuple[str, str]] = []
+    entries = released
     category = ""
-    entries = []
     for line in _blob(root, oid).splitlines():
-        if line.startswith("### "):
-            category = line[4:].strip()
-        elif line.startswith("## "):
+        line = line.rstrip()
+        if line.startswith("##") and not line.startswith("###"):
             category = ""
-        elif line.startswith("- ") and category:
-            entries.append((category, line.rstrip()))
-    return entries
+            if line.lstrip("# ").startswith("[Unreleased"):
+                if line != "## [Unreleased]" or unreleased is not None:
+                    raise ValueError(f"Invalid Unreleased heading in CHANGELOG.md at {sha}")
+                unreleased = []
+                entries = unreleased
+            else:
+                entries = released
+        elif line.startswith("###"):
+            category = line[4:] if line.startswith("### ") else ""
+            if entries is unreleased and category not in CATEGORIES:
+                raise ValueError(f"Invalid Unreleased category in CHANGELOG.md: {line}")
+        elif line == "-" or line.startswith("- "):
+            if entries is unreleased and (not category or not line[2:].strip()):
+                raise ValueError(f"Expected a category and a nonempty Unreleased bullet: {line}")
+            if category:
+                entries.append((category, line))
+    return unreleased, released
 
 
 def _validate_fragments(
@@ -116,11 +133,72 @@ def _validate_fragments(
                 raise ValueError(f"Immutable change fragment modified: {name}")
 
 
-def range_notes(root: Path, previous: str | None, head: str) -> str:
-    """Return grouped Markdown for changes in head not published at previous.
+def _legacy_range(
+    root: Path,
+    previous: str | None,
+    head: str,
+    old: dict[str, str],
+    new: dict[str, str],
+    prior: list[tuple[str, str]],
+    current: list[tuple[str, str]],
+) -> list[tuple[str, str]]:
+    """Keep immutable fragment identities for comparisons ending before the migration."""
+    if previous is not None:
+        _validate_fragments(root, previous, head, old, new)
+    fragments = {name: _fragment(root, name, oid) for name, oid in new.items()}
+    seen = {line for _, line in fragments.values()}
+    seen.update(line for _, line in prior)
+    seen.update(_fragment(root, name, old[name])[1] for name in old.keys() - new.keys())
+    entries = []
+    for category, line in current:
+        if line not in seen:
+            entries.append((category, line))
+            seen.add(line)
+    entries.extend(fragments[name] for name in sorted(new.keys() - old.keys()))
+    return entries
 
-    Commits may be divergent; use a full checkout to validate fragment deletions.
-    Fetch a missing previous SHA from origin only in a shallow checkout.
+
+def _new_entries(
+    prior: list[tuple[str, str]],
+    current: list[tuple[str, str]],
+    candidates: list[tuple[str, str]],
+) -> list[tuple[str, str]]:
+    seen = {line for _, line in prior}
+    current_lines = {line for _, line in current}
+    removed = {(category, line) for category, line in prior if line not in current_lines}
+    added = []
+    for category, line in candidates:
+        if line not in seen:
+            added.append((category, line))
+            seen.add(line)
+
+    # A one-to-one replacement in the same category with >=90% character
+    # similarity is a rewording. Prefer the highest score; ties sort by text.
+    matches = []
+    for category, old_line in sorted(removed):
+        for new_category, new_line in added:
+            if category != new_category:
+                continue
+            ratio = SequenceMatcher(None, old_line, new_line, autojunk=False).ratio()
+            if ratio >= 0.90:
+                matches.append((-ratio, old_line, new_line))
+    matched_old: set[str] = set()
+    reworded: set[str] = set()
+    for _, old_line, new_line in sorted(matches):
+        if old_line not in matched_old and new_line not in reworded:
+            matched_old.add(old_line)
+            reworded.add(new_line)
+    return [(category, line) for category, line in added if line not in reworded]
+
+
+def range_notes(
+    root: Path, previous: str | None, head: str, *, include_released: bool = False
+) -> str:
+    """Return grouped notes not previously published, deduplicated by bullet text.
+
+    After the migration, Preview notes use only Unreleased at head; Stable
+    preparation and publication also consider entries in versioned sections.
+    Commits may diverge. Fetch a missing previous SHA only in a shallow checkout.
     Empty deltas return an empty string; nonempty results end in a newline.
     """
     _commit(root, head)
@@ -128,24 +206,18 @@ def range_notes(root: Path, previous: str | None, head: str) -> str:
         _commit(root, previous, fetch_missing=True)
     new = _tree(root, head, "changelog.d")
     old = _tree(root, previous, "changelog.d") if previous is not None else {}
-    if previous is not None:
-        _validate_fragments(root, previous, head, old, new)
-
-    fragments = {name: _fragment(root, name, oid) for name, oid in new.items()}
-    # Fragments may also have been written into a Stable's permanent history.
-    # Treat that rendering as the same change, not a new legacy bullet.
-    seen = {line for _, line in fragments.values()}
-    if previous is not None:
-        seen.update(line for _, line in _legacy(root, previous))
-        seen.update(_fragment(root, name, old[name])[1] for name in old.keys() - new.keys())
+    unreleased, released = _changelog(root, head)
+    old_unreleased, old_released = _changelog(root, previous) if previous else (None, [])
+    prior = (old_unreleased or []) + old_released
+    current = (unreleased or []) + released
+    if new or unreleased is None:
+        entries = _legacy_range(root, previous, head, old, new, prior, current)
+    else:
+        prior.extend(_fragment(root, name, oid) for name, oid in old.items())
+        entries = _new_entries(prior, current, current if include_released else unreleased)
 
     groups: dict[str, list[str]] = defaultdict(list)
-    for category, line in _legacy(root, head):
-        if line not in seen:
-            groups[category].append(line)
-            seen.add(line)
-    for name in sorted(new.keys() - old.keys()):
-        category, line = fragments[name]
+    for category, line in entries:
         groups[category].append(line)
 
     headings = [*CATEGORIES, *(category for category in groups if category not in CATEGORIES)]
@@ -165,7 +237,7 @@ def stable_section(
         raise ValueError(f"Expected a Stable version, got {version}")
     if date.fromisoformat(release_date).isoformat() != release_date:
         raise ValueError(f"Expected an ISO date, got {release_date}")
-    notes = range_notes(root, previous, head)
+    notes = range_notes(root, previous, head, include_released=True)
     heading = f"## [{version}] - {release_date}\n"
     return heading + "\n" + notes if notes else heading
 

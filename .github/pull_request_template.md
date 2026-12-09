@@ -8,7 +8,7 @@ Who sees a difference, and what they see before and after this change. Write "No
 
 ## Change log
 
-Path and one-line entry added in `changelog.d/` (rule 30 in CONTRIBUTING.md; heading Added, Changed, Deprecated, Removed, Fixed or Security):
+Heading (Added, Changed, Deprecated, Removed, Fixed or Security) and one-line entry added under `[Unreleased]` in `CHANGELOG.md` (rule 30 in CONTRIBUTING.md):
 
 ## Checks
 

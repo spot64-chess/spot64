@@ -668,7 +668,7 @@ def test_plan_uses_incremental_notes_and_cuts_over_only_after_stable(
     preview.plan("preview", "head", "20261209")
     result = results(tmp_path)
     assert result is not None and result["tag"] == expected and result["day"] == "20261209"
-    notes.assert_called_once_with(tmp_path, previous, "head")
+    notes.assert_called_once_with(tmp_path, previous, "head", include_released=False)
     body = (tmp_path / "release-notes.md").read_text()
     assert body.startswith("## Change log\n\n### Fixed\n\n- Clock.\n")
     assert ("<!-- spot64-preview: 20261209 987 -->" in body) == ("-preview." not in expected)
@@ -857,14 +857,14 @@ def test_stable_notes_compare_only_previous_promoted_stable(
     monkeypatch.setattr(preview, "range_notes", notes)
     changelog = tmp_path / "CHANGELOG.md"
     changelog.write_text("## [Unreleased]\n\n### Fixed\n\n- Clock.\n")
-    with pytest.raises(ValueError, match="replace the legacy Unreleased section"):
+    with pytest.raises(ValueError, match="add the change log section"):
         preview.stable_notes("v0.8.0", "head")
     changelog.write_text("## [0.7.0]\n\n### Added\n\n- Old.\n")
     with pytest.raises(ValueError, match="add the change log section"):
         preview.stable_notes("v0.8.0", "head")
-    changelog.write_text("## [0.8.0] - 2026-12-09\n\n### Fixed\n\n- Clock.\n")
+    changelog.write_text("## [Unreleased]\n\n## [0.8.0] - 2026-12-09\n\n### Fixed\n\n- Clock.\n")
     preview.stable_notes("v0.8.0", "head")
-    notes.assert_called_once_with(tmp_path, "sha-v0.7.0", "head")
+    notes.assert_called_once_with(tmp_path, "sha-v0.7.0", "head", include_released=True)
     assert (tmp_path / "release-notes.md").read_text() == "## Change log\n\n### Fixed\n\n- Clock.\n"
     with pytest.raises(ValueError, match="Invalid Stable tag"):
         preview.stable_notes("v0.7.2-preview.20261209.1", "head")

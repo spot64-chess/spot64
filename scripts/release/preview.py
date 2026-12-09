@@ -217,8 +217,8 @@ def previous_stable(releases: list[dict[str, Any]], version: str) -> str | None:
     return newest[1:] if newest else None
 
 
-def write_notes(previous: str | None, head: str) -> None:
-    notes = range_notes(ROOT, previous, head)
+def write_notes(previous: str | None, head: str, *, include_released: bool = False) -> None:
+    notes = range_notes(ROOT, previous, head, include_released=include_released)
     Path("release-notes.md").write_text(
         "## Change log\n\n" + (notes or "No change log entries since the previous build.\n"),
         encoding="utf-8",
@@ -231,14 +231,12 @@ def stable_notes(tag: str, head: str) -> None:
         raise ValueError(f"Invalid Stable tag: {tag}")
     if version_order(tag) >= version_order(PATCH_PREVIEW_FROM):
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-        if re.search(r"^## \[Unreleased\]", changelog, re.M):
-            raise ValueError("Stable preparation must replace the legacy Unreleased section")
         if not re.search(rf"^## \[{re.escape(tag[1:])}\](?: |$)", changelog, re.M):
             raise ValueError(f"Stable preparation must add the change log section for {tag}")
     tags, reservations = tag_inventory()
     releases, _ = published_releases(reservations)
     previous = previous_stable(releases, tag[1:])
-    write_notes(tags[f"v{previous}"] if previous else None, head)
+    write_notes(tags[f"v{previous}"] if previous else None, head, include_released=True)
 
 
 def output(**values: str) -> None:

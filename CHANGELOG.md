@@ -2,7 +2,51 @@
 
 The versioned sections document Stable releases of Spot64, newest first. Automated Preview change logs are on their [GitHub release pages](https://github.com/spot64-chess/spot64/releases).
 
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each change pull request adds an immutable entry in `changelog.d/` ([rule 30](CONTRIBUTING.md#pull-requests-ci-and-releases)). The owner renders a Stable section from the previous promoted release to the candidate's source commit. The package version in `pyproject.toml` is authoritative for Stable release preparation; automatic Preview builds stamp their numeric patch version in the build checkout only.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each change pull request adds one line to `[Unreleased]` ([rule 30](CONTRIBUTING.md#pull-requests-ci-and-releases)). The owner turns those changes into a versioned section when preparing a Stable release and starts a new empty `[Unreleased]`. The package version in `pyproject.toml` is authoritative for Stable release preparation; automatic Preview builds stamp their numeric patch version in the build checkout only.
+
+## [Unreleased]
+
+### Added
+
+- **Review** finds only-moves: a best move whose second-best alternative loses 30 points or more of the chance of winning. Analysis checks the position before every move with a second engine line, the move list marks only-moves by either side with □, **Auto** stops at them, and the summary counts yours. Games analysed before this change show only-moves as unavailable.
+- Hints, move and line explanations, and lessons can play their line as an example beside the words: play, pause, step and replay it, and the example stops where a move makes its point, such as a queen move that defends a knight, with both pieces ringed and the point written out.
+- Analysis Board and Game Review now explain more positions with a fork, a piece left without a defender, or a discovered check, when the engine line shows it; other positions keep the usual explanation.
+- For contributors: the Windows component list records the C runtime that the bundled engines link against.
+- For reviewers, `apps/spot64-web/scripts/visual-report.mjs --help` describes an advisory report that compares existing CI pictures checked out at two exact commits and shows visual differences and recorded layout/accessibility evidence. PR merge-commit pictures are not substituted for exact-head evidence.
+- For contributors: a read-only CI reliability report ranks comparable job and test timings, highlights repeated setup and flaky-outcome candidates, and separates observed infrastructure failures from test failures.
+- For contributors, offline engine and local-model adapter tests now cover cancelled and failed engine searches, recovery of pooled engines, and fragmented or invalid model replies without installing additional engines or running a model.
+- For contributors: offline game-import and puzzle-download integration checks with synthetic HTTP replies, including interruptions, rate limits and retry recovery.
+- For contributors, a disposable offline demo and focused real-browser check using the existing design seed and local CPU Stockfish.
+- For contributors: a read-only architecture and UI health report for reviewing import coupling, duplication, dependencies and supplied picture evidence against known issues and recorded debt.
+- For contributors: the advisory visual review workflow reuses exact-commit pictures or captures missing PR-head projects, then links a single comparison report without changing required CI or release checks.
+- For contributors: new Linux engine benchmark records (engine compatibility, bot-ladder strength and the variants probe), each with its commit, configuration and engine digests, and result tables in the engine documentation that cite them.
+
+### Changed
+
+- Upcoming changes are visible again under `[Unreleased]` in `CHANGELOG.md`, with per-build release notes that omit changes already published.
+- New lessons follow LessonSpec 1.0: each keeps its rule-built explanation beside any model-written one, and lessons saved by earlier versions still open as before.
+- Lessons now mark every square of a highlighted region on the board, number their hints by level, say whether an engine checked the answer, and show the board from the side to move.
+- **Settings → Explanations** names the wording in use, such as "Explanations are worded by gemma4:12b-mlx on this computer, in the Coach voice", and confirms each change beside the button you chose. While a model is in use, its agreement and **Use this language model** only switch to a different model or voice.
+- When a pawn reaches the last rank, you choose its piece on the board, from pictures in your own piece set: by default from a column on the pawn's file with the queen on the promotion square, or from a row next to the square if you choose **Horizontal** under **Settings → Chessboard → Promotion picker**. Press Escape or click away from the pieces to take the move back. This replaces the **Promote to** buttons under the board, on the standard and variant boards.
+- The signed desktop updater acceptance checks now cover unavailable and malformed update metadata and recovery against a restored local feed.
+- For contributors: Spot64 writes the LessonSpec version from the `chess-lesson-spec` package's `SPEC_VERSION` instead of repeating it in each lesson writer.
+- Every board now starts with Spot64's own Satin Wood Staunton pieces on a softer Green and buff board, and Settings offers three more original Staunton finishes plus the Deep Sea and Arcade Robots sets with their own boards; a saved choice stays. On a phone, the board's letters and numbers now show on every square with Black at the bottom too.
+- For contributors: the factor calibration study ran again with a preregistered method and full provenance; the fitted factor thresholds and health meter scales equal the current values, so explanations and meters do not change.
+- For contributors: the Stockfish 11 factor comparison and the engine trace cross-check ran again on Linux and gave the same counts; the docs now name the commit, positions and engine builds of that run.
+
+### Fixed
+
+- On a desktop, a mistake retry on Puzzles and a key-moment retry on Review now open at the top of the window with a board sized to the window's height, instead of a small board under the list.
+- A saved lesson that no longer passes validation is skipped and marked invalid, instead of breaking the training session and the game lesson list.
+- Coaching replays now check the starting position and the search that supplied the cited line. Older lessons keep their explanation when the search cannot be identified (#230).
+- The Linux AppImage starts again after **Restart to update**. It no longer passes the old AppImage's library paths to the new one, which stopped it from starting on Ubuntu 26.04.
+- In the Linux desktop app, a click on a game in Review → Your games opens it again, the Position health words such as "good" no longer break across two lines, and lessons saved by earlier versions name their moves as Kxc3 instead of c2c3.
+- For contributors, the web client's Play test of a move replayed after a takeback no longer fails at random in CI: it waits until the board shows the restored position before making the move.
+- Hint and last-move marks on coach boards now stand out on every board: each mark has a light and a dark ring as well as its tint, so one ring reaches 3:1 contrast against either square colour, in light and dark appearance.
+- For contributors, the Python test that checks both review branches share one narrator deadline no longer fails at random on slow or busy machines: the stalled narrator call moves the event loop clock past a long budget instead of racing a 0.1 s wall-clock deadline.
+- Game review: key moments name moves the way players write them (exd4, not e3d4) and name a better move only when **Retry this moment** accepts it, **Explain lines** names the side that gives checkmate and gives a quiet move's score against line 1, and each explanation's line label no longer covers the start of its text. Lessons stored before this change keep their old text.
+- The Play board before a game now has squares of whole pixels, so its pieces sit in the centre of their squares in the desktop window, and the Satin Wood Staunton White pieces have a darker outline that stands out on both squares of the green board.
+- For contributors: the engine compatibility and comparison benchmarks now record a run identity and refuse to resume a run when the code, configuration, profile, engine binary or network changed.
 
 ## [0.3.0] - 2026-12-09
 
