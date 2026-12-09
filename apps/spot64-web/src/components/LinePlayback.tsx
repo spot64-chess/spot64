@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { playbackFrames, type PlaybackFrame } from './linePlayback';
 import { Button } from './Primitives';
 import './LinePlayback.css';
@@ -22,21 +22,20 @@ interface Props {
   initialStep?: number;
   /** False once the board shows something else: the example stops and forgets its step. */
   active: boolean;
+  /** The board this example drives. On a phone each step brings it into view; with no board nothing scrolls. */
+  board?: RefObject<HTMLElement | null>;
   onFrame: (frame: PlaybackFrame) => void;
 }
 
 /** Room the example's own bar and the phone's bottom bar take at the foot of the window. */
 const BAR_ROOM = 220;
+const PHONE = '(max-width: 959px)';
+/** The page's bottom room for the fixed bar, set while an example is active on a phone. */
+export const ROOM = '--line-playback-room';
 
-function bringBoardIntoView(from: HTMLElement | null) {
+function bringBoardIntoView(board: HTMLElement | null | undefined) {
   // On a phone the board sits above the explanation; show it, and the fixed bar keeps the words beside it.
-  if (!from || !window.matchMedia?.('(max-width: 959px)').matches) return;
-  // The board this example drives is the one nearest to it: walk up to the first container that holds a board.
-  let board: HTMLElement | null = null;
-  for (let node = from.parentElement; node && !board; node = node.parentElement) {
-    board = node.querySelector<HTMLElement>('.coach-board__frame');
-  }
-  if (!board || typeof board.scrollIntoView !== 'function') return;
+  if (!board || !window.matchMedia?.(PHONE).matches || typeof board.scrollIntoView !== 'function') return;
   const box = board.getBoundingClientRect();
   const header = document.querySelector<HTMLElement>('.app-header');
   // A phone's board page keeps its header at the top of the window; the board goes just below it.
@@ -48,18 +47,18 @@ function bringBoardIntoView(from: HTMLElement | null) {
 }
 
 /** Start, pause, step through and replay an example line beside the words that explain it. */
-export function LinePlayback({ fen, moves, explanation = '', label, markMove = false, initialStep, active, onFrame }: Props) {
+export function LinePlayback({ fen, moves, explanation = '', label, markMove = false, initialStep, active, board, onFrame }: Props) {
   const frames = useMemo(() => playbackFrames(fen, moves, explanation, markMove), [fen, moves, explanation, markMove]);
   const last = frames.length - 1;
   const [step, setStep] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
   const emit = useRef(onFrame);
   emit.current = onFrame;
   const opened = useRef(false);
 
   const go = (next: number) => {
-    bringBoardIntoView(root.current);
+    bringBoardIntoView(board?.current);
     setStep(next);
     emit.current(frames[next]);
   };
@@ -68,10 +67,10 @@ export function LinePlayback({ fen, moves, explanation = '', label, markMove = f
     if (opened.current || initialStep === undefined || !active) return;
     opened.current = true;
     const start = Math.min(initialStep, last);
-    bringBoardIntoView(root.current);
+    bringBoardIntoView(board?.current);
     setStep(start);
     emit.current(frames[start]);
-  }, [initialStep, active, last, frames]);
+  }, [initialStep, active, last, frames, board]);
   useEffect(() => {
     if (active) return;
     setStep(null);
@@ -90,12 +89,26 @@ export function LinePlayback({ fen, moves, explanation = '', label, markMove = f
     return () => window.clearTimeout(timer);
   }, [playing, step, frames, last, active]);
 
-  if (last === 0) return null;
   const shown = active && step !== null ? frames[step] : null;
+  const fixed = shown !== null;
+  // On a phone the active bar is fixed at the foot of the window: the page gets the same room at its end,
+  // so the bar never covers the page's last controls.
+  useEffect(() => {
+    const element = bar.current;
+    if (!fixed || !element || !window.matchMedia?.(PHONE).matches) return;
+    const root = document.documentElement;
+    const measure = () => root.style.setProperty(ROOM, `${element.getBoundingClientRect().height}px`);
+    measure();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    observer?.observe(element);
+    return () => { observer?.disconnect(); root.style.removeProperty(ROOM); };
+  }, [fixed]);
+
+  if (last === 0) return null;
   const atPoint = !playing && shown !== null && shown.focus.length > 0 && shown.step < last;
   const toggle = playing ? 'Pause' : shown === null || shown.step === last ? 'Play example' : 'Continue';
-  return <div ref={root} className="line-playback" role="group" aria-label={`Example: ${label}`} data-active={shown ? 'true' : undefined}>
-    <div className="line-playback__bar">
+  return <div className="line-playback" role="group" aria-label={`Example: ${label}`} data-active={shown ? 'true' : undefined}>
+    <div ref={bar} className="line-playback__bar">
       <p className="line-playback__status" role="status" aria-atomic="true">
         {shown === null ? `${last}-move example.`
           : shown.step === 0 ? `Start of the example. Move 0 of ${last}.`
@@ -107,7 +120,7 @@ export function LinePlayback({ fen, moves, explanation = '', label, markMove = f
         <Button variant={playing ? 'secondary' : 'primary'} onClick={() => {
           if (playing) { setPlaying(false); return; }
           if (shown === null || shown.step === last) go(0);
-          else bringBoardIntoView(root.current);
+          else bringBoardIntoView(board?.current);
           setPlaying(true);
         }}>{toggle}</Button>
         <Button disabled={!shown || shown.step === 0} onClick={() => { setPlaying(false); go(shown!.step - 1); }}>Previous move</Button>

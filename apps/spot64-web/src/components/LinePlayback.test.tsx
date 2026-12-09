@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useState } from 'react';
-import { LinePlayback, PLAYBACK_START_MS, PLAYBACK_STEP_MS } from './LinePlayback';
+import { useRef, useState } from 'react';
+import { LinePlayback, PLAYBACK_START_MS, PLAYBACK_STEP_MS, ROOM } from './LinePlayback';
 import type { PlaybackFrame } from './linePlayback';
 
 const FEN = '1b2k3/8/8/4N3/8/8/8/3QK3 w - - 0 1';
@@ -77,27 +77,72 @@ describe('LinePlayback', () => {
     expect(button('Play example')).toBeTruthy();
   });
 
-  it('on a phone, brings into view the board nearest to the example, also on Continue', () => {
+  // Game Review: the example and the key-moment lesson board share the side panel; the review board it drives is outside.
+  function ReviewLayout({ retry, withBoard = true }: { retry: 'none' | 'open' | 'closed'; withBoard?: boolean }) {
+    const board = useRef<HTMLDivElement>(null);
+    return <main>
+      <div className="analysis-desk__board"><div ref={board} className="coach-board__frame" data-testid="review-board" /></div>
+      <div className="analysis-desk__panel">
+        <section><LinePlayback fen={FEN} moves={MOVES} label="Line 1" active board={withBoard ? board : undefined} onFrame={vi.fn()} /></section>
+        {retry !== 'none' && <div role="region" hidden={retry === 'closed'}><div className="coach-board__frame" data-testid="lesson-board" /></div>}
+      </div>
+    </main>;
+  }
+  function onPhone() {
     vi.stubGlobal('scrollBy', vi.fn());
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 959px)', media: query,
       onchange: null, addListener: vi.fn(), removeListener: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn() }));
     const scrolled: Element[] = [];
-    const original = Element.prototype.scrollIntoView;
-    Element.prototype.scrollIntoView = function (this: Element) { scrolled.push(this); };
-    // Two boards on one page, as in Review with a key-moment lesson open: the example drives the second.
-    render(<main>
-      <section><div className="coach-board__frame" data-testid="review-board" /></section>
-      <section><div className="coach-board__frame" data-testid="lesson-board" />
-        <div><LinePlayback fen={FEN} moves={MOVES} label="Line 1" active onFrame={vi.fn()} /></div></section>
-    </main>);
-    const lesson = screen.getByTestId('lesson-board');
-    // jsdom lays nothing out: every box is at 0, so each step counts as out of view.
-    lesson.getBoundingClientRect = () => ({ top: -500, bottom: -100, left: 0, right: 0, width: 0, height: 400, x: 0, y: -500, toJSON: () => ({}) });
+    // jsdom has no scrollIntoView.
+    Element.prototype.scrollIntoView ??= () => undefined;
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) { scrolled.push(this); });
+    return scrolled;
+  }
+  const outOfView = (element: HTMLElement) => {
+    // jsdom lays nothing out: put the board above the window, as after scrolling down to the explanation.
+    element.getBoundingClientRect = () => ({ top: -1900, bottom: -1500, left: 0, right: 0, width: 0, height: 400, x: 0, y: -1900, toJSON: () => ({}) });
+  };
+
+  it.each(['none', 'open', 'closed'] as const)('on a phone, brings the board it drives into view with retry %s, also on Continue', retry => {
+    const scrolled = onPhone();
+    render(<ReviewLayout retry={retry} />);
+    const review = screen.getByTestId('review-board');
+    outOfView(review);
+    if (retry !== 'none') outOfView(screen.getByTestId('lesson-board'));
     fireEvent.click(button('Next move'));
-    expect(scrolled).toEqual([lesson]);
+    expect(scrolled).toEqual([review]);
     fireEvent.click(button('Continue'));
-    expect(scrolled).toEqual([lesson, lesson]);
-    Element.prototype.scrollIntoView = original;
+    expect(scrolled).toEqual([review, review]);
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('scrolls nothing when the caller gives no board', () => {
+    const scrolled = onPhone();
+    render(<ReviewLayout retry="open" withBoard={false} />);
+    outOfView(screen.getByTestId('review-board'));
+    outOfView(screen.getByTestId('lesson-board'));
+    fireEvent.click(button('Next move'));
+    fireEvent.click(button('Continue'));
+    expect(scrolled).toEqual([]);
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('on a phone, gives the page room for the fixed bar only while the example is active', () => {
+    onPhone();
+    const height = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      { top: 0, bottom: 120, left: 0, right: 0, width: 0, height: 120, x: 0, y: 0, toJSON: () => ({}) });
+    const onFrame = vi.fn();
+    render(<Harness onFrame={onFrame} />);
+    const room = () => document.documentElement.style.getPropertyValue(ROOM);
+    expect(room()).toBe('');
+    fireEvent.click(button('Next move'));
+    expect(room()).toBe('120px');
+    fireEvent.click(button('Back to the game'));
+    expect(room()).toBe('');
+    height.mockRestore();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 

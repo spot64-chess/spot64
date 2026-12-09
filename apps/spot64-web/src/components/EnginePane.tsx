@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { Chess } from 'chess.js';
 import type { PositionExplanationClaim, Visualization } from '../api/types';
 import type { Engine } from './useEngine';
@@ -17,6 +17,8 @@ interface Props {
   selectedClaim?: PositionExplanationClaim;
   /** `marks` point at what an example's move does, such as the piece it now defends. */
   onPreview: (moves: string[] | null, claim?: PositionExplanationClaim, marks?: Visualization[]) => void;
+  /** The board the examples drive. */
+  board?: RefObject<HTMLElement | null>;
 }
 
 const engineLineId = (index: number) => `line-${index + 1}`;
@@ -59,7 +61,7 @@ function moveAlong(event: KeyboardEvent<HTMLElement>) {
 }
 
 /** One row per line: the score, then the moves. A row opens to show a long line. */
-export function EnginePane({ engine, fen, onPlay, onPreview, selectedClaim }: Props) {
+export function EnginePane({ engine, fen, onPlay, onPreview, selectedClaim, board }: Props) {
   const { evaluation, explanation } = engine;
   const [hovered, setHovered] = useState<PositionExplanationClaim | null>(null);
   const [opened, setOpened] = useState<{ of: unknown; lines: number[] } | null>(null);
@@ -163,7 +165,7 @@ export function EnginePane({ engine, fen, onPlay, onPreview, selectedClaim }: Pr
                   <span className="analysis-line-claim__line" aria-hidden="true">{label}</span>
                   <span>{claim.text}</span>
                 </button>
-                {selected === claim && <LinePlayback fen={fen} moves={claim.moves} explanation={claim.text} label={label}
+                {selected === claim && <LinePlayback fen={fen} moves={claim.moves} explanation={claim.text} label={label} board={board}
                   active onFrame={frame => {
                     example.current = { claim, moves: frame.moves, marks: frame.marks };
                     onPreview(frame.moves, claim, frame.marks);

@@ -463,3 +463,53 @@ for (const viewport of [{ width: 1919, height: 1024 }, { width: 320, height: 640
     expect(placed).toEqual(explanation.claims.map(() => ({ beside: true, whole: true })));
   });
 }
+
+for (const retry of ['open', 'closed'] as const) {
+  test(`on a phone, an Explain my move example drives the review board with the retry ${retry}, and the bar covers no page control`, async ({ page }) => {
+    // Game Review keeps the explanation and the key-moment lesson board in one panel; the review board is outside it (#206).
+    const gameId = '00000000-0000-0000-0000-000000000001';
+    const review = makeGameReview({ game_id: gameId });
+    await page.route(`**/v1/games/${gameId}/review`, route => route.fulfill({ json: review }));
+    await page.route(`**/v1/games/${gameId}/analysis-status`, route => route.fulfill({ json: { status: 'completed' } }));
+    await page.route(`**/v1/games/${gameId}/review/3/explanation`, route => route.fulfill({ json: {
+      review_id: 'review-1', source_fen: review.moves[2].source_fen,
+      played: { analysis_id: 'after', explanation: 'The bishop aims at f7.', moves: [{ uci: 'f1c4', san: 'Bc4' }, { uci: 'b8c6', san: 'Nc6' }] },
+      preferred: { analysis_id: 'before', explanation: 'The knight attacks e5.', moves: [{ uci: 'g1f3', san: 'Nf3' }, { uci: 'b8c6', san: 'Nc6' }] },
+    } }));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/games/${gameId}/analysis`);
+    await page.getByRole('button', { name: 'Retry this moment' }).click();
+    await expect(page.getByTestId('critical-moment-review')).toBeVisible();
+    if (retry === 'closed') await page.getByRole('button', { name: 'Close retry' }).click();
+    await page.getByRole('button', { name: 'Explain my move' }).click();
+    const example = page.getByRole('group', { name: 'Example: You played' });
+    await example.getByRole('button', { name: 'Next move' }).scrollIntoViewIfNeeded();
+    await example.getByRole('button', { name: 'Next move' }).click();
+    await expect(example.getByRole('status')).toContainText('Move 1 of 2: Bc4.');
+    const board = page.getByTestId('review-board');
+    const header = await page.locator('.app-header').boundingBox();
+    const shown = await board.boundingBox();
+    expect(shown!.y).toBeGreaterThanOrEqual(header!.y + header!.height - 1);
+    expect(shown!.y).toBeLessThan(844 / 2);
+
+    // At the page end, the last control sits above the fixed example bar.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const covered = await page.evaluate(() => {
+      // Skip controls in a box clipped to 1 px, which only a screen reader reaches, and fixed bars, which are not page content.
+      const offPage = (item: HTMLElement) => {
+        for (let node: HTMLElement | null = item; node; node = node.parentElement) {
+          const style = getComputedStyle(node);
+          if (style.position === 'fixed' || (node.getBoundingClientRect().height <= 1 && style.overflow !== 'visible')) return true;
+        }
+        return false;
+      };
+      const controls = [...document.querySelectorAll<HTMLElement>('main button, main a[href], main summary')]
+        .filter(item => item.getClientRects().length && !offPage(item));
+      const last = controls.reduce((low, item) => item.getBoundingClientRect().bottom > low.getBoundingClientRect().bottom ? item : low);
+      const box = last.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return { name: last.textContent?.trim(), covered: !hit || !(last === hit || last.contains(hit)) };
+    });
+    expect(covered).toEqual({ name: expect.any(String), covered: false });
+  });
+}

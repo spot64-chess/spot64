@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Chess, type Move } from 'chess.js';
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
@@ -56,6 +56,8 @@ interface CoachBoardProps {
   lastMove?: string;
   /** Replaces the turn sentence when the board shows something other than the position to play. */
   statusLabel?: string;
+  /** Receives the board's frame, so an example beside the board can bring it into view. */
+  frameRef?: RefObject<HTMLDivElement | null>;
 }
 
 function position(fen: string, pgn?: string): Chess {
@@ -66,7 +68,9 @@ function position(fen: string, pgn?: string): Chess {
 
 export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, preview = false, previewLabel = 'Line preview.',
   resetAfterAttempt = false, deferMoveToParent = false, onMove, selectedPly, onSelectedPlyChange, editableReplay = false, flippable = false, premoveColor, gameEnded = false, showMoves = true,
-  testId = 'coach-board', visualizations = EMPTY_VISUALIZATIONS, controls, flipped: turned, positionLabel, verdict, lastMove, statusLabel }: CoachBoardProps) {
+  testId = 'coach-board', visualizations = EMPTY_VISUALIZATIONS, controls, flipped: turned, positionLabel, verdict, lastMove, statusLabel, frameRef }: CoachBoardProps) {
+  const ownFrame = useRef<HTMLDivElement>(null);
+  const frame = frameRef ?? ownFrame;
   const [ownFlipped, setFlipped] = useState(false);
   const flipped = turned ?? ownFlipped;
   const [helpOpen, setHelpOpen] = useState(false);
@@ -356,7 +360,7 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
   return <div className="coach-board" onKeyDown={event => {
     if (event.key === 'Escape' && premove) { event.preventDefault(); cancelPremove(); }
   }}>
-    <div className="coach-board__frame">
+    <div ref={frame} className="coach-board__frame">
       <div ref={element} data-testid={testId}
         aria-hidden="true"
         aria-busy={!ready || disabled || moving.current || pendingPromotion !== null}
@@ -426,7 +430,7 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
       || !DRAWN_COMMANDS.includes(visualization.command)).map((visualization, index) => <div key={index}>
       <p className="board-visualization-description">{visualization.description}</p>
       {visualization.command === 'animate_line' && visualization.moves?.length ? <LinePlayback fen={lineStart} moves={visualization.moves}
-        explanation={visualization.description} label={visualization.description} markMove active={animation?.line === index}
+        explanation={visualization.description} label={visualization.description} markMove active={animation?.line === index} board={frame}
         onFrame={frame => setAnimation({ line: index, fen: frame.fen, step: frame.step, marks: frame.marks })} /> : null}
       {visualization.command === 'animate_line' && animation?.line === index && <button type="button" onClick={() => setAnimation(null)}>Return to original position</button>}
     </div>)}

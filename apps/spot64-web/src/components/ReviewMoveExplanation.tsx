@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, type RefObject } from 'react';
 import { ApiClient } from '../api/client';
 import type { GameMoveReviewRead, ReviewBranchRead, ReviewComparisonRead, Visualization } from '../api/types';
 import { errorNotice } from './ErrorNotice';
@@ -11,6 +11,8 @@ interface Props {
   preview: string[] | null;
   /** `marks` point at what an example's move does, such as the piece it now defends. */
   onPreview: (moves: string[] | null, marks?: Visualization[]) => void;
+  /** The review board the examples drive. */
+  board?: RefObject<HTMLElement | null>;
 }
 
 // One moves array per branch, so a render does not rebuild the example and restart its timer.
@@ -21,7 +23,7 @@ function movesOf(line: ReviewBranchRead): string[] {
   return moves;
 }
 
-export function ReviewMoveExplanation({ gameId, move, preview, onPreview }: Props) {
+export function ReviewMoveExplanation({ gameId, move, preview, onPreview, board }: Props) {
   const [result, setResult] = useState<ReviewComparisonRead | null>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<ReactNode>(null);
@@ -44,7 +46,7 @@ export function ReviewMoveExplanation({ gameId, move, preview, onPreview }: Prop
   const branch = (title: string, line: ReviewBranchRead) => <div role="group" aria-label={title}>
     <h4>{title} · {number}{black ? '…' : '.'} {line.moves[0].san}</h4>
     <p>{line.explanation}</p>
-    <LinePlayback fen={move.source_fen} moves={movesOf(line)} explanation={line.explanation} label={title}
+    <LinePlayback fen={move.source_fen} moves={movesOf(line)} explanation={line.explanation} label={title} board={board}
       active={playing === title && preview !== null}
       onFrame={frame => { setPlaying(title); onPreview(frame.moves, frame.marks); }} />
     <details><summary>Show moves on the board</summary>

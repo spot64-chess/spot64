@@ -99,6 +99,7 @@ function FreeAnalysis({ onPlayFromHere }: Pick<AnalysisScreenProps, 'onPlayFromH
 
 function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps, 'onPlayFromHere'> & { hidden: boolean }) {
   const fenField = useRef<HTMLInputElement>(null);
+  const boardFrame = useRef<HTMLDivElement>(null);
   const revision = useRef(0);
   const loadGeneration = useRef(0);
   const [study, setStudy] = useState(() => {
@@ -233,9 +234,9 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
         positionLabel={selected === 0 ? 'Start position.' : `After ${analysisMoveLabel(tree, selected)}.`}
         verdict={ended === null && best ? evaluationVerdict(best) : null}
         visualizations={shownLine ? preview?.marks : undefined}
-        onMove={uci => handleMoves([uci])} disabled={loading} testId="free-analysis-board" />}
+        onMove={uci => handleMoves([uci])} disabled={loading} testId="free-analysis-board" frameRef={boardFrame} />}
       panes={<>
-        <EnginePane engine={engine} fen={fen} selectedClaim={preview?.claim}
+        <EnginePane engine={engine} fen={fen} selectedClaim={preview?.claim} board={boardFrame}
           onPreview={(moves, claim, marks) => setPreview(moves && { revision: study.revision, moves, claim, marks })}
           onPlay={moves => {
             if (study.revision !== revision.current) return;

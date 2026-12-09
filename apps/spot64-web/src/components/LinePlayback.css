@@ -19,3 +19,7 @@
     border-top: 1px solid var(--brass); box-shadow: 0 -3px 10px var(--piece-lift);
   }
 }
+/* The fixed bar takes this room at the foot of the window; the page ends that much lower, so its last controls scroll clear of the bar. */
+@media (max-width: 959px) {
+  body { padding-bottom: var(--line-playback-room, 0px); }
+}

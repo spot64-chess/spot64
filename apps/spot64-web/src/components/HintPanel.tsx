@@ -1,5 +1,5 @@
 import { errorNotice } from './ErrorNotice';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { LinePlayback } from './LinePlayback';
 import type { PlaybackFrame } from './linePlayback';
@@ -9,8 +9,10 @@ import { Panel } from './Primitives';
 
 export interface HintPreview { sourceFen: string; fen: string; visualizations: Visualization[] }
 
-export function HintPanel({ playerId, sessionId, fen, disabled = false, onPreview, onRecorded }: {
+export function HintPanel({ playerId, sessionId, fen, disabled = false, onPreview, onRecorded, board }: {
   playerId: string; sessionId?: string; fen: string; disabled?: boolean;
+  /** The game board the candidate examples drive. */
+  board?: RefObject<HTMLElement | null>;
   onPreview: (preview: HintPreview | null) => void;
   /** The server has recorded a hint for this session, also when its text is no longer shown. */
   onRecorded?: (sessionId: string) => void;
@@ -103,7 +105,7 @@ export function HintPanel({ playerId, sessionId, fen, disabled = false, onPrevie
         <button type="button" aria-expanded={selection?.candidate === index} onClick={() => setSelection({ candidate: index, step: 1 })}>Preview candidate {index + 1}</button>
         {selection?.candidate === index && <LinePlayback key={`${result.fen}-${index}`} fen={result.fen} moves={candidate.line}
           explanation={[candidate.san, ...candidate.reasons.flatMap(reason => [reason.description, ...reason.squares])].join(' ')}
-          label={`Candidate ${index + 1}`} markMove initialStep={1} active onFrame={frame => show(index, frame)} />}
+          label={`Candidate ${index + 1}`} board={board} markMove initialStep={1} active onFrame={frame => show(index, frame)} />}
       </li>)}</ol>
       <button type="button" onClick={() => { setSelection(null); onPreview({ sourceFen: fen, fen, visualizations: arrows(result) }); }}>Return to game position</button>
       </>}

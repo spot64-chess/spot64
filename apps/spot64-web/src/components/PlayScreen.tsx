@@ -135,6 +135,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
   const sessionRef = useRef<PlaySessionRead | null>(initialSession || null);
   const queuedMoveNeedsRefreshRef = useRef(new Set<string>());
   const movePendingRef = useRef(false);
+  const boardFrame = useRef<HTMLDivElement>(null);
   const opponentPendingRef = useRef(false);
   const failedOpponentVersions = useRef(new Set<string>());
   const resumedClockVersions = useRef(new Set<string>());
@@ -1439,7 +1440,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       {!session && !resuming && !refreshSessionId && <SetupBoard bottom={playerColor === 'black' ? 'black' : 'white'} />}
       {session && <div className="board-workspace__board">
       <CoachBoard
-        fen={boardPosition.fen} pgn={boardPosition.pgn}
+        fen={boardPosition.fen} pgn={boardPosition.pgn} frameRef={boardFrame}
         showMoves={false}
         controls={dock}
         {...(currentHint ? { fen: currentHint.fen, pgn: currentHint.fen === boardPosition.fen ? boardPosition.pgn : undefined, visualizations: currentHint.visualizations } : {})}
@@ -1648,7 +1649,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
         {session.clock ? <p>Hints and coach review do not pause the clock.</p> : null}
       {session?.clock && session.status === 'active' ? <p>Takebacks are unavailable in timed games.</p> : null}
       </div> : null}
-      {session?.status === 'active' && <HintPanel playerId={session.player_id} sessionId={session.id}
+      {session?.status === 'active' && <HintPanel playerId={session.player_id} sessionId={session.id} board={boardFrame}
         fen={boardPosition.fen} onPreview={handleHintPreview} onRecorded={handleHintRecorded}
         disabled={browsing || movePending || opponentPending || resigning || takingBack || assistance !== null || criticalInterruption !== null ||
           (sessionPlayerColor(session) !== undefined && chessRef.current.turn() !==

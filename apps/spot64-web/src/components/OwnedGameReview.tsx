@@ -115,6 +115,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   const [error, setError] = useState<ReactNode>(null);
   const [deleteTitle, setDeleteTitle] = useState<string | null>(null);
   const [deleted, setDeleted] = useState(false);
+  const boardFrame = useRef<HTMLDivElement>(null);
   const retryPanel = useRef<HTMLDivElement>(null);
   const retryButton = useRef<HTMLButtonElement | null>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
@@ -311,11 +312,11 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
         score={best ? evaluationLabel(best) : probability === null ? null : `${Math.round(probability * 100)}%`}
         board={(bar, flipped) => <div className="owned-review-board">
           <CoachBoard controls={bar} flipped={flipped} fen={review.initial_fen} pgn={replay.pgn} selectedPly={replay.selectedPly} preview={preview?.id === selected}
-            orientation={review.owner_color ?? 'white'} disabled testId="review-board" showMoves={false}
+            orientation={review.owner_color ?? 'white'} disabled testId="review-board" showMoves={false} frameRef={boardFrame}
             visualizations={preview?.id === selected ? preview.marks : undefined} />
         </div>}
         panes={<>
-          <EnginePane engine={engine} fen={selectedFen!} selectedClaim={preview?.claim}
+          <EnginePane engine={engine} fen={selectedFen!} selectedClaim={preview?.claim} board={boardFrame}
             onPreview={(moves, claim, marks) => setPreview(moves && { id: selected, moves, claim, marks })}
             onPlay={line => {
               try {
@@ -353,7 +354,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
         </>}
         panel={<>
           {selectedMove?.is_owner_move && selectedMove.before_probability !== null &&
-            <ReviewMoveExplanation key={`${gameId}-${selected}`} gameId={gameId} move={selectedMove}
+            <ReviewMoveExplanation key={`${gameId}-${selected}`} gameId={gameId} move={selectedMove} board={boardFrame}
               preview={preview?.id === selected && preview.from === selected - 1 ? preview.moves : null}
               onPreview={(moves, marks) => setPreview(moves && { id: selected, from: selected - 1, moves, marks })} />}
           <section className="review-summary" aria-label="Owner move summary">
