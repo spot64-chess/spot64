@@ -9,8 +9,29 @@ if [[ ! "$port" =~ ^[1-9][0-9]{3,4}$ ]] || ((port < 1024 || port > 65535)); then
   exit 2
 fi
 
-# Fail before starting anything if a caller already owns the listening port.
-uv run --offline --no-sync python -c 'import socket, sys; s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", int(sys.argv[1]))); s.close()' "$port"
+# Refuse a listening socket before building. On macOS, SO_REUSEADDR alone
+# can still bind a specific interface when a wildcard listener owns the port.
+instance="$(uv run --offline --no-sync python - "$port" <<'PY'
+import socket
+import sys
+import uuid
+
+port = int(sys.argv[1])
+for host in ("127.0.0.1", "::1"):
+    try:
+        with socket.create_connection((host, port), timeout=0.5):
+            sys.exit(f"Demo port {port} is already in use. Choose another with DEMO_PORT.")
+    except OSError:
+        pass
+with socket.socket() as sock:
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        sock.bind(("127.0.0.1", port))
+    except OSError:
+        sys.exit(f"Demo port {port} is unavailable. Choose another with DEMO_PORT.")
+print(uuid.uuid4())
+PY
+)"
 
 # Monitor mode puts each background job in its own process group.
 set -m
@@ -19,6 +40,7 @@ runner=""
 cleanup() {
   trap - EXIT
   trap '' INT TERM
+  set +m
   for pid in "$runner" "$server"; do
     if [[ -n "$pid" ]]; then kill -TERM -- "-$pid" 2>/dev/null || true; fi
   done
@@ -41,10 +63,13 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-bash tests/design/serve.sh "$port" &
+bash tests/design/serve.sh "$port" "$instance" &
 server=$!
 deadline=$((SECONDS + 240))
-until curl --noproxy '*' --fail --silent --max-time 1 "http://127.0.0.1:$port/health" >/dev/null; do
+# Another server could claim the port during the build. Only the dist built
+# by this launch has the matching instance file; never seed a different app.
+until [[ "$(curl --noproxy '*' --fail --silent --max-time 1 "http://127.0.0.1:$port/demo-instance.txt")" == "$instance" ]] &&
+      curl --noproxy '*' --fail --silent --max-time 1 "http://127.0.0.1:$port/health" >/dev/null; do
   if ! kill -0 "$server" 2>/dev/null || ((SECONDS >= deadline)); then
     echo 'Offline demo server failed to start' >&2
     exit 1

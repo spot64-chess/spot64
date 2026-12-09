@@ -25,6 +25,9 @@ export SPOT64_DATABASE_URL="sqlite:///$data/spot64.db" SPOT64_DATA_DIR="$data"
 export SPOT64_ANALYSIS_DAILY_QUOTA=1000 SPOT64_WEB_DIST="$data/dist"
 
 (cd apps/spot64-web && pnpm exec vite build --outDir "$data/dist")
+# The offline demo checks that it reached this specific disposable build.
+# The design suites call this script without a second argument.
+if [[ -n "${2:-}" ]]; then printf '%s\n' "$2" > "$data/dist/demo-instance.txt"; fi
 uv run --no-sync python apps/spot64-web/tests/design/make-puzzles.py "$data/puzzles.csv.zst"
 uv run --no-sync spot64-cli puzzles import "$data/puzzles.csv.zst"
 uv run --no-sync spot64-cli serve --no-browser --port "$port" &
