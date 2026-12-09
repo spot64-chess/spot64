@@ -277,6 +277,29 @@ def test_range_crosses_fragment_migration(repo: Path) -> None:
     assert range_notes(repo, preview, migrated) == "### Fixed\n\n- New fix since Preview.\n"
 
 
+def test_fragment_merged_after_migration_is_one_note(repo: Path) -> None:
+    historic = "## [0.3.0]\n\n### Added\n\n- Shipped in Stable.\n"
+    changelog(repo, historic)
+    fragment(repo, "preview", "### Changed\n\n- Shipped in Preview.\n")
+    preview = commit(repo)
+    (repo / "changelog.d" / "preview.md").unlink()
+    unreleased = "## [Unreleased]\n\n### Changed\n\n- Shipped in Preview.\n\n"
+    changelog(repo, unreleased + historic)
+    migrated = commit(repo)
+    fragment(repo, "late", "### Fixed\n\n- Late fragment.\n")
+    late = commit(repo)
+    assert range_notes(repo, preview, late) == "### Fixed\n\n- Late fragment.\n"
+    assert range_notes(repo, migrated, late) == "### Fixed\n\n- Late fragment.\n"
+    assert range_notes(repo, preview, late, include_released=True) == (
+        "### Fixed\n\n- Late fragment.\n"
+    )
+    (repo / "changelog.d" / "late.md").unlink()
+    changelog(repo, unreleased + "### Fixed\n\n- Late fragment.\n\n" + historic)
+    moved = commit(repo)
+    assert range_notes(repo, late, moved) == ""
+    assert range_notes(repo, preview, moved) == "### Fixed\n\n- Late fragment.\n"
+
+
 @pytest.mark.parametrize(
     "text",
     [

@@ -212,11 +212,19 @@ def range_notes(
     old_unreleased, old_released = _changelog(root, previous) if previous else (None, [])
     prior = (old_unreleased or []) + old_released
     current = (unreleased or []) + released
-    if new or unreleased is None:
+    if unreleased is None:
         entries = _legacy_range(root, previous, head, old, new, prior, current)
     else:
+        # A fragment that merged after the migration still counts as a change
+        # until someone moves its line under [Unreleased]. Fragments stay
+        # immutable; the migration itself deletes them, so deletion is allowed.
+        for name in sorted(old.keys() & new.keys()):
+            if old[name] != new[name]:
+                raise ValueError(f"Immutable change fragment modified: {name}")
+        stray = [_fragment(root, name, oid) for name, oid in sorted(new.items())]
         prior.extend(_fragment(root, name, oid) for name, oid in old.items())
-        entries = _new_entries(prior, current, current if include_released else unreleased)
+        candidates = (current if include_released else unreleased) + stray
+        entries = _new_entries(prior, current + stray, candidates)
 
     groups: dict[str, list[str]] = defaultdict(list)
     for category, line in entries:
