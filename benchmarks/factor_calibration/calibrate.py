@@ -52,9 +52,11 @@ from __future__ import annotations
 
 import argparse
 import bisect
+import hashlib
 import json
 import math
 import statistics
+import subprocess
 import sys
 from collections import Counter
 from collections.abc import Mapping, Sequence
@@ -647,12 +649,79 @@ def health_source(scales: Mapping[str, HealthScale]) -> str:
     )
 
 
+# --- Provenance ---------------------------------------------------------------
+
+
+def fit_settings() -> dict[str, Any]:
+    """Every setting of the fit, the health scale and the class map."""
+    return {
+        "quantiles": list(QUANTILES),
+        "step": STEP,
+        "floor": FLOOR,
+        "floors": list(FLOORS),
+        "placeholder_code": PLACEHOLDER_CODE,
+        "expected": {code: sorted(groups) for code, groups in EXPECTED.items()},
+        "health": {
+            "full_quantile": HEALTH_FULL_QUANTILE,
+            "empty_quantile": HEALTH_EMPTY_QUANTILE,
+            "min": HEALTH_MIN,
+            "level_cp": LEVEL_CP,
+            "trouble_cp": TROUBLE_CP,
+            "game_from_ply": GAME_FROM_PLY,
+        },
+    }
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _git(*args: str) -> str:
+    return subprocess.run(
+        ["git", *args], cwd=REPO_ROOT, check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+def result_provenance(script: Path, output: Path | None) -> dict[str, Any]:
+    """Commit, clean-tree flag, input, config and engine digests of a result file."""
+    inputs = {path for path in SETS.values()} | {GAMES}
+    paths = ["src", "benchmarks"]
+    if output is not None and output.resolve().is_relative_to(REPO_ROOT):
+        paths.append(f":(exclude){output.resolve().relative_to(REPO_ROOT).as_posix()}")
+    engines: dict[str, Any] = {}
+    for name, path in SETS.items():
+        engine = json.loads(path.read_text(encoding="utf-8")).get("engine") or {}
+        engines[name] = {
+            "id_name": engine.get("id_name"),
+            "binary_sha256": engine.get("binary_sha256"),
+        }
+    settings = fit_settings()
+    return {
+        "commit": _git("rev-parse", "HEAD"),
+        "dirty": bool(_git("status", "--porcelain", "--", *paths)),
+        "script": script.resolve().relative_to(REPO_ROOT).as_posix(),
+        "script_sha256": _sha256(script),
+        "inputs": {
+            path.relative_to(REPO_ROOT).as_posix(): _sha256(path) for path in sorted(inputs)
+        },
+        "config": settings,
+        "config_sha256": hashlib.sha256(
+            json.dumps(settings, sort_keys=True).encode("utf-8")
+        ).hexdigest(),
+        # Per set, the engine its records name; the benchmark set records none.
+        "engines": engines,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--check", action="store_true", help="fail if FACTOR_CONFIG or HEALTH_SCALE differs"
     )
     parser.add_argument("--json", type=Path, help="write the fit and per-position facts")
+    parser.add_argument(
+        "--out", type=Path, help="write the provenance, fit, tables and facts (JSON)"
+    )
     args = parser.parse_args()
     measured = measure_all()
     fit = choose_quantile(measured)
@@ -669,17 +738,39 @@ def main() -> None:
         if not same_health:
             print("HEALTH_SCALE differs from the fit", file=sys.stderr)
         sys.exit(0 if same and same_health else 1)
+    tables = {
+        "health": health_table(samples, scales),
+        "sweep": sweep_table(measured),
+        "floor": floor_table(measured),
+        "null": null_table(measured, fit),
+        "report": report(measured, config),
+    }
     print(json.dumps(fit, indent=1, sort_keys=True))
     print(health_source(scales))
-    print(health_table(samples, scales))
-    print(sweep_table(measured))
-    print(floor_table(measured))
-    print(null_table(measured, fit))
-    print(report(measured, config))
-    if args.json:
-        args.json.write_text(
+    for table in tables.values():
+        print(table)
+    for path in (args.json, args.out):
+        if path is None:
+            continue
+        extra: dict[str, Any] = {}
+        if path == args.out:
+            extra = {
+                "provenance": result_provenance(Path(__file__), path),
+                "health_scale": {
+                    name: {"full": scale.full, "empty": scale.empty}
+                    for name, scale in scales.items()
+                },
+                "same_as_constants": {
+                    "factor_config": dict(config.thresholds) == dict(FACTOR_CONFIG.thresholds)
+                    and dict(config.overrides) == dict(FACTOR_CONFIG.overrides),
+                    "health_scale": scales == dict(HEALTH_SCALE),
+                },
+                "tables": tables,
+            }
+        path.write_text(
             json.dumps(
                 {
+                    **extra,
                     "fit": fit,
                     "positions": [
                         {
@@ -694,6 +785,7 @@ def main() -> None:
                     ],
                 },
                 indent=1,
+                sort_keys=True,
             )
             + "\n",
             encoding="utf-8",
