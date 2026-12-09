@@ -8,7 +8,7 @@ Position sets (``SETS``):
 
 - ``benchmark``: the 50 narrator-benchmark positions (recorded Stockfish searches);
 - ``caissa``: the same games and moves with Caissa 2.0 evidence (``positions-caissa.json``);
-- ``slow``: mistakes from Lichess games lost slowly (``positions.json`` in this directory);
+- ``slow``: mistakes from Lichess games lost slowly (``RECORDS``: ``runs/2026-12/positions.json``);
 - ``null``: moves from the same games that the engine scores as equal to its best move.
 
 Every position is measured as the pipeline measures it: ``build_narrator_facts``
@@ -86,11 +86,15 @@ from spot64.explanations.facts import build_narrator_facts
 from spot64.learning.evidence.models import Evidence
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+# The recorded calibration positions of the 2026-12 run (issue #7), pinned by
+# SHA-256; ``positions.json`` beside this file holds the ported records.
+RECORDS = REPO_ROOT / "benchmarks/factor_calibration/runs/2026-12/positions.json"
+RECORDS_SHA256 = "9926f950ab576c3966a7f19afb0e4adc59bda7c598adf12644ce74a597a3e732"
 SETS: Mapping[str, Path] = {
     "benchmark": REPO_ROOT / "benchmarks/narrator/positions.json",
     "caissa": REPO_ROOT / "benchmarks/narrator/positions-caissa.json",
-    "slow": REPO_ROOT / "benchmarks/factor_calibration/positions.json",
-    "null": REPO_ROOT / "benchmarks/factor_calibration/positions.json",
+    "slow": RECORDS,
+    "null": RECORDS,
 }
 PLACEHOLDER_CODE = "threat_processing.missed_capture"
 SLOW_CLASS = "slow_loss (no tactical diagnosis)"
@@ -128,7 +132,10 @@ class Measurement:
 
 
 def _samples(name: str) -> list[dict[str, Any]]:
-    data = json.loads(SETS[name].read_text(encoding="utf-8"))
+    raw = SETS[name].read_bytes()
+    if SETS[name] == RECORDS and hashlib.sha256(raw).hexdigest() != RECORDS_SHA256:
+        raise ValueError(f"{RECORDS} does not match its pinned SHA-256 {RECORDS_SHA256}")
+    data = json.loads(raw.decode("utf-8"))
     positions: list[dict[str, Any]] = data["positions"]
     if name in ("slow", "null"):
         return [p for p in positions if p["set"] == name]
