@@ -104,6 +104,8 @@ def _changelog(root: Path, sha: str) -> tuple[list[tuple[str, str]] | None, list
                 raise ValueError(f"Expected a category and a nonempty Unreleased bullet: {line}")
             if category:
                 entries.append((category, line))
+        elif entries is unreleased and line:
+            raise ValueError(f"Expected one '- ' bullet per line under Unreleased: {line}")
     return unreleased, released
 
 

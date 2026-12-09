@@ -287,6 +287,11 @@ def test_range_crosses_fragment_migration(repo: Path) -> None:
         "## [Unreleased]\n\n###Added\n\n- Missing category space.\n",
         "## [Unreleased]\n\n- Missing category.\n",
         "## [Unreleased]\n\n### Added\n\n- \n",
+        "## [Unreleased]\n\n### Added\n\n* Star bullet.\n",
+        "## [Unreleased]\n\n### Added\n\n1. Numbered bullet.\n",
+        "## [Unreleased]\n\n### Added\n\nA prose line.\n",
+        "## [Unreleased]\n\n### Added\n\n- Parent.\n  - Nested bullet.\n",
+        "## [Unreleased]\n\n### Added\n\n- A hard-wrapped\n  bullet.\n",
     ],
 )
 def test_invalid_unreleased_headings_or_bullets(repo: Path, text: str) -> None:
