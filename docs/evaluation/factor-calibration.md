@@ -2,12 +2,12 @@
 
 Status: measured again on 2026-12-09, linux-5090, for [issue #7](https://github.com/spot64-chess/spot64/issues/7). No LLM call was made. This report measures factor facts, not teaching quality.
 
-**The 2026-12 run.** The method was preregistered before the recording ([PREREGISTRATION.md](../../benchmarks/factor_calibration/PREREGISTRATION.md), commit `e52f8c1`). The positions were recorded from a clean tree at that commit, and the fit and the hand check ran from a clean tree at `290f487`. Records, in `benchmarks/factor_calibration/runs/2026-12/`:
+**The 2026-12 run.** The method was preregistered before the recording ([PREREGISTRATION.md](../../benchmarks/factor_calibration/PREREGISTRATION.md), commit `e52f8c1`). The positions were recorded from a clean tree at that commit, and the fit and the hand check ran from a clean tree at `2ba51df`. Records, in `benchmarks/factor_calibration/runs/2026-12/`:
 
 | File | Content | Provenance |
 |---|---|---|
 | `positions.json` | the `slow` and `null` positions | commit `e52f8c1`, clean tree, SHA-256 of `games.json`, the script and the search config, engine binary SHA-256 |
-| `calibrate.json` | the fit, the health scale, the tables below and the facts per position | commit `290f487`, clean tree, SHA-256 of every input file, of the script and of the fit config, the engine binary and network digests each input names |
+| `calibrate.json` | the fit, the health scale, the tables below and the facts per position | commit `2ba51df`, clean tree, SHA-256 of every input file, of the script and of the fit config, the engine binary and network digests each input names |
 | `hand-check.md` | the 20 hand-check positions | as `calibrate.json` |
 
 `calibrate.py` reads `runs/2026-12/positions.json` and refuses it when its SHA-256 differs from the pinned value (`RECORDS_SHA256`); a `.gitattributes` in `benchmarks/factor_calibration` keeps the run files LF on every checkout.
