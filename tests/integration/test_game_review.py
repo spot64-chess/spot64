@@ -86,17 +86,30 @@ async def test_supported_review_branches_share_one_narrator_deadline(
         Branch(uuid4(), ("h4f2", "e2f2", "b4c3"), 124),
         Branch(uuid4(), ("h4e4", "e2d1"), 188),
     )
-    monkeypatch.setenv("SPOT64_LOCAL_LLM_TIMEOUT_SECONDS", "0.1")
+    # The shared budget is far longer than any machine needs for the rest of the
+    # review, and the stalled call moves the loop clock past it, so which call
+    # runs out of time never depends on how fast the machine is.
+    budget = 60.0
+    monkeypatch.setenv("SPOT64_LOCAL_LLM_TIMEOUT_SECONDS", str(budget))
     template = await explain_review_comparison(comparison, None)
     assert template.preferred is not None
     assert "attacks the rook on a1" in template.played.explanation
     assert "checks the king on e2" in template.preferred.explanation
     lipschuetz_assessment.reset_mock()
     searches_before_dispatch = []
+    loop = asyncio.get_running_loop()
+    real_time = loop.time
+    skipped = 0.0
+    monkeypatch.setattr(loop, "time", lambda: real_time() + skipped)
 
     async def generate(request: ExplanationRequest) -> GeneratedExplanation:
+        nonlocal skipped
         searches_before_dispatch.append(lipschuetz_assessment.await_count)
         if len(searches_before_dispatch) >= stall_on:
+            # The deadline was set before this call started, so moving the clock by
+            # the whole budget always passes it. Keep the hang guard two seconds out.
+            skipped += budget
+            guard.reschedule(loop.time() + 2)
             await asyncio.Event().wait()
         return GeneratedExplanation(
             claims=(
@@ -111,7 +124,8 @@ async def test_supported_review_branches_share_one_narrator_deadline(
 
     provider = AsyncMock()
     provider.generate.side_effect = generate
-    async with asyncio.timeout(2):
+    guard = asyncio.timeout(2)
+    async with guard:
         result = await explain_review_comparison(comparison, provider)
     assert provider.generate.await_count == stall_on
     assert searches_before_dispatch == [1] * stall_on
