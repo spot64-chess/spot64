@@ -65,7 +65,7 @@ async def test_default_disabled_llm_renders_the_template() -> None:
     explanation = await resolve_explanation(diagnosis, evidence, _FEN, environment={})
 
     assert "e7" in explanation.text
-    assert "g1f3" in explanation.text
+    assert "Nf3" in explanation.text
     assert explanation.deterministic_text == explanation.text
 
 
@@ -174,7 +174,7 @@ async def test_ungrounded_generation_falls_back_to_the_template(tmp_path: Path) 
         )
 
     assert "e7" in explanation.text
-    assert "g1f3" in explanation.text
+    assert "Nf3" in explanation.text
     assert explanation.text != "Your queen on h4 was hanging."
 
 

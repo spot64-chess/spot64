@@ -1,0 +1,303 @@
+{
+  "provenance": {
+    "commit": "5771a31f4dde998c95f799391a5b46fb44a5549b",
+    "dirty": false,
+    "inputs_sha256": {
+      "factor-clusters-v1/signed-score-patterns/half-pawn/big-cluster/four-tests/explore-56/assignments.csv": "c3778db9d755a48ac521432d7bf7d47f6644532bd6d8070245d127c75369e2c1",
+      "factor-clusters-v1/signed-score-patterns/half-pawn/big-cluster/four-tests/explore-56/motif-map/review/all-groups.html": "38aa0d0f17e98b9d52ea3f0426a280f00307ff2476dd8080a26425ec8d6ecc97",
+      "coach-experiment-v1/game_split.csv": "41690f370e9bfcc5ccbad8bbc8e4b471c161403f8cfed50a42631b17824b8294",
+      "registry.sqlite": "3242e77fb699e83d71da99d83551682f99f12d43d6286e8e30138d85e6607f75"
+    },
+    "engine": {
+      "contempt": 0,
+      "depth": 12,
+      "fresh_hash": true,
+      "hash_mib": 16,
+      "multipv": 1,
+      "name": "Stockfish 11 64 POPCNT",
+      "python_chess": "1.11.2",
+      "sha256": "4d3ae69a83fe356e9a20e33bbbebbec839e7f122e9048d4a182c0a21f1049474",
+      "threads": 1
+    },
+    "network_sha256": null,
+    "evidence_plies": 12,
+    "config_sha256": "c6ecf14cac669b4c858a4c26914f2155e6c1e30186b81d487807c5a1ace329ad"
+  },
+  "cases": [
+    {
+      "position": 2404,
+      "group": 12,
+      "outcome": "works",
+      "fen": "r1bk1nr1/pp1n2qp/2p2p1R/8/3PNN2/Q7/PPP2PP1/2K1R3 w - - 3 21",
+      "cp_white": 905,
+      "pv": [
+        "e4d6",
+        "g7h6",
+        "d6f7",
+        "d8c7",
+        "f7h6",
+        "g8g5",
+        "h6f7",
+        "a7a5"
+      ],
+      "pv_san": "21. Nd6 Qxh6 22. Nf7+ Kc7 23. Nxh6 Rg5 24. Nf7 a5",
+      "evidence": [
+        "e4d6",
+        "g7h6",
+        "d6f7",
+        "d8c7",
+        "f7h6"
+      ],
+      "explanation": "22. Nf7+ puts White’s knight on f7, where it attacks the king and the queen on h6. 22...Kc7 moves the king, and the knight takes the queen with 23. Nxh6.",
+      "book_notes": [
+        {
+          "white": "Alekhine, Alexander",
+          "black": "Fahrni, Hans",
+          "event": "DSB Kongress-19 Meisterturnier-18",
+          "date": "1914.08.01",
+          "annotator": "Alexander Alekhine, My Best Games of Chess 1908–1923 (1927)",
+          "move": "Qg7",
+          "at": "before this position",
+          "note": "If 20. ....Q—K 2; 21. Q—R 5 ch, P—Kt 3; 22. Q—B 3 and wins."
+        },
+        {
+          "white": "Alekhine, Alexander",
+          "black": "Fahrni, Hans",
+          "event": "DSB Kongress-19 Meisterturnier-18",
+          "date": "1914.08.01",
+          "annotator": "Alexander Alekhine, My Best Games of Chess 1908–1923 (1927)",
+          "move": "Nd6",
+          "at": "on the move from here",
+          "note": "Forcing the win of the Queen, or else mate, e.g.: 22. ....Q—Q 2; 23. Kt x P; or 22. ....Kt—B 5; 23. Q—B 5, Q—B 2; 24. R x P."
+        }
+      ]
+    },
+    {
+      "position": 12592,
+      "group": 12,
+      "outcome": "works",
+      "fen": "r3kb2/ppp2r2/4b1p1/3Np3/2Pnp1q1/2Q4N/PP1P1PPP/R1B2RK1 b q - 4 15",
+      "cp_white": -931,
+      "pv": [
+        "d4e2",
+        "g1h1",
+        "e2c3",
+        "d5c3",
+        "e6c4",
+        "f1e1",
+        "c4d3",
+        "e1e3",
+        "f8e7",
+        "e3e1",
+        "e8c8",
+        "c3d1",
+        "e7d6",
+        "d1e3"
+      ],
+      "pv_san": "15...Ne2+ 16. Kh1 Nxc3 17. Nxc3 Bxc4 18. Re1 Bd3 19. Re3 Be7 20. Re1 O-O-O 21. Nd1 Bd6 22. Ne3",
+      "evidence": [
+        "d4e2",
+        "g1h1",
+        "e2c3",
+        "d5c3"
+      ],
+      "explanation": "15...Ne2+ puts Black’s knight on e2, where it attacks the king and the queen on c3. 16. Kh1 moves the king, and the knight takes the queen with 16...Nxc3. White takes back with 17. Nxc3.",
+      "book_notes": [
+        {
+          "white": "NN",
+          "black": "NN",
+          "event": "Chess Made Easy (1750), Book I, Part III, Game V",
+          "date": "????.??.??",
+          "annotator": "Gioachino Greco, Chess Made Easy (1750)",
+          "move": "Ne2+",
+          "at": "on the move from here",
+          "note": "[Book I, Part III, Game V]\nOn E and D."
+        },
+        {
+          "white": "NN,",
+          "black": "Greco, Gioacchino",
+          "event": "Greco",
+          "date": "1620.??.??",
+          "annotator": "Louis Hoffmann, The Games of Greco (1900)",
+          "move": "O-O",
+          "at": "before this position",
+          "note": "If 15. K—B1, 15 Q—Q8 mates. If 15. Q—K3, then 15. . . . Kt—B7 ch. wins Q. If 15. P—KB3, 15 Q X KtP again threatens mate at K7."
+        },
+        {
+          "white": "NN,",
+          "black": "Greco, Gioacchino",
+          "event": "Greco",
+          "date": "1620.??.??",
+          "annotator": "Louis Hoffmann, The Games of Greco (1900)",
+          "move": "Ne2+",
+          "at": "on the move from here",
+          "note": "And wins Q."
+        }
+      ]
+    },
+    {
+      "position": 26497,
+      "group": 1,
+      "outcome": "works",
+      "fen": "r1bB1rk1/pp1p2pp/1b2p3/8/NP4n1/P2B3n/2P1N1PP/R2Q1R1K b - - 3 17",
+      "cp_white": -320,
+      "pv": [
+        "g4f2",
+        "f1f2",
+        "h3f2",
+        "h1g1",
+        "b6e3",
+        "d8g5",
+        "f2d1",
+        "g5e3",
+        "d1e3",
+        "a1e1",
+        "b7b5",
+        "a4c5",
+        "a7a5",
+        "d3b5",
+        "e3c2",
+        "e1d1",
+        "c2a3",
+        "b5d7",
+        "c8d7",
+        "d1d7"
+      ],
+      "pv_san": "17...Ngf2+ 18. Rxf2 Nxf2+ 19. Kg1 Be3 20. Bg5 Nxd1+ 21. Bxe3 Nxe3 22. Re1 b5 23. Nc5 a5 24. Bxb5 Nxc2 25. Rd1 Nxa3 26. Bxd7 Bxd7 27. Rxd7",
+      "evidence": [
+        "g4f2",
+        "f1f2",
+        "h3f2",
+        "h1g1",
+        "b6e3",
+        "d8g5",
+        "f2d1",
+        "g5e3",
+        "d1e3"
+      ],
+      "explanation": "20...Nxd1+ takes the queen on d1 and moves Black’s knight out of the way, so the bishop on e3 gives check. White answers the check with 21. Bxe3, and the knight takes the bishop on e3 with 21...Nxe3.",
+      "book_notes": [
+        {
+          "white": "Kennedy, Hugh Alexander",
+          "black": "Staunton, Howard",
+          "event": "The Chess-player’s Companion, Book I, Game LXIII",
+          "date": "????.??.??",
+          "annotator": "Howard Staunton, The Chess-Player’s Companion (1849)",
+          "move": "Ngf2+",
+          "at": "on the move from here",
+          "note": "Black now forces him to capture the Kt."
+        }
+      ]
+    },
+    {
+      "position": 41000,
+      "group": 12,
+      "outcome": "works",
+      "fen": "r4rk1/bQ3ppp/p7/1p2P3/1q2RP2/1N6/PP4PP/5R1K b - - 4 25",
+      "cp_white": 564,
+      "pv": [
+        "a8b8",
+        "b7b8",
+        "b4e4",
+        "b8a7",
+        "e4c2",
+        "a7d4",
+        "f8c8",
+        "f4f5",
+        "c2c4",
+        "d4c4",
+        "c8c4",
+        "f1c1",
+        "c4c1",
+        "b3c1",
+        "g7g6",
+        "e5e6",
+        "g8f8"
+      ],
+      "pv_san": "25...Rab8 26. Qxb8 Qxe4 27. Qxa7 Qc2 28. Qd4 Rc8 29. f5 Qc4 30. Qxc4 Rxc4 31. Rc1 Rxc1+ 32. Nxc1 g6 33. e6 Kf8",
+      "evidence": [
+        "a8b8",
+        "b7b8",
+        "b4e4",
+        "b8a7"
+      ],
+      "explanation": "25...Rab8 takes Black’s rook away from guarding the bishop on a7. From then on, the bishop has no defender. White takes it with 27. Qxa7, and no black piece can take back on a7.",
+      "book_notes": [
+        {
+          "white": "Weiss, Miksa",
+          "black": "Gossip, George Hatfeild",
+          "event": "USA-06 Congress Grand Tournament",
+          "date": "1889.??.??",
+          "annotator": "William Steinitz, The Book of the Sixth American Chess Congress (1891)",
+          "move": "Re4",
+          "at": "before this position",
+          "note": "Vigorously winding up with a neat catch of a piece at least."
+        },
+        {
+          "white": "Weiss, Miksa",
+          "black": "Gossip, George Hatfeild",
+          "event": "USA-06 Congress Grand Tournament",
+          "date": "1889.??.??",
+          "annotator": "William Steinitz, The Book of the Sixth American Chess Congress (1891)",
+          "move": "Rfb8",
+          "at": "on the move from here",
+          "note": "White facilitates the matter for the opponent still more. He need only have lost the Bishop by 25...QR—Kt sq.; 26 Q x R, 26 Q x R; 27 Q x B, but, of course, his game was lost."
+        }
+      ]
+    },
+    {
+      "position": 6210,
+      "group": 12,
+      "outcome": "fails",
+      "fen": "3r3k/pbq1rpp1/1p2pNnp/2p1P2Q/2BP2R1/2PR4/P4PPP/6K1 w - - 2 24",
+      "cp_white": 517,
+      "pv": [
+        "g4g6",
+        "f7g6",
+        "h5g6",
+        "b7e4",
+        "f6e4",
+        "c5d4",
+        "e4d6",
+        "d4c3",
+        "d3c3",
+        "c7c6",
+        "c3g3",
+        "d8d6",
+        "e5d6",
+        "c6d6"
+      ],
+      "pv_san": "24. Rxg6 fxg6 25. Qxg6 Be4 26. Nxe4 cxd4 27. Nd6 dxc3 28. Rxc3 Qc6 29. Rg3 Rxd6 30. exd6 Qxd6",
+      "evidence": [
+        "g4g6",
+        "f7g6",
+        "h5g6",
+        "b7e4",
+        "f6e4"
+      ],
+      "explanation": "25...Be4 puts Black’s bishop on e4, where it attacks the rook on d3 and the queen on g6. White takes the bishop at once with 26. Nxe4, before it can take anything.",
+      "book_notes": [
+        {
+          "white": "Forgacs, Leo",
+          "black": "Cohn, Erich",
+          "event": "St Petersburg Chigorin Memorial",
+          "date": "1909.02.26",
+          "annotator": "Edward Lasker, Chess Strategy (1921)",
+          "move": "Rh3",
+          "at": "on the move from here",
+          "note": "There is no answer to Q - Kt 5 and R x P."
+        },
+        {
+          "white": "Forgacs, Leo",
+          "black": "Cohn, Erich",
+          "event": "St Petersburg Chigorin Memorial",
+          "date": "1909.02.26",
+          "annotator": "Emanuel Lasker, The International Chess Congress, St. Petersburg, 1909 (1910)",
+          "move": "Rh3",
+          "at": "on the move from here",
+          "note": "White threatens Q - Kt 5 followed by R x P ch, against which Black has no defence, as the Queen can reach K B sq only in three moves."
+        }
+      ]
+    }
+  ]
+}

@@ -1391,3 +1391,31 @@ def test_legacy_mate_sentence_uses_its_original_reply(
         assert [claim["line"] for claim in explanation["claims"]] == expected
         proof.payload = {k: v for k, v in proof.payload.items() if k != "reply_analysis_id"}
         db_session.commit()
+
+
+def test_saved_replay_accepts_only_the_grounded_better_move(
+    client: TestClient, db_session: Session, saved_mate: SavedMate
+) -> None:
+    game, opportunity, _proof, token = saved_mate
+    explanation = opportunity.lesson_spec["explanation"]
+    claim = explanation["claims"][0]
+    grounded = " A better move was Rxb3+."
+    assert grounded in explanation["text"]
+    line = claim["line"]
+    board = chess.Board(game.headers["FEN"])
+    forged_move = next(
+        board.san(move)
+        for move in board.legal_moves
+        if move.uci() not in {"b1b3", line[0]} and not board.gives_check(move)
+    )
+    for text, playable in (
+        (explanation["text"], True),
+        (explanation["text"].replace(grounded, f" A better move was {forged_move}."), False),
+    ):
+        opportunity.lesson_spec = {
+            **opportunity.lesson_spec,
+            "explanation": {**explanation, "text": text, "claims": [{**claim, "text": text}]},
+        }
+        db_session.commit()
+        for lesson in _four_game_lessons(client, game, opportunity, token):
+            assert lesson["explanation"]["claims"][0]["line"] == (line if playable else []), text

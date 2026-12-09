@@ -52,7 +52,7 @@
 .analysis-line-explanation > button { justify-self: start; }
 .analysis-line-explanation__source { color: var(--muted); font-size: var(--type-label); }
 .analysis-line-claims { display: grid; margin: 0; padding: 0; list-style: none; max-height: 20rem; overflow: auto; border-top: 1px solid var(--wood-line); }
-.analysis-line-claim { display: grid; grid-template-columns: 3.4em 1fr; align-items: baseline; gap: var(--space-2); width: 100%; min-height: 36px; padding: var(--space-1) var(--space-2); border: 1px solid var(--transparent); border-radius: var(--radius-sm); background: none; box-shadow: none; color: inherit; font: inherit; font-size: 15px; text-align: start; overflow-wrap: anywhere; }
+.analysis-line-claim { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; gap: var(--space-2); width: 100%; min-height: 36px; padding: var(--space-1) var(--space-2); border: 1px solid var(--transparent); border-radius: var(--radius-sm); background: none; box-shadow: none; color: inherit; font: inherit; font-size: 15px; text-align: start; overflow-wrap: anywhere; }
 .analysis-line-claim:is(:hover, :focus-visible, [aria-pressed='true']) { background: var(--wood-line); box-shadow: inset 3px 0 var(--brass-2); }
 .analysis-line-claim:focus-visible { outline-offset: -2px; }
 .analysis-line-claim__line { color: var(--brass-2); font-size: var(--type-label); font-weight: 600; white-space: nowrap; }

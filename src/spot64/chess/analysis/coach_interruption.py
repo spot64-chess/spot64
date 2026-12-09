@@ -138,13 +138,18 @@ async def _resolve_coach_explanation(
     session: Session,
     player_id: str,
     owner_generation: int | None,
+    accepted_moves: list[chess.Move],
 ) -> Explanation:
     try:
         async with asyncio.timeout(COACH_EXPLANATION_TIMEOUT_SECONDS):
             provider = await read_local_explanation_provider(session, player_id, owner_generation)
-            return await resolve_explanation(diagnosis, evidence, fen, local_provider=provider)
+            return await resolve_explanation(
+                diagnosis, evidence, fen, local_provider=provider, accepted_moves=accepted_moves
+            )
     except TimeoutError:
-        return await TemplateExplanationProvider().explain(diagnosis, evidence)
+        return await TemplateExplanationProvider().explain(
+            diagnosis, evidence, accepted_moves=accepted_moves
+        )
 
 
 async def prepare_coach_interruption(
@@ -182,6 +187,7 @@ async def prepare_coach_interruption(
     lesson = prepared.interruption.lesson
     if lesson.diagnosis is None:
         raise ValueError("Coach interruptions require a player-game diagnosis")
+    source_board = chess.Board(prepared.source_position.fen)
     lesson.explanation = await _resolve_coach_explanation(
         lesson.diagnosis,
         list(prepared.evidence),
@@ -189,6 +195,7 @@ async def prepare_coach_interruption(
         session,
         player_id,
         owner_generation,
+        [source_board.parse_san(move.san) for move in lesson.interaction.accepted_moves],
     )
     prepared.opportunity.lesson_spec = lesson.model_dump(mode="json")
     prepared.opportunity.explanation_digest = explanation_digest(lesson.explanation)
@@ -307,7 +314,9 @@ async def _prepare_coach_interruption(
         # processes it started with when the profile file changes.
         engine=pool_manager.config.name,
     )
-    lesson.explanation = await TemplateExplanationProvider().explain(diagnosis, evidence)
+    lesson.explanation = await TemplateExplanationProvider().explain(
+        diagnosis, evidence, accepted_moves=accepted
+    )
     try:
         fill_lesson_hints(lesson, objective_analysis)
         verify_lesson(lesson, objective_analysis)

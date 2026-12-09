@@ -20,7 +20,7 @@ import logging
 import os
 import threading
 from collections import Counter
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
@@ -353,6 +353,7 @@ async def resolve_explanation(
     environment: Mapping[str, str] | None = None,
     client: httpx.AsyncClient | None = None,
     voice: NarratorVoice | None = None,
+    accepted_moves: Collection[chess.Move] | None = None,
 ) -> Explanation:
     """Resolve the client-visible explanation for a diagnosis.
 
@@ -365,7 +366,9 @@ async def resolve_explanation(
     client) supply one; when omitted, a client is opened and closed for the
     duration of this call.
     """
-    template_explanation = await TemplateExplanationProvider().explain(diagnosis, evidence)
+    template_explanation = await TemplateExplanationProvider().explain(
+        diagnosis, evidence, accepted_moves=accepted_moves
+    )
 
     async def attempt(provider: LLMExplanationProvider, chosen: NarratorVoice) -> Explanation:
         return await _attempt_grounded_generation(

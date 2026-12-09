@@ -27,7 +27,7 @@ from spot64.chess.variants import (
 )
 from spot64.explanations.move_text import DisplayedLine
 from spot64.explanations.score_text import supports_stated_score
-from spot64.explanations.templates.provider import played_mate_sentence
+from spot64.explanations.templates.provider import better_move_sentences, played_mate_sentence
 from spot64.learning.evidence.composer import mating_line_san
 from spot64.learning.evidence.models import Evidence
 
@@ -464,6 +464,13 @@ def supports_lesson_replay(
                         words = words.lstrip().removeprefix(
                             f"The threat starts with {mating_san[0]}."
                         )
+        # The template names the engine's first move from the position before
+        # the played move. That move is grounded in the same evidence, not in
+        # the displayed line, so only its exact template sentence is removed.
+        for _, sentence in better_move_sentences(evidence.payload, board):
+            if sentence in words:
+                words = words.replace(sentence, "", 1)
+                break
         matches = [
             source
             for source in matches

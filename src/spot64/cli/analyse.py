@@ -152,7 +152,9 @@ async def analyse_command(file_patterns: list[str], report: bool = False) -> Non
                 accepted_moves_san=[board_before.san(move) for move in accepted],
                 engine=engine_config.name,
             )
-            lesson.explanation = await resolve_explanation(diagnosis, evidence, fen_before)
+            lesson.explanation = await resolve_explanation(
+                diagnosis, evidence, fen_before, accepted_moves=accepted
+            )
 
             try:
                 fill_lesson_hints(lesson, source_analysis)

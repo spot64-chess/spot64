@@ -10,6 +10,7 @@ from spot64.explanations import (
     reviewed_attack,
     reviewed_defence,
     reviewed_structure,
+    reviewed_tactics,
 )
 from spot64.explanations.weak_squares import WeakSquare, find_weak_square
 
@@ -52,9 +53,10 @@ def idea_for_group(
     if group == 25:
         return find_weak_square(board.fen(), line, group, cp_white)
     finder = _FINDERS.get(group)
-    if finder is None:
-        return None
-    match = finder(group, boards, cp_white)
+    match = finder(group, boards, cp_white) if finder else None
+    # When the group's own reading finds nothing, a recurring tactic may still
+    # be visible in the same displayed moves.
+    match = match or reviewed_tactics.find(group, boards, cp_white)
     if match is None:
         return None
     ply, observation, consequence = match
