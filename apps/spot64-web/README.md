@@ -46,7 +46,7 @@ pnpm --dir apps/spot64-web exec playwright install chromium
 The setup commands may need the network once. With these installed (or restored from local caches), the following command needs no downloads:
 
 ```sh
-DEMO_EXPLORE=1 pnpm --dir apps/spot64-web exec playwright test -c tests/demo/playwright.config.ts --headed
+DEMO_EXPLORE=1 scripts/offline-demo.sh --headed
 ```
 
 Wait for the build and three game analyses to finish. Two isolated Chromium windows open: Anna has analysed reference/public-domain games and lessons, and New player has no games or lessons. The same seed imports a fourth unanalysed game, creates a coach link and installs a small CC0 mate-in-one puzzle sample. The input games and puzzle sample are fixed; generated account and game IDs, dates and actual engine responses need not be identical.
@@ -59,12 +59,12 @@ Try these paths:
 - **Train**: request a lesson hint; **Puzzles** also works without downloading a library.
 - New player: open **Review** or **Train** for empty states. To see a real import error as Anna, import the unchanged `tests/fixtures/reference_amateur_game.pgn` again as White (it is already in Anna's games).
 
-Resume in Playwright Inspector or stop the command with Ctrl-C to close the demo. Set `DEMO_PORT=8267` if 8266 is already occupied; the launcher refuses to reuse a running server. Every run builds and imports into a fresh system temporary directory, ignores inherited `SPOT64_*` settings except `SPOT64_STOCKFISH_PATH`, and opens nonpersistent browser contexts with service workers blocked. It does not read your existing player database or browser profile. The temporary build and database remain in the system temporary directory after shutdown; they contain only this demo's data.
+Resume in Playwright Inspector or stop the command with Ctrl-C to close the demo and its server. Run the demo through the launcher, which owns both processes and stops them together even while Inspector is paused. Set `DEMO_PORT=8267` if 8266 is already occupied; the launcher refuses to reuse a running server. Every run builds and imports into a fresh system temporary directory, ignores inherited `SPOT64_*` settings except `SPOT64_STOCKFISH_PATH`, and opens nonpersistent browser contexts with service workers blocked. It does not read your existing player database or browser profile. The temporary build and database remain in the system temporary directory after shutdown; they contain only this demo's data.
 
 For the focused, unattended check, leave out `DEMO_EXPLORE=1` and `--headed`:
 
 ```sh
-pnpm --dir apps/spot64-web exec playwright test -c tests/demo/playwright.config.ts
+scripts/offline-demo.sh
 ```
 
 It drives the real built web app and server: separate empty and populated players, a review retry, a keyboard analysis move, a lesson hint, a pointer move and engine reply, and a real duplicate-import rejection (HTTP 409). It checks that the displayed pages do not scroll sideways and saves screenshots under `test-results/offline-demo/` in the web client. It rejects requests to other web origins and does not substitute any API response. Inspect the pictures as well as the pass/fail result. This is not an operating-system network sandbox: do not choose explicit online operations such as account-name imports, puzzle downloads or installing a model while exploring.
