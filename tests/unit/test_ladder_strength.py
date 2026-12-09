@@ -15,11 +15,10 @@ from benchmarks.engines.ladder_strength import (
     game_seed,
     ladder_score,
     load_config,
-    manifest_id,
     summarise,
     wilson,
-    write_or_check_manifest,
 )
+from benchmarks.engines.run_identity import manifest_id, write_or_check_manifest
 from spot64.providers.stockfish.identity import engine_identity
 
 STRENGTH_TOML = (

@@ -1,0 +1,180 @@
+{
+  "note": "Written after the run from the records and the committed config; compat.py records no config digest. Builds and networks: benchmarks/engines/linux-builds.md.",
+  "results": "compat_20261209_040053.jsonl",
+  "results_sha256": "685d65330ab2cc25173505bb300e1e331995e1f006de534eda41bd3191c66ea4",
+  "code": {
+    "commit": "c1eb5317b0a301bcb923328df0e918475032341d",
+    "dirty": false
+  },
+  "config": {
+    "path": "benchmarks/engines/compat-linux.toml",
+    "sha256": "d156df71bb8365dd29dc1ae5d61dfe80a9d9cb67e1c9ce07af09be63870c3c19"
+  },
+  "machine": "linux-5090",
+  "engines": [
+    {
+      "name": "Stockfish 18",
+      "version": "18",
+      "profile": "config/engines/compat/linux/stockfish-18.toml",
+      "profile_sha256": "07efb40a9e635dc9559099eae9ea106f83a0af94ef8f050a8666f2430f7f116b",
+      "binary_sha256": "e16866e09afd5be00990e69e3ac7b3c0794abcce133a2dd7b99f13570385b73d",
+      "protocol": "uci",
+      "node_scale": 1.0
+    },
+    {
+      "name": "Alexandria",
+      "version": "9.1.0",
+      "profile": "config/engines/compat/linux/alexandria.toml",
+      "profile_sha256": "90e96ab294836bfa696cfcdc7a3a71d3ca5bc4d2ccc923c889395f1a08a4b404",
+      "binary_sha256": "874523b9ce4a1c6da161d50947481e2f901dba02a92e6d0d8518603484e08947",
+      "protocol": "uci",
+      "node_scale": 1.0
+    },
+    {
+      "name": "Minic",
+      "version": "3.46",
+      "profile": "config/engines/compat/linux/minic.toml",
+      "profile_sha256": "203a249f673ac5dfc3ee258d714d8a6e52a08a5a99c17ba3edd41d12ca262b51",
+      "binary_sha256": "4a39dc0117de20f5a1e123692ae76d708f2c6b830871006cb2a9beb6968a0357",
+      "protocol": "uci",
+      "node_scale": 1.0
+    },
+    {
+      "name": "Obsidian",
+      "version": "16.0",
+      "profile": "config/engines/compat/linux/obsidian.toml",
+      "profile_sha256": "a944952d1e3b5198da345d25227d9a57f6d0fe636945b437c06f65a3369ce73b",
+      "binary_sha256": "708688fc47bd3ea72448e527bfdf352e60a623a7e50e42094e03ef60b123c221",
+      "protocol": "uci",
+      "node_scale": 1.0
+    },
+    {
+      "name": "Triumviratus",
+      "version": "8.1",
+      "profile": "config/engines/compat/linux/triumviratus.toml",
+      "profile_sha256": "1027a5253658e16751af92586550a1ee3da726f0655a26c3f6ae1e2946ce2c95",
+      "binary_sha256": "ac682e4bcf054417b5bb174fcf1db8158479459382480ab895bb5cb84489d865",
+      "protocol": "uci",
+      "node_scale": 1.0
+    },
+    {
+      "name": "Fairy-Max",
+      "version": "5.0b",
+      "profile": "config/engines/compat/linux/fairy-max.toml",
+      "profile_sha256": "73bbd2ecec98665cb606d3e5cb22f8f19661ae81ad731082f2443b9204367fc5",
+      "binary_sha256": "264e8be5ae2a3fd4aefc9f1d659be4a388cc2ae7434acce5f08351ea7605aa39",
+      "protocol": "xboard",
+      "node_scale": 1.0
+    },
+    {
+      "name": "Fairy-Stockfish",
+      "version": "14",
+      "profile": "config/engines/compat/linux/fairy-stockfish.toml",
+      "profile_sha256": "5d65495b9de2f1061e67384ecb97ff147c6ef465c468aad8d14419cfabc316ac",
+      "binary_sha256": "ab6b85823152e78654092dc2fbb154956a559c6ef0455d728268544390ee150f",
+      "protocol": "uci",
+      "node_scale": 1.0
+    },
+    {
+      "name": "Rodent V",
+      "version": "1.2",
+      "profile": "config/engines/compat/linux/rodent-v.toml",
+      "profile_sha256": "905b3fa98a4976046862400d15cf5a747a6bc7925b6ec4cba228830c3cee29d7",
+      "binary_sha256": "6e0447bb5a4016b95ba4c758a91b44d1f7ed2e05da73650c1be1f2ce17d53c9f",
+      "protocol": "uci",
+      "node_scale": 1.0
+    },
+    {
+      "name": "PZChessBot",
+      "version": "8.0",
+      "profile": "config/engines/compat/linux/pzchessbot.toml",
+      "profile_sha256": "6edfe3fd5c1704ac90d3dbce3513b8b946a5019e92e829e4e4f211ee41c2e611",
+      "binary_sha256": "bbaa376a6b802b7579b79f94508b927ba064000da2420c9f11e4fe397aa463a5",
+      "protocol": "uci",
+      "node_scale": 1.0
+    },
+    {
+      "name": "Lc0",
+      "version": "0.32.1 (T1 net)",
+      "profile": "config/engines/compat/linux/lc0.toml",
+      "profile_sha256": "37db407195b44391c20f10eedf5b082ba761dfb923fc4f938294f95396b092ea",
+      "binary_sha256": "24d7403358d888f70eaf7a698b4385efa37ba1a6ff36d5996a65d593b9e9005b",
+      "protocol": "uci",
+      "node_scale": 0.12
+    },
+    {
+      "name": "Lc0 (BT4)",
+      "version": "0.32.1 (BT4 net)",
+      "profile": "config/engines/compat/linux/lc0-bt4.toml",
+      "profile_sha256": "e2eda290a15a14d012075f97c29b20ad7db81d727b5c670a0af4e9f6dcf5156c",
+      "binary_sha256": "6a187d861f2155d6d63b8287de9122588f6cba7ee9f1830f1cdd5b1749f42bed",
+      "protocol": "uci",
+      "node_scale": 0.013
+    },
+    {
+      "name": "Maia-3",
+      "version": "0.1.0",
+      "profile": "config/engines/compat/linux/maia-3.toml",
+      "profile_sha256": "5643a4b63f926472befb47322c67cda1fdf1cd5b5f4496d9db7b29ffb0904406",
+      "binary_sha256": "418fba1d79005755861a57be12117a7371f6984baacd5b0513af2f3ecd7ebfb1",
+      "protocol": "uci",
+      "node_scale": 1.0
+    },
+    {
+      "name": "Caissa",
+      "version": "2.0",
+      "profile": "config/engines/compat/linux/caissa.toml",
+      "profile_sha256": "a69854ee2f900d9efb34a99a59bc22cdd9b98941b9b8dbb50534c378047aa6ff",
+      "binary_sha256": "e6d59548829a81b720b9c45a5a7826da32d1433718850960a68e706ab526c551",
+      "protocol": "uci",
+      "node_scale": 1.0
+    },
+    {
+      "name": "Arasan",
+      "version": "26.1",
+      "profile": "config/engines/compat/linux/arasan.toml",
+      "profile_sha256": "41f634401b64dd896687fe5bbe443a4fab303e1bb780631d9cfdfe55a9b9704f",
+      "binary_sha256": "0d522d483ab51ac1896565f65cb6e1cf7c60cccde885498ffb8a71245a35617c",
+      "protocol": "uci",
+      "node_scale": 1.0
+    },
+    {
+      "name": "Stockfish 11",
+      "version": "11",
+      "profile": "config/engines/compat/linux/stockfish-11.toml",
+      "profile_sha256": "26d707a27f70ccc201e43098489516f6e19e00e9f4e9e2669df7691d3c025142",
+      "binary_sha256": "4d3ae69a83fe356e9a20e33bbbebbec839e7f122e9048d4a182c0a21f1049474",
+      "protocol": "uci",
+      "node_scale": 1.0
+    },
+    {
+      "name": "Ethereal",
+      "version": "14.40",
+      "profile": "config/engines/compat/linux/ethereal.toml",
+      "profile_sha256": "45ef3402bfd24cb62bc1a1c7b664431a195d24ed999b4b4958ceac846b227730",
+      "binary_sha256": "9b5dcf5dc73a1a4fade21984b3f452c1f7410e4805103ffe8dc88678d1544546",
+      "protocol": "uci",
+      "node_scale": 1.0
+    },
+    {
+      "name": "Berserk",
+      "version": "14",
+      "profile": "config/engines/compat/linux/berserk.toml",
+      "profile_sha256": "04a93a176b693c68697216dc00ba3c14de915b44010e5e3da1440813effb545e",
+      "binary_sha256": "bc6df977b5c4105101cb4614195b3dd84f145838766c95a4586804e2a68872f5",
+      "protocol": "uci",
+      "node_scale": 1.0
+    },
+    {
+      "name": "Koivisto",
+      "version": "9.0",
+      "profile": "config/engines/compat/linux/koivisto.toml",
+      "profile_sha256": "3cfbfc7dba8a50c2af63332db128dad08a19ac91a77a9b280da54ad5c20e0f93",
+      "binary_sha256": "d65e7b858268df6cd58a76e10a5f520141b4d9a93a05d9c5ba7391de03680a45",
+      "protocol": "uci",
+      "node_scale": 1.0
+    }
+  ],
+  "records": 126,
+  "timing": "The per-feature `seconds` field is wall time and includes thermal-guard pauses; no table cites it."
+}

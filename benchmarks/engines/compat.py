@@ -13,6 +13,14 @@ the legacy Skill Level opponent). One record per (engine, feature) is appended
 to ``compat_<UTC stamp>.jsonl`` as soon as it finishes; ``--resume`` skips
 records already present. A markdown feature table is written next to it.
 
+Before the first record, the run identity is written to
+``<results>.manifest.json`` (``benchmarks.engines.run_identity``): the code
+commit and dirty state, the config digest, the node budgets, and for every
+configured engine its profile digest, executable digest and the identity of
+the started engine (resolved network digests, every UCI option). Every record
+carries its ``run_id``. ``--resume`` recomputes the identity and refuses any
+difference before it writes output.
+
 A feature ends in one of four states:
 - ``works``: the production call returned a result Spot64 accepts.
 - ``unavailable``: ``EngineCapabilityError``; the API answers 503
@@ -43,6 +51,7 @@ from typing import Any
 import chess
 import chess.engine
 
+from benchmarks.engines.run_identity import check_records, manifest_path, write_or_check_manifest
 from benchmarks.stored import refuse_stored
 from spot64.chess.analysis.models import EngineAnalysis
 from spot64.chess.analysis.orchestration import (
@@ -62,7 +71,7 @@ from spot64.learning.play_assistance import grade_play_moves
 from spot64.providers.engine.config import ENGINE_CONFIG_ENV, EngineConfig, load_engine_profile
 from spot64.providers.engine.uci import EngineCapabilityError
 from spot64.providers.stockfish.identity import executable_signature
-from spot64.providers.stockfish.pool import EnginePoolManager
+from spot64.providers.stockfish.pool import EnginePoolManager, PooledStockfishAdapter
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 LOG = logging.getLogger("engine_compat")
@@ -151,12 +160,61 @@ def load_config(path: Path) -> CompatConfig:
     )
 
 
-def done_keys(results: Path) -> set[tuple[str, str]]:
-    if not results.exists():
-        return set()
+def done_keys(results: Path, run_id: str) -> set[tuple[str, str]]:
+    return {(record["engine"], record["feature"]) for record in check_records(results, run_id)}
+
+
+def shown(path: Path) -> str:
+    """Repository-relative when inside the repository, so reports carry no home path."""
+    return str(path.relative_to(REPO_ROOT)) if path.is_relative_to(REPO_ROOT) else str(path)
+
+
+def profile_engine_config(entry: EngineEntry) -> EngineConfig:
+    """The engine configuration a user gets by selecting this profile."""
+    os.environ[ENGINE_CONFIG_ENV] = str(entry.profile)
+    return EngineConfig()
+
+
+async def engine_run_identity(entry: EngineEntry) -> dict[str, Any]:
+    """Profile, executable and started-engine identity (networks, options)."""
+    identity: dict[str, Any] = {"profile": shown(entry.profile)}
+    if not entry.profile.is_file():
+        return {**identity, "installed": False}
+    profile = load_engine_profile(entry.profile)
+    identity |= {
+        "profile_sha256": file_sha256(entry.profile),
+        "protocol": profile.protocol,
+        "node_scale": profile.node_scale,
+    }
+    try:
+        executable = executable_signature(profile.binary_path)[0]
+    except FileNotFoundError:
+        return {**identity, "installed": False}
+    identity["binary_sha256"] = file_sha256(executable)
+    adapter = PooledStockfishAdapter(profile_engine_config(entry))
+    try:
+        identity["engine"] = await adapter.analysis_identity()
+    except Exception as error:  # noqa: BLE001 - an engine that cannot start is still an identity
+        identity["engine"] = {"start_error": f"{type(error).__name__}: {error}"}
+    finally:
+        await adapter.quit()
+    return identity
+
+
+async def run_manifest(config: CompatConfig, config_path: Path) -> dict[str, Any]:
+    """Everything a record depends on, for every configured engine (``--only`` too)."""
     return {
-        (record["engine"], record["feature"])
-        for record in map(json.loads, results.read_text(encoding="utf-8").splitlines())
+        "code": code_provenance(config.results_dir),
+        "config": {"path": shown(config_path), "sha256": file_sha256(config_path)},
+        "settings": {
+            "features": list(FEATURES),
+            "review_nodes": REVIEW_NODES,
+            "review_swing_threshold_cp": REVIEW_SWING_THRESHOLD_CP,
+            "focused_nodes": FOCUSED_NODES,
+            "focused_multipv": FOCUSED_MULTIPV,
+            "interactive_engines": INTERACTIVE_ENGINES,
+        },
+        "engines": {entry.name: await engine_run_identity(entry) for entry in config.engines},
     }
 
 
@@ -320,7 +378,11 @@ async def run_feature(run: EngineRun, name: str) -> dict[str, Any]:
 
 
 async def run_engine(
-    entry: EngineEntry, config: CompatConfig, results: Path, done: set[tuple[str, str]]
+    entry: EngineEntry,
+    config: CompatConfig,
+    results: Path,
+    done: set[tuple[str, str]],
+    run_id: str | None = None,
 ) -> None:
     pending = [name for name in FEATURES if (entry.name, name) not in done]
     if not pending:
@@ -330,6 +392,7 @@ async def run_engine(
         append(
             results,
             {
+                "run_id": run_id,
                 "engine": entry.name,
                 "feature": "*",
                 "status": "not installed",
@@ -345,6 +408,7 @@ async def run_engine(
         append(
             results,
             {
+                "run_id": run_id,
                 "engine": entry.name,
                 "feature": "*",
                 "status": "not installed",
@@ -352,10 +416,10 @@ async def run_engine(
             },
         )
         return
-    os.environ[ENGINE_CONFIG_ENV] = str(entry.profile)
-    engine_config = EngineConfig()
+    engine_config = profile_engine_config(entry)
     run = EngineRun(config, engine_config)
     facts = {
+        "run_id": run_id,
         "profile": profile.name,
         "protocol": profile.protocol,
         "node_scale": profile.node_scale,
@@ -426,6 +490,8 @@ def main(argv: list[str] | None = None) -> int:
     summary = results.with_suffix(".md")
     log_path = config.results_dir / f"compat_{stamp}.log"
     refuse_stored(results, summary, log_path)
+    if not manifest_path(results).exists():
+        refuse_stored(manifest_path(results))
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(message)s",
@@ -434,13 +500,18 @@ def main(argv: list[str] | None = None) -> int:
             logging.FileHandler(log_path),
         ],
     )
-    done = done_keys(results)
 
     async def run_all() -> None:
+        # Checked before any record is written: a resume never mixes two runs.
+        try:
+            run_id = write_or_check_manifest(results, await run_manifest(config, args.config))
+        except ValueError as error:
+            raise SystemExit(f"Resume refused: {error}") from error
+        done = done_keys(results, run_id)
         for entry in config.engines:
             if args.only and entry.name not in args.only:
                 continue
-            await run_engine(entry, config, results, done)
+            await run_engine(entry, config, results, done, run_id)
 
     asyncio.run(run_all())
     summary.write_text(summarise(results, config), encoding="utf-8", newline="\n")
