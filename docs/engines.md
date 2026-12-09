@@ -695,24 +695,19 @@ whole trace. Positions with a side in check, with a damaged or missing table, or
 where the engine does not answer in time are listed as skipped, with the reason.
 The report also names the groups that a trace does not print.
 
-These results were recorded before the project moved to this repository; the commits they name are not in its history.
-
-The raw output of these runs is not stored, so the counts cannot be recomputed.
-
-Run on linux-5090 (2026-11-28, commit `5d34ff1`) over the 324 positions of the
-`tests/fixtures/factors/positions.json` fixture from #29 (SHA-256 below). Of those positions, 34 are in check and skipped. Two other runs gave the same counts: commit
-`0130440`, which checks every row name, and the earlier parser (commit
-`214ddfe` for Stockfish 11, Fairy-Stockfish 14 and Rodent V, `87fad91` for the
-others).
+Run on linux-5090 (2026-12-09, commit `f094da4`, a clean tree) over the 324
+positions of `tests/fixtures/factors/positions.json`, in file order (#9). Of
+those positions, 34 are in check and skipped. The units and the `Winnable`
+row are compared as described above.
 
 | Engine | Positions compared | Positions with a sign disagreement | Group rows |
 | --- | --- | --- | --- |
 | Stockfish 11 | 290 | 13 | 14 |
-| Fairy-Stockfish 14 | 290 | 42 | 44 |
+| Fairy-Stockfish 14 | 290 | 19 | 20 |
 | Rodent V 1.2 | 290 | 190 | 345 |
 | Stockfish 2.1 | 290 | 195 | 401 |
 | Stockfish 8 | 290 | 119 | 169 |
-| Stockfish 15.1 | 290 | 33 | 34 |
+| Stockfish 15.1 | 290 | 13 | 13 |
 | RubiChess 20261103 | 289 | 219 | 413 |
 | Vajolet2 3.2 | 280 | 202 | 392 |
 | Laser 1.8 beta | 281 | 204 | 472 |
@@ -720,37 +715,45 @@ others).
 [RubiChess](https://github.com/Matthies/RubiChess), [Vajolet2](https://github.com/elcabesa/vajolet) and [Laser](https://github.com/jeffreyan11/laser-chess-engine) print no table for some end games, where a
 shortcut gives the evaluation (for example a known draw or a clear win).
 The report lists those positions as skipped: 1 for RubiChess, 10 for
-Vajolet2 and 9 for Laser.
+Vajolet2 and 9 for Laser. No engine failed to answer in time.
 
-That run compared the `Winnable` row without the scale factor. A second run
-(linux-5090, 2026-11-28, commit `543f74f`) has the comparison with the scale
-factor. Only the two engines below have other counts than in the table
-above:
+Each count is the same as the last one recorded before the project moved to
+this repository (2026-11-28 and 2026-11-29, commits `543f74f` and `94a4524`
+of the earlier repository).
 
-| Engine | Positions compared | Positions with a sign disagreement | Group rows |
-| --- | --- | --- | --- |
-| Fairy-Stockfish 14 | 290 | 19 | 20 |
-| Stockfish 15.1 | 290 | 10 | 10 |
+The exact inputs of the run:
 
-Both runs compared Stockfish 15.1's values as printed. A third run (linux-5090,
-2026-11-29, commit `94a4524`), of Stockfish 15.1 only, has them in the factor
-module's pawns. The same 10 rows stay, and 3 rows that were under the
-limit are added:
-
-| Engine | Positions compared | Positions with a sign disagreement | Group rows |
-| --- | --- | --- | --- |
-| Stockfish 15.1 | 290 | 13 | 13 |
-
-The exact inputs of the three runs:
-
-- Positions: `tests/fixtures/factors/positions.json` from #29 with SHA-256
-  `f0002e5bbd16e78ae9185191049ed00f8bc99e81cc25af58a34ae4490979eac5`, in file
-  order. To prepare the input for `--fens`, run
+- Positions: `tests/fixtures/factors/positions.json` with SHA-256
+  `f0002e5bbd16e78ae9185191049ed00f8bc99e81cc25af58a34ae4490979eac5`. To
+  prepare the input for `--fens`, run
   `jq -r '.positions[].fen' tests/fixtures/factors/positions.json > positions.txt`.
-- Engines: the binaries in the
-  [fixture README](../tests/fixtures/engine_traces/README.md), by SHA-256.
+- Engines: the binaries below, also listed in the
+  [fixture README](../tests/fixtures/engine_traces/README.md). The builds of
+  Stockfish 11, Fairy-Stockfish 14 and Rodent V 1.2 are in
+  [`benchmarks/engines/linux-builds.md`](../benchmarks/engines/linux-builds.md).
 - Profiles: `name`, `binary_path` and the `[trace]` format of the table above.
   They set no other options, so Spot64 sent only `Use NNUE` or `Use_NNUE` false.
+  Rodent V's profile points at the binary; Spot64 starts it in its own folder.
+
+| Engine | Binary (under `~/.local/opt/engines`) | SHA-256 |
+| --- | --- | --- |
+| Stockfish 11 | `stockfish11/stockfish11` | `4d3ae69a83fe356e9a20e33bbbebbec839e7f122e9048d4a182c0a21f1049474` |
+| Fairy-Stockfish 14 | `fairy-stockfish/fairy-stockfish_x86-64` | `ab6b85823152e78654092dc2fbb154956a559c6ef0455d728268544390ee150f` |
+| Rodent V 1.2 | `rodent-v/rodent_v` | `9987fb98c14ea21d8667a57f68175e9503048980af27d57f025ee9e00142e55f` |
+| Stockfish 2.1 | `stockfish2.1/stockfish` | `70feeb4a857d1821cbbdc0291ab259df51857220345f8a53342f1d6df3df4242` |
+| Stockfish 8 | `stockfish8/stockfish` | `69b96d34a2fd4094ac82958f447619f3b971193ab69df451a4ad32c6c82431c9` |
+| Stockfish 15.1 | `stockfish15.1/stockfish` | `8cc39c1c5a6026c336a452a69b5fa9e3af99b42d5ae40ec0c6b24b0ed3a83b14` |
+| RubiChess 20261103 | `rubichess/RubiChess` | `bb47b63605134af573338c202dfa0421a8fa233eecf85df544de1799089afc2a` |
+| Vajolet2 3.2.0 | `vajolet2/Vajolet` | `22f96fa9fd7962ea2af7293116f2ec2075ac02bec28fdd2bd16870504d3524fa` |
+| Laser 1.8 beta | `laser/laser` | `b84ea8aab57f61c55ea7c8764f7bd9c977a0f84fd8fde61724b8a750bf98f4b1` |
+
+The raw reports of this run are not stored; the inputs above reproduce them.
+
+The same run collected the Stockfish 11 factor comparison again
+([`tests/fixtures/factors/sf11_comparison.md`](../tests/fixtures/factors/sf11_comparison.md)).
+Its 324 traces equal the ported ones, and
+`tests/fixtures/factors/sf11_trace.json` now records the commit and the
+SHA-256 of the binary, the positions and the script.
 
 The test fixtures are in
 [`tests/fixtures/engine_traces/`](../tests/fixtures/engine_traces/README.md).
