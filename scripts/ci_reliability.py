@@ -11,6 +11,7 @@ import subprocess
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlencode
 
@@ -264,11 +265,41 @@ class Reader:
         return [row for page in pages for row in (page[key] if key else page)]
 
 
+def execution_key(job: Job) -> tuple[str, str, str, str] | None:
+    started = job.row.get("started_at")
+    completed = job.row.get("completed_at")
+    runner = job.row.get("runner_name")
+    if not all(isinstance(value, str) and value for value in (started, completed, runner)):
+        return None
+    return job.name, str(started), str(completed), str(runner)
+
+
+def actual_jobs(
+    jobs: list[Job] | None, attempt: Record, earlier: set[tuple[str, str, str, str]]
+) -> tuple[list[Job] | None, int]:
+    """Discard GitHub's carry-forward copies, which have fresh IDs and creation times."""
+    if jobs is None:
+        return None, 0
+    current = []
+    for job in jobs:
+        key = execution_key(job)
+        before_attempt = duration(job.row.get("completed_at"), attempt.get("run_started_at"))
+        if attempt["run_attempt"] > 1 and (
+            (key is not None and key in earlier)
+            or (before_attempt is not None and before_attempt > 0)
+        ):
+            continue
+        current.append(job)
+    earlier.update(key for job in current if (key := execution_key(job)) is not None)
+    return current, len(jobs) - len(current)
+
+
 def collect(
     reader: Reader, cutoff: datetime, limit: int, log_limit: int
 ) -> tuple[list[Attempt], list[str]]:
     attempts: list[Attempt] = []
     coverage: list[str] = []
+    carried = 0
     for workflow in WORKFLOWS:
         runs: dict[int, Record] = {}
         for scope, filters in (("PR", {"event": "pull_request"}), ("main", {"branch": "main"})):
@@ -293,6 +324,7 @@ def collect(
         for run in runs.values():
             base = f"{REPO}/actions/runs/{run['id']}/attempts"
             areas = None
+            earlier: set[tuple[str, str, str, str]] = set()
             for number in range(1, int(run["run_attempt"]) + 1):
                 row = run if number == run["run_attempt"] else reader.json(f"{base}/{number}")
                 if row is None:
@@ -301,12 +333,15 @@ def collect(
                 jobs = [Job(job) for job in raw_jobs] if raw_jobs is not None else None
                 if number == 1:
                     areas = selected_areas(jobs, row)
+                jobs, copies = actual_jobs(jobs, row, earlier)
+                carried += copies
                 for job in jobs or []:
                     if job.outcome in {"failure", "cancelled", "timed_out", "startup_failure"}:
                         job.annotations = reader.pages(
                             f"{REPO}/check-runs/{job.row['id']}/annotations?per_page=100"
                         )
                 attempts.append(Attempt(row, jobs, areas))
+    coverage.append(f"Carried-over job rows excluded from all execution metrics: {carried}")
     # Failures first for diagnosis; then comparable passing jobs before other test logs.
     test_jobs = [
         (attempt, job)
@@ -315,14 +350,14 @@ def collect(
         if any(step.get("conclusion") in {"success", "failure"} for step in job.test_steps)
     ]
     failed_keys = {
-        (attempt.identity, attempt.areas, job.name)
+        (attempt.identity, attempt.scope, attempt.areas, job.name)
         for attempt, job in test_jobs
         if job.outcome == "failure"
     }
     test_jobs.sort(
         key=lambda pair: (
             pair[1].outcome != "failure",
-            (pair[0].identity, pair[0].areas, pair[1].name) not in failed_keys,
+            (pair[0].identity, pair[0].scope, pair[0].areas, pair[1].name) not in failed_keys,
             pair[0].run_id,
             pair[0].number,
             pair[1].name,
@@ -364,7 +399,7 @@ def group_label(attempt: Attempt) -> str:
     selection = (
         ", ".join(attempt.areas)
         if attempt.areas
-        else ("none" if attempt.areas == () else "unknown selection")
+        else ("none" if attempt.areas == () else "unknown selection; not comparable")
     )
     return f"{attempt.identity[0]}/{attempt.scope} [{selection}]"
 
@@ -405,11 +440,7 @@ def report(attempts: list[Attempt], coverage: list[str], missing: list[str]) -> 
                     lines.append(f"- {attempt.label} {job.name} (job {job.row['id']}): {test}")
             if job.outcome == "skipped":
                 continue
-            label = (
-                group_label(attempt)
-                if attempt.areas is not None
-                else f"{group_label(attempt)} {attempt.label}"
-            )
+            label = group_label(attempt)
             if attempt.areas is not None:
                 histories[(attempt.identity, attempt.scope, attempt.areas, job.name)].append(
                     (attempt, job)
@@ -595,6 +626,19 @@ def report(attempts: list[Attempt], coverage: list[str], missing: list[str]) -> 
     return "\n".join(lines)
 
 
+def checkout_revision() -> str:
+    try:
+        return subprocess.run(
+            ["git", "-C", str(Path(__file__).resolve().parent), "rev-parse", "HEAD"],
+            text=True,
+            capture_output=True,
+            check=True,
+            timeout=5,
+        ).stdout.strip()
+    except (subprocess.SubprocessError, OSError):
+        return "unavailable"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -615,7 +659,11 @@ def main() -> None:
     print(
         report(
             attempts,
-            [f"Runs created since {cutoff.isoformat(timespec='seconds')} (UTC)", *coverage],
+            [
+                f"Checkout commit: {checkout_revision()} (working-tree edits not reflected)",
+                f"Runs created since {cutoff.isoformat(timespec='seconds')} (UTC)",
+                *coverage,
+            ],
             reader.missing,
         )
     )
