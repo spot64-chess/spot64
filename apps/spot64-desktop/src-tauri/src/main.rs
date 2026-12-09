@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod feedback;
+#[cfg(target_os = "linux")]
+mod relaunch;
 mod release_links;
 mod server;
 mod updater;
@@ -466,6 +468,15 @@ fn main() {
         if matches!(event, tauri::RunEvent::Exit) {
             if let Some(state) = app.try_state::<SharedServer>() {
                 stop_on_exit(state.inner());
+            }
+            // Same order as Tauri's restart: release the single-instance name first.
+            #[cfg(target_os = "linux")]
+            if let Some(relaunch) = relaunch::scheduled() {
+                app.cleanup_before_exit();
+                if relaunch.spawn().is_err() {
+                    eprintln!("Cannot relaunch the updated AppImage");
+                }
+                std::process::exit(0);
             }
         }
     });
