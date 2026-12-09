@@ -27,7 +27,11 @@ from spot64.chess.variants import (
 )
 from spot64.explanations.move_text import DisplayedLine
 from spot64.explanations.score_text import supports_stated_score
-from spot64.explanations.templates.provider import better_move_sentences, played_mate_sentence
+from spot64.explanations.templates.provider import (
+    better_move_sentences,
+    name_stored_moves,
+    played_mate_sentence,
+)
 from spot64.learning.evidence.composer import mating_line_san
 from spot64.learning.evidence.models import Evidence
 
@@ -517,7 +521,34 @@ def check_saved_replays(
     evidence: list[Evidence],
     session: Session,
 ) -> None:
-    """Keep ordinary prose when a historical claim has no verifiable continuation."""
+    """Keep ordinary prose when a historical claim has no verifiable continuation.
+
+    Then show the stored engine moves an older lesson wrote as UCI in algebraic
+    notation. Only the displayed copy changes; the saved lesson stays as it is.
+    """
+    _check_saved_lines(spec, opportunity, evidence, session)
+    explanation = spec.explanation
+    if explanation is None:
+        return
+    payloads = [item.payload for item in evidence]
+    text = explanation.text
+    named = name_stored_moves(text, payloads)
+    if named == text:
+        return
+    explanation.text = named
+    if explanation.deterministic_text is not None:
+        explanation.deterministic_text = name_stored_moves(explanation.deterministic_text, payloads)
+    for claim in explanation.claims:
+        if claim.text == text:
+            claim.text = named
+
+
+def _check_saved_lines(
+    spec: LessonSpec,
+    opportunity: PersistedLessonOpportunity,
+    evidence: list[Evidence],
+    session: Session,
+) -> None:
     explanation = spec.explanation
     claims = explanation.claims if explanation is not None else []
     drawings = [hint.visualizations for hint in spec.hints]

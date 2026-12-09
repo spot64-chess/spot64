@@ -180,3 +180,25 @@ test('a fast reply never shows the Updating label', async ({ page }) => {
   }
   expect(await page.evaluate(() => (window as unknown as { shown: boolean }).shown)).toBe(false);
 });
+
+// #251: WebKitGTK sets the bold "good" about 34 px wide, and a 2.6em (33.8 px) column broke it into
+// "goo" / "d". Wider letters stand in for that rounding here; every level word stays whole.
+for (const width of [1598, 1280, 390]) {
+  test(`health level words stay whole when the font sets them wider, ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 975 });
+    await openAnalysis(page);
+    const panel = page.getByTestId('position-health');
+    await panel.getByRole('button', { name: 'Show factors' }).click();
+    await expect(panel.getByRole('img', { name: 'White overall: fair, falling' })).toBeVisible();
+    await page.addStyleTag({ content: '.health-meter__word { letter-spacing: 0.6px; }' });
+    const words = await panel.locator('.health-meter__word').evaluateAll(items => items.map(item => {
+      const range = document.createRange();
+      range.selectNodeContents(item);
+      const box = item.getBoundingClientRect();
+      return { word: item.textContent, lines: new Set([...range.getClientRects()].map(rect => Math.round(rect.top))).size,
+        fits: item.scrollWidth <= Math.ceil(box.width) };
+    }));
+    expect(words.length).toBeGreaterThan(0);
+    expect(words.filter(word => word.lines !== 1 || !word.fits)).toEqual([]);
+  });
+}

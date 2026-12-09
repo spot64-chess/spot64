@@ -1,6 +1,6 @@
 import { errorNotice } from './ErrorNotice';
 import type { ReactNode } from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { ApiClient, ensurePlayerAuthorization, getOrCreatePlayerId } from '../api/client';
 import type { PlayerGameRead } from '../api/types';
 import { resultText } from './gameLabel';
@@ -19,7 +19,13 @@ const OUTCOMES = { won: 'You won', lost: 'You lost', drawn: 'You drew', open: 'U
 
 function Row({ row, variants, selected, onSelect, onOpen }: { row: GameRow; variants: boolean; selected: boolean; onSelect: () => void; onOpen: () => void }) {
   const { game, outcome } = row;
-  return <tr role="row">
+  // The whole row opens the game. A click handler, not a stretched button: some
+  // engines (WebKitGTK in the Linux app) do not position inside a table row, so
+  // an overlay there covered the whole page with the last row's button.
+  const openRow = (event: MouseEvent<HTMLTableRowElement>) => {
+    if (!(event.target as Element).closest('button, input, .games-table__select')) onOpen();
+  };
+  return <tr role="row" onClick={openRow}>
     <td role="cell" className="games-table__select"><input type="checkbox" aria-label={`Select game ${row.number}: ${row.white} vs ${row.black}`} checked={selected} onChange={onSelect} /></td>
     <td role="cell" className="games-table__number">{row.number}</td>
     <td role="cell" className="games-table__date">{row.day || <span aria-label="Unknown date">–</span>}</td>
