@@ -24,6 +24,8 @@ When he publishes the release candidate, Tom opens an issue titled `Test vX.Y.Z`
 - Every defect is its own issue, labelled `bug`, with the version, machine, installer, steps, what happened and what should have happened. Attach `logs/server.log` from the data directory only after reading it for anything private.
 - A fix merges into `main` through a normal pull request, and a second pull request cherry-picks it, including its `[Unreleased]` change log line, onto `release/X.Y` ([rule 32](../CONTRIBUTING.md#pull-requests-ci-and-releases)). Tom prepares the next patch version's change log section against the previous promoted Stable and starts an empty `[Unreleased]` (rule 30). The patch version is published from `release/X.Y` as a new release candidate and tested again from the top of this list. The failed candidate keeps its version and stays a GitHub pre-release.
 
+Consolidate the recorded checks and release tracking links using the advisory [release receipt](release-receipt.md), without replacing this acceptance procedure.
+
 ## On every machine
 
 Work in order, and stop at the first step that blocks the rest. A step that needs the network says so.
