@@ -678,6 +678,9 @@ def test_an_unrecognised_chess_sentence_rejects_the_generation(
         "The evaluation went from {eval_before} to {eval_after}.",
         "The evaluation dropped from {eval_before} to {eval_after}.",
         "{best} wins a piece: {capture:best}.",
+        "The best move is much stronger than your move.",
+        "{best} was a much better path.",
+        "The position became worse, going from {eval_before} to {eval_after}.",
     ],
 )
 def test_a_recognised_supported_sentence_still_passes(
@@ -694,6 +697,8 @@ def test_a_recognised_supported_sentence_still_passes(
         "Play {played} instead of {best} next time.",
         "After {played}, you can play {move:L2:2}.",
         "The evaluation rose from {eval_before} to {eval_after}.",
+        "Your move was a much better choice.",
+        "The position improved from {eval_before} to {eval_after}.",
     ],
 )
 def test_a_recognised_construction_is_checked_at_its_moment(

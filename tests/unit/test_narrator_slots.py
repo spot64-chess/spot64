@@ -160,7 +160,7 @@ def test_valid_slots_render(text: str, rendered: str) -> None:
 
 
 def test_unchecked_chess_advice_falls_back() -> None:
-    """"Forcing moves" states chess content no construction checks (#311)."""
+    """ "Forcing moves" states chess content no construction checks (#311)."""
     with pytest.raises(GroundedExplanationValidationError) as raised:
         _render("Slow down and compare forcing moves.")
     assert raised.value.reason == "unrecognised_claim"

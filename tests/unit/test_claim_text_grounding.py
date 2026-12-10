@@ -242,8 +242,24 @@ def test_evaluation_tolerance_boundary() -> None:
     assert raised.value.reason == "evaluation_not_supported"
 
 
-def test_text_without_chess_tokens_passes() -> None:
-    _validate(MISSED_CAPTURE, "Slow down and compare forcing moves before you commit.")
+def test_text_without_chess_predicates_passes() -> None:
+    _validate(MISSED_CAPTURE, "Pause to compare the two ideas.")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Slow down and compare forcing moves before you commit.",
+        "Your queen is trapped.",
+        "This is the best plan.",
+        "The bishop defends everything.",
+        "You chose wisely because it was stronger.",
+    ],
+)
+def test_unknown_chess_predicate_rejects_claim(text: str) -> None:
+    with pytest.raises(GroundedExplanationValidationError) as raised:
+        _validate(MISSED_CAPTURE, text)
+    assert raised.value.reason == "unrecognised_claim"
 
 
 def test_claim_text_is_checked_against_its_own_evidence_only() -> None:
