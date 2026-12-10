@@ -637,3 +637,66 @@ def test_a_past_time_word_rejects_only_a_claim_it_moves(text: str, rejected: boo
         return
     with pytest.raises(GroundedExplanationValidationError, match="mixes past and later moments"):
         _validate(text, context, evidence_id)
+
+
+def _reason(text: str, catalogue: SlotCatalogue) -> str | None:
+    try:
+        render_slot_text(text, catalogue, "moment")
+    except GroundedExplanationValidationError as error:
+        return error.reason
+    return None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Chess predicates no construction reads: shown unchecked before #311.
+        "{played} trapped your opponent.",
+        "{best} is a forcing idea.",
+        "{played} was a blunder.",
+        "{played} was a strong move.",
+        "Your opponent will play {move:L2:2} next, and it is decisive.",
+        "Slow down: {best} is forcing.",
+    ],
+)
+def test_an_unrecognised_chess_sentence_rejects_the_generation(
+    moment_catalogue: SlotCatalogue, text: str
+) -> None:
+    assert _reason(text, moment_catalogue) == "unrecognised_claim"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Pause for a moment to compare the two ideas.",
+        "That was a {mistake}.",
+        "You played {played}, but {best} was stronger.",
+        "You should have played {best}.",
+        "{best} was better than {played}.",
+        "Play {best} instead of {played} next time.",
+        "After {played}, your opponent can play {move:L2:2}.",
+        "The evaluation went from {eval_before} to {eval_after}.",
+        "The evaluation dropped from {eval_before} to {eval_after}.",
+        "{best} wins a piece: {capture:best}.",
+    ],
+)
+def test_a_recognised_supported_sentence_still_passes(
+    moment_catalogue: SlotCatalogue, text: str
+) -> None:
+    assert _reason(text, moment_catalogue) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "{played} was stronger than {best}.",
+        "You should have played {played}.",
+        "Play {played} instead of {best} next time.",
+        "After {played}, you can play {move:L2:2}.",
+        "The evaluation rose from {eval_before} to {eval_after}.",
+    ],
+)
+def test_a_recognised_construction_is_checked_at_its_moment(
+    moment_catalogue: SlotCatalogue, text: str
+) -> None:
+    assert _reason(text, moment_catalogue) == "unsupported_claim"

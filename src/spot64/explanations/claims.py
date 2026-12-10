@@ -921,10 +921,13 @@ CLAIM_PREDICATE = re.compile(
             r"|gain|gains|gained|gaining|ahead|behind|advantage|equal|balanced|drawn)\b",
             # Move roles and comparisons.
             r"\b(?:play|plays|played|playing|chose|choose|chooses|chosen)\b",
-            r"\b(?:best|better|worse|worst|stronger|strongest|weaker|weakest|correct"
+            # "Better prepared than you think" is tone, not a position.
+            r"\b(?:best|worse|worst|strong|stronger|strongest|weak|weaker|weakest|correct"
             r"|blunder\w*|forcing|decisive\w*)\b",
-            # Position judgements and score directions.
-            r"\b(?:safe|safer|safest|unsafe|exposed|vulnerable|favou?r\w*|edge|initiative"
+            r"\bbetter\b(?!\s+(?:prepared|than\s+you\s+(?:think|expect)))",
+            # Position judgements and score directions. Bare "initiative" is tone
+            # ("that shows real initiative"); "you have the initiative" is a claim rule.
+            r"\b(?:safe|safer|safest|unsafe|exposed|vulnerable|favou?r\w*|edge"
             r"|counterplay|compensation)\b",
             r"\b(?:drop|drops|dropped|dropping|fell|falls|fall|falling|rose|rises|rise|rising"
             r"|improv\w*|worsen\w*|deteriorat\w*|declin\w*|increas\w*|decreas\w*)\b",
@@ -935,16 +938,23 @@ CLAIM_PREDICATE = re.compile(
 )
 
 
-def unrecognised_predicate(prose: str) -> str | None:
+def unrecognised_predicate(prose: str, names: Iterable[str] = ()) -> str | None:
     """The first chess predicate in ``prose`` that no claim rule reads, else ``None``.
 
     ``prose`` has its recognised constructions blanked by the caller; this
-    blanks the claim rules' matches too. It decides recognition only:
+    blanks the claim rules' matches, then the fact ``names`` code chose (a
+    mistake class, a tactic, a factor name). It decides recognition only:
     ``unsupported_claim`` checks the matched claims against the facts.
     """
     remaining = prose
     for rule, _ in CLAIM_RULES:
         remaining = rule.compiled().sub(lambda match: " " * len(match[0]), remaining)
+    for name in sorted(names, key=len, reverse=True):
+        # "missed direct threat" also reads "missed a direct threat".
+        words = r"\s+(?:(?:a|an|the)\s+)?".join(re.escape(word) for word in name.split())
+        remaining = re.sub(
+            rf"\b{words}\b", lambda match: " " * len(match[0]), remaining, flags=re.I
+        )
     found = CLAIM_PREDICATE.search(remaining)
     return " ".join(found[0].split()) if found else None
 

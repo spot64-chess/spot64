@@ -153,11 +153,17 @@ def test_the_catalogue_renders_values_from_the_facts() -> None:
         ("{played} cost you {eval_diff}.", "Nf3 cost you 8.90 pawns."),
         ("{mistake}: look for {best} next time.", "Missed capture: look for Bxg5 next time."),
         ("{piece:1} was there for you.", "The black queen on g5 was there for you."),
-        ("Slow down and compare forcing moves.", "Slow down and compare forcing moves."),
     ],
 )
 def test_valid_slots_render(text: str, rendered: str) -> None:
     assert _render(text) == rendered
+
+
+def test_unchecked_chess_advice_falls_back() -> None:
+    """"Forcing moves" states chess content no construction checks (#311)."""
+    with pytest.raises(GroundedExplanationValidationError) as raised:
+        _render("Slow down and compare forcing moves.")
+    assert raised.value.reason == "unrecognised_claim"
 
 
 def test_rendered_claims_keep_their_contract_fields() -> None:

@@ -28,7 +28,7 @@ from chess_lesson_spec import Explanation, ExplanationClaim, LessonSpec
 
 from spot64.chess.variants import STANDARD, VariantName, board_class
 from spot64.explanations.citations import LineCitation, joined_claim_text, supports_lesson_replay
-from spot64.explanations.claims import ClaimFacts, unsupported_claim
+from spot64.explanations.claims import ClaimFacts, unrecognised_predicate, unsupported_claim
 from spot64.explanations.facts import (
     PIECE_LIST_FIELDS,
     PIECE_SQUARE_FIELDS,
@@ -369,51 +369,176 @@ def _side_for(word: str, learner_color: str | None) -> int:
 _MOVE_SLOTS = ("move:", "first:", "capture:", "check:", "mate:", "threat:", "promotion:", "castle:")
 
 
+_Span = tuple[int, int]
+_MODAL = r"(?:(?:can|could|will|would|should|may|might|must)\s+(?:have\s+)?|to\s+)"
+
+
 def _move_roles(
     clause: str, match: re.Match[str], slot: Slot, catalogue: SlotCatalogue, evidence_id: str
-) -> None:
-    """The move itself belongs to one mover and, for lessons, one played/best role."""
+) -> list[_Span]:
+    """The move itself belongs to one mover and, for lessons, one played/best role.
+
+    Returns the spans of the constructions it read and checked.
+    """
     if not (slot.name in ("played", "best") or slot.name.startswith(_MOVE_SLOTS)):
-        return
-    before, after = clause[: match.start()], clause[match.end() :]
-    # "You played X", "their move X", and "X was played by Black".
-    actor = (
-        re.search(rf"\b({_SIDE})\s+(?:actually\s+)?{_MOVE_ROLE}\s*$", before, re.I)
-        or re.search(
-            rf"\b({_POSSESSIVE_SIDE})\s+(?:actual\s+)?(?:move|choice|reply)(?:\s+(?:was|is))?\s*$",
-            before,
-            re.I,
-        )
-        or re.match(rf"\s+(?:was|is)\s+{_MOVE_ROLE}\s+by\s+({_SIDE})\b", after, re.I)
+        return []
+    spans: list[_Span] = []
+    start, end = match.start(), match.end()
+    before, after = clause[:start], clause[end:]
+    slots = catalogue.slots_for(evidence_id)
+    # "You played X", "your opponent can play X", "their move (was) X", "X was played by Black".
+    actor = re.search(
+        rf"\b({_SIDE})\s+(?:actually\s+)?{_MODAL}?{_MOVE_ROLE}\s*$", before, re.I
+    ) or re.search(
+        rf"\b({_POSSESSIVE_SIDE})\s+(?:actual\s+)?(?:move|choice|reply)(?:\s+(?:was|is))?\s*$",
+        before,
+        re.I,
     )
-    if actor and slot.anchor is not None:
-        mover = catalogue.mover(evidence_id, slot.anchor)
-        speaker = _side_for(actor[1], catalogue.learner_color)
-        if speaker and mover != speaker:
+    passive = re.match(rf"\s+(?:was|is)\s+{_MOVE_ROLE}\s+by\s+({_SIDE})\b", after, re.I)
+    for found, span in (
+        (actor, (actor.start(), end) if actor else None),
+        (passive, (start, end + passive.end()) if passive else None),
+    ):
+        if found is None or span is None or slot.anchor is None:
+            continue
+        speaker = _side_for(found[1], catalogue.learner_color)
+        if speaker and catalogue.mover(evidence_id, slot.anchor) != speaker:
             raise _reject("unsupported_claim", f"states the wrong mover for {match[0]}")
+        spans.append(span)
 
     # Compare prefixes, not names: the first move in a line may be the very
     # same move as a shared lesson slot.
-    slots = catalogue.slots_for(evidence_id)
     for role, expression in (("best", _NAMED_TOP), ("played", _NAMED_PLAYED)):
         expected = slots.get(role)
         if expected is None:
             continue
-        named = re.match(
+        named_after = re.match(
             rf"\s+(?:was|is|would be|would have been)\s+{expression}\b", after, re.I
-        ) or re.search(rf"\b{expression}\s+(?:was|is)\s*$", before, re.I)
+        )
+        named_before = re.search(rf"\b{expression}\s+(?:was|is)\s*$", before, re.I)
         if role == "played":
-            named = named or re.search(r"\byou\s+(?:actually\s+)?played\s*$", before, re.I)
-        if named and slot.anchor != expected.anchor:
-            raise _reject("unsupported_claim", f"states the wrong move role for {match[0]}")
+            named_before = named_before or re.search(
+                r"\byou\s+(?:actually\s+)?played\s*$", before, re.I
+            )
+        else:
+            # "You should have played X", "better off playing X", "Play X": advice
+            # names the best move.
+            named_before = named_before or re.search(
+                rf"(?:\b(?:you\s+)?should\s+have\s+{_MOVE_ROLE}|\bbetter\s+off\s+(?:playing|with)"
+                r"|^\s*(?:play|choose|try))\s*$",
+                before,
+                re.I,
+            )
+        for named, span in (
+            (named_after, (start, end + named_after.end()) if named_after else None),
+            (named_before, (named_before.start(), end) if named_before else None),
+        ):
+            if named is None or span is None:
+                continue
+            if slot.anchor != expected.anchor:
+                raise _reject("unsupported_claim", f"states the wrong move role for {match[0]}")
+            spans.append(span)
+    return spans
+
+
+_BETTER_WORDS = r"(?:better|stronger|the\s+better\s+(?:move|choice)|the\s+stronger\s+(?:move|choice))"
+_WORSE_WORDS = r"(?:worse|weaker|the\s+worse\s+(?:move|choice)|the\s+weaker\s+(?:move|choice))"
+_COMPARISON = re.compile(
+    rf"\{{\s*(?P<a>[a-z_]+(?::[A-Za-z0-9_-]+){{0,2}})\s*\}}"
+    r"(?:\s+(?:was|is|would\s+(?:have\s+)?be(?:en)?|scores?|scored)"
+    r"(?:\s+(?:much|far|a\s+lot|clearly|slightly|a\s+bit))?"
+    rf"\s+(?:(?P<better>{_BETTER_WORDS})|(?P<worse>{_WORSE_WORDS}))"
+    rf"(?:\s+than\s+\{{\s*(?P<b>[a-z_]+(?::[A-Za-z0-9_-]+){{0,2}})\s*\}})?"
+    rf"|\s+(?:instead\s+of|rather\s+than)\s+\{{\s*(?P<instead>[a-z_]+(?::[A-Za-z0-9_-]+){{0,2}})\s*\}})",
+    re.I,
+)
+
+
+def _move_score(catalogue: SlotCatalogue, evidence_id: str, slot: Slot) -> int | None:
+    """The learner-view score after a move slot's move, when one was recorded."""
+    if slot.anchor is None:
+        return None
+    scores = catalogue.moment_facts(evidence_id, slot.anchor).evaluations
+    return next(iter(scores)) if len(scores) == 1 else None
+
+
+def _comparisons(
+    clause: str, catalogue: SlotCatalogue, evidence_id: str, slots: Mapping[str, Slot]
+) -> list[_Span]:
+    """``{best} was stronger (than {played})``, ``{best} instead of {played}``.
+
+    The stronger move must score higher for the learner at its moment. Without
+    a named comparison the other move is the played move (or the best move,
+    when the subject is the played move).
+    """
+    spans: list[_Span] = []
+    for match in _COMPARISON.finditer(clause):
+        subject = slots.get(match["a"])
+        other_name = match["b"] or match["instead"]
+        if other_name is None:
+            other_name = "best" if match["a"] == "played" else "played"
+        other = slots.get(other_name)
+        if subject is None or other is None or subject.anchor is None:
+            raise _reject("unsupported_claim", f"compares moves no fact ranks: {match[0]!r}")
+        better = match["worse"] is None
+        mine, theirs = (
+            _move_score(catalogue, evidence_id, subject),
+            _move_score(catalogue, evidence_id, other),
+        )
+        if mine is not None and theirs is not None:
+            holds = mine > theirs if better else mine < theirs
+        else:
+            # The lesson ranks its own two moves: the best move beats the played one.
+            roles = {subject.name, other.name}
+            holds = roles == {"best", "played"} and (subject.name == "best") == better
+        if not holds:
+            raise _reject("unsupported_claim", f"ranks the moves the wrong way: {match[0]!r}")
+        spans.append(match.span())
+    return spans
+
+
+_SCORE_UP = (
+    r"rose|rises|risen|improved|improves|increased|increases|climbed|went\s+up|(?:is|was)\s+up"
+)
+_SCORE_DOWN = (
+    r"dropped|drops|fell|falls|fallen|worsened|worsens|declined|declines|decreased"
+    r"|decreases|sank|went\s+down|(?:is|was)\s+down"
+)
+_SCORE_CHANGE = re.compile(
+    rf"\b(?:(?P<up>{_SCORE_UP})|(?P<down>{_SCORE_DOWN})|went|changed|moved|became|turned)\b",
+    re.I,
+)
+
+
+def _pawns(value: str) -> float | None:
+    signed = re.match(r"([+-]\d+(?:\.\d+)?) pawns", value)
+    return float(signed[1]) if signed else None
+
+
+def _score_direction(clause: str, slots: Mapping[str, Slot]) -> list[_Span]:
+    """``the evaluation dropped from {eval_before} to {eval_after}``: the direction holds."""
+    names = {match["name"] for match in SLOT_TOKEN.finditer(clause)}
+    if not names & {"eval_before", "eval_after", "eval_diff"}:
+        return []
+    spans: list[_Span] = []
+    for change in _SCORE_CHANGE.finditer(clause):
+        if change["up"] or change["down"]:
+            before = _pawns(slots["eval_before"].value) if "eval_before" in slots else None
+            after = _pawns(slots["eval_after"].value) if "eval_after" in slots else None
+            if before is None or after is None or (after > before) != bool(change["up"]):
+                raise _reject("unsupported_claim", f"states the wrong score direction: {clause!r}")
+        spans.append(change.span())
+    return spans
 
 
 def _evaluation_role(
     clause: str, match: re.Match[str], slot: Slot, catalogue: SlotCatalogue
-) -> None:
+) -> list[_Span]:
     if not slot.name.startswith("eval"):
-        return
-    before, after = clause[: match.start()], clause[match.end() :]
+        return []
+    start, end = match.start(), match.end()
+    before, after = clause[:start], clause[end:]
+    spans: list[_Span] = []
     # Signed scores are in the learner/root-side's perspective. "For" is a
     # perspective qualifier, not necessarily a statement of who is ahead.
     perspective = re.match(
@@ -421,16 +546,32 @@ def _evaluation_role(
     ) or re.search(
         rf"\b({_POSSESSIVE_SIDE})\s+(?:evaluation|score)\s+(?:is|was|of)\s*$", before, re.I
     )
-    advantage = re.match(
+    advantage_after = re.match(
         rf"\s+(?:pawns?\s+)?(?:in favou?r of|advantage for|better for)\s+({_SIDE})\b",
         after,
         re.I,
-    ) or re.search(rf"\b(?:favou?rs|favou?red)\s+({_SIDE})\s+by\s*$", before, re.I)
+    )
+    advantage_before = re.search(rf"\b(?:favou?rs|favou?red)\s+({_SIDE})\s+by\s*$", before, re.I)
+    advantage = advantage_after or advantage_before
+    if advantage_after:
+        spans.append((start, end + advantage_after.end()))
+    if advantage_before:
+        spans.append((advantage_before.start(), end))
     score = re.match(r"([+-])\d", slot.value)
     if slot.name.startswith("eval_diff"):
         # Lesson difference is best minus played, not a signed position score.
         if perspective and _side_for(perspective[1], catalogue.learner_color) == -1:
             raise _reject("unsupported_claim", f"states the wrong perspective for {match[0]}")
+        favour = re.match(
+            rf"\s+(?:pawns?\s+)?in\s+favou?r\s+of\s+(?:(?P<best>{_NAMED_BEST}|\{{best\}})"
+            rf"|{_NAMED_PLAYED}|\{{played\}})",
+            after,
+            re.I,
+        )
+        if favour:
+            if not favour["best"]:
+                raise _reject("unsupported_claim", f"favours the wrong move: {match[0]}")
+            spans.append((start, end + favour.end()))
         direction = re.match(r"\s+(?:pawns?\s+)?(better|worse|higher|lower)\b", after, re.I)
         if direction:
             played = re.search(rf"{_NAMED_PLAYED}|\{{played\}}", before, re.I)
@@ -440,7 +581,8 @@ def _evaluation_role(
                 raise _reject(
                     "unsupported_claim", f"states the wrong comparison sign for {match[0]}"
                 )
-        return
+            spans.append((start, end + direction.end()))
+        return spans
     if score:
         if perspective and _side_for(perspective[1], catalogue.learner_color) == -1:
             raise _reject("unsupported_claim", f"states the wrong perspective for {match[0]}")
@@ -450,6 +592,9 @@ def _evaluation_role(
                 raise _reject(
                     "unsupported_claim", f"states the wrong evaluation sign for {match[0]}"
                 )
+    elif advantage:
+        raise _reject("unsupported_claim", f"states an advantage for an unsigned score: {match[0]}")
+    return spans
 
 
 def _claim_prose(text: str, learner_color: str | None = None) -> str:
@@ -477,6 +622,8 @@ def _validate_slot_clauses(
     if catalogue.moments is None:
         # Legacy hand-built catalogues may only provide the old relational facts.
         _check_claim(_claim_prose(written), catalogue.claim_facts(evidence_id))
+        for clause in _CLAUSE_BOUNDARY.split(written):
+            _check_recognised(clause, [], catalogue, evidence_id)
         return
     previous: tuple[str, ...] | None = None
     played = slots.get("played")
@@ -497,10 +644,14 @@ def _validate_slot_clauses(
         names = {match.group("name") for match in SLOT_TOKEN.finditer(clause)}
         # "{eval_before} changed to {eval_after}": a transition names both moments.
         transition = {"eval_before", "eval_after"} <= names
+        consumed = _comparisons(clause, catalogue, evidence_id, slots)
+        consumed += _score_direction(clause, slots)
         for match in SLOT_TOKEN.finditer(clause):
             slot = slots[match.group("name")]
-            _move_roles(clause, match, slot, catalogue, evidence_id)
-            _evaluation_role(clause, match, slot, catalogue)
+            consumed += _move_roles(clause, match, slot, catalogue, evidence_id)
+            consumed += _evaluation_role(clause, match, slot, catalogue)
+        for match in SLOT_TOKEN.finditer(clause):
+            slot = slots[match.group("name")]
             if slot.anchor is None or any(start <= match.start() < end for start, end in compared):
                 continue
             # A swing is a comparison; it states no single position.
@@ -545,6 +696,7 @@ def _validate_slot_clauses(
         ):
             raise _reject("unsupported_claim", f"mixes past and later moments: {clause.strip()!r}")
 
+        _check_recognised(clause, consumed, catalogue, evidence_id)
         if not events and scores:
             # A score alone ("the evaluation is {eval_after}") is its own moment.
             events = [(0, scores[0][1], "")]
@@ -670,6 +822,47 @@ def _check_segment(
         factor_facts = catalogue.moment_facts(evidence_id, factor_points[factor_role])
         facts = replace(facts, factors=factor_facts.factors)
     _check_claim(_claim_prose(text, catalogue.learner_color), facts)
+
+
+_NAMED_REFERENT = re.compile(
+    rf"(?<!\bwas\s)(?<!\bis\s)(?<!\bbe\s)(?<!\bbeen\s)\b(?:{_NAMED_BEST}|{_NAMED_PLAYED})\b",
+    re.I,
+)
+# Advice a lesson gives when its line holds a capture.
+_CAPTURE_ADVICE = re.compile(r"\bcheck\s+the\s+opponent's\s+captures\s+before\s+moving\b", re.I)
+
+
+def _check_recognised(
+    clause: str, consumed: list[_Span], catalogue: SlotCatalogue, evidence_id: str
+) -> None:
+    """Closed world: no chess predicate may remain outside a recognised construction.
+
+    Recognised: the constructions above (move roles, comparisons, score direction
+    and perspective), the claim rules (``claims.CLAIM_RULES``) and the item's own
+    fact names (its mistake class, tactic and factor names), which code chose.
+    """
+    chars = list(clause)
+    units = [(m.end(1), m.end()) for m in _PAWN_UNIT_AFTER_SLOT.finditer(clause)]
+    for start, end in [*consumed, *units]:
+        chars[start:end] = " " * (end - start)
+    residue = "".join(chars).replace("’", "'").replace("‘", "'")
+    # A named move as a referent ("the best move keeps ...", "after your move"):
+    # the claim it introduces is read and checked at that move. As a predicate
+    # ("... was the best move") it is a move-role claim and stays.
+    residue = _NAMED_REFERENT.sub(lambda match: " " * len(match[0]), residue)
+    if _CAPTURE_ADVICE.search(residue):
+        if not any(name.startswith("capture:") for name in catalogue.slots_for(evidence_id)):
+            raise _reject("unsupported_claim", f"advises on captures there are none of: {clause!r}")
+        residue = _CAPTURE_ADVICE.sub(lambda match: " " * len(match[0]), residue)
+    names = (*catalogue.terms.get(evidence_id, ()), *catalogue.phrases.get(evidence_id, ()))
+    residue = SLOT_TOKEN.sub(" ~ ", residue)
+    if catalogue.learner_color is not None:
+        residue = _claim_prose(residue, catalogue.learner_color)
+    word = unrecognised_predicate(residue, names)
+    if word is not None:
+        raise _reject(
+            "unrecognised_claim", f"states a chess claim no rule can check: {word!r} in {clause!r}"
+        )
 
 
 def _check_claim(prose: str, facts: ClaimFacts) -> None:
