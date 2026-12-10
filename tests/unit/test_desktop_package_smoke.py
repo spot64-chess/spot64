@@ -31,6 +31,33 @@ def test_ambiguous_installed_resource_trees_are_rejected(tmp_path: Path) -> None
         packaging.resource_root(tmp_path)
 
 
+def test_a_release_build_with_control_code_is_refused(tmp_path: Path) -> None:
+    source = SCRIPT.parents[1] / "apps/spot64-desktop/src-tauri/src"
+    control = (source / "control.rs").read_text(encoding="utf-8")
+    mark = control.split('pub const MARK: &str = "')[1].split('"')[0]
+    binary = tmp_path / "spot64-desktop"
+    binary.write_bytes(b"\0player build\0")
+    packaging.check_no_control(binary)
+    binary.write_bytes(b"\0" + mark.encode() + b"\0")
+    with pytest.raises(AssertionError, match="Control code in a release build"):
+        packaging.check_no_control(binary)
+
+
+def test_the_control_module_is_compiled_for_debug_builds_only() -> None:
+    main = (SCRIPT.parents[1] / "apps/spot64-desktop/src-tauri/src/main.rs").read_text("utf-8")
+    assert "#[cfg(debug_assertions)]\nmod control;" in main
+
+
+def test_appimage_checks_the_packaged_executable(tmp_path: Path) -> None:
+    launcher = tmp_path / "AppRun"
+    launcher.write_bytes(b"generic launcher")
+    binary = tmp_path / "usr/bin/spot64-desktop"
+    binary.parent.mkdir(parents=True)
+    binary.write_bytes(b"spot64-debug-control-v1")
+    with pytest.raises(AssertionError, match="Control code in a release build: spot64-desktop"):
+        packaging.check_no_control(launcher)
+
+
 def test_bundle_content_check_rejects_missing_runtime(tmp_path: Path) -> None:
     with pytest.raises(AssertionError, match="Missing bundled file: spot64-server/"):
         packaging.check_contents(tmp_path)

@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - For contributors: the advisory visual review workflow reuses exact-commit pictures or captures missing PR-head projects, then links a single comparison report without changing required CI or release checks.
 - For contributors: new Linux engine benchmark records (engine compatibility, bot-ladder strength and the variants probe), each with its commit, configuration and engine digests, and result tables in the engine documentation that cite them.
 - For contributors: a pull request fails CI when two tracked paths differ only in case, which breaks the Windows and macOS builds, or when `CHANGELOG.md` has a line the release notes can't read, instead of the nightly build failing later.
+- Debug builds of the desktop app can be controlled from the same computer ([how](docs/desktop-control.md)); release builds do not contain this code.
 
 ### Changed
 
