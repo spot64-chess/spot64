@@ -446,10 +446,20 @@ _SLOT_NAME = r"[a-z_]+(?::[A-Za-z0-9_-]+){0,2}"
 _NAMED_BEST_MOVE = r"(?:the\s+)?(?:best|right|correct|stronger|better)\s+(?:move|one|choice|option)"
 _NAMED_PLAYED_MOVE = rf"(?:{_NAMED_PLAYED}|yours|what\s+you\s+played|your\s+(?:choice|play))"
 _MOVE_NOUN = r"(?:\s+(?:move|path|choice|option|idea|plan|continuation|one))?"
+# A verb that makes the following move phrase a predicate ("{played} seemed a
+# better move"), not a referent ("a better move would have been {best}").
+_LINK_VERB = (
+    r"(?:was|is|be|been|would\s+(?:have\s+)?be(?:en)?|seems?|seemed|looks?|looked"
+    r"|appears?|appeared|becomes?|became|feels?|felt|proved|remains?|remained)"
+)
+_PREDICATE_BEFORE = re.compile(
+    rf"\b{_LINK_VERB}(?:\s+(?:much|far|clearly|slightly|significantly))?(?:\s+(?:a|an|the))?\s*$",
+    re.I,
+)
 _COMPARISON = re.compile(
     rf"(?:\{{\s*(?P<a>{_SLOT_NAME})\s*\}}|(?P<a_best>{_NAMED_BEST_MOVE})"
     rf"|(?P<a_played>{_NAMED_PLAYED_MOVE}))"
-    r"(?:\s+(?:was|is|would\s+(?:have\s+)?be(?:en)?|scores?|scored|looks?|looked)"
+    rf"(?:\s+(?:{_LINK_VERB}|scores?|scored)"
     r"(?:\s+(?:a|an))?"
     r"(?:\s+(?:much|far|a\s+lot|clearly|slightly|a\s+bit|significantly))?"
     r"(?:\s+(?:the))?"
@@ -597,6 +607,10 @@ def _score_direction(clause: str, slots: Mapping[str, Slot], consumed: list[_Spa
     spans: list[_Span] = []
     for change in changes:
         start, end = change.span()
+        if _DIRECTION_NAMES_MOVE.match(clause[end:]) and _PREDICATE_BEFORE.search(clause[:start]):
+            # "{played} seemed a better move" ranks moves: the comparison rule
+            # reads it, or it stays unrecognised.
+            continue
         if (change["up"] or change["down"]) and not _DIRECTION_NAMES_MOVE.match(clause[end:]):
             if before is None or after is None:
                 raise _reject("unsupported_claim", f"states the wrong score direction: {clause!r}")
@@ -1049,10 +1063,7 @@ def _check_segment(
     _check_claim(_claim_prose(text, catalogue.learner_color), facts)
 
 
-_NAMED_REFERENT = re.compile(
-    rf"(?<!\bwas\s)(?<!\bis\s)(?<!\bbe\s)(?<!\bbeen\s)\b(?:{_NAMED_BEST}|{_NAMED_PLAYED})\b",
-    re.I,
-)
+_NAMED_REFERENT = re.compile(rf"\b(?:{_NAMED_BEST}|{_NAMED_PLAYED})\b", re.I)
 # Advice a lesson gives when its line holds a capture.
 _CAPTURE_ADVICE = re.compile(r"\bcheck\s+the\s+opponent's\s+captures\s+before\s+moving\b", re.I)
 
@@ -1074,7 +1085,14 @@ def _check_recognised(
     # A named move as a referent ("the best move keeps ...", "after your move"):
     # the claim it introduces is read and checked at that move. As a predicate
     # ("... was the best move") it is a move-role claim and stays.
-    residue = _NAMED_REFERENT.sub(lambda match: " " * len(match[0]), residue)
+    residue = _NAMED_REFERENT.sub(
+        lambda match: (
+            match[0]
+            if _PREDICATE_BEFORE.search(match.string[: match.start()])
+            else " " * len(match[0])
+        ),
+        residue,
+    )
     if _CAPTURE_ADVICE.search(residue):
         if not any(name.startswith("capture:") for name in catalogue.slots_for(evidence_id)):
             raise _reject("unsupported_claim", f"advises on captures there are none of: {clause!r}")

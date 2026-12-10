@@ -811,3 +811,27 @@ def test_a_direction_word_judges_the_move_its_sentence_names(
         assert error.reason == reason, str(error)
         return
     assert reason is None
+
+
+@pytest.mark.parametrize(
+    ("text", "rejected"),
+    [
+        # After a linking verb a move phrase ranks moves (Nd4 is 3.86 pawns worse than Nfd2).
+        ("{played} seemed a better move.", True),
+        (
+            "{played} seemed a stronger choice than {best}, going from {eval_before}"
+            " to {eval_after}.",
+            True,
+        ),
+        ("{played} looked like the right move, but {best} was stronger.", False),
+        # As a referent the phrase names the move the sentence is about.
+        ("A better move would have been {best}.", False),
+    ],
+)
+def test_a_move_phrase_after_a_linking_verb_is_a_ranking(text: str, rejected: bool) -> None:
+    context, evidence_id = _lesson("recorded:https://lichess.org/a301qp92:20")
+    if not rejected:
+        _validate(text, context, evidence_id)
+        return
+    with pytest.raises(GroundedExplanationValidationError):
+        _validate(text, context, evidence_id)
