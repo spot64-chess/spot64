@@ -536,6 +536,56 @@ def _ranked_move(slot: Slot) -> bool:
     return slot.anchor is not None and not slot.name.startswith(("factor:", "eval"))
 
 
+# "{played} was a mistake", "{best} is a good move", "the wrong move {played}":
+# a judgement of a move. A lesson judges its two moves: the played move is the
+# mistake, the best move is good. Severity ("a blunder", "a terrible move"),
+# strength ("a strong move") and uniqueness ("the only move") are not
+# judgements a lesson's facts support, so those stay unrecognised.
+_GOOD_JUDGEMENT = r"good|fine"
+_BAD_JUDGEMENT = r"bad|poor|wrong|mistake|error"
+_JUDGEMENT = rf"(?:(?P<good>{_GOOD_JUDGEMENT})|(?P<bad>{_BAD_JUDGEMENT}))"
+_APPOSITIVE_JUDGEMENT = rf"(?:(?P<good2>{_GOOD_JUDGEMENT})|(?P<bad2>{_BAD_JUDGEMENT}))"
+_JUDGEMENT_NOUN = r"(?:move|choice|option|idea|decision|one|play)"
+_JUDGED_MOVE = re.compile(
+    rf"(?:\{{\s*(?P<slot>{_SLOT_NAME})\s*\}}|(?P<best>{_NAMED_TOP})|(?P<played>{_NAMED_PLAYED}))"
+    rf"\s+{_LINK_VERB}(?:\s+(?:a|an|the))?(?:\s+(?:really|truly|clearly|quite|very|real|clear))*"
+    rf"\s+{_JUDGEMENT}(?:\s+{_JUDGEMENT_NOUN})?\b"
+    rf"|\b(?:a|an|the|your)\s+{_APPOSITIVE_JUDGEMENT}"
+    rf"\s+{_JUDGEMENT_NOUN}\s*,?\s+\{{\s*(?P<slot2>{_SLOT_NAME})\s*\}}",
+    re.I,
+)
+# "The mistake", "your mistake", "you made a mistake": the lesson's own mistake,
+# which is the played move.
+_LESSON_MISTAKE = re.compile(
+    r"\b(?:(?:the|your|this|that)\s+|you\s+made\s+(?:a|an|this|that)\s+)"
+    r"(?:mistake|error|blunder|inaccuracy)\b",
+    re.I,
+)
+
+
+def _move_judgements(clause: str, slots: Mapping[str, Slot]) -> list[_Span]:
+    """A good move must be the best move, a bad one the played move."""
+    spans: list[_Span] = []
+    for match in _JUDGED_MOVE.finditer(clause):
+        name = match["slot"] or match["slot2"] or ("best" if match["best"] else "played")
+        subject, best, played = slots.get(name), slots.get("best"), slots.get("played")
+        # Only a move is judged; "before your move was good" judges a position.
+        if (
+            subject is None
+            or subject.anchor is None
+            or not (name in ("played", "best") or name.startswith("move:"))
+            or re.search(r"\b(?:before|after)\s*$", clause[: match.start()], re.I)
+        ):
+            continue
+        expected = best if (match["good"] or match["good2"]) else played
+        if expected is None or expected.anchor != subject.anchor:
+            raise _reject("unsupported_claim", f"judges a move wrongly: {match[0]!r}")
+        spans.append(match.span())
+    if "played" in slots:
+        spans += [match.span() for match in _LESSON_MISTAKE.finditer(clause)]
+    return spans
+
+
 _SCORE_UP = (
     r"rose|rises|risen|improved|improves|increased|increases|climbed|went\s+up|(?:is|was)\s+up"
 )
@@ -885,6 +935,7 @@ def _validate_slot_clauses(
         consumed = _comparisons(clause, catalogue, evidence_id, slots)
         consumed += _score_direction(clause, slots, consumed)
         consumed += _factor_judgements(clause, slots)
+        consumed += _move_judgements(clause, slots)
         for match in SLOT_TOKEN.finditer(clause):
             slot = slots[match.group("name")]
             consumed += _move_roles(clause, match, slot, catalogue, evidence_id)

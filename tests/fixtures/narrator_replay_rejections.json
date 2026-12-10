@@ -2,8 +2,8 @@
   "about": "Claims the slot validator rejects that the recorded runs accepted before #311 (benchmarks/narrator/replay_grounding.py). Labels come from a separate pass that saw only the position, the slot values and the sentence: true = every chess statement holds (a false rejection), false = a statement is wrong, unverifiable = the facts cannot settle it. Unrecognised claims rejected because no rule reads them carry no truth judgement; they are pinned by their count and the SHA-256 of the sorted JSON list of [position_id, reason, text].",
   "unchecked": {
     "reason": "unrecognised_claim",
-    "count": 691,
-    "sha256": "a463dd9dffbe5a9c0c7ee04ab8a21a8d8628047916b8aa3a89136a8c3b5ff912"
+    "count": 702,
+    "sha256": "b451360a8cd55f370dbe4a0113058ccedc5c0597d670cb859f1d04cb1f55733e"
   },
   "rejections": [
     {
@@ -478,7 +478,7 @@
     {
       "position_id": "recorded:https://lichess.org/y3m3quag:6",
       "text": "Your opponent had such a great chance to gain material, with a swing of {material_gain}.",
-      "reason": "unsupported_claim",
+      "reason": "unrecognised_claim",
       "label": "unverifiable",
       "why": "The five-point swing is supplied, but the shown continuations after Bd2 do not establish an opportunity for Black to gain five points materially."
     },

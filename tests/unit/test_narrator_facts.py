@@ -520,6 +520,9 @@ def test_continuation_line_is_citable() -> None:
         ("The bishop attacks the undefended knight on g8.", "threat_not_supported"),
         ("After Nf3 the evaluation is 3.1 pawns.", "evaluation_not_supported"),
         ("Bxg5 forces mate in 3.", "mate_not_supported"),
+        # Move judgements have no grammar rule: unchecked, so rejected.
+        ("Nf3 was a good move.", "unrecognised_claim"),
+        ("Bxg5 was a mistake.", "unrecognised_claim"),
     ],
 )
 def test_claims_beyond_the_facts_are_rejected(text: str, reason: str) -> None:

@@ -925,6 +925,13 @@ CLAIM_PREDICATE = re.compile(
             r"\b(?:best|worse|worst|strong|stronger|strongest|weak|weaker|weakest|correct"
             r"|blunder\w*|forcing|decisive\w*)\b",
             r"\bbetter\b(?!\s+(?:prepared|than\s+you\s+(?:think|expect)))",
+            # Judgements of a move: "Nf3 was a good move", "Bxg5 was a mistake".
+            # "Good effort!" and "great question" are tone.
+            r"\b(?:good|great|excellent)\b(?!\s+(?:effort|try|job|work|luck|question|news|habit"
+            r"|practice)\b)",
+            r"\b(?:brilliant|fine|bad|poor|terrible|awful|dubious|wrong|mistakes?|errors?"
+            r"|inaccura\w*)\b",
+            r"\bonly\s+(?:move|choice|option)\b",
             # Position judgements and score directions. Bare "initiative" is tone
             # ("that shows real initiative"); "you have the initiative" is a claim rule.
             r"\b(?:safe|safer|safest|unsafe|exposed|vulnerable|favou?r\w*|edge"

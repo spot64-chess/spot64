@@ -835,3 +835,27 @@ def test_a_move_phrase_after_a_linking_verb_is_a_ranking(text: str, rejected: bo
         return
     with pytest.raises(GroundedExplanationValidationError):
         _validate(text, context, evidence_id)
+
+
+@pytest.mark.parametrize(
+    ("text", "rejected"),
+    [
+        # The lesson's played move is the mistake; its best move is the good one.
+        ("{played} was a good move.", True),
+        ("{best} was a mistake.", True),
+        ("{best} was a bad move.", True),
+        ("{best} was the only move.", True),
+        ("{played} was a mistake.", False),
+        ("{best} was a good move.", False),
+        ("The mistake was {played}, and {best} was a good move.", False),
+        ("You should have played {best} instead of the wrong move {best}.", True),
+        ("{played} was a blunder.", True),
+    ],
+)
+def test_a_move_judgement_follows_the_lesson_roles(text: str, rejected: bool) -> None:
+    context, evidence_id = _lesson("recorded:https://lichess.org/a301qp92:20")
+    if not rejected:
+        _validate(text, context, evidence_id)
+        return
+    with pytest.raises(GroundedExplanationValidationError):
+        _validate(text, context, evidence_id)
