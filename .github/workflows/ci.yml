@@ -46,9 +46,6 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Case clashes and change log
-        env:
-          # A pull request compares with its base; other runs check the commit itself.
-          CHANGELOG_BASE: ${{ github.event.pull_request.base.sha || github.sha }}
         run: scripts/check.sh repository
 
   python-static:

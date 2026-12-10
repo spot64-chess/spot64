@@ -11,9 +11,6 @@
 # merge base with origin/main, committed or not, plus untracked files, through
 # scripts/ci_areas.py. CI runs each section as its own job.
 #
-# CHANGELOG_BASE sets the commit the repository section compares CHANGELOG.md
-# with; it defaults to the merge base with origin/main.
-#
 # UI_PROJECTS limits ui-access to some of its four projects, for example
 # UI_PROJECTS=light-desktop; CI runs one project per job.
 set -euo pipefail
@@ -24,33 +21,40 @@ web_built=0
 
 repository() {
   echo "== repository: paths that differ only in case =="
-  # Windows and macOS file systems ignore case, so two such paths are one file
-  # there. TypeScript resolves ./x to x.ts or x.tsx, so module names compare
-  # without their extensions (#301: linePlayback.ts beside LinePlayback.tsx).
-  clashes="$(git ls-files | awk '{
-    path = $0; key = tolower(path)
-    if ((key in by_path) && by_path[key] != path) { print by_path[key] " and " path; next }
-    by_path[key] = path
-    if (path !~ /\.([cm]?[jt]s|[jt]sx)$/) next
-    stem = path; sub(/\.[^.\/]*$/, "", stem); key = tolower(stem)
-    if ((key in by_stem) && stem_of[key] != stem) { print by_stem[key] " and " path; next }
-    by_stem[key] = path; stem_of[key] = stem
-  }')"
-  if [ -n "$clashes" ]; then
-    echo "check.sh: these tracked paths differ only in case:" >&2
-    echo "$clashes" >&2
-    exit 1
-  fi
+  # Windows and macOS file systems ignore case (and macOS Unicode normalisation),
+  # so two such paths are one file there. TypeScript resolves ./x to x.ts or
+  # x.tsx, so module names compare without their extensions (#301:
+  # linePlayback.ts beside LinePlayback.tsx).
+  git -c core.quotepath=off ls-files -z | python3 -c '
+import re
+import sys
+import unicodedata
+
+paths: dict[str, str] = {}
+stems: dict[str, tuple[str, str]] = {}
+clashes = []
+for path in sys.stdin.read().split("\0"):
+    if not path:
+        continue
+    key = unicodedata.normalize("NFC", path).casefold()
+    if paths.setdefault(key, path) != path:
+        clashes.append(f"{paths[key]} and {path}")
+    elif re.search(r"\.([cm]?[jt]s|[jt]sx)$", path):
+        stem = path.rsplit(".", 1)[0]
+        first_stem, first_path = stems.setdefault(key.rsplit(".", 1)[0], (stem, path))
+        if first_stem != stem:
+            clashes.append(f"{first_path} and {path}")
+if clashes:
+    print("check.sh: these tracked paths differ only in case:", *clashes, sep="\n", file=sys.stderr)
+    sys.exit(1)
+'
 
   echo "== repository: change log =="
   # The nightly Preview notes read [Unreleased] with change_notes.py, so a line it
-  # cannot read fails here instead. It reads the committed CHANGELOG.md, and
-  # fetches a base SHA that a shallow checkout lacks.
-  changelog_base="${CHANGELOG_BASE:-$(git merge-base HEAD origin/main)}"
-  if ! [[ "$changelog_base" =~ ^[0-9a-f]{40}$ ]]; then
-    changelog_base="$(git rev-parse --verify "$changelog_base^{commit}")"
-  fi
-  python3 scripts/release/change_notes.py range "$changelog_base" "$(git rev-parse HEAD)" > /dev/null
+  # cannot read fails here instead. Only the committed CHANGELOG.md at HEAD is
+  # read: a bad line that reached main must not fail the pull request fixing it.
+  head="$(git rev-parse HEAD)"
+  python3 scripts/release/change_notes.py range "$head" "$head" > /dev/null
 }
 
 python_tests() {
