@@ -1,0 +1,251 @@
+"""scripts/desktop-scenarios.py against a fake debug app that speaks the control protocol."""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import time
+from collections.abc import Iterator
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+PNG = b"\x89PNG\r\n\x1a\n"
+
+# A stand-in for a debug build with control on: same file, protocol and answers.
+FAKE_APP = r"""
+import json, os, socket, sys
+from pathlib import Path
+
+data = Path(os.environ["SPOT64_DATA_DIR"])
+data.mkdir(parents=True, exist_ok=True)
+if os.environ.get("FAKE_PID_FILE"):
+    Path(os.environ["FAKE_PID_FILE"]).write_text(f"{os.getpid()} {data}")
+accept_illegal = os.environ.get("FAKE_ACCEPT_ILLEGAL") == "1"
+no_board = os.environ.get("FAKE_NO_BOARD") == "1"
+# The real window is titled "Spot64" until the web client has drawn its first screen.
+state = {"path": "/", "title": "Welcome · Spot64", "width": 1200.0, "height": 820.0, "pictures": 0,
+         "loading": 3}
+server = socket.create_server(("127.0.0.1", 0))
+(data / "control.json").write_text(json.dumps({"port": server.getsockname()[1], "key": "k"}))
+
+def answer(request):
+    if request.get("key") != "k":
+        return {"ok": False, "error": "Wrong key"}
+    do = request["do"]
+    if do == "status":
+        value = {k: state[k] for k in ("path", "title", "width", "height")}
+        if state["loading"]:
+            state["loading"] -= 1
+            value["title"] = "Spot64"
+        return {"ok": True, "value": value}
+    if do in ("measure", "move") and no_board:
+        return {"ok": False, "error": "The page has no board"}
+    if do == "type":
+        return {"ok": True, "value": True}
+    if do == "click" and request["target"] == "Start learning":
+        state["title"] = "Today · Spot64"
+        return {"ok": True, "value": True}
+    if do == "open":
+        state["path"] = request["path"]
+        if not state["title"].startswith("Welcome"):
+            state["title"] = request["path"] + " · Spot64"
+        return {"ok": True, "value": {"path": request["path"]}}
+    if do == "size":
+        state["width"], state["height"] = request["width"], request["height"] - 28
+        return {"ok": True, "value": True}
+    if do == "measure" and request["target"] == "cg-board":
+        side = min(state["width"] - 360, state["height"] - 120)
+        return {"ok": True, "value": {"x": 40, "y": 60, "width": side, "height": side}}
+    if do == "move":
+        if request["to"] == "e4" or accept_illegal:
+            return {"ok": True, "value": "White pawn"}
+        return {"ok": False, "error": "The board did not confirm the move"}
+    if do == "picture":
+        folder = data / "control-pictures"
+        folder.mkdir(exist_ok=True)
+        state["pictures"] += 1
+        path = folder / f"{state['pictures']}.png"
+        path.write_bytes(b"\x89PNG\r\n\x1a\n" + bytes([state["pictures"]]))
+        return {"ok": True, "value": {"file": str(path)}}
+    if do == "off":
+        (data / "control.json").write_text("")
+        return {"ok": True, "value": True}
+    return {"ok": False, "error": "Unknown action"}
+
+while True:
+    connection, _ = server.accept()
+    with connection, connection.makefile("rw", encoding="utf-8") as stream:
+        reply = answer(json.loads(stream.readline()))
+        stream.write(json.dumps(reply) + "\n")
+"""
+
+
+@pytest.fixture(scope="module")
+def scenarios() -> ModuleType:
+    spec = importlib.util.spec_from_file_location(
+        "desktop_scenarios", ROOT / "scripts/desktop-scenarios.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    setattr(module, "SETTLE", 0)
+    return module
+
+
+def _start(tmp_path: Path, **environment: str) -> tuple[subprocess.Popen[bytes], Path]:
+    script = tmp_path / "fake_app.py"
+    script.write_text(FAKE_APP, encoding="utf-8")
+    data = tmp_path / "data"
+    process = subprocess.Popen(
+        [sys.executable, str(script)],
+        env=dict(os.environ, SPOT64_DATA_DIR=str(data), **environment),
+    )
+    deadline = time.monotonic() + 20
+    while not ((data / "control.json").exists() and (data / "control.json").read_text()):
+        assert time.monotonic() < deadline, "the fake app did not turn control on"
+        time.sleep(0.05)
+    return process, data
+
+
+@pytest.fixture
+def app(tmp_path: Path) -> Iterator[Path]:
+    process, data = _start(tmp_path)
+    yield data
+    process.kill()
+    process.wait()
+
+
+def _manifest(out: Path) -> dict[str, object]:
+    return dict(json.loads((out / "manifest.json").read_text(encoding="utf-8")))
+
+
+def test_attached_run_records_every_scenario_with_pictures(
+    scenarios: ModuleType, app: Path, tmp_path: Path
+) -> None:
+    out = tmp_path / "out"
+    assert scenarios.main(["--attach", str(app), "--out", str(out)]) == 0
+
+    manifest = _manifest(out)
+    runs = {run["name"]: run for run in manifest["scenarios"]}  # type: ignore[attr-defined]
+    assert list(runs) == ["launch", "screens", "sizes", "move"]
+    assert all(run["passed"] for run in runs.values())
+    assert runs["launch"]["observations"]["first_screen"]["title"].startswith("Welcome")
+    assert runs["launch"]["observations"]["after_welcome"]["title"] == "Today · Spot64"
+    assert manifest["app"] == {"attached": str(app.resolve())}
+    assert len(manifest["commit"]["sha"]) == 40  # type: ignore[index]
+    assert manifest["platform"]["system"]  # type: ignore[index]
+
+    pictures = [
+        step["picture"] for run in runs.values() for step in run["steps"] if "picture" in step
+    ]
+    assert len(pictures) == 2 + len(scenarios.SCREENS) + len(scenarios.SIZES) + 2
+    assert len({(out / picture).read_bytes() for picture in pictures}) == len(pictures)
+    assert all((out / picture).read_bytes().startswith(PNG) for picture in pictures)
+
+    refused = [step for step in runs["move"]["steps"] if step["expected"].startswith("refused")]
+    assert [step["fields"] for step in refused] == [{"from": "e2", "to": "e5"}]
+    boards = runs["sizes"]["observations"]["boards"]
+    assert [board["window"] for board in boards] == [list(size) for size in scenarios.SIZES]
+    assert all(board["square"] for board in boards)
+    report = (out / "report.md").read_text(encoding="utf-8")
+    assert "| move | passed | 6 | 2 |" in report
+    assert "| 800×600 | 800×572 | 440×440 | yes |" in report
+
+
+def test_an_illegal_move_that_lands_fails_the_run(scenarios: ModuleType, tmp_path: Path) -> None:
+    process, data = _start(tmp_path, FAKE_ACCEPT_ILLEGAL="1")
+    try:
+        out = tmp_path / "out"
+        assert scenarios.main(["--attach", str(data), "--out", str(out), "--scenario", "move"]) == 1
+    finally:
+        process.kill()
+        process.wait()
+
+    runs = {run["name"]: run for run in _manifest(out)["scenarios"]}  # type: ignore[attr-defined]
+    assert list(runs) == ["launch", "move"]
+    assert runs["launch"]["passed"] and not runs["move"]["passed"]
+    report = (out / "report.md").read_text(encoding="utf-8")
+    assert "| move | FAILED |" in report
+    assert (
+        '`move` {"from": "e2", "to": "e5"}: expected refused: The board did not confirm the move,'
+        ' got {"ok": true' in report
+    )
+
+
+def test_a_refusal_for_another_reason_fails_the_move(scenarios: ModuleType, tmp_path: Path) -> None:
+    process, data = _start(tmp_path, FAKE_NO_BOARD="1")
+    try:
+        out = tmp_path / "out"
+        assert scenarios.main(["--attach", str(data), "--out", str(out), "--scenario", "move"]) == 1
+    finally:
+        process.kill()
+        process.wait()
+
+    move = _manifest(out)["scenarios"][1]  # type: ignore[index]
+    refused = next(step for step in move["steps"] if step["expected"].startswith("refused"))
+    assert refused["answer"] == {"ok": False, "error": "The page has no board"}
+    assert not refused["passed"] and not move["passed"]
+
+
+def test_control_off_fails_every_step(scenarios: ModuleType, tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    assert (
+        scenarios.main(["--attach", str(tmp_path), "--out", str(out), "--scenario", "sizes"]) == 1
+    )
+    steps = [step for run in _manifest(out)["scenarios"] for step in run["steps"]]  # type: ignore[attr-defined]
+    assert steps and all(not step["passed"] for step in steps)
+    assert {step["answer"]["error"] for step in steps} == {"Control is off"}
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the fake app starts through a shell script")
+def test_app_run_starts_the_app_in_a_new_data_folder_and_stops_it(
+    scenarios: ModuleType, tmp_path: Path
+) -> None:
+    script = tmp_path / "fake_app.py"
+    script.write_text(FAKE_APP, encoding="utf-8")
+    executable = tmp_path / "spot64-desktop"
+    executable.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}"\n', encoding="utf-8")
+    executable.chmod(0o755)
+    record = tmp_path / "pid"
+    os.environ["FAKE_PID_FILE"] = str(record)
+    try:
+        out = tmp_path / "out"
+        assert (
+            scenarios.main(["--app", str(executable), "--out", str(out), "--scenario", "move"]) == 0
+        )
+    finally:
+        del os.environ["FAKE_PID_FILE"]
+
+    pid, data = record.read_text().split(" ", 1)
+    assert Path(data).name.startswith("spot64-scenarios-") and not Path(data).exists()
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        try:
+            os.kill(int(pid), 0)
+        except ProcessLookupError:
+            break
+        time.sleep(0.05)
+    else:
+        pytest.fail("the app was still running after the scenarios")
+    app = _manifest(out)["app"]
+    assert app == {
+        "path": str(executable),
+        "sha256": hashlib.sha256(executable.read_bytes()).hexdigest(),
+    }
+
+
+def test_an_existing_evidence_folder_is_not_overwritten(
+    scenarios: ModuleType, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "out").mkdir()
+    (tmp_path / "out" / "keep.png").write_bytes(PNG)
+    with pytest.raises(SystemExit):
+        scenarios.main(["--attach", str(tmp_path), "--out", str(tmp_path / "out")])
+    assert "is not empty" in capsys.readouterr().err

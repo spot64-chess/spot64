@@ -33,9 +33,43 @@ python scripts/desktop-control.py DATA_DIR open path=/analysis
 | `log` | | The end of the server log |
 | `off` | | Turns control off |
 
+## Scenarios
+
+`scripts/desktop-scenarios.py` runs a fixed set of checks through the same control and keeps the evidence: a picture before and after each interaction, every answer, and the platform, app build and commit it ran on.
+
+```sh
+python scripts/desktop-scenarios.py --app EXECUTABLE --out EVIDENCE_DIR
+python scripts/desktop-scenarios.py --attach DATA_DIR --out EVIDENCE_DIR --scenario move
+```
+
+`--app` starts the debug build with control on and a new, empty data folder, and stops it and removes the folder at the end, so the run never touches your games. The executable of a debug build (`pnpm --dir apps/spot64-desktop tauri build --debug`) is `apps/spot64-desktop/src-tauri/target/debug/spot64-desktop` (`.exe` on Windows); on macOS use the one inside the bundle, `…/target/debug/bundle/macos/Spot64.app/Contents/MacOS/spot64-desktop`. `--attach` drives a debug build that you started yourself with `SPOT64_CONTROL=1`.
+
+| Scenario | What it does |
+|---|---|
+| `launch` | Always runs first. A picture of the first screen; on Welcome it creates a player and takes another. |
+| `screens` | Opens Today, Play, Your games, Analysis, Import games, Train, Puzzles and Profile, with a picture of each. |
+| `sizes` | Sets the window to 1280×800, 1024×768 and 800×600, measures the Analysis board at each and says whether it is square (#43). |
+| `move` | On the Analysis board, e2–e5 must be refused and e2–e4 must land, with pictures before and after. |
+
+The evidence folder must be new or empty. It receives `report.md`, a summary to paste into a pull request; `manifest.json`, with every step and answer; and one folder of pictures per scenario. The run exits with 1 when any answer differs from the expected one, and the report lists those steps.
+
+### Which system runs what
+
+Browser tests and CI pictures do not prove these: each system has its own web view (WebKitGTK, WebView2, WKWebView), window frame, display scaling and way of entering moves. CI does not run the scenarios, because they need a desktop session with a debug build. Run them on each system a change can affect and attach the report and pictures to the pull request.
+
+| Check | Linux | Windows | macOS |
+|---|---|---|---|
+| `launch`, `screens`, `sizes` | Run the scenarios | Run the scenarios | Run the scenarios |
+| `move` | Mouse clicks on the squares | Mouse clicks on the squares | The board's move-entry form, not the mouse |
+| Settings, the **Developer** menu, file dialogs, the updater and installers | Manual | Manual | Manual |
+| Screen readers, a second monitor or a change of display scaling | Manual | Manual | Manual |
+| Release builds contain no control code | CI package check | CI package check | CI package check |
+
 ## Limits
 
 - It listens on this computer only and answers only with the key.
 - It sees only the page of the Spot64 window, and runs only the actions above.
 - It cannot click or type in Settings, and updates are refused while it is on.
 - To type in a field, use its CSS selector, for example `type target=input text=Alex` on the Welcome screen.
+- `move` checks that the same piece reached the destination, so a promotion reports that the board did not confirm the move even when it was played.
+- On macOS a window hidden behind others can give a stale picture; keep the Spot64 window in front during a run.
