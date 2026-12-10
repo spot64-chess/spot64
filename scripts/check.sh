@@ -3,12 +3,13 @@
 # and desktop shell. With no arguments it runs every section; otherwise it runs
 # the named sections in the order given:
 #
-#   scripts/check.sh [python-tests] [python-static] [web] [ui] [ui-access] [desktop]
+#   scripts/check.sh [repository] [python-tests] [python-static] [web] [ui] [ui-access] [desktop]
 #   scripts/check.sh --changed
 #
-# --changed runs the sections CI would select for this branch: every file that
-# differs from its merge base with origin/main, committed or not, plus untracked
-# files, through scripts/ci_areas.py. CI runs each section as its own job.
+# --changed runs the repository section, which covers every change, and the
+# sections CI would select for this branch: every file that differs from its
+# merge base with origin/main, committed or not, plus untracked files, through
+# scripts/ci_areas.py. CI runs each section as its own job.
 #
 # UI_PROJECTS limits ui-access to some of its four projects, for example
 # UI_PROJECTS=light-desktop; CI runs one project per job.
@@ -17,6 +18,44 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 web_built=0
+
+repository() {
+  echo "== repository: paths that differ only in case =="
+  # Windows and macOS file systems ignore case (and macOS Unicode normalisation),
+  # so two such paths are one file there. TypeScript resolves ./x to x.ts or
+  # x.tsx, so module names compare without their extensions (#301:
+  # linePlayback.ts beside LinePlayback.tsx).
+  git -c core.quotepath=off ls-files -z | python3 -c '
+import re
+import sys
+import unicodedata
+
+paths: dict[str, str] = {}
+stems: dict[str, tuple[str, str]] = {}
+clashes = []
+for path in sys.stdin.read().split("\0"):
+    if not path:
+        continue
+    key = unicodedata.normalize("NFC", path).casefold()
+    if paths.setdefault(key, path) != path:
+        clashes.append(f"{paths[key]} and {path}")
+    elif re.search(r"\.([cm]?[jt]s|[jt]sx)$", path):
+        stem = path.rsplit(".", 1)[0]
+        first_stem, first_path = stems.setdefault(key.rsplit(".", 1)[0], (stem, path))
+        if first_stem != stem:
+            clashes.append(f"{first_path} and {path}")
+if clashes:
+    print("check.sh: these tracked paths differ only in case:", *clashes, sep="\n", file=sys.stderr)
+    sys.exit(1)
+'
+
+  echo "== repository: change log =="
+  # The nightly Preview notes read [Unreleased] with change_notes.py, so a line it
+  # cannot read fails here instead. Only the committed CHANGELOG.md at HEAD is
+  # read: a bad line that reached main must not fail the pull request fixing it.
+  head="$(git rev-parse HEAD)"
+  python3 scripts/release/change_notes.py range "$head" "$head" > /dev/null
+}
 
 python_tests() {
   echo "== python: pytest (4 workers) =="
@@ -141,17 +180,19 @@ if [ "$#" -eq 1 ] && [ "$1" = --changed ]; then
   selected="$(printf '%s\n' "$changed" | python3 scripts/ci_areas.py --sections)"
   read -r -a sections <<< "$selected"
   if [ "${#sections[@]}" -eq 0 ]; then
-    echo "check.sh --changed: the changes are prose only; no section covers them"
-    exit 0
+    echo "check.sh --changed: the changes are prose only; only the repository section covers them"
+    set -- repository
+  else
+    echo "check.sh --changed: repository ${sections[*]}"
+    set -- repository "${sections[@]}"
   fi
-  echo "check.sh --changed: ${sections[*]}"
-  set -- "${sections[@]}"
 elif [ "$#" -eq 0 ]; then
-  set -- python-tests python-static web ui ui-access desktop
+  set -- repository python-tests python-static web ui ui-access desktop
 fi
 
 for section in "$@"; do
   case "$section" in
+    repository) repository ;;
     python-tests) python_tests ;;
     python-static) python_static ;;
     web) web ;;
@@ -159,7 +200,7 @@ for section in "$@"; do
     ui-access) ui_access ;;
     desktop) desktop ;;
     *)
-      echo "check.sh: unknown section '$section' (expected python-tests, python-static, web, ui, ui-access or desktop)" >&2
+      echo "check.sh: unknown section '$section' (expected repository, python-tests, python-static, web, ui, ui-access or desktop)" >&2
       exit 2
       ;;
   esac
