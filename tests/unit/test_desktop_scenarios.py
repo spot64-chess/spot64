@@ -6,6 +6,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import plistlib
 import subprocess
 import sys
 import time
@@ -392,6 +393,24 @@ def test_app_run_starts_the_app_in_a_new_data_folder_and_stops_it(
     # On macOS the debug build's WebKit store for the temporary folder goes too.
     assert not list(home.glob("Library/WebKit/*/WebsiteDataStore/*"))
     assert "left_behind" not in _manifest(out)
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="only macOS has a WebKit store to clean up")
+def test_an_app_bundle_without_an_identifier_stops_before_making_a_data_folder(
+    scenarios: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    contents = tmp_path / "Spot64.app" / "Contents"
+    (contents / "MacOS").mkdir(parents=True)
+    (contents / "Info.plist").write_bytes(plistlib.dumps({"CFBundleName": "Spot64"}))
+    executable = contents / "MacOS" / "spot64-desktop"
+    executable.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    monkeypatch.setattr(scenarios.tempfile, "tempdir", str(tmp_path / "temp"))
+    (tmp_path / "temp").mkdir()
+    out = tmp_path / "out"
+    command = ["--build-commit", BUILD, "--app", str(executable), "--out", str(out)]
+    with pytest.raises(SystemExit, match="names no CFBundleIdentifier"):
+        scenarios.main(command)
+    assert not list((tmp_path / "temp").iterdir())
 
 
 def test_an_existing_evidence_folder_is_not_overwritten(

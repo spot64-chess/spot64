@@ -307,20 +307,26 @@ def _app(app: dict[str, Any]) -> str:
     return f"`{app['path']}` (SHA-256 `{app['sha256']}`)"
 
 
-def _webkit_store(executable: Path, data_dir: Path) -> Path | None:
+def _webkit_owner(executable: Path) -> str | None:
+    """The folder name WebKit uses for this app on macOS: its bundle identifier,
+    or for an executable outside a bundle, its file name. None elsewhere."""
+    if sys.platform != "darwin":
+        return None
+    plist = executable.parent.parent / "Info.plist"
+    if not plist.is_file():
+        return executable.name
+    identifier = plistlib.loads(plist.read_bytes()).get("CFBundleIdentifier")
+    if not isinstance(identifier, str) or not identifier:
+        raise SystemExit(f"{plist} names no CFBundleIdentifier")
+    return identifier
+
+
+def _webkit_store(owner: str, data_dir: Path) -> Path:
     """The WebKit store a macOS debug build makes for this data folder (main.rs).
 
     It lives outside the data folder, under the bundle identifier, and is named
     after the first 16 bytes of the SHA-256 of the folder's canonical path.
     """
-    if sys.platform != "darwin":
-        return None
-    plist = executable.parent.parent / "Info.plist"
-    owner = (
-        str(plistlib.loads(plist.read_bytes())["CFBundleIdentifier"])
-        if plist.is_file()
-        else executable.name
-    )
     digest = hashlib.sha256(os.fsencode(data_dir)).hexdigest()
     name = "-".join(digest[a:b] for a, b in ((0, 8), (8, 12), (12, 16), (16, 20), (20, 32)))
     return Path.home() / "Library" / "WebKit" / owner / "WebsiteDataStore" / name
@@ -471,8 +477,10 @@ def main(argv: list[str]) -> int:
         )
     else:
         executable = args.app.resolve()
+        # Read the app's bundle before making anything that would need cleaning up.
+        owner = _webkit_owner(executable)
         data_dir = Path(tempfile.mkdtemp(prefix="spot64-scenarios-")).resolve()
-        store = _webkit_store(executable, data_dir)
+        store = None if owner is None else _webkit_store(owner, data_dir)
         environment = dict(os.environ, SPOT64_CONTROL="1", SPOT64_DATA_DIR=str(data_dir))
 
         def send(action: str, **fields: Any) -> dict[str, Any]:
