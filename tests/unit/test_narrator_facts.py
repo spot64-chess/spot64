@@ -523,6 +523,11 @@ def test_continuation_line_is_citable() -> None:
         # Move judgements have no grammar rule: unchecked, so rejected.
         ("Nf3 was a good move.", "unrecognised_claim"),
         ("Bxg5 was a mistake.", "unrecognised_claim"),
+        # The moment is the end of the named sequence, a trailing "after", or a
+        # narrated move along the line: each balance or attack is checked there.
+        ("After Bxg5 Nf6 Bxf6, Black is down a queen.", "material_not_supported"),
+        ("Your opponent is ahead in material after Bxg5.", "material_not_supported"),
+        ("After Nf3 the queen takes on g2 and attacks the knight on b1.", "threat_not_supported"),
     ],
 )
 def test_claims_beyond_the_facts_are_rejected(text: str, reason: str) -> None:
