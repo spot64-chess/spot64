@@ -618,3 +618,22 @@ def test_the_better_move_is_a_comparison_not_the_best_move_role(
     assert render_slot_text("{move:L1:1} is the better move.", catalogue, "moment")
     with pytest.raises(GroundedExplanationValidationError):
         render_slot_text("{move:L1:1} is the best move.", catalogue, "moment")
+
+
+@pytest.mark.parametrize(
+    ("text", "rejected"),
+    [
+        # A past-time word with no chess claim is ordinary wording.
+        ("At first, {played} looks natural.", False),
+        ("It looks like you played {played}, which seems reasonable at first.", False),
+        # A claim moved to an earlier, unnamed moment cannot be checked at any move.
+        ("Originally {played} kept your king safe.", True),
+    ],
+)
+def test_a_past_time_word_rejects_only_a_claim_it_moves(text: str, rejected: bool) -> None:
+    context, evidence_id = _lesson("recorded:https://lichess.org/a301qp92:20")
+    if not rejected:
+        _validate(text, context, evidence_id)
+        return
+    with pytest.raises(GroundedExplanationValidationError, match="mixes past and later moments"):
+        _validate(text, context, evidence_id)

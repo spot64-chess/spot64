@@ -532,7 +532,15 @@ def _validate_slot_clauses(
             if lead and slot_ is not None and slot_.anchor is not None:
                 events.append((lead.start(), slot_.anchor, ""))
         events.sort()
-        if _PAST.search(clause) and any(anchor for _, anchor, _ in events + scores):
+        # "At first" or "previously" moves a board claim to an earlier, unnamed
+        # moment; a clause that states no claim ("At first, {played} looks
+        # natural") stays acceptable.
+        if (
+            _PAST.search(clause)
+            and any(anchor for _, anchor, _ in events + scores)
+            and unsupported_claim(_claim_prose(clause, catalogue.learner_color), ClaimFacts())
+            is not None
+        ):
             raise _reject("unsupported_claim", f"mixes past and later moments: {clause.strip()!r}")
 
         if not events and scores:
