@@ -3,12 +3,16 @@
 # and desktop shell. With no arguments it runs every section; otherwise it runs
 # the named sections in the order given:
 #
-#   scripts/check.sh [python-tests] [python-static] [web] [ui] [ui-access] [desktop]
+#   scripts/check.sh [repository] [python-tests] [python-static] [web] [ui] [ui-access] [desktop]
 #   scripts/check.sh --changed
 #
-# --changed runs the sections CI would select for this branch: every file that
-# differs from its merge base with origin/main, committed or not, plus untracked
-# files, through scripts/ci_areas.py. CI runs each section as its own job.
+# --changed runs the repository section, which covers every change, and the
+# sections CI would select for this branch: every file that differs from its
+# merge base with origin/main, committed or not, plus untracked files, through
+# scripts/ci_areas.py. CI runs each section as its own job.
+#
+# CHANGELOG_BASE sets the commit the repository section compares CHANGELOG.md
+# with; it defaults to the merge base with origin/main.
 #
 # UI_PROJECTS limits ui-access to some of its four projects, for example
 # UI_PROJECTS=light-desktop; CI runs one project per job.
@@ -17,6 +21,37 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 web_built=0
+
+repository() {
+  echo "== repository: paths that differ only in case =="
+  # Windows and macOS file systems ignore case, so two such paths are one file
+  # there. TypeScript resolves ./x to x.ts or x.tsx, so module names compare
+  # without their extensions (#301: linePlayback.ts beside LinePlayback.tsx).
+  clashes="$(git ls-files | awk '{
+    path = $0; key = tolower(path)
+    if ((key in by_path) && by_path[key] != path) { print by_path[key] " and " path; next }
+    by_path[key] = path
+    if (path !~ /\.([cm]?[jt]s|[jt]sx)$/) next
+    stem = path; sub(/\.[^.\/]*$/, "", stem); key = tolower(stem)
+    if ((key in by_stem) && stem_of[key] != stem) { print by_stem[key] " and " path; next }
+    by_stem[key] = path; stem_of[key] = stem
+  }')"
+  if [ -n "$clashes" ]; then
+    echo "check.sh: these tracked paths differ only in case:" >&2
+    echo "$clashes" >&2
+    exit 1
+  fi
+
+  echo "== repository: change log =="
+  # The nightly Preview notes read [Unreleased] with change_notes.py, so a line it
+  # cannot read fails here instead. It reads the committed CHANGELOG.md, and
+  # fetches a base SHA that a shallow checkout lacks.
+  changelog_base="${CHANGELOG_BASE:-$(git merge-base HEAD origin/main)}"
+  if ! [[ "$changelog_base" =~ ^[0-9a-f]{40}$ ]]; then
+    changelog_base="$(git rev-parse --verify "$changelog_base^{commit}")"
+  fi
+  python3 scripts/release/change_notes.py range "$changelog_base" "$(git rev-parse HEAD)" > /dev/null
+}
 
 python_tests() {
   echo "== python: pytest (4 workers) =="
@@ -141,17 +176,19 @@ if [ "$#" -eq 1 ] && [ "$1" = --changed ]; then
   selected="$(printf '%s\n' "$changed" | python3 scripts/ci_areas.py --sections)"
   read -r -a sections <<< "$selected"
   if [ "${#sections[@]}" -eq 0 ]; then
-    echo "check.sh --changed: the changes are prose only; no section covers them"
-    exit 0
+    echo "check.sh --changed: the changes are prose only; only the repository section covers them"
+    set -- repository
+  else
+    echo "check.sh --changed: repository ${sections[*]}"
+    set -- repository "${sections[@]}"
   fi
-  echo "check.sh --changed: ${sections[*]}"
-  set -- "${sections[@]}"
 elif [ "$#" -eq 0 ]; then
-  set -- python-tests python-static web ui ui-access desktop
+  set -- repository python-tests python-static web ui ui-access desktop
 fi
 
 for section in "$@"; do
   case "$section" in
+    repository) repository ;;
     python-tests) python_tests ;;
     python-static) python_static ;;
     web) web ;;
@@ -159,7 +196,7 @@ for section in "$@"; do
     ui-access) ui_access ;;
     desktop) desktop ;;
     *)
-      echo "check.sh: unknown section '$section' (expected python-tests, python-static, web, ui, ui-access or desktop)" >&2
+      echo "check.sh: unknown section '$section' (expected repository, python-tests, python-static, web, ui, ui-access or desktop)" >&2
       exit 2
       ;;
   esac
