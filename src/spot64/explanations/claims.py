@@ -895,8 +895,63 @@ def unsupported_claim(prose: str, facts: ClaimFacts) -> RejectedClaim | None:
     return None
 
 
+# --- Closed world ----------------------------------------------------------------
+
+# Words that state a chess relationship: who played a move, which move is best,
+# who is better, what a move wins, threatens or defends, how a score moved. A
+# sentence that keeps one of them after every recognised construction is blanked
+# states a claim no rule reads, so the validator rejects it (``unrecognised_claim``)
+# instead of showing unchecked text.
+CLAIM_PREDICATE = re.compile(
+    "|".join(
+        (
+            # Pieces, sides and move events (the vocabulary rule's chess words).
+            r"\b(?:king|queen|rook|bishop|knight|pawn|piece)s?\b",
+            r"\b(?:white|black)(?:'s)?\b",
+            r"\b(?:check|checks|checked|checking|checkmat\w*|mate|mates|mated|mating"
+            r"|stalemat\w*)\b",
+            r"\b(?:captur\w*|recaptur\w*|take|takes|took|taking|exchang\w*"
+            r"|trad(?:e|es|ed|ing))\b",
+            r"\b(?:fork\w*|pin|pins|pinned|pinning|skewer\w*|discover\w*|back[-\s]rank"
+            r"|overload\w*|deflect\w*|decoy\w*|sacrific\w*|zwischenzug|en\s+passant"
+            r"|promot\w*|castl\w*)\b",
+            r"\b(?:threat\w*|attack\w*|hang\w*|hung|undefended|defend\w*|en\s+prise"
+            r"|protect\w*|guard\w*|trap|traps|trapped|trapping)\b",
+            r"\b(?:material|centipawns?|win|wins|winning|won|lose|loses|losing|lost"
+            r"|gain|gains|gained|gaining|ahead|behind|advantage|equal|balanced|drawn)\b",
+            # Move roles and comparisons.
+            r"\b(?:play|plays|played|playing|chose|choose|chooses|chosen)\b",
+            r"\b(?:best|better|worse|worst|stronger|strongest|weaker|weakest|correct"
+            r"|blunder\w*|forcing|decisive\w*)\b",
+            # Position judgements and score directions.
+            r"\b(?:safe|safer|safest|unsafe|exposed|vulnerable|favou?r\w*|edge|initiative"
+            r"|counterplay|compensation)\b",
+            r"\b(?:drop|drops|dropped|dropping|fell|falls|fall|falling|rose|rises|rise|rising"
+            r"|improv\w*|worsen\w*|deteriorat\w*|declin\w*|increas\w*|decreas\w*)\b",
+            r"(?:'s|'re|\b(?:is|are|was|were|be|been|stays?|remains?))\s+(?:\w+\s+)?(?:up|down)\b",
+        )
+    ),
+    re.IGNORECASE,
+)
+
+
+def unrecognised_predicate(prose: str) -> str | None:
+    """The first chess predicate in ``prose`` that no claim rule reads, else ``None``.
+
+    ``prose`` has its recognised constructions blanked by the caller; this
+    blanks the claim rules' matches too. It decides recognition only:
+    ``unsupported_claim`` checks the matched claims against the facts.
+    """
+    remaining = prose
+    for rule, _ in CLAIM_RULES:
+        remaining = rule.compiled().sub(lambda match: " " * len(match[0]), remaining)
+    found = CLAIM_PREDICATE.search(remaining)
+    return " ".join(found[0].split()) if found else None
+
+
 __all__ = [
     "BETTER_CP",
+    "CLAIM_PREDICATE",
     "CLAIM_RULES",
     "EQUAL_CP",
     "FACTOR_TOPICS",
@@ -907,5 +962,6 @@ __all__ = [
     "RejectedClaim",
     "factor_group",
     "supported",
+    "unrecognised_predicate",
     "unsupported_claim",
 ]

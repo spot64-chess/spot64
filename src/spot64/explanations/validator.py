@@ -90,6 +90,8 @@ RejectionReason = Literal[
     # Claim rule: a relational claim outside slots no fact supports.
     "unsupported_claim",
     "negated_claim",
+    # Closed world: a chess sentence no construction reads (either path).
+    "unrecognised_claim",
 ]
 REJECTION_REASONS: tuple[RejectionReason, ...] = get_args(RejectionReason)
 
