@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -27,17 +28,25 @@ def test_checked_out_archive_matches_the_port_manifest() -> None:
         assert hashlib.sha256((root / name).read_bytes()).hexdigest() == expected, name
 
 
-REJECTIONS = json.loads(
+FIXTURE = json.loads(
     (Path(__file__).parents[1] / "fixtures/narrator_replay_rejections.json").read_text("utf-8")
-)["rejections"]
+)
+REJECTIONS = FIXTURE["rejections"]
+
+
+def _digest(rows: list[tuple[str, str, str]]) -> str:
+    payload = json.dumps([list(row) for row in sorted(rows)], ensure_ascii=False)
+    return hashlib.sha256(payload.encode()).hexdigest()
 
 
 def test_the_replay_rejects_exactly_the_labelled_claims() -> None:
-    """Every newly rejected recorded claim is pinned with an independent label.
+    """Every newly rejected recorded claim is pinned.
 
-    A validator change that rejects or accepts a different recorded claim fails
-    here until the fixture is relabelled. Labels ``true`` are known false
-    rejections; the grounded-wording evaluation (#311) reports the rates.
+    Claims with an independent label are pinned one by one; labels ``true``
+    are known false rejections, and the grounded-wording evaluation (#311)
+    reports the rates. Unrecognised claims carry no truth label and are pinned
+    by count and digest. A validator change that rejects or accepts a
+    different recorded claim fails here until the fixture is updated.
     """
     result = replay()
     assert result.accepted_before == 5966
@@ -48,8 +57,17 @@ def test_the_replay_rejects_exactly_the_labelled_claims() -> None:
         "runs_20261127_222432.jsonl",
         "runs_20261127_223247.jsonl",
     ]
-    newly = sorted((position, reason, text) for _, position, reason, text in result.examples)
-    assert newly == sorted((r["position_id"], r["reason"], r["text"]) for r in REJECTIONS)
+    newly = Counter((position, reason, text) for _, position, reason, text in result.examples)
+    labelled = Counter((r["position_id"], r["reason"], r["text"]) for r in REJECTIONS)
+    assert not labelled - newly, f"no longer rejected: {sorted(labelled - newly)}"
+    unchecked = list((newly - labelled).elements())
+    assert {reason for _, reason, _ in unchecked} <= {FIXTURE["unchecked"]["reason"]}, [
+        row for row in unchecked if row[1] != FIXTURE["unchecked"]["reason"]
+    ]
+    assert (len(unchecked), _digest(unchecked)) == (
+        FIXTURE["unchecked"]["count"],
+        FIXTURE["unchecked"]["sha256"],
+    ), "the unrecognised rejections changed: update the count and digest after review"
     # The five false statements classified by hand before #311 stay rejected.
     assert {
         "Because of that, you lost {material_gain} pawns. "
