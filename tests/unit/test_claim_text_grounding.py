@@ -523,3 +523,30 @@ def test_an_equal_trade_wins_no_material(text: str) -> None:
     with pytest.raises(GroundedExplanationValidationError) as raised:
         _validate(QUEEN_TRADE, text)
     assert raised.value.reason == "material_not_supported"
+
+
+# A bishop takes a rook and the king takes back: White wins the exchange.
+EXCHANGE_WON = _scenario(
+    "ev_exchange",
+    "7k/6r1/8/8/8/8/1B6/4K3 w - - 0 1",
+    "Kd2",
+    {"fast_line": ["b2g7", "h8g7"], "best_move": "b2g7"},
+)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Over this line White wins the exchange.", "1.Bxg7+ wins the exchange."],
+)
+def test_a_rook_for_a_minor_piece_wins_the_exchange(text: str) -> None:
+    _validate(EXCHANGE_WON, text)
+
+
+def test_winning_a_queen_is_not_winning_the_exchange() -> None:
+    with pytest.raises(GroundedExplanationValidationError) as raised:
+        _validate(MISSED_CAPTURE, "You win the exchange.")
+    assert raised.value.reason == "material_not_supported"
+
+
+def test_a_named_move_loses_the_piece_the_reply_takes() -> None:
+    _validate(HANGING_PIECE, "Ba6 loses the bishop.")

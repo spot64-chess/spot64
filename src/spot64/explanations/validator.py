@@ -1863,7 +1863,13 @@ def _material(match: re.Match[str], facts: _ClaimEvidence) -> None:
         mover = not mover
     preceding = _preceding_named_moves(match, facts)
     anchors = _explicit_anchor(match, facts)
-    candidates = preceding or [
+    # "Ba6 loses the bishop": the named move loses what a later reply takes.
+    replies = [
+        fact
+        for fact in facts.moves
+        if any(_is_prefix(named.prefix, fact.prefix[:-1]) for named in preceding)
+    ]
+    candidates = (replies if loss else preceding) or [
         fact
         for fact in facts.moves
         if not anchors or any(_is_prefix(anchor, fact.prefix[:-1]) for anchor in anchors)
@@ -1893,9 +1899,12 @@ def _material(match: re.Match[str], facts: _ClaimEvidence) -> None:
         ]
     if mover is not None:
         candidates = [fact for fact in candidates if fact.piece.color == mover]
-    if obj == "material" or obj == "exchange":
-        target_gain = 2 if obj == "exchange" else 1
-        if any(_line_gain(fact, facts, anchors) >= target_gain for fact in candidates):
+    if obj == "exchange":
+        if any(_wins_exchange(fact, facts, anchors) for fact in candidates):
+            return
+        raise _reject("material_not_supported", f"states an unproved gain: {match[0]!r}")
+    if obj == "material":
+        if any(_line_gain(fact, facts, anchors) > 0 for fact in candidates):
             return
         raise _reject("material_not_supported", f"states an unproved gain: {match[0]!r}")
     piece_type = _PIECE_TYPES[obj.removesuffix("s")]
@@ -1919,9 +1928,11 @@ def _material(match: re.Match[str], facts: _ClaimEvidence) -> None:
         raise _reject("material_not_supported", f"states an unproved win: {match[0]!r}")
 
 
-def _line_gain(fact: _MoveFact, facts: _ClaimEvidence, anchors: set[tuple[str, ...]]) -> int:
-    """What the mover of ``fact`` nets over the line, from the position the clause
-    names (or the start) to the end of every evidence line through ``fact``."""
+def _line_boards(
+    fact: _MoveFact, facts: _ClaimEvidence, anchors: set[tuple[str, ...]]
+) -> tuple[chess.Board, list[chess.Board]]:
+    """The board the clause names (or the start) and the end of every evidence
+    line through ``fact``."""
     start = max(
         (anchor for anchor in anchors if _is_prefix(anchor, fact.prefix[:-1])), key=len, default=()
     )
@@ -1931,9 +1942,33 @@ def _line_gain(fact: _MoveFact, facts: _ClaimEvidence, anchors: set[tuple[str, .
         for prefix in after
         if not any(len(other) > len(prefix) and _is_prefix(prefix, other) for other in after)
     ] or [fact.prefix]
-    before = _advantage(facts.positions.get(start, facts.boards[0]), fact.piece.color)
-    return min(
-        _advantage(facts.positions.get(end, _result_board(fact)), fact.piece.color) - before
+    return facts.positions.get(start, facts.boards[0]), [
+        facts.positions.get(end, _result_board(fact)) for end in ends
+    ]
+
+
+def _line_gain(fact: _MoveFact, facts: _ClaimEvidence, anchors: set[tuple[str, ...]]) -> int:
+    """What the mover of ``fact`` nets over every evidence line through it."""
+    start, ends = _line_boards(fact, facts, anchors)
+    before = _advantage(start, fact.piece.color)
+    return min(_advantage(end, fact.piece.color) - before for end in ends)
+
+
+def _wins_exchange(fact: _MoveFact, facts: _ClaimEvidence, anchors: set[tuple[str, ...]]) -> bool:
+    """Every line through ``fact`` ends with the mover a rook up for a minor
+    piece, queens even. Pawns may change hands."""
+    start, ends = _line_boards(fact, facts, anchors)
+    side = fact.piece.color
+
+    def lost(end: chess.Board, colour: chess.Color, *types: chess.PieceType) -> int:
+        return sum(len(start.pieces(t, colour)) - len(end.pieces(t, colour)) for t in types)
+
+    return all(
+        lost(end, not side, chess.ROOK) - lost(end, side, chess.ROOK) == 1
+        and lost(end, side, chess.KNIGHT, chess.BISHOP)
+        - lost(end, not side, chess.KNIGHT, chess.BISHOP)
+        == 1
+        and lost(end, side, chess.QUEEN) == lost(end, not side, chess.QUEEN)
         for end in ends
     )
 
