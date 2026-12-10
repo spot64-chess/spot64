@@ -562,3 +562,15 @@ def test_anchored_claim_rejects_wrong_moment_or_side(
     assert render_slot_text(correct, moment_catalogue, "moment")
     with pytest.raises(GroundedExplanationValidationError, match=""):
         render_slot_text(text, moment_catalogue, "moment")
+
+
+def test_the_better_move_is_a_comparison_not_the_best_move_role(
+    moment_catalogue: SlotCatalogue,
+) -> None:
+    """ "e4 is the better move" (than the played move) need not be the engine's best (#312)."""
+    slots = dict(moment_catalogue.slots_for("moment"))
+    slots["best"] = dataclasses.replace(slots["best"], fact_prefix=("g1f1",))
+    catalogue = dataclasses.replace(moment_catalogue, by_evidence={"moment": slots})
+    assert render_slot_text("{move:L1:1} is the better move.", catalogue, "moment")
+    with pytest.raises(GroundedExplanationValidationError):
+        render_slot_text("{move:L1:1} is the best move.", catalogue, "moment")

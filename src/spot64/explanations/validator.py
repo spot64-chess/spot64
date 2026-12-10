@@ -327,6 +327,9 @@ _MOVE_ROLE = (
 _SIDE = r"(?:your opponent|the opponent|opponent|the learner|the side to move|you|they|white|black)"
 _POSSESSIVE_SIDE = r"(?:your opponent's|the opponent's|opponent's|your|their|white's|black's)"
 _NAMED_BEST = r"(?:the\s+)?(?:best|better|right|stronger|correct)\s+(?:move|one|choice|option)"
+# "The best move" names the best move; "the better move" only compares (with
+# the played move) and is not a role claim.
+_NAMED_TOP = r"(?:the\s+)?(?:best|right|correct)\s+(?:move|one|choice|option)"
 _NAMED_PLAYED = r"(?:your\s+(?:actual\s+)?move|the\s+(?:played|actual)\s+move)"
 _NAMED_MOMENT = re.compile(
     rf"\b(?P<when>before|after|with|by)\s+(?P<which>{_NAMED_BEST}|{_NAMED_PLAYED})\b",
@@ -369,7 +372,7 @@ def _move_roles(
     # Compare prefixes, not names: the first move in a line may be the very
     # same move as a shared lesson slot.
     slots = catalogue.slots_for(evidence_id)
-    for role, expression in (("best", _NAMED_BEST), ("played", _NAMED_PLAYED)):
+    for role, expression in (("best", _NAMED_TOP), ("played", _NAMED_PLAYED)):
         expected = slots.get(role)
         if expected is None:
             continue
