@@ -35,23 +35,23 @@ python scripts/desktop-control.py DATA_DIR open path=/analysis
 
 ## Scenarios
 
-`scripts/desktop-scenarios.py` runs a fixed set of checks through the same control and keeps the evidence: a picture before and after each interaction, every answer, and the platform, app build and commit it ran on.
+`scripts/desktop-scenarios.py` runs a fixed set of checks through the same control and keeps the evidence: a picture before and after each interaction, every answer, the platform, and the build it ran on.
 
 ```sh
-python scripts/desktop-scenarios.py --app EXECUTABLE --out EVIDENCE_DIR
-python scripts/desktop-scenarios.py --attach DATA_DIR --out EVIDENCE_DIR --scenario move
+python scripts/desktop-scenarios.py --app EXECUTABLE --build-commit SHA --out EVIDENCE_DIR
+python scripts/desktop-scenarios.py --attach DATA_DIR --build-commit SHA --out EVIDENCE_DIR --scenario move
 ```
 
-`--app` starts the debug build with control on and a new, empty data folder, and stops it and removes the folder at the end, so the run never touches your games. The executable of a debug build (`pnpm --dir apps/spot64-desktop tauri build --debug`) is `apps/spot64-desktop/src-tauri/target/debug/spot64-desktop` (`.exe` on Windows); on macOS use the one inside the bundle, `…/target/debug/bundle/macos/Spot64.app/Contents/MacOS/spot64-desktop`. `--attach` drives a debug build that you started yourself with `SPOT64_CONTROL=1`.
+`--app` starts the debug build with control on and a new, empty data folder, and stops it and removes the folder at the end, so the run never touches your games. The executable of a debug build (`pnpm --dir apps/spot64-desktop tauri build --debug`) is `apps/spot64-desktop/src-tauri/target/debug/spot64-desktop` (`.exe` on Windows); on macOS use the one inside the bundle, `…/target/debug/bundle/macos/Spot64.app/Contents/MacOS/spot64-desktop`. `--attach` drives a debug build that you started yourself with `SPOT64_CONTROL=1`. `--build-commit` is the full SHA of the commit you built the app from (`git rev-parse HEAD` in that checkout); with `--app` the record also has the executable's SHA-256.
 
 | Scenario | What it does |
 |---|---|
 | `launch` | Always runs first. A picture of the first screen; on Welcome it creates a player and takes another. |
-| `screens` | Opens Today, Play, Your games, Analysis, Import games, Train, Puzzles and Profile, with a picture of each. |
+| `screens` | Opens Today, Play, Your games, Analysis, Import games, Train, Puzzles and Profile, checks that the window title names each one, and takes a picture of each. |
 | `sizes` | Sets the window to 1280×800, 1024×768 and 800×600, measures the Analysis board at each and says whether it is square (#43). |
 | `move` | On the Analysis board, e2–e5 must be refused and e2–e4 must land, with pictures before and after. |
 
-The evidence folder must be new or empty. It receives `report.md`, a summary to paste into a pull request; `manifest.json`, with every step and answer; and one folder of pictures per scenario. The run exits with 1 when any answer differs from the expected one, and the report lists those steps.
+The evidence folder must be new or empty. It receives `report.md`, a summary to paste into a pull request; `manifest.json`, with every step and answer, the build commit and the commit of the checkout that ran the script; and one folder of pictures per scenario. The run exits with 1 when any answer differs from the expected one, and the report lists those steps.
 
 ### Which system runs what
 

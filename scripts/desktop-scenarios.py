@@ -1,13 +1,14 @@
 """Run native desktop scenarios on a debug build and keep the evidence.
 
-python scripts/desktop-scenarios.py --app EXECUTABLE --out DIR [--scenario NAME ...]
-python scripts/desktop-scenarios.py --attach DATA_DIR --out DIR [--scenario NAME ...]
+python scripts/desktop-scenarios.py --app EXECUTABLE --build-commit SHA --out DIR
+python scripts/desktop-scenarios.py --attach DATA_DIR --build-commit SHA --out DIR --scenario move
 
 --app starts the debug build with control on and a new, empty data folder, and
 stops it at the end. --attach drives a debug build that is already running with
 control on. Every run starts with the launch scenario, which also creates a
-player when the app opens at Welcome. DIR receives the pictures, manifest.json
-(platform, app build, commit, every step and answer) and report.md. The exit
+player when the app opens at Welcome. --build-commit is the commit the app was
+built from. DIR receives the pictures, manifest.json (platform, build commit,
+executable digest, every step and answer) and report.md. The exit
 code is 1 when a step did not give the expected answer. See
 docs/desktop-control.md#scenarios.
 """
@@ -35,7 +36,17 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 # Window sizes in CSS pixels: a laptop, a small desktop and a small window.
 SIZES = ((1280, 800), (1024, 768), (800, 600))
-SCREENS = ("/", "/play", "/games", "/analysis", "/import", "/training", "/puzzles", "/profile")
+# Each main screen and the name the web client puts in the window title.
+SCREENS = {
+    "/": "Today",
+    "/play": "Play",
+    "/games": "Your games",
+    "/analysis": "Analysis",
+    "/import": "Import games",
+    "/training": "Train",
+    "/puzzles": "Puzzles",
+    "/profile": "Profile",
+}
 PLAYER = "Scenario Player"
 SETTLE = 1.5
 START_LIMIT = 120.0
@@ -115,11 +126,33 @@ class Recorder:
         answer = self.do("picture")
         if not answer.get("ok"):
             return
+        step = self.current["steps"][-1]
         folder = self.out / self.current["name"]
         folder.mkdir(parents=True, exist_ok=True)
         target = folder / f"{len(self.current['steps']):02d}-{label}.png"
-        shutil.copyfile(answer["value"]["file"], target)
-        self.current["steps"][-1]["picture"] = target.relative_to(self.out).as_posix()
+        try:
+            shutil.copyfile(answer["value"]["file"], target)
+        except (OSError, KeyError, TypeError) as error:
+            step["passed"] = self.current["passed"] = False
+            step["copy_error"] = str(error) or type(error).__name__
+            return
+        step["picture"] = target.relative_to(self.out).as_posix()
+
+    def check(self, what: str, expected: str, observed: Any) -> None:
+        """Record a comparison of an observed value with the expected one."""
+        assert self.current is not None
+        passed = observed == expected
+        self.current["steps"].append(
+            {
+                "action": "check",
+                "fields": {"what": what},
+                "expected": expected,
+                "answer": {"observed": observed},
+                "passed": passed,
+            }
+        )
+        if not passed:
+            self.current["passed"] = False
 
     def observe(self, name: str, value: Any) -> None:
         assert self.current is not None
@@ -168,10 +201,12 @@ def launch(run: Recorder) -> None:
 
 def screens(run: Recorder) -> None:
     with run.scenario("screens", "A picture of each main screen at the starting window size"):
-        for path in SCREENS:
+        for path, name in SCREENS.items():
             run.do("open", {"path": path})
             run.pause(SETTLE)
-            run.observe(path, run.status())
+            page = run.status()
+            run.observe(path, page)
+            run.check(f"title of {path}", f"{name} · Spot64", page.get("title"))
             run.picture(path.strip("/") or "today")
 
 
@@ -229,13 +264,18 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _commit() -> dict[str, Any]:
+def _checkout() -> dict[str, Any]:
+    """The commit of this runner's own checkout, which may differ from the build's."""
+
     def git(*args: str) -> str:
         return subprocess.run(
             ["git", "-C", str(ROOT), *args], capture_output=True, text=True, check=True
         ).stdout.strip()
 
-    return {"sha": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain"))}
+    try:
+        return {"sha": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain"))}
+    except (OSError, subprocess.CalledProcessError) as error:
+        return {"sha": None, "dirty": None, "error": str(error)}
 
 
 def _platform() -> dict[str, Any]:
@@ -257,14 +297,19 @@ def _size(pair: list[Any]) -> str:
 
 
 def report(manifest: dict[str, Any]) -> str:
-    commit = manifest["commit"]
+    runner = manifest["runner_checkout"]
+    if runner["sha"] is None:
+        checkout = "unavailable"
+    else:
+        checkout = f"`{runner['sha']}`{' with local changes' if runner['dirty'] else ''}"
     lines = [
         "# Native desktop scenarios",
         "",
         f"- Platform: {manifest['platform']['system']} {manifest['platform']['release']}"
         f" ({manifest['platform']['machine']})",
         f"- App: {manifest['app']}",
-        f"- Commit: `{commit['sha']}`{' (with local changes)' if commit['dirty'] else ''}",
+        f"- Build commit: `{manifest['build_commit']}`",
+        f"- Runner checkout: {checkout}",
         f"- Run: {manifest['started']} to {manifest['finished']}",
         "",
         "| Scenario | Result | Steps | Pictures |",
@@ -296,11 +341,32 @@ def report(manifest: dict[str, Any]) -> str:
                     f"| {_size(board['window'])} | {_size(board['page'])}"
                     f" | {_size(board['board'])} | {square} |"
                 )
+    if "data_folder_left" in manifest:
+        lines += [
+            "",
+            f"The temporary data folder was left behind: `{manifest['data_folder_left']}`",
+        ]
     return "\n".join(lines) + "\n"
 
 
-def run_scenarios(send: Send, out: Path, names: list[str], app: dict[str, Any]) -> dict[str, Any]:
+def _write(out: Path, manifest: dict[str, Any]) -> None:
+    (out / "manifest.json").write_text(
+        json.dumps(manifest, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    (out / "report.md").write_text(report(manifest), encoding="utf-8")
+
+
+def _full_sha(text: str) -> str:
+    if len(text) != 40 or any(c not in "0123456789abcdef" for c in text):
+        raise argparse.ArgumentTypeError("expected a full 40-character commit SHA")
+    return text
+
+
+def run_scenarios(
+    send: Send, out: Path, names: list[str], app: dict[str, Any], build_commit: str
+) -> dict[str, Any]:
     started = datetime.now(UTC).isoformat(timespec="seconds")
+    checkout = _checkout()
     recorder = Recorder(send, out)
     launch(recorder)
     for name in names:
@@ -309,15 +375,13 @@ def run_scenarios(send: Send, out: Path, names: list[str], app: dict[str, Any]) 
         "tool": "scripts/desktop-scenarios.py",
         "platform": _platform(),
         "app": app,
-        "commit": _commit(),
+        "build_commit": build_commit,
+        "runner_checkout": checkout,
         "started": started,
         "finished": datetime.now(UTC).isoformat(timespec="seconds"),
         "scenarios": recorder.scenarios,
     }
-    (out / "manifest.json").write_text(
-        json.dumps(manifest, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"
-    )
-    (out / "report.md").write_text(report(manifest), encoding="utf-8")
+    _write(out, manifest)
     return manifest
 
 
@@ -346,6 +410,13 @@ def main(argv: list[str]) -> int:
     target.add_argument(
         "--attach", type=Path, metavar="DATA_DIR", help="data folder of a running debug build"
     )
+    parser.add_argument(
+        "--build-commit",
+        required=True,
+        type=_full_sha,
+        metavar="SHA",
+        help="full commit SHA the debug build was built from",
+    )
     parser.add_argument("--out", type=Path, required=True, help="new folder for the evidence")
     parser.add_argument(
         "--scenario", action="append", choices=list(SCENARIOS), help="run only these (default: all)"
@@ -364,6 +435,7 @@ def main(argv: list[str]) -> int:
             args.out,
             names,
             {"attached": str(data_dir)},
+            args.build_commit,
         )
     else:
         executable = args.app.resolve()
@@ -380,7 +452,11 @@ def main(argv: list[str]) -> int:
             try:
                 _wait_for_control(data_dir, process, send)
                 manifest = run_scenarios(
-                    send, args.out, names, {"path": str(executable), "sha256": _sha256(executable)}
+                    send,
+                    args.out,
+                    names,
+                    {"path": str(executable), "sha256": _sha256(executable)},
+                    args.build_commit,
                 )
             finally:
                 try:
@@ -394,6 +470,10 @@ def main(argv: list[str]) -> int:
                     process.kill()
                     process.wait()
                 shutil.rmtree(data_dir, ignore_errors=True)
+        if data_dir.exists():
+            # A process that outlived the app can hold files open, on Windows in particular.
+            manifest["data_folder_left"] = str(data_dir)
+            _write(args.out, manifest)
 
     print((args.out / "report.md").read_text(encoding="utf-8"), end="")
     return 0 if all(scenario["passed"] for scenario in manifest["scenarios"]) else 1

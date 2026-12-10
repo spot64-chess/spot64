@@ -17,6 +17,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 PNG = b"\x89PNG\r\n\x1a\n"
+BUILD = "b4e9a4fc7171a3598807f52e61c8c6c8151d6df1"
 
 # A stand-in for a debug build with control on: same file, protocol and answers.
 FAKE_APP = r"""
@@ -29,6 +30,11 @@ if os.environ.get("FAKE_PID_FILE"):
     Path(os.environ["FAKE_PID_FILE"]).write_text(f"{os.getpid()} {data}")
 accept_illegal = os.environ.get("FAKE_ACCEPT_ILLEGAL") == "1"
 no_board = os.environ.get("FAKE_NO_BOARD") == "1"
+lost_page = os.environ.get("FAKE_LOST_PAGE")
+lost_picture = os.environ.get("FAKE_LOST_PICTURE") == "1"
+titles = {"/": "Today", "/play": "Play", "/games": "Your games", "/analysis": "Analysis",
+          "/import": "Import games", "/training": "Train", "/puzzles": "Puzzles",
+          "/profile": "Profile"}
 # The real window is titled "Spot64" until the web client has drawn its first screen.
 state = {"path": "/", "title": "Welcome · Spot64", "width": 1200.0, "height": 820.0, "pictures": 0,
          "loading": 3}
@@ -55,7 +61,8 @@ def answer(request):
     if do == "open":
         state["path"] = request["path"]
         if not state["title"].startswith("Welcome"):
-            state["title"] = request["path"] + " · Spot64"
+            name = "Page not found" if request["path"] == lost_page else titles[request["path"]]
+            state["title"] = name + " · Spot64"
         return {"ok": True, "value": {"path": request["path"]}}
     if do == "size":
         state["width"], state["height"] = request["width"], request["height"] - 28
@@ -72,7 +79,8 @@ def answer(request):
         folder.mkdir(exist_ok=True)
         state["pictures"] += 1
         path = folder / f"{state['pictures']}.png"
-        path.write_bytes(b"\x89PNG\r\n\x1a\n" + bytes([state["pictures"]]))
+        if not lost_picture:
+            path.write_bytes(b"\x89PNG\r\n\x1a\n" + bytes([state["pictures"]]))
         return {"ok": True, "value": {"file": str(path)}}
     if do == "off":
         (data / "control.json").write_text("")
@@ -130,7 +138,7 @@ def test_attached_run_records_every_scenario_with_pictures(
     scenarios: ModuleType, app: Path, tmp_path: Path
 ) -> None:
     out = tmp_path / "out"
-    assert scenarios.main(["--attach", str(app), "--out", str(out)]) == 0
+    assert scenarios.main(["--build-commit", BUILD, "--attach", str(app), "--out", str(out)]) == 0
 
     manifest = _manifest(out)
     runs = {run["name"]: run for run in manifest["scenarios"]}  # type: ignore[attr-defined]
@@ -139,7 +147,8 @@ def test_attached_run_records_every_scenario_with_pictures(
     assert runs["launch"]["observations"]["first_screen"]["title"].startswith("Welcome")
     assert runs["launch"]["observations"]["after_welcome"]["title"] == "Today · Spot64"
     assert manifest["app"] == {"attached": str(app.resolve())}
-    assert len(manifest["commit"]["sha"]) == 40  # type: ignore[index]
+    assert manifest["build_commit"] == BUILD
+    assert len(manifest["runner_checkout"]["sha"]) == 40  # type: ignore[index]
     assert manifest["platform"]["system"]  # type: ignore[index]
 
     pictures = [
@@ -156,6 +165,12 @@ def test_attached_run_records_every_scenario_with_pictures(
     assert all(board["square"] for board in boards)
     report = (out / "report.md").read_text(encoding="utf-8")
     assert "| move | passed | 6 | 2 |" in report
+    assert f"- Build commit: `{BUILD}`" in report
+    titles = [step for step in runs["screens"]["steps"] if step["action"] == "check"]
+    assert [step["answer"]["observed"] for step in titles][:2] == [
+        "Today · Spot64",
+        "Play · Spot64",
+    ]
     assert "| 800×600 | 800×572 | 440×440 | yes |" in report
 
 
@@ -163,7 +178,21 @@ def test_an_illegal_move_that_lands_fails_the_run(scenarios: ModuleType, tmp_pat
     process, data = _start(tmp_path, FAKE_ACCEPT_ILLEGAL="1")
     try:
         out = tmp_path / "out"
-        assert scenarios.main(["--attach", str(data), "--out", str(out), "--scenario", "move"]) == 1
+        assert (
+            scenarios.main(
+                [
+                    "--build-commit",
+                    BUILD,
+                    "--attach",
+                    str(data),
+                    "--out",
+                    str(out),
+                    "--scenario",
+                    "move",
+                ]
+            )
+            == 1
+        )
     finally:
         process.kill()
         process.wait()
@@ -183,7 +212,21 @@ def test_a_refusal_for_another_reason_fails_the_move(scenarios: ModuleType, tmp_
     process, data = _start(tmp_path, FAKE_NO_BOARD="1")
     try:
         out = tmp_path / "out"
-        assert scenarios.main(["--attach", str(data), "--out", str(out), "--scenario", "move"]) == 1
+        assert (
+            scenarios.main(
+                [
+                    "--build-commit",
+                    BUILD,
+                    "--attach",
+                    str(data),
+                    "--out",
+                    str(out),
+                    "--scenario",
+                    "move",
+                ]
+            )
+            == 1
+        )
     finally:
         process.kill()
         process.wait()
@@ -194,10 +237,104 @@ def test_a_refusal_for_another_reason_fails_the_move(scenarios: ModuleType, tmp_
     assert not refused["passed"] and not move["passed"]
 
 
+def test_a_screen_that_did_not_open_fails(scenarios: ModuleType, tmp_path: Path) -> None:
+    process, data = _start(tmp_path, FAKE_LOST_PAGE="/puzzles")
+    try:
+        out = tmp_path / "out"
+        assert (
+            scenarios.main(
+                [
+                    "--build-commit",
+                    BUILD,
+                    "--attach",
+                    str(data),
+                    "--out",
+                    str(out),
+                    "--scenario",
+                    "screens",
+                ]
+            )
+            == 1
+        )
+    finally:
+        process.kill()
+        process.wait()
+
+    screens = _manifest(out)["scenarios"][1]  # type: ignore[index]
+    failed = [step for step in screens["steps"] if not step["passed"]]
+    assert [step["fields"] for step in failed] == [{"what": "title of /puzzles"}]
+    assert failed[0]["answer"] == {"observed": "Page not found · Spot64"}
+
+
+def test_a_missing_picture_fails_its_step_and_the_run_still_reports(
+    scenarios: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    process, data = _start(tmp_path, FAKE_LOST_PICTURE="1")
+
+    def no_git(*args: object, **kwargs: object) -> None:
+        raise subprocess.CalledProcessError(128, "git")
+
+    monkeypatch.setattr(scenarios.subprocess, "run", no_git)
+    try:
+        out = tmp_path / "out"
+        assert (
+            scenarios.main(
+                [
+                    "--build-commit",
+                    BUILD,
+                    "--attach",
+                    str(data),
+                    "--out",
+                    str(out),
+                    "--scenario",
+                    "move",
+                ]
+            )
+            == 1
+        )
+    finally:
+        process.kill()
+        process.wait()
+
+    manifest = _manifest(out)
+    assert manifest["runner_checkout"]["sha"] is None  # type: ignore[index]
+    pictures = [
+        step
+        for run in manifest["scenarios"]
+        for step in run["steps"]
+        if step["action"] == "picture"
+    ]  # type: ignore[attr-defined]
+    assert pictures and all(not step["passed"] and "copy_error" in step for step in pictures)
+    assert "- Runner checkout: unavailable" in (out / "report.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("commit", ["b4e9a4f", "HEAD", "B4E9A4FC7171A3598807F52E61C8C6C8151D6DF1"])
+def test_the_build_commit_must_be_a_full_sha(
+    scenarios: ModuleType, tmp_path: Path, commit: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit):
+        scenarios.main(
+            ["--build-commit", commit, "--attach", str(tmp_path), "--out", str(tmp_path / "out")]
+        )
+    assert "full 40-character commit SHA" in capsys.readouterr().err
+
+
 def test_control_off_fails_every_step(scenarios: ModuleType, tmp_path: Path) -> None:
     out = tmp_path / "out"
     assert (
-        scenarios.main(["--attach", str(tmp_path), "--out", str(out), "--scenario", "sizes"]) == 1
+        scenarios.main(
+            [
+                "--build-commit",
+                BUILD,
+                "--attach",
+                str(tmp_path),
+                "--out",
+                str(out),
+                "--scenario",
+                "sizes",
+            ]
+        )
+        == 1
     )
     steps = [step for run in _manifest(out)["scenarios"] for step in run["steps"]]  # type: ignore[attr-defined]
     assert steps and all(not step["passed"] for step in steps)
@@ -218,7 +355,19 @@ def test_app_run_starts_the_app_in_a_new_data_folder_and_stops_it(
     try:
         out = tmp_path / "out"
         assert (
-            scenarios.main(["--app", str(executable), "--out", str(out), "--scenario", "move"]) == 0
+            scenarios.main(
+                [
+                    "--build-commit",
+                    BUILD,
+                    "--app",
+                    str(executable),
+                    "--out",
+                    str(out),
+                    "--scenario",
+                    "move",
+                ]
+            )
+            == 0
         )
     finally:
         del os.environ["FAKE_PID_FILE"]
@@ -247,5 +396,7 @@ def test_an_existing_evidence_folder_is_not_overwritten(
     (tmp_path / "out").mkdir()
     (tmp_path / "out" / "keep.png").write_bytes(PNG)
     with pytest.raises(SystemExit):
-        scenarios.main(["--attach", str(tmp_path), "--out", str(tmp_path / "out")])
+        scenarios.main(
+            ["--build-commit", BUILD, "--attach", str(tmp_path), "--out", str(tmp_path / "out")]
+        )
     assert "is not empty" in capsys.readouterr().err
