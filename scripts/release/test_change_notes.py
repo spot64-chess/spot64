@@ -156,3 +156,169 @@ def test_shallow_checkout_fetches_exact_missing_previous(repo: Path, tmp_path: P
     assert range_notes(clone, prior, head) == "### Security\n\n- New fix.\n"
     assert git(clone, "rev-parse", "HEAD") == head
     assert git(clone, "status", "--porcelain") == ""
+
+
+def test_unreleased_preview_and_stable_ranges(repo: Path) -> None:
+    historic = "## [0.3.0] - 2026-12-09\n\n### Fixed\n\n- Already shipped.\n"
+    changelog(repo, "## [Unreleased]\n\n" + historic)
+    stable = commit(repo)
+    first = "### Changed\n\n- Players can replay a line from their game review.\n"
+    changelog(repo, "## [Unreleased]\n\n" + first + "\n" + historic)
+    preview = commit(repo)
+    second = "### Added\n\n- New puzzle hints.\n"
+    changelog(repo, "## [Unreleased]\n\n" + first + "\n" + second + "\n" + historic)
+    head = commit(repo)
+    assert range_notes(repo, preview, head) == second
+    assert range_notes(repo, head, head) == ""
+    section = stable_section(repo, stable, head, "0.4.0", "2026-12-10")
+    assert section == "## [0.4.0] - 2026-12-10\n\n" + second + "\n" + first
+
+    # Moving bullets into a Stable section adds no Preview notes, even when
+    # that Preview predates them. The actual Stable publication includes them.
+    changelog(repo, "## [Unreleased]\n\n" + section + "\n" + historic)
+    candidate = commit(repo)
+    assert range_notes(repo, head, candidate) == ""
+    assert range_notes(repo, stable, candidate) == ""
+    assert range_notes(repo, stable, candidate, include_released=True) == second + "\n" + first
+
+    # A retry includes the previous failed candidate's entries too.
+    retry_fix = "### Fixed\n\n- A new startup problem.\n"
+    changelog(repo, "## [Unreleased]\n\n" + retry_fix + "\n" + section + "\n" + historic)
+    retry = commit(repo)
+    assert range_notes(repo, candidate, retry) == retry_fix
+    assert stable_section(repo, stable, retry, "0.4.1", "2026-12-11") == (
+        "## [0.4.1] - 2026-12-11\n\n" + second + "\n" + first + "\n" + retry_fix
+    )
+
+
+def test_rewording_matches_one_removed_bullet_not_similar_additions(repo: Path) -> None:
+    old = "- Players can replay a line from their game review."
+    reworded = "- Players can replay a line from the game review."
+    similar = "- Players can replay a line from the game reviews."
+    unrelated = "- An entirely different fix."
+    changelog(repo, f"## [Unreleased]\n\n### Fixed\n\n{old}\n")
+    previous = commit(repo)
+    changelog(repo, f"## [Unreleased]\n\n### Fixed\n\n{reworded}\n{unrelated}\n")
+    head = commit(repo)
+    assert range_notes(repo, previous, head) == f"### Fixed\n\n{unrelated}\n"
+
+    # Only the closest replacement is a rewording even with similar additions.
+    changelog(repo, f"## [Unreleased]\n\n### Fixed\n\n{reworded}\n{similar}\n")
+    two_additions = commit(repo)
+    assert range_notes(repo, previous, two_additions) == f"### Fixed\n\n{similar}\n"
+
+    # If the original remains, both additions are new changes.
+    changelog(repo, f"## [Unreleased]\n\n### Fixed\n\n{old}\n{reworded}\n{similar}\n")
+    all_three = commit(repo)
+    assert range_notes(repo, previous, all_three) == f"### Fixed\n\n{reworded}\n{similar}\n"
+
+
+def test_rewording_duplicate_text_across_categories_suppresses_only_one(repo: Path) -> None:
+    old = "- Players can replay a line from their game review."
+    reworded = "- Players can replay a line from the game review."
+    similar = "- Players can replay a line from the game reviews."
+    changelog(repo, f"## [Unreleased]\n\n### Changed\n\n{old}\n\n### Fixed\n\n{old}\n")
+    previous = commit(repo)
+    changelog(repo, f"## [Unreleased]\n\n### Changed\n\n{reworded}\n\n### Fixed\n\n{similar}\n")
+    head = commit(repo)
+    assert range_notes(repo, previous, head) == f"### Fixed\n\n{similar}\n"
+
+
+def test_unreleased_cherry_pick_uses_bullet_text_across_divergent_branches(repo: Path) -> None:
+    changelog(repo, "## [Unreleased]\n\n## [0.3.0]\n")
+    base = commit(repo)
+    git(repo, "branch", "release", base)
+    shared = "### Fixed\n\n- Cherry-picked clock fix.\n"
+    changelog(repo, "## [Unreleased]\n\n" + shared + "\n## [0.3.0]\n")
+    fix = commit(repo)
+    new = "### Changed\n\n- Main only.\n"
+    changelog(repo, "## [Unreleased]\n\n" + new + "\n" + shared + "\n## [0.3.0]\n")
+    main = commit(repo)
+    git(repo, "switch", "release")
+    git(repo, "cherry-pick", "-x", fix)
+    # The owner has also versioned the same fix on the release branch.
+    changelog(repo, "## [Unreleased]\n\n## [0.3.2]\n\n" + shared + "\n## [0.3.0]\n")
+    released = commit(repo)
+    assert range_notes(repo, released, main) == new
+
+
+def test_duplicate_unreleased_lines_are_one_note(repo: Path) -> None:
+    changelog(repo, "## [Unreleased]\n")
+    baseline = commit(repo)
+    line = "- Same change."
+    changelog(repo, f"## [Unreleased]\n\n### Added\n\n{line}\n")
+    first = commit(repo)
+    changelog(repo, f"## [Unreleased]\n\n### Added\n\n{line}\n{line}\n")
+    second = commit(repo)
+    assert range_notes(repo, baseline, second) == f"### Added\n\n{line}\n"
+    assert range_notes(repo, first, second) == ""
+
+
+def test_range_crosses_fragment_migration(repo: Path) -> None:
+    historic = "## [0.3.0]\n\n### Added\n\n- Shipped in Stable.\n"
+    changelog(repo, historic)
+    fragment(repo, "stable", "### Added\n\n- Shipped in Stable.\n")
+    stable = commit(repo)
+    fragment(repo, "preview", "### Changed\n\n- Shipped in Preview.\n")
+    preview = commit(repo)
+    fragment(repo, "new", "### Fixed\n\n- New fix since Preview.\n")
+    commit(repo)
+    for path in (repo / "changelog.d").glob("*.md"):
+        path.unlink()
+    changelog(
+        repo,
+        "## [Unreleased]\n\n### Changed\n\n- Shipped in Preview.\n\n"
+        "### Fixed\n\n- New fix since Preview.\n\n" + historic,
+    )
+    migrated = commit(repo)
+    assert range_notes(repo, stable, migrated) == (
+        "### Changed\n\n- Shipped in Preview.\n\n### Fixed\n\n- New fix since Preview.\n"
+    )
+    assert range_notes(repo, preview, migrated) == "### Fixed\n\n- New fix since Preview.\n"
+
+
+def test_fragment_merged_after_migration_is_one_note(repo: Path) -> None:
+    historic = "## [0.3.0]\n\n### Added\n\n- Shipped in Stable.\n"
+    changelog(repo, historic)
+    fragment(repo, "preview", "### Changed\n\n- Shipped in Preview.\n")
+    preview = commit(repo)
+    (repo / "changelog.d" / "preview.md").unlink()
+    unreleased = "## [Unreleased]\n\n### Changed\n\n- Shipped in Preview.\n\n"
+    changelog(repo, unreleased + historic)
+    migrated = commit(repo)
+    fragment(repo, "late", "### Fixed\n\n- Late fragment.\n")
+    late = commit(repo)
+    assert range_notes(repo, preview, late) == "### Fixed\n\n- Late fragment.\n"
+    assert range_notes(repo, migrated, late) == "### Fixed\n\n- Late fragment.\n"
+    assert range_notes(repo, preview, late, include_released=True) == (
+        "### Fixed\n\n- Late fragment.\n"
+    )
+    (repo / "changelog.d" / "late.md").unlink()
+    changelog(repo, unreleased + "### Fixed\n\n- Late fragment.\n\n" + historic)
+    moved = commit(repo)
+    assert range_notes(repo, late, moved) == ""
+    assert range_notes(repo, preview, moved) == "### Fixed\n\n- Late fragment.\n"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "## [Unreleased] - 2026-12-09\n",
+        "## [Unreleased]\n\n## [Unreleased]\n",
+        "##[Unreleased]\n\n### Added\n\n- Missing heading space.\n",
+        "## [Unreleased]\n\n### Other\n\n- Unknown category.\n",
+        "## [Unreleased]\n\n###Added\n\n- Missing category space.\n",
+        "## [Unreleased]\n\n- Missing category.\n",
+        "## [Unreleased]\n\n### Added\n\n- \n",
+        "## [Unreleased]\n\n### Added\n\n* Star bullet.\n",
+        "## [Unreleased]\n\n### Added\n\n1. Numbered bullet.\n",
+        "## [Unreleased]\n\n### Added\n\nA prose line.\n",
+        "## [Unreleased]\n\n### Added\n\n- Parent.\n  - Nested bullet.\n",
+        "## [Unreleased]\n\n### Added\n\n- A hard-wrapped\n  bullet.\n",
+    ],
+)
+def test_invalid_unreleased_headings_or_bullets(repo: Path, text: str) -> None:
+    changelog(repo, text)
+    head = commit(repo)
+    with pytest.raises(ValueError, match="Unreleased"):
+        range_notes(repo, None, head)
