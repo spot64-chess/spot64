@@ -74,7 +74,7 @@ def _probe(out: Replay, position_id: str, context: GroundedExplanationContext) -
     """The material-balance example and its wrong side, on the first evidence item."""
     assert context.slots is not None
     evidence_id = context.evidence[0].evidence_id
-    balances = context.slots.claim_facts(evidence_id).balances
+    balances = context.slots.moment_facts(evidence_id, ()).balances
     for text, sign in ((ISSUE_EXAMPLE, 1), (WRONG_SIDE, -1)):
         claim = ExplanationClaim(text=text, evidence_ref=evidence_id, disclosure_level=1)
         reason, _ = _claim_reason(claim, context)
