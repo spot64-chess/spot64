@@ -26,16 +26,19 @@ from spot64.explanations.board_lines import (
 )
 from spot64.explanations.claims import ClaimFacts, unsupported_claim
 from spot64.explanations.factor_facts import FactorChange
+from spot64.explanations.facts import build_narrator_facts
 from spot64.explanations.slots import (
     CHESS_WORDS,
     Slot,
     SlotCatalogue,
     chess_words_outside_slots,
     factor_names,
+    lesson_slot_catalogue,
 )
 from spot64.explanations.validator import (
     GroundedExplanationContext,
     GroundedExplanationValidationError,
+    render_slot_text,
     validate_generated_explanation,
 )
 from spot64.learning.evidence.models import Evidence
@@ -49,7 +52,7 @@ LESSONS: dict[str, dict[str, Any]] = {
         "positions"
     ]
 }
-UP_A_PIECE = "recorded:https://lichess.org/y3m3quag:35"  # learner ahead 3 to 9 points throughout
+UP_A_PIECE = "recorded:https://lichess.org/ufcqmfxx:33"  # learner ahead 3 points at the root
 LEVEL = "recorded:https://lichess.org/61wsdfp4:30"  # learner never more than a pawn ahead
 THREATS_FELL = "recorded:https://lichess.org/15lzmn9d:7"  # Threats change against the learner
 
@@ -124,10 +127,12 @@ def test_issue_claims_are_rejected_on_the_starting_position(text: str) -> None:
 
 def test_the_issue_example_passes_only_where_the_material_supports_it() -> None:
     supported, supported_id = _lesson(UP_A_PIECE)
-    assert {3, 4} & _facts(supported, supported_id).balances
+    assert supported.slots is not None
+    assert supported.slots.moment_facts(supported_id, ()).balances == frozenset({3})
     assert _validate("You are up a piece.", supported, supported_id) == "You are up a piece."
     level, level_id = _lesson(LEVEL)
-    assert not {3, 4} & _facts(level, level_id).balances
+    assert level.slots is not None
+    assert not {3, 4} & level.slots.moment_facts(level_id, ()).balances
     assert _rejects("You are up a piece.", level, level_id)
 
 
@@ -509,3 +514,126 @@ def test_a_material_edge_claim_checks_its_side_and_size(
 )
 def test_an_uncounted_extra_is_no_material_claim(text: str) -> None:
     assert unsupported_claim(text, ClaimFacts(balances=frozenset({0}))) is None
+
+
+@pytest.fixture
+def moment_catalogue() -> SlotCatalogue:
+    """White can take the knight; after declining, Black takes White's knight."""
+    board = chess.Board("6kr/8/8/5n2/3N4/8/2R5/6K1 w - - 0 1")
+    evidence = Evidence(
+        evidence_id="moment",
+        kind="fixture",
+        position_id="position",
+        engine_analysis_id="analysis",
+        claim="fixture",
+        payload={
+            "played_move": "g1f1",
+            "fast_line": ["d4f5"],
+            "focused_line": ["f5d4"],
+            "fast_score_cp": 300,
+            "reply_score_cp": -100,
+        },
+    )
+    diagnosis = Diagnosis(
+        primary="threat_processing.missed_capture", confidence=1.0, evidence_refs=["moment"]
+    )
+    catalogue = lesson_slot_catalogue(build_narrator_facts(diagnosis, [evidence], board.fen()))
+    # Isolate the relationship check: a vocabulary entry is not proof of a win.
+    return dataclasses.replace(catalogue, terms={"moment": ("wins",)})
+
+
+@pytest.mark.parametrize(
+    ("text", "correct", "fragment"),
+    [
+        (
+            "After {played} you are up a piece.",
+            "After {best} you are up a piece.",
+            "no fact supports",
+        ),
+        ("{played} wins a piece.", "{best} wins a piece.", "no fact supports"),
+        ("Your opponent played {played}.", "You played {played}.", "wrong mover"),
+        ("{played} was the best move.", "{best} was the best move.", "wrong move role"),
+        ("After {best}, {threat:L2:2}.", "After {played}, {threat:L2:2}.", "unrelated positions"),
+        (
+            "The evaluation is {eval_after} for your opponent.",
+            "The evaluation is {eval_after} for you.",
+            "wrong perspective",
+        ),
+        (
+            "Your opponent's move was {capture:best}.",
+            "Your opponent's move was {capture:L2:2}.",
+            "wrong mover",
+        ),
+        (
+            "In {line:L1}, your opponent plays {capture:L2:2}.",
+            "In {line:L2}, your opponent plays {capture:L2:2}.",
+            "unrelated positions",
+        ),
+        ("{played} led to {eval_before}.", "{played} led to {eval_after}.", "evaluation moments"),
+    ],
+)
+def test_anchored_claim_rejects_wrong_moment_or_side(
+    moment_catalogue: SlotCatalogue, text: str, correct: str, fragment: str
+) -> None:
+    assert render_slot_text(correct, moment_catalogue, "moment")
+    with pytest.raises(GroundedExplanationValidationError, match=fragment) as raised:
+        render_slot_text(text, moment_catalogue, "moment")
+    assert raised.value.reason == "unsupported_claim"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # True wording from the recorded runs that an over-strict anchor rejected.
+        "You should have played {best} instead of the wrong move {played}.",
+        "Choosing {best} over {played} results in a {eval_diff} difference.",
+        "Instead of {played}, {best} wins a piece.",
+        "The {eval_before} changed to {eval_after}.",
+        "The evaluation before your move was {eval_before}, and after your move it became "
+        "{eval_after}.",
+    ],
+)
+def test_a_true_comparison_or_transition_names_both_moments(
+    moment_catalogue: SlotCatalogue, text: str
+) -> None:
+    assert render_slot_text(text, moment_catalogue, "moment")
+
+
+def test_a_factor_change_against_the_best_move_states_no_single_position() -> None:
+    """Its value compares the two positions, so it does not pin the clause to one (#312)."""
+    context, evidence_id = _lesson("recorded:https://lichess.org/a301qp92:20")
+    claim = "The best move would have kept your king safer, showing that {factor:king_safety:best}."
+    assert _validate(claim, context, evidence_id)
+    wrong = "Your move kept your king safer, showing that {factor:king_safety:best}."
+    assert _rejects(wrong, context, evidence_id)
+
+
+def test_the_better_move_is_a_comparison_not_the_best_move_role(
+    moment_catalogue: SlotCatalogue,
+) -> None:
+    """ "e4 is the better move" (than the played move) need not be the engine's best (#312)."""
+    slots = dict(moment_catalogue.slots_for("moment"))
+    slots["best"] = dataclasses.replace(slots["best"], fact_prefix=("g1f1",))
+    catalogue = dataclasses.replace(moment_catalogue, by_evidence={"moment": slots})
+    assert render_slot_text("{move:L1:1} is the better move.", catalogue, "moment")
+    with pytest.raises(GroundedExplanationValidationError):
+        render_slot_text("{move:L1:1} is the best move.", catalogue, "moment")
+
+
+@pytest.mark.parametrize(
+    ("text", "rejected"),
+    [
+        # A past-time word with no chess claim is ordinary wording.
+        ("At first, {played} looks natural.", False),
+        ("It looks like you played {played}, which seems reasonable at first.", False),
+        # A claim moved to an earlier, unnamed moment cannot be checked at any move.
+        ("Originally {played} kept your king safe.", True),
+    ],
+)
+def test_a_past_time_word_rejects_only_a_claim_it_moves(text: str, rejected: bool) -> None:
+    context, evidence_id = _lesson("recorded:https://lichess.org/a301qp92:20")
+    if not rejected:
+        _validate(text, context, evidence_id)
+        return
+    with pytest.raises(GroundedExplanationValidationError, match="mixes past and later moments"):
+        _validate(text, context, evidence_id)

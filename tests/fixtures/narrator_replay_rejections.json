@@ -1,0 +1,138 @@
+{
+  "about": "Claims the slot validator rejects that the recorded runs accepted before #311 (benchmarks/narrator/replay_grounding.py). Labels come from a separate pass that saw only the position, the slot values and the sentence: true = every chess statement holds (a false rejection), false = a statement is wrong, unverifiable = the facts cannot settle it.",
+  "rejections": [
+    {
+      "position_id": "fresh80_recorded:https://lichess.org/grcc15yt:51",
+      "text": "The move {played} allows a {line:L6} which results in a {check:L1:2} and then a mate.",
+      "reason": "unsupported_claim",
+      "label": "true",
+      "why": "L6 replays Kg8 Rh8+ Kf7 R1h7#."
+    },
+    {
+      "position_id": "fresh80_recorded:https://lichess.org/vwa8ajti:54",
+      "text": "Your opponent had a strong threat immediately after your move, as seen in {line:L1}.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "The Nxf6+ continuation is the alternative, not what happens after bxc5."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/15lzmn9d:8",
+      "text": "Also, with the best move, {best}, your king is more exposed to attack, as shown by {factor:king_attack:best}.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "The supplied king-attack comparison favors Qxd5 and concerns White's attack, not exposure of White's king."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/15lzmn9d:8",
+      "text": "It looks like you played {played}, which seems reasonable at first. However, your opponent's move {capture:best} is a much better chance for them.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "Qxd5 is White's alternative first move, not the opponent's move."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/15lzmn9d:8",
+      "text": "Your opponent's position was much better after your move, with a swing of {material_gain}.",
+      "reason": "unsupported_claim",
+      "label": "true",
+      "why": "After cxd5 Black improves from -6.42 to -0.98 in its own view, avoiding the material-winning sequence Qxd5 Qc7 Qxa8."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/61wsdfp4:43",
+      "text": "You played {played}, but {best} was much better, giving a quick {eval_after}!",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "The opponent's mate in one occurs after Rd8, not after Rb7."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/6x5nq6qd:25",
+      "text": "The best move would have improved your position: {eval_before} turned into {eval_after} after your move, while {eval_after} after {best} is better for you.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "The -8.78 score belongs to b5 and bxc5 is scored +1.29."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/7hvhc1t7:20",
+      "text": "Also, {factor:safe_pawn_threats:played} reduced your chances to keep pawns safe after your move.",
+      "reason": "chess_token_outside_slot",
+      "label": "unverifiable",
+      "why": "A safe-pawn-threat factor decline does not establish a reduced ability to protect one's own pawns."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/a301qp92:20",
+      "text": "You lost material after {played}. The best reply avoids this loss and keeps your attack alive.",
+      "reason": "unsupported_claim",
+      "label": "unverifiable",
+      "why": "Nxd4 wins White's knight in L2, but whether Nfd2 keeps an attack alive is not established."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/fl7asfa0:23",
+      "text": "Your opponent's move was {capture:played}, and the best move for you was {best}.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "Rxd2 is Black's actual capture, not White's move."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/fl7asfa0:37",
+      "text": "Because of that, you lost {material_gain} pawns. You missed the chance to save your own pieces.",
+      "reason": "chess_token_outside_slot",
+      "label": "false",
+      "why": "White captures Black's bishop with Nxh3 in L2, not three literal pawns."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/fl7asfa0:37",
+      "text": "See, your opponent had ways to gain material, like a {material_gain} from a line!",
+      "reason": "unsupported_claim",
+      "label": "true",
+      "why": "L2's Nxh3 wins the black bishop and supplies White a three-point material gain."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/fl7asfa0:37",
+      "text": "The evaluation dropped because you lost material compared to a safe path. The best line shows how the game continued: {line:L2}.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "The continuation after 19...Qg4 is the played line, not the best line after Bg4."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/mntamgdj:7",
+      "text": "Your opponent's move {capture:played} caused the material gain of {material_gain}.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "Bxf2+ is the Black learner’s own move, capturing the opponent’s white pawn, rather than the opponent’s move."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/r5urywfn:74",
+      "text": "Your opponent's king is not in immediate danger after your move, as {check:played}.",
+      "reason": "negated_claim",
+      "label": "false",
+      "why": "Re5+ immediately checks the black king."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/ufcqmfxx:33",
+      "text": "In {line:L5}, your opponent performs {capture:L1:2}.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "Qxg5 is in L1 after Qg5+, whereas the specified L5 after Kg8 contains no such capture."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/y3m3quag:6",
+      "text": "After your move, the position is worse for you by {factor:space:best}.",
+      "reason": "unsupported_claim",
+      "label": "true",
+      "why": "The supplied space factor is 0.20 worse for Bd2 than Bxf5."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/y3m3quag:6",
+      "text": "Your opponent had such a great chance to gain material, with a swing of {material_gain}.",
+      "reason": "unsupported_claim",
+      "label": "unverifiable",
+      "why": "The five-point swing is supplied, but the shown continuations after Bd2 do not establish an opportunity for Black to gain five points materially."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/z2ncoii6:29",
+      "text": "This move allowed your opponent to gain a material swing of {material_gain}.",
+      "reason": "unsupported_claim",
+      "label": "true",
+      "why": "L2 shows White winning Black's queen with Nxd8 and the supplied eight-point material swing favors White after Bxf1."
+    }
+  ]
+}

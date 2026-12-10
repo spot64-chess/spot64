@@ -43,7 +43,7 @@ from spot64.explanations.assembly import (
     run_with_explanation_provider,
 )
 from spot64.explanations.citations import LineCitation
-from spot64.explanations.claims import ClaimFacts
+from spot64.explanations.claims import ClaimFacts, Prefix
 from spot64.explanations.factor_facts import (
     FactorFacts,
     PointScore,
@@ -81,6 +81,7 @@ from spot64.explanations.slots import (
     SlotCatalogue,
     evaluation_value,
     factor_names,
+    factor_point_prefixes,
     factor_slots,
     line_slots,
     numbered_san,
@@ -570,7 +571,9 @@ def _points(value: int) -> str:
     return f"{value} point{'s' if value != 1 else ''} of material"
 
 
-def _board_line_slots(board: chess.Board, line: BoardLineFacts) -> list[Slot]:
+def _board_line_slots(
+    board: chess.Board, line: BoardLineFacts, factor_points: Mapping[str, Prefix]
+) -> list[Slot]:
     lid, k = line.line_id, line.rank
 
     def outcome_slot(kind: str, value: str) -> Slot:
@@ -587,7 +590,7 @@ def _board_line_slots(board: chess.Board, line: BoardLineFacts) -> list[Slot]:
     ]
     evaluation = evaluation_value(line.evaluation, side=SIDE_TO_MOVE, other=_BOARD_OPPONENT)
     if evaluation is not None:
-        slots.append(Slot(f"eval:{lid}", evaluation, ""))
+        slots.append(Slot(f"eval:{lid}", evaluation, "", fact_prefix=line.uci[:1]))
     if line.difference_from_best_cp is not None and line.difference_from_best_cp != 0:
         relation = "less" if line.difference_from_best_cp > 0 else "more"
         slots.append(
@@ -595,6 +598,7 @@ def _board_line_slots(board: chess.Board, line: BoardLineFacts) -> list[Slot]:
                 f"diff:{lid}",
                 f"{pawn_units(line.difference_from_best_cp, signed=False)} {relation} than line 1",
                 "",
+                fact_prefix=line.uci[:1],
             )
         )
     outcome = line.outcome
@@ -628,6 +632,7 @@ def _board_line_slots(board: chess.Board, line: BoardLineFacts) -> list[Slot]:
         references={"best": "in line 1"},
         suffix=lid,
         lead=f"in line {k}, ",
+        fact_prefix=factor_points.get("line"),
     )
     # Every slot of the line is listed under the line and links a claim to it.
     slots = [replace(slot, group=lid, cite=slot.citation or line.uci[:1]) for slot in slots]
@@ -638,22 +643,36 @@ def _board_line_slots(board: chess.Board, line: BoardLineFacts) -> list[Slot]:
 def board_slot_catalogue(facts: BoardLinesFacts) -> SlotCatalogue:
     """The facts, scores and moves of each candidate."""
     board = board_class(facts.variant)(facts.position.fen)
-    by_evidence = {
-        line.line_id: {slot.name: slot for slot in _board_line_slots(board, line)}
-        for line in facts.lines
-    }
+    by_evidence: dict[str, dict[str, Slot]] = {}
     terms: dict[str, tuple[str, ...]] = {}
     phrases: dict[str, tuple[str, ...]] = {}
     claims: dict[str, ClaimFacts] = {}
+    moments: dict[str, dict[Prefix, ClaimFacts]] = {}
+    movers: dict[str, dict[Prefix, int]] = {}
+    factor_points: dict[str, dict[str, Prefix]] = {}
     for line in facts.lines:
         evidence_id = line.line_id
         changes = line.factors.changes if line.factors else ()
+        points = factor_point_prefixes(line.factors)
+        factor_points[evidence_id] = points
+        by_evidence[evidence_id] = {
+            slot.name: slot for slot in _board_line_slots(board, line, points)
+        }
         terms[evidence_id], phrases[evidence_id] = factor_names(changes)
         claims[evidence_id] = ClaimFacts.collect(
             facts.position.material,
             (line.evaluation,),
             [line.moves],
             changes,
+        )
+        moments[evidence_id], movers[evidence_id] = ClaimFacts.collect_moments(
+            facts.position.material,
+            facts.position.evaluation,
+            [line.moves],
+            scores={line.uci[:1]: line.evaluation},
+            factors=changes,
+            factor_points=points,
+            measured="line",
         )
     names = {name for slots in by_evidence.values() for name in slots}
     example = "{label:line-1} starts with {first:line-1}."
@@ -665,6 +684,10 @@ def board_slot_catalogue(facts: BoardLinesFacts) -> SlotCatalogue:
         phrases=phrases,
         claims=claims,
         example=example,
+        moments=moments,
+        movers=movers,
+        learner_color=facts.position.side_to_move,
+        factor_points=factor_points,
     )
 
 

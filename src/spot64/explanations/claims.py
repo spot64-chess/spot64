@@ -35,8 +35,8 @@ winning" are the same claim.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from functools import cache
 
 from spot64.explanations.factor_facts import FactorChange
@@ -77,9 +77,20 @@ def factor_group(change: FactorChange) -> str:
     )
 
 
+def _factor_topics(changes: Iterable[FactorChange]) -> frozenset[tuple[str, int, str]]:
+    return frozenset(
+        (FACTOR_TOPICS[group], 1 if change.change_pawns > 0 else -1, change.compared_with)
+        for change in changes
+        if (group := factor_group(change)) in FACTOR_TOPICS and change.change_pawns != 0
+    )
+
+
+Prefix = tuple[str, ...]
+
+
 @dataclass(frozen=True)
 class ClaimFacts:
-    """Every relational fact a claim citing one evidence item may state, learner's view."""
+    """Relational facts in the learner's view, normally at one exact move prefix."""
 
     balances: frozenset[int] = frozenset()  # learner material advantage, per fact position
     changes: frozenset[int] = frozenset()  # learner material change from the root, per ply
@@ -95,7 +106,7 @@ class ClaimFacts:
         lines: Iterable[Sequence[MoveFacts]],
         factors: Iterable[FactorChange] = (),
     ) -> ClaimFacts:
-        """Facts of a root position, its scores, the move lines from it and factor changes."""
+        """Evidence-wide facts for standalone prose checks and historical comparisons."""
         balances = {root.learner_advantage}
         changes: set[int] = set()
         scores = {cp for e in evaluations if (cp := evaluation_as_cp(e)) is not None}
@@ -106,13 +117,69 @@ class ClaimFacts:
                 changes.add(advantage - root.learner_advantage)
                 if (cp := evaluation_as_cp(move.evaluation_after)) is not None:
                     scores.add(cp)
-        topics = set()
-        for change in factors:
-            group = factor_group(change)
-            if group in FACTOR_TOPICS and change.change_pawns != 0:
-                sign = 1 if change.change_pawns > 0 else -1
-                topics.add((FACTOR_TOPICS[group], sign, change.compared_with))
-        return cls(frozenset(balances), frozenset(changes), frozenset(scores), frozenset(topics))
+        return cls(
+            frozenset(balances), frozenset(changes), frozenset(scores), _factor_topics(factors)
+        )
+
+    @classmethod
+    def collect_moments(
+        cls,
+        root: Material,
+        evaluation: CentipawnEvaluation | MateEvaluation | UnknownEvaluation,
+        lines: Iterable[Sequence[MoveFacts]],
+        *,
+        scores: Mapping[Prefix, CentipawnEvaluation | MateEvaluation | UnknownEvaluation],
+        factors: Iterable[FactorChange] = (),
+        factor_points: Mapping[str, Prefix],
+        measured: str,
+    ) -> tuple[dict[Prefix, ClaimFacts], dict[Prefix, int]]:
+        """Index each reachable position and the mover that reached it, not a line-wide union.
+
+        Explicit position scores fill gaps in the move facts. Shared prefixes
+        identify the same moment, even when several continuations reach it.
+        Factor comparisons are facts of their measured points, never of every
+        position on the compared lines.
+        """
+        root_cp = evaluation_as_cp(evaluation)
+        moments: dict[Prefix, ClaimFacts] = {
+            (): cls(
+                balances=frozenset({root.learner_advantage}),
+                evaluations=frozenset({root_cp}) if root_cp is not None else frozenset(),
+            )
+        }
+        movers: dict[Prefix, int] = {}
+        for line in lines:
+            prefix: Prefix = ()
+            for move in line:
+                prefix += (move.uci,)
+                cp = evaluation_as_cp(move.evaluation_after)
+                if cp is None and prefix in scores:
+                    cp = evaluation_as_cp(scores[prefix])
+                previous = moments.get(prefix)
+                if previous is None:
+                    advantage = move.material_after.learner_advantage
+                    moments[prefix] = cls(
+                        balances=frozenset({advantage}),
+                        changes=frozenset({advantage - root.learner_advantage}),
+                        evaluations=frozenset({cp}) if cp is not None else frozenset(),
+                    )
+                    movers[prefix] = 1 if move.mover == "learner" else -1
+                elif not previous.evaluations and cp is not None:
+                    moments[prefix] = replace(previous, evaluations=frozenset({cp}))
+
+        topics = _factor_topics(factors)
+        if measured in factor_points and topics:
+            prefix = factor_points[measured]
+            moments[prefix] = replace(moments.get(prefix, cls()), factors=topics)
+        if "best" in factor_points:
+            # The prose checker interprets these raw played/line-minus-best
+            # comparisons in reverse when the claim is about the best move.
+            best_topics = frozenset(topic for topic in topics if topic[2] == "best")
+            if best_topics:
+                prefix = factor_points["best"]
+                previous = moments.get(prefix, cls())
+                moments[prefix] = replace(previous, factors=previous.factors | best_topics)
+        return moments, movers
 
 
 # --- Claim patterns ------------------------------------------------------------------
@@ -836,6 +903,7 @@ __all__ = [
     "WINNING_CP",
     "Claim",
     "ClaimFacts",
+    "Prefix",
     "RejectedClaim",
     "factor_group",
     "supported",
