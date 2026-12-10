@@ -1824,7 +1824,8 @@ def _evaluation(match: re.Match[str], facts: _ClaimEvidence) -> None:
         if side is not None and _side_colour(side, facts) != facts.learner:
             value = -value
         if any(
-            abs(value - score) <= EVALUATION_TOLERANCE_CP and value * score >= 0
+            abs(value - score) <= EVALUATION_TOLERANCE_CP
+            and (value * score >= 0 or abs(score) <= EVALUATION_TOLERANCE_CP)
             for score in facts.centipawns
         ):
             return
@@ -1890,29 +1891,47 @@ def _material(match: re.Match[str], facts: _ClaimEvidence) -> None:
         candidates = [fact for fact in candidates if fact.piece.color == mover]
     if obj == "material" or obj == "exchange":
         target_gain = 2 if obj == "exchange" else 1
-        if any(
-            _advantage(_result_board(fact), fact.piece.color)
-            - _advantage(fact.board, fact.piece.color)
-            >= target_gain
-            for fact in candidates
-        ):
+        if any(_line_gain(fact, facts, anchors) >= target_gain for fact in candidates):
             return
         raise _reject("material_not_supported", f"states an unproved gain: {match[0]!r}")
     piece_type = _PIECE_TYPES[obj.removesuffix("s")]
     colour = _colour(match, facts)
     square = chess.parse_square(match["square"]) if match["square"] else None
     count = 1 if raw_count == "the" else _NUMBER_WORDS.get(raw_count) or int(raw_count)
+    # Winning or losing a piece means the material stays won: an equal trade
+    # wins nothing. A capture is a fact of the move, even in a trade.
+    kept = not re.match(r"captur|take|took", match["material_verb"], re.I)
     captures = {
         fact.prefix
         for fact in candidates
         if fact.victim is not None
         and _piece_matches(fact.victim, piece_type, colour)
         and (square is None or square == _victim_square(fact))
+        and (not kept or _line_gain(fact, facts, anchors) > 0)
     }
     if not any(
         sum(_is_prefix(other, prefix) for other in captures) >= count for prefix in captures
     ):
         raise _reject("material_not_supported", f"states an unproved win: {match[0]!r}")
+
+
+def _line_gain(fact: _MoveFact, facts: _ClaimEvidence, anchors: set[tuple[str, ...]]) -> int:
+    """What the mover of ``fact`` nets over the line, from the position the clause
+    names (or the start) to the end of every evidence line through ``fact``."""
+    start = max(
+        (anchor for anchor in anchors if _is_prefix(anchor, fact.prefix[:-1])), key=len, default=()
+    )
+    after = [prefix for prefix in facts.positions if _is_prefix(fact.prefix, prefix)]
+    ends = [
+        prefix
+        for prefix in after
+        if not any(len(other) > len(prefix) and _is_prefix(prefix, other) for other in after)
+    ] or [fact.prefix]
+    before = _advantage(facts.positions.get(start, facts.boards[0]), fact.piece.color)
+    return min(
+        _advantage(facts.positions.get(end, _result_board(fact)), fact.piece.color) - before
+        for end in ends
+    )
 
 
 def _undefended(board: chess.Board, square: chess.Square, piece: chess.Piece) -> bool:
@@ -2548,7 +2567,8 @@ _RULES: tuple[tuple[re.Pattern[str], _Handler], ...] = (
     (
         re.compile(
             r"\b" + _COLOUR + _PIECE + rf"(?:\s+on\s+(?P<square>{_SQ}))?"
-            r"\s+(?:is\s+|was\s+|is left\s+|was left\s+)?(?:hanging|hung|en\s+prise|undefended)\b",
+            r"\s+(?:is\s+|was\s+|is left\s+|was left\s+)?(?:hanging|hangs|hung|en\s+prise"
+            r"|undefended)\b",
             _I,
         ),
         _hanging,

@@ -499,3 +499,27 @@ async def test_template_wording_satisfies_the_claim_grammar(scenario: Scenario, 
         environment={},
     )
     _validate(scenario, template.text)
+
+
+# 1.e4 e5 2.d4 d5 3.dxe5 dxe4 with queens facing on the open d-file: Qxd8+ Kxd8
+# trades queens, so neither side keeps any material.
+QUEEN_TRADE = _scenario(
+    "ev_trade",
+    "rnbqkbnr/ppp2ppp/8/4p3/4P3/8/PPP2PPP/RNBQKBNR w KQkq - 0 4",
+    "Nf3",
+    {"fast_line": ["d1d8", "e8d8"], "best_move": "d1d8"},
+)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Over this line the side to move wins material.",
+        "1.Qxd8+ wins the queen.",
+        "The opponent wins material.",
+    ],
+)
+def test_an_equal_trade_wins_no_material(text: str) -> None:
+    with pytest.raises(GroundedExplanationValidationError) as raised:
+        _validate(QUEEN_TRADE, text)
+    assert raised.value.reason == "material_not_supported"
