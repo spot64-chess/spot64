@@ -843,7 +843,11 @@ def _evaluation_role(
     perspective = re.match(
         rf"\s+(?:pawns?\s+)?(?:for|from the viewpoint of)\s+({_SIDE})\b", after, re.I
     ) or re.search(
-        rf"\b({_POSSESSIVE_SIDE})\s+(?:evaluation|score)\s+(?:is|was|of)\s*$", before, re.I
+        # "your opponent's own evaluation after {played} is {eval_after}"
+        rf"\b({_POSSESSIVE_SIDE})\s+(?:own\s+)?(?:evaluation|score)"
+        r"(?:\s+(?:after|before)\s+\S+)?\s+(?:is|was|of|stands\s+at|stood\s+at)\s*$",
+        before,
+        re.I,
     )
     advantage_after = re.match(
         rf"\s+(?:pawns?\s+)?(?:in favou?r of|advantage for|better for)\s+({_SIDE})\b",
