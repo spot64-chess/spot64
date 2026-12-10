@@ -36,6 +36,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- For contributors: the bulk analysis import test no longer fails on a slow or busy machine; it checks that no job waits for a database connection instead of timing the event loop.
 - For contributors, the Windows and macOS desktop builds compile again: the web client's playback helper module no longer has a name that differs only in case from the LinePlayback component.
 - On a desktop, a mistake retry on Puzzles and a key-moment retry on Review now open at the top of the window with a board sized to the window's height, instead of a small board under the list.
 - A saved lesson that no longer passes validation is skipped and marked invalid, instead of breaking the training session and the game lesson list.
