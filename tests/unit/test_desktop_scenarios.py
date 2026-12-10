@@ -6,12 +6,14 @@ import hashlib
 import importlib.util
 import json
 import os
+import plistlib
 import subprocess
 import sys
 import time
 from collections.abc import Iterator
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
@@ -26,6 +28,15 @@ from pathlib import Path
 
 data = Path(os.environ["SPOT64_DATA_DIR"])
 data.mkdir(parents=True, exist_ok=True)
+if os.environ.get("FAKE_WEBKIT") == "1":
+    # Like a macOS debug build: a WebKit store outside the data folder (main.rs).
+    import hashlib
+    digest = hashlib.sha256(os.fsencode(data.resolve())).hexdigest()
+    uuid = "-".join(digest[a:b] for a, b in ((0, 8), (8, 12), (12, 16), (16, 20), (20, 32)))
+    name = Path(os.environ["FAKE_EXECUTABLE"]).name
+    store = Path.home() / "Library" / "WebKit" / name / "WebsiteDataStore" / uuid
+    store.mkdir(parents=True)
+    (store / "LocalStorage").write_text("player")
 if os.environ.get("FAKE_PID_FILE"):
     Path(os.environ["FAKE_PID_FILE"]).write_text(f"{os.getpid()} {data}")
 accept_illegal = os.environ.get("FAKE_ACCEPT_ILLEGAL") == "1"
@@ -130,7 +141,7 @@ def app(tmp_path: Path) -> Iterator[Path]:
     process.wait()
 
 
-def _manifest(out: Path) -> dict[str, object]:
+def _manifest(out: Path) -> dict[str, Any]:
     return dict(json.loads((out / "manifest.json").read_text(encoding="utf-8")))
 
 
@@ -141,15 +152,15 @@ def test_attached_run_records_every_scenario_with_pictures(
     assert scenarios.main(["--build-commit", BUILD, "--attach", str(app), "--out", str(out)]) == 0
 
     manifest = _manifest(out)
-    runs = {run["name"]: run for run in manifest["scenarios"]}  # type: ignore[attr-defined]
+    runs = {run["name"]: run for run in manifest["scenarios"]}
     assert list(runs) == ["launch", "screens", "sizes", "move"]
     assert all(run["passed"] for run in runs.values())
     assert runs["launch"]["observations"]["first_screen"]["title"].startswith("Welcome")
     assert runs["launch"]["observations"]["after_welcome"]["title"] == "Today · Spot64"
     assert manifest["app"] == {"attached": str(app.resolve())}
     assert manifest["build_commit"] == BUILD
-    assert len(manifest["runner_checkout"]["sha"]) == 40  # type: ignore[index]
-    assert manifest["platform"]["system"]  # type: ignore[index]
+    assert len(manifest["runner_checkout"]["sha"]) == 40
+    assert manifest["platform"]["system"]
 
     pictures = [
         step["picture"] for run in runs.values() for step in run["steps"] if "picture" in step
@@ -164,7 +175,9 @@ def test_attached_run_records_every_scenario_with_pictures(
     assert [board["window"] for board in boards] == [list(size) for size in scenarios.SIZES]
     assert all(board["square"] for board in boards)
     report = (out / "report.md").read_text(encoding="utf-8")
+    assert "| launch | passed | 7 | 2 |" in report  # polls for the first screen are not steps
     assert "| move | passed | 6 | 2 |" in report
+    assert f"- App: attached to the debug build using `{app.resolve()}`" in report
     assert f"- Build commit: `{BUILD}`" in report
     titles = [step for step in runs["screens"]["steps"] if step["action"] == "check"]
     assert [step["answer"]["observed"] for step in titles][:2] == [
@@ -197,7 +210,7 @@ def test_an_illegal_move_that_lands_fails_the_run(scenarios: ModuleType, tmp_pat
         process.kill()
         process.wait()
 
-    runs = {run["name"]: run for run in _manifest(out)["scenarios"]}  # type: ignore[attr-defined]
+    runs = {run["name"]: run for run in _manifest(out)["scenarios"]}
     assert list(runs) == ["launch", "move"]
     assert runs["launch"]["passed"] and not runs["move"]["passed"]
     report = (out / "report.md").read_text(encoding="utf-8")
@@ -231,7 +244,7 @@ def test_a_refusal_for_another_reason_fails_the_move(scenarios: ModuleType, tmp_
         process.kill()
         process.wait()
 
-    move = _manifest(out)["scenarios"][1]  # type: ignore[index]
+    move = _manifest(out)["scenarios"][1]
     refused = next(step for step in move["steps"] if step["expected"].startswith("refused"))
     assert refused["answer"] == {"ok": False, "error": "The page has no board"}
     assert not refused["passed"] and not move["passed"]
@@ -260,7 +273,7 @@ def test_a_screen_that_did_not_open_fails(scenarios: ModuleType, tmp_path: Path)
         process.kill()
         process.wait()
 
-    screens = _manifest(out)["scenarios"][1]  # type: ignore[index]
+    screens = _manifest(out)["scenarios"][1]
     failed = [step for step in screens["steps"] if not step["passed"]]
     assert [step["fields"] for step in failed] == [{"what": "title of /puzzles"}]
     assert failed[0]["answer"] == {"observed": "Page not found · Spot64"}
@@ -297,13 +310,13 @@ def test_a_missing_picture_fails_its_step_and_the_run_still_reports(
         process.wait()
 
     manifest = _manifest(out)
-    assert manifest["runner_checkout"]["sha"] is None  # type: ignore[index]
+    assert manifest["runner_checkout"]["sha"] is None
     pictures = [
         step
         for run in manifest["scenarios"]
         for step in run["steps"]
         if step["action"] == "picture"
-    ]  # type: ignore[attr-defined]
+    ]
     assert pictures and all(not step["passed"] and "copy_error" in step for step in pictures)
     assert "- Runner checkout: unavailable" in (out / "report.md").read_text(encoding="utf-8")
 
@@ -336,14 +349,14 @@ def test_control_off_fails_every_step(scenarios: ModuleType, tmp_path: Path) -> 
         )
         == 1
     )
-    steps = [step for run in _manifest(out)["scenarios"] for step in run["steps"]]  # type: ignore[attr-defined]
+    steps = [step for run in _manifest(out)["scenarios"] for step in run["steps"]]
     assert steps and all(not step["passed"] for step in steps)
     assert {step["answer"]["error"] for step in steps} == {"Control is off"}
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="the fake app starts through a shell script")
 def test_app_run_starts_the_app_in_a_new_data_folder_and_stops_it(
-    scenarios: ModuleType, tmp_path: Path
+    scenarios: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     script = tmp_path / "fake_app.py"
     script.write_text(FAKE_APP, encoding="utf-8")
@@ -351,26 +364,15 @@ def test_app_run_starts_the_app_in_a_new_data_folder_and_stops_it(
     executable.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}"\n', encoding="utf-8")
     executable.chmod(0o755)
     record = tmp_path / "pid"
-    os.environ["FAKE_PID_FILE"] = str(record)
-    try:
-        out = tmp_path / "out"
-        assert (
-            scenarios.main(
-                [
-                    "--build-commit",
-                    BUILD,
-                    "--app",
-                    str(executable),
-                    "--out",
-                    str(out),
-                    "--scenario",
-                    "move",
-                ]
-            )
-            == 0
-        )
-    finally:
-        del os.environ["FAKE_PID_FILE"]
+    monkeypatch.setenv("FAKE_PID_FILE", str(record))
+    monkeypatch.setenv("FAKE_EXECUTABLE", str(executable))
+    home = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(home))
+    if sys.platform == "darwin":
+        monkeypatch.setenv("FAKE_WEBKIT", "1")
+    out = tmp_path / "out"
+    command = ["--build-commit", BUILD, "--app", str(executable), "--out", str(out)]
+    assert scenarios.main([*command, "--scenario", "move"]) == 0
 
     pid, data = record.read_text().split(" ", 1)
     assert Path(data).name.startswith("spot64-scenarios-") and not Path(data).exists()
@@ -388,6 +390,27 @@ def test_app_run_starts_the_app_in_a_new_data_folder_and_stops_it(
         "path": str(executable),
         "sha256": hashlib.sha256(executable.read_bytes()).hexdigest(),
     }
+    # On macOS the debug build's WebKit store for the temporary folder goes too.
+    assert not list(home.glob("Library/WebKit/*/WebsiteDataStore/*"))
+    assert "left_behind" not in _manifest(out)
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="only macOS has a WebKit store to clean up")
+def test_an_app_bundle_without_an_identifier_stops_before_making_a_data_folder(
+    scenarios: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    contents = tmp_path / "Spot64.app" / "Contents"
+    (contents / "MacOS").mkdir(parents=True)
+    (contents / "Info.plist").write_bytes(plistlib.dumps({"CFBundleName": "Spot64"}))
+    executable = contents / "MacOS" / "spot64-desktop"
+    executable.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    monkeypatch.setattr(scenarios.tempfile, "tempdir", str(tmp_path / "temp"))
+    (tmp_path / "temp").mkdir()
+    out = tmp_path / "out"
+    command = ["--build-commit", BUILD, "--app", str(executable), "--out", str(out)]
+    with pytest.raises(SystemExit, match="names no CFBundleIdentifier"):
+        scenarios.main(command)
+    assert not list((tmp_path / "temp").iterdir())
 
 
 def test_an_existing_evidence_folder_is_not_overwritten(

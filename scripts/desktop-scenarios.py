@@ -21,6 +21,7 @@ import importlib.util
 import json
 import os
 import platform
+import plistlib
 import shutil
 import subprocess
 import sys
@@ -177,13 +178,21 @@ class Recorder:
         answer = self.do("status")
         return dict(answer["value"]) if answer.get("ok") else {}
 
+    def peek(self) -> dict[str, Any]:
+        """The page status without a recorded step, for polling."""
+        try:
+            answer = self.send("status")
+        except (OSError, ValueError, SystemExit):
+            return {}
+        return dict(answer["value"]) if answer.get("ok") else {}
+
 
 def launch(run: Recorder) -> None:
     with run.scenario("launch", "Start, the first screen, and a new player from Welcome"):
         if not run.status():
             return  # Control did not answer; that failed step is in the record.
         # The window shows "Spot64" until the web client sets "<screen> · Spot64".
-        run.wait(lambda: " · " in str(run.status().get("title", "")), 60, "the first screen")
+        run.wait(lambda: " · " in str(run.peek().get("title", "")), 60, "the first screen")
         first = run.status()
         run.observe("first_screen", first)
         run.picture("first-screen")
@@ -191,7 +200,7 @@ def launch(run: Recorder) -> None:
             run.do("type", {"target": "#display-name", "text": PLAYER})
             run.do("click", {"target": "Start learning"})
             run.wait(
-                lambda: not str(run.status().get("title", "Welcome")).startswith("Welcome"),
+                lambda: not str(run.peek().get("title", "Welcome")).startswith("Welcome"),
                 20,
                 "the player to be created",
             )
@@ -292,6 +301,37 @@ def _platform() -> dict[str, Any]:
     return details
 
 
+def _app(app: dict[str, Any]) -> str:
+    if "attached" in app:
+        return f"attached to the debug build using `{app['attached']}`"
+    return f"`{app['path']}` (SHA-256 `{app['sha256']}`)"
+
+
+def _webkit_owner(executable: Path) -> str | None:
+    """The folder name WebKit uses for this app on macOS: its bundle identifier,
+    or for an executable outside a bundle, its file name. None elsewhere."""
+    if sys.platform != "darwin":
+        return None
+    plist = executable.parent.parent / "Info.plist"
+    if not plist.is_file():
+        return executable.name
+    identifier = plistlib.loads(plist.read_bytes()).get("CFBundleIdentifier")
+    if not isinstance(identifier, str) or not identifier:
+        raise SystemExit(f"{plist} names no CFBundleIdentifier")
+    return identifier
+
+
+def _webkit_store(owner: str, data_dir: Path) -> Path:
+    """The WebKit store a macOS debug build makes for this data folder (main.rs).
+
+    It lives outside the data folder, under the bundle identifier, and is named
+    after the first 16 bytes of the SHA-256 of the folder's canonical path.
+    """
+    digest = hashlib.sha256(os.fsencode(data_dir)).hexdigest()
+    name = "-".join(digest[a:b] for a, b in ((0, 8), (8, 12), (12, 16), (16, 20), (20, 32)))
+    return Path.home() / "Library" / "WebKit" / owner / "WebsiteDataStore" / name
+
+
 def _size(pair: list[Any]) -> str:
     return "×".join(f"{value:g}" if isinstance(value, int | float) else "?" for value in pair)
 
@@ -307,7 +347,7 @@ def report(manifest: dict[str, Any]) -> str:
         "",
         f"- Platform: {manifest['platform']['system']} {manifest['platform']['release']}"
         f" ({manifest['platform']['machine']})",
-        f"- App: {manifest['app']}",
+        f"- App: {_app(manifest['app'])}",
         f"- Build commit: `{manifest['build_commit']}`",
         f"- Runner checkout: {checkout}",
         f"- Run: {manifest['started']} to {manifest['finished']}",
@@ -341,11 +381,9 @@ def report(manifest: dict[str, Any]) -> str:
                     f"| {_size(board['window'])} | {_size(board['page'])}"
                     f" | {_size(board['board'])} | {square} |"
                 )
-    if "data_folder_left" in manifest:
-        lines += [
-            "",
-            f"The temporary data folder was left behind: `{manifest['data_folder_left']}`",
-        ]
+    if manifest.get("left_behind"):
+        lines += ["", "Left behind after the run:", ""]
+        lines += [f"- `{path}`" for path in manifest["left_behind"]]
     return "\n".join(lines) + "\n"
 
 
@@ -439,7 +477,10 @@ def main(argv: list[str]) -> int:
         )
     else:
         executable = args.app.resolve()
-        data_dir = Path(tempfile.mkdtemp(prefix="spot64-scenarios-"))
+        # Read the app's bundle before making anything that would need cleaning up.
+        owner = _webkit_owner(executable)
+        data_dir = Path(tempfile.mkdtemp(prefix="spot64-scenarios-")).resolve()
+        store = None if owner is None else _webkit_store(owner, data_dir)
         environment = dict(os.environ, SPOT64_CONTROL="1", SPOT64_DATA_DIR=str(data_dir))
 
         def send(action: str, **fields: Any) -> dict[str, Any]:
@@ -470,9 +511,12 @@ def main(argv: list[str]) -> int:
                     process.kill()
                     process.wait()
                 shutil.rmtree(data_dir, ignore_errors=True)
-        if data_dir.exists():
-            # A process that outlived the app can hold files open, on Windows in particular.
-            manifest["data_folder_left"] = str(data_dir)
+                if store is not None:
+                    shutil.rmtree(store, ignore_errors=True)
+        # A process that outlived the app can hold files open, on Windows in particular.
+        left = [str(path) for path in (data_dir, store) if path is not None and path.exists()]
+        if left:
+            manifest["left_behind"] = left
             _write(args.out, manifest)
 
     print((args.out / "report.md").read_text(encoding="utf-8"), end="")
