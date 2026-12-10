@@ -35,9 +35,9 @@ from spot64.explanations.facts import (
     SQUARE_FIELDS,
     SQUARE_LIST_FIELDS,
     TACTIC_FIELDS,
-    NarratorFactsError,
+    CentipawnEvaluation,
+    MateEvaluation,
     StoredEvaluations,
-    parse_played_move,
 )
 from spot64.explanations.move_text import SAN_TOKEN as _SAN_TOKEN
 from spot64.explanations.move_text import SIDE_MOVE, SQUARE_TOKEN, UCI_TOKEN
@@ -52,7 +52,7 @@ from spot64.explanations.slots import (
     render,
     slot_names,
 )
-from spot64.learning.evidence.composer import PIECE_VALUES, line_material_gain
+from spot64.learning.evidence.composer import PIECE_VALUES
 from spot64.learning.evidence.models import Evidence
 from spot64.providers.llm.adapters import LLMExplanationProvider
 from spot64.providers.llm.contracts import ExplanationRequest, GeneratedExplanation
@@ -96,9 +96,8 @@ RejectionReason = Literal[
 ]
 REJECTION_REASONS: tuple[RejectionReason, ...] = get_args(RejectionReason)
 
-# An evaluation stated in claim text must be within this many centipawns of an
-# engine score or swing recorded in the referenced evidence. Magnitudes are
-# compared: engine scores are side-to-move relative, prose perspective is not.
+# An evaluation stated in claim text must agree with the recorded perspective.
+# A score change is permitted the same tolerance, but is not an absolute score.
 EVALUATION_TOLERANCE_CP = 25
 
 
@@ -1312,13 +1311,8 @@ _AFTER_MOVE_FIELDS = ("threat_move", "incoming_threat")
 # ``board_multipv``: Analysis Board engine lines (``explanations/board_lines.py``).
 _BEFORE_MULTIPV_FIELDS = ("mate_source_multipv", "board_multipv")
 _AFTER_MULTIPV_FIELDS = ("focused_multipv",)
-_CENTIPAWN_FIELDS = ("swing_cp", "before_score_cp")
-# Best-line score minus each compared line's score (Analysis Board comparison).
-_CENTIPAWN_LIST_FIELDS = ("best_differences_cp",)
+_CENTIPAWN_FIELDS = ("before_score_cp",)
 _MATE_FIELDS = ("mate_in", "before_score_mate", "after_score_mate", "source_score_mate")
-_GAIN_FIELDS = ("material_gain", "exchange_gain")
-_GAIN_FLAG_FIELDS = ("wins_material", "results_in_material_gain", "opponent_executed_threat")
-_VICTIM_FIELDS = ("captured_piece", "hanging_piece", "threatened_piece")
 
 
 @dataclass(frozen=True)
@@ -1329,6 +1323,7 @@ class _MoveFact:
     victim: chess.Piece | None
     gives_check: bool
     gives_mate: bool
+    prefix: tuple[str, ...]
 
 
 @dataclass
@@ -1342,13 +1337,15 @@ class _ClaimEvidence:
     squares: set[chess.Square] = field(default_factory=set)
     centipawns: set[int] = field(default_factory=set)
     mates: set[int] = field(default_factory=set)
-    gains: set[int] = field(default_factory=set)
-    gain_flag: bool = False
-    victims: list[chess.Piece] = field(default_factory=list)
     tactics: set[str] = field(default_factory=set)
     rank_one: bool = False
     board_scores: set[int] = field(default_factory=set)
     differences: set[int] = field(default_factory=set)
+    played_move: chess.Move | None = None
+    best_move: chess.Move | None = None
+    text: str = ""
+    hanging: tuple[chess.Square, chess.Piece] | None = None
+    positions: dict[tuple[str, ...], chess.Board] = field(default_factory=dict)
 
     @classmethod
     def build(
@@ -1359,12 +1356,25 @@ class _ClaimEvidence:
     ) -> _ClaimEvidence:
         payload: Mapping[str, Any] = evidence.payload
         facts = cls(learner=board.turn, boards=[board])
+        facts.positions[()] = board
+        played_token = payload.get("played_move")
+        if isinstance(played_token, str):
+            facts.played_move = _parse_move(board, played_token)
+        best_token = payload.get("best_move")
+        if isinstance(best_token, str):
+            facts.best_move = _parse_move(board, best_token)
+        elif fast := _payload_lines(payload, _BEFORE_LINE_FIELDS):
+            if fast[0]:
+                facts.best_move = _parse_move(board, fast[0][0])
         facts.rank_one = evidence.kind == "engine_line" and evidence.claim == "Engine line 1"
         entries = payload.get("board_multipv")
         if isinstance(entries, list):
             for entry in entries:
                 if isinstance(entry, Mapping) and type(entry.get("score_cp")) is int:
                     facts.board_scores.add(entry["score_cp"])
+        board_lines = _payload_multipv(payload, ("board_multipv",))
+        if facts.rank_one and board_lines and board_lines[0]:
+            facts.best_move = _parse_move(board, board_lines[0][0])
         differences = payload.get("best_differences_cp")
         if isinstance(differences, list):
             facts.differences.update(value for value in differences if type(value) is int)
@@ -1381,22 +1391,28 @@ class _ClaimEvidence:
             lines += [(after, line) for line in _payload_multipv(payload, _AFTER_MULTIPV_FIELDS)]
             lines += [(after, [move]) for move in _payload_moves(payload, _AFTER_MOVE_FIELDS)]
         for start, line in lines:
-            facts._add_line(start, line)
+            initial = (
+                (facts.played_move.uci(),)
+                if start is after and facts.played_move is not None
+                else ()
+            )
+            facts._add_line(start, line, initial)
         facts._add_payload(payload)
         facts._add_stored_evaluations(board, payload)
         return facts
 
     def _add_stored_evaluations(self, board: chess.Board, payload: Mapping[str, Any]) -> None:
         """Evaluations the narrator facts state (``explanations/facts.py``) may be quoted."""
-        try:
-            played: chess.Move | None = parse_played_move(board, payload.get("played_move"))
-        except NarratorFactsError:
-            played = None
-        centipawns, mates = StoredEvaluations.from_payload(board, payload, played).numbers()
-        self.centipawns.update(centipawns)
-        self.mates.update(mates)
+        stored = StoredEvaluations.from_payload(board, payload, self.played_move)
+        for evaluation in (stored.before, stored.after_played, *stored.by_position.values()):
+            if isinstance(evaluation, CentipawnEvaluation):
+                self.centipawns.add(evaluation.centipawns)
+            elif isinstance(evaluation, MateEvaluation):
+                self.mates.add(abs(evaluation.mate_in))
+        if (difference := stored.difference_cp()) is not None:
+            self.differences.add(abs(difference))
 
-    def _add_line(self, start: chess.Board, line: list[str]) -> None:
+    def _add_line(self, start: chess.Board, line: list[str], initial: tuple[str, ...]) -> None:
         replay = start.copy(stack=False)
         played: list[str] = []
         for token in line:
@@ -1417,17 +1433,21 @@ class _ClaimEvidence:
             replay.push(move)
             played.append(move.uci())
             self.moves.append(
-                _MoveFact(before, move, piece, victim, gives_check, replay.is_checkmate())
+                _MoveFact(
+                    before,
+                    move,
+                    piece,
+                    victim,
+                    gives_check,
+                    replay.is_checkmate(),
+                    (*initial, *played),
+                )
             )
             self.boards.append(replay.copy(stack=False))
+            self.positions[(*initial, *played)] = self.boards[-1]
             self.squares.update((move.from_square, move.to_square))
-            if victim is not None:
-                self.victims.append(victim)
             if replay.is_checkmate() and replay.turn != start.turn:
                 self.mates.add(len(played) // 2 + 1)
-        gain = line_material_gain(start, played)
-        if gain is not None:
-            self.gains.add(abs(gain))
 
     def _add_payload(self, payload: Mapping[str, Any]) -> None:
         for square_field, piece_field in PIECE_SQUARE_FIELDS:
@@ -1446,12 +1466,13 @@ class _ClaimEvidence:
                 for entry in entries:
                     self._add_square(entry)
         for cp_field in _CENTIPAWN_FIELDS:
-            _add_int(self.centipawns, payload.get(cp_field))
-        for cp_list_field in _CENTIPAWN_LIST_FIELDS:
-            values = payload.get(cp_list_field)
-            if isinstance(values, list):
-                for value in values:
-                    _add_int(self.centipawns, value)
+            if type(value := payload.get(cp_field)) is int:
+                self.centipawns.add(value)
+        _add_int(self.differences, payload.get("swing_cp"))
+        square = _square_from_name(payload.get("hanging_square"))
+        piece = _piece_from_symbol(payload.get("hanging_piece"))
+        if square is not None and piece is not None:
+            self.hanging = (square, piece)
         for mate_field in _MATE_FIELDS:
             _add_int(self.mates, payload.get(mate_field))
         for multipv_field in (*_BEFORE_MULTIPV_FIELDS, *_AFTER_MULTIPV_FIELDS):
@@ -1459,15 +1480,11 @@ class _ClaimEvidence:
             if isinstance(entries, list):
                 for entry in entries:
                     if isinstance(entry, Mapping):
-                        _add_int(self.centipawns, entry.get("score_cp"))
+                        if type(value := entry.get("score_cp")) is int:
+                            self.centipawns.add(
+                                value if multipv_field in _BEFORE_MULTIPV_FIELDS else -value
+                            )
                         _add_int(self.mates, entry.get("score_mate"))
-        for gain_field in _GAIN_FIELDS:
-            _add_int(self.gains, payload.get(gain_field))
-        self.gain_flag = any(payload.get(flag) is True for flag in _GAIN_FLAG_FIELDS)
-        for victim_field in _VICTIM_FIELDS:
-            victim = _piece_from_symbol(payload.get(victim_field))
-            if victim is not None:
-                self.victims.append(victim)
         for tactic_field in TACTIC_FIELDS:
             value = payload.get(tactic_field)
             if isinstance(value, str):
@@ -1486,10 +1503,6 @@ class _ClaimEvidence:
         square = _square_from_name(square_name)
         if square is not None:
             self.squares.add(square)
-
-    @property
-    def has_material_gain(self) -> bool:
-        return self.gain_flag or any(gain >= 1 for gain in self.gains)
 
 
 def _payload_board(payload: Mapping[str, Any], before: chess.Board) -> chess.Board | None:
@@ -1656,22 +1669,25 @@ def _check_piece(
     colour: chess.Color | None,
     square: chess.Square | None,
     text: str,
+    match: re.Match[str],
 ) -> None:
+    moments, anchored = _piece_moments(match, facts)
+    payload_pieces = () if anchored else facts.pieces
     if square is None:
         present = any(
             _piece_matches(piece, piece_type, colour)
-            for board in facts.boards
+            for board in moments
             for piece in board.piece_map().values()
-        ) or any(_piece_matches(piece, piece_type, colour) for _, piece in facts.pieces)
+        ) or any(_piece_matches(piece, piece_type, colour) for _, piece in payload_pieces)
         if not present:
             raise _reject("piece_not_present", f"names a piece absent from evidence: {text!r}")
         return
     on_square = any(
         (piece := board.piece_at(square)) is not None and _piece_matches(piece, piece_type, colour)
-        for board in facts.boards
+        for board in moments
     ) or any(
         payload_square == square and _piece_matches(piece, piece_type, colour)
-        for payload_square, piece in facts.pieces
+        for payload_square, piece in payload_pieces
     )
     if not on_square:
         raise _reject("piece_not_on_square", f"places a piece on the wrong square: {text!r}")
@@ -1728,11 +1744,11 @@ def _san_facts(match: re.Match[str], facts: _ClaimEvidence) -> list[_MoveFact]:
 
 
 def _uci_move(match: re.Match[str], facts: _ClaimEvidence) -> None:
-    _uci_facts(match, facts)
+    _check_move_anchor(match, facts, _uci_facts(match, facts))
 
 
 def _san_move(match: re.Match[str], facts: _ClaimEvidence) -> None:
-    _san_facts(match, facts)
+    _check_move_anchor(match, facts, _san_facts(match, facts))
 
 
 def _side_move(match: re.Match[str], facts: _ClaimEvidence) -> None:
@@ -1741,6 +1757,31 @@ def _side_move(match: re.Match[str], facts: _ClaimEvidence) -> None:
     matched = _uci_facts(match, facts) if match.group("origin") else _san_facts(match, facts)
     if not any(fact.board.turn == colour for fact in matched):
         raise _reject("wrong_side_to_move", f"gives a move to the wrong side: {match[0]!r}")
+    anchors = _explicit_anchor(match, facts)
+    if (
+        colour == facts.learner
+        and facts.played_move is not None
+        and not anchors
+        and re.search(r"\b(?:played|chose)\b", match[0], re.I)
+        and not any(fact.move == facts.played_move and len(fact.prefix) == 1 for fact in matched)
+    ):
+        raise _reject("move_not_verified", f"states the wrong played move: {match[0]!r}")
+    if anchors and not any(
+        fact.board.turn == colour and any(fact.prefix[:-1] == anchor for anchor in anchors)
+        for fact in matched
+    ):
+        # The later mating move can be several plies beyond the first move,
+        # but a reply must be an immediate continuation of its named anchor.
+        is_reply = bool(re.search(r"\brepl(?:y|ies|ied)\b", match[0], re.I))
+        if is_reply or not any(
+            fact.board.turn == colour
+            and any(
+                len(fact.prefix) > len(anchor) and _is_prefix(anchor, fact.prefix)
+                for anchor in anchors
+            )
+            for fact in matched
+        ):
+            raise _reject("move_not_verified", f"states the wrong reply: {match[0]!r}")
 
 
 def _mate_in(match: re.Match[str], facts: _ClaimEvidence) -> None:
@@ -1749,35 +1790,128 @@ def _mate_in(match: re.Match[str], facts: _ClaimEvidence) -> None:
 
 
 def _evaluation(match: re.Match[str], facts: _ClaimEvidence) -> None:
-    value = abs(centipawns(match))
-    if not any(abs(value - known) <= EVALUATION_TOLERANCE_CP for known in facts.centipawns):
-        raise _reject("evaluation_not_supported", f"states an unrecorded evaluation: {match[0]!r}")
+    value = centipawns(match)
+    before = _clause_prefix(match, facts)
+    if re.search(r"\bworth\s*$", before, re.I):
+        pieces = list(re.finditer(r"\b(queen|rook|bishop|knight|pawn)\b", before, re.I))
+        if pieces:
+            if value == PIECE_VALUES[_PIECE_TYPES[pieces[-1][0].lower()]] * 100:
+                return
+            raise _reject(
+                "material_not_supported", f"states an incorrect piece value: {match[0]!r}"
+            )
+    if re.search(r"\b(?:swing|difference|cost(?:s|ing)?|drops? by|fell by)\b", before, re.I):
+        if any(
+            abs(abs(value) - abs(score)) <= EVALUATION_TOLERANCE_CP for score in facts.differences
+        ):
+            return
+    else:
+        groups = match.groupdict()
+        favour = groups.get("favour_side")
+        side = (
+            groups.get("score_side")
+            or groups.get("for_side")
+            or (favour.removesuffix("'s") if favour else None)
+        )
+        direction = groups.get("score_direction")
+        if direction:
+            if value < 0:
+                raise _reject(
+                    "evaluation_not_supported",
+                    f"states a negative directional amount: {match[0]!r}",
+                )
+            value *= -1 if direction.lower() in ("worse", "behind") else 1
+        if side is not None and _side_colour(side, facts) != facts.learner:
+            value = -value
+        if any(
+            abs(value - score) <= EVALUATION_TOLERANCE_CP and value * score >= 0
+            for score in facts.centipawns
+        ):
+            return
+    raise _reject("evaluation_not_supported", f"states an unrecorded evaluation: {match[0]!r}")
 
 
 def _material(match: re.Match[str], facts: _ClaimEvidence) -> None:
-    obj = match.group("object").lower()
-    raw_count = (match.group("count") or "the").lower()
-    if obj == "material":
-        if not facts.has_material_gain:
-            raise _reject("material_not_supported", f"states an unproved gain: {match[0]!r}")
-        return
-    if obj == "exchange":
-        if 2 not in facts.gains:
-            raise _reject("material_not_supported", f"states an unproved exchange: {match[0]!r}")
-        return
+    obj = match["object"].lower()
+    raw_count = (match["count"] or "the").lower()
+    subject = match["subject"]
+    mover = _side_colour(subject, facts) if subject else None
+    loss = match["material_verb"].lower() in (
+        "lose",
+        "loses",
+        "losing",
+        "lost",
+        "drop",
+        "drops",
+        "dropping",
+        "dropped",
+        "hang",
+        "hangs",
+        "hanging",
+        "hung",
+        "sacrifice",
+        "sacrifices",
+        "sacrificing",
+        "sacrificed",
+    )
+    if loss and mover is not None:
+        mover = not mover
+    preceding = _preceding_named_moves(match, facts)
+    anchors = _explicit_anchor(match, facts)
+    candidates = preceding or [
+        fact
+        for fact in facts.moves
+        if not anchors or any(_is_prefix(anchor, fact.prefix[:-1]) for anchor in anchors)
+    ]
+    if (
+        preceding
+        and anchors
+        and not any(
+            any(_is_prefix(anchor, fact.prefix[:-1]) for anchor in anchors) for fact in preceding
+        )
+    ):
+        raise _reject("move_not_verified", f"names a capture on the wrong branch: {match[0]!r}")
+    actor = _PIECE_ACTOR.search(_clause_prefix(match, facts))
+    if actor is not None and not loss:
+        actor_colour = _colour(actor, facts)
+        actor_type = _PIECE_TYPES[actor["piece"].lower()]
+        origin = chess.parse_square(actor["origin"]) if actor["origin"] else None
+        destination = chess.parse_square(actor["destination"]) if actor["destination"] else None
+        if origin is not None:
+            _check_piece(facts, actor_type, actor_colour, origin, actor[0], match)
+        candidates = [
+            fact
+            for fact in candidates
+            if _piece_matches(fact.piece, actor_type, actor_colour)
+            and origin in (None, fact.move.from_square)
+            and destination in (None, fact.move.to_square)
+        ]
+    if mover is not None:
+        candidates = [fact for fact in candidates if fact.piece.color == mover]
+    if obj == "material" or obj == "exchange":
+        target_gain = 2 if obj == "exchange" else 1
+        if any(
+            _advantage(_result_board(fact), fact.piece.color)
+            - _advantage(fact.board, fact.piece.color)
+            >= target_gain
+            for fact in candidates
+        ):
+            return
+        raise _reject("material_not_supported", f"states an unproved gain: {match[0]!r}")
     piece_type = _PIECE_TYPES[obj.removesuffix("s")]
     colour = _colour(match, facts)
-    square = match.group("square")
-    if square is not None:
-        _check_piece(facts, piece_type, colour, chess.parse_square(square), match[0])
-    if piece_type == chess.PAWN:
-        count = 1 if raw_count == "the" else _NUMBER_WORDS.get(raw_count) or int(raw_count)
-        if count not in facts.gains:
-            raise _reject("material_not_supported", f"states an unproved gain: {match[0]!r}")
-        return
+    square = chess.parse_square(match["square"]) if match["square"] else None
     count = 1 if raw_count == "the" else _NUMBER_WORDS.get(raw_count) or int(raw_count)
-    won = sum(_piece_matches(victim, piece_type, colour) for victim in facts.victims)
-    if won < count or not facts.has_material_gain:
+    captures = {
+        fact.prefix
+        for fact in candidates
+        if fact.victim is not None
+        and _piece_matches(fact.victim, piece_type, colour)
+        and (square is None or square == _victim_square(fact))
+    }
+    if not any(
+        sum(_is_prefix(other, prefix) for other in captures) >= count for prefix in captures
+    ):
         raise _reject("material_not_supported", f"states an unproved win: {match[0]!r}")
 
 
@@ -1788,13 +1922,27 @@ def _undefended(board: chess.Board, square: chess.Square, piece: chess.Piece) ->
 
 
 def _hanging(match: re.Match[str], facts: _ClaimEvidence) -> None:
-    """A loss proved by a line, or a non-king piece attacked and undefended on a fact board."""
-    if facts.has_material_gain or any(
-        piece.piece_type != chess.KING and _undefended(board, square, piece)
-        for board in facts.boards
-        for square, piece in board.piece_map().items()
+    """The named piece is attacked and undefended at its claimed moment."""
+    piece_type = _PIECE_TYPES[match["piece"].lower()]
+    colour = _colour(match, facts)
+    square = chess.parse_square(match["square"]) if match["square"] else None
+    _check_piece(facts, piece_type, colour, square, match[0], match)
+    moments, anchored = _piece_moments(match, facts)
+    if any(
+        _piece_matches(piece, piece_type, colour)
+        and square in (None, target)
+        and _undefended(board, target, piece)
+        for board in moments
+        for target, piece in board.piece_map().items()
     ):
         return
+    # A diagnosis can prove a loss despite geometric defence (e.g. a pinned
+    # defender). Its payload identifies the exact piece after the played move.
+    played = (facts.played_move.uci(),) if facts.played_move else ()
+    if (not anchored or played in _explicit_anchor(match, facts)) and facts.hanging is not None:
+        target, piece = facts.hanging
+        if square in (None, target) and _piece_matches(piece, piece_type, colour):
+            return
     raise _reject("material_not_supported", f"states an unproved loss: {match[0]!r}")
 
 
@@ -1823,15 +1971,16 @@ def _advantage(board: chess.Board, colour: chess.Color) -> int:
 
 
 def _material_balance(match: re.Match[str], facts: _ClaimEvidence) -> None:
-    """``Black is up a knight`` / ``material is equal``: some fact board has that balance."""
+    """A balance claim must hold at the board moment named by the clause."""
+    boards, _ = _piece_moments(match, facts)
     if match.group("equal") is not None:
-        if not any(_advantage(board, chess.WHITE) == 0 for board in facts.boards):
+        if not any(_advantage(board, chess.WHITE) == 0 for board in boards):
             raise _reject("material_not_supported", f"states an unproved balance: {match[0]!r}")
         return
     colour = _side_colour(match.group("who"), facts)
     sign = 1 if match.group("direction").lower() in ("up", "ahead") else -1
     unit = match.group("unit")
-    advantages = [_advantage(board, colour) for board in facts.boards]
+    advantages = [_advantage(board, colour) for board in boards]
     if unit is None:
         supported = any(sign * advantage > 0 for advantage in advantages)
     else:
@@ -1861,15 +2010,35 @@ def _attack(match: re.Match[str], facts: _ClaimEvidence) -> None:
     square_name = match.group("square")
     target = chess.parse_square(square_name) if square_name is not None else None
     undefended = match.group("undefended") is not None
-    for board in facts.boards:
+    named = _preceding_named_moves(match, facts)
+    boards = (
+        [(_result_board(fact), fact.piece.color) for fact in named]
+        if named
+        else [(board, None) for board in _piece_moments(match, facts)[0]]
+    )
+    actor = _PIECE_ACTOR.search(_clause_prefix(match, facts))
+    for board, mover in boards:
         for square, piece in board.piece_map().items():
-            if not _piece_matches(piece, piece_type, colour) or target not in (None, square):
+            if (
+                not _piece_matches(piece, piece_type, colour)
+                or target not in (None, square)
+                or mover == piece.color
+            ):
                 continue
-            if undefended:
-                if _undefended(board, square, piece):
+            if undefended and not _undefended(board, square, piece):
+                continue
+            for origin in board.attackers(not piece.color, square):
+                if actor is None:
                     return
-            elif board.is_attacked_by(not piece.color, square):
-                return
+                attacker = board.piece_at(origin)
+                if (
+                    attacker is not None
+                    and _piece_matches(
+                        attacker, _PIECE_TYPES[actor["piece"].lower()], _colour(actor, facts)
+                    )
+                    and (actor["origin"] is None or origin == chess.parse_square(actor["origin"]))
+                ):
+                    return
     raise _reject("threat_not_supported", f"states an unproved attack: {match[0]!r}")
 
 
@@ -1890,7 +2059,7 @@ def _piece_to(match: re.Match[str], facts: _ClaimEvidence) -> None:
 
 def _square_piece(match: re.Match[str], facts: _ClaimEvidence) -> None:
     square = chess.parse_square(match.group("square"))
-    _check_piece(facts, _PIECE_TYPES[match.group("piece").lower()], None, square, match[0])
+    _check_piece(facts, _PIECE_TYPES[match.group("piece").lower()], None, square, match[0], match)
 
 
 def _piece(match: re.Match[str], facts: _ClaimEvidence) -> None:
@@ -1901,6 +2070,7 @@ def _piece(match: re.Match[str], facts: _ClaimEvidence) -> None:
         _colour(match, facts),
         chess.parse_square(square) if square is not None else None,
         match[0],
+        match,
     )
 
 
@@ -1969,7 +2139,133 @@ def _named_moves(match: re.Match[str], facts: _ClaimEvidence) -> list[_MoveFact]
 
 
 def _named_role(match: re.Match[str], facts: _ClaimEvidence) -> None:
-    _named_moves(match, facts)
+    moves = _named_moves(match, facts)
+    subject = match.groupdict().get("actor")
+    verb = match.groupdict().get("role")
+    if subject is None:
+        if any(fact.move == facts.best_move and len(fact.prefix) == 1 for fact in moves):
+            return
+    else:
+        side = _side_colour(subject, facts)
+        if not any(fact.piece.color == side for fact in moves):
+            raise _reject("wrong_side_to_move", f"gives a move to the wrong side: {match[0]!r}")
+        if verb and verb.lower() in ("played", "chose") and side == facts.learner:
+            if any(fact.move == facts.played_move and len(fact.prefix) == 1 for fact in moves):
+                return
+        elif any(fact.piece.color == side for fact in moves):
+            return
+    raise _reject("move_not_verified", f"states the wrong move role: {match[0]!r}")
+
+
+_CLAUSE_END = re.compile(r"[.!?;:](?=\s|$)|\bbut\b", re.I)
+_ANCHOR = re.compile(rf"\b(?P<when>after|before)\s+{_TEMPLATE_MOVE}(?!\w)", re.I)
+_BEFORE_PREDICATE = re.compile(rf"{_TEMPLATE_MOVE}\s*,?\s*$")
+_GRAMMAR_SIDE = (
+    r"(?:your opponent|the opponent|opponent|the learner|the side to move|you|white|black)"
+)
+_PIECE_ACTOR = re.compile(
+    r"\b" + _COLOUR + _PIECE + rf"(?:\s+(?:on|from)\s+(?P<origin>{_SQ}))?"
+    rf"(?:\s+to\s+(?P<destination>{_SQ}))?\s*$",
+    re.I,
+)
+
+
+def _clause_prefix(match: re.Match[str], facts: _ClaimEvidence) -> str:
+    before = facts.text[: match.start()]
+    boundaries = list(_CLAUSE_END.finditer(before))
+    return before[boundaries[-1].end() :] if boundaries else before
+
+
+# "the queen takes on g2 and attacks ...": a narrated move advances the moment
+# along an evidence line that plays it.
+_ADVANCE = re.compile(
+    rf"\b(?:takes|captures|goes|moves|jumps|comes|lands)\s+(?:on\s+|to\s+|onto\s+)?"
+    rf"(?P<square>{_SQ})\b",
+    re.I,
+)
+_NEXT_MOVE = re.compile(rf"\s+{_TEMPLATE_MOVE}(?!\w)")
+
+
+def _sequence_anchor(
+    text: str, ending: re.Match[str], facts: _ClaimEvidence
+) -> set[tuple[str, ...]]:
+    """The positions ``after X Y Z`` (or ``before X``) names, advanced by narrated moves."""
+    prefixes = {fact.prefix for fact in _named_moves(ending, facts)}
+    if ending["when"].lower() == "before":
+        return {prefix[:-1] for prefix in prefixes}
+    rest = text[ending.end() :]
+    while (more := _NEXT_MOVE.match(rest)) is not None:
+        following = {
+            fact.prefix
+            for fact in facts.moves
+            if fact.prefix[:-1] in prefixes and _parse_move(fact.board, more["named"]) == fact.move
+        }
+        if not following:
+            break
+        prefixes, rest = following, rest[more.end() :]
+    for step in _ADVANCE.finditer(rest):
+        square = chess.parse_square(step["square"].lower())
+        following = {
+            fact.prefix
+            for fact in facts.moves
+            if fact.prefix[:-1] in prefixes and fact.move.to_square == square
+        }
+        if following:
+            prefixes = following
+    return prefixes
+
+
+def _explicit_anchor(match: re.Match[str], facts: _ClaimEvidence) -> set[tuple[str, ...]]:
+    prefix = _clause_prefix(match, facts)
+    anchors = list(_ANCHOR.finditer(prefix))
+    return _sequence_anchor(prefix, anchors[-1], facts) if anchors else set()
+
+
+def _check_move_anchor(match: re.Match[str], facts: _ClaimEvidence, moves: list[_MoveFact]) -> None:
+    anchors = _explicit_anchor(match, facts)
+    if anchors and not any(
+        _is_prefix(anchor, fact.prefix[:-1]) for anchor in anchors for fact in moves
+    ):
+        raise _reject("move_not_verified", f"names a move on the wrong branch: {match[0]!r}")
+
+
+def _piece_moments(match: re.Match[str], facts: _ClaimEvidence) -> tuple[list[chess.Board], bool]:
+    anchors = _explicit_anchor(match, facts)
+    if not anchors:
+        # "Your opponent is behind in material after Bxg5": a trailing anchor.
+        rest = facts.text[match.end() :]
+        end = _CLAUSE_END.search(rest)
+        rest = rest[: end.start()] if end else rest
+        trailing = _ANCHOR.search(rest)
+        if trailing is not None:
+            anchors = _sequence_anchor(rest, trailing, facts)
+    return (
+        [facts.positions[anchor] for anchor in anchors if anchor in facts.positions]
+        if anchors
+        else [facts.boards[0]],
+        bool(anchors),
+    )
+
+
+def _preceding_named_moves(match: re.Match[str], facts: _ClaimEvidence) -> list[_MoveFact]:
+    before = _clause_prefix(match, facts)
+    move = _BEFORE_PREDICATE.search(before)
+    if move is None:
+        return []
+    if len(move["named"]) == 2 and re.search(
+        r"\b(?:on|to|from|at)\s*$", before[: move.start()], re.I
+    ):
+        return []
+    # In "After X, ...", X supplies the position, not the capturing move.
+    if re.search(r"\b(?:after|before)\s*$", before[: move.start()], re.I):
+        return []
+    return _named_moves(move, facts)
+
+
+def _victim_square(fact: _MoveFact) -> chess.Square:
+    if fact.board.is_en_passant(fact.move):
+        return fact.move.to_square + (-8 if fact.piece.color == chess.WHITE else 8)
+    return fact.move.to_square
 
 
 def _result_board(fact: _MoveFact) -> chess.Board:
@@ -2022,9 +2318,14 @@ def _quiet_reason(match: re.Match[str], facts: _ClaimEvidence) -> None:
 
 
 def _board_score(match: re.Match[str], facts: _ClaimEvidence) -> None:
-    _named_moves(match, facts)
+    if not any(len(fact.prefix) == 1 for fact in _named_moves(match, facts)):
+        raise _reject(
+            "move_not_verified", f"states a candidate score for a later move: {match[0]!r}"
+        )
     if match["first"]:
-        if facts.rank_one:
+        if facts.rank_one and any(
+            fact.move == facts.best_move for fact in _named_moves(match, facts)
+        ):
             return
     elif match["level"]:
         if any(abs(score) <= EVALUATION_TOLERANCE_CP for score in facts.board_scores):
@@ -2070,8 +2371,46 @@ def _wins_it(match: re.Match[str], facts: _ClaimEvidence) -> None:
         raise _reject("material_not_supported", f"states an unproved win: {match[0]!r}")
 
 
+def _template_event(match: re.Match[str], facts: _ClaimEvidence) -> None:
+    for fact in _named_moves(match, facts):
+        if match["promoted"]:
+            if fact.move.promotion == _PIECE_TYPES[match["promoted"].lower()]:
+                return
+        elif match["castle"]:
+            side = match["castle"].lower()
+            if (
+                side == "kingside"
+                and fact.board.is_kingside_castling(fact.move)
+                or side == "queenside"
+                and fact.board.is_queenside_castling(fact.move)
+            ):
+                return
+        elif match["mate"]:
+            if fact.gives_mate:
+                return
+        elif match["check"]:
+            if fact.gives_check:
+                return
+        elif match["piece"]:
+            if fact.piece.piece_type == _PIECE_TYPES[
+                match["piece"].lower()
+            ] and fact.move.to_square == chess.parse_square(match["destination"]):
+                return
+    raise _reject("move_type_not_supported", f"states an unproved move event: {match[0]!r}")
+
+
 _I = re.IGNORECASE
 _RULES: tuple[tuple[re.Pattern[str], _Handler], ...] = (
+    (
+        re.compile(
+            rf"{_TEMPLATE_MOVE}\s+(?:promotes the pawn to a (?P<promoted>queen|rook|bishop|knight)"
+            r"|castles (?P<castle>kingside|queenside)"
+            r"|(?P<mate>gives checkmate)|(?P<check>puts the opposing king in check)"
+            rf"|moves the {_PIECE}\s+to\s+(?P<destination>{_SQ}))\b",
+            _I,
+        ),
+        _template_event,
+    ),
     (
         re.compile(
             rf"{_TEMPLATE_MOVE}\s+(?:(?P<defence>defends)\s+the\s+attacked\s+"
@@ -2102,8 +2441,8 @@ _RULES: tuple[tuple[re.Pattern[str], _Handler], ...] = (
     ),
     (
         re.compile(
-            rf"\b(?:you|your opponent|the opponent|the learner|the side to move)\s+"
-            rf"(?:played|chose|plays?)\s+{_TEMPLATE_MOVE}",
+            rf"\b(?P<actor>you|your opponent|the opponent|the learner|the side to move)\s+"
+            rf"(?P<role>played|chose|plays?)\s+{_TEMPLATE_MOVE}",
             _I,
         ),
         _named_role,
@@ -2180,28 +2519,40 @@ _RULES: tuple[tuple[re.Pattern[str], _Handler], ...] = (
     ),
     (
         re.compile(
-            r"\b(?:win|wins|winning|won|gain|gains|gaining|gained|lose|loses|losing|lost"
-            r"|drop|drops|dropping|dropped|cost|costs|costing|hang|hangs|hanging|hung"
-            r"|sacrifice|sacrifices|sacrificing|sacrificed|take|takes|taken|took)\s+"
+            rf"\b(?:(?P<subject>{_GRAMMAR_SIDE})\s+(?:can\s+|will\s+|may\s+)?)?"
+            r"(?P<material_verb>win|wins|winning|won|gain|gains|gaining|gained|lose|loses|losing|lost"
+            r"|drop|drops|dropping|dropped|hang|hangs|hanging|hung"
+            r"|sacrifice|sacrifices|sacrificing|sacrificed|take|takes|taken|took"
+            r"|captur(?:e|es|ed|ing))\s+"
             + _COUNT
             + _COLOUR
             + r"(?P<object>(?:king|queen|rook|bishop|knight|pawn)s?|exchange|material)"
-            + rf"(?:\s+on\s+(?P<square>{_SQ}))?\b",
+            + rf"(?:\s+on\s+(?P<square>{_SQ}))?\b"
+            + r"(?!\s+on\s+(?-i:[A-H][1-8])\b)",
             _I,
         ),
         _material,
     ),
     (
-        # "8.5 pawns in your favour": the score, for that side.
+        # "+8.5 pawns for you", "you are worse by 2.1 pawns", "8.5 pawns in your favour".
         re.compile(
-            rf"(?:{EVALUATION.pattern})\s+in\s+(?:your|the\s+learner's|the\s+opponent's"
-            r"|your\s+opponent's|their|white's|black's)\s+favou?r\b",
+            rf"(?:(?P<score_side>{_GRAMMAR_SIDE})\s+(?:is|are)\s+"
+            r"(?P<score_direction>better|worse|ahead|behind)\s+by\s+)?"
+            rf"(?:{EVALUATION.pattern})(?:\s+for\s+(?P<for_side>{_GRAMMAR_SIDE})"
+            r"|\s+in\s+(?P<favour_side>your|the\s+learner's|the\s+opponent's"
+            r"|your\s+opponent's|their|white's|black's)\s+favou?r\b)?",
             _I,
         ),
         _evaluation,
     ),
-    (EVALUATION, _evaluation),
-    (re.compile(r"\b(?:hangs|hanging|hung|en\s+prise|undefended)\b", _I), _hanging),
+    (
+        re.compile(
+            r"\b" + _COLOUR + _PIECE + rf"(?:\s+on\s+(?P<square>{_SQ}))?"
+            r"\s+(?:is\s+|was\s+|is left\s+|was left\s+)?(?:hanging|hung|en\s+prise|undefended)\b",
+            _I,
+        ),
+        _hanging,
+    ),
     (
         re.compile(
             _COLOUR
@@ -2259,6 +2610,7 @@ _UNPARSED = re.compile(
 def _validate_claim_text(text: str, facts: _ClaimEvidence) -> None:
     """Check every chess fact in ``text`` against one evidence item and its boards."""
     remaining = text.replace("’", "'").replace("‘", "'")
+    facts.text = remaining
     for pattern, handler in _RULES:
         for match in pattern.finditer(remaining):
             handler(match, facts)

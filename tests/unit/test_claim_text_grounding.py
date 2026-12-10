@@ -15,8 +15,15 @@ import chess
 import pytest
 from chess_lesson_spec import Diagnosis, ExplanationClaim
 
+from spot64.chess.analysis.models import EngineAnalysis
 from spot64.explanations import assembly
 from spot64.explanations.assembly import resolve_explanation, template_fallback_counts
+from spot64.explanations.board_lines import (
+    board_lines_grounding,
+    build_board_lines_facts,
+    scored_legal_lines,
+    template_board_explanation,
+)
 from spot64.explanations.validator import (
     EVALUATION_TOLERANCE_CP,
     REJECTION_REASONS,
@@ -260,6 +267,121 @@ def test_unknown_chess_predicate_rejects_claim(text: str) -> None:
     with pytest.raises(GroundedExplanationValidationError) as raised:
         _validate(MISSED_CAPTURE, text)
     assert raised.value.reason == "unrecognised_claim"
+
+
+@pytest.mark.parametrize(
+    ("scenario", "text", "reason"),
+    [
+        (MISSED_CAPTURE, "The evaluation is -1.2.", "evaluation_not_supported"),
+        (MISSED_CAPTURE, "The evaluation is -1.2 for you.", "evaluation_not_supported"),
+        (MISSED_CAPTURE, "The evaluation is +1.2 for Black.", "evaluation_not_supported"),
+        (MISSED_CAPTURE, "The swing is 1.2 pawns.", "evaluation_not_supported"),
+        (MISSED_CAPTURE, "The evaluation is +8.5.", "evaluation_not_supported"),
+        (HANGING_PIECE, "You win the bishop.", "material_not_supported"),
+        (MISSED_CAPTURE, "The opponent wins the queen.", "material_not_supported"),
+        (MISSED_CAPTURE, "Nf3 wins the queen.", "material_not_supported"),
+        (MISSED_CAPTURE, "Your knight wins the queen.", "material_not_supported"),
+        (MISSED_CAPTURE, "After Nf3, Bxg5 wins the queen.", "move_not_verified"),
+        (MISSED_CAPTURE, "You played Bxg5.", "move_not_verified"),
+        (MISSED_CAPTURE, "You played c1g5.", "move_not_verified"),
+        (MISSED_CAPTURE, "White played Bxg5.", "move_not_verified"),
+        (MISSED_CAPTURE, "Nf3 was best.", "move_not_verified"),
+        (MISSED_CAPTURE, "The best move is Nf3.", "move_not_verified"),
+        (MISSED_CAPTURE, "After Bxg5, Black replies Qg6.", "move_not_verified"),
+        (MISSED_CAPTURE, "Your bishop on g5.", "piece_not_on_square"),
+        (HANGING_PIECE, "After Ba6, your bishop on f1 is hanging.", "piece_not_on_square"),
+        (MISSED_CAPTURE, "After Nf3, your bishop on g5.", "piece_not_on_square"),
+        (MISSED_CAPTURE, "After Nf3, your knight on f3 is hanging.", "material_not_supported"),
+        (MISSED_CAPTURE, "After Bxg5, material is equal.", "material_not_supported"),
+        (MISSED_CAPTURE, "Your knight attacks the queen on g5.", "threat_not_supported"),
+        (MISSED_CAPTURE, "Your bishop on c1 is hanging.", "material_not_supported"),
+    ],
+)
+def test_claim_relationship_rejects_true_facts_combined_falsely(
+    scenario: Scenario, text: str, reason: str
+) -> None:
+    with pytest.raises(GroundedExplanationValidationError) as raised:
+        _validate(scenario, text)
+    assert raised.value.reason == reason
+
+
+@pytest.mark.parametrize(
+    ("scenario", "text"),
+    [
+        (MISSED_CAPTURE, "The evaluation is +1.2 for White."),
+        (MISSED_CAPTURE, "Black is worse by 1.2 pawns."),
+        (MISSED_CAPTURE, "The swing is 8.5 pawns."),
+        (MISSED_CAPTURE, "The best move is Bxg5."),
+        (MISSED_CAPTURE, "You played g1f3."),
+        (HANGING_PIECE, "The opponent wins your bishop."),
+        (HANGING_PIECE, "Your bishop on a6 is hanging."),
+        (HANGING_PIECE, "After Ba6, your bishop on a6 is hanging."),
+    ],
+)
+def test_true_claim_relationships_still_pass(scenario: Scenario, text: str) -> None:
+    _validate(scenario, text)
+
+
+@pytest.mark.parametrize(
+    ("fen", "lines", "rank", "text"),
+    [
+        (
+            "k7/8/1QK5/8/8/8/8/8 w - - 0 1",
+            [{"pv": ["b6c7"], "score_cp": 0}],
+            1,
+            "The continuation after 1.Qc7 ends in stalemate.",
+        ),
+        (
+            "k7/8/8/8/8/8/8/4K2R w K - 0 1",
+            [{"pv": ["e1g1"], "score_cp": 20}],
+            1,
+            "1.O-O castles kingside.",
+        ),
+        (
+            "7k/8/8/8/3b4/8/8/R3K3 w - - 0 1",
+            [{"pv": ["a1a2"], "score_cp": 50}],
+            1,
+            "1.Ra2 moves the attacked rook to a2.",
+        ),
+        (
+            "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1",
+            [{"pv": ["d1d8"], "score_mate": 1}, {"pv": ["g1f1"], "score_cp": 0}],
+            2,
+            "1.Kf1 keeps the score level.",
+        ),
+    ],
+)
+def test_quiet_and_terminal_template_branches(
+    fen: str, lines: list[dict[str, Any]], rank: int, text: str
+) -> None:
+    board = chess.Board(fen)
+    facts = build_board_lines_facts(
+        board, scored_legal_lines(board, EngineAnalysis.from_search(board, raw_result=lines))
+    )
+    assert template_board_explanation(facts).claims[rank - 1].text == text
+
+
+@pytest.mark.parametrize(
+    ("rank", "text"),
+    [
+        (1, "1.a8=Q+ promotes the pawn to a rook."),
+        (2, "1.O-O castles queenside."),
+    ],
+)
+def test_template_promotion_piece_and_castling_direction_are_grounded(rank: int, text: str) -> None:
+    board = chess.Board("4k3/P7/8/8/8/8/8/R3K2R w KQ - 0 1")
+    lines = [
+        {"pv": ["a7a8q"], "score_cp": 100},
+        {"pv": ["e1g1"], "score_cp": 50},
+    ]
+    facts = build_board_lines_facts(
+        board, scored_legal_lines(board, EngineAnalysis.from_search(board, raw_result=lines))
+    )
+    claim = template_board_explanation(facts).claims[rank - 1]
+    generated = GeneratedExplanation(claims=(claim.model_copy(update={"text": text}),))
+    with pytest.raises(GroundedExplanationValidationError) as raised:
+        validate_generated_explanation(generated, board_lines_grounding(facts))
+    assert raised.value.reason == "move_type_not_supported"
 
 
 def test_claim_text_is_checked_against_its_own_evidence_only() -> None:
