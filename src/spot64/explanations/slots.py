@@ -507,10 +507,17 @@ def factor_slots(
     suffix: str | None = None,
     lead: str = "",
     fact_prefix: Prefix | None = None,
+    anchored: Iterable[str] = ("before", "best"),
 ) -> list[Slot]:
-    """``{factor:KEY:REF}`` per passed change; ``suffix`` replaces ``REF`` (Analysis Board)."""
+    """``{factor:KEY:REF}`` per passed change; ``suffix`` replaces ``REF`` (Analysis Board).
+
+    ``fact_prefix`` anchors the slots of the reference points in ``anchored``. A
+    lesson's change against the best move compares two positions, so it states
+    no single position and gets no anchor.
+    """
     if factors is None:
         return []
+    kept = frozenset(anchored)
     return [
         Slot(
             f"factor:{change.key}:{suffix or FACTOR_SLOT_SUFFIX[change.compared_with]}",
@@ -518,7 +525,7 @@ def factor_slots(
             "",
             phrase=True,
             source=factors.source,
-            fact_prefix=fact_prefix,
+            fact_prefix=fact_prefix if change.compared_with in kept else None,
         )
         for change in factors.changes
     ]
@@ -603,6 +610,7 @@ def lesson_slot_catalogue(facts: NarratorFacts) -> SlotCatalogue:
         references=FACTOR_REFERENCES,
         lead="after your move, ",
         fact_prefix=factor_points.get("played"),
+        anchored=("before",),
     )
     difference = position.evaluation_difference_cp
     if difference is not None and difference > 0:

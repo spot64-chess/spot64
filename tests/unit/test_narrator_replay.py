@@ -27,7 +27,18 @@ def test_checked_out_archive_matches_the_port_manifest() -> None:
         assert hashlib.sha256((root / name).read_bytes()).hexdigest() == expected, name
 
 
-def test_the_replay_still_rejects_known_false_statements() -> None:
+REJECTIONS = json.loads(
+    (Path(__file__).parents[1] / "fixtures/narrator_replay_rejections.json").read_text("utf-8")
+)["rejections"]
+
+
+def test_the_replay_rejects_exactly_the_labelled_claims() -> None:
+    """Every newly rejected recorded claim is pinned with an independent label.
+
+    A validator change that rejects or accepts a different recorded claim fails
+    here until the fixture is relabelled. Labels ``true`` are known false
+    rejections; the grounded-wording evaluation (#311) reports the rates.
+    """
     result = replay()
     assert result.accepted_before == 5966
     assert result.runs_files == [
@@ -37,9 +48,9 @@ def test_the_replay_still_rejects_known_false_statements() -> None:
         "runs_20261127_222432.jsonl",
         "runs_20261127_223247.jsonl",
     ]
-    # The original five classified false statements must remain rejected.
-    # Newly rejected counts are measured, not fixed to a historical validator.
-    rejected = {text for *_, text in result.examples}
+    newly = sorted((position, reason, text) for _, position, reason, text in result.examples)
+    assert newly == sorted((r["position_id"], r["reason"], r["text"]) for r in REJECTIONS)
+    # The five false statements classified by hand before #311 stay rejected.
     assert {
         "Because of that, you lost {material_gain} pawns. "
         "You missed the chance to save your own pieces.",
@@ -50,7 +61,7 @@ def test_the_replay_still_rejects_known_false_statements() -> None:
         "Your opponent's king is not in immediate danger after your move, as {check:played}.",
         "Also, {factor:safe_pawn_threats:played} reduced your chances to keep pawns safe "
         "after your move.",
-    } <= rejected
+    } <= {text for *_, text in newly}
     # Every newly accepted claim is the unit after an evaluation slot: "{eval_diff} pawns".
     assert set(result.newly_accepted) == {"chess_token_outside_slot"}
     assert all(" pawn" in text for *_, text in result.accepted_examples)

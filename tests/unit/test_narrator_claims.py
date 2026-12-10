@@ -543,25 +543,69 @@ def moment_catalogue() -> SlotCatalogue:
 
 
 @pytest.mark.parametrize(
-    ("text", "correct"),
+    ("text", "correct", "fragment"),
     [
-        ("After {played} you are up a piece.", "After {best} you are up a piece."),
-        ("{played} wins a piece.", "{best} wins a piece."),
-        ("Your opponent played {played}.", "You played {played}."),
-        ("{played} was the best move.", "{best} was the best move."),
-        ("After {best}, {threat:L2:2}.", "After {played}, {threat:L2:2}."),
+        (
+            "After {played} you are up a piece.",
+            "After {best} you are up a piece.",
+            "no fact supports",
+        ),
+        ("{played} wins a piece.", "{best} wins a piece.", "no fact supports"),
+        ("Your opponent played {played}.", "You played {played}.", "wrong mover"),
+        ("{played} was the best move.", "{best} was the best move.", "wrong move role"),
+        ("After {best}, {threat:L2:2}.", "After {played}, {threat:L2:2}.", "unrelated positions"),
         (
             "The evaluation is {eval_after} for your opponent.",
             "The evaluation is {eval_after} for you.",
+            "wrong perspective",
         ),
+        (
+            "Your opponent's move was {capture:best}.",
+            "Your opponent's move was {capture:L2:2}.",
+            "wrong mover",
+        ),
+        (
+            "In {line:L1}, your opponent plays {capture:L2:2}.",
+            "In {line:L2}, your opponent plays {capture:L2:2}.",
+            "unrelated positions",
+        ),
+        ("{played} led to {eval_before}.", "{played} led to {eval_after}.", "evaluation moments"),
     ],
 )
 def test_anchored_claim_rejects_wrong_moment_or_side(
-    moment_catalogue: SlotCatalogue, text: str, correct: str
+    moment_catalogue: SlotCatalogue, text: str, correct: str, fragment: str
 ) -> None:
     assert render_slot_text(correct, moment_catalogue, "moment")
-    with pytest.raises(GroundedExplanationValidationError, match=""):
+    with pytest.raises(GroundedExplanationValidationError, match=fragment) as raised:
         render_slot_text(text, moment_catalogue, "moment")
+    assert raised.value.reason == "unsupported_claim"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # True wording from the recorded runs that an over-strict anchor rejected.
+        "You should have played {best} instead of the wrong move {played}.",
+        "Choosing {best} over {played} results in a {eval_diff} difference.",
+        "Instead of {played}, {best} wins a piece.",
+        "The {eval_before} changed to {eval_after}.",
+        "The evaluation before your move was {eval_before}, and after your move it became "
+        "{eval_after}.",
+    ],
+)
+def test_a_true_comparison_or_transition_names_both_moments(
+    moment_catalogue: SlotCatalogue, text: str
+) -> None:
+    assert render_slot_text(text, moment_catalogue, "moment")
+
+
+def test_a_factor_change_against_the_best_move_states_no_single_position() -> None:
+    """Its value compares the two positions, so it does not pin the clause to one (#312)."""
+    context, evidence_id = _lesson("recorded:https://lichess.org/a301qp92:20")
+    claim = "The best move would have kept your king safer, showing that {factor:king_safety:best}."
+    assert _validate(claim, context, evidence_id)
+    wrong = "Your move kept your king safer, showing that {factor:king_safety:best}."
+    assert _rejects(wrong, context, evidence_id)
 
 
 def test_the_better_move_is_a_comparison_not_the_best_move_role(
