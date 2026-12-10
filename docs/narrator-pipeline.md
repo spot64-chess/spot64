@@ -528,7 +528,7 @@ Measured on the start position of the Analysis Board through the endpoint with a
 
 **Moments (claim rule).** A claim is checked at the position its clause names: the move it is about, "before {played}", or the end of a named line. A clause that names no move is checked at the position before the played move, and parts of one clause that name different moves are checked separately. A side-free claim takes either side's fact. A negated claim ("you are not up a piece", "you aren't losing") is rejected as `negated_claim`, because no fact records an absence. A chess word or claim that no pattern reads, and that is not one of the item's own fact names, is rejected as `unrecognised_claim`: an unchecked claim is not shown. A king, threats or activity claim about the best move needs a factor change against the best move with the opposite sign: the change is the played move minus the best move, so "the best move keeps your king safer" and "your king is weaker than after the best move" state the same change, and "the best move makes your king weaker" is rejected.
 
-**Replay.** `python -m benchmarks.narrator.replay_grounding` validates each stored claim against rebuilt grounding contexts and reports any changed results.
+**Replay.** `python -m benchmarks.narrator.replay_grounding` validates each stored claim against rebuilt grounding contexts and reports any changed results. [Grounded wording](evaluation/grounded-wording.md) measures false acceptances and false rejections on independently labelled cases and on this replay.
 
 **Looseness.** A clause slot of any ply admits its word for the whole item. The word then carries no square, move or number, so it cannot state which piece is threatened.
 
