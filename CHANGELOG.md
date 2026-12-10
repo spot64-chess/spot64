@@ -27,7 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
-- A model-written explanation that makes a chess statement the checker cannot read, such as "this is a forcing idea" or "you trapped the queen", now shows the code-written explanation instead of unchecked text. Comparisons between moves and changes in the score are checked against the position.
+- A model-written explanation that makes a chess statement the checker cannot read, such as "this is a forcing idea" or "you trapped the queen", now shows the code-written explanation instead of unchecked text. Comparisons between moves, and statements that the score or a position factor such as king safety rose or fell, are checked against the move they describe.
 - Upcoming changes are visible again under `[Unreleased]` in `CHANGELOG.md`, with per-build release notes that omit changes already published.
 - New lessons follow LessonSpec 1.0: each keeps its rule-built explanation beside any model-written one, and lessons saved by earlier versions still open as before.
 - Lessons now mark every square of a highlighted region on the board, number their hints by level, say whether an engine checked the answer, and show the board from the side to move.

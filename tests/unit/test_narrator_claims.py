@@ -397,7 +397,7 @@ def test_an_evaluation_slot_is_never_a_material_amount(text: str) -> None:
         _validate(board_text, context, evidence_id)
     except GroundedExplanationValidationError as error:
         reason = error.reason
-    assert reason in ("chess_token_outside_slot", "unsupported_claim")
+    assert reason in ("chess_token_outside_slot", "unsupported_claim", "unrecognised_claim")
 
 
 @pytest.mark.parametrize(
@@ -705,3 +705,109 @@ def test_a_recognised_construction_is_checked_at_its_moment(
     moment_catalogue: SlotCatalogue, text: str
 ) -> None:
     assert _reason(text, moment_catalogue) == "unsupported_claim"
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        ("Your king attack was worse after the mistake.", None),
+        ("After {played}, your king safety fell: {factor:king_safety:played}.", None),
+        ("The best move keeps your king attack better.", None),
+        ("Your king attack is worse than after the best move.", None),
+        ("Your king attack was better after the mistake.", "unsupported_claim"),
+        ("The best move keeps your king attack worse.", "unsupported_claim"),
+        # Another side's factor is not measured: it stays unchecked.
+        ("Your opponent had much better king safety.", "unrecognised_claim"),
+    ],
+)
+def test_a_named_factor_direction_follows_its_measured_change(
+    text: str, reason: str | None
+) -> None:
+    """King safety and king attack fell after the played move, and are worse than after best."""
+    context, evidence_id = _lesson("recorded:https://lichess.org/a301qp92:20")
+    try:
+        _validate(text, context, evidence_id)
+    except GroundedExplanationValidationError as error:
+        assert error.reason == reason
+        return
+    assert reason is None
+
+
+@pytest.mark.parametrize(
+    ("position_id", "text", "reason"),
+    [
+        # The best move's gain over the played move.
+        (
+            "recorded:https://lichess.org/wkc0hzao:30",
+            "The best move improves your score by {eval_diff}.",
+            None,
+        ),
+        # "Instead of" names the choice; it ranks nothing.
+        (
+            "recorded:https://lichess.org/8ok6jtv5:32",
+            "You played {played} instead of {best}.",
+            None,
+        ),
+        (
+            "recorded:https://lichess.org/fiv37vzi:35",
+            "This {mistake} led to {eval_after} instead of {eval_before}.",
+            None,
+        ),
+        # The earlier position, and a word that names the best move.
+        (
+            "recorded:https://lichess.org/7hvhc1t7:20",
+            "Your view shows a better position before the move ({eval_before})"
+            " and a worse position after ({eval_after}).",
+            None,
+        ),
+        (
+            "recorded:https://lichess.org/y3m3quag:6",
+            "Your move led to {eval_after}, while the better path reached {eval_before}.",
+            None,
+        ),
+        (
+            "recorded:https://lichess.org/fl7asfa0:23",
+            "After your move, your position felt better at {eval_after},"
+            " while it was {eval_before} before you moved.",
+            "unsupported_claim",
+        ),
+        (
+            "recorded:https://lichess.org/a301qp92:20",
+            "Your move increased the evaluation from {eval_before} to {eval_after}.",
+            "unsupported_claim",
+        ),
+        # A factor slot judged for the move its sentence names.
+        (
+            "recorded:https://lichess.org/8dqmtc5l:26",
+            "{factor:pawn_structure:best} is better for you after the best move"
+            " than after your move.",
+            None,
+        ),
+        (
+            "recorded:https://lichess.org/fl7asfa0:23",
+            "Compared to the best move, {factor:threats:best} was worse for you.",
+            None,
+        ),
+        (
+            "recorded:https://lichess.org/a301qp92:20",
+            "With the best move, {factor:king_safety:best} is worse for you than after your move.",
+            "unsupported_claim",
+        ),
+        (
+            "recorded:https://lichess.org/55a83jiu:49",
+            "Your {factor:king_distance_to_pawns:played} was worse by {eval_diff}.",
+            "unsupported_claim",
+        ),
+    ],
+)
+def test_a_direction_word_judges_the_move_its_sentence_names(
+    position_id: str, text: str, reason: str | None
+) -> None:
+    """Labelled independently against the board (issue #311 replay)."""
+    context, evidence_id = _lesson(position_id)
+    try:
+        _validate(text, context, evidence_id)
+    except GroundedExplanationValidationError as error:
+        assert error.reason == reason, str(error)
+        return
+    assert reason is None
