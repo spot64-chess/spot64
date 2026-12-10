@@ -928,7 +928,8 @@ CLAIM_PREDICATE = re.compile(
             # Judgements of a move: "Nf3 was a good move", "Bxg5 was a mistake".
             # "Good effort!" and "great question" are tone.
             r"\b(?:good|great|excellent)\b(?!\s+(?:effort|try|job|work|luck|question|news|habit"
-            r"|practice)\b)",
+            r"|practice|thinking|attempt|start|spot|catch|instinct|eye|progress)\b)",
+            r"\bright\s+(?:move|choice|option|one|idea|plan|decision|continuation)\b",
             r"\b(?:brilliant|fine|bad|poor|terrible|awful|dubious|wrong|mistakes?|errors?"
             r"|inaccura\w*)\b",
             r"\bonly\s+(?:move|choice|option)\b",

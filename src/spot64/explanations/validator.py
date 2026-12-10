@@ -581,8 +581,20 @@ def _move_judgements(clause: str, slots: Mapping[str, Slot]) -> list[_Span]:
         if expected is None or expected.anchor != subject.anchor:
             raise _reject("unsupported_claim", f"judges a move wrongly: {match[0]!r}")
         spans.append(match.span())
-    if "played" in slots:
-        spans += [match.span() for match in _LESSON_MISTAKE.finditer(clause)]
+    played = slots.get("played")
+    if played is not None:
+        for match in _LESSON_MISTAKE.finditer(clause):
+            # "The mistake was {best}" names the move: it must be the played one.
+            named = re.match(
+                rf"\s+(?:was|is|came\s+with|with|:)\s+\{{\s*(?P<name>{_SLOT_NAME})\s*\}}",
+                clause[match.end() :],
+                re.I,
+            )
+            if named is not None:
+                subject = slots.get(named["name"])
+                if subject is None or subject.anchor != played.anchor:
+                    raise _reject("unsupported_claim", f"names the wrong mistake: {clause!r}")
+            spans.append(match.span())
     return spans
 
 

@@ -850,6 +850,12 @@ def test_a_move_phrase_after_a_linking_verb_is_a_ranking(text: str, rejected: bo
         ("The mistake was {played}, and {best} was a good move.", False),
         ("You should have played {best} instead of the wrong move {best}.", True),
         ("{played} was a blunder.", True),
+        ("The mistake was {best}.", True),
+        ("Your mistake was {best}.", True),
+        ("You made a mistake with {best}.", True),
+        ("Your move was the right one.", True),
+        ("The mistake was {played}.", False),
+        ("Good thinking! You played {played}, a {mistake}.", False),
     ],
 )
 def test_a_move_judgement_follows_the_lesson_roles(text: str, rejected: bool) -> None:
