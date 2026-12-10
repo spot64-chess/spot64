@@ -288,6 +288,7 @@ The slot path does not run the claim grammar. On the slot path an `evidence_ref`
 | `chess_token_outside_slot` | the prose outside the slots holds chess content (section 13) |
 | `unsupported_claim` | the prose outside the slots states a relational claim no fact of the cited item supports (section 13, claim rule) |
 | `negated_claim` | the prose outside the slots states a negated relational claim ("you are not up a piece"); no fact records an absence |
+| `unrecognised_claim` | the prose outside the slots holds a chess word or claim that no rule reads (`claims.CLAIM_PREDICATE`), for example "this is a forcing idea" or "you trapped the queen"; an unchecked claim is not shown |
 
 It raises `GroundedExplanationValidationError` with a `reason` code (`REJECTION_REASONS`) on the first failure:
 
@@ -300,7 +301,7 @@ It raises `GroundedExplanationValidationError` with a `reason` code (`REJECTION_
    - `disclosure_level` > `requested_hint_level` (3);
    - `line` non-empty and (`_validate_line`): any move is malformed UCI, or illegal when replayed from the context FEN, or the line is not a prefix of a verified line for that `evidence_ref` (the narrator-facts lines, section 5);
    - `text`, slot path: see the table above;
-   - `text`, grammar path (`_validate_claim_text`): a fixed grammar reads SAN and UCI moves, squares, pieces with colour, evaluations in pawns or centipawns, mate-in-N, material won or lost, check, side to move, castling, promotion, en passant and named tactics, and checks each against the cited evidence item, its payload and every board its lines reach. A chess token outside the grammar rejects the claim (`unparsed_chess_token`).
+   - `text`, grammar path (`_validate_claim_text`): a fixed grammar reads SAN and UCI moves, squares, pieces with colour, evaluations in pawns or centipawns, mate-in-N, material won or lost, check, side to move, castling, promotion, en passant and named tactics, and checks each against the cited evidence item, its payload and every board its lines reach. A chess token outside the grammar rejects the claim (`unparsed_chess_token`). A chess word or claim that no grammar rule reads ("this is a forcing idea", "you trapped the queen") rejects it as `unrecognised_claim` (`claims.CLAIM_PREDICATE`).
 
 Facts and the claims they admit:
 
@@ -525,7 +526,7 @@ Side words: `you`, `your`, `the learner`, `the side to move` are the learner (th
 
 Measured on the start position of the Analysis Board through the endpoint with an Ollama HTTP double: "You are up a piece." and "Your opponent has no counterplay." were accepted on the base and fall back to the template on the head.
 
-**Looseness (claim rule).** A claim is checked against every fact position of the item, not one moment: "you were winning before {played}" holds when any fact position is winning. A side-free claim takes either side's fact. A negated claim ("you are not up a piece", "you aren't losing") is rejected as `negated_claim`, because no fact records an absence. A claim no pattern reads is left to the vocabulary rule. A king, threats or activity claim about the best move needs a factor change against the best move with the opposite sign: the change is the played move minus the best move, so "the best move keeps your king safer" and "your king is weaker than after the best move" state the same change, and "the best move makes your king weaker" is rejected.
+**Moments (claim rule).** A claim is checked at the position its clause names: the move it is about, "before {played}", or the end of a named line. A clause that names no move is checked at the position before the played move, and parts of one clause that name different moves are checked separately. A side-free claim takes either side's fact. A negated claim ("you are not up a piece", "you aren't losing") is rejected as `negated_claim`, because no fact records an absence. A chess word or claim that no pattern reads, and that is not one of the item's own fact names, is rejected as `unrecognised_claim`: an unchecked claim is not shown. A king, threats or activity claim about the best move needs a factor change against the best move with the opposite sign: the change is the played move minus the best move, so "the best move keeps your king safer" and "your king is weaker than after the best move" state the same change, and "the best move makes your king weaker" is rejected.
 
 **Replay.** `python -m benchmarks.narrator.replay_grounding` validates each stored claim against rebuilt grounding contexts and reports any changed results.
 

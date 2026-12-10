@@ -1,26 +1,122 @@
 {
-  "about": "Claims the slot validator rejects that the recorded runs accepted before #311 (benchmarks/narrator/replay_grounding.py). Labels come from a separate pass that saw only the position, the slot values and the sentence: true = every chess statement holds (a false rejection), false = a statement is wrong, unverifiable = the facts cannot settle it.",
+  "about": "Claims the slot validator rejects that the recorded runs accepted before #311 (benchmarks/narrator/replay_grounding.py). Labels come from a separate pass that saw only the position, the slot values and the sentence: true = every chess statement holds (a false rejection), false = a statement is wrong, unverifiable = the facts cannot settle it. Unrecognised claims rejected because no rule reads them carry no truth judgement; they are pinned by their count and the SHA-256 of the sorted JSON list of [position_id, reason, text].",
+  "unchecked": {
+    "reason": "unrecognised_claim",
+    "count": 702,
+    "sha256": "b451360a8cd55f370dbe4a0113058ccedc5c0597d670cb859f1d04cb1f55733e"
+  },
   "rejections": [
+    {
+      "position_id": "fresh80_recorded:https://lichess.org/1ronesu1:56",
+      "text": "Before your move, the situation was worth {eval_before}, which is much better than the result after you played {played} due to {factor:hanging_pieces:played}.",
+      "reason": "unsupported_claim",
+      "label": "unverifiable",
+      "why": "The mate was lost after Bxa6 and hanging pieces fell by 0.56, but this factor's causal responsibility for losing the mate is not established."
+    },
+    {
+      "position_id": "fresh80_recorded:https://lichess.org/grcc15yt:30",
+      "text": "You made a big blunder by playing {played} instead of {best}.",
+      "reason": "unrecognised_claim",
+      "label": "true",
+      "why": "f4 throws away a +0.67 position and allows opponent mate in three, whereas Bxg3 avoids it."
+    },
     {
       "position_id": "fresh80_recorded:https://lichess.org/grcc15yt:51",
       "text": "The move {played} allows a {line:L6} which results in a {check:L1:2} and then a mate.",
-      "reason": "unsupported_claim",
+      "reason": "unrecognised_claim",
       "label": "true",
       "why": "L6 replays Kg8 Rh8+ Kf7 R1h7#."
     },
     {
+      "position_id": "fresh80_recorded:https://lichess.org/vnzp3o18:76",
+      "text": "If you had played {best}, the position would have been much better for you, with an evaluation of {eval_before}.",
+      "reason": "unrecognised_claim",
+      "label": "true",
+      "why": "Kg3 gives the learner +4.97 instead of allowing mate in one after Kf5."
+    },
+    {
+      "position_id": "fresh80_recorded:https://lichess.org/vwa8ajti:54",
+      "text": "The {mistake} {tactic} was much better for you.",
+      "reason": "unrecognised_claim",
+      "label": "true",
+      "why": "The alternative Nxf6+ forks the king and queen (and attacks the rook on g8) and scores 4.64 pawns better than bxc5."
+    },
+    {
       "position_id": "fresh80_recorded:https://lichess.org/vwa8ajti:54",
       "text": "Your opponent had a strong threat immediately after your move, as seen in {line:L1}.",
-      "reason": "unsupported_claim",
+      "reason": "unrecognised_claim",
       "label": "false",
       "why": "The Nxf6+ continuation is the alternative, not what happens after bxc5."
     },
     {
-      "position_id": "recorded:https://lichess.org/15lzmn9d:8",
-      "text": "Also, with the best move, {best}, your king is more exposed to attack, as shown by {factor:king_attack:best}.",
+      "position_id": "fresh80_recorded:https://lichess.org/zyhneh6b:28",
+      "text": "Because you made that move, your threats fell by {factor:threats:played}, while the best move would have had threats that were only {factor:threats:best} worse for you.",
       "reason": "unsupported_claim",
       "label": "false",
+      "why": "Threats fall by 1.20 after Nxf6+, but are 1.11 better after Nd6+, so the best move's fall from before is only 0.09 rather than 1.11."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/15lzmn9d:7",
+      "text": "That was a {mistake}. The {eval_before} became {eval_after} and {eval_diff} better than the best move.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "The learner's played result is 4.18 pawns worse than the best move, rather than better."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/15lzmn9d:7",
+      "text": "The alternative move, {best}, keeps your position safer regarding hanging pieces, with only {factor:hanging_pieces:best} worse for you.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "Although bxc4 is safer regarding hanging pieces, the factor retains its pre-move value rather than leaving a 0.67-pawn deterioration as stated."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/15lzmn9d:7",
+      "text": "The best move also results in {factor:hanging_pieces:best} worse for you compared to what happened after your move.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "The hanging-pieces factor is 0.67 pawns better after bxc4 than after cxd5, not worse."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/15lzmn9d:7",
+      "text": "The best move leaves your king safety {factor:king_safety:best} worse for you than after your move.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "King safety is 1.38 pawns better after bxc4 than after cxd5, not worse."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/15lzmn9d:7",
+      "text": "The best move leaves your king safety {factor:king_safety:best} worse than after your move.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "King safety is 1.38 pawns better after bxc4 than after cxd5, not worse."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/15lzmn9d:7",
+      "text": "Your move led to {factor:hanging_pieces:played} for you, but the best move keeps {factor:hanging_pieces:best} worse for you.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "The hanging-pieces factor falls by 0.67 after cxd5 and is 0.67 better after bxc4, which therefore preserves its pre-move value rather than worsening it."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/15lzmn9d:7",
+      "text": "Your move resulted in {factor:king_attack:played} for you, whereas the best move keeps {factor:king_attack:best} worse for you.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "King attack falls by 1.10 after cxd5, and bxc4 is 1.07 better than that, so bxc4 does not leave it 1.07 worse as stated."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/15lzmn9d:8",
+      "text": "Also, with the best move, {best}, your king is more exposed to attack, as shown by {factor:king_attack:best}.",
+      "reason": "unrecognised_claim",
+      "label": "false",
       "why": "The supplied king-attack comparison favors Qxd5 and concerns White's attack, not exposure of White's king."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/15lzmn9d:8",
+      "text": "And finally, the flank attack is {factor:flank_attack:best} better for you with the stronger play.",
+      "reason": "unrecognised_claim",
+      "label": "true",
+      "why": "Flank attack is 0.27 pawns better after the stronger Qxd5 than after cxd5."
     },
     {
       "position_id": "recorded:https://lichess.org/15lzmn9d:8",
@@ -31,10 +127,45 @@
     },
     {
       "position_id": "recorded:https://lichess.org/15lzmn9d:8",
+      "text": "The evaluation improved by {eval_diff} after the best move compared to after your move.",
+      "reason": "unsupported_claim",
+      "label": "unverifiable",
+      "why": "The entry lacks slot values."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/15lzmn9d:8",
       "text": "Your opponent's position was much better after your move, with a swing of {material_gain}.",
       "reason": "unsupported_claim",
       "label": "true",
       "why": "After cxd5 Black improves from -6.42 to -0.98 in its own view, avoiding the material-winning sequence Qxd5 Qc7 Qxa8."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/55a83jiu:49",
+      "text": "For the best move, the king distance to pawns is {factor:king_distance_to_pawns:best} worse for you.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "King distance to pawns is 0.10 pawns worse after Qd7 than after Qxe4, and the best move preserves the pre-move value."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/55a83jiu:49",
+      "text": "For the best move, the passed pawns are {factor:passed_pawns:best} worse for you.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "Passed pawns are 0.23 pawns worse after Qd7 than after Qxe4, and the best move preserves the pre-move value."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/55a83jiu:49",
+      "text": "Your {factor:king_distance_to_pawns:played} was worse by {eval_diff}.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "The king-distance-to-pawns factor fell by 0.10 pawns, whereas 3.69 is the full evaluation difference."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/61wsdfp4:43",
+      "text": "A better move would have been {best}, as it gives check and results in {eval_before}.",
+      "reason": "unrecognised_claim",
+      "label": "true",
+      "why": "Qxf1+ gives check and scores -4.09, better than allowing mate in one."
     },
     {
       "position_id": "recorded:https://lichess.org/61wsdfp4:43",
@@ -45,10 +176,59 @@
     },
     {
       "position_id": "recorded:https://lichess.org/6x5nq6qd:25",
+      "text": "The {material_gain} was better. The evaluation changed from {eval_before} to {eval_after} because {factor:threats:played}.",
+      "reason": "unrecognised_claim",
+      "label": "unverifiable",
+      "why": "bxc5 wins a queen and the given score and threat decrease are correct, but the factor alone does not establish the cause of the evaluation change."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/6x5nq6qd:25",
+      "text": "Playing {best} would have left hanging pieces only {factor:hanging_pieces:best} worse for you.",
+      "reason": "unsupported_claim",
+      "label": "unverifiable",
+      "why": "The entry lacks slot values."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/6x5nq6qd:25",
+      "text": "The best move offers better mobility, as it is {factor:mobility:best} worse for you than after your move.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "Despite initially calling mobility better, the sentence claims it is worse after bxc5 than after b5, reversing the 0.43-pawn comparison."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/6x5nq6qd:25",
+      "text": "The best move was {eval_diff} better. It offered {factor:mobility:best} better mobility.",
+      "reason": "unsupported_claim",
+      "label": "true",
+      "why": "bxc5 improves the score by 5.98 pawns and the mobility factor by 0.43 pawns relative to b5."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/6x5nq6qd:25",
+      "text": "The best move would have been worse in {factor:flank_attack:best}.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "Flank attack is worse after b5, not after bxc5."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/6x5nq6qd:25",
+      "text": "The best move would have been worse in {factor:hanging_pieces:best} and {factor:mobility:best}.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "Hanging pieces and mobility are worse after b5, not after the best move bxc5."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/6x5nq6qd:25",
       "text": "The best move would have improved your position: {eval_before} turned into {eval_after} after your move, while {eval_after} after {best} is better for you.",
       "reason": "unsupported_claim",
       "label": "false",
       "why": "The -8.78 score belongs to b5 and bxc5 is scored +1.29."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/6x5nq6qd:25",
+      "text": "The best reply improved your standing by {eval_diff}.",
+      "reason": "unsupported_claim",
+      "label": "true",
+      "why": "Playing bxc5 rather than b5 gives the learner 0.57 rather than -5.41, a 5.98-pawn improvement."
     },
     {
       "position_id": "recorded:https://lichess.org/7hvhc1t7:20",
@@ -58,11 +238,137 @@
       "why": "A safe-pawn-threat factor decline does not establish a reduced ability to protect one's own pawns."
     },
     {
+      "position_id": "recorded:https://lichess.org/7hvhc1t7:20",
+      "text": "The best move would have made mobility worse for you by {factor:mobility:best}.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "Nxc3 improves mobility relative to Bxc3 by 0.40 pawns, rather than worsening it."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/7rzcutsf:5",
+      "text": "In contrast, the best move leaves your piece placement {factor:piece_placement:best} worse for you than after your move, and your weak queen {factor:weak_queen:best} worse for you than after your move.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "Both piece placement and weak queen are better for the learner after cxd4 than after g6, not worse as the sentence states."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/8ok6jtv5:17",
+      "text": "Even though you didn't gain {material_gain}, the best move leaves your pawn shelter {factor:pawn_shelter:best} worse for you than your move.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "Pawn shelter is 0.33 pawns better after d6 than after Nf6, not worse."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/8ok6jtv5:17",
+      "text": "The best move would have kept pawn shelter better, as {factor:pawn_shelter:best} shows. It also keeps connected pawns better, as {factor:connected_pawns:best} shows.",
+      "reason": "unsupported_claim",
+      "label": "unverifiable",
+      "why": "The entry lacks slot values."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/8ok6jtv5:32",
+      "text": "This sequence shows you made a {mistake} when playing {played} instead of {best}.",
+      "reason": "unrecognised_claim",
+      "label": "true",
+      "why": "The supplied hanging-piece classification applies to Bxg7, after which Black can capture the undefended bishop with Rxg7 or Kxg7."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/9opx3qh7:58",
+      "text": "The evaluation improved by {eval_diff} if you had played {best} instead of {played}.",
+      "reason": "unrecognised_claim",
+      "label": "true",
+      "why": "Qd2 scores +0.08 versus -4.71 for Be4, a 4.79-pawn improvement."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/9opx3qh7:58",
+      "text": "The engine showed your move was better if you had played {best}.",
+      "reason": "unsupported_claim",
+      "label": "unverifiable",
+      "why": "The entry lacks slot values."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/a301qp92:20",
+      "text": "The best move leaves your opponent with {factor:king_safety:best} worse for you than after your move.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "The king-safety difference favors the learner after Bxc6 over Nd4 by 2.45 pawns, not the adverse outcome attributed to Bxc6."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/a301qp92:20",
+      "text": "The best move would have kept king safety worse by only {factor:king_safety:best}, king attack worse by only {factor:king_attack:best}, and space worse by {factor:space:best}.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "The stated amounts compare Nd4 adversely against Bxc6, not deterioration caused by Bxc6 itself."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/a301qp92:20",
+      "text": "The best move would have resulted in king safety being {factor:king_safety:best} worse for you than after your move.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "King safety is 2.45 pawns better after Bxc6 than after Nd4, not worse."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/a301qp92:20",
+      "text": "With the best move, {factor:king_safety:best} is worse for you than after your move.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "King safety is better after the best move Bxc6, not worse than after Nd4."
+    },
+    {
       "position_id": "recorded:https://lichess.org/a301qp92:20",
       "text": "You lost material after {played}. The best reply avoids this loss and keeps your attack alive.",
       "reason": "unsupported_claim",
       "label": "unverifiable",
       "why": "Nxd4 wins White's knight in L2, but whether Nfd2 keeps an attack alive is not established."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/a301qp92:20",
+      "text": "Your move increased the evaluation from {eval_before} to {eval_after}, and the better move scores {eval_diff} higher.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "The score decreases from -2.58 to -5.25, not increases."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/a301qp92:21",
+      "text": "The evaluation improved by {eval_diff} after playing {best} instead of {played}.",
+      "reason": "unrecognised_claim",
+      "label": "true",
+      "why": "Nxd4 scores +5.25 versus +1.73 for Qc7, 3.52 pawns better."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/fiv37vzi:35",
+      "text": "The difference in evaluation shows that {eval_diff} was better for your opponent with the stronger move.",
+      "reason": "unrecognised_claim",
+      "label": "false",
+      "why": "Nxc6 improves the learner's evaluation by 2.83, not the opponent's."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/fiv37vzi:35",
+      "text": "You played {played}, but your opponent could have played {capture:best} for a great {material_gain}.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "Nxc6 is the learner's legal Black move, not the opponent's; it captures the white pawn on c6."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/fiv37vzi:35",
+      "text": "Your opponent could have played {best}, which is better than your move by {eval_diff}.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "Nxc6 is Black's move in the starting position, and Black is the learner, not the opponent."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/fl7asfa0:23",
+      "text": "After your move, your position felt better at {eval_after}, while it was {eval_before} before you moved.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "-1.65 after Rxd2 is worse for the learner than +1.10 before the move."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/fl7asfa0:23",
+      "text": "Playing {best} keeps the hanging piece safe and keeps threats lower.",
+      "reason": "unsupported_claim",
+      "label": "unverifiable",
+      "why": "h6 avoids the rook sacrifice shown after Rxd2 and attacks Bg5, but the unspecified hanging piece and claim about lower threats are not established as stated."
     },
     {
       "position_id": "recorded:https://lichess.org/fl7asfa0:23",
@@ -80,6 +386,20 @@
     },
     {
       "position_id": "recorded:https://lichess.org/fl7asfa0:37",
+      "text": "In comparison, if you had played {best}, the {factor:safe_pawn_threats:best} was better for you.",
+      "reason": "unrecognised_claim",
+      "label": "true",
+      "why": "Bg4 is better on safe pawn threats than Qg4 by 0.76 pawns."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/fl7asfa0:37",
+      "text": "The evaluation dropped because you lost material compared to a safe path. The best line shows how the game continued: {line:L2}.",
+      "reason": "unrecognised_claim",
+      "label": "false",
+      "why": "The continuation after 19...Qg4 is the played line, not the best line after Bg4."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/fl7asfa0:37",
       "text": "See, your opponent had ways to gain material, like a {material_gain} from a line!",
       "reason": "unsupported_claim",
       "label": "true",
@@ -87,10 +407,24 @@
     },
     {
       "position_id": "recorded:https://lichess.org/fl7asfa0:37",
-      "text": "The evaluation dropped because you lost material compared to a safe path. The best line shows how the game continued: {line:L2}.",
+      "text": "The best move results in {factor:safe_pawn_threats:best} worse for you than after your move.",
       "reason": "unsupported_claim",
       "label": "false",
-      "why": "The continuation after 19...Qg4 is the played line, not the best line after Bg4."
+      "why": "Safe pawn threats are 0.76 pawns better after Bg4 than after Qg4, contrary to the outer comparison."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/mntamgdj:7",
+      "text": "Choosing {best} avoids bigger problems compared to your play, as {factor:threats:best} is better for you.",
+      "reason": "unrecognised_claim",
+      "label": "true",
+      "why": "h6 is better than Bxf2+ in evaluation and in the threats factor by 1.05 pawns."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/mntamgdj:7",
+      "text": "The move {played} resulted in {factor:pawn_storm:played} and {factor:threats:best} was worse than if you had played {best}.",
+      "reason": "unrecognised_claim",
+      "label": "true",
+      "why": "After Bxf2+ pawn storm falls by 0.28, while both pawn storm and threats are worse than after h6 (0.26 and 1.05 respectively)."
     },
     {
       "position_id": "recorded:https://lichess.org/mntamgdj:7",
@@ -114,6 +448,27 @@
       "why": "Qxg5 is in L1 after Qg5+, whereas the specified L5 after Kg8 contains no such capture."
     },
     {
+      "position_id": "recorded:https://lichess.org/ui2g2idg:59",
+      "text": "The best move scores better than your move by {eval_diff}.",
+      "reason": "unsupported_claim",
+      "label": "false",
+      "why": "The best and played moves are identical (Qc2+), so there is no alternative move that scores 5.87 pawns better."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/ui2g2idg:59",
+      "text": "You played {played}, but {line:L3} was stronger: {check:played}.",
+      "reason": "unsupported_claim",
+      "label": "unverifiable",
+      "why": "Qc2+ does give check and L3 mates after Kf3, but the actual subsequent continuation it is claimed to be stronger than is not supplied."
+    },
+    {
+      "position_id": "recorded:https://lichess.org/y3m3quag:6",
+      "text": "Your position was much better before your move, with an evaluation of {eval_before}. After you played, the evaluation dropped to {eval_after}.",
+      "reason": "unrecognised_claim",
+      "label": "true",
+      "why": "Bd2 drops the learner's score from +5.67 to -0.01."
+    },
+    {
       "position_id": "recorded:https://lichess.org/y3m3quag:6",
       "text": "After your move, the position is worse for you by {factor:space:best}.",
       "reason": "unsupported_claim",
@@ -123,7 +478,7 @@
     {
       "position_id": "recorded:https://lichess.org/y3m3quag:6",
       "text": "Your opponent had such a great chance to gain material, with a swing of {material_gain}.",
-      "reason": "unsupported_claim",
+      "reason": "unrecognised_claim",
       "label": "unverifiable",
       "why": "The five-point swing is supplied, but the shown continuations after Bd2 do not establish an opportunity for Black to gain five points materially."
     },

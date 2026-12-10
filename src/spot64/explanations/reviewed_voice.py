@@ -70,7 +70,7 @@ _MOVE_FRAMES: dict[NarratorVoice, tuple[str, ...]] = {
     "terse": ("{observation} {consequence}", "{observation}\n{consequence}"),
     "playful": (
         "Spot the idea? {observation} {consequence}",
-        "{observation} Now follow the pieces. {consequence}",
+        "{observation} Now watch what follows. {consequence}",
     ),
 }
 

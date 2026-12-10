@@ -422,12 +422,12 @@ class _Provider:
 async def test_resolve_sends_the_slot_list_and_accepts_a_continuation_line() -> None:
     diagnosis, evidence = _missed_capture()
     line = ("g1f3", "g5g2", "h1g1")
-    provider = _Provider("After {played}, your opponent has a strong reply.", line=line)
+    provider = _Provider("After {played}, {capture:L2:2}.", line=line)
     explanation = await resolve_explanation(
         diagnosis, evidence, _FEN, local_provider=provider, environment={}
     )
     assert explanation.claims[0].line == line
-    assert explanation.text == "After Nf3, your opponent has a strong reply."
+    assert explanation.text == "After Nf3, Qxg2 captures the white pawn on g2."
     assert provider.requests[0].messages[1].content.startswith("Slot list")
 
 
@@ -520,6 +520,9 @@ def test_continuation_line_is_citable() -> None:
         ("The bishop attacks the undefended knight on g8.", "threat_not_supported"),
         ("After Nf3 the evaluation is 3.1 pawns.", "evaluation_not_supported"),
         ("Bxg5 forces mate in 3.", "mate_not_supported"),
+        # Move judgements have no grammar rule: unchecked, so rejected.
+        ("Nf3 was a good move.", "unrecognised_claim"),
+        ("Bxg5 was a mistake.", "unrecognised_claim"),
     ],
 )
 def test_claims_beyond_the_facts_are_rejected(text: str, reason: str) -> None:
