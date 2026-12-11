@@ -1,0 +1,2 @@
+{"property":"template_claims","name":"centre-pawn","fen":"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1","lines":[{"pv":["e2e4","e7e5"],"score_cp":25}],"expected":"accepted"}
+{"property":"template_claims","name":"defence-blocked-by-pawn","fen":"7k/3n4/r6r/3pp1P1/pP2P1np/2PR2pq/PB1P4/2RK1B2 b - - 0 38","lines":[{"pv":["h3g2"],"score_cp":0}],"expected":"accepted"}
