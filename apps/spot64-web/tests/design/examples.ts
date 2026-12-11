@@ -118,7 +118,7 @@ test('a lesson example and an Explain lines example take turns', async ({ page, 
   await page.getByRole('button', { name: 'Engine lines' }).click();
   const engine = page.getByTestId('multipv-lines');
   await engine.getByRole('button', { name: 'Explain lines' }).click({ timeout: 60_000 });
-  const claim = page.getByRole('list', { name: 'Explanation claims' }).locator('.analysis-line-claim').first();
+  const claim = page.getByRole('list', { name: 'Explanation claims' }).getByRole('button', { name: /^Line \d/ }).first();
   await claim.click({ timeout: 60_000 });
   const line = page.getByRole('group', { name: /^Example: Line \d/ }).first();
   await expect(line).toBeVisible();

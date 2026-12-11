@@ -13,7 +13,7 @@ import { PositionHealthPanel } from './PositionHealthPanel';
 import { readHealthPanel } from '../healthPanel';
 import { ApiClient, ApiRequestError, ensurePlayerAuthorization, getActivePlayerId } from '../api/client';
 import { DEFAULT_BOT_LEVEL } from '../api/opponent';
-import type { BotRead, GameAnalysisStatusRead, GameReviewRead, PlaySessionRead, PositionExplanationClaim, ReviewBand, Visualization } from '../api/types';
+import type { BotRead, GameAnalysisStatusRead, GameReviewRead, PlaySessionRead, PositionExplanationClaim, ReviewBand, SentenceEvidence, Visualization } from '../api/types';
 import { CoachBoard } from './CoachBoard';
 import { CriticalMomentReview } from './CriticalMomentReview';
 import { openBoardAnchor } from './useBoardFit';
@@ -106,7 +106,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   const [status, setStatus] = useState<GameAnalysisStatusRead | null>(null);
   const [selectedId, setSelectedPly] = useState(0);
   const [explored, setExplored] = useState<{ base: AnalysisTree; tree: AnalysisTree } | null>(null);
-  const [preview, setPreview] = useState<{ id: number; from?: number; moves: string[]; claim?: PositionExplanationClaim; marks?: Visualization[] } | null>(null);
+  const [preview, setPreview] = useState<{ id: number; from?: number; moves: string[]; claim?: PositionExplanationClaim; marks?: Visualization[]; sentence?: SentenceEvidence } | null>(null);
   const [retryLessonId, setRetryLessonId] = useState<string | null>(null);
   const [openedRetries, setOpenedRetries] = useState<string[]>([]);
   const [busy, setBusy] = useState<'load' | 'refresh' | 'analysis' | 'backfill' | 'play' | 'sparring' | 'delete-title' | null>('load');
@@ -121,6 +121,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const keyMoments = useRef<HTMLElement>(null);
   useEffect(() => {
+    setPreview(current => current?.sentence ? null : current);
     if (retryLessonId) openBoardAnchor(retryPanel.current);
     else if (retryButton.current) (retryButton.current.isConnected ? retryButton.current : reviewHeading.current)?.focus();
   }, [retryLessonId]);
@@ -129,6 +130,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     let ignore = false;
     void readReviewState(gameId).then(data => {
       if (ignore) return;
+      setPreview(null);
       setReview(data.review);
       setSelectedPly(Number.isSafeInteger(initialPly)
         ? Math.max(0, Math.min(initialPly, data.review?.moves.length ?? 0)) : 0);
@@ -166,8 +168,9 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     if (preview?.id === selected) {
       try {
         const line = commitAnalysisMoves(tree, preview.from ?? selected, preview.moves);
-        const previewLabel = preview.from !== undefined && !preview.moves.length
-          ? 'Before your move' : `Preview after ${analysisMoveLabel(line.tree, line.selected)}`;
+        const previewLabel = !preview.moves.length
+          ? (preview.from !== undefined ? 'Before your move' : 'Start of the example')
+          : `Preview after ${analysisMoveLabel(line.tree, line.selected)}`;
         return { ...analysisReplay(line.tree, line.selected), previewLabel };
       } catch { /* An illegal line is not shown. */ }
     }
@@ -180,6 +183,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     setBusy('refresh');
     setError(null);
     const data = await readReviewState(gameId);
+    setPreview(null);
     setReview(data.review);
     setStatus(data.status);
     setError(data.error);
@@ -316,8 +320,8 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
             visualizations={preview?.id === selected ? preview.marks : undefined} />
         </div>}
         panes={<>
-          <EnginePane engine={engine} fen={selectedFen!} selectedClaim={preview?.claim} board={boardFrame}
-            onPreview={(moves, claim, marks) => setPreview(moves && { id: selected, moves, claim, marks })}
+          <EnginePane engine={engine} fen={selectedFen!} selectedClaim={preview?.claim} pinnedSentence={preview?.sentence} board={boardFrame}
+            onPreview={(moves, claim, marks, sentence) => setPreview(moves && { id: selected, moves, claim, marks, sentence })}
             onPlay={line => {
               try {
                 const next = commitAnalysisMoves(tree, selected, line);
@@ -356,7 +360,8 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
           {selectedMove?.is_owner_move && selectedMove.before_probability !== null &&
             <ReviewMoveExplanation key={`${gameId}-${selected}`} gameId={gameId} move={selectedMove} board={boardFrame}
               preview={preview?.id === selected && preview.from === selected - 1 ? preview.moves : null}
-              onPreview={(moves, marks) => setPreview(moves && { id: selected, from: selected - 1, moves, marks })} />}
+              pinnedSentence={preview?.from === selected - 1 ? preview.sentence : undefined}
+              onPreview={(moves, marks, sentence) => setPreview(moves && { id: selected, from: selected - 1, moves, marks, sentence })} />}
           <section className="review-summary" aria-label="Owner move summary">
         <div><h3>Accuracy</h3><p data-testid="review-accuracy">{review.owner_color === null || review.accuracy === null
           ? 'Unavailable' : `${review.accuracy.toFixed(1)}%`}</p></div>

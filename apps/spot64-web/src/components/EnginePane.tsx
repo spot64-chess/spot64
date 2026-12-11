@@ -1,9 +1,10 @@
 import { useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { Chess } from 'chess.js';
-import type { PositionExplanationClaim, Visualization } from '../api/types';
+import type { PositionExplanationClaim, SentenceEvidence, Visualization } from '../api/types';
 import type { Engine } from './useEngine';
 import { evaluationLabel } from './evaluation';
 import { LinePlayback } from './LinePlayback';
+import { ExplanationSentences } from './ExplanationSentences';
 import { Button } from './Primitives';
 import { San } from './San';
 import './EnginePane.css';
@@ -16,7 +17,8 @@ interface Props {
   /** The claim retained by the board while a move is temporarily previewed. */
   selectedClaim?: PositionExplanationClaim;
   /** `marks` point at what an example's move does, such as the piece it now defends. */
-  onPreview: (moves: string[] | null, claim?: PositionExplanationClaim, marks?: Visualization[]) => void;
+  onPreview: (moves: string[] | null, claim?: PositionExplanationClaim, marks?: Visualization[], sentence?: SentenceEvidence) => void;
+  pinnedSentence?: SentenceEvidence;
   /** The board the examples drive. */
   board?: RefObject<HTMLElement | null>;
 }
@@ -61,7 +63,7 @@ function moveAlong(event: KeyboardEvent<HTMLElement>) {
 }
 
 /** One row per line: the score, then the moves. A row opens to show a long line. */
-export function EnginePane({ engine, fen, onPlay, onPreview, selectedClaim, board }: Props) {
+export function EnginePane({ engine, fen, onPlay, onPreview, selectedClaim, pinnedSentence, board }: Props) {
   const { evaluation, explanation } = engine;
   const [hovered, setHovered] = useState<PositionExplanationClaim | null>(null);
   const [opened, setOpened] = useState<{ of: unknown; lines: number[] } | null>(null);
@@ -79,12 +81,14 @@ export function EnginePane({ engine, fen, onPlay, onPreview, selectedClaim, boar
   // The step an example of the selected claim shows: leaving the lines returns to it, not to the claim's end.
   const example = useRef<{ claim: PositionExplanationClaim; moves: string[]; marks: Visualization[] } | null>(null);
   const restorePreview = () => {
+    if (pinnedSentence) return;
     const shown = example.current?.claim === selected ? example.current : null;
     if (shown) onPreview(shown.moves, selected, shown.marks);
     else onPreview(selected?.moves ?? null, selected);
   };
+  const citedMoves = selected && pinnedSentence ? pinnedSentence.moves : highlight?.moves;
   const cites = (index: number, move: number) =>
-    highlight !== undefined && highlight.line_id === engineLineId(index) && move < highlight.moves.length;
+    highlight?.line_id === engineLineId(index) && move < (citedMoves?.length ?? 0);
   const result = explanation.state === 'ready' ? explanation.result : null;
   const depth = lines[0]?.depth;
   const on = evaluation.state !== 'off';
@@ -125,8 +129,11 @@ export function EnginePane({ engine, fen, onPlay, onPreview, selectedClaim, boar
                   data-cited={cites(index, moveIndex) ? 'true' : undefined}
                   aria-label={`Play line ${index + 1} through ${moveIndex + 1}: ${move.san}`}
                   tabIndex={moveIndex === (lineStops[index] ?? 0) ? 0 : -1}
-                  onMouseEnter={() => onPreview(prefix(), selected)}
-                  onFocus={() => { onPreview(prefix(), selected); setStops({ of: lines, moves: { ...lineStops, [index]: moveIndex } }); }}
+                  onMouseEnter={() => { if (!pinnedSentence) onPreview(prefix(), selected); }}
+                  onFocus={() => {
+                    if (!pinnedSentence) onPreview(prefix(), selected);
+                    setStops({ of: lines, moves: { ...lineStops, [index]: moveIndex } });
+                  }}
                   onBlur={restorePreview}
                   onClick={() => onPlay(prefix())}><San>{move.san}</San></Button>
               </span>;
@@ -148,24 +155,32 @@ export function EnginePane({ engine, fen, onPlay, onPreview, selectedClaim, boar
               if (row < 0) return null;
               const candidate = result.lines[row];
               const label = `Line ${candidate.rank} · ${candidate.moves[0].san}`;
-              const select = () => {
-                const next = selected === claim ? undefined : claim;
-                example.current = null;
-                onPreview(next?.moves ?? null, next);
-                if (next && claim.moves.length > 1 && !open.includes(row)) {
-                  setOpened({ of: fen, lines: [...open, row] });
-                }
-              };
-              return <li key={claim.line_id}>
-                <button type="button" className="analysis-line-claim" aria-pressed={selected === claim}
-                  aria-label={`${label}: ${claim.text}`}
-                  onMouseEnter={() => setHovered(claim)} onMouseLeave={() => setHovered(null)}
-                  onFocus={() => setHovered(claim)} onBlur={() => setHovered(null)}
-                  onClick={select}>
-                  <span className="analysis-line-claim__line" aria-hidden="true">{label}</span>
-                  <span>{claim.text}</span>
-                </button>
-                {selected === claim && <LinePlayback fen={fen} moves={claim.moves} explanation={claim.text} label={label} board={board}
+              const sentence = selected === claim ? pinnedSentence : undefined;
+              const claimPreview = selected === claim && !sentence;
+              return <li key={claim.line_id} onMouseEnter={() => setHovered(claim)} onMouseLeave={() => setHovered(null)}>
+                <div className="analysis-line-claim" data-selected={selected === claim ? 'true' : undefined}>
+                  <button type="button" className="analysis-line-claim__line" aria-pressed={claimPreview}
+                    aria-label={`${label}: Preview line`}
+                    onFocus={() => setHovered(claim)} onBlur={() => setHovered(null)}
+                    onClick={() => {
+                      const next = claimPreview ? undefined : claim;
+                      example.current = null;
+                      onPreview(next?.moves ?? null, next);
+                      if (next && claim.moves.length > 1 && !open.includes(row)) {
+                        setOpened({ of: fen, lines: [...open, row] });
+                      }
+                    }}>{label}</button>
+                  <ExplanationSentences sentences={claim.sentences!} selected={sentence}
+                    label={`Evidence for line ${candidate.rank}`} returnLabel="Return to position" board={board}
+                    onPreview={(moves, evidence, marks) => {
+                      example.current = null;
+                      onPreview(moves, evidence ? claim : undefined, marks, evidence);
+                      if (evidence && evidence.moves.length > 1 && !open.includes(row)) {
+                        setOpened({ of: fen, lines: [...open, row] });
+                      }
+                    }} />
+                </div>
+                {claimPreview && <LinePlayback fen={fen} moves={claim.moves} explanation={claim.text} label={label} board={board}
                   active onFrame={frame => {
                     example.current = { claim, moves: frame.moves, marks: frame.marks };
                     onPreview(frame.moves, claim, frame.marks);
@@ -176,7 +191,7 @@ export function EnginePane({ engine, fen, onPlay, onPreview, selectedClaim, boar
           </ol>
           <p className="analysis-line-explanation__source">
             {explanationSources[result.source]}
-            {' '}Hover to highlight the moves. Select an explanation to preview its position.
+            {' '}Select a line label to preview it.
           </p>
         </>}
       </section>}

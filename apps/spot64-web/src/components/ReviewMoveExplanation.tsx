@@ -1,6 +1,7 @@
 import { useState, type ReactNode, type RefObject } from 'react';
 import { ApiClient } from '../api/client';
-import type { GameMoveReviewRead, ReviewBranchRead, ReviewComparisonRead, Visualization } from '../api/types';
+import type { GameMoveReviewRead, ReviewBranchRead, ReviewComparisonRead, SentenceEvidence, Visualization } from '../api/types';
+import { ExplanationSentences } from './ExplanationSentences';
 import { errorNotice } from './ErrorNotice';
 import { LinePlayback } from './LinePlayback';
 import { Button, LoadingLine } from './Primitives';
@@ -9,8 +10,9 @@ interface Props {
   gameId: string;
   move: GameMoveReviewRead;
   preview: string[] | null;
+  pinnedSentence?: SentenceEvidence;
   /** `marks` point at what an example's move does, such as the piece it now defends. */
-  onPreview: (moves: string[] | null, marks?: Visualization[]) => void;
+  onPreview: (moves: string[] | null, marks?: Visualization[], sentence?: SentenceEvidence) => void;
   /** The review board the examples drive. */
   board?: RefObject<HTMLElement | null>;
 }
@@ -23,7 +25,7 @@ function movesOf(line: ReviewBranchRead): string[] {
   return moves;
 }
 
-export function ReviewMoveExplanation({ gameId, move, preview, onPreview, board }: Props) {
+export function ReviewMoveExplanation({ gameId, move, preview, pinnedSentence, onPreview, board }: Props) {
   const [result, setResult] = useState<ReviewComparisonRead | null>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<ReactNode>(null);
@@ -45,9 +47,11 @@ export function ReviewMoveExplanation({ gameId, move, preview, onPreview, board 
   const black = move.mover === 'black';
   const branch = (title: string, line: ReviewBranchRead) => <div role="group" aria-label={title}>
     <h4>{title} · {number}{black ? '…' : '.'} {line.moves[0].san}</h4>
-    <p>{line.explanation}</p>
+    <ExplanationSentences sentences={line.sentences!} selected={pinnedSentence}
+      label={`Evidence: ${title}`} returnLabel="Return to game" board={board}
+      onPreview={(moves, evidence, marks) => { setPlaying(null); onPreview(moves, marks, evidence); }} />
     <LinePlayback fen={move.source_fen} moves={movesOf(line)} explanation={line.explanation} label={title} board={board}
-      active={playing === title && preview !== null}
+      active={!pinnedSentence && playing === title && preview !== null}
       onFrame={frame => { setPlaying(title); onPreview(frame.moves, frame.marks); }}
       onStop={() => { if (playing === title) show(null); }} />
     <details><summary>Show moves on the board</summary>
@@ -56,7 +60,7 @@ export function ReviewMoveExplanation({ gameId, move, preview, onPreview, board 
           const half = index + Number(black);
           const label = `${number + Math.floor(half / 2)}${half % 2 ? '…' : '.'} ${item.san}`;
           const prefix = line.moves.slice(0, index + 1).map(step => step.uci);
-          return <Button key={index} aria-label={`Show ${label}`} aria-pressed={preview?.length === prefix.length && prefix.every((uci, i) => uci === preview[i])}
+          return <Button key={index} aria-label={`Show ${label}`} aria-pressed={!pinnedSentence && preview?.length === prefix.length && prefix.every((uci, i) => uci === preview[i])}
             onClick={() => show(prefix)}>{label}</Button>;
         })}
       </div>
@@ -73,8 +77,8 @@ export function ReviewMoveExplanation({ gameId, move, preview, onPreview, board 
       {branch(result.preferred ? 'You played' : 'You played the engine’s choice', result.played)}
       {result.preferred && branch('The engine preferred', result.preferred)}
       <div className="review-explanation__moves">
-        <Button aria-pressed={preview?.length === 0} onClick={() => show([])}>Before your move</Button>
-        {preview && <Button onClick={() => show(null)}>Return to game</Button>}
+        <Button aria-pressed={!pinnedSentence && preview?.length === 0} onClick={() => show([])}>Before your move</Button>
+        {preview && !pinnedSentence && <Button onClick={() => show(null)}>Return to game</Button>}
       </div>
     </>}
   </section>;

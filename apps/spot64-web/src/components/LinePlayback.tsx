@@ -21,6 +21,9 @@ interface Props {
   markMove?: boolean;
   /** Open at this step, paused, as a preview button does. */
   initialStep?: number;
+  /** Leave the reader at the words when the example opens, but show the board when they step. */
+  keepPlaceOnOpen?: boolean;
+  returnControl?: { label: string; onReturn: () => void };
   /** False once the board shows something else: the example stops and forgets its step. */
   active: boolean;
   /** The board this example drives. On a phone each step brings it into view; with no board nothing scrolls. */
@@ -33,6 +36,14 @@ interface Props {
 /** Room the example's own bar and the phone's bottom bar take at the foot of the window. */
 const BAR_ROOM = 220;
 const PHONE = '(max-width: 959px)';
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+
+const prefersReducedMotion = () => window.matchMedia?.(REDUCED_MOTION).matches ?? false;
+function subscribeReducedMotion(onChange: () => void) {
+  const query = window.matchMedia?.(REDUCED_MOTION);
+  query?.addEventListener?.('change', onChange);
+  return () => query?.removeEventListener?.('change', onChange);
+}
 /** The page's bottom room for the fixed bar, set while an example is active on a phone. */
 export const ROOM = '--line-playback-room';
 
@@ -50,11 +61,13 @@ function bringBoardIntoView(board: HTMLElement | null | undefined) {
 }
 
 /** Start, pause, step through and replay an example line beside the words that explain it. */
-export function LinePlayback({ fen, moves, explanation = '', label, markMove = false, initialStep, active, board, onFrame, onStop }: Props) {
+export function LinePlayback({ fen, moves, explanation = '', label, markMove = false, initialStep, keepPlaceOnOpen = false,
+  returnControl, active, board, onFrame, onStop }: Props) {
   const frames = useMemo(() => playbackFrames(fen, moves, explanation, markMove), [fen, moves, explanation, markMove]);
   const last = frames.length - 1;
   const [step, setStep] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
+  const reducedMotion = useSyncExternalStore(subscribeReducedMotion, prefersReducedMotion);
   const bar = useRef<HTMLDivElement>(null);
   const emit = useRef(onFrame);
   emit.current = onFrame;
@@ -83,10 +96,10 @@ export function LinePlayback({ fen, moves, explanation = '', label, markMove = f
     const start = Math.min(initialStep, last);
     held.current = true;
     claimLinePlayback(id, stop);
-    bringBoardIntoView(board?.current);
+    if (!keepPlaceOnOpen) bringBoardIntoView(board?.current);
     setStep(start);
     emit.current(frames[start]);
-  }, [initialStep, active, last, frames, board, id, stop]);
+  }, [initialStep, active, last, frames, board, id, stop, keepPlaceOnOpen]);
   useEffect(() => {
     if (active) return;
     setStep(null);
@@ -99,6 +112,7 @@ export function LinePlayback({ fen, moves, explanation = '', label, markMove = f
     return () => releaseLinePlayback(id);
   }, [id, stop]);
   useEffect(() => {
+    if (reducedMotion) { setPlaying(false); return; }
     if (!playing || step === null || !active || !mine) return;
     const timer = window.setTimeout(() => {
       const next = step + 1;
@@ -109,7 +123,7 @@ export function LinePlayback({ fen, moves, explanation = '', label, markMove = f
       if (frames[next].focus.length || next === last) setPlaying(false);
     }, step === 0 ? PLAYBACK_START_MS : PLAYBACK_STEP_MS);
     return () => window.clearTimeout(timer);
-  }, [playing, step, frames, last, active, mine]);
+  }, [playing, step, frames, last, active, mine, reducedMotion]);
 
   const shown = active && mine && step !== null ? frames[step] : null;
   const fixed = shown !== null;
@@ -132,7 +146,7 @@ export function LinePlayback({ fen, moves, explanation = '', label, markMove = f
 
   if (last === 0) return null;
   const atPoint = !playing && shown !== null && shown.focus.length > 0 && shown.step < last;
-  const toggle = playing ? 'Pause' : shown === null || shown.step === last ? 'Play example' : 'Continue';
+  const toggle = playing ? 'Pause' : shown === null || shown.step === last || (returnControl && shown.step === 0) ? 'Play example' : 'Continue';
   return <div className="line-playback" role="group" aria-label={`Example: ${label}`} data-active={shown ? 'true' : undefined}>
     <div ref={bar} className="line-playback__bar">
       <p className="line-playback__status" role="status" aria-atomic="true">
@@ -140,18 +154,19 @@ export function LinePlayback({ fen, moves, explanation = '', label, markMove = f
           : shown.step === 0 ? `Start of the example. Move 0 of ${last}.`
             : `Move ${shown.step} of ${last}: ${shown.san}.`}
         {shown?.focus.map(item => <span key={item.square} className="line-playback__point"> {item.sentence}</span>)}
-        {atPoint ? ' Paused here. Continue to see the rest.' : ''}
+        {atPoint && !reducedMotion ? ' Paused here. Continue to see the rest.' : ''}
       </p>
       <div className="line-playback__controls">
-        <Button variant={playing ? 'secondary' : 'primary'} onClick={() => {
+        {!reducedMotion && <Button variant={playing ? 'secondary' : 'primary'} onClick={() => {
           if (playing) { setPlaying(false); return; }
           if (shown === null || shown.step === last) go(0);
           else { claim(); bringBoardIntoView(board?.current); }
           setPlaying(true);
-        }}>{toggle}</Button>
+        }}>{toggle}</Button>}
         <Button disabled={!shown || shown.step === 0} onClick={() => { setPlaying(false); go(shown!.step - 1); }}>Previous move</Button>
         <Button disabled={shown?.step === last} onClick={() => { setPlaying(false); go((shown?.step ?? 0) + 1); }}>Next move</Button>
-        {shown && <Button onClick={() => { go(0); setPlaying(true); }}>Replay</Button>}
+        {shown && !returnControl && !reducedMotion && <Button onClick={() => { go(0); setPlaying(true); }}>Replay</Button>}
+        {returnControl && <Button onClick={returnControl.onReturn}>{returnControl.label}</Button>}
       </div>
     </div>
   </div>;
