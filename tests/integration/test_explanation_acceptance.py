@@ -225,7 +225,7 @@ def test_cli_prints_each_player_and_model_without_writing(tmp_path: Path) -> Non
         "(72%, 95% between 52% and 86%)",
         "    built-in wording: provider_error 1, rejected 4 (illegal_move 1, "
         "unrecognised_claim 3), timeout 2",
-        "  openai/remote: worded 1 of 1 lesson explanations it tried; "
+        "  openai/remote: worded 1 of 1 lesson explanation it tried; "
         "too few to estimate a rate (needs 20)",
         "  ollama/local:a: worded 2 of 3 lesson explanations it tried; "
         "too few to estimate a rate (needs 20)",

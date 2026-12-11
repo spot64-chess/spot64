@@ -1,8 +1,9 @@
 """``spot64-cli narrator stats``: how often each model's lesson wording passed the checks.
 
 The counts come from the saved lessons in the Spot64 database, per player and
-model, as Settings shows them. A SQLite database is opened read-only; the
-command writes nothing and makes no network call of its own.
+model, as Settings shows them. A SQLite database is opened read-only, so its
+saved data is unchanged; SQLite may leave its ``-wal`` and ``-shm`` side files
+beside it. The command makes no network call of its own.
 """
 
 from __future__ import annotations
@@ -97,7 +98,8 @@ def _percent(value: float) -> str:
 
 
 def _summary(entry: ModelAcceptance) -> str:
-    counts = f"{entry.model}: worded {entry.passed} of {entry.tried} lesson explanations it tried"
+    noun = "explanation" if entry.tried == 1 else "explanations"
+    counts = f"{entry.model}: worded {entry.passed} of {entry.tried} lesson {noun} it tried"
     rate = entry.rate
     if rate is None:
         return f"{counts}; too few to estimate a rate (needs {MINIMUM_TRIED_FOR_RATE})"
