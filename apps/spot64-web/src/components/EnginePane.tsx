@@ -170,7 +170,7 @@ export function EnginePane({ engine, fen, onPlay, onPreview, selectedClaim, pinn
                         setOpened({ of: fen, lines: [...open, row] });
                       }
                     }}>{label}</button>
-                  <ExplanationSentences sentences={claim.sentences!} selected={sentence}
+                  <ExplanationSentences sentences={claim.sentences} selected={sentence}
                     label={`Evidence for line ${candidate.rank}`} returnLabel="Return to position" board={board}
                     onPreview={(moves, evidence, marks) => {
                       example.current = null;

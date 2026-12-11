@@ -47,7 +47,7 @@ export function ReviewMoveExplanation({ gameId, move, preview, pinnedSentence, o
   const black = move.mover === 'black';
   const branch = (title: string, line: ReviewBranchRead) => <div role="group" aria-label={title}>
     <h4>{title} · {number}{black ? '…' : '.'} {line.moves[0].san}</h4>
-    <ExplanationSentences sentences={line.sentences!} selected={pinnedSentence}
+    <ExplanationSentences sentences={line.sentences} selected={pinnedSentence}
       label={`Evidence: ${title}`} returnLabel="Return to game" board={board}
       onPreview={(moves, evidence, marks) => { setPlaying(null); onPreview(moves, marks, evidence); }} />
     <LinePlayback fen={move.source_fen} moves={movesOf(line)} explanation={line.explanation} label={title} board={board}
