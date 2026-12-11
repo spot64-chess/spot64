@@ -53,8 +53,8 @@ Four sentences are too few to give a meaningful in-rule false-rejection rate. Th
 | Code | Claims accepted | Explanations fully accepted | Template fallback |
 |---|---|---|---|
 | main before #311 (`3f0c0d8`) | 6,007 | 1,862 | 31.3% |
-| Claims checked at their own move (#312) | 5,992 | 1,851 | 31.7% |
-| Unrecognised chess sentences rejected, and later | 5,227 | 1,476 | 45.5% |
+| Claims checked at their own move (#312, `90ccc78`) | 5,992 | 1,851 | 31.7% |
+| Unrecognised chess sentences rejected, and the later checks of #311 (`b1b86c1`) | 5,227 | 1,476 | 45.5% |
 
 Checking each claim at its own move costs 11 explanations. Rejecting chess sentences no rule can read costs another 375, which is the cost #311 chose: an unchecked claim is not shown.
 
