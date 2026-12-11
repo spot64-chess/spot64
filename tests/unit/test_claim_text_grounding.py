@@ -550,3 +550,39 @@ def test_winning_a_queen_is_not_winning_the_exchange() -> None:
 
 def test_a_named_move_loses_the_piece_the_reply_takes() -> None:
     _validate(HANGING_PIECE, "Ba6 loses the bishop.")
+
+
+# White's bishop later takes Black's loose bishop, so White's king move loses nothing.
+BISHOP_WON_LATER = _scenario(
+    "ev_later_win",
+    "7k/1b6/8/8/8/8/6B1/4K3 w - - 0 1",
+    "Kd2",
+    {
+        "focused_line": ["h8g8", "g2b7"],
+        "focused_multipv": [{"pv": ["h8g8", "g2b7"], "score_cp": 300}],
+    },
+)
+
+
+@pytest.mark.parametrize(
+    ("scenario", "text"),
+    [
+        # The mover's own later capture is not a loss.
+        (BISHOP_WON_LATER, "Kd2 loses the bishop."),
+        (BISHOP_WON_LATER, "Kd2 loses material."),
+        (BISHOP_WON_LATER, "Bxb7 loses the bishop."),
+        # No reply follows the named capture, so no other move may stand in for it.
+        (MISSED_CAPTURE, "Bxg5 loses the queen."),
+        # The reply takes a bishop, not a knight.
+        (HANGING_PIECE, "Ba6 loses the knight."),
+    ],
+)
+def test_a_named_move_loses_only_what_the_opponent_takes(scenario: Scenario, text: str) -> None:
+    with pytest.raises(GroundedExplanationValidationError) as raised:
+        _validate(scenario, text)
+    assert raised.value.reason == "material_not_supported"
+
+
+@pytest.mark.parametrize("text", ["Bxb7 wins the bishop.", "White wins the bishop."])
+def test_the_later_capture_is_still_a_win_for_its_mover(text: str) -> None:
+    _validate(BISHOP_WON_LATER, text)

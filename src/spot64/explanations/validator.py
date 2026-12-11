@@ -1863,17 +1863,27 @@ def _material(match: re.Match[str], facts: _ClaimEvidence) -> None:
         mover = not mover
     preceding = _preceding_named_moves(match, facts)
     anchors = _explicit_anchor(match, facts)
-    # "Ba6 loses the bishop": the named move loses what a later reply takes.
-    replies = [
-        fact
-        for fact in facts.moves
-        if any(_is_prefix(named.prefix, fact.prefix[:-1]) for named in preceding)
-    ]
-    candidates = (replies if loss else preceding) or [
-        fact
-        for fact in facts.moves
-        if not anchors or any(_is_prefix(anchor, fact.prefix[:-1]) for anchor in anchors)
-    ]
+    if loss and preceding:
+        # "Ba6 loses the bishop": the named move loses only what the opponent
+        # takes from its mover afterwards. A named move nobody answers with
+        # such a capture loses nothing, so no other move may stand in for it.
+        candidates = [
+            fact
+            for fact in facts.moves
+            if fact.victim is not None
+            and any(
+                _is_prefix(named.prefix, fact.prefix[:-1])
+                and fact.piece.color != named.piece.color
+                and fact.victim.color == named.piece.color
+                for named in preceding
+            )
+        ]
+    else:
+        candidates = preceding or [
+            fact
+            for fact in facts.moves
+            if not anchors or any(_is_prefix(anchor, fact.prefix[:-1]) for anchor in anchors)
+        ]
     if (
         preceding
         and anchors
