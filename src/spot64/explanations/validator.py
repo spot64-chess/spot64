@@ -28,7 +28,12 @@ from chess_lesson_spec import Explanation, ExplanationClaim, LessonSpec
 
 from spot64.chess.variants import STANDARD, VariantName, board_class
 from spot64.explanations.citations import LineCitation, joined_claim_text, supports_lesson_replay
-from spot64.explanations.claims import ClaimFacts, unrecognised_predicate, unsupported_claim
+from spot64.explanations.claims import (
+    PIECE_MARK,
+    ClaimFacts,
+    unrecognised_predicate,
+    unsupported_claim,
+)
 from spot64.explanations.facts import (
     PIECE_LIST_FIELDS,
     PIECE_SQUARE_FIELDS,
@@ -1164,7 +1169,9 @@ def _check_recognised(
             raise _reject("unsupported_claim", f"advises on captures there are none of: {clause!r}")
         residue = _CAPTURE_ADVICE.sub(lambda match: " " * len(match[0]), residue)
     names = (*catalogue.terms.get(evidence_id, ()), *catalogue.phrases.get(evidence_id, ()))
-    residue = SLOT_TOKEN.sub(" ~ ", residue)
+    residue = SLOT_TOKEN.sub(
+        lambda match: f" {PIECE_MARK} " if match["name"].startswith("piece:") else " ~ ", residue
+    )
     if catalogue.learner_color is not None:
         residue = _claim_prose(residue, catalogue.learner_color)
     word = unrecognised_predicate(residue, names)
@@ -2668,6 +2675,8 @@ _RULES: tuple[tuple[re.Pattern[str], _Handler], ...] = (
     ),
     (re.compile(rf"\b{_SQ}\b"), _square),
 )
+# Rules that only place a named piece on the board; the residue marks where it was.
+_PIECE_MENTIONS: frozenset[_Handler] = frozenset({_piece, _square_piece})
 
 # Chess-looking residue no rule placed: a bare colour word, a square fused into
 # a longer token, a malformed piece move, or castling notation.
@@ -2683,7 +2692,11 @@ def _validate_claim_text(text: str, facts: _ClaimEvidence) -> None:
     for pattern, handler in _RULES:
         for match in pattern.finditer(remaining):
             handler(match, facts)
-        remaining = pattern.sub(lambda match: " " * len(match[0]), remaining)
+        if handler in _PIECE_MENTIONS:
+            # The piece is on the board; what the sentence says it does is checked below.
+            remaining = pattern.sub(lambda match: PIECE_MARK + " " * (len(match[0]) - 1), remaining)
+        else:
+            remaining = pattern.sub(lambda match: " " * len(match[0]), remaining)
     residue = _UNPARSED.search(remaining)
     if residue is not None:
         raise _reject(

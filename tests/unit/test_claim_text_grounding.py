@@ -261,6 +261,13 @@ def test_text_without_chess_predicates_passes() -> None:
         "This is the best plan.",
         "The bishop defends everything.",
         "You chose wisely because it was stronger.",
+        # What a move does to a piece, whatever the verb (#321).
+        "Bxg5 lures the queen away.",
+        "Nf3 pulls the king out.",
+        "Bxg5 drives the queen back.",
+        "Nf3 chases the queen.",
+        "Nf3 coaxes the queen forward.",
+        "The queen is lured away.",
     ],
 )
 def test_unknown_chess_predicate_rejects_claim(text: str) -> None:

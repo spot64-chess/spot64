@@ -944,10 +944,65 @@ CLAIM_PREDICATE = re.compile(
             r"\b(?:draw|draws|drawing|repetition|perpetual|fortress|unbeatable|unstoppable"
             r"|guarantee\w*|inevitabl\w*)\b",
             r"\b(?:every|all)\s+(?:responses?|replies|reply|defen[cs]es?|lines?)\b",
+            # A piece moved by force: "the queen is lured away", "the king is pulled out".
+            r"\b(?:lur(?:e|es|ed|ing)|entic\w*|coax\w*|bait\w*|divert\w*|distract\w*"
+            r"|chas(?:e|es|ed|ing)|kick(?:s|ed|ing)?|drag(?:s|ged|ging)?|harass\w*|dislodg\w*"
+            r"|repel\w*)\b",
+            r"\b(?:pull|pulls|pulled|pulling|push|pushes|pushed|pushing|drive|drives|driven"
+            r"|driving|drove|drawn)\s+(?:out|away|back|forward|off|aside)\b",
         )
     ),
     re.IGNORECASE,
 )
+
+# A piece the text names (a ``{piece:N}`` slot, or a piece word the grammar path
+# placed on the board) that no construction read is marked PIECE_MARK. The word
+# that governs it may only be one that does not act on it: a preposition, a
+# conjunction or a linking verb. "{best} lures {piece:1} away" and "Nf3 chases the
+# queen" put it after a verb no rule reads, whatever the verb, so they state a
+# claim nothing checks.
+PIECE_MARK = "¤"
+_DETERMINER = (
+    r"(?:a|an|the|this|that|these|those|your|my|our|their|his|her|its|both|each|either"
+    r"|every|any|another|other|opponent's|your\s+opponent's)"
+)
+# One or two spaces only: a construction blanked in between (a move, "after Nf3")
+# leaves more, and its words govern nothing here.
+_PIECE_GOVERNOR = re.compile(
+    rf"([A-Za-z'’]+)\s{{1,2}}(?:{_DETERMINER}\s{{1,2}})*{PIECE_MARK}", re.I
+)
+_DETERMINER_WORD = re.compile(_DETERMINER, re.I)
+_NOT_ACTING = frozenset(
+    {
+        # Prepositions.
+        "about", "after", "against", "among", "around", "as", "at", "before", "behind",
+        "beside", "between", "beyond", "by", "concerning", "despite", "during", "following",
+        "for", "from", "in", "including", "into",
+        "involving", "like", "near", "of", "on", "onto", "over", "regarding", "than",
+        "through", "to", "toward", "towards", "under", "unlike", "via", "with", "without",
+        # Conjunctions and relatives.
+        "also", "although", "and", "because", "but", "how", "if", "nor", "or", "since", "so",
+        "then", "though", "when", "where", "whereas", "which", "while", "why", "yet",
+        # Linking and naming verbs, and focus adverbs.
+        "are", "be", "became", "become", "becomes", "been", "being", "especially", "even",
+        "had", "has", "have", "having",
+        "include", "includes", "involve", "involved", "involves", "is", "just", "meant",
+        "means", "namely", "notably", "now", "only", "particularly", "remained", "remains",
+        "specifically", "still", "stayed", "stays", "was", "were",
+        # Looking at a piece is advice, not a claim about it.
+        "notice", "noticed", "notices", "see", "seen", "sees", "saw", "show", "showed",
+        "shown", "shows", "spot", "spots", "spotted", "watch", "watched", "watches",
+    }
+)  # fmt: skip
+
+
+def _piece_acted_on(prose: str) -> str | None:
+    """The word acting on an unread piece mention, else ``None``."""
+    for match in _PIECE_GOVERNOR.finditer(prose):
+        word = match[1].replace("’", "'").lower()
+        if word not in _NOT_ACTING and not _DETERMINER_WORD.fullmatch(word):
+            return match[1]
+    return None
 
 
 def unrecognised_predicate(prose: str, names: Iterable[str] = ()) -> str | None:
@@ -968,7 +1023,9 @@ def unrecognised_predicate(prose: str, names: Iterable[str] = ()) -> str | None:
             rf"\b{words}\b", lambda match: " " * len(match[0]), remaining, flags=re.I
         )
     found = CLAIM_PREDICATE.search(remaining)
-    return " ".join(found[0].split()) if found else None
+    if found:
+        return " ".join(found[0].split())
+    return _piece_acted_on(remaining)
 
 
 __all__ = [
@@ -977,6 +1034,7 @@ __all__ = [
     "CLAIM_RULES",
     "EQUAL_CP",
     "FACTOR_TOPICS",
+    "PIECE_MARK",
     "WINNING_CP",
     "Claim",
     "ClaimFacts",

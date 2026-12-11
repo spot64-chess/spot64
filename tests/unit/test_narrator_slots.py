@@ -166,6 +166,41 @@ def test_unchecked_chess_advice_falls_back() -> None:
     assert raised.value.reason == "unrecognised_claim"
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "{best} lures {piece:1} away.",
+        "{best} pulls {piece:1} out.",
+        "{best} drags {piece:1} into the open.",
+        "{best} drives {piece:1} back.",
+        "{best} chases {piece:1}.",
+        "{best} kicks {piece:1}.",
+        "{best} pushes {piece:1} back.",
+        "{best} forces {piece:1} to move.",
+        "{best} entices {piece:1} forward.",
+        # Any verb: the rule does not depend on a word list.
+        "{best} coaxes {piece:1} forward.",
+        "{piece:1} is lured away.",
+    ],
+)
+def test_an_unchecked_action_on_a_piece_falls_back(text: str) -> None:
+    """What a move does to a piece is a claim no rule reads (#321)."""
+    assert _reason(text) == "unrecognised_claim"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Keep an eye on {piece:1}.",
+        "Look at {piece:1} before you decide.",
+        "{piece:1} was there for you.",
+        "You played {played}, but {capture:best}.",
+    ],
+)
+def test_naming_a_piece_without_acting_on_it_still_passes(text: str) -> None:
+    _render(text)
+
+
 def test_rendered_claims_keep_their_contract_fields() -> None:
     context, evidence_id = _context()
     explanation = validate_generated_explanation(
