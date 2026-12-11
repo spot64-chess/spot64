@@ -523,3 +523,66 @@ def test_an_equal_trade_wins_no_material(text: str) -> None:
     with pytest.raises(GroundedExplanationValidationError) as raised:
         _validate(QUEEN_TRADE, text)
     assert raised.value.reason == "material_not_supported"
+
+
+# A bishop takes a rook and the king takes back: White wins the exchange.
+EXCHANGE_WON = _scenario(
+    "ev_exchange",
+    "7k/6r1/8/8/8/8/1B6/4K3 w - - 0 1",
+    "Kd2",
+    {"fast_line": ["b2g7", "h8g7"], "best_move": "b2g7"},
+)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Over this line White wins the exchange.", "1.Bxg7+ wins the exchange."],
+)
+def test_a_rook_for_a_minor_piece_wins_the_exchange(text: str) -> None:
+    _validate(EXCHANGE_WON, text)
+
+
+def test_winning_a_queen_is_not_winning_the_exchange() -> None:
+    with pytest.raises(GroundedExplanationValidationError) as raised:
+        _validate(MISSED_CAPTURE, "You win the exchange.")
+    assert raised.value.reason == "material_not_supported"
+
+
+def test_a_named_move_loses_the_piece_the_reply_takes() -> None:
+    _validate(HANGING_PIECE, "Ba6 loses the bishop.")
+
+
+# White's bishop later takes Black's loose bishop, so White's king move loses nothing.
+BISHOP_WON_LATER = _scenario(
+    "ev_later_win",
+    "7k/1b6/8/8/8/8/6B1/4K3 w - - 0 1",
+    "Kd2",
+    {
+        "focused_line": ["h8g8", "g2b7"],
+        "focused_multipv": [{"pv": ["h8g8", "g2b7"], "score_cp": 300}],
+    },
+)
+
+
+@pytest.mark.parametrize(
+    ("scenario", "text"),
+    [
+        # The mover's own later capture is not a loss.
+        (BISHOP_WON_LATER, "Kd2 loses the bishop."),
+        (BISHOP_WON_LATER, "Kd2 loses material."),
+        (BISHOP_WON_LATER, "Bxb7 loses the bishop."),
+        # No reply follows the named capture, so no other move may stand in for it.
+        (MISSED_CAPTURE, "Bxg5 loses the queen."),
+        # The reply takes a bishop, not a knight.
+        (HANGING_PIECE, "Ba6 loses the knight."),
+    ],
+)
+def test_a_named_move_loses_only_what_the_opponent_takes(scenario: Scenario, text: str) -> None:
+    with pytest.raises(GroundedExplanationValidationError) as raised:
+        _validate(scenario, text)
+    assert raised.value.reason == "material_not_supported"
+
+
+@pytest.mark.parametrize("text", ["Bxb7 wins the bishop.", "White wins the bishop."])
+def test_the_later_capture_is_still_a_win_for_its_mover(text: str) -> None:
+    _validate(BISHOP_WON_LATER, text)

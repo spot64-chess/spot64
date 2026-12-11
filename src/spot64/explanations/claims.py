@@ -940,6 +940,10 @@ CLAIM_PREDICATE = re.compile(
             r"\b(?:drop|drops|dropped|dropping|fell|falls|fall|falling|rose|rises|rise|rising"
             r"|improv\w*|worsen\w*|deteriorat\w*|declin\w*|increas\w*|decreas\w*)\b",
             r"(?:'s|'re|\b(?:is|are|was|were|be|been|stays?|remains?))\s+(?:\w+\s+)?(?:up|down)\b",
+            # Game outcomes and certainty no evidence line can prove.
+            r"\b(?:draw|draws|drawing|repetition|perpetual|fortress|unbeatable|unstoppable"
+            r"|guarantee\w*|inevitabl\w*)\b",
+            r"\b(?:every|all)\s+(?:responses?|replies|reply|defen[cs]es?|lines?)\b",
         )
     ),
     re.IGNORECASE,
