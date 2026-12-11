@@ -89,3 +89,67 @@ test('phone: after a move the feedback and the next step are on screen together'
   await expectReachable(page.getByRole('button', { name: 'Next lesson', exact: true }));
   await expect(page.getByText('You played e4. The best reply is e5.')).toBeAttached();
 });
+
+for (const phone of [false, true]) {
+  test.describe(phone ? 'phone lesson' : 'desktop lesson', () => {
+    test.use({
+      viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+      hasTouch: phone,
+    });
+
+    test('sentence evidence returns to the existing answer', async ({ page }) => {
+      const text = 'd4 claims the centre.';
+      const historical = { ...lesson, lesson_id: '00000000-0000-0000-0000-000000000002' };
+      let attempts = 0;
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.route('**/v1/learning/session?*', route => route.fulfill({ json: {
+        session_id: 'study-1', lessons: [{ ...lesson, explanation: { text } }, historical],
+        move_choices: {}, contexts: {}, attempts_used: { [lesson.lesson_id]: 0, [historical.lesson_id]: 0 },
+        explanation_outcomes: { [lesson.lesson_id]: { kind: 'accepted', model: 'fixture', reason: null } },
+        explanation_sentences: {
+          [lesson.lesson_id]: [{ text, kind: 'line', detail: 'd4', origin_fen: lesson.source.fen, moves: ['d2d4'] }],
+          [historical.lesson_id]: [{ text: historical.explanation.text, kind: 'unavailable', moves: [] }],
+        },
+      } }));
+      await page.route('**/v1/learning/lesson-attempts', route => {
+        attempts++;
+        return route.fulfill({ json: { id: 'correct', success: true, attempts_used: 1, reply_uci: 'e7e5' } });
+      });
+      await page.goto('/training');
+      const board = page.getByTestId('lesson-board');
+      await expect(board).toBeVisible();
+      await expect(page.getByTestId('lesson-explanation')).toHaveCount(0);
+      await page.getByRole('button', { name: 'Type a move' }).click();
+      await page.getByRole('textbox', { name: 'Move (UCI or SAN)' }).fill('e4');
+      await page.getByRole('button', { name: 'Make move' }).click();
+
+      const explanation = page.getByTestId('lesson-explanation');
+      const show = explanation.getByRole('button', { name: 'Show evidence' });
+      if (phone) await show.tap(); else await show.press('Enter');
+      await expect(explanation.getByText('Wording: AI model (fixture).')).toBeAttached();
+      if (!phone) await expect(explanation.getByRole('button', { name: 'Hide evidence' })).toBeFocused();
+      const clip = explanation.getByRole('group', { name: 'Example: Lesson evidence' });
+      await expect(clip.getByRole('status')).toHaveText('Start of the example. Move 0 of 1.');
+      await expect(clip.getByRole('button', { name: 'Play example' })).toHaveCount(0);
+      const step = clip.getByRole('button', { name: 'Next move' });
+      if (phone) await step.tap(); else await step.press('Enter');
+      await expect(clip.getByRole('status')).toHaveText('Move 1 of 1: d4.');
+      const pieces = page.locator('[aria-label="Pieces by square"]');
+      await expect(pieces).toContainText('d4: White pawn');
+      await expect(pieces).not.toContainText('e4: White pawn');
+      const back = clip.getByRole('button', { name: 'Return to lesson' });
+      if (phone) await back.tap(); else await back.press('Enter');
+      await expect(show).toBeFocused();
+      await expect(pieces).toContainText('e4: White pawn');
+      await expect(pieces).toContainText('e5: Black pawn');
+      await expect(page.getByTestId('lesson-feedback')).toHaveText('Correct.');
+      expect(attempts).toBe(1);
+
+      await page.getByTestId('next-lesson-button').click();
+      await movePiece(page, board, 'e2', 'e4');
+      await expect(explanation.getByText('No wording source was recorded.')).toBeVisible();
+      await expect(explanation.getByText('Evidence unavailable')).toBeVisible();
+      await expect(show).toHaveCount(0);
+    });
+  });
+}

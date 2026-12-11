@@ -1737,6 +1737,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
         <div className="play-review" ref={interruptionPanel} tabIndex={-1} role="region" aria-label="Coach review">
         <CriticalMomentReview
           lesson={criticalInterruption.lesson}
+          evidence={criticalInterruption}
           opportunityId={criticalInterruption.opportunity_id}
           sessionId={criticalInterruption.study_session_id}
           onComplete={resumeAfterCriticalReview}

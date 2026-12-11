@@ -390,7 +390,8 @@ export function PuzzlesScreen() {
       hidden={mode !== 'mistakes' || mistake?.moment.lesson_id !== entry.moment.lesson_id}
       onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented) setMistake(null); }}>
       <Button onClick={() => setMistake(null)}>Close retry</Button>
-      <CriticalMomentReview lesson={entry.moment.lesson}
+      <CriticalMomentReview lesson={entry.moment.lesson} evidence={entry.moment}
+        visible={mode === 'mistakes' && mistake?.moment.lesson_id === entry.moment.lesson_id}
         opportunityId={entry.moment.lesson_id} sessionId={entry.session_id}
         initialAttemptsUsed={entry.moment.attempts_used} initialAttemptsRemaining={entry.moment.attempts_remaining}
         onAttemptRecorded={used => setMistakes(current => current ? { ...current, items: current.items.map(item =>

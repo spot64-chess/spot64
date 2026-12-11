@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- In saved lessons, **Show evidence** replays the moves behind a sentence without changing your answer. Lessons show where the wording came from when a source was recorded, and say when evidence is unavailable.
 - The Analysis Board and Game Review APIs now include the evidence behind each sentence, with a replay that stops where the sentence makes its point.
 - On the Analysis Board and in Game Review, **Show evidence** beside a sentence opens the fact behind it and replays its moves on the board, paused at the start, until you return to the game. Sentences that are advice, or whose proof could not be recovered, say so and have no replay.
 - **Settings → Explanations** shows, for each language model, how many of your saved lessons it worded, how many it tried, and why the rest used the built-in wording, with a rate from 20 tried explanations; `spot64-cli narrator stats` prints the same counts.

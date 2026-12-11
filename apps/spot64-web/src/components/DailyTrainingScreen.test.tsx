@@ -98,6 +98,50 @@ describe('DailyTrainingScreen', () => {
     expect(screen.getByTestId('loading-indicator')).toBeInTheDocument();
   });
 
+  it('shows evidence only after the answer and restores the learner’s position and result', async () => {
+    const text = 'd4 claims the centre.';
+    vi.mocked(ApiClient.getTrainingSession).mockResolvedValueOnce({
+      session_id: 'session-1', contexts: {}, move_choices: {}, attempts_used: { 'lesson-1': 0, 'lesson-2': 0 },
+      lessons: [{ ...mockLesson, explanation: { text } }, { ...mockLesson, lesson_id: 'lesson-2' }],
+      explanation_sentences: { 'lesson-1': [{
+        text, kind: 'line', detail: 'd4', origin_fen: mockLesson.source.fen, moves: ['d2d4'],
+      }] },
+      explanation_outcomes: { 'lesson-1': { kind: 'not_attempted', model: null, reason: null } },
+    });
+    vi.mocked(ApiClient.recordLessonAttempt).mockResolvedValueOnce({
+      success: true, attempts_used: 1,
+    } as LessonAttemptRead);
+    render(<DailyTrainingScreen />);
+    const board = await screen.findByTestId('submit-daily-move');
+    expect(screen.queryByRole('button', { name: 'Show evidence' })).not.toBeInTheDocument();
+    fireEvent.click(board);
+    const show = await screen.findByRole('button', { name: 'Show evidence' });
+    const answer = board.getAttribute('data-fen');
+    expect(board).toHaveAttribute('data-last-move', 'e2e4');
+
+    show.focus();
+    fireEvent.click(show);
+    expect(show).toHaveFocus();
+    expect(board).toHaveAttribute('data-fen', mockLesson.source.fen);
+    fireEvent.click(screen.getByRole('button', { name: 'Next move' }));
+    expect(board).toHaveAttribute('data-last-move', 'd2d4');
+    expect(board).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Return to lesson' }));
+    expect(show).toHaveFocus();
+    expect(board).toHaveAttribute('data-fen', answer);
+    expect(board).toHaveAttribute('data-last-move', 'e2e4');
+    expect(screen.getByTestId('lesson-feedback')).toHaveTextContent('Correct.');
+    expect(screen.getByText('1 of 3 tries used')).toBeVisible();
+    expect(ApiClient.recordLessonAttempt).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(show);
+    fireEvent.click(screen.getByTestId('next-lesson-button'));
+    expect(screen.queryByRole('group', { name: 'Example: Lesson evidence' })).not.toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Lesson progress' })).toHaveTextContent('Lesson 2 of 2');
+    expect(screen.getByTestId('submit-daily-move')).toHaveAttribute('data-fen', mockLesson.source.fen);
+  });
+
   it('renders lesson and advances progress', async () => {
     render(<DailyTrainingScreen />);
 
@@ -524,10 +568,8 @@ describe('DailyTrainingScreen', () => {
       fireEvent.click(submit);
 
       expect(await screen.findByTestId('lesson-explanation')).toHaveTextContent('The central pawn move is sound.');
-      const disclosure = screen.getByText('Show continuation');
-      expect(disclosure.closest('details')!.open).toBe(false);
-      fireEvent.click(disclosure);
-      expect(screen.getByText('e4 e5 Nf3')).toBeVisible();
+      expect(screen.getByText('Evidence unavailable')).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Show evidence' })).not.toBeInTheDocument();
       expect(screen.getByTestId('lesson-feedback')).toHaveTextContent(
         mode === 'review' ? 'is not one of the good moves here.' : 'd4 is the move from your game.',
       );
