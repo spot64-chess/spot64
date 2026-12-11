@@ -267,6 +267,9 @@ def test_text_without_chess_predicates_passes() -> None:
         "Bxg5 drives the queen back.",
         "Nf3 chases the queen.",
         "Nf3 coaxes the queen forward.",
+        "Nf3 goes after the queen.",
+        "Bxg5 takes aim at the queen.",
+        "Nf3 closes in on the queen.",
         "The queen is lured away.",
     ],
 )
@@ -274,6 +277,11 @@ def test_unknown_chess_predicate_rejects_claim(text: str) -> None:
     with pytest.raises(GroundedExplanationValidationError) as raised:
         _validate(MISSED_CAPTURE, text)
     assert raised.value.reason == "unrecognised_claim"
+
+
+@pytest.mark.parametrize("text", ["Never overlook the queen.", "Use the queen."])
+def test_advice_naming_one_piece_passes(text: str) -> None:
+    _validate(MISSED_CAPTURE, text)
 
 
 @pytest.mark.parametrize(

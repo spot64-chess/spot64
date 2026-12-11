@@ -180,6 +180,10 @@ def test_unchecked_chess_advice_falls_back() -> None:
         "{best} entices {piece:1} forward.",
         # Any verb: the rule does not depend on a word list.
         "{best} coaxes {piece:1} forward.",
+        "{best} goes after {piece:1}.",
+        "{best} closes in on {piece:1}.",
+        "{best} zeroes in on {piece:1}.",
+        "{piece:1} is tempted forward by {best}.",
         "{piece:1} is lured away.",
     ],
 )
@@ -195,6 +199,13 @@ def test_an_unchecked_action_on_a_piece_falls_back(text: str) -> None:
         "Look at {piece:1} before you decide.",
         "{piece:1} was there for you.",
         "You played {played}, but {capture:best}.",
+        # Advice that names one piece relates it to nothing.
+        "Use {piece:1}.",
+        "Don't forget {piece:1}.",
+        "Never overlook {piece:1}.",
+        "Remember {piece:1} next time.",
+        "Count {piece:1} before you move.",
+        "Ask what {piece:1} is doing.",
     ],
 )
 def test_naming_a_piece_without_acting_on_it_still_passes(text: str) -> None:

@@ -29,6 +29,7 @@ from chess_lesson_spec import Explanation, ExplanationClaim, LessonSpec
 from spot64.chess.variants import STANDARD, VariantName, board_class
 from spot64.explanations.citations import LineCitation, joined_claim_text, supports_lesson_replay
 from spot64.explanations.claims import (
+    MOVE_MARK,
     PIECE_MARK,
     ClaimFacts,
     unrecognised_predicate,
@@ -2675,8 +2676,13 @@ _RULES: tuple[tuple[re.Pattern[str], _Handler], ...] = (
     ),
     (re.compile(rf"\b{_SQ}\b"), _square),
 )
-# Rules that only place a named piece on the board; the residue marks where it was.
-_PIECE_MENTIONS: frozenset[_Handler] = frozenset({_piece, _square_piece})
+# Rules that only check a named piece or move; the residue marks where it was.
+_MENTION_MARKS: dict[_Handler, str] = {
+    _piece: PIECE_MARK,
+    _square_piece: PIECE_MARK,
+    _san_move: MOVE_MARK,
+    _uci_move: MOVE_MARK,
+}
 
 # Chess-looking residue no rule placed: a bare colour word, a square fused into
 # a longer token, a malformed piece move, or castling notation.
@@ -2692,9 +2698,10 @@ def _validate_claim_text(text: str, facts: _ClaimEvidence) -> None:
     for pattern, handler in _RULES:
         for match in pattern.finditer(remaining):
             handler(match, facts)
-        if handler in _PIECE_MENTIONS:
-            # The piece is on the board; what the sentence says it does is checked below.
-            remaining = pattern.sub(lambda match: PIECE_MARK + " " * (len(match[0]) - 1), remaining)
+        mark = _MENTION_MARKS.get(handler)
+        if mark is not None:
+            # The piece or move is checked; how the sentence relates it is checked below.
+            remaining = pattern.sub(lambda match: mark + " " * (len(match[0]) - 1), remaining)
         else:
             remaining = pattern.sub(lambda match: " " * len(match[0]), remaining)
     residue = _UNPARSED.search(remaining)

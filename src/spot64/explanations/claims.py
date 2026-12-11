@@ -38,6 +38,7 @@ import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import cache
+from itertools import pairwise
 
 from spot64.explanations.factor_facts import FactorChange
 from spot64.explanations.factors import PARTS
@@ -955,53 +956,55 @@ CLAIM_PREDICATE = re.compile(
     re.IGNORECASE,
 )
 
-# A piece the text names (a ``{piece:N}`` slot, or a piece word the grammar path
-# placed on the board) that no construction read is marked PIECE_MARK. The word
-# that governs it may only be one that does not act on it: a preposition, a
-# conjunction or a linking verb. "{best} lures {piece:1} away" and "Nf3 chases the
-# queen" put it after a verb no rule reads, whatever the verb, so they state a
-# claim nothing checks.
+# Mentions no construction read: PIECE_MARK for a named piece (a ``{piece:N}`` slot,
+# or a piece word the grammar path placed on the board), MOVE_MARK for a move the
+# grammar path placed, "~" for any other slot. A clause that names a piece next to
+# another mention and joins them with any word outside _JOINING states how the two
+# relate: "{best} lures {piece:1} away", "Nf3 goes after the queen", "{piece:1} is
+# tempted forward by {best}". No rule reads that relation, whatever the verb, so it
+# is a claim nothing checks. A piece named on its own ("Use {piece:1}.", "Never
+# overlook the queen.") relates it to nothing and stays advice.
 PIECE_MARK = "¤"
-_DETERMINER = (
-    r"(?:a|an|the|this|that|these|those|your|my|our|their|his|her|its|both|each|either"
-    r"|every|any|another|other|opponent's|your\s+opponent's)"
-)
-# One or two spaces only: a construction blanked in between (a move, "after Nf3")
-# leaves more, and its words govern nothing here.
-_PIECE_GOVERNOR = re.compile(
-    rf"([A-Za-z'’]+)\s{{1,2}}(?:{_DETERMINER}\s{{1,2}})*{PIECE_MARK}", re.I
-)
-_DETERMINER_WORD = re.compile(_DETERMINER, re.I)
-_NOT_ACTING = frozenset(
+MOVE_MARK = "†"
+_MENTION = re.compile(f"[~{MOVE_MARK}{PIECE_MARK}]")
+_CLAUSE_END = re.compile(r"[.;:!?]")
+_WORD = re.compile(r"[A-Za-z'’]+")
+_JOINING = frozenset(
     {
+        # Articles, determiners and possessives.
+        "a", "an", "another", "any", "both", "each", "either", "every", "her", "his",
+        "its", "my", "other", "our", "that", "the", "their", "these", "this", "those",
+        "your",
         # Prepositions.
         "about", "after", "against", "among", "around", "as", "at", "before", "behind",
-        "beside", "between", "beyond", "by", "concerning", "despite", "during", "following",
-        "for", "from", "in", "including", "into",
-        "involving", "like", "near", "of", "on", "onto", "over", "regarding", "than",
-        "through", "to", "toward", "towards", "under", "unlike", "via", "with", "without",
+        "beside", "between", "beyond", "by", "concerning", "despite", "during",
+        "following", "for", "from", "in", "including", "into", "involving", "like",
+        "near", "of", "on", "onto", "over", "regarding", "than", "through", "to",
+        "toward", "towards", "under", "unlike", "via", "with", "without",
         # Conjunctions and relatives.
-        "also", "although", "and", "because", "but", "how", "if", "nor", "or", "since", "so",
-        "then", "though", "when", "where", "whereas", "which", "while", "why", "yet",
-        # Linking and naming verbs, and focus adverbs.
-        "are", "be", "became", "become", "becomes", "been", "being", "especially", "even",
-        "had", "has", "have", "having",
-        "include", "includes", "involve", "involved", "involves", "is", "just", "meant",
-        "means", "namely", "notably", "now", "only", "particularly", "remained", "remains",
-        "specifically", "still", "stayed", "stays", "was", "were",
-        # Looking at a piece is advice, not a claim about it.
-        "notice", "noticed", "notices", "see", "seen", "sees", "saw", "show", "showed",
-        "shown", "shows", "spot", "spots", "spotted", "watch", "watched", "watches",
+        "also", "although", "and", "because", "but", "how", "if", "nor", "or", "since",
+        "so", "then", "though", "when", "where", "whereas", "which", "while", "why",
+        "yet",
+        # Pronouns.
+        "he", "i", "it", "me", "she", "they", "them", "us", "we", "you",
+        # Forms of "to be", naming the parts of an idea, and focus words.
+        "am", "are", "be", "been", "being", "is", "was", "were", "include", "included",
+        "includes", "involve", "involved", "involves", "especially", "even", "just",
+        "namely", "not", "notably", "only", "particularly", "specifically",
     }
 )  # fmt: skip
 
 
-def _piece_acted_on(prose: str) -> str | None:
-    """The word acting on an unread piece mention, else ``None``."""
-    for match in _PIECE_GOVERNOR.finditer(prose):
-        word = match[1].replace("’", "'").lower()
-        if word not in _NOT_ACTING and not _DETERMINER_WORD.fullmatch(word):
-            return match[1]
+def _unread_relation(prose: str) -> str | None:
+    """The first word that relates an unread piece mention to another, else ``None``."""
+    for clause in _CLAUSE_END.split(prose):
+        mentions = list(_MENTION.finditer(clause))
+        for left, right in pairwise(mentions):
+            if PIECE_MARK not in (left[0], right[0]):
+                continue
+            for word in _WORD.finditer(clause, left.end(), right.start()):
+                if word[0].replace("’", "'").lower() not in _JOINING:
+                    return word[0]
     return None
 
 
@@ -1025,7 +1028,7 @@ def unrecognised_predicate(prose: str, names: Iterable[str] = ()) -> str | None:
     found = CLAIM_PREDICATE.search(remaining)
     if found:
         return " ".join(found[0].split())
-    return _piece_acted_on(remaining)
+    return _unread_relation(remaining)
 
 
 __all__ = [
@@ -1034,6 +1037,7 @@ __all__ = [
     "CLAIM_RULES",
     "EQUAL_CP",
     "FACTOR_TOPICS",
+    "MOVE_MARK",
     "PIECE_MARK",
     "WINNING_CP",
     "Claim",
