@@ -24,6 +24,7 @@ from spot64.chess.positions.models import Position
 from spot64.content.models import LessonAttempt, StudySession
 from spot64.content.puzzle_practice import lock_puzzle_player
 from spot64.explanations.assembly import ExplanationOutcome
+from spot64.explanations.sentence_evidence import SentenceEvidence
 from spot64.learning.diagnosis.visibility import visible_game_lesson
 from spot64.learning.evaluation.transfer_measurement import (
     PRODUCTION_TRANSFER_LIFECYCLE_PREFIX,
@@ -80,6 +81,7 @@ class TrainingSessionRead(BaseModel):
     attempts_used: dict[str, int]
     contexts: dict[str, LessonContext] = Field(default_factory=dict)
     explanation_outcomes: dict[str, ExplanationOutcome] = Field(default_factory=dict)
+    explanation_sentences: dict[str, list[SentenceEvidence]] = Field(default_factory=dict)
 
 
 class LessonAttemptCreate(BaseModel):
@@ -177,6 +179,7 @@ def _reverify_persisted_lesson(
     *,
     allow_fallback: bool,
     for_display: bool = False,
+    sentences: list[SentenceEvidence] | None = None,
 ) -> tuple[LessonSpec | None, bool]:
     used_fallback = False
     spec = read_stored_lesson(opportunity, db)
@@ -207,7 +210,7 @@ def _reverify_persisted_lesson(
         opportunity.lesson_spec = verified_spec
     # Validate the final player response, including any regenerated hint drawings.
     if for_display:
-        return visible_game_lesson(opportunity, db), used_fallback
+        return visible_game_lesson(opportunity, db, sentences=sentences), used_fallback
     return spec, used_fallback
 
 
@@ -452,11 +455,13 @@ def get_training_session(
         key = (source_kind, lesson_id)
         other_attempt_counts[key] = other_attempt_counts.get(key, 0) + int(count)
     fallbacks_remaining = 1
+    available_sentences: dict[str, list[SentenceEvidence]] = {}
     for opportunity in opportunities:
         schedule = state.active_reviews.get(str(opportunity.id))
         if schedule is None:
             continue
-        spec = visible_game_lesson(opportunity, db)
+        sentences: list[SentenceEvidence] = []
+        spec = visible_game_lesson(opportunity, db, sentences=sentences)
         if spec is None or opportunity.verification_status == "invalid":
             continue
         if mode == "safe_or_blunder":
@@ -472,6 +477,7 @@ def get_training_session(
                 db,
                 allow_fallback=fallbacks_remaining > 0,
                 for_display=True,
+                sentences=sentences,
             )
             if used_fallback:
                 fallbacks_remaining -= 1
@@ -482,6 +488,7 @@ def get_training_session(
                 continue
             spec.diagnosis.secondary = []
         spec.lesson_id = str(opportunity.id)
+        available_sentences[spec.lesson_id] = sentences
         is_due = schedule.is_due(now)
         weakness_severity = compute_weakness_severity(state.skill_for(schedule.skill_id))
         priority = PriorityFactors(
@@ -556,6 +563,11 @@ def get_training_session(
         },
         contexts=contexts,
         explanation_outcomes=explanation_outcomes,
+        explanation_sentences={
+            item["id"]: available_sentences[item["id"]]
+            for item in composed_session
+            if item["type"] != "transfer"
+        },
     )
 
 

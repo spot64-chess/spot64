@@ -5,7 +5,7 @@ from uuid import UUID
 
 import chess
 from chess_lesson_spec import LessonSpec
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlmodel import Session, col, select
 
@@ -21,6 +21,7 @@ from spot64.chess.games.models import Game
 from spot64.chess.positions.models import Position
 from spot64.content.models import LessonAttempt, StudySession
 from spot64.explanations.assembly import ExplanationOutcome
+from spot64.explanations.sentence_evidence import SentenceEvidence
 from spot64.learning.diagnosis.visibility import visible_game_lesson
 from spot64.learning.scheduling.spaced_repetition import ReviewSchedule
 from spot64.learning.sparring import SparringAttemptRead, project_sparring, winning_position
@@ -71,6 +72,7 @@ class ReviewKeyMomentRead(BaseModel):
     attempts_used: int
     attempts_remaining: int
     explanation_outcome: ExplanationOutcome | None = None
+    explanation_sentences: list[SentenceEvidence] = Field(default_factory=list)
 
 
 class ReviewGoodMomentRead(BaseModel):
@@ -182,8 +184,9 @@ def _key_moments(
             schedule = session.get(ReviewSchedule, (game.owner_player_id, str(opportunity.id)))
             if schedule is None or visible_game_lesson(opportunity, session) is None:
                 continue
+            sentences: list[SentenceEvidence] = []
             spec, _ = _reverify_persisted_lesson(
-                opportunity, session, allow_fallback=False, for_display=True
+                opportunity, session, allow_fallback=False, for_display=True, sentences=sentences
             )
             session.add(opportunity)
             if (
@@ -208,6 +211,7 @@ def _key_moments(
                     lesson_id=str(opportunity.id),
                     lesson=spec,
                     explanation_outcome=saved_explanation_outcome(opportunity),
+                    explanation_sentences=sentences,
                     attempts_used=attempts,
                     attempts_remaining=max(0, spec.interaction.maximum_attempts - attempts),
                 )

@@ -19,6 +19,7 @@ from spot64.chess.games.models import Game
 from spot64.chess.positions.models import Position
 from spot64.content.models import ContentAttempt, ContentItem, LessonAttempt, StudySession
 from spot64.content.puzzle_runs import PuzzleRun
+from spot64.explanations.sentence_evidence import SentenceEvidence
 from spot64.learning.evidence.composer import DIAGNOSIS_RULE_VERSION
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.profiling.models import SkillState
@@ -370,10 +371,15 @@ def test_start_reverifies_once_reuses_review_session_and_preserves_lifetime_assi
         *,
         allow_fallback: bool,
         for_display: bool = False,
+        sentences: list[SentenceEvidence] | None = None,
     ) -> tuple[LessonSpec | None, bool]:
         calls.append((opportunity.id, allow_fallback))
         return reverify(
-            opportunity, session, allow_fallback=allow_fallback, for_display=for_display
+            opportunity,
+            session,
+            allow_fallback=allow_fallback,
+            for_display=for_display,
+            sentences=sentences,
         )
 
     monkeypatch.setattr(mistakes_api, "_reverify_persisted_lesson", counted)

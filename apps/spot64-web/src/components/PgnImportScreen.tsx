@@ -2,7 +2,7 @@ import { errorNotice } from './ErrorNotice';
 import type { ReactNode } from 'react';
 import { useState, useRef, useEffect } from 'react';
 import { ApiClient, DuplicateGameError, ensurePlayerAuthorization, getOrCreatePlayerId, getStoredPlayerId } from '../api/client';
-import type { LessonSpec, OnlineGameImportResponse, OnlineGameSource } from '../api/types';
+import type { GameLearningSessionRead, LessonSpec, OnlineGameImportResponse, OnlineGameSource } from '../api/types';
 import { CriticalMomentReview } from './CriticalMomentReview';
 import { skillLabel } from '../labels';
 import { Button, Panel } from './Primitives';
@@ -89,6 +89,7 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
   }, []);
 
   const [lessons, setLessons] = useState<LessonSpec[]>([]);
+  const [wording, setWording] = useState<Pick<GameLearningSessionRead, 'explanation_outcomes' | 'explanation_sentences'>>({});
   const [skillNames, setSkillNames] = useState<Record<string, string>>({});
   const [selectedLesson, setSelectedLesson] = useState<LessonSpec | null>(null);
   const [lessonSessionId, setLessonSessionId] = useState<string | null>(null);
@@ -116,6 +117,7 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
     setNotice(null);
     setStatusText('Creating game...');
     setLessons([]);
+    setWording({});
     
     try {
       let playerId = getOrCreatePlayerId();
@@ -152,6 +154,7 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
       setAnalyzedGameId(game.id);
       setSkillNames(learningSession.skill_names);
       setLessons(verifiedLessons);
+      setWording({ explanation_outcomes: learningSession.explanation_outcomes, explanation_sentences: learningSession.explanation_sentences });
       setStatusText(null);
     } catch (e: unknown) {
       if (!signal.aborted) {
@@ -175,6 +178,10 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
         <CriticalMomentReview
           lesson={selectedLesson}
           opportunityId={selectedLesson.lesson_id}
+          evidence={{
+            explanation_outcome: wording.explanation_outcomes?.[selectedLesson.lesson_id],
+            explanation_sentences: wording.explanation_sentences?.[selectedLesson.lesson_id],
+          }}
           sessionId={lessonSessionId}
           onComplete={() => setSelectedLesson(null)}
         />

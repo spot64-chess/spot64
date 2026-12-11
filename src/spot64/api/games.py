@@ -59,6 +59,7 @@ from spot64.chess.variants import (
 from spot64.content.models import StudySession
 from spot64.content.puzzle_practice import lock_puzzle_player
 from spot64.explanations.assembly import ExplanationOutcome
+from spot64.explanations.sentence_evidence import SentenceEvidence
 from spot64.explanations.settings import (
     local_explanation_owner_generation,
     read_local_explanation_provider,
@@ -175,6 +176,7 @@ class GameLearningSessionRead(BaseModel):
     session_id: str | None
     lessons: list[LessonSpec]
     explanation_outcomes: dict[str, ExplanationOutcome] = Field(default_factory=dict)
+    explanation_sentences: dict[str, list[SentenceEvidence]] = Field(default_factory=dict)
     next_cursor: str | None
     # A name for every lesson diagnosis code in ``lessons``.
     skill_names: dict[str, str]
@@ -447,16 +449,22 @@ def list_learning_opportunities(
 
     specs = []
     explanation_outcomes: dict[str, ExplanationOutcome] = {}
+    explanation_sentences: dict[str, list[SentenceEvidence]] = {}
     fallbacks_remaining = 1
     for opportunity in opportunities:
-        spec = visible_game_lesson(opportunity, session)
+        sentences: list[SentenceEvidence] = []
+        spec = visible_game_lesson(opportunity, session, sentences=sentences)
         if spec is None:
             continue
         if not spec.hints:
             if opportunity.verification_status == "invalid":
                 continue
             upgraded, used_fallback = _reverify_persisted_lesson(
-                opportunity, session, allow_fallback=fallbacks_remaining > 0, for_display=True
+                opportunity,
+                session,
+                allow_fallback=fallbacks_remaining > 0,
+                for_display=True,
+                sentences=sentences,
             )
             if used_fallback:
                 fallbacks_remaining -= 1
@@ -470,6 +478,7 @@ def list_learning_opportunities(
         # The opportunity UUID is the client-submittable handle for its persisted lesson.
         spec.lesson_id = str(opportunity.id)
         specs.append(spec)
+        explanation_sentences[spec.lesson_id] = sentences
         outcome = saved_explanation_outcome(opportunity)
         if outcome is not None:
             explanation_outcomes[spec.lesson_id] = outcome
@@ -487,6 +496,7 @@ def list_learning_opportunities(
         session_id=study_session.id if study_session is not None else None,
         lessons=specs,
         explanation_outcomes=explanation_outcomes,
+        explanation_sentences=explanation_sentences,
         next_cursor=next_cursor,
         skill_names=skill_names(spec.diagnosis.primary for spec in specs if spec.diagnosis),
     )

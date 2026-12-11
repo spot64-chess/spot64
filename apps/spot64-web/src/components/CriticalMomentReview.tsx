@@ -6,7 +6,8 @@ import { CoachBoard } from './CoachBoard';
 import { LessonExplanationText } from './LessonExplanationText';
 import { LessonTrustLabel } from './LessonTrustLabel';
 import { hintsByLevel } from '../utils/lessonHints';
-import type { LessonSpec } from '../api/types';
+import type { LessonExplanationRead, LessonSpec } from '../api/types';
+import { useLessonEvidence } from './useLessonEvidence';
 import { Panel } from './Primitives';
 import { BoardWithPanel } from './Layout';
 import './CriticalMomentReview.css';
@@ -19,11 +20,13 @@ interface Props {
   initialAttemptsUsed?: number;
   initialAttemptsRemaining?: number;
   onAttemptRecorded?: (attemptsUsed: number) => void;
+  evidence?: LessonExplanationRead;
+  visible?: boolean;
 }
 
 export function CriticalMomentReview({ lesson, opportunityId, sessionId, onComplete,
   initialAttemptsUsed = 0, initialAttemptsRemaining = lesson.interaction.maximum_attempts - initialAttemptsUsed,
-  onAttemptRecorded }: Props) {
+  onAttemptRecorded, evidence, visible = true }: Props) {
   const hints = useMemo(() => hintsByLevel(lesson.hints), [lesson.hints]);
   const attemptLimit = Math.min(lesson.interaction.maximum_attempts, initialAttemptsUsed + initialAttemptsRemaining);
   const [step, setStep] = useState<number>(initialAttemptsRemaining === 0 ? 6 : initialAttemptsUsed > 0 ? 4 : 1);
@@ -109,6 +112,8 @@ export function CriticalMomentReview({ lesson, opportunityId, sessionId, onCompl
   // The board then refuses moves, and only then does the explanation show.
   const answerShown = step >= 6;
   const finished = submittedMove !== null || attemptCount >= attemptLimit || answerShown;
+  const playback = useLessonEvidence(visible && finished ? lesson.lesson_id : null);
+  const example = playback.preview;
   const currentHint = hints[hintIndex];
   const requestHint = () => {
     setHintIndex(value => Math.min(value + 1, hints.length - 1));
@@ -121,11 +126,14 @@ export function CriticalMomentReview({ lesson, opportunityId, sessionId, onCompl
       <BoardWithPanel panelLabel="Critical moment controls" board={
         <CoachBoard
           key={lesson.lesson_id}
-          fen={lesson.source.fen}
+          fen={example?.fen ?? lesson.source.fen}
+          frameRef={playback.board}
+          preview={example !== null}
+          lastMove={example?.lastMove}
           orientation={lesson.source.fen.split(' ')[1] === 'b' ? 'black' : 'white'}
           resetAfterAttempt
           testId="lesson-board"
-          visualizations={finished ? lesson.explanation?.visualizations : currentHint?.visualizations}
+          visualizations={example ? example.marks : finished ? lesson.explanation?.visualizations : currentHint?.visualizations}
           disabled={submitting || finished}
           onMove={recordAttempt}
         />
@@ -179,7 +187,8 @@ export function CriticalMomentReview({ lesson, opportunityId, sessionId, onCompl
         {finished && lesson.explanation && (
           <div className="explanation" data-testid="explanation">
             <h3>Explanation</h3>
-            <LessonExplanationText lesson={lesson} />
+            <LessonExplanationText lesson={lesson} evidence={evidence} board={playback.board}
+              selected={example?.sentence} onPreview={playback.onPreview} />
             {finished && <p>Accepted moves: {lesson.interaction.accepted_moves.map(move => move.san).join(', ') || 'None available'}</p>}
           </div>
         )}
