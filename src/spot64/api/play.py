@@ -34,6 +34,7 @@ from spot64.chess.games.play_session_service import (
 from spot64.chess.opponents.bot_policy import SKILL_POLICY_VERSION, bot_policy_version
 from spot64.chess.opponents.bots import BOT_LEVELS, get_bot_level
 from spot64.chess.opponents.stockfish_opponent import StockfishOpponentProvider
+from spot64.explanations.assembly import ExplanationOutcome
 from spot64.learning.sparring import (
     IneligibleSparringSource,
     SparringAttempt,
@@ -135,6 +136,7 @@ class CriticalInterruptionRead(BaseModel):
     lesson: LessonSpec
     opportunity_id: UUID
     study_session_id: str
+    explanation_outcome: ExplanationOutcome | None = None
 
 
 class PlayMoveResponse(BaseModel):
@@ -579,6 +581,7 @@ async def create_move(
                     lesson=interruption.lesson,
                     opportunity_id=interruption.opportunity_id,
                     study_session_id=interruption.study_session_id,
+                    explanation_outcome=interruption.explanation_outcome,
                 )
                 if interruption is not None
                 else None
@@ -627,6 +630,7 @@ async def resume_play_session(
                     lesson=interruption.lesson,
                     opportunity_id=interruption.opportunity_id,
                     study_session_id=interruption.study_session_id,
+                    explanation_outcome=interruption.explanation_outcome,
                 )
                 if interruption is not None
                 else None

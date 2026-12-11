@@ -15,6 +15,7 @@ from sqlalchemy import func
 from sqlmodel import Session, col, select
 
 from spot64.api.auth import require_authenticated_player, require_player_token
+from spot64.api.lesson_explanations import SavedExplanationOutcomeRead
 from spot64.api.models import PlayerProfile
 from spot64.chess.analysis.models import EngineAnalysis, GameMoveReview, PersistedLessonOpportunity
 from spot64.chess.analysis.stored_lesson import read_stored_lesson
@@ -77,6 +78,7 @@ class TrainingSessionRead(BaseModel):
     move_choices: dict[str, list[SafeOrBlunderChoice]]
     attempts_used: dict[str, int]
     contexts: dict[str, LessonContext] = Field(default_factory=dict)
+    explanation_outcomes: dict[str, SavedExplanationOutcomeRead] = Field(default_factory=dict)
 
 
 class LessonAttemptCreate(BaseModel):
@@ -519,15 +521,21 @@ def get_training_session(
         domain="safe_or_blunder" if mode == "safe_or_blunder" else "daily_training",
     )
     db.add(study_session)
-    # Read the game contexts before committing so the response is one snapshot.
+    # Read the contexts and outcomes before committing so the response is one snapshot.
     opportunity_by_id = {str(opportunity.id): opportunity for opportunity in opportunities}
     contexts: dict[str, LessonContext] = {}
+    explanation_outcomes: dict[str, SavedExplanationOutcomeRead] = {}
     for item in composed_session:
         if item["type"] == "transfer":
             continue
-        context = _lesson_context(opportunity_by_id[item["id"]], db)
+        item_id = item["id"]
+        opportunity = opportunity_by_id[item_id]
+        context = _lesson_context(opportunity, db)
         if context is not None:
-            contexts[item["id"]] = context
+            contexts[item_id] = context
+        outcome = SavedExplanationOutcomeRead.from_opportunity(opportunity)
+        if outcome is not None:
+            explanation_outcomes[item_id] = outcome
     db.commit()
     return TrainingSessionRead(
         session_id=study_session.id,
@@ -546,6 +554,7 @@ def get_training_session(
             for item in composed_session
         },
         contexts=contexts,
+        explanation_outcomes=explanation_outcomes,
     )
 
 

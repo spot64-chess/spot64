@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- Saved lessons keep whether a model supplied the wording and why the built-in wording was used. The lesson APIs and player data exports carry the record; older lessons have no recorded outcome.
 - The Analysis Board and Game Review APIs report whether a model worded an explanation and why the built-in wording was used; local narrator diagnostics distinguish timeouts and count explanations that did not try a model.
 - For contributors, collect a read-only release receipt with source, build, verification and candidate acceptance status, without publishing private maintainer notes.
 - **Review** finds only-moves: a best move whose second-best alternative loses 30 points or more of the chance of winning. Analysis checks the position before every move with a second engine line, the move list marks only-moves by either side with □, **Auto** stops at them, and the summary counts yours. Games analysed before this change show only-moves as unavailable.

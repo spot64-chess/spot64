@@ -51,7 +51,9 @@ def lesson_spec() -> dict[str, object]:
     }
 
 
-def create_persisted_lesson(db_session: Session, player_id: str) -> PersistedLessonOpportunity:
+def create_persisted_lesson(
+    db_session: Session, player_id: str, **lesson_metadata: str
+) -> PersistedLessonOpportunity:
     game = Game(pgn="", owner_player_id=player_id)
     db_session.add(game)
     db_session.flush()
@@ -85,6 +87,7 @@ def create_persisted_lesson(db_session: Session, player_id: str) -> PersistedLes
         source_position_id=source_position.id,
         player_id=player_id,
         lesson_spec=spec,
+        **lesson_metadata,
     )
     db_session.add(opportunity)
     db_session.flush()
@@ -185,14 +188,24 @@ def test_served_session_and_verified_lesson_attempt_update_profile_and_schedule(
     assert skill.alpha == skill.prior_alpha + 1.0
 
 
+@pytest.mark.parametrize("recorded_outcome", [False, True])
 def test_game_learning_opportunity_serves_owned_context_for_verified_attempt(
-    client: TestClient, db_session: Session
+    client: TestClient, db_session: Session, recorded_outcome: bool
 ) -> None:
     player_id = "game-learning-player"
     db_session.add(Player(id=player_id))
     db_session.add(PlayerProfile(player_id=player_id, rating=1500))
     db_session.commit()
-    opportunity = create_persisted_lesson(db_session, player_id)
+    metadata = (
+        {
+            "explanation_outcome": "rejected",
+            "explanation_model": "ollama/lesson-fixture",
+            "explanation_reason": "unrecognised_claim",
+        }
+        if recorded_outcome
+        else {}
+    )
+    opportunity = create_persisted_lesson(db_session, player_id, **metadata)
     authorize(client, db_session, player_id)
 
     served = client.get(
@@ -201,7 +214,20 @@ def test_game_learning_opportunity_serves_owned_context_for_verified_attempt(
 
     assert served.status_code == 200
     served_session_id = served.json()["session_id"]
-    assert [lesson["lesson_id"] for lesson in served.json()["lessons"]] == [str(opportunity.id)]
+    [served_lesson] = served.json()["lessons"]
+    assert served_lesson["lesson_id"] == str(opportunity.id)
+    assert "explanation_outcome" not in served_lesson
+    assert served.json()["explanation_outcomes"] == (
+        {
+            str(opportunity.id): {
+                "kind": "rejected",
+                "model": "ollama/lesson-fixture",
+                "reason": "unrecognised_claim",
+            }
+        }
+        if recorded_outcome
+        else {}
+    )
     study_session = db_session.get(StudySession, served_session_id)
     assert study_session is not None
     assert study_session.player_id == player_id
@@ -216,6 +242,10 @@ def test_game_learning_opportunity_serves_owned_context_for_verified_attempt(
         select(StudySession).where(StudySession.player_id == player_id)
     ).all()
     assert [session.id for session in study_sessions] == [served_session_id]
+    training = client.get("/v1/learning/session", params={"player_id": player_id})
+    assert training.status_code == 200
+    assert [lesson["lesson_id"] for lesson in training.json()["lessons"]] == [str(opportunity.id)]
+    assert training.json()["explanation_outcomes"] == served.json()["explanation_outcomes"]
     recorded = client.post(
         "/v1/learning/lesson-attempts",
         json={
@@ -283,6 +313,7 @@ def test_empty_game_learning_opportunities_do_not_create_a_study_session(
     assert response.json() == {
         "session_id": None,
         "lessons": [],
+        "explanation_outcomes": {},
         "next_cursor": None,
         "skill_names": {},
     }
