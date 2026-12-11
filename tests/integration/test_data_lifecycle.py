@@ -170,6 +170,39 @@ def test_export_import_roundtrip(client: TestClient, db_session: Session, legacy
     assert db_session.get(PlayerCredential, player_id) is not None
 
 
+@pytest.mark.parametrize(
+    ("kind", "model", "reason"),
+    [
+        ("invented", "ollama/archive-fixture", None),
+        ("accepted", None, None),
+        ("accepted", "ollama/archive-fixture", "unrecognised_claim"),
+        ("not_attempted", "ollama/archive-fixture", None),
+        ("rejected", "ollama/archive-fixture", None),
+        ("rejected", "ollama/archive-fixture", "invented"),
+        (None, "ollama/archive-fixture", None),
+        (None, None, "unrecognised_claim"),
+    ],
+)
+def test_import_rejects_malformed_explanation_outcomes(
+    client: TestClient,
+    db_session: Session,
+    kind: str | None,
+    model: str | None,
+    reason: str | None,
+) -> None:
+    player_id = "malformed-explanation-outcome"
+    archive, access_token = export_then_delete_player_data(client, db_session, player_id)
+    archive["lesson_opportunities"][0].update(
+        explanation_outcome=kind, explanation_model=model, explanation_reason=reason
+    )
+
+    response = client.post("/v1/imports", json=archive, headers=authorization_header(access_token))
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Invalid archive: malformed records"
+    assert db_session.get(Player, player_id) is None
+
+
 def test_import_rejects_missing_diagnosis_source_position(
     client: TestClient, db_session: Session
 ) -> None:

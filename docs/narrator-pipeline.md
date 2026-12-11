@@ -658,6 +658,8 @@ The Analysis Board response and each Game Review branch report an `outcome`: `ac
 
 The process counts outcomes separately for `lesson`, `board` and `review`. Game Review counts each displayed branch separately. When the Board already requested a lead and the grant is withdrawn before the details request, it keeps the checked lead, uses built-in details, and keeps the attempt. This is a `provider_error` fallback unless the lead already timed out. The counts reset when the server starts and contain no model names, evidence, prompts, model output or player data.
 
+Game analysis and coach interruptions save `explanation_outcome`, `explanation_reason` and `explanation_model` with each lesson. Lesson APIs return the outcome beside the LessonSpec, and player data exports carry it. Lessons and exports made before this change have no recorded outcome; that is different from `not_attempted`.
+
 New narrator benchmark runs count timeouts separately. Earlier committed runs included timeouts in `provider_error`; compare those two reasons combined across the change.
 
 | Counter | Incremented when |

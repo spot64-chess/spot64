@@ -10,7 +10,7 @@ from sqlalchemy import func
 from sqlmodel import Session, col, select
 
 from spot64.api.learning import _reverify_persisted_lesson
-from spot64.api.lesson_explanations import SavedExplanationOutcomeRead
+from spot64.api.lesson_explanations import saved_explanation_outcome
 from spot64.api.skill_names import skill_names
 from spot64.chess.analysis.credit import _credit_priority, positive_move_proof, project_move_credits
 from spot64.chess.analysis.models import EngineAnalysis, GameMoveReview, PersistedLessonOpportunity
@@ -20,6 +20,7 @@ from spot64.chess.boards import board_from
 from spot64.chess.games.models import Game
 from spot64.chess.positions.models import Position
 from spot64.content.models import LessonAttempt, StudySession
+from spot64.explanations.assembly import ExplanationOutcome
 from spot64.learning.diagnosis.visibility import visible_game_lesson
 from spot64.learning.scheduling.spaced_repetition import ReviewSchedule
 from spot64.learning.sparring import SparringAttemptRead, project_sparring, winning_position
@@ -69,7 +70,7 @@ class ReviewKeyMomentRead(BaseModel):
     lesson: LessonSpec
     attempts_used: int
     attempts_remaining: int
-    explanation_outcome: SavedExplanationOutcomeRead | None = None
+    explanation_outcome: ExplanationOutcome | None = None
 
 
 class ReviewGoodMomentRead(BaseModel):
@@ -206,7 +207,7 @@ def _key_moments(
                     ply=move.ply,
                     lesson_id=str(opportunity.id),
                     lesson=spec,
-                    explanation_outcome=SavedExplanationOutcomeRead.from_opportunity(opportunity),
+                    explanation_outcome=saved_explanation_outcome(opportunity),
                     attempts_used=attempts,
                     attempts_remaining=max(0, spec.interaction.maximum_attempts - attempts),
                 )

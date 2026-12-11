@@ -13,7 +13,7 @@ from sqlmodel import Session, col, select
 from spot64.api.auth import require_authenticated_player
 from spot64.api.game_review import ReviewKeyMomentRead
 from spot64.api.learning import _reverify_persisted_lesson
-from spot64.api.lesson_explanations import SavedExplanationOutcomeRead
+from spot64.api.lesson_explanations import saved_explanation_outcome
 from spot64.api.skill_names import skill_names
 from spot64.chess.analysis.models import EngineAnalysis, GameMoveReview, PersistedLessonOpportunity
 from spot64.chess.games.models import Game
@@ -258,7 +258,7 @@ def start_puzzle_mistake(
     if study is None:
         study = StudySession(player_id=player_id, domain=f"game_analysis:{game.id}")
         session.add(study)
-    outcome = SavedExplanationOutcomeRead.from_opportunity(opportunity)
+    outcome = saved_explanation_outcome(opportunity)
     session.commit()
     return PuzzleMistakeStartRead(
         moment=ReviewKeyMomentRead(

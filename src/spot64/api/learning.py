@@ -15,7 +15,7 @@ from sqlalchemy import func
 from sqlmodel import Session, col, select
 
 from spot64.api.auth import require_authenticated_player, require_player_token
-from spot64.api.lesson_explanations import SavedExplanationOutcomeRead
+from spot64.api.lesson_explanations import saved_explanation_outcome
 from spot64.api.models import PlayerProfile
 from spot64.chess.analysis.models import EngineAnalysis, GameMoveReview, PersistedLessonOpportunity
 from spot64.chess.analysis.stored_lesson import read_stored_lesson
@@ -23,6 +23,7 @@ from spot64.chess.games.models import Game
 from spot64.chess.positions.models import Position
 from spot64.content.models import LessonAttempt, StudySession
 from spot64.content.puzzle_practice import lock_puzzle_player
+from spot64.explanations.assembly import ExplanationOutcome
 from spot64.learning.diagnosis.visibility import visible_game_lesson
 from spot64.learning.evaluation.transfer_measurement import (
     PRODUCTION_TRANSFER_LIFECYCLE_PREFIX,
@@ -78,7 +79,7 @@ class TrainingSessionRead(BaseModel):
     move_choices: dict[str, list[SafeOrBlunderChoice]]
     attempts_used: dict[str, int]
     contexts: dict[str, LessonContext] = Field(default_factory=dict)
-    explanation_outcomes: dict[str, SavedExplanationOutcomeRead] = Field(default_factory=dict)
+    explanation_outcomes: dict[str, ExplanationOutcome] = Field(default_factory=dict)
 
 
 class LessonAttemptCreate(BaseModel):
@@ -524,7 +525,7 @@ def get_training_session(
     # Read the contexts and outcomes before committing so the response is one snapshot.
     opportunity_by_id = {str(opportunity.id): opportunity for opportunity in opportunities}
     contexts: dict[str, LessonContext] = {}
-    explanation_outcomes: dict[str, SavedExplanationOutcomeRead] = {}
+    explanation_outcomes: dict[str, ExplanationOutcome] = {}
     for item in composed_session:
         if item["type"] == "transfer":
             continue
@@ -533,7 +534,7 @@ def get_training_session(
         context = _lesson_context(opportunity, db)
         if context is not None:
             contexts[item_id] = context
-        outcome = SavedExplanationOutcomeRead.from_opportunity(opportunity)
+        outcome = saved_explanation_outcome(opportunity)
         if outcome is not None:
             explanation_outcomes[item_id] = outcome
     db.commit()
