@@ -86,12 +86,21 @@ export interface PositionExplanationLine extends PositionAnalysisLine {
   seldepth: number | null;
 }
 
+export interface SentenceEvidence {
+  text: string;
+  kind: 'line' | 'fact' | 'advice' | 'unavailable';
+  detail: string | null;
+  origin_fen: string | null;
+  moves: string[];
+}
+
 /** One grounded claim; `moves` is the UCI prefix of the linked line that it cites. */
 export interface PositionExplanationClaim {
   text: string;
   evidence_ref: string;
   line_id: string;
   moves: string[];
+  sentences?: SentenceEvidence[];
 }
 
 export interface PositionExplanationRead {
@@ -414,6 +423,7 @@ export interface ReviewBranchRead {
   analysis_id: string;
   explanation: string;
   moves: PositionAnalysisMove[];
+  sentences?: SentenceEvidence[];
 }
 
 export interface ReviewComparisonRead {

@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from uuid import UUID
 
 import chess
-from chess_lesson_spec import ExplanationClaim
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
@@ -25,6 +24,11 @@ from spot64.explanations.board_lines import ScoredLine, scored_legal_lines
 from spot64.explanations.group_lines import MoveIdea
 from spot64.explanations.reviewed_theme import assess_reviewed_position, idea_for_assessed_line
 from spot64.explanations.reviewed_voice import generate_reviewed_claim, reviewed_claim
+from spot64.explanations.sentence_evidence import (
+    SentenceClaim,
+    SentenceEvidence,
+    joined_sentence_text,
+)
 from spot64.explanations.validator import GroundedExplanationValidationError
 from spot64.explanations.voice import NarratorVoice
 from spot64.explanations.weak_squares import WeakSquare
@@ -51,6 +55,7 @@ class ReviewBranchRead(BaseModel):
     moves: list[PositionAnalysisMove]
     explanation: str
     outcome: ExplanationOutcome
+    sentences: list[SentenceEvidence]
 
 
 class ReviewComparisonRead(BaseModel):
@@ -168,21 +173,24 @@ def _move_description(board: chess.Board, move: chess.Move) -> str:
 def _branch_read(
     fen: str,
     branch: Branch,
-    result: tuple[ExplanationClaim, ExplanationOutcome | None] | None,
+    result: tuple[SentenceClaim, ExplanationOutcome | None] | None,
 ) -> ReviewBranchRead:
-    claim, outcome = result if result is not None else (None, None)
+    wording, outcome = result if result is not None else (None, None)
     if outcome is None:
         outcome = ExplanationOutcome("not_attempted")
         record_narrator_outcome(outcome, "review")
     board = chess.Board(fen)
-    ref = str(branch.analysis_id)
-    if claim and (
-        claim.evidence_ref != ref
-        or not claim.line
-        or branch.moves[: len(claim.line)] != tuple(claim.line)
-    ):
-        claim = None
-    length = len(claim.line) if claim else min(2, len(branch.moves))
+    length = min(2, len(branch.moves))
+    if wording is not None:
+        claim = wording.claim
+        if (
+            claim.evidence_ref == str(branch.analysis_id)
+            and claim.line
+            and branch.moves[: len(claim.line)] == claim.line
+        ):
+            length = len(claim.line)
+        else:
+            wording = None
     first = chess.Move.from_uci(branch.moves[0])
     capture_square = first.to_square if board.is_capture(first) else None
     sentences = []
@@ -191,27 +199,29 @@ def _branch_read(
         move = board.parse_uci(uci)
         # Name the initial choice and reply when they set up a later entry.
         # The reviewed claim describes its own move.
-        if index < 2 and (claim is None or index < length - 1):
+        if index < 2 and (wording is None or index < length - 1):
             if index == 1 and move.to_square == capture_square and board.is_capture(move):
                 piece = board.piece_at(move.from_square)
                 assert piece is not None
                 side = chess.COLOR_NAMES[board.turn].capitalize()
-                sentences.append(f"{side}’s {chess.piece_name(piece.piece_type)} takes back.")
+                text = f"{side}’s {chess.piece_name(piece.piece_type)} takes back."
             else:
-                sentences.append(_move_description(board, move))
+                text = _move_description(board, move)
+            sentences.append(SentenceEvidence.line(text, fen, branch.moves[: index + 1]))
         moves.append(PositionAnalysisMove(uci=uci, san=board.san(move)))
         board.push(move)
-    if claim:
-        sentences.append(claim.text)
+    if wording is not None:
+        sentences.extend(wording.evidence(fen))
     return ReviewBranchRead(
         analysis_id=branch.analysis_id,
         moves=moves,
-        explanation=" ".join(sentences),
+        explanation=joined_sentence_text(sentences),
         outcome=outcome,
+        sentences=sentences,
     )
 
 
-type _ReviewClaims = dict[Branch, tuple[ExplanationClaim, ExplanationOutcome | None]]
+type _ReviewClaims = dict[Branch, tuple[SentenceClaim, ExplanationOutcome | None]]
 
 
 async def _review_claims(

@@ -183,6 +183,17 @@
       "line_id": "line-1",
       "moves": [
         "e2e4"
+      ],
+      "sentences": [
+        {
+          "text": "1.e4 places the pawn in the centre.",
+          "kind": "line",
+          "detail": "e4",
+          "origin_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+          "moves": [
+            "e2e4"
+          ]
+        }
       ]
     },
     {
@@ -191,6 +202,17 @@
       "line_id": "line-2",
       "moves": [
         "g1f3"
+      ],
+      "sentences": [
+        {
+          "text": "1.Nf3 lets the knight attack a new square in the centre.",
+          "kind": "line",
+          "detail": "Nf3",
+          "origin_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+          "moves": [
+            "g1f3"
+          ]
+        }
       ]
     },
     {
@@ -199,6 +221,17 @@
       "line_id": "line-3",
       "moves": [
         "d2d4"
+      ],
+      "sentences": [
+        {
+          "text": "1.d4 places the pawn in the centre.",
+          "kind": "line",
+          "detail": "d4",
+          "origin_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+          "moves": [
+            "d2d4"
+          ]
+        }
       ]
     }
   ],

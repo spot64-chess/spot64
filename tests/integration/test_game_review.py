@@ -151,6 +151,16 @@ async def test_supported_review_branches_share_one_narrator_deadline(
         assert result.played.moves == template.played.moves
         assert "White’s king takes back. Follow Black’s bishop" in result.played.explanation
         assert "attacks the rook on a1" in result.played.explanation
+        first, reply, advice, entry, cover = result.played.sentences
+        assert [s.moves for s in (first, reply, entry, cover)] == [
+            ["h4f2"],
+            ["h4f2", "e2f2"],
+            ["h4f2", "e2f2", "b4c3"],
+            ["h4f2", "e2f2", "b4c3"],
+        ]
+        assert advice.kind == "advice"
+        assert advice.moves == [] and advice.origin_fen is None and advice.detail is None
+        assert " ".join(s.text for s in result.played.sentences) == result.played.explanation
 
 
 @pytest.mark.asyncio
@@ -241,7 +251,21 @@ def test_explain_historical_black_move_uses_only_the_referenced_branches(
     assert "checks the king on e2" in explanation["preferred"]["explanation"]
     assert [step["uci"] for step in explanation["played"]["moves"]] == ["h4f2", "e2f2", "b4c3"]
     assert [step["uci"] for step in explanation["preferred"]["moves"]] == ["h4e4"]
-    for branch in ("played", "preferred"):
+    for branch, prefixes in (
+        (
+            "played",
+            [["h4f2"], ["h4f2", "e2f2"], ["h4f2", "e2f2", "b4c3"], ["h4f2", "e2f2", "b4c3"]],
+        ),
+        ("preferred", [["h4e4"], ["h4e4"]]),
+    ):
+        reading = explanation[branch]
+        sentences = reading["sentences"]
+        assert " ".join(s["text"] for s in sentences) == reading["explanation"]
+        assert [s["moves"] for s in sentences] == prefixes
+        for sentence in sentences:
+            assert sentence["kind"] == "line"
+            assert sentence["origin_fen"] == fen  # Even when playing the after-search.
+            assert reading["analysis_id"] not in sentence["detail"]
         assert explanation[branch]["outcome"] == {
             "kind": "not_attempted",
             "model": None,
@@ -346,12 +370,17 @@ def test_explain_agreement_and_reject_an_unreferenced_theme(
     before = EngineAnalysis(raw_result=[{"score_cp": 188, "pv": ["h4e4", "e2d1"]}])
     _stage(db_session, game, [before, EngineAnalysis(raw_result=[])])
 
-    def bad_claim(idea: WeakSquare, ref: str) -> ExplanationClaim:
-        return ExplanationClaim(
-            text="Incorrect branch.",
-            evidence_ref="unrelated" if wrong_ref else ref,
-            line=idea.line if wrong_ref else ("h4f2",),
-            disclosure_level=1,
+    from spot64.explanations.sentence_evidence import SentenceClaim, SentenceProof
+
+    def bad_claim(idea: WeakSquare, ref: str) -> SentenceClaim:
+        return SentenceClaim(
+            ExplanationClaim(
+                text="Incorrect branch.",
+                evidence_ref="unrelated" if wrong_ref else ref,
+                line=idea.line if wrong_ref else ("h4f2",),
+                disclosure_level=1,
+            ),
+            (SentenceProof("Incorrect branch.", 1),),
         )
 
     monkeypatch.setattr("spot64.api.review_move.reviewed_claim", bad_claim)
@@ -359,6 +388,10 @@ def test_explain_agreement_and_reject_an_unreferenced_theme(
     assert result["preferred"] is None
     assert "Incorrect branch" not in result["played"]["explanation"]
     assert [move["san"] for move in result["played"]["moves"]] == ["Qe4+", "Kd1"]
+    assert [s["moves"] for s in result["played"]["sentences"]] == [
+        ["h4e4"],
+        ["h4e4", "e2d1"],
+    ]
 
 
 @pytest.mark.parametrize(

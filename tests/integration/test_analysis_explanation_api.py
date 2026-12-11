@@ -175,7 +175,16 @@ def test_template_explains_three_grounded_lines_for_any_position(
         line = next(line for line in data["lines"] if line["line_id"] == claim["line_id"])
         uci = [move["uci"] for move in line["moves"]]
         assert claim["moves"] and uci[: len(claim["moves"])] == claim["moves"]
+        (sentence,) = claim["sentences"]
+        assert sentence["text"] == claim["text"]
+        assert sentence["kind"] == "line"
+        assert sentence["origin_fen"] == data["fen"]
+        assert sentence["moves"] == claim["moves"]
     assert len(data["claims"]) == len(data["lines"])
+    assert (
+        " ".join(sentence["text"] for c in data["claims"] for sentence in c["sentences"])
+        == data["text"]
+    )
     assert all("at depth" not in claim["text"] for claim in data["claims"])
     analyze.assert_awaited_once_with(chess.Board(POSITIONS[name]["fen"]), nodes=None, depth=None)
 
@@ -253,10 +262,21 @@ def test_each_displayed_candidate_has_one_verified_claim(
     for index, (claim, original) in enumerate(
         zip(data["claims"], baseline["claims"], strict=True), start=1
     ):
-        assert claim == {
-            **original,
-            "text": (prefix if index in selected else "") + original["text"],
+        if index not in selected:
+            assert claim == original
+            continue
+        assert claim["text"] == prefix + original["text"]
+        assert claim["moves"] == original["moves"]
+        advice, fact = claim["sentences"]
+        assert advice == {
+            "text": prefix.rstrip(),
+            "kind": "advice",
+            "detail": None,
+            "origin_fen": None,
+            "moves": [],
         }
+        assert [fact] == original["sentences"]
+        assert " ".join(s["text"] for s in claim["sentences"]) == claim["text"]
     [request] = provider.requests
     assert "comparison" not in request.messages[1].content
     analyze.assert_awaited_once()
@@ -283,12 +303,23 @@ def test_narrated_pawn_score_matches_its_white_view_row(
     assert data["source"] == "narrator"
     for line, claim in zip(data["lines"], data["claims"], strict=True):
         assert claim["line_id"] == line["line_id"]
-        assert claim["text"].endswith(f"{line['score_cp'] / 100:+.2f} pawns for White.")
+        value = f"{line['score_cp'] / 100:+.2f} pawns for White"
+        assert claim["text"].endswith(value + ".")
+        fact, score = claim["sentences"]
+        assert f"{fact['text']} {score['text']}" == claim["text"]
+        assert score["detail"] == value
+        assert score["origin_fen"] == data["fen"]
+        assert score["moves"] == [line["moves"][0]["uci"]]
 
 
 @pytest.mark.parametrize("multipv", [1, 2])
+@pytest.mark.parametrize("lead_in", [False, True])
 def test_narrated_mate_replays_to_the_terminal_position(
-    client: TestClient, db_session: Session, monkeypatch: pytest.MonkeyPatch, multipv: int
+    client: TestClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    multipv: int,
+    lead_in: bool,
 ) -> None:
     fen = "8/k1p5/8/2K5/8/8/8/1Q6 w - - 0 1"
     pv = ["c5c6", "a7a6", "b1a1"]
@@ -306,9 +337,12 @@ def test_narrated_mate_replays_to_the_terminal_position(
         "analyze_hint_positions",
         AsyncMock(side_effect=lambda boards, **_: [None] * len(boards)),
     )
-    claim = ExplanationClaim(
-        text="In {line:line-1}, {mate:line-1:3}.", evidence_ref="line-1", disclosure_level=1
+    frame = (
+        "In {line:line-1}, consider {move:line-1:3}. {mate:line-1:3}."
+        if lead_in
+        else "In {line:line-1}, {mate:line-1:3}."
     )
+    claim = ExplanationClaim(text=frame, evidence_ref="line-1", disclosure_level=1)
     provider = _Provider((claim,))
     monkeypatch.setattr(endpoint_module, "read_local_explanation_provider", _grant(provider))
     response = client.post(
@@ -320,14 +354,22 @@ def test_narrated_mate_replays_to_the_terminal_position(
     data = response.json()
     assert len(data["claims"]) == len(data["lines"]) == multipv
     assert data["source"] == ("narrator" if multipv == 1 else "mixed")
-    assert data["claims"][0] == {
-        "evidence_ref": "line-1",
-        "line_id": "line-1",
-        "moves": pv,
-        "text": "In the continuation after 1.Kc6, Qa1# is checkmate.",
-    }
+    lead = data["claims"][0]
+    assert lead["evidence_ref"] == lead["line_id"] == "line-1"
+    assert lead["moves"] == pv
+    sentences = lead["sentences"]
+    if lead_in:
+        advice, mate = sentences
+        assert advice["text"] == "In the continuation after 1.Kc6, consider Qa1#."
+        assert advice["kind"] == "advice" and advice["moves"] == []
+        assert mate["text"] == "Qa1# is checkmate."
+    else:
+        (mate,) = sentences
+        assert mate["text"] == "In the continuation after 1.Kc6, Qa1# is checkmate."
+    assert " ".join(s["text"] for s in sentences) == lead["text"]
+    assert mate["kind"] == "line" and mate["origin_fen"] == fen and mate["moves"] == pv
     board = chess.Board(fen)
-    for uci in data["claims"][0]["moves"]:
+    for uci in mate["moves"]:
         board.push_uci(uci)
     assert board.is_checkmate()
     assert len(provider.requests) == 1
