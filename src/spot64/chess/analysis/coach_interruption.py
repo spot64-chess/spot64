@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
@@ -55,6 +55,7 @@ class CoachInterruption:
     lesson: LessonSpec
     opportunity_id: UUID
     study_session_id: str
+    explanation_outcome: ExplanationOutcome | None = None
 
 
 @dataclass(frozen=True)
@@ -202,7 +203,7 @@ async def prepare_coach_interruption(
     if lesson.diagnosis is None:
         raise ValueError("Coach interruptions require a player-game diagnosis")
     source_board = chess.Board(prepared.source_position.fen)
-    lesson.explanation, _ = await _resolve_coach_explanation(
+    lesson.explanation, outcome = await _resolve_coach_explanation(
         lesson.diagnosis,
         list(prepared.evidence),
         prepared.source_position.fen,
@@ -213,7 +214,12 @@ async def prepare_coach_interruption(
     )
     prepared.opportunity.lesson_spec = lesson.model_dump(mode="json")
     prepared.opportunity.explanation_digest = explanation_digest(lesson.explanation)
-    return prepared
+    prepared.opportunity.explanation_outcome = outcome.kind
+    prepared.opportunity.explanation_reason = outcome.reason
+    prepared.opportunity.explanation_model = outcome.model
+    return replace(
+        prepared, interruption=replace(prepared.interruption, explanation_outcome=outcome)
+    )
 
 
 async def _prepare_coach_interruption(

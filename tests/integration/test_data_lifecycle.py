@@ -11,7 +11,9 @@ from spot64.chess.positions.models import Position
 from spot64.coach.models import CoachStudentLink
 
 
-def create_game_records(session: Session, player_id: str) -> dict[str, object]:
+def create_game_records(
+    session: Session, player_id: str, **lesson_metadata: str
+) -> dict[str, object]:
     game = Game(pgn="1. e4 e5", owner_player_id=player_id, owner_color="black")
     session.add(game)
     session.commit()
@@ -41,6 +43,7 @@ def create_game_records(session: Session, player_id: str) -> dict[str, object]:
                 "confidence": 0.9,
             }
         },
+        **lesson_metadata,
     )
     session.add(engine_analysis)
     session.add(analysis_job)
@@ -96,7 +99,12 @@ def export_then_delete_player_data(
 def test_export_import_roundtrip(client: TestClient, db_session: Session, legacy_archive: bool):
     player_id = "test-export-user"
     access_token = create_player_token(client, player_id, "Test User")
-    record_ids = create_game_records(db_session, player_id)
+    outcome = {
+        "explanation_outcome": "rejected",
+        "explanation_reason": "unrecognised_claim",
+        "explanation_model": "ollama/archive-fixture",
+    }
+    record_ids = create_game_records(db_session, player_id, **outcome)
 
     response = client.post(
         "/v1/exports",
@@ -107,8 +115,12 @@ def test_export_import_roundtrip(client: TestClient, db_session: Session, legacy
     archive = response.json()
 
     assert archive["games"][0]["owner_color"] == "black"
+    lesson_archive = archive["lesson_opportunities"][0]
+    assert {column: lesson_archive[column] for column in outcome} == outcome
     if legacy_archive:
         archive["games"][0].pop("owner_color")
+        for column in outcome:
+            lesson_archive.pop(column)
     assert archive["player"]["id"] == player_id
     assert archive["credential_hash"] != access_token
     assert archive["profile"]["display_name"] == "Test User"
@@ -149,7 +161,12 @@ def test_export_import_roundtrip(client: TestClient, db_session: Session, legacy
     assert db_session.get(Position, record_ids["position"]) is not None
     assert db_session.get(EngineAnalysis, record_ids["engine_analysis"]) is not None
     assert db_session.get(AnalysisJob, record_ids["analysis_job"]) is not None
-    assert db_session.get(PersistedLessonOpportunity, record_ids["lesson_opportunity"]) is not None
+    restored_lesson = db_session.get(PersistedLessonOpportunity, record_ids["lesson_opportunity"])
+    assert restored_lesson is not None
+    restored_fields = restored_lesson.model_dump()
+    assert {column: restored_fields[column] for column in outcome} == (
+        dict.fromkeys(outcome) if legacy_archive else outcome
+    )
     assert db_session.get(PlayerCredential, player_id) is not None
 
 

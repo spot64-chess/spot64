@@ -253,6 +253,7 @@ async def test_candidate_evidence_references_persisted_focused_multipv(
 async def test_production_job_persists_one_primary_without_secondary_diagnoses(
     db_session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.delenv("SPOT64_LLM_CONFIG", raising=False)
     monkeypatch.setattr(jobs, "FastPassOrchestrator", _ReplayableCandidateOrchestrator)
     monkeypatch.setattr(jobs, "FocusedPassOrchestrator", _FocusedOrchestrator)
     game = Game(
@@ -271,6 +272,9 @@ async def test_production_job_persists_one_primary_without_secondary_diagnoses(
     diagnosis = persisted.lesson_spec["diagnosis"]
     assert diagnosis["primary"] == "board_awareness.hanging_piece"
     assert diagnosis["secondary"] == []
+    assert persisted.explanation_outcome == "not_attempted"
+    assert persisted.explanation_reason is None
+    assert persisted.explanation_model is None
     assert persisted.source_position_id is not None
     source_position = db_session.get(Position, persisted.source_position_id)
     assert source_position is not None

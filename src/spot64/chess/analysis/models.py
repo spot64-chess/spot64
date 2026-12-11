@@ -130,6 +130,10 @@ class PersistedLessonOpportunity(SQLModel, table=True):
     # SHA-256 of the explanation text and claims the server accepted when it
     # saved this lesson. Older rows and edited text get the strict text check.
     explanation_digest: str | None = None
+    # NULL means no outcome was recorded, not that no model was tried.
+    explanation_outcome: str | None = None
+    explanation_reason: str | None = None
+    explanation_model: str | None = None
 
 
 class GameMoveReview(SQLModel, table=True):
