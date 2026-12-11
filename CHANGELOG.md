@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- The Analysis Board and Game Review APIs now include the evidence behind each sentence, with a replay that stops where the sentence makes its point.
 - **Settings → Explanations** shows, for each language model, how many of your saved lessons it worded, how many it tried, and why the rest used the built-in wording, with a rate from 20 tried explanations; `spot64-cli narrator stats` prints the same counts.
 - Saved lessons keep whether a model supplied the wording and why the built-in wording was used. The lesson APIs and player data exports carry the record; older lessons have no recorded outcome.
 - The Analysis Board and Game Review APIs report whether a model worded an explanation and why the built-in wording was used; local narrator diagnostics distinguish timeouts and count explanations that did not try a model.
