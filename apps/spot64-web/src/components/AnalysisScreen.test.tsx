@@ -598,8 +598,10 @@ describe('AnalysisScreen', () => {
           moves: [{ uci: 'd2d4', san: 'd4' }, { uci: 'g8f6', san: 'Nf6' }] },
       ],
       claims: [
-        { text: '1.e4 places the pawn in the centre.', evidence_ref: 'line-1', line_id: 'line-1', moves: ['e2e4'] },
-        { text: 'After 1.d4, Nf6 develops the knight.', evidence_ref: 'line-2', line_id: 'line-2', moves: ['d2d4', 'g8f6'] },
+        { text: '1.e4 places the pawn in the centre.', evidence_ref: 'line-1', line_id: 'line-1', moves: ['e2e4'],
+          sentences: [{ text: '1.e4 places the pawn in the centre.', kind: 'line', detail: 'e4', origin_fen: startFen, moves: ['e2e4'] }] },
+        { text: 'After 1.d4, Nf6 develops the knight.', evidence_ref: 'line-2', line_id: 'line-2', moves: ['d2d4', 'g8f6'],
+          sentences: [{ text: 'After 1.d4, Nf6 develops the knight.', kind: 'line', detail: 'd4 Nf6', origin_fen: startFen, moves: ['d2d4', 'g8f6'] }] },
       ],
       facts: {},
     };

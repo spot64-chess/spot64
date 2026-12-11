@@ -52,14 +52,17 @@ describe('owned move-by-move review', () => {
     vi.spyOn(ApiClient, 'analyzePosition').mockResolvedValue({ variant: 'chess', fen: capture.after, lines: [line] });
     vi.spyOn(ApiClient, 'explainPosition').mockResolvedValue({
       fen: capture.after, source: 'template', fallback_reason: null, text: 'White takes back.', facts: {}, lines: [line],
-      claims: [{ line_id: line.line_id, evidence_ref: line.line_id, moves: [recapture.lan], text: 'White takes back.' }],
+      claims: [{ line_id: line.line_id, evidence_ref: line.line_id, moves: [recapture.lan], text: 'White takes back.',
+        sentences: [{ text: 'White takes back.', kind: 'line', detail: recapture.san, origin_fen: capture.after, moves: [recapture.lan] }] }],
     });
     const explain = vi.spyOn(ApiClient, 'explainReviewMove').mockResolvedValue({
       review_id: 'review-1', source_fen: fen,
       played: { analysis_id: 'after', explanation: 'White takes back.', moves: [
         { uci: capture.lan, san: capture.san }, { uci: recapture.lan, san: recapture.san },
-      ] },
-      preferred: { analysis_id: 'before', explanation: 'Black gives check.', moves: [{ uci: 'h4e4', san: 'Qe4+' }] },
+      ], sentences: [{ text: 'White takes back.', kind: 'line', detail: recapture.san, origin_fen: fen,
+        moves: [capture.lan, recapture.lan] }] },
+      preferred: { analysis_id: 'before', explanation: 'Black gives check.', moves: [{ uci: 'h4e4', san: 'Qe4+' }],
+        sentences: [{ text: 'Black gives check.', kind: 'line', detail: 'Qe4+', origin_fen: fen, moves: ['h4e4'] }] },
     });
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });

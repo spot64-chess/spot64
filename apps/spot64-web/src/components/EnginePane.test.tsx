@@ -12,7 +12,8 @@ const FEN = new Chess().fen();
 const LINE: PositionExplanationLine = { line_id: 'line-1', rank: 1, depth: 12, seldepth: 14, score_cp: 30, mate: null,
   moves: [{ uci: 'e2e4', san: 'e4' }, { uci: 'e7e5', san: 'e5' }, { uci: 'g1f3', san: 'Nf3' }] } as PositionExplanationLine;
 const CLAIM: PositionExplanationClaim = { text: '1.e4 takes the centre.', evidence_ref: 'line-1', line_id: 'line-1',
-  moves: ['e2e4', 'e7e5', 'g1f3'] };
+  moves: ['e2e4', 'e7e5', 'g1f3'],
+  sentences: [{ text: '1.e4 takes the centre.', kind: 'line', detail: 'e4', origin_fen: FEN, moves: ['e2e4'] }] };
 
 const engine = {
   evaluation: { state: 'ready', lines: [LINE] },
