@@ -185,6 +185,11 @@ def test_unchecked_chess_advice_falls_back() -> None:
         "{best} zeroes in on {piece:1}.",
         "{piece:1} is tempted forward by {best}.",
         "{piece:1} is lured away.",
+        "After {best}, {piece:1} has to retreat.",
+        "After {best} {piece:1} runs away.",
+        "{best}! {piece:1} must retreat.",
+        "{piece:1} is tempted forward.",
+        "{piece:1} runs away.",
     ],
 )
 def test_an_unchecked_action_on_a_piece_falls_back(text: str) -> None:
@@ -203,6 +208,7 @@ def test_an_unchecked_action_on_a_piece_falls_back(text: str) -> None:
         "Use {piece:1}.",
         "Don't forget {piece:1}.",
         "Never overlook {piece:1}.",
+        "Find {piece:1}.",
         "Remember {piece:1} next time.",
         "Count {piece:1} before you move.",
         "Ask what {piece:1} is doing.",

@@ -271,6 +271,11 @@ def test_text_without_chess_predicates_passes() -> None:
         "Bxg5 takes aim at the queen.",
         "Nf3 closes in on the queen.",
         "The queen is lured away.",
+        "After Bxg5, the queen runs away.",
+        "After Bxg5 the queen must retreat.",
+        "Bxg5! The queen must retreat.",
+        "The queen is tempted forward.",
+        "The queen runs away.",
     ],
 )
 def test_unknown_chess_predicate_rejects_claim(text: str) -> None:

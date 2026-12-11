@@ -962,8 +962,10 @@ CLAIM_PREDICATE = re.compile(
 # another mention and joins them with any word outside _JOINING states how the two
 # relate: "{best} lures {piece:1} away", "Nf3 goes after the queen", "{piece:1} is
 # tempted forward by {best}". No rule reads that relation, whatever the verb, so it
-# is a claim nothing checks. A piece named on its own ("Use {piece:1}.", "Never
-# overlook the queen.") relates it to nothing and stays advice.
+# is a claim nothing checks. A named piece in subject position can itself
+# have an unread predicate ("After {best}, {piece:1} must retreat"). A piece
+# named as the object of an instruction ("Use {piece:1}.", "Never overlook
+# the queen.") does not by itself state a chess fact.
 PIECE_MARK = "¤"
 MOVE_MARK = "†"
 _MENTION = re.compile(f"[~{MOVE_MARK}{PIECE_MARK}]")
@@ -995,16 +997,44 @@ _JOINING = frozenset(
 )  # fmt: skip
 
 
+def _content_word(text: str) -> str | None:
+    return next(
+        (
+            word[0]
+            for word in _WORD.finditer(text)
+            if word[0].replace("’", "'").lower() not in _JOINING
+        ),
+        None,
+    )
+
+
 def _unread_relation(prose: str) -> str | None:
-    """The first word that relates an unread piece mention to another, else ``None``."""
+    """Find unread relations and predicates with a piece as their subject."""
     for clause in _CLAUSE_END.split(prose):
         mentions = list(_MENTION.finditer(clause))
         for left, right in pairwise(mentions):
             if PIECE_MARK not in (left[0], right[0]):
                 continue
-            for word in _WORD.finditer(clause, left.end(), right.start()):
-                if word[0].replace("’", "'").lower() not in _JOINING:
-                    return word[0]
+            word = _content_word(clause[left.end() : right.start()])
+            if word is not None:
+                return word
+        if not mentions or mentions[-1][0] != PIECE_MARK:
+            continue
+        piece = mentions[-1]
+        # A piece following only joining words (or a comma ending the preceding
+        # phrase) can be the subject. Do not leave the rest of that statement
+        # unchecked merely because it contains no second chess mention.
+        prefix = clause[: piece.start()].rsplit(",", 1)[-1]
+        suffix = clause[piece.end() :]
+        if _content_word(prefix) is None:
+            # A noun modifier ("the queen move"), the connector in a
+            # checked piece value ("bishop worth 3 pawns"), and a neutral
+            # opportunity idiom do not state an additional chess action.
+            if " ".join(suffix.lower().split()) in ("move", "worth", "was there for you"):
+                continue
+            word = _content_word(suffix)
+            if word is not None:
+                return word
     return None
 
 
