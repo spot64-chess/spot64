@@ -23,6 +23,7 @@ from typing import Any
 
 import httpx
 
+from spot64.cli.narrator_stats import add_stats_parser, stats_command
 from spot64.providers.llm.local_ollama import LOCAL_OLLAMA_BASE_URL
 from spot64.providers.llm.narrator_model import (
     DEFAULT_NARRATOR_GGUF,
@@ -74,9 +75,12 @@ def add_narrator_parser(parser: argparse.ArgumentParser) -> None:
         action="store_true",
         help="Install without reading GPU memory (no NVIDIA GPU, or nvidia-smi missing).",
     )
+    add_stats_parser(commands)
 
 
 def narrator_command(args: argparse.Namespace) -> int:
+    if args.narrator_command == "stats":
+        return stats_command(args)
     directory = args.dir or Path(os.environ.get("SPOT64_DATA_DIR", "data")) / "narrator"
     try:
         install_narrator_model(

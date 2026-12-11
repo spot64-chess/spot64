@@ -11,14 +11,22 @@ from sqlmodel import Session
 
 from spot64.api.auth import require_player_token
 from spot64.content.puzzle_practice import lock_puzzle_player
+from spot64.explanations.acceptance import (
+    MINIMUM_TRIED_FOR_RATE,
+    FallbackKind,
+    ModelAcceptance,
+    lesson_acceptance,
+    ordered_models,
+)
 from spot64.explanations.settings import (
     OwnerExplanationSettings,
     operator_manages_explanations,
     stored_narrator_voice,
 )
+from spot64.explanations.validator import RejectionReason
 from spot64.explanations.voice import NarratorVoice
 from spot64.persistence.database import get_session
-from spot64.providers.llm.local_ollama import detect_local_ollama
+from spot64.providers.llm.local_ollama import detect_local_ollama, local_model_identity
 from spot64.providers.llm.narrator_model import DEFAULT_NARRATOR_MODEL
 
 router = APIRouter(prefix="/v1/players/{player_id}/explanation-settings", tags=["settings"])
@@ -49,6 +57,41 @@ class ExplanationSettingsUpdate(BaseModel):
     voice: NarratorVoice | None = None
 
 
+class ModelAcceptanceRead(BaseModel):
+    model: str
+    # The model of the player's grant; at most one entry, and first.
+    current: bool
+    # Saved lessons where this model was tried, and those whose wording it supplied.
+    tried: int
+    passed: int
+    # Null below ``minimum_tried``. ``low`` and ``high`` bound a 95% Wilson interval.
+    rate: float | None
+    low: float | None
+    high: float | None
+    fallbacks: dict[FallbackKind, int]
+    rejections: dict[RejectionReason, int]
+
+
+class ExplanationAcceptanceRead(BaseModel):
+    minimum_tried: int = MINIMUM_TRIED_FOR_RATE
+    models: list[ModelAcceptanceRead]
+
+
+def acceptance_read(entry: ModelAcceptance, current: str | None = None) -> ModelAcceptanceRead:
+    rate = entry.rate
+    return ModelAcceptanceRead(
+        model=entry.model,
+        current=entry.model == current,
+        tried=entry.tried,
+        passed=entry.passed,
+        rate=rate.rate if rate else None,
+        low=rate.low if rate else None,
+        high=rate.high if rate else None,
+        fallbacks=dict(entry.fallbacks),
+        rejections=dict(entry.rejections),
+    )
+
+
 def _require_settings_control() -> None:
     if operator_manages_explanations():
         raise HTTPException(
@@ -68,6 +111,21 @@ def get_explanation_settings(
     if row is None:
         return ExplanationSettingsRead(mode="disabled")
     return ExplanationSettingsRead(mode="local", model=row.model, voice=stored_narrator_voice(row))
+
+
+@router.get("/acceptance", response_model=ExplanationAcceptanceRead)
+def get_explanation_acceptance(
+    player_id: str, request: Request, response: Response, session: Session = Depends(get_session)
+) -> ExplanationAcceptanceRead:
+    """Per model, how often its wording of the player's saved lessons passed the checks."""
+    require_player_token(request, player_id, session)
+    response.headers["Cache-Control"] = "no-store"
+    current: str | None = None
+    if not operator_manages_explanations():
+        row = session.get(OwnerExplanationSettings, player_id)
+        current = local_model_identity(row.model) if row is not None else None
+    models = ordered_models(lesson_acceptance(session, player_id).get(player_id, []), current)
+    return ExplanationAcceptanceRead(models=[acceptance_read(entry, current) for entry in models])
 
 
 @router.post("/probe", response_model=ExplanationProbeRead)

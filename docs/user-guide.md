@@ -532,6 +532,10 @@ In **Settings → Explanations**, choose **Look for a language model on this com
 
 Without a local model, or without a GPU that can run one, Spot64 uses its built-in template explanations. Nothing else changes.
 
+Once a model has worded some of your lessons, the section also shows how often its wording passed Spot64's checks, for example "ollama/gemma4:12b-mlx worded 18 of the 25 lesson explanations it tried (72%, likely between 52% and 86%)", and why the rest used the built-in wording: the wording failed a check, the model took too long, or the model could not be reached. Each model is counted on its own; the one in use is listed first. Spot64 shows a rate only from 20 tried explanations; before that it shows the counts. The counts come from your saved lessons in Spot64's database and are not sent anywhere. Lessons saved before Spot64 recorded where their wording came from are not counted. On a server whose operator chose the model, the section shows the same counts for your lessons.
+
+To see the counts for every player from the command line, run `uv run spot64-cli narrator stats` (add `--player ID` for one player, or `--json`). It reads the database that `SPOT64_DATABASE_URL` names without changing your saved data; SQLite may leave its `-wal` and `-shm` files beside the database.
+
 #### The recommended narrator model
 
 The recommended model is **gemma-4-E4B-it at Q3_K_M** (`spot64-narrator-gemma4-e4b-q3km:latest` in Ollama). It needs about 3 GB of GPU memory (2.96–3.13 GiB measured at Spot64's 4,096-token context on an RTX 5090). Spot64 budgets 4 GiB, so a GPU with 6 GB or more usually has room. It does not run on the CPU. The download is 3.8 GiB. Its weights are licensed Apache-2.0 under the [Gemma 4 licence](https://ai.google.dev/gemma/docs/gemma_4_license); Spot64 does not ship them.

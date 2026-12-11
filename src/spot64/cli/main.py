@@ -38,7 +38,10 @@ def main() -> None:
     )
 
     add_narrator_parser(
-        subparsers.add_parser("narrator", help="Install the default local narrator model.")
+        subparsers.add_parser(
+            "narrator",
+            help="Install the default local narrator model, or show how often its wording passed.",
+        )
     )
 
     serve_parser = subparsers.add_parser(

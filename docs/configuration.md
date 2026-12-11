@@ -8,7 +8,7 @@ The desktop app sets its own server variables (marked *desktop*). Do not set tho
 
 | Variable | Default | Effect | Read in |
 | --- | --- | --- | --- |
-| `SPOT64_DATABASE_URL` | `sqlite:///database.db` in the working directory | SQLAlchemy URL of the database. Blank is an error. Example: `sqlite:////absolute/path/to/spot64.db`. The desktop app sets it to `spot64.db` in its data directory. | `persistence/database.py` |
+| `SPOT64_DATABASE_URL` | `sqlite:///database.db` in the working directory | SQLAlchemy URL of the database. Blank is an error. Example: `sqlite:////absolute/path/to/spot64.db`. The desktop app sets it to `spot64.db` in its data directory. `spot64-cli narrator stats` reads the same database. | `persistence/database.py`, `cli/narrator_stats.py` |
 | `SPOT64_DATA_DIR` | puzzles: the SQLite database's directory, else `./data`; narrator: `./data` | Where `spot64-cli puzzles import --download` saves the puzzle file, and where `spot64-cli narrator install` downloads the model (`<dir>/narrator`). The desktop app sets it to its data directory (*desktop*). | `cli/puzzles.py`, `cli/narrator.py`, `desktop_server.py` |
 | `SPOT64_WEB_DIST` | `apps/spot64-web/dist` in the checkout | Directory of the built web client that `spot64-cli serve` serves. The Docker image sets it to `/app/web`. | `api/web.py` |
 | `SPOT64_ANALYSIS_DAILY_QUOTA` | `50` | Games per player per day whose analysis starts at once. Later games queue round-robin across players; none are rejected. `0` queues every game. | `chess/analysis/admission.py` |
