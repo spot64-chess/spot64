@@ -1,38 +1,25 @@
-import type { LessonSpec } from '../api/types';
-import { Chess } from 'chess.js';
+import type { ComponentProps } from 'react';
+import type { LessonExplanationRead, LessonSpec } from '../api/types';
+import { ExplanationSentences } from './ExplanationSentences';
 
-// Older generated paragraphs contain SAN sequences, sometimes with move numbers.
-// Keep the teaching sentence brief. Replay controls use the checked claim below.
-const san = String.raw`(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|(?:[a-h]x)?[a-h][1-8](?:=[QRBN])?)[+#]?`;
-const move = String.raw`(?:\d+\.(?:\.\.)?\s*)?${san}`;
-// Capture the leading boundary so this module also loads in older WebKit.
-const variation = new RegExp(String.raw`(^|[^\w.])(The engine's mating line is: )?((${move})(?:\s+${move})+)(?![\w=+#])`, 'g');
+interface Props extends Pick<ComponentProps<typeof ExplanationSentences>, 'board' | 'selected' | 'onPreview'> {
+  lesson: LessonSpec;
+  evidence?: LessonExplanationRead;
+  returnLabel?: string;
+}
 
-export function LessonExplanationText({ lesson }: { lesson: LessonSpec }) {
+export function LessonExplanationText({ lesson, evidence, returnLabel = 'Return to lesson', ...playback }: Props) {
   const text = lesson.explanation?.text;
   if (!text) return null;
   if (lesson.source.kind !== 'player_game') return <p>{text}</p>;
-  const lines = new Set<string>();
-  // Modern lessons cite verified moves from the original board. Old or imported
-  // records can lack a valid citation; their explanation still displays.
-  for (const claim of lesson.explanation?.claims ?? []) {
-    if (!claim.line || claim.line.length < 2) continue;
-    try {
-      const board = new Chess(lesson.source.fen);
-      lines.add(claim.line.map(uci => board.move(uci).san).join(' '));
-    } catch { /* This saved citation cannot be replayed. */ }
-  }
-  if (lines.size === 0) return <p>{text}</p>;
-  const continuations = [...lines];
-  const summary = text.replace(variation, (original, boundary: string, mating: string | undefined, moves: string, first: string) => {
-    const available = continuations.some(line => ` ${line} `.includes(` ${moves} `));
-    if (!available) return original;
-    return boundary + (mating ? `The threat starts with ${first}` : `${first} …`);
-  });
+  const supplied = evidence?.explanation_sentences;
+  const sentences = supplied?.length ? supplied
+    : [{ text, kind: 'unavailable' as const, moves: [], detail: null, origin_fen: null }];
+  const outcome = evidence?.explanation_outcome;
   return <>
-    <p>{summary}</p>
-    <details key={lesson.lesson_id}><summary>Show continuation</summary>
-      {continuations.map(line => <p key={line}>{line}</p>)}
-    </details>
+    <ExplanationSentences {...playback} sentences={sentences} label="Lesson evidence" returnLabel={returnLabel} />
+    <p className="meta">{outcome?.kind === 'accepted'
+      ? `Wording: AI model${outcome.model ? ` (${outcome.model})` : ''}.`
+      : outcome ? 'Wording: built-in.' : 'No wording source was recorded.'}</p>
   </>;
 }

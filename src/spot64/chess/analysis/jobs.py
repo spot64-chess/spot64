@@ -19,6 +19,7 @@ from spot64.chess.analysis.models import (
     EngineAnalysis,
     GameMoveReview,
     PersistedLessonOpportunity,
+    StoredSentenceProofs,
     explanation_digest,
 )
 from spot64.chess.analysis.notifications import notify_analysis_job
@@ -296,7 +297,11 @@ async def run_analysis_for_game(
         skill = existing_lesson.lesson_spec.get("diagnosis", {}).get("primary")
         if isinstance(skill, str):
             chosen_skills[skill] += 1
-    prepared: list[tuple[_LessonCandidate, EngineAnalysis, LessonSpec, ExplanationOutcome]] = []
+    prepared: list[
+        tuple[
+            _LessonCandidate, EngineAnalysis, LessonSpec, ExplanationOutcome, StoredSentenceProofs
+        ]
+    ] = []
     while distinct and len(prepared) < remaining_slots:
         # Only durable/verified choices consume redundancy. A discarded engine
         # candidate must not demote another teachable mistake of the same skill.
@@ -363,12 +368,14 @@ async def run_analysis_for_game(
         local_provider = await read_local_explanation_provider(
             session, game.owner_player_id, owner_generation
         )
+        sentence_proofs: StoredSentenceProofs = []
         lesson.explanation, outcome = await resolve_explanation(
             diagnosis,
             item.evidence,
             fen_before,
             local_provider=local_provider,
             accepted_moves=accepted,
+            sentence_proofs=sentence_proofs,
         )
 
         try:
@@ -377,7 +384,7 @@ async def run_analysis_for_game(
         except (LessonVerificationError, ValueError):
             continue
         stage_position_analysis(game, fen_before, source_analysis, positions_by_fen, analyses)
-        prepared.append((item, source_analysis, lesson, outcome))
+        prepared.append((item, source_analysis, lesson, outcome, sentence_proofs))
         chosen_skills[item.diagnosis.skill_id] += 1
 
     # Include every completed call, even searches discarded by diagnosis,
@@ -431,7 +438,7 @@ async def run_analysis_for_game(
             rating=rating,
             observed_at=datetime.now(UTC),
         )
-    for item, source_analysis, lesson, outcome in prepared:
+    for item, source_analysis, lesson, outcome, sentence_proofs in prepared:
         persisted = PersistedLessonOpportunity(
             game_id=game.id,
             source_position_id=item.source.id,
@@ -440,6 +447,7 @@ async def run_analysis_for_game(
             verification_status="verified",
             lesson_spec=lesson.model_dump(mode="json"),
             explanation_digest=explanation_digest(lesson.explanation),
+            explanation_sentence_proofs=sentence_proofs or None,
             explanation_outcome=outcome.kind,
             explanation_reason=outcome.reason,
             explanation_model=outcome.model,

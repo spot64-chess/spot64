@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { movePiece } from './board';
 import { prepareToday } from './today';
-import { makeGameReview } from '../../src/components/review.test-fixtures';
+import { makeGameReview, reviewComparison } from '../../src/components/review.test-fixtures';
 import { Chess } from 'chess.js';
 import { readFile } from 'node:fs/promises';
 import type { GameRead, PlaySessionRead, PositionExplanationRead } from '../../src/api/types';
@@ -62,10 +62,16 @@ test('twenty moves stay readable beside the board with Annotate and Explain line
       line_id: `line-${index + 1}`, rank: index + 1, score_cp: 25, mate: null,
       moves: [{ uci: `${move.from}${move.to}`, san: move.san }],
     }));
-    const claims = lines.map(line => ({
-      line_id: line.line_id, evidence_ref: line.line_id, moves: [line.moves[0].uci],
-      text: `Look at the position after the move. ${line.moves[0].san} moves the piece to ${line.moves[0].uci.slice(2)}. The engine scores this candidate at +0.25 pawns.`,
-    }));
+    const claims = lines.map(line => {
+      const move = line.moves[0];
+      const sentences = [
+        { kind: 'advice', text: 'Look at the position after the move.', detail: null, origin_fen: null, moves: [] },
+        { kind: 'line', text: `${move.san} moves the piece to ${move.uci.slice(2)}.`, detail: move.san, origin_fen: fen, moves: [move.uci] },
+        { kind: 'fact', text: 'The engine scores this candidate at +0.25 pawns.', detail: 'The engine scores this candidate at +0.25 pawns.', origin_fen: null, moves: [] },
+      ];
+      return { line_id: line.line_id, evidence_ref: line.line_id, moves: [move.uci],
+        text: sentences.map(sentence => sentence.text).join(' '), sentences };
+    });
     await route.fulfill({ json: { fen, source: 'narrator', fallback_reason: null,
       text: claims.map(claim => claim.text).join(' '), lines, facts: {}, claims } });
   });
@@ -80,7 +86,7 @@ test('twenty moves stay readable beside the board with Annotate and Explain line
   }
   await page.getByText('Annotate', { exact: true }).click();
   await page.getByRole('button', { name: /^Explain lines/ }).click();
-  await expect(page.getByRole('list', { name: 'Explanation claims' }).getByRole('button')).toHaveCount(4);
+  await expect(page.getByRole('list', { name: 'Explanation claims' }).getByRole('listitem')).toHaveCount(4);
   const sheet = page.getByRole('list', { name: 'Retained variations' });
   expect((await sheet.boundingBox())!.height).toBeGreaterThanOrEqual(120);
   for (const name of ['1. e4', '10... Nbd7']) await expect(sheet.getByRole('button', { name, exact: true })).toBeInViewport();
@@ -408,14 +414,14 @@ test('explains the engine lines and highlights the moves a claim cites', async (
   await expect(engine.locator('[data-cited="true"]')).toHaveCount(0);
 
   const lineTwo = explanation.claims.find(claim => claim.line_id === 'line-2')!;
-  const claim = claims.getByRole('button', { name: `Line 2 · ${explanation.lines[1].moves[0].san}: ${lineTwo.text}` });
+  const claim = claims.getByRole('button', { name: `Line 2 · ${explanation.lines[1].moves[0].san}: Preview line` });
   await claim.hover();
   const cited = engine.getByLabel('Engine line 2').locator('[data-cited="true"]');
   await expect(cited).toHaveCount(lineTwo.moves.length);
   await expect(engine.getByLabel('Engine line 1').locator('[data-cited="true"]')).toHaveCount(0);
 
   const first = explanation.claims[0];
-  const opening = claims.getByRole('button', { name: `Line 1 · ${explanation.lines[0].moves[0].san}: ${first.text}` });
+  const opening = claims.getByRole('button', { name: `Line 1 · ${explanation.lines[0].moves[0].san}: Preview line` });
   await opening.click();
   await expect(opening).toHaveAttribute('aria-pressed', 'true');
   const preview = page.getByRole('status').filter({ hasText: 'Line preview.' });
@@ -464,6 +470,61 @@ for (const viewport of [{ width: 1919, height: 1024 }, { width: 320, height: 640
   });
 }
 
+for (const [device, viewport] of [
+  ['desktop', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }],
+] as const) {
+  test(`Board sentence evidence replays in place on ${device}`, async ({ page }) => {
+    const explanation = JSON.parse(await readFile(
+      new URL('./fixtures/analysis-explanation-start.json', import.meta.url), 'utf8',
+    )) as PositionExplanationRead;
+    await page.route('**/v1/analysis/position/explanation', route => route.fulfill({ json: explanation }));
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/analysis');
+    await page.getByRole('button', { name: 'Explain lines' }).click();
+    const first = page.getByRole('list', { name: 'Explanation claims' }).getByRole('listitem').first();
+    const evidence = first.getByRole('button', { name: 'Show evidence' });
+    await evidence.press('Enter');
+    const hide = first.getByRole('button', { name: 'Hide evidence' });
+    await expect(hide).toBeFocused();
+    const clip = first.getByRole('group', { name: 'Example: Evidence for line 1' });
+    await expect(clip.getByRole('status')).toHaveText('Start of the example. Move 0 of 1.');
+    await expect(clip.getByRole('button', { name: 'Play example' })).toHaveCount(0);
+    if (device === 'phone') await expect(clip.locator('.line-playback__bar')).toHaveCSS('position', 'fixed');
+    await clip.getByRole('button', { name: 'Next move' }).click();
+    await expect(clip.getByRole('status')).toHaveText('Move 1 of 1: e4.');
+    const selected = page.getByRole('list', { name: 'Retained variations' }).locator('[aria-current="step"]');
+    await expect(selected).toHaveText('Initial position');
+    await clip.getByRole('button', { name: 'Return to position' }).click();
+    await expect(evidence).toBeFocused();
+    await expect(page.getByRole('status').filter({ hasText: 'Line preview.' })).toHaveCount(0);
+  });
+
+  test(`Review sentence evidence returns to the selected ply on ${device}`, async ({ page }) => {
+    const gameId = '00000000-0000-0000-0000-000000000001';
+    const review = makeGameReview({ game_id: gameId });
+    await page.route(`**/v1/games/${gameId}/review`, route => route.fulfill({ json: review }));
+    await page.route(`**/v1/games/${gameId}/analysis-status`, route => route.fulfill({ json: { status: 'completed' } }));
+    await page.route(`**/v1/games/${gameId}/review/3/explanation`, route =>
+      route.fulfill({ json: reviewComparison(review.moves[2].source_fen) }));
+    await page.setViewportSize(viewport);
+    await page.goto(`/games/${gameId}/analysis?ply=3`);
+    await page.getByRole('button', { name: 'Explain my move' }).click();
+    const preferred = page.getByRole('group', { name: 'The engine preferred' });
+    await preferred.getByRole('button', { name: 'Show evidence' }).click();
+    await expect(page.getByTestId('review-selected-position')).toHaveText('Before your move');
+    const clip = preferred.getByRole('group', { name: 'Example: Evidence: The engine preferred' });
+    await expect(clip.getByRole('status')).toHaveText('Start of the example. Move 0 of 1.');
+    if (device === 'phone') await expect(clip.locator('.line-playback__bar')).toHaveCSS('position', 'fixed');
+    await clip.getByRole('button', { name: 'Next move' }).click();
+    await expect(page.getByTestId('review-selected-position')).toHaveText('Preview after 2. Nf3');
+    await expect(clip.getByRole('button', { name: 'Next move' })).toBeDisabled();
+    await clip.getByRole('button', { name: 'Return to game' }).click();
+    await expect(page.getByTestId('review-selected-position')).toHaveText('Ply 3: Bc4');
+    await expect(preferred.getByRole('button', { name: 'Show evidence' })).toBeFocused();
+  });
+}
+
 for (const retry of ['open', 'closed'] as const) {
   test(`on a phone, an Explain my move example drives the review board with the retry ${retry}, and the bar covers no page control`, async ({ page }) => {
     // Game Review keeps the explanation and the key-moment lesson board in one panel; the review board is outside it (#206).
@@ -471,11 +532,8 @@ for (const retry of ['open', 'closed'] as const) {
     const review = makeGameReview({ game_id: gameId });
     await page.route(`**/v1/games/${gameId}/review`, route => route.fulfill({ json: review }));
     await page.route(`**/v1/games/${gameId}/analysis-status`, route => route.fulfill({ json: { status: 'completed' } }));
-    await page.route(`**/v1/games/${gameId}/review/3/explanation`, route => route.fulfill({ json: {
-      review_id: 'review-1', source_fen: review.moves[2].source_fen,
-      played: { analysis_id: 'after', explanation: 'The bishop aims at f7.', moves: [{ uci: 'f1c4', san: 'Bc4' }, { uci: 'b8c6', san: 'Nc6' }] },
-      preferred: { analysis_id: 'before', explanation: 'The knight attacks e5.', moves: [{ uci: 'g1f3', san: 'Nf3' }, { uci: 'b8c6', san: 'Nc6' }] },
-    } }));
+    await page.route(`**/v1/games/${gameId}/review/3/explanation`, route =>
+      route.fulfill({ json: reviewComparison(review.moves[2].source_fen) }));
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/games/${gameId}/analysis`);
     await page.getByRole('button', { name: 'Retry this moment' }).click();

@@ -401,7 +401,23 @@ export interface LessonContext {
   opponent: string;
 }
 
-export interface TrainingSessionRead {
+export interface LessonExplanationOutcome {
+  kind: 'accepted' | 'not_attempted' | 'rejected' | 'timeout' | 'provider_error' | 'invalid_evidence';
+  model: string | null;
+  reason: string | null;
+}
+
+export interface LessonExplanationRead {
+  explanation_sentences?: SentenceEvidence[];
+  explanation_outcome?: LessonExplanationOutcome | null;
+}
+
+interface LessonExplanationMaps {
+  explanation_sentences?: Record<string, SentenceEvidence[]>;
+  explanation_outcomes?: Record<string, LessonExplanationOutcome>;
+}
+
+export interface TrainingSessionRead extends LessonExplanationMaps {
   session_id: string;
   lessons: LessonSpec[];
   move_choices: Record<string, SafeOrBlunderChoice[]>;
@@ -409,7 +425,7 @@ export interface TrainingSessionRead {
   contexts: Record<string, LessonContext>;
 }
 
-export interface GameLearningSessionRead {
+export interface GameLearningSessionRead extends LessonExplanationMaps {
   session_id: string | null;
   lessons: LessonSpec[];
   next_cursor: string | null;
@@ -456,7 +472,7 @@ export interface GameMoveReviewRead {
   sparring?: SparringAttemptRead | null;
 }
 
-export interface GameReviewKeyMoment {
+export interface GameReviewKeyMoment extends LessonExplanationRead {
   ply: number;
   lesson_id: string;
   lesson: LessonSpec;
@@ -725,7 +741,7 @@ export interface PlayMoveCreate {
 }
 
 
-export interface CriticalInterruptionRead {
+export interface CriticalInterruptionRead extends LessonExplanationRead {
   lesson: LessonSpec;
   opportunity_id: string;
   study_session_id: string;

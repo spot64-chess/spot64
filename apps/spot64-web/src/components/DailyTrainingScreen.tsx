@@ -3,10 +3,11 @@ import { errorNotice } from './ErrorNotice';
 import { Chess } from 'chess.js';
 
 import { ApiClient, LessonAttemptLimitError } from '../api/client';
-import type { LessonContext, LessonSpec, SafeOrBlunderChoice, TrainingMode, Visualization } from '../api/types';
+import type { LessonContext, LessonSpec, SafeOrBlunderChoice, TrainingMode, TrainingSessionRead, Visualization } from '../api/types';
 import { CoachBoard } from './CoachBoard';
 import { LessonExplanationText } from './LessonExplanationText';
 import { LessonTrustLabel } from './LessonTrustLabel';
+import { useLessonEvidence } from './useLessonEvidence';
 import { hintsByLevel } from '../utils/lessonHints';
 import { BoardWithPanel } from './Layout';
 import { Button, EmptyState, Panel } from './Primitives';
@@ -60,6 +61,7 @@ export const DailyTrainingScreen: React.FC = () => {
   const [round, setRound] = useState(0);
   const [moveChoices, setMoveChoices] = useState<Record<string, SafeOrBlunderChoice[]>>({});
   const [contexts, setContexts] = useState<Record<string, LessonContext>>({});
+  const [wording, setWording] = useState<Pick<TrainingSessionRead, 'explanation_outcomes' | 'explanation_sentences'>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<React.ReactNode>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -78,6 +80,8 @@ export const DailyTrainingScreen: React.FC = () => {
   const startedAt = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const feedbackBlock = useRef<HTMLDivElement>(null);
+  const playback = useLessonEvidence(sessionLessons[currentIndex]?.lesson_id ?? null);
+  const example = playback.preview;
   useEffect(() => {
     if (currentIndex > 0) heading.current?.focus();
   }, [currentIndex]);
@@ -102,6 +106,7 @@ export const DailyTrainingScreen: React.FC = () => {
         setSessionLessons(session.lessons);
         setMoveChoices(session.move_choices);
         setContexts(session.contexts);
+        setWording({ explanation_outcomes: session.explanation_outcomes, explanation_sentences: session.explanation_sentences });
         setAttemptsUsed(session.attempts_used);
         startedAt.current = performance.now();
       } catch (caught) {
@@ -136,6 +141,7 @@ export const DailyTrainingScreen: React.FC = () => {
     setSessionLessons([]);
     setMoveChoices({});
     setContexts({});
+    setWording({});
     setCurrentIndex(0);
     setAttemptsUsed({});
     setOutcomes({});
@@ -267,14 +273,15 @@ export const DailyTrainingScreen: React.FC = () => {
   const revealGameMove = !drill || finished;
 
   return renderScreen(<BoardWithPanel panelLabel="Training controls" board={
-    <CoachBoard key={lesson.lesson_id} fen={held?.after ?? (ideaShown ? lesson.source.fen : ending?.fen ?? lesson.source.fen)}
+    <CoachBoard key={lesson.lesson_id} fen={example?.fen ?? held?.after ?? (ideaShown ? lesson.source.fen : ending?.fen ?? lesson.source.fen)}
       orientation={lesson.source.fen.split(' ')[1] === 'b' ? 'black' : 'white'}
-      lastMove={held?.move ?? (ideaShown ? undefined : ending?.lastMove)}
-      statusLabel={held ? `Your move ${held.san} is shown.` : ideaShown || !ending ? undefined
+      frameRef={playback.board} preview={example !== null}
+      lastMove={example ? example.lastMove : held?.move ?? (ideaShown ? undefined : ending?.lastMove)}
+      statusLabel={example ? undefined : held ? `Your move ${held.san} is shown.` : ideaShown || !ending ? undefined
         : ending.correct ? `You played ${ending.san}.${ending.replySan ? ` The best reply is ${ending.replySan}.` : ''}`
         : `Your move ${ending.san} is shown.`}
       resetAfterAttempt testId="lesson-board" disabled={submitting || finished || drill || held !== null}
-      visualizations={heldMarks ?? (ideaShown ? lesson.explanation?.visualizations : finished ? undefined : hint?.visualizations)}
+      visualizations={example ? example.marks : heldMarks ?? (ideaShown ? lesson.explanation?.visualizations : finished ? undefined : hint?.visualizations)}
       onMove={submitMove} />
   }>
     <p className="eyebrow" role="status" aria-label="Lesson progress">Lesson {currentIndex + 1} of {sessionLessons.length}</p>
@@ -304,8 +311,12 @@ export const DailyTrainingScreen: React.FC = () => {
       onClick={() => setHintIndex(value => Math.min(value + 1, hints.length - 1))}>
       {hintIndex < 0 ? 'Show hint' : 'Next hint'}
     </Button>}
-    {finished && <section data-testid="lesson-explanation"><h3>Explanation</h3><LessonExplanationText lesson={lesson} />
-      {ending ? <Button onClick={() => setShowIdea(value => !value)}>
+    {finished && <section data-testid="lesson-explanation"><h3>Explanation</h3>
+      <LessonExplanationText lesson={lesson} evidence={{
+        explanation_outcome: wording.explanation_outcomes?.[lesson.lesson_id],
+        explanation_sentences: wording.explanation_sentences?.[lesson.lesson_id],
+      }} board={playback.board} selected={example?.sentence} onPreview={playback.onPreview} />
+      {ending ? <Button onClick={() => { playback.clear(); setShowIdea(value => !value); }}>
         {showIdea ? 'Show your move' : 'Show the engine’s idea'}</Button> : null}
     </section>}
     {finished ? null : <div className="study-next">

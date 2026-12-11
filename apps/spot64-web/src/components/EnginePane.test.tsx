@@ -13,7 +13,7 @@ const LINE: PositionExplanationLine = { line_id: 'line-1', rank: 1, depth: 12, s
   moves: [{ uci: 'e2e4', san: 'e4' }, { uci: 'e7e5', san: 'e5' }, { uci: 'g1f3', san: 'Nf3' }] } as PositionExplanationLine;
 const CLAIM: PositionExplanationClaim = { text: '1.e4 takes the centre.', evidence_ref: 'line-1', line_id: 'line-1',
   moves: ['e2e4', 'e7e5', 'g1f3'],
-  sentences: [{ text: '1.e4 takes the centre.', kind: 'line', detail: 'e4', origin_fen: FEN, moves: ['e2e4'] }] };
+  sentences: [{ kind: 'line', text: '1.e4 takes the centre.', origin_fen: FEN, moves: ['e2e4'], detail: 'e4' }] };
 
 const engine = {
   evaluation: { state: 'ready', lines: [LINE] },
@@ -31,7 +31,7 @@ describe('EnginePane example', () => {
   it('keeps the example step when the pointer leaves the lines or a move loses focus', () => {
     const onPreview = vi.fn();
     render(<Harness onPreview={onPreview} />);
-    fireEvent.click(screen.getByRole('button', { name: /Line 1 · e4: 1\.e4 takes the centre\./ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Line 1 · e4: Preview line' }));
     expect(onPreview).toHaveBeenLastCalledWith(CLAIM.moves);
     fireEvent.click(screen.getByRole('button', { name: 'Next move' }));
     expect(onPreview).toHaveBeenLastCalledWith(['e2e4']);

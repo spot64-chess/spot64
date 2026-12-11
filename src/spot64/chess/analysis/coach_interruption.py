@@ -14,6 +14,7 @@ from spot64.chess.analysis.jobs import _resolve_pattern_detectors
 from spot64.chess.analysis.models import (
     EngineAnalysis,
     PersistedLessonOpportunity,
+    StoredSentenceProofs,
     explanation_digest,
 )
 from spot64.chess.games.ingestion import resolve_position
@@ -144,6 +145,7 @@ async def _resolve_coach_explanation(
     player_id: str,
     owner_generation: int | None,
     accepted_moves: list[chess.Move],
+    sentence_proofs: StoredSentenceProofs,
 ) -> tuple[Explanation, ExplanationOutcome]:
     deadline = asyncio.get_running_loop().time() + COACH_EXPLANATION_TIMEOUT_SECONDS
     try:
@@ -164,6 +166,7 @@ async def _resolve_coach_explanation(
         local_provider=provider,
         accepted_moves=accepted_moves,
         deadline=deadline,
+        sentence_proofs=sentence_proofs,
     )
 
 
@@ -203,6 +206,7 @@ async def prepare_coach_interruption(
     if lesson.diagnosis is None:
         raise ValueError("Coach interruptions require a player-game diagnosis")
     source_board = chess.Board(prepared.source_position.fen)
+    sentence_proofs: StoredSentenceProofs = []
     lesson.explanation, outcome = await _resolve_coach_explanation(
         lesson.diagnosis,
         list(prepared.evidence),
@@ -211,9 +215,11 @@ async def prepare_coach_interruption(
         player_id,
         owner_generation,
         [source_board.parse_san(move.san) for move in lesson.interaction.accepted_moves],
+        sentence_proofs,
     )
     prepared.opportunity.lesson_spec = lesson.model_dump(mode="json")
     prepared.opportunity.explanation_digest = explanation_digest(lesson.explanation)
+    prepared.opportunity.explanation_sentence_proofs = sentence_proofs or None
     prepared.opportunity.explanation_outcome = outcome.kind
     prepared.opportunity.explanation_reason = outcome.reason
     prepared.opportunity.explanation_model = outcome.model

@@ -29,6 +29,7 @@ import chess
 import httpx
 from chess_lesson_spec import Diagnosis, Explanation
 
+from spot64.chess.analysis.models import StoredSentenceProofs
 from spot64.explanations.citations import lesson_citations
 from spot64.explanations.facts import (
     NarratorFacts,
@@ -291,6 +292,7 @@ async def _attempt_grounded_generation(
     fen: str,
     template_explanation: Explanation,
     voice: NarratorVoice = DEFAULT_NARRATOR_VOICE,
+    sentence_proofs: StoredSentenceProofs | None = None,
 ) -> tuple[Explanation, ExplanationOutcome]:
     model = provider.model_identity
     try:
@@ -302,7 +304,9 @@ async def _attempt_grounded_generation(
     request = _explanation_request(facts, voice)
     try:
         generated = await provider.generate(request)
-        explanation = validate_generated_explanation(generated, context)
+        explanation = validate_generated_explanation(
+            generated, context, sentence_proofs=sentence_proofs
+        )
     except (GroundedExplanationValidationError, LLMProviderError) as error:
         return template_explanation, outcome_for_failure(error, model)
     return explanation, ExplanationOutcome("accepted", model)
@@ -407,6 +411,7 @@ async def resolve_explanation(
     voice: NarratorVoice | None = None,
     accepted_moves: Collection[chess.Move] | None = None,
     deadline: float | None = None,
+    sentence_proofs: StoredSentenceProofs | None = None,
 ) -> tuple[Explanation, ExplanationOutcome]:
     """Resolve the client-visible explanation for a diagnosis.
 
@@ -432,7 +437,7 @@ async def resolve_explanation(
         record_narrator_attempt("lesson")
         started = True
         return await _attempt_grounded_generation(
-            provider, diagnosis, evidence, fen, template_explanation, chosen
+            provider, diagnosis, evidence, fen, template_explanation, chosen, sentence_proofs
         )
 
     explanation, outcome = await run_with_explanation_provider(

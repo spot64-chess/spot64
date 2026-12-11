@@ -16,11 +16,14 @@ import chess
 import pytest
 from chess_lesson_spec import Diagnosis, ExplanationClaim
 
+from spot64.chess.analysis.models import EngineAnalysis, StoredSentenceProofs
 from spot64.explanations import assembly
 from spot64.explanations.assembly import resolve_explanation
 from spot64.explanations.board_lines import (
     board_slot_catalogue,
     board_slot_grounding,
+    build_board_lines_facts,
+    scored_legal_lines,
 )
 from spot64.explanations.facts import build_narrator_facts
 from spot64.explanations.slots import (
@@ -79,6 +82,31 @@ def _reason(text: str, context: GroundedExplanationContext | None = None) -> str
 @pytest.mark.parametrize("separator", [" ", ", then ", " followed by ", " → ", "; ", ". ", " / "])
 def test_bare_ply_slots_cannot_recreate_a_variation_in_coaching_prose(separator: str) -> None:
     assert _reason(separator.join(("{move:L1:1}", "{move:L1:2}"))) == "unsupported_claim"
+
+
+def test_sentence_proof_keeps_repeated_san_at_its_own_ply() -> None:
+    board = chess.Board("7k/8/8/8/8/8/8/R3K3 w - - 0 1")
+    pv = ["a1a8", "h8h7", "a8a1", "h7h8", "a1a8"]
+    analysis = EngineAnalysis.from_search(board, raw_result=[{"pv": pv, "score_cp": 500}])
+    facts = build_board_lines_facts(board, scored_legal_lines(board, analysis))
+    context = board_slot_grounding(facts)
+    evidence_id = context.evidence[0].evidence_id
+    claim = _claim("{check:line-1:1}. {check:line-1:5}. Look again.", evidence_id)
+    proofs: StoredSentenceProofs = []
+    result = validate_generated_explanation(
+        GeneratedExplanation(claims=(claim,)), context, sentence_proofs=proofs
+    )
+    first, repeat, advice = result.text.split(". ")
+    assert first == repeat == "Ra8+ gives check"
+    assert result.claims[0].line == tuple(pv)
+    assert proofs == [
+        [
+            (len(first) + 1, 1),
+            (len(first) + len(repeat) + 3, 5),
+            (len(result.text), "advice"),
+        ]
+    ]
+    assert advice == "Look again."
 
 
 def test_bare_moves_in_separate_claims_still_form_a_variation() -> None:

@@ -21,6 +21,7 @@ from spot64.chess.positions.models import Position
 from spot64.content.models import LessonAttempt, StudySession
 from spot64.content.puzzle_practice import lock_puzzle_player
 from spot64.content.puzzle_runs import PuzzleRun
+from spot64.explanations.sentence_evidence import SentenceEvidence
 from spot64.learning.diagnosis.visibility import visible_game_lesson
 from spot64.learning.scheduling.spaced_repetition import ReviewSchedule
 from spot64.persistence.database import get_session
@@ -234,8 +235,9 @@ def start_puzzle_mistake(
     # Admission checks pin a usable source analysis first, preventing the helper
     # from choosing a newer analysis or searching when its stored proof is gone.
     analysis_id = opportunity.verification_analysis_id
+    sentences: list[SentenceEvidence] = []
     spec, _ = _reverify_persisted_lesson(
-        opportunity, session, allow_fallback=False, for_display=True
+        opportunity, session, allow_fallback=False, for_display=True, sentences=sentences
     )
     session.add(opportunity)
     if (
@@ -266,6 +268,7 @@ def start_puzzle_mistake(
             lesson_id=str(opportunity.id),
             lesson=spec,
             explanation_outcome=outcome,
+            explanation_sentences=sentences,
             attempts_used=candidate.attempts_used,
             attempts_remaining=max(0, spec.interaction.maximum_attempts - candidate.attempts_used),
         ),

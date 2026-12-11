@@ -153,7 +153,8 @@ async function capture() {
   await claims.waitFor({ timeout: 300_000 });
   await claims.scrollIntoViewIfNeeded();
   await board.frame(4);
-  const claim = claims.getByRole('button', { name: new RegExp(`After ${number}\\.{1,3}${escape(san)}`) }).first();
+  // Each claim is selected by its line label, "Line N · <first move>: Preview line".
+  const claim = claims.getByRole('button', { name: new RegExp(`^Line \\d+ · ${escape(san)}: Preview line$`) }).first();
   await claim.click();
   await claim.scrollIntoViewIfNeeded();
   await board.frame(4);

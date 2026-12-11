@@ -1,7 +1,7 @@
 import hashlib
 import json
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID, uuid4
 
 import chess
@@ -117,6 +117,11 @@ def explanation_digest(explanation: Explanation | None) -> str | None:
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 
+# Per claim, the exclusive display-text end offset and either witnessing plies
+# (zero for a root fact) or an advice marker. Offsets retain no model prose.
+type StoredSentenceProofs = list[list[tuple[int, int | Literal["advice"]]]]
+
+
 class PersistedLessonOpportunity(SQLModel, table=True):
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     game_id: UUID = Field(foreign_key="game.id", index=True)
@@ -130,6 +135,8 @@ class PersistedLessonOpportunity(SQLModel, table=True):
     # SHA-256 of the explanation text and claims the server accepted when it
     # saved this lesson. Older rows and edited text get the strict text check.
     explanation_digest: str | None = None
+    # Per-claim sentence ends and witnessing plies from the slot validator.
+    explanation_sentence_proofs: StoredSentenceProofs | None = Field(default=None, sa_type=JSON)
     # NULL means no outcome was recorded, not that no model was tried.
     explanation_outcome: str | None = None
     explanation_reason: str | None = None
