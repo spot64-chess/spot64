@@ -20,6 +20,7 @@ from spot64.api.game_deletion import (
 )
 from spot64.api.game_review import GameReviewRead, build_game_review
 from spot64.api.learning import _reverify_persisted_lesson
+from spot64.api.lesson_explanations import saved_explanation_outcome
 from spot64.api.pagination import PaginatedResponse, decode_timestamp_uuid_cursor, encode_cursor
 from spot64.api.review_move import (
     ReviewComparisonRead,
@@ -57,6 +58,7 @@ from spot64.chess.variants import (
 )
 from spot64.content.models import StudySession
 from spot64.content.puzzle_practice import lock_puzzle_player
+from spot64.explanations.assembly import ExplanationOutcome
 from spot64.explanations.settings import (
     local_explanation_owner_generation,
     read_local_explanation_provider,
@@ -172,6 +174,7 @@ class OnlineImportRead(BaseModel):
 class GameLearningSessionRead(BaseModel):
     session_id: str | None
     lessons: list[LessonSpec]
+    explanation_outcomes: dict[str, ExplanationOutcome] = Field(default_factory=dict)
     next_cursor: str | None
     # A name for every lesson diagnosis code in ``lessons``.
     skill_names: dict[str, str]
@@ -443,6 +446,7 @@ def list_learning_opportunities(
         opportunities = opportunities[:limit]
 
     specs = []
+    explanation_outcomes: dict[str, ExplanationOutcome] = {}
     fallbacks_remaining = 1
     for opportunity in opportunities:
         spec = visible_game_lesson(opportunity, session)
@@ -466,6 +470,9 @@ def list_learning_opportunities(
         # The opportunity UUID is the client-submittable handle for its persisted lesson.
         spec.lesson_id = str(opportunity.id)
         specs.append(spec)
+        outcome = saved_explanation_outcome(opportunity)
+        if outcome is not None:
+            explanation_outcomes[spec.lesson_id] = outcome
     session_domain = f"game_analysis:{game_id}"
     study_session = session.exec(
         select(StudySession)
@@ -479,6 +486,7 @@ def list_learning_opportunities(
     response = GameLearningSessionRead(
         session_id=study_session.id if study_session is not None else None,
         lessons=specs,
+        explanation_outcomes=explanation_outcomes,
         next_cursor=next_cursor,
         skill_names=skill_names(spec.diagnosis.primary for spec in specs if spec.diagnosis),
     )

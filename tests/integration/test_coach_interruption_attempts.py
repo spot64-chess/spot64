@@ -338,6 +338,14 @@ def test_coach_diagnostic_uses_template_when_explanation_times_out(
     assert opportunity.lesson_spec["explanation"]["text"] == explanation["text"]
     assert explanation["deterministic_text"] == explanation["text"]
     assert check_lesson(opportunity.lesson_spec) == []
+    assert interruption["explanation_outcome"] == {
+        "kind": "timeout",
+        "model": "ollama/coach-fixture",
+        "reason": None,
+    }
+    assert opportunity.explanation_outcome == "timeout"
+    assert opportunity.explanation_model == "ollama/coach-fixture"
+    assert opportunity.explanation_reason is None
 
 
 def test_coach_diagnostic_persists_the_resolved_explanation(

@@ -387,6 +387,7 @@ def test_start_reverifies_once_reuses_review_session_and_preserves_lifetime_assi
     assert started["moment"]["ply"] == 1
     assert started["moment"]["lesson_id"] == str(lesson.id)
     assert started["moment"]["lesson"]["lesson_id"] == str(lesson.id)
+    assert started["moment"]["explanation_outcome"] is None
     assert started["moment"]["lesson"]["diagnosis"]["secondary"] == []
     assert len(started["moment"]["lesson"]["hints"]) == 3
     assert started["moment"]["attempts_used"] == maximum_attempts - 1

@@ -17,6 +17,7 @@ from sqlalchemy import update
 from sqlmodel import Session, SQLModel, col, delete, select
 
 from spot64.api.auth import require_player_token
+from spot64.api.lesson_explanations import saved_explanation_outcome
 from spot64.api.lesson_packs import cancel_pack_verifications
 from spot64.api.middleware import IdempotencyRecord
 from spot64.api.models import (
@@ -2648,6 +2649,7 @@ def import_player_data(
         ]
         for opportunity in lesson_opportunities:
             PersistedDiagnosis.model_validate(opportunity.lesson_spec.get("diagnosis"))
+            saved_explanation_outcome(opportunity)
     except (ValueError, TypeError, OverflowError) as error:
         raise HTTPException(status_code=400, detail="Invalid archive: malformed records") from error
 

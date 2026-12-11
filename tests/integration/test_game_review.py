@@ -690,6 +690,9 @@ def test_key_moment_reverifies_stored_analysis_and_shares_daily_lifetime_attempt
         ],
     )
     lesson = _key_lesson(db_session, game, rows[0])
+    lesson.explanation_outcome = "provider_error"
+    lesson.explanation_model = "ollama/review-fixture"
+    db_session.add(lesson)
     daily = StudySession(player_id="review-owner", domain="daily_training")
     db_session.add(daily)
     for _ in range(used):
@@ -716,6 +719,11 @@ def test_key_moment_reverifies_stored_analysis_and_shares_daily_lifetime_attempt
     review = client.get(f"/v1/games/{game.id}/review", headers=auth).json()
     assert len(review["key_moments"]) == 1
     moment = review["key_moments"][0]
+    assert moment["explanation_outcome"] == {
+        "kind": "provider_error",
+        "model": "ollama/review-fixture",
+        "reason": None,
+    }
     assert moment["attempts_used"] == used
     assert moment["attempts_remaining"] == 3 - used
     assert moment["lesson"]["hints"]
