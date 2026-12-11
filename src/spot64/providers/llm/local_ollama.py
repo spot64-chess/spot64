@@ -221,6 +221,11 @@ async def detect_local_ollama() -> list[str] | None:
         return None
 
 
+def local_model_identity(model: str) -> str:
+    """How saved outcomes name an owner's local Ollama model."""
+    return f"ollama/{model}"
+
+
 class LocalOllamaExplanationProvider:
     """Recheck local installation before sending evidence to the fixed peer."""
 
@@ -236,7 +241,7 @@ class LocalOllamaExplanationProvider:
 
     @property
     def model_identity(self) -> str:
-        return f"ollama/{self._model}"
+        return local_model_identity(self._model)
 
     @property
     def limits(self) -> LocalOllamaLimits:
