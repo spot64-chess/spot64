@@ -125,7 +125,9 @@ async def test_weak_square_leads_the_text_and_first_clickable_claim(
     [
         (True, "valid", "narrator", None),
         (True, "unavailable", "mixed", "provider_error"),
-        (True, "withdrawn", "template", "provider_error"),
+        (True, "withdrawn", "mixed", "provider_error"),
+        (False, "withdrawn", "template", "provider_error"),
+        (None, "withdrawn", "template", "provider_error"),
         (True, "truncated", "mixed", "provider_error"),
         (True, "unsupported", "mixed", "unsupported_claim"),
         (False, "valid", "mixed", "unsupported_claim"),
@@ -135,7 +137,7 @@ async def test_weak_square_leads_the_text_and_first_clickable_claim(
 async def test_board_uses_one_client_and_voice_and_labels_the_wording_shown(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
-    lead_ok: bool,
+    lead_ok: bool | None,
     detail_outcome: str,
     source: str,
     reason: str | None,
@@ -163,6 +165,8 @@ async def test_board_uses_one_client_and_voice_and_labels_the_wording_shown(
         frames = payload["format"]["$defs"]["ExplanationClaim"]["properties"]["text"].get("enum")
         if frames and "{fact:line-2}" not in frames:
             calls.append("lead")
+            if lead_ok is None:
+                raise ExplanationConsentWithdrawn("Consent withdrawn before the lead")
             claim = _claim(frames[0] if lead_ok else "Unsupported claim", "idea", ())
         else:
             calls.append("detail")
@@ -179,13 +183,19 @@ async def test_board_uses_one_client_and_voice_and_labels_the_wording_shown(
         return httpx.Response(200, json={"message": {"content": body}})
 
     facts = _blackburne_facts(_DISPLAYED, competing=True)
+    before = assembly.narrator_counts()["board"]
     async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as client:
         result = await resolve_board_lines_explanation(
             facts, environment=env, client=client, voice="playful"
         )
-    assert calls == ["lead", "detail"]
+    after = assembly.narrator_counts()["board"]
+    assert calls == (["lead"] if lead_ok is None else ["lead", "detail"])
     assert (result.source, result.fallback_reason) == (source, reason)
+    assert after.attempts - before.attempts == (lead_ok is not None)
+    assert after.not_attempted - before.not_attempted == (lead_ok is None)
     if detail_outcome == "withdrawn":
+        assert after.fallback_total - before.fallback_total == (lead_ok is not None)
+    if lead_ok is None:
         assert result.outcome == assembly.ExplanationOutcome("not_attempted")
     elif reason is None:
         assert result.outcome == assembly.ExplanationOutcome("accepted", "ollama/test")
@@ -197,8 +207,7 @@ async def test_board_uses_one_client_and_voice_and_labels_the_wording_shown(
         assert result.outcome.reason == reason
     lead, *details = result.explanation.claims
     assert lead.line == tuple(_DISPLAYED[:2])
-    narrated_lead = lead_ok and detail_outcome != "withdrawn"
-    assert lead.text.startswith("Where can" if narrated_lead else "With 20. Qe6+")
+    assert lead.text.startswith("Where can" if lead_ok else "With 20. Qe6+")
     if detail_outcome == "valid":
         assert len(details) == 1 and details[0].text.startswith("Spot the idea?")
     else:

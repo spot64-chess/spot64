@@ -973,13 +973,11 @@ async def resolve_board_lines_explanation(
                 selected.update(_selected_candidates(generated, options))
             except LLMProviderError as error:
                 detail_failure = outcome_for_failure(error, model)
-                # Keep the legacy preference for detail errors unless the lead
-                # already timed out. Consent withdrawal overrides either.
-                if (
-                    failure is None
-                    or failure.kind != "timeout"
-                    or detail_failure.kind == "not_attempted"
-                ):
+                # A lead already used the model; blocked details cannot turn
+                # that attempt into a non-attempt or discard checked wording.
+                if idea is not None and detail_failure.kind == "not_attempted":
+                    detail_failure = ExplanationOutcome("provider_error", model)
+                if failure is None or failure.kind != "timeout":
                     failure = detail_failure
 
         if failure is not None and failure.kind == "not_attempted":

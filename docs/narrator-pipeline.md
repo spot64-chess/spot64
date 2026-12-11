@@ -193,7 +193,7 @@ Measured prompt sizes on real Stockfish evidence are in section 6.
 | Local Ollama response | body > `SPOT64_LOCAL_LLM_MAX_RESPONSE_BYTES` (default 256 KiB) raises `LLMProviderError` | `LocalOllamaLimits`, `local_ollama.py` |
 | Ollama calls in flight | both Ollama paths together, the local provider and the operator adapter: at most `SPOT64_LOCAL_LLM_MAX_CONCURRENT_CALLS` (1 or 2, default 2) across the whole process. A call over the limit raises `LLMProviderError` at once, so the explanation falls back to the template (`provider_error`). It never queues. A lesson stored with the template keeps it: a later analysis of the game skips a position that already has a lesson. This stops a few accounts on a server started with `--host 0.0.0.0` from holding the model for 180 s each. Slots are first come, first served: there is no fairness between accounts. The hosted adapter has no limit | `CALL_SLOTS`, `adapters.py` |
 | Local Ollama time | `SPOT64_LOCAL_LLM_TIMEOUT_SECONDS` (default 180 s, maximum 600 s) for model listing plus chat, one `asyncio.timeout`; 180 s covers a cold model load plus the slowest measured request. The evidence-free settings probe keeps 4 s | `LocalOllamaLimits`, `_PROBE_SECONDS`, `local_ollama.py` |
-| Operator time | `llm.timeout_seconds` in the `SPOT64_LLM_CONFIG` TOML (default 180 s, accepted (0, 600]) is one total deadline for each request, from the connection to the last byte of the answer, for `ollama` and `openai`, lessons and the Analysis Board. A request that takes longer raises `LLMProviderError`, and the template is shown (`provider_error`) | `LLMProviderConfig`, `config.py`; `DeadlineClient`, `client.py`; `run_with_explanation_provider`, `assembly.py` |
+| Operator time | `llm.timeout_seconds` in the `SPOT64_LLM_CONFIG` TOML (default 180 s, accepted (0, 600]) is one total deadline for an explanation, shared by its requests, for `ollama` and `openai`. Running out of time raises `ExplanationDeadlineError`; built-in wording replaces any unfinished model wording and the outcome is `timeout` | `LLMProviderConfig`, `config.py`; `DeadlineClient`, `client.py`; `run_with_explanation_provider`, `assembly.py` |
 | Coach | 0.25 s for consent read plus generation | `coach_interruption.py:39,139` |
 | Ollama context | Both Ollama paths send `options.num_ctx`: the local provider reads `SPOT64_LOCAL_LLM_CONTEXT_TOKENS`, and the operator adapter reads `llm.context_tokens`. The default is 4096 (`DEFAULT_OLLAMA_CONTEXT_TOKENS`). A response whose `prompt_eval_count` reaches `num_ctx` raises `LLMProviderError`, because Ollama drops the start of a longer prompt. | `test_llm_context_budget.py` |
 
@@ -333,14 +333,15 @@ Paths that return the template instead of LLM output:
 | 2 | `[llm] provider = "template"` | `assembly.py:151-152` |
 | 3 | `create_llm_provider` returns `None` (template config only) | `assembly.py:156-157,164-165` |
 | 4 | `NarratorFactsError` from `build_narrator_facts` (section 5); reason `invalid_evidence`, a warning names the cause; no provider is called | `_attempt_grounded_generation`, `assembly.py` |
-| 5 | `LLMProviderError` from `generate`: HTTP error or non-2xx, invalid JSON, wrong shape, schema mismatch, no choices or tool call, wrong function name, prompt filled the Ollama context; local: model not installed or not permitted, consent changed before dispatch, request or response over its byte limit, encoded or ambiguous framing, length mismatch, timeout; reason `provider_error` | `assembly.py`, `adapters.py`, `local_ollama.py` |
-| 5a | `GroundedExplanationValidationError` (section 8); reason = the validator's code | `assembly.py` |
-| 6 | Coach path: 0.25 s timeout. The template is computed again | `coach_interruption.py:142-143` |
+| 5 | `LLMProviderError` from `generate`: HTTP error or non-2xx, invalid JSON, wrong shape, schema mismatch, no choices or tool call, wrong function name, prompt filled the Ollama context; local: model not installed or not permitted, request or response over its byte limit, encoded or ambiguous framing, length mismatch. Outcome: `provider_error` | `assembly.py`, `adapters.py`, `local_ollama.py` |
+| 5a | `GroundedExplanationValidationError` (section 8). Outcome: `rejected`, with the validator's reason code | `assembly.py` |
+| 5b | `ExplanationConsentWithdrawn` before any request for the explanation is sent. Outcome: `not_attempted` | `assembly.py`, `local_ollama.py` |
+| 6 | `ExplanationDeadlineError`, including the coach's short generation budget. Outcome: `timeout` | `assembly.py`, `coach_interruption.py` |
 | 7 | Consent read raises `SQLAlchemyError`: provider `None`, then path 1 | `settings.py:75-78` |
 
 Failures that do **not** fall back. These propagate to the caller: `ExplanationTemplateError` (raised before any LLM call, because the template is computed first) and `LLMConfigurationError` (bad config file, missing API key env var, non-HTTPS URL, invalid `SPOT64_LOCAL_LLM_*` value).
 
-Paths 4 to 5a are logged by `record_template_fallback` (event `explanation_template_fallback`, the pipeline and the reason code only, never evidence) and counted in-process. Section 15 gives the attempt, accept and fallback counts and the fallback rate. The stored `Explanation` has no field naming its source. The only implicit marker is that template output has an empty `claims` list.
+`record_narrator_outcome` counts these outcomes in process (section 17). Attempted fallbacks emit `explanation_template_fallback` with the pipeline and reason code, never evidence. The LessonSpec `Explanation` has no field naming its source.
 
 ## 10. After resolution: storage, API, client
 
@@ -655,7 +656,9 @@ Factor changes across each mistake are narrator facts, so the narrator can name 
 
 The Analysis Board response and each Game Review branch report an `outcome`: `accepted`, `not_attempted`, `rejected`, `timeout`, `provider_error` or `invalid_evidence`. Except for `not_attempted`, the outcome carries the provider and model name (for example, `ollama/qwen3.5:9b`). A rejection also carries the validator's reason. A mixed Board explanation has a fallback outcome: some model wording passed, but some claims still use the built-in wording. The Board's existing `source` and `fallback_reason` fields stay compatible.
 
-The process counts outcomes separately for `lesson`, `board` and `review`. Game Review counts each displayed branch separately. The counts reset when the server starts and contain no model names, evidence, prompts, model output or player data.
+The process counts outcomes separately for `lesson`, `board` and `review`. Game Review counts each displayed branch separately. When the Board already requested a lead and the grant is withdrawn before the details request, it keeps the checked lead, uses built-in details, and keeps the attempt. This is a `provider_error` fallback unless the lead already timed out. The counts reset when the server starts and contain no model names, evidence, prompts, model output or player data.
+
+New narrator benchmark runs count timeouts separately. Earlier committed runs included timeouts in `provider_error`; compare those two reasons combined across the change.
 
 | Counter | Incremented when |
 |---|---|
