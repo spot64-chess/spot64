@@ -39,6 +39,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Every board now starts with Spot64's own Satin Wood Staunton pieces on a softer Green and buff board, and Settings offers three more original Staunton finishes plus the Deep Sea and Arcade Robots sets with their own boards; a saved choice stays. On a phone, the board's letters and numbers now show on every square with Black at the bottom too.
 - For contributors: the factor calibration study ran again with a preregistered method and full provenance; the fitted factor thresholds and health meter scales equal the current values, so explanations and meters do not change.
 - For contributors: the Stockfish 11 factor comparison and the engine trace cross-check ran again on Linux and gave the same counts; the docs now name the commit, positions and engine builds of that run.
+- For contributors: `docs/engines.md` now says which component judges a move (the selected analysis engine) and what the two classical evaluations, Stockfish 11's factor table and the factor module, are used for.
 
 ### Fixed
 

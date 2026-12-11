@@ -29,6 +29,19 @@ beside them (`../caissa/caissa[.exe]`).
 
 **Provisional score scale.** `caissa.toml` sets no `score_scale`, so an install using Caissa reads its centipawns as Stockfish's. Win percentages and the 150 cp mistake threshold therefore use a provisional scale until calibration is established.
 
+### Which component judges a move
+
+The selected analysis engine is the only judge of a move. The board uses it for the score and every displayed move. Caissa and Stockfish 18 both evaluate positions with a neural network; the table above names their network files.
+
+Two classical, hand-written evaluations explain that verdict. Neither changes it:
+
+| Component | What it does | When it is used |
+| --- | --- | --- |
+| Stockfish 11, the coaching sidecar | Prints its evaluation as a table of 13 factors. Spot64 uses the table to place a position in one of 56 reviewed coaching groups ([Assess a fresh position against the reviewed groups](#assess-a-fresh-position-against-the-reviewed-groups)). | Only when Stockfish 11 and the displayed score favour the same side. Otherwise the usual explanation stays ([system design](system-design.md)). |
+| The factor module | A Python port of the classical Stockfish evaluation that names the parts of a position, such as king safety or passed pawns ([narrator pipeline, section 15](narrator-pipeline.md#15-factor-module)). It measures which parts changed across a mistake. | A change is stated only when it reaches its size threshold and agrees in sign with the engine's score change ([section 16](narrator-pipeline.md#16-factor-facts)). |
+
+A stated factor names a part of the classical evaluation that moved the same way as the engine's score. It does not prove that this part caused the score.
+
 ### Which engines an install uses
 
 A package names its profile folder in `SPOT64_BUNDLED_ENGINES_DIR`: the image
