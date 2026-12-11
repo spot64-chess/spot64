@@ -31,6 +31,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- With the terse voice, the second wording of a Game Review idea now separates its two sentences with a space instead of a line break, like every other wording.
 - For contributors, rules 38 and 39 in `CONTRIBUTING.md` use the review's four severities: fix every Blocker, Critical and Major finding in one push or dispute it in the pull request, file Minor findings you don't take on as issues, and let a pull request merge itself once its review passed.
 - The [roadmap](docs/ROADMAP.md) marks three finished features as done: full engine output from any configured engine, the lesson specification 1.0, and board and piece presentation.
 - A model-written explanation that makes a chess statement the checker cannot read, such as "this is a forcing idea" or "you trapped the queen", now shows the code-written explanation instead of unchecked text. Comparisons between moves, and statements that the score or a position factor such as king safety rose or fell, are checked against the move they describe.

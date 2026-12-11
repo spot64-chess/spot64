@@ -359,9 +359,9 @@ def test_narrated_mate_replays_to_the_terminal_position(
     assert lead["moves"] == pv
     sentences = lead["sentences"]
     if lead_in:
-        advice, mate = sentences
-        assert advice["text"] == "In the continuation after 1.Kc6, consider Qa1#."
-        assert advice["kind"] == "advice" and advice["moves"] == []
+        prompt, mate = sentences
+        assert prompt["text"] == "In the continuation after 1.Kc6, consider Qa1#."
+        assert prompt["kind"] == "line" and prompt["moves"] == pv
         assert mate["text"] == "Qa1# is checkmate."
     else:
         (mate,) = sentences

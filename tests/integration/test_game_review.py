@@ -151,15 +151,16 @@ async def test_supported_review_branches_share_one_narrator_deadline(
         assert result.played.moves == template.played.moves
         assert "White’s king takes back. Follow Black’s bishop" in result.played.explanation
         assert "attacks the rook on a1" in result.played.explanation
-        first, reply, advice, entry, cover = result.played.sentences
+        first, reply, follow, entry, cover = result.played.sentences
         assert [s.moves for s in (first, reply, entry, cover)] == [
             ["h4f2"],
             ["h4f2", "e2f2"],
             ["h4f2", "e2f2", "b4c3"],
             ["h4f2", "e2f2", "b4c3"],
         ]
-        assert advice.kind == "advice"
-        assert advice.moves == [] and advice.origin_fen is None and advice.detail is None
+        # The piece and its weak entry square are facts of the position before the move.
+        assert follow.kind == "fact" and follow.detail == follow.text
+        assert follow.moves == [] and follow.origin_fen is None
         assert " ".join(s.text for s in result.played.sentences) == result.played.explanation
 
 

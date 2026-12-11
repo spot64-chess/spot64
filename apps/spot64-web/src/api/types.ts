@@ -100,7 +100,7 @@ export interface PositionExplanationClaim {
   evidence_ref: string;
   line_id: string;
   moves: string[];
-  sentences?: SentenceEvidence[];
+  sentences: SentenceEvidence[];
 }
 
 export interface PositionExplanationRead {
@@ -423,7 +423,7 @@ export interface ReviewBranchRead {
   analysis_id: string;
   explanation: string;
   moves: PositionAnalysisMove[];
-  sentences?: SentenceEvidence[];
+  sentences: SentenceEvidence[];
 }
 
 export interface ReviewComparisonRead {

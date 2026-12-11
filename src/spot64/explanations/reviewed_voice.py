@@ -170,12 +170,15 @@ async def generate_reviewed_claim(
             else:
                 proofs.append(SentenceProof(part, "advice"))
         else:
-            # Move, effect and pawn cover were all checked on the entry ply.
-            through: int | Literal["advice"] = (
-                len(idea.line)
-                if any(s in part for s in ("{move}", "{effect}", "{cover}"))
-                else "advice"
-            )
+            # Move, effect and pawn cover were all checked on the entry ply; the piece
+            # and its weak entry square are facts of the position before the move.
+            through: int | Literal["advice"]
+            if any(s in part for s in ("{move}", "{effect}", "{cover}")):
+                through = len(idea.line)
+            elif any(s in part for s in ("{actor}", "{entry}")):
+                through = 0
+            else:
+                through = "advice"
             proofs.append(SentenceProof(render(part, slot_values), through))
     return SentenceClaim(
         ExplanationClaim(text=text, evidence_ref=evidence_ref, line=idea.line, disclosure_level=1),

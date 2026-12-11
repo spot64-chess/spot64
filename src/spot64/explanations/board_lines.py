@@ -894,8 +894,9 @@ def _candidate_options(
             prompt = f"In {{line:{ref}}}, consider {{move:{ref}:{ply}}}."
             witness = len(mate.citation)
             wordings[direct] = wording(SentenceProof(render(direct, slots), witness))
+            # The prompt names the mating move itself, so it replays through that ply.
             wordings[f"{prompt} {event}"] = wording(
-                SentenceProof(render(prompt, slots), "advice"),
+                SentenceProof(render(prompt, slots), ply),
                 SentenceProof(render(event, slots), witness),
             )
         elif (evaluation := slots.get(f"eval:{ref}")) is not None:
