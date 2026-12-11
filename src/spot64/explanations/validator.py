@@ -1804,7 +1804,7 @@ def _mate_in(match: re.Match[str], facts: _ClaimEvidence) -> None:
 def _evaluation(match: re.Match[str], facts: _ClaimEvidence) -> None:
     value = centipawns(match)
     before = _clause_prefix(match, facts)
-    if re.search(r"\bworth\s*$", before, re.I):
+    if match["value_connector"]:
         pieces = list(re.finditer(r"\b(queen|rook|bishop|knight|pawn)\b", before, re.I))
         if pieces:
             if value == PIECE_VALUES[_PIECE_TYPES[pieces[-1][0].lower()]] * 100:
@@ -2614,6 +2614,7 @@ _RULES: tuple[tuple[re.Pattern[str], _Handler], ...] = (
         re.compile(
             rf"(?:(?P<score_side>{_GRAMMAR_SIDE})\s+(?:is|are)\s+"
             r"(?P<score_direction>better|worse|ahead|behind)\s+by\s+)?"
+            r"(?P<value_connector>\bworth\s+)?"
             rf"(?:{EVALUATION.pattern})(?:\s+for\s+(?P<for_side>{_GRAMMAR_SIDE})"
             r"|\s+in\s+(?P<favour_side>your|the\s+learner's|the\s+opponent's"
             r"|your\s+opponent's|their|white's|black's)\s+favou?r\b)?",

@@ -1027,10 +1027,9 @@ def _unread_relation(prose: str) -> str | None:
         prefix = clause[: piece.start()].rsplit(",", 1)[-1]
         suffix = clause[piece.end() :]
         if _content_word(prefix) is None:
-            # A noun modifier ("the queen move"), the connector in a
-            # checked piece value ("bishop worth 3 pawns"), and a neutral
-            # opportunity idiom do not state an additional chess action.
-            if " ".join(suffix.lower().split()) in ("move", "worth", "was there for you"):
+            # A noun modifier ("the queen move") and a neutral opportunity
+            # idiom do not state an additional chess action.
+            if " ".join(suffix.lower().split()) in ("move", "was there for you"):
                 continue
             word = _content_word(suffix)
             if word is not None:
