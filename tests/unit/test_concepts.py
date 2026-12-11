@@ -265,6 +265,21 @@ def test_en_passant_stops_a_passed_pawn() -> None:
     assert passed in [f.text for f in position_concepts(chess.Board(fen.format("-")))]
 
 
+@pytest.mark.parametrize(
+    ("fen", "uci"),
+    [
+        # Nxe4 wins the knight: ...dxe4 is illegal once Nd6 leaves the bishop's line to e7.
+        ("8/4k3/3N4/2Bp2n1/8/8/4K1B1/8 b - - 0 1", "g5e4"),
+        # The same position with colours mirrored.
+        ("8/4k1b1/8/8/2bP2N1/3n4/4K3/8 w - - 0 1", "g4e5"),
+    ],
+)
+def test_static_exchange_tries_each_equally_cheap_recapture(fen: str, uci: str) -> None:
+    # #336: the knight and bishop recaptures cost the same; move order once picked
+    # the bishop for one colour, and Bxe4 dxe4 Nxe4 wins only a pawn.
+    assert static_exchange(chess.Board(fen), chess.Move.from_uci(uci)) == -3
+
+
 def test_static_exchange() -> None:
     board = chess.Board("4k3/8/4p3/3n4/8/8/8/3RK3 w - - 0 1")
     assert static_exchange(board, chess.Move.from_uci("d1d5")) == 3 - 5
