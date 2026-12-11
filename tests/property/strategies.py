@@ -43,6 +43,24 @@ def legal_board(draw: DrawFn, *, max_plies: int = 80) -> chess.Board:
     return board
 
 
+_CONCEPT_EDGE_FENS = (
+    "7k/8/8/8/Pp6/8/8/7K b - a3 0 1",  # legal en passant
+    "4k3/P7/8/8/8/8/8/4K3 w - - 0 1",  # all four promotions
+    "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1",  # both castles
+    "7k/6Q1/6K1/8/8/8/8/8 b - - 0 1",  # checkmate
+    "8/5p2/7k/8/8/8/8/K3R3 b - - 0 1",  # a push frees a weak-square entry
+)
+
+
+def concept_board() -> st.SearchStrategy[chess.Board]:
+    """Mix legal play with recorded middlegames and rare legal board states."""
+    return st.one_of(
+        legal_board(),
+        st.sampled_from(_RECORDED_FENS).map(chess.Board),
+        st.sampled_from(_CONCEPT_EDGE_FENS).map(chess.Board),
+    )
+
+
 class SearchLine(TypedDict):
     pv: list[str]
     score_cp: NotRequired[int]

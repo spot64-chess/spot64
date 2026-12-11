@@ -8,6 +8,8 @@ uv run --frozen pytest -q tests/property
 
 The default `ci` profile derives its examples from the tests, uses no local example database, and has no per-example deadline. The checks build legal positions and engine-shaped lines without an engine process or a language model. They cover Analysis Board explanations, lesson evidence and saved motif proofs, all 14 seeded detectors, and lesson claim validation and replay (including the built-in mate claim).
 
+The board concept checks cover totality, named-piece grounding, and rank mirroring with a colour swap. Each property runs 30 CI examples per finder (300 in `explore`). Position finders run on both colours where applicable; move finders sample one legal move per example. Grounding checks the position after a move for tactical facts, and the actual entry ply for a weak-square line. The static-exchange and passed-pawn helpers have no text to ground. When a finder has several valid witnesses (such as two mating rooks), mirroring must preserve the subject and concept but need not pick the same witness.
+
 Use `explore` for random examples, ten times the example budget and a local example database. If a run fails, use the seed printed by Hypothesis to repeat its generation with the same profile and test selection:
 
 ```sh
@@ -16,5 +18,7 @@ uv run --frozen pytest -q tests/property --hypothesis-profile=explore --hypothes
 ```
 
 To keep a shrunk example after the fix, copy its JSON case from the failing test's notes into `tests/fixtures/property_regressions/<property>.jsonl`. Use a unique `name` and keep the FEN, ordered PVs and scores, and the expected outcome. Lesson cases also record the move played and separate searches for the positions before and after it. For a supplied claim, keep its text, evidence reference, and any cited line. Template and SAN checks regenerate text from the saved position and PVs; the replay test's docstring describes the per-property fields.
+
+Concept cases need only the FEN, finder name, and the applicable UCI move, square, or UCI line and White-relative evaluation. A seed can additionally require a specific concept, entry square, or helper value.
 
 Run `uv run --frozen pytest -q tests/property/test_property_regressions.py -k <name>` to replay the case without random generation. The replay and the generated test use the same check.

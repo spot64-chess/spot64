@@ -1,0 +1,5 @@
+{"property":"concept_grounding","name":"overload-with-saved-capture-squares","finder":"overloaded_pieces","fen":"k7/3q4/8/1n6/8/7b/8/1R4KR w - - 0 1","concept":"overloading"}
+{"property":"concept_grounding","name":"weak-square-with-empty-target","finder":"outposts_and_weak_squares","fen":"7k/1rp5/2P5/8/4P3/8/8/7K w - - 0 1","concept":"weak_square"}
+{"property":"concept_grounding","name":"bishop-two-fixed-pawns","finder":"bad_bishops","fen":"4k3/8/4p2B/3pP3/3P4/8/8/4K3 w - - 0 1","concept":"bad_bishop"}
+{"property":"concept_grounding","name":"forker-on-its-new-square","finder":"fork","fen":"r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1","move":"b5c7","concept":"fork"}
+{"property":"concept_grounding","name":"entry-after-guard-advances","finder":"find_weak_square","fen":"8/5p2/7k/8/8/8/8/K3R3 b - - 0 1","line":["f7f5","e1e6"],"cp_white":50,"entry":"e6"}
