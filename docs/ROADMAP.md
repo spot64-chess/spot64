@@ -120,10 +120,10 @@ Waves order the work by dependency and by how much can be done at once: no featu
 
 | Wave | Theme | When it is complete | Items |
 |---:|---|---|---|
-| 1 | Finish what is in flight and open the engine contract | Evaluation results sit beside their methods, every screen is checked in the build, releases publish attestations and a component list, and stored analysis keeps the engine's full output. | P1.M1.F02, P3.M1.F03, P7.M1.F01, P7.M5.F01, P7.M5.F02 |
-| 2 | Lines that can be cited, wording that is checked | Any stored line can be replayed from its own position, every statement in generated wording is checked, boards look the same in every window, and the full test suite runs on all three operating systems. | P1.M3.F01, P3.M1.F01, P4.M1.F01 |
-| 3 | Public measurement and written contracts | Anyone can re-run the diagnosis benchmark, other tools can render Spot64 lessons from a published specification, losses are expressed as expected score, and stored analysis is held to written invariants. | P1.M1.F03, P1.M3.F02, P3.M2.F01, P4.M1.F02 |
-| 4 | More mistakes become lessons | Five more tactical patterns become lessons once each passes its measurement, the wording model works from structured fact sheets, and generated-input tests guard the validator and detectors. | P1.M2.F02, P4.M2.F01, P6.M2.F04, P6.M4.F01 |
+| 1 | Replayable lines and verifiable builds | Stored lines can be traced to their original search and position, evaluation results sit beside their methods, releases publish attestations and a component list, every screen is checked in the build, and the full test suite runs on all three operating systems. | P1.M1.F02, P3.M1.F03, P7.M1.F01, P7.M5.F01, P7.M5.F02 |
+| 2 | Checked evidence and reproducible diagnosis | Stored analysis is held to written invariants, anyone can re-run the diagnosis benchmark, and every chess statement in generated wording is checked. | P1.M3.F01, P3.M1.F01, P4.M1.F01 |
+| 3 | More trustworthy diagnosis and wording | Losses are expressed as expected score, generated-input tests guard the validator and detectors, more tactical patterns become lessons once measured, and the wording model works from structured fact sheets. | P1.M1.F03, P1.M3.F02, P3.M2.F01, P4.M1.F02 |
+| 4 | Background analysis, linked explanations and open contracts | Long analysis jobs can be resumed and controlled, each explanation sentence links to its evidence, client types follow the server's schema, and licences, project marks and specification changes have documented rules. | P1.M2.F02, P4.M2.F01, P6.M2.F04, P6.M4.F01 |
 | Later | Not yet placed in a wave | Ordered by dependency only | 70 items |
 
 ### The longest dependency chain
