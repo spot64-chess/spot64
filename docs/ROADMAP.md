@@ -120,11 +120,11 @@ Waves order the work by dependency and by how much can be done at once: no featu
 
 | Wave | Theme | When it is complete | Items |
 |---:|---|---|---|
-| 1 | Finish what is in flight and open the engine contract | Evaluation results sit beside their methods, every screen is checked in the build, releases publish attestations and a component list, and stored analysis keeps the engine's full output. | P1.M1.F01, P3.M1.F03, P7.M1.F01, P7.M5.F01 |
-| 2 | Lines that can be cited, wording that is checked | Any stored line can be replayed from its own position, every statement in generated wording is checked, boards look the same in every window, and the full test suite runs on all three operating systems. | P1.M1.F02, P4.M1.F01, P7.M4.F03, P7.M5.F02 |
-| 3 | Public measurement and written contracts | Anyone can re-run the diagnosis benchmark, other tools can render Spot64 lessons from a published specification, losses are expressed as expected score, and stored analysis is held to written invariants. | P1.M1.F03, P1.M3.F01, P3.M1.F01, P6.M1.F02 |
-| 4 | More mistakes become lessons | Five more tactical patterns become lessons once each passes its measurement, the wording model works from structured fact sheets, and generated-input tests guard the validator and detectors. | P1.M3.F02, P3.M2.F01, P4.M1.F02, P6.M2.F04 |
-| Later | Not yet placed in a wave | Ordered by dependency only | 73 items |
+| 1 | Replayable lines and verifiable builds | Stored lines can be traced to their original search and position, evaluation results sit beside their methods, releases publish attestations and a component list, every screen is checked in the build, and the full server test suite runs on all three operating systems. | P1.M1.F02, P3.M1.F03, P7.M1.F01, P7.M5.F01, P7.M5.F02 |
+| 2 | Checked evidence and reproducible diagnosis | Stored analysis is held to written invariants, anyone can re-run the diagnosis benchmark, and every chess statement in generated wording is checked. | P1.M3.F01, P3.M1.F01, P4.M1.F01 |
+| 3 | More trustworthy diagnosis and wording | Losses are expressed as expected score, generated-input tests guard the validator and detectors, more tactical patterns become lessons once measured, and the wording model works from structured fact sheets. | P1.M1.F03, P1.M3.F02, P3.M2.F01, P4.M1.F02 |
+| 4 | Background analysis, linked explanations and open contracts | Long analysis jobs can be resumed and controlled, each explanation sentence links to its evidence, client types follow the server's schema, and licences, project marks and specification changes have documented rules. | P1.M2.F02, P4.M2.F01, P6.M2.F04, P6.M4.F01 |
+| Later | Not yet placed in a wave | Ordered by dependency only | 70 items |
 
 ### The longest dependency chain
 
@@ -133,31 +133,27 @@ These items form the longest chain of required dependencies still to be built. A
 ```mermaid
 flowchart LR
     classDef crit fill:#ffe8d6,stroke:#c2410c,color:#111111,stroke-width:2px
-    P1_M1_F01["P1.M1.F01<br/>Full engine output from any configured engine"]:::crit
-    P1_M1_F02["P1.M1.F02<br/>Line provenance and replay"]:::crit
-    P4_M1_F02["P4.M1.F02<br/>Fact sheets"]:::crit
-    P4_M3_F01["P4.M3.F01<br/>Narrator benchmark"]:::crit
-    P4_M3_F04["P4.M3.F04<br/>Open narrator model with its recipe"]:::crit
-    P1_M1_F01 --> P1_M1_F02
-    P1_M1_F01 --> P4_M1_F02
-    P1_M1_F02 --> P4_M1_F02
-    P4_M1_F02 --> P4_M3_F01
-    P4_M3_F01 --> P4_M3_F04
+    P5_M1_F03["P5.M1.F03<br/>Foundations path with checkpoint tests"]:::crit
+    P6_M1_F03["P6.M1.F03<br/>Course pack format"]:::crit
+    P6_M1_F05["P6.M1.F05<br/>Concept ontology"]:::crit
+    P6_M1_F03 --> P5_M1_F03
+    P6_M1_F05 --> P5_M1_F03
+    P6_M1_F05 --> P6_M1_F03
 ```
 
 ### Items that unblock the most work
 
 | Item | Unblocks directly | Unblocks in total | Status |
 |---|---:|---:|---|
-| P1.M1.F01 Full engine output from any configured engine | 9 | 32 | Ready |
-| P1.M1.F02 Line provenance and replay | 6 | 16 | Needs earlier items |
+| P1.M1.F01 Full engine output from any configured engine | 9 | 32 | Done |
+| P1.M1.F02 Line provenance and replay | 6 | 16 | Ready |
 | P1.M2.F02 Background analysis queue | 4 | 13 | Ready |
-| P1.M1.F03 Expected score as the common unit | 5 | 12 | Needs earlier items |
+| P1.M1.F03 Expected score as the common unit | 5 | 12 | Ready |
 | P4.M1.F02 Fact sheets | 6 | 10 | Needs earlier items |
 | P6.M1.F05 Concept ontology | 4 | 9 | Ready |
 | P4.M1.F01 Grounded claim text | 4 | 8 | Ready |
 | P3.M1.F01 Public diagnosis benchmark | 5 | 7 | Ready |
-| P6.M1.F02 Lesson specification 1.0 | 1 | 6 | Ready |
+| P6.M1.F02 Lesson specification 1.0 | 1 | 6 | Done |
 | P4.M3.F01 Narrator benchmark | 3 | 5 | Needs earlier items |
 
 ## 6. Feature checklist
@@ -172,7 +168,7 @@ Engine output, stored evidence and the checks that keep both correct.
 
 What the app asks of an analysis engine and what it stores from the answer.
 
-- [ ] **P1.M1.F01** Full engine output from any configured engine: Every stored line keeps its complete variation, score, depth, node count and line index, whichever engine the profile selects, so later features can cite exactly what the engine found. · Depends on: none · Size: M
+- [x] **P1.M1.F01** Full engine output from any configured engine: Every stored line keeps its complete variation, score, depth, node count and line index, whichever engine the profile selects, so later features can cite exactly what the engine found. · Depends on: none · Size: M
 - [ ] **P1.M1.F02** Line provenance and replay: Each stored line records the position it starts from and the search that produced it, and the validator replays it from there, so any line can be cited and checked. · Depends on: P1.M1.F01 (required) · Size: M
 - [ ] **P1.M1.F03** Expected score as the common unit: Review, hints, accuracy and reports express a loss as expected score instead of raw engine units, using the engine's own win, draw and loss estimate where it reports one. · Depends on: P1.M1.F01 (required) · Size: M
 - [ ] **P1.M1.F04** Exact endgame results: An optional tablebase download gives review, drills and detectors the exact result of positions with few pieces. · Depends on: none · Size: M
@@ -349,7 +345,7 @@ Documented formats and interfaces that let other people build on a player's data
 Versioned, documented formats for everything a player or author creates.
 
 - [ ] **P6.M1.F01** Versioned player archive: The export archive carries a format name and schema version with a published schema, and earlier archives keep importing. · Depends on: none · Size: M
-- [ ] **P6.M1.F02** Lesson specification 1.0: A public specification, schema, conformance fixtures and versioning policy let other boards and tools render Spot64 lessons. · Depends on: none · Size: M
+- [x] **P6.M1.F02** Lesson specification 1.0: A public specification, schema, conformance fixtures and versioning policy let other boards and tools render Spot64 lessons. · Depends on: none · Size: M
 - [ ] **P6.M1.F03** Course pack format: Packs carry chapters, prose pages, branching solutions with several accepted answers, concept IDs, prerequisites and a licence per asset. · Depends on: P6.M1.F02 (required), P6.M1.F05 (required) · Size: L
 - [ ] **P6.M1.F04** Portable training record: Review logs, attempts and schedules export and import in a documented schema. · Depends on: P6.M1.F01 (required) · Size: M
 - [ ] **P6.M1.F05** Concept ontology: A public, versioned concept graph gives every concept an ID, a definition, prerequisites and a mapping to diagnosis codes and puzzle themes. · Depends on: none · Size: M
@@ -412,7 +408,7 @@ Translations, accessibility and how the board looks.
 
 - [ ] **P7.M4.F01** Translations: Interface text and notation are translatable, explanations follow the interface language, and community translations have a workflow. · Depends on: none · Size: L
 - [ ] **P7.M4.F02** Accessibility acceptance: Every screen is audited against a published accessibility standard, screen-reader acceptance is recorded, and forced-colours mode works. · Depends on: none · Size: M
-- [ ] **P7.M4.F03** Board and piece presentation: Tournament-standard boards and piece sets, with wood, marble and granite boards, look the same in every window. · Depends on: none · Size: S
+- [x] **P7.M4.F03** Board and piece presentation: Tournament-standard boards and piece sets, with wood, marble and granite boards, look the same in every window. · Depends on: none · Size: S
 
 #### P7.M5 · Quality gates
 
