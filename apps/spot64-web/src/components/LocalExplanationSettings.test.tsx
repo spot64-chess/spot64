@@ -1,10 +1,16 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocalExplanationSettings } from './LocalExplanationSettings';
+import { acceptanceText, fallbackText } from './explanationAcceptanceText';
+import type { ExplanationAcceptance, ModelAcceptance } from '../api/explanationSettings';
 import { apiFetch } from '../platform';
 
 vi.mock('../platform', () => ({ apiBase: () => '/v1', apiFetch: vi.fn() }));
-const fetchMock = vi.mocked(apiFetch);
+const platformFetch = vi.mocked(apiFetch);
+// Settings reads and saves; the acceptance counts are read on their own route.
+const fetchMock = vi.fn<typeof apiFetch>();
+const acceptanceMock = vi.fn<typeof apiFetch>();
+const NO_ACCEPTANCE: ExplanationAcceptance = { minimum_tried: 20, models: [] };
 
 function owner(id = 'player/one') {
   localStorage.setItem('spot64_player_id', id);
@@ -15,9 +21,17 @@ function response(body: unknown) {
   return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 }
 
+function entry(fields: Partial<ModelAcceptance> & Pick<ModelAcceptance, 'model'>): ModelAcceptance {
+  return { current: false, tried: 0, passed: 0, rate: null, low: null, high: null, fallbacks: {}, ...fields };
+}
+
 beforeEach(() => {
   localStorage.clear();
   fetchMock.mockReset();
+  acceptanceMock.mockReset();
+  acceptanceMock.mockImplementation(() => Promise.resolve(response(NO_ACCEPTANCE)));
+  platformFetch.mockReset();
+  platformFetch.mockImplementation((input, init) => (String(input).endsWith('/acceptance') ? acceptanceMock : fetchMock)(input, init));
 });
 afterEach(cleanup);
 
@@ -381,5 +395,73 @@ describe('Local explanation settings', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Look for a language model on this computer' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Check that it is running and that Spot64 is connected, then look again.');
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('lists the model in use first and each earlier model on its own line with why the rest used built-in wording', async () => {
+    owner();
+    fetchMock.mockResolvedValueOnce(response({ mode: 'local', model: 'local:b', voice: 'coach' }));
+    acceptanceMock.mockImplementation(() => Promise.resolve(response({
+      minimum_tried: 20,
+      models: [
+        entry({ model: 'ollama/local:b', current: true, tried: 25, passed: 18, rate: 0.72, low: 0.524, high: 0.857, fallbacks: { rejected: 4, timeout: 2, provider_error: 1 } }),
+        entry({ model: 'ollama/local:a', tried: 3, passed: 3 }),
+      ],
+    })));
+    render(<LocalExplanationSettings />);
+    const items = await screen.findAllByRole('listitem');
+    expect(items.map(item => item.textContent)).toEqual([
+      'ollama/local:b worded 18 of the 25 lesson explanations it tried (72%, likely between 52% and 86%). The rest used the built-in wording: 4 failed a check, 2 took too long, 1 could not reach the model.',
+      'ollama/local:a worded 3 of the 3 lesson explanations it tried. Not enough explanations yet to estimate a rate.',
+    ]);
+    expect(acceptanceMock.mock.calls[0][0]).toBe('/v1/players/player%2Fone/explanation-settings/acceptance');
+    const id = 'player/one';
+    expect(acceptanceMock.mock.calls[0][1]).toMatchObject({ method: 'GET', headers: { Authorization: `Bearer ${localStorage.getItem(`spot64_player_token:${id}`)}` } });
+  });
+
+  it('shows no rate for a player who never tried a model', async () => {
+    owner();
+    fetchMock.mockResolvedValueOnce(response({ mode: 'disabled', model: null }));
+    render(<LocalExplanationSettings />);
+    expect(await screen.findByText('Explanations use the built-in wording.')).toBeVisible();
+    await waitFor(() => expect(acceptanceMock).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(/passed Spot64's checks/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+  });
+
+  it('shows the counts for lessons worded by the operator\'s model', async () => {
+    owner();
+    fetchMock.mockResolvedValueOnce(response({ mode: 'operator', model: null }));
+    acceptanceMock.mockImplementation(() => Promise.resolve(response({ minimum_tried: 20, models: [entry({ model: 'openai/managed', tried: 2, passed: 1, fallbacks: { invalid_evidence: 1 } })] })));
+    render(<LocalExplanationSettings />);
+    expect(await screen.findByRole('listitem')).toHaveTextContent('openai/managed worded 1 of the 2 lesson explanations it tried. Not enough explanations yet to estimate a rate. The rest used the built-in wording: 1 had engine evidence Spot64 could not use.');
+  });
+
+  it('keeps the wording settings usable when the counts cannot be read', async () => {
+    owner();
+    fetchMock.mockResolvedValueOnce(response({ mode: 'disabled', model: null }));
+    acceptanceMock.mockImplementation(() => Promise.reject(new Error('offline')));
+    render(<LocalExplanationSettings />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not read how often language model wording passed the checks.');
+    expect(screen.getByText('Explanations use the built-in wording.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Look for a language model on this computer' })).toBeEnabled();
+  });
+
+  it('rereads the counts after the model in use changes', async () => {
+    owner();
+    fetchMock.mockResolvedValueOnce(response({ mode: 'local', model: 'local:a', voice: 'coach' }))
+      .mockResolvedValueOnce(response({ mode: 'disabled', model: null }));
+    acceptanceMock.mockImplementationOnce(() => Promise.resolve(response({ minimum_tried: 20, models: [entry({ model: 'ollama/local:a', current: true })] })));
+    render(<LocalExplanationSettings />);
+    expect(await screen.findByRole('listitem')).toHaveTextContent('ollama/local:a has not tried any of your lesson explanations yet.');
+    fireEvent.click(screen.getByRole('button', { name: 'Use built-in wording' }));
+    expect(await screen.findByText('Saved. Explanations use the built-in wording.')).toBeVisible();
+    expect(acceptanceMock).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
+  });
+
+  it('words counts and fallbacks for one model', () => {
+    expect(acceptanceText(entry({ model: 'm', tried: 1, passed: 0, fallbacks: { timeout: 1 } }))).toBe('m worded 0 of the 1 lesson explanation it tried. Not enough explanations yet to estimate a rate.');
+    expect(fallbackText(entry({ model: 'm', tried: 1, passed: 1 }))).toBe('');
+    expect(acceptanceText(entry({ model: 'm', tried: 20, passed: 20, rate: 1, low: 0.839, high: 1 }))).toBe('m worded 20 of the 20 lesson explanations it tried (100%, likely between 84% and 100%).');
   });
 });

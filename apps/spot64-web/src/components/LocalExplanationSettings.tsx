@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Button, Panel, StatusLine } from './Primitives';
 import { Rules } from './Study';
-import { DEFAULT_NARRATOR_VOICE, NARRATOR_VOICES, initialModel, probeLocalExplanations, readExplanationSettings, saveExplanationSettings, storedExplanationOwner } from '../api/explanationSettings';
-import type { ExplanationSettings, LocalExplanationProbe, NarratorVoice } from '../api/explanationSettings';
+import { DEFAULT_NARRATOR_VOICE, NARRATOR_VOICES, initialModel, probeLocalExplanations, readExplanationAcceptance, readExplanationSettings, saveExplanationSettings, storedExplanationOwner } from '../api/explanationSettings';
+import type { ExplanationAcceptance, ExplanationSettings, LocalExplanationProbe, NarratorVoice } from '../api/explanationSettings';
+import { acceptanceText, fallbackText } from './explanationAcceptanceText';
 
 const VOICE_LABELS: Record<NarratorVoice, string> = {
   coach: 'Coach: calm and encouraging (default)',
@@ -39,6 +40,20 @@ export function LocalExplanationSettings() {
   </Panel>;
 }
 
+function AcceptanceSummary({ acceptance }: { acceptance: ExplanationAcceptance }) {
+  // Players who never tried a model see no rate at all.
+  if (acceptance.models.length === 0) return null;
+  return <>
+    <p>How often each language model's wording of your saved lessons passed Spot64's checks. Each model is counted on its own.</p>
+    <ul>
+      {acceptance.models.map(entry => {
+        const fallbacks = fallbackText(entry);
+        return <li key={entry.model}>{acceptanceText(entry)}{fallbacks ? ` ${fallbacks}` : ''}</li>;
+      })}
+    </ul>
+  </>;
+}
+
 function Intro() {
   return <p>Spot64 words its explanations from built-in templates. You can let a language model running on this computer word them instead.</p>;
 }
@@ -54,6 +69,8 @@ function ExplanationDetails({ settings, probe }: { settings?: ExplanationSetting
 
 function OwnerSettings({ playerId, refreshGeneration }: { playerId: string; refreshGeneration: number }) {
   const [settings, setSettings] = useState<ExplanationSettings | null>(null);
+  const [acceptance, setAcceptance] = useState<ExplanationAcceptance | null>(null);
+  const [acceptanceError, setAcceptanceError] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const [probe, setProbe] = useState<LocalExplanationProbe | null>(null);
   const [model, setModel] = useState('');
@@ -93,6 +110,12 @@ function OwnerSettings({ playerId, refreshGeneration }: { playerId: string; refr
     };
   }, [playerId]);
 
+  const readAcceptance = useCallback((request: { signal: AbortSignal; current: () => boolean }) => readExplanationAcceptance(playerId, request.signal).then(value => {
+    if (request.current()) { setAcceptance(value); setAcceptanceError(false); }
+  }, () => {
+    if (request.current()) { setAcceptance(null); setAcceptanceError(true); }
+  }), [playerId]);
+
   useEffect(() => () => {
     controller.current?.abort.abort();
     controller.current = null;
@@ -106,12 +129,15 @@ function OwnerSettings({ playerId, refreshGeneration }: { playerId: string; refr
     if (!request) return;
     refreshed.current = refreshGeneration;
     // A refresh can show a change made elsewhere, so this window's confirmation no longer applies.
-    void readExplanationSettings(playerId, request.signal).then(value => {
-      if (request.current()) { setSettings(value); setUncertain(false); setSaved(null); if (value.voice) setVoice(value.voice); }
-    }).catch(() => {
-      if (request.current()) { setSaved(null); setError('Could not read explanation settings. Check that you are signed in and connected to Spot64, then return to Settings.'); }
-    }).finally(request.finish);
-  }, [activity, beginRequest, playerId, refreshGeneration]);
+    void Promise.all([
+      readExplanationSettings(playerId, request.signal).then(value => {
+        if (request.current()) { setSettings(value); setUncertain(false); setSaved(null); if (value.voice) setVoice(value.voice); }
+      }).catch(() => {
+        if (request.current()) { setSaved(null); setError('Could not read explanation settings. Check that you are signed in and connected to Spot64, then return to Settings.'); }
+      }),
+      readAcceptance(request),
+    ]).finally(request.finish);
+  }, [activity, beginRequest, playerId, readAcceptance, refreshGeneration]);
 
   async function act(action: 'probe' | 'enable' | 'disable') {
     if (settings?.mode === 'operator' || storedExplanationOwner() !== playerId) return;
@@ -128,6 +154,8 @@ function OwnerSettings({ playerId, refreshGeneration }: { playerId: string; refr
       } else {
         const result = await saveExplanationSettings(playerId, action === 'disable' ? null : model, request.signal, voice);
         if (request.current()) { setSettings(result); setUncertain(false); setSaved(action); }
+        // The model in use is listed first, so a change reorders the counts.
+        await readAcceptance(request);
       }
     } catch {
       if (request.current()) {
@@ -148,6 +176,8 @@ function OwnerSettings({ playerId, refreshGeneration }: { playerId: string; refr
   return <>
     {settings?.mode !== 'operator' ? <Intro /> : null}
     {uncertain ? <StatusLine>Spot64 could not confirm which wording is in use. Choose Use built-in wording to turn off the language model.</StatusLine> : settings ? <StatusLine>{wordingInUse(settings)}</StatusLine> : null}
+    {acceptance ? <AcceptanceSummary acceptance={acceptance} /> : null}
+    {acceptanceError ? <StatusLine kind="error">Could not read how often language model wording passed the checks. Return to Settings to try again.</StatusLine> : null}
     {busy ? <StatusLine>Loading explanation settings…</StatusLine> : null}
     {error ? <StatusLine kind="error">{error}</StatusLine> : null}
     {(settings || uncertain) && settings?.mode !== 'operator' ? <>
