@@ -750,8 +750,16 @@ def _line_claim(board: chess.Board, line: BoardLineFacts) -> ExplanationClaim:
     elif move.castling:
         text = f"{first} castles {move.castling}."
     else:
+        played = chess.Move.from_uci(move.uci)
+        after = board.copy(stack=False)
+        after.push(played)
         for reason in extract_reasons(board, [move.uci]):
             if reason.kind == "defence":
+                # "Defends" states that the piece guards the square now. A recapture that
+                # only opens once the capturer leaves the line, as with Qg2 behind a pawn
+                # on e4 guarding d5 against exd5, is not stated.
+                if chess.parse_square(reason.squares[0]) not in after.attacks(played.to_square):
+                    continue
                 return _claim(f"{first} {reason.description.lower()}", line.line_id, witness)
             if reason.kind == "centre":
                 if move.uci[2:4] in reason.squares:
