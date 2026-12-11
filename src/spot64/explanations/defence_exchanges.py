@@ -5,7 +5,8 @@ from dataclasses import dataclass
 
 import chess
 
-Lead = tuple[int, str, str]
+from spot64.explanations.reviewed_proof import IdeaMatch
+
 sq = chess.square_name
 
 
@@ -98,7 +99,9 @@ def exchange(boards: Sequence[chess.Board], ply: int) -> Exchange | None:
     return Exchange(before, taken, after, ply, first, reply)
 
 
-def _material_trade(group: int, root: chess.Board, x: Exchange, better: chess.Color) -> Lead | None:
+def _material_trade(
+    group: int, root: chess.Board, x: Exchange, better: chess.Color
+) -> IdeaMatch | None:
     lead = balance(x.after, better)
     if any(balance(b, better) != lead for b in (root, x.before)):
         return None
@@ -124,7 +127,7 @@ def _material_trade(group: int, root: chess.Board, x: Exchange, better: chess.Co
             )
     else:
         return None
-    return x.ply, x.observation(), reason
+    return IdeaMatch(x.ply, x.ply, x.observation(), reason)
 
 
 def _boxed_bishop(x: Exchange, defender: chess.Color) -> str | None:
@@ -136,7 +139,9 @@ def _boxed_bishop(x: Exchange, defender: chess.Color) -> str | None:
     return None
 
 
-def _offered_trade(boards: Sequence[chess.Board], x: Exchange, better: chess.Color) -> Lead | None:
+def _offered_trade(
+    boards: Sequence[chess.Board], x: Exchange, better: chess.Color
+) -> IdeaMatch | None:
     # The defender offers a guarded piece. The attacker accepts with check
     # and is actually removed, rather than continuing checks elsewhere.
     if x.before.turn == better or x.ply < 3 or x.first.to_square not in x.taken.checkers():
@@ -163,7 +168,8 @@ def _offered_trade(boards: Sequence[chess.Board], x: Exchange, better: chess.Col
                 f"checks next with {san(x.after, check)}"
             )
             end += 1
-    return (
+    return IdeaMatch(
+        x.ply - 2,
         end,
         (
             f"{side(better)} offers a trade with {san(setup, offer)}, putting the "
@@ -176,7 +182,7 @@ def _offered_trade(boards: Sequence[chess.Board], x: Exchange, better: chess.Col
 
 def exchange_lead(
     group: int, boards: Sequence[chess.Board], x: Exchange, better: chess.Color
-) -> Lead | None:
+) -> IdeaMatch | None:
     if group in (0, 1):
         return _material_trade(group, boards[0], x, better)
     if group == 34:
@@ -199,7 +205,8 @@ def exchange_lead(
         if group == 27:
             if any(balance(b, better) != (1, 0, 0, 0, 0) for b in (boards[0], x.before, x.after)):
                 continue
-            return (
+            return IdeaMatch(
+                x.ply,
                 x.ply,
                 x.observation(),
                 f"{relieved}, and {side(better)} still has the extra pawn.",
@@ -207,7 +214,7 @@ def exchange_lead(
         if group == 53:
             boxed = _boxed_bishop(x, defender)
             if boxed:
-                return x.ply, x.observation(), f"{relieved}, while {boxed}."
+                return IdeaMatch(x.ply, x.ply, x.observation(), f"{relieved}, while {boxed}.")
             continue
-        return x.ply, x.observation(), f"{relieved}."
+        return IdeaMatch(x.ply, x.ply, x.observation(), f"{relieved}.")
     return None

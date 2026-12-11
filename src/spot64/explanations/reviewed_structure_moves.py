@@ -7,8 +7,7 @@ import chess
 from chess import square_name as square
 
 from spot64.explanations.reviewed_guards import guards
-
-Evidence = tuple[int, str, str]
+from spot64.explanations.reviewed_proof import IdeaMatch
 
 
 @dataclass(frozen=True)
@@ -45,7 +44,7 @@ class Ply:
         return Ply(self.boards, index) if index < len(self.boards) else None
 
 
-def seventh_rank(p: Ply) -> Evidence | None:
+def seventh_rank(p: Ply) -> IdeaMatch | None:
     """Use the rook's sideways reach only when the line actually takes the pawn."""
     move = p.move
     rank = 6 if p.before.turn else 1
@@ -58,6 +57,7 @@ def seventh_rank(p: Ply) -> Evidence | None:
             f"{p.side}’s rook on {square(move.from_square)} has a clear path across "
             f"the board to {p.opponent}’s pawn on {square(move.to_square)}."
         )
+        observation_ply = p.index - 1
         # If the line shows how this rook reached the pawn rank, explain the entry.
         for index in range(p.index - 2, 0, -2):
             entry = Ply(p.boards, index)
@@ -67,6 +67,7 @@ def seventh_rank(p: Ply) -> Evidence | None:
                     and chess.square_rank(entry.move.from_square) != rank
                     and move.to_square in entry.after.pieces(chess.PAWN, p.after.turn)
                 ):
+                    observation_ply = entry.index
                     obs = (
                         f"{entry.san} brings {p.side}’s rook to {square(move.from_square)}, "
                         f"on the same rank as {p.opponent}’s pawn on {square(move.to_square)}."
@@ -74,17 +75,20 @@ def seventh_rank(p: Ply) -> Evidence | None:
                 break
         reply = p.following()
         if reply and reply.move.to_square == move.to_square:
-            return (
+            return IdeaMatch(
+                observation_ply,
                 reply.index,
                 obs,
                 f"The rook takes the pawn with {p.san}, but {p.opponent} takes "
                 f"the rook in return with {reply.san}.",
             )
-        return p.index, obs, f"With {p.san} the rook takes that pawn from the side."
+        return IdeaMatch(
+            observation_ply, p.index, obs, f"With {p.san} the rook takes that pawn from the side."
+        )
     return None
 
 
-def rook_for_minor(p: Ply) -> Evidence | None:
+def rook_for_minor(p: Ply) -> IdeaMatch | None:
     target = p.move.to_square
     minor = p.before.piece_type_at(target)
     if (
@@ -98,7 +102,8 @@ def rook_for_minor(p: Ply) -> Evidence | None:
     piece = chess.piece_name(minor)
     observation = f"With {p.san}, {p.side} gives up the rook for the {piece} on {square(target)}."
     if target in p.before.checkers():
-        return (
+        return IdeaMatch(
+            reply.index,
             reply.index,
             observation,
             f"The rook removes the {piece} that was checking {p.side}’s king, "
@@ -111,7 +116,8 @@ def rook_for_minor(p: Ply) -> Evidence | None:
         others.discard(target)
         if others:
             other = next(iter(others))
-            return (
+            return IdeaMatch(
+                reply.index,
                 reply.index,
                 observation,
                 f"Taking the rook back with {reply.san} puts {p.opponent}’s pawns on "
@@ -121,7 +127,7 @@ def rook_for_minor(p: Ply) -> Evidence | None:
     return None
 
 
-def bishop_against_knights(p: Ply) -> Evidence | None:
+def bishop_against_knights(p: Ply) -> IdeaMatch | None:
     b = p.before
     mover = b.piece_type_at(p.move.from_square)
     if mover not in (chess.BISHOP, chess.KNIGHT):
@@ -156,13 +162,15 @@ def bishop_against_knights(p: Ply) -> Evidence | None:
     ):
         return None
     if mover == chess.KNIGHT:
-        return (
+        return IdeaMatch(
+            p.index,
             reply.index,
             f"With {p.san}, {p.side}’s knight jumps to {square(dest)} and attacks one "
             f"of the two bishops, on {square(target)}.",
             f"{p.opponent} moves that bishop out of the knight’s reach with {reply.san}.",
         )
-    return (
+    return IdeaMatch(
+        p.index,
         reply.index,
         f"{p.san} puts one of {p.side}’s two bishops on {square(dest)}, where its "
         f"diagonal reaches the knight on {square(target)}.",
@@ -170,7 +178,7 @@ def bishop_against_knights(p: Ply) -> Evidence | None:
     )
 
 
-def free_bishop(p: Ply) -> Evidence | None:
+def free_bishop(p: Ply) -> IdeaMatch | None:
     """Both forward exits were blocked; the bishop actually uses the cleared one."""
     b = p.before
     side = b.turn
@@ -191,7 +199,8 @@ def free_bishop(p: Ply) -> Evidence | None:
         return None
     if pawn != dest and not chess.between(origin, dest) & chess.BB_SQUARES[pawn]:
         return None
-    return (
+    return IdeaMatch(
+        p.index,
         exit_move.index,
         f"Both ways forward for {p.side}’s bishop on {square(origin)} are blocked "
         f"by its own pawns until {p.san} clears {square(pawn)}.",
@@ -199,7 +208,7 @@ def free_bishop(p: Ply) -> Evidence | None:
     )
 
 
-def castle_in_centre(p: Ply) -> Evidence | None:
+def castle_in_centre(p: Ply) -> IdeaMatch | None:
     b = p.before
     if not b.is_castling(p.move):
         return None
@@ -222,7 +231,8 @@ def castle_in_centre(p: Ply) -> Evidence | None:
     for partner in other:
         if not (guards(p.after, rook, partner) and guards(p.after, partner, rook)):
             continue
-        return (
+        return IdeaMatch(
+            p.index,
             p.index,
             observation,
             f"The rook lands on {square(rook)}, where it and the rook on "
@@ -235,7 +245,8 @@ def castle_in_centre(p: Ply) -> Evidence | None:
         and next_move.before.piece_at(rook) == chess.Piece(chess.ROOK, side)
         and chess.square_file(next_move.move.to_square) in (3, 4)
     ):
-        return (
+        return IdeaMatch(
+            p.index,
             next_move.index,
             observation,
             f"Castling brings the rook out to {square(rook)}, ready to use the "
@@ -245,7 +256,7 @@ def castle_in_centre(p: Ply) -> Evidence | None:
     return None
 
 
-def shelter_check(p: Ply) -> Evidence | None:
+def shelter_check(p: Ply) -> IdeaMatch | None:
     b = p.before
     defender = p.after.turn
     king = b.king(defender)
@@ -269,7 +280,8 @@ def shelter_check(p: Ply) -> Evidence | None:
         if route & chess.BB_SQUARES[hole]:
             piece = p.after.piece_at(dest)
             assert piece is not None
-            return (
+            return IdeaMatch(
+                p.index - 1,
                 p.index,
                 f"{p.opponent} has no pawn on {square(hole)} in front of its king "
                 f"on {square(king)}.",

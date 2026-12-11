@@ -17,6 +17,7 @@ import pytest
 
 from benchmarks.factor_calibration.record_positions import config_sha256
 from spot64.explanations.reviewed_attack import GROUPS, find
+from tests.fixtures.reviewed_wording import recorded_wording
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 CASES = json.loads((FIXTURES / "reviewed_attack.json").read_text())
@@ -45,7 +46,8 @@ def test_archive_line(case):
     boards = snapshots(chess.Board(case["fen"]), case["pv"].split())
     state = [(board.fen(), list(board.move_stack)) for board in boards]
     expected = case["expected"]
-    assert find(case["group"], boards, case["cp_white"]) == (tuple(expected) if expected else None)
+    wording = recorded_wording(find(case["group"], boards, case["cp_white"]))
+    assert wording == (tuple(expected) if expected else None)
     assert [(board.fen(), board.move_stack) for board in boards] == state
 
 
@@ -56,7 +58,7 @@ def test_requires_the_evidence_and_the_right_side(case):
     group, cp = case["group"], case["cp_white"]
     earlier = find(group, boards[:-1], cp)
     if case["position"] == 14001:
-        assert earlier is not None and earlier[0] == ply - 1
+        assert earlier is not None and earlier.ply == ply - 1
     else:
         assert earlier is None
     assert find(group, boards, -cp) is None
@@ -69,7 +71,7 @@ def test_requires_the_evidence_and_the_right_side(case):
         for m in boards[-1].move_stack
     ]
     result = find(group, snapshots(boards[0].mirror(), moves), -cp)
-    assert result is not None and result[0] == ply
+    assert result is not None and result.ply == ply
 
 
 def test_ordinary_opening_and_other_groups():
@@ -108,7 +110,7 @@ def test_queen_answers_the_rook_with_a_check_and_a_fork():
 def test_king_walks_to_the_centre_before_the_check():
     root = chess.Board("8/8/7k/8/8/8/5PPP/R5K1 b - - 0 1")
     boards = snapshots(root, "h6g6 a1b1 g6f6 b1b2 f6e6 b2e2".split())
-    assert find(20, boards, 100) == (
+    assert recorded_wording(find(20, boards, 100)) == (
         6,
         "White’s king on g1 has pawns on f2 and g2 in front of it.",
         "The other king is on e6, where White’s rook checks it from e2 with Re2+.",
@@ -119,15 +121,19 @@ def test_bird_boden_only_describes_the_knight_trade_after_the_recapture():
     case = next(c for c in POSITIVES if c["position"] == 14001)
     boards = snapshots(chess.Board(case["fen"]), case["pv"].split())
     capture = find(38, boards[:5], case["cp_white"])
-    assert capture is not None and capture[0] == 4
-    assert capture[2] == "When the queen moves to f2, the knight takes the rook with Nxf1."
+    assert capture is not None and capture.ply == 4
+    assert capture.consequence == "When the queen moves to f2, the knight takes the rook with Nxf1."
     trade = find(38, boards[:6], case["cp_white"])
-    assert trade is not None and trade[0] == 5
-    assert trade[2].endswith("White’s king takes the knight back with Kxf1.")
+    assert trade is not None and trade.ply == 5
+    assert trade.consequence.endswith("White’s king takes the knight back with Kxf1.")
     # Put the same capture at ply 12. The recapture is outside the displayed line.
     waiting = "b3d4 e4f6 d4b3 f6e4".split() * 2
     later = snapshots(boards[0], waiting + case["pv"].split())
-    assert find(38, later, case["cp_white"]) == (12, *capture[1:])
+    assert recorded_wording(find(38, later, case["cp_white"])) == (
+        12,
+        capture.observation,
+        capture.consequence,
+    )
 
 
 @pytest.mark.parametrize(
@@ -154,7 +160,7 @@ def test_ply_thirteen_is_outside_the_display():
     boards = snapshots(board, ["h4f5", *case["pv"].split()])
     assert boards[1].fen() == case["fen"]
     assert find(6, boards, case["cp_white"]) is None
-    assert find(6, boards[1:], case["cp_white"]) == tuple(case["expected"])
+    assert recorded_wording(find(6, boards[1:], case["cp_white"])) == tuple(case["expected"])
 
 
 @pytest.fixture

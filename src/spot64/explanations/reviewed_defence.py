@@ -5,7 +5,6 @@ from collections.abc import Sequence
 import chess
 
 from spot64.explanations.defence_exchanges import (
-    Lead,
     exchange,
     exchange_lead,
     passed,
@@ -14,11 +13,12 @@ from spot64.explanations.defence_exchanges import (
     side,
     sq,
 )
+from spot64.explanations.reviewed_proof import IdeaMatch
 
 GROUPS = frozenset({0, 1, 3, 11, 13, 14, 27, 28, 30, 34, 36, 41, 42, 53})
 
 
-def _block_and_take(boards: Sequence[chess.Board], ply: int) -> Lead | None:
+def _block_and_take(boards: Sequence[chess.Board], ply: int) -> IdeaMatch | None:
     before, after = boards[ply - 1], boards[ply]
     move = after.peek()
     if (
@@ -51,7 +51,8 @@ def _block_and_take(boards: Sequence[chess.Board], ply: int) -> Lead | None:
                     f"pawn from {sq(move.from_square)} between the {label} and the king "
                     f"on {sq(king)}."
                 )
-            return (
+            return IdeaMatch(
+                ply,
                 end,
                 observation,
                 f"From there the {blocker} also attacks the checking {label} "
@@ -62,7 +63,7 @@ def _block_and_take(boards: Sequence[chess.Board], ply: int) -> Lead | None:
     return None
 
 
-def _clear_pawn_path(boards: Sequence[chess.Board], ply: int) -> Lead | None:
+def _clear_pawn_path(boards: Sequence[chess.Board], ply: int) -> IdeaMatch | None:
     """A capture draws the blocking pawn sideways, then the passed pawn actually advances."""
     before, after = boards[ply - 1], boards[ply]
     capture = after.peek()
@@ -91,7 +92,8 @@ def _clear_pawn_path(boards: Sequence[chess.Board], ply: int) -> Lead | None:
                 push.from_square
             ) != recaptured.piece_at(push.from_square):
                 break
-            return (
+            return IdeaMatch(
+                end,
                 end + 1,
                 (
                     f"{side(before.turn)}’s {piece(before, capture.from_square)} takes the "
@@ -108,7 +110,7 @@ def _clear_pawn_path(boards: Sequence[chess.Board], ply: int) -> Lead | None:
     return None
 
 
-def _shelter(before: chess.Board, after: chess.Board, ply: int) -> Lead | None:
+def _shelter(before: chess.Board, after: chess.Board, ply: int) -> IdeaMatch | None:
     move = after.peek()
     if not before.is_castling(move):
         return None
@@ -122,7 +124,8 @@ def _shelter(before: chess.Board, after: chess.Board, ply: int) -> Lead | None:
         return None
     rook = chess.square(5 if before.is_kingside_castling(move) else 3, chess.square_rank(king))
     names = " and ".join(sq(s) for s in shield)
-    return (
+    return IdeaMatch(
+        ply,
         ply,
         f"{side(before.turn)} castles with {san(before, move)}, bringing the king to {sq(king)}.",
         (
@@ -134,7 +137,7 @@ def _shelter(before: chess.Board, after: chess.Board, ply: int) -> Lead | None:
 
 def _reinforce(
     before: chess.Board, after: chess.Board, reply: chess.Board, ply: int
-) -> Lead | None:
+) -> IdeaMatch | None:
     move = after.peek()
     if before.is_capture(move) or before.is_castling(move) or after.is_check():
         return None
@@ -169,7 +172,8 @@ def _reinforce(
                 if after.is_castling(response)
                 else f"moves the {piece(after, response.from_square)} to {sq(response.to_square)}"
             )
-            return (
+            return IdeaMatch(
+                ply - 1,
                 ply + 1,
                 (
                     f"The {piece(after, attack.from_square)} on {sq(attack.from_square)} "
@@ -186,7 +190,7 @@ def _reinforce(
 
 def _drive_off(
     group: int, before: chess.Board, after: chess.Board, reply: chess.Board, ply: int
-) -> Lead | None:
+) -> IdeaMatch | None:
     move, retreat = after.peek(), reply.peek()
     attacker = retreat.from_square
     if (
@@ -228,7 +232,8 @@ def _drive_off(
                 f"The {label} on {sq(attacker)} is attacking {side(before.turn)}’s "
                 f"{piece(before, target)} on {sq(target)}."
             )
-        return (
+        return IdeaMatch(
+            ply - 1,
             ply + 1,
             observation,
             (
@@ -240,7 +245,7 @@ def _drive_off(
     return None
 
 
-def find(group: int, boards: Sequence[chess.Board], cp_white: int) -> tuple[int, str, str] | None:
+def find(group: int, boards: Sequence[chess.Board], cp_white: int) -> IdeaMatch | None:
     """Return the last supporting ply and two sentences, or abstain on this line."""
     if group not in GROUPS or abs(cp_white) < 50:
         return None

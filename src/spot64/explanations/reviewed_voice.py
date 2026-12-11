@@ -1,16 +1,19 @@
 """Word a board-checked idea while preserving its evidence and replay."""
 
 from collections.abc import Collection, Mapping
-from typing import Protocol
+from dataclasses import dataclass
+from typing import Literal
 
 import httpx
 from chess_lesson_spec import ExplanationClaim
 
 from spot64.explanations.assembly import run_with_explanation_provider
 from spot64.explanations.group_lines import MoveIdea
-from spot64.explanations.slots import Slot, SlotCatalogue
+from spot64.explanations.sentence_evidence import SentenceClaim, SentenceProof
+from spot64.explanations.slots import Slot, SlotCatalogue, render
 from spot64.explanations.validator import GroundedExplanationValidationError, render_slot_text
 from spot64.explanations.voice import NarratorVoice, with_voice
+from spot64.explanations.weak_squares import WeakSquare
 from spot64.providers.llm import (
     ExplanationRequest,
     LLMConfigurationError,
@@ -20,64 +23,73 @@ from spot64.providers.llm import (
 )
 
 
-class ReviewedWeakSquare(Protocol):
-    """The read-only part of the detector's result that a narrator can express."""
+@dataclass(frozen=True)
+class _Frame:
+    parts: tuple[str, ...]
+    separator: str = " "
 
     @property
-    def side(self) -> str: ...
-    @property
-    def piece(self) -> str: ...
-    @property
-    def origin(self) -> str: ...
-    @property
-    def colour(self) -> str: ...
-    @property
-    def square(self) -> str: ...
-    @property
-    def move(self) -> str: ...
-    @property
-    def consequence(self) -> str: ...
-    @property
-    def defender(self) -> str: ...
-    @property
-    def line(self) -> tuple[str, ...]: ...
-    def explanation(self) -> str: ...
+    def choice(self) -> str:
+        return self.separator.join(self.parts)
 
 
 # Only the narrator's connecting words vary. Complete frames prevent fluent but
 # false paraphrases ("almost", "used to", swapping subject and object, etc.).
-_FRAMES: dict[NarratorVoice, tuple[str, ...]] = {
+_FRAMES = {
     "coach": (
-        "Follow {actor} to {entry}. With {move}, it {effect}. {cover}",
-        "Look at {entry}. With {move}, {actor} gets there and {effect}. {cover}",
+        _Frame(("Follow {actor} to {entry}.", "With {move}, it {effect}.", "{cover}")),
+        _Frame(("Look at {entry}.", "With {move}, {actor} gets there and {effect}.", "{cover}")),
     ),
     "terse": (
-        "{move} brings {actor} to {entry}. It {effect}. {cover}",
-        "{actor} reaches {entry} with {move} and {effect}. {cover}",
+        _Frame(("{move} brings {actor} to {entry}.", "It {effect}.", "{cover}")),
+        _Frame(("{actor} reaches {entry} with {move} and {effect}.", "{cover}")),
     ),
     "playful": (
-        "Where can {actor} get in? Try {entry}. With {move}, it {effect}. {cover}",
-        "Spot the way in for {actor}! With {move}, it reaches {entry} and {effect}. {cover}",
+        _Frame(
+            ("Where can {actor} get in?", "Try {entry}.", "With {move}, it {effect}.", "{cover}")
+        ),
+        _Frame(
+            (
+                "Spot the way in for {actor}!",
+                "With {move}, it reaches {entry} and {effect}.",
+                "{cover}",
+            )
+        ),
     ),
 }
 
 
-_MOVE_FRAMES: dict[NarratorVoice, tuple[str, ...]] = {
+_MOVE_FRAMES = {
     "coach": (
-        "{observation} What does that change? {consequence}",
-        "Look at the move. {observation} {consequence}",
+        _Frame(("{observation}", "What does that change?", "{consequence}")),
+        _Frame(("Look at the move.", "{observation}", "{consequence}")),
     ),
-    "terse": ("{observation} {consequence}", "{observation}\n{consequence}"),
+    # Keep the second prompt choice distinct; display sentences are spaced uniformly.
+    "terse": (
+        _Frame(("{observation}", "{consequence}")),
+        _Frame(("{observation}", "{consequence}"), "\n"),
+    ),
     "playful": (
-        "Spot the idea? {observation} {consequence}",
-        "{observation} Now watch what follows. {consequence}",
+        _Frame(("Spot the idea?", "{observation}", "{consequence}")),
+        _Frame(("{observation}", "Now watch what follows.", "{consequence}")),
     ),
 }
 
 
-def reviewed_claim(idea: ReviewedWeakSquare | MoveIdea, evidence_ref: str) -> ExplanationClaim:
-    return ExplanationClaim(
-        text=idea.explanation(), evidence_ref=evidence_ref, line=idea.line, disclosure_level=1
+def reviewed_claim(idea: WeakSquare | MoveIdea, evidence_ref: str) -> SentenceClaim:
+    if isinstance(idea, MoveIdea):
+        proofs = (*idea.observation_proofs(), *idea.consequence_proofs())
+    else:
+        ply = len(idea.line)
+        proofs = (SentenceProof(idea.observation(), ply), SentenceProof(idea.pawn_cover(), ply))
+    return SentenceClaim(
+        ExplanationClaim(
+            text=" ".join(proof.text for proof in proofs),
+            evidence_ref=evidence_ref,
+            line=idea.line,
+            disclosure_level=1,
+        ),
+        proofs,
     )
 
 
@@ -93,14 +105,21 @@ def choice_is_offered(claim: ExplanationClaim, ref: str, frames: Collection[str]
 
 
 async def generate_reviewed_claim(
-    idea: ReviewedWeakSquare | MoveIdea,
+    idea: WeakSquare | MoveIdea,
     evidence_ref: str,
     provider: LLMExplanationProvider,
     voice: NarratorVoice,
-) -> ExplanationClaim:
+) -> SentenceClaim:
     """Use the selected provider and voice. Only a checked frame can replace the lead."""
     if isinstance(idea, MoveIdea):
-        values = {"observation": idea.observation, "consequence": idea.consequence}
+        idea_slots = {
+            "{observation}": idea.observation_proofs(),
+            "{consequence}": idea.consequence_proofs(),
+        }
+        values = {
+            slot[1:-1]: " ".join(proof.text for proof in proofs)
+            for slot, proofs in idea_slots.items()
+        }
         frames = _MOVE_FRAMES[voice]
     else:
         values = {
@@ -108,26 +127,27 @@ async def generate_reviewed_claim(
             "entry": f"the {idea.colour} square {idea.square}",
             "move": idea.move,
             "effect": idea.consequence,
-            "cover": (
-                f"After that move, no {idea.defender.lower()} pawn guards {idea.square}, "
-                "and none can reach a square that guards it just by moving straight ahead."
-            ),
+            "cover": idea.pawn_cover(),
         }
         frames = _FRAMES[voice]
     # The model cites one prompt-local item. The caller owns the actual
     # evidence ID and replay moves, including the plies before the entry.
     ref = "idea"
-    slots = SlotCatalogue({ref: {name: Slot(name, value, "") for name, value in values.items()}})
+    slot_values = {name: Slot(name, value, "") for name, value in values.items()}
+    slots = SlotCatalogue({ref: slot_values})
     prompt = (
         'Return one claim with evidence_ref "idea", line [], certainty "observed", '
         "disclosure_level 1. Choose one of the two texts below and copy it exactly, "
         "including its braces. Code fills in the chess facts."
     )
+    choices = {frame.choice: frame for frame in frames}
     request = ExplanationRequest(
-        claim_text_choices=frames,
+        claim_text_choices=tuple(choices),
         messages=(
             LLMMessage(role="system", content=with_voice(prompt, voice)),
-            LLMMessage(role="user", content=slots.prompt() + "\nChoose one:\n" + "\n".join(frames)),
+            LLMMessage(
+                role="user", content=slots.prompt() + "\nChoose one:\n" + "\n".join(choices)
+            ),
         ),
     )
     generated = await provider.generate(request)
@@ -136,20 +156,35 @@ async def generate_reviewed_claim(
             "Expected one offered frame", reason="unsupported_claim"
         )
     claim = generated.claims[0]
-    if not choice_is_offered(claim, ref, frames):
+    if not choice_is_offered(claim, ref, choices):
         raise GroundedExplanationValidationError(
             "Expected one offered frame", reason="unsupported_claim"
         )
-    return ExplanationClaim(
-        text=render_slot_text(claim.text, slots, ref),
-        evidence_ref=evidence_ref,
-        line=idea.line,
-        disclosure_level=1,
+    frame = choices[claim.text]
+    text = render_slot_text(" ".join(frame.parts), slots, ref)
+    proofs: list[SentenceProof] = []
+    for part in frame.parts:
+        if isinstance(idea, MoveIdea):
+            if part in idea_slots:
+                proofs.extend(idea_slots[part])
+            else:
+                proofs.append(SentenceProof(part, "advice"))
+        else:
+            # Move, effect and pawn cover were all checked on the entry ply.
+            through: int | Literal["advice"] = (
+                len(idea.line)
+                if any(s in part for s in ("{move}", "{effect}", "{cover}"))
+                else "advice"
+            )
+            proofs.append(SentenceProof(render(part, slot_values), through))
+    return SentenceClaim(
+        ExplanationClaim(text=text, evidence_ref=evidence_ref, line=idea.line, disclosure_level=1),
+        tuple(proofs),
     )
 
 
 async def voice_reviewed_idea(
-    idea: ReviewedWeakSquare | MoveIdea,
+    idea: WeakSquare | MoveIdea,
     evidence_ref: str,
     *,
     local_provider: LLMExplanationProvider | None = None,
@@ -158,10 +193,10 @@ async def voice_reviewed_idea(
     voice: NarratorVoice | None = None,
 ) -> ExplanationClaim:
     """Word a standalone reviewed idea using the same validation as the Board."""
-    original = reviewed_claim(idea, evidence_ref)
+    original = reviewed_claim(idea, evidence_ref).claim
 
     async def attempt(provider: LLMExplanationProvider, chosen: NarratorVoice) -> ExplanationClaim:
-        return await generate_reviewed_claim(idea, evidence_ref, provider, chosen)
+        return (await generate_reviewed_claim(idea, evidence_ref, provider, chosen)).claim
 
     try:
         return await run_with_explanation_provider(

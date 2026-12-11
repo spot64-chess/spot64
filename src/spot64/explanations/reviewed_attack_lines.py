@@ -5,13 +5,15 @@ from dataclasses import dataclass
 
 import chess
 
-type Lead = tuple[str, str]
+from spot64.explanations.reviewed_proof import IdeaMatch
+
 square = chess.square_name
 SLIDERS = {chess.BISHOP, chess.ROOK, chess.QUEEN}
 
 
 @dataclass(frozen=True)
 class Ply:
+    index: int
     before: chess.Board
     after: chess.Board
     move: chess.Move
@@ -75,7 +77,7 @@ def shelter(board: chess.Board, side: bool) -> list[int]:
     )
 
 
-def sheltered_check(line: Sequence[Ply], side: bool) -> Lead | None:
+def sheltered_check(line: Sequence[Ply], side: bool) -> IdeaMatch | None:
     check = line[-1]
     board = check.before
     king = board.king(not side)
@@ -90,7 +92,9 @@ def sheltered_check(line: Sequence[Ply], side: bool) -> Lead | None:
         or len(pawns) < 2
     ):
         return None
-    return (
+    return IdeaMatch(
+        check.index - 1,
+        check.index,
         f"{check.side}’s king on {square(own)} has pawns on {square(pawns[0])} "
         f"and {square(pawns[1])} in front of it.",
         f"The other king is on {square(king)}, where {check.side}’s {check.name} "
@@ -98,7 +102,7 @@ def sheltered_check(line: Sequence[Ply], side: bool) -> Lead | None:
     )
 
 
-def castle(line: Sequence[Ply], side: bool) -> Lead | None:
+def castle(line: Sequence[Ply], side: bool) -> IdeaMatch | None:
     if len(line) < 3:
         return None
     tuck, attack, reply = line[-3:]
@@ -112,7 +116,9 @@ def castle(line: Sequence[Ply], side: bool) -> Lead | None:
         or reply.victim
     ):
         return None
-    return (
+    return IdeaMatch(
+        tuck.index,
+        reply.index,
         f"{tuck.side} castles ({tuck.san}), taking the king from {square(tuck.src)} "
         f"to {square(tuck.dst)} behind its pawns.",
         f"{attack.side} attacks the {reply.name} on {square(reply.src)} with {attack.san}, "
@@ -131,7 +137,7 @@ def _clearance(line: Sequence[Ply], start: int, end: int) -> Ply | None:
     return None
 
 
-def open_line(line: Sequence[Ply], side: bool, *, repeated_check: bool) -> Lead | None:
+def open_line(line: Sequence[Ply], side: bool, *, repeated_check: bool) -> IdeaMatch | None:
     last = line[-1]
     if last.piece.color != side or last.piece.piece_type not in SLIDERS:
         return None
@@ -160,7 +166,9 @@ def open_line(line: Sequence[Ply], side: bool, *, repeated_check: bool) -> Lead 
             continue
         if repeated_check:
             assert king is not None
-            return (
+            return IdeaMatch(
+                max(block.index, earlier.index),
+                last.index,
                 f"{block.side}’s {block.name} blocks one check on {square(block.dst)}, "
                 f"but the pawn move {earlier.san} left {square(earlier.src)} open.",
                 f"{last.side}’s {last.name} uses that opening with {last.san}, "
@@ -172,7 +180,9 @@ def open_line(line: Sequence[Ply], side: bool, *, repeated_check: bool) -> Lead 
         else:
             assert last.victim is not None
             effect = f"take the {chess.piece_name(last.victim)} on {square(last.dst)}"
-        return (
+        return IdeaMatch(
+            earlier.index,
+            last.index,
             f"{earlier.san} moves {earlier.side}’s pawn off {square(earlier.src)}, "
             f"clearing the path from {square(start)} to {square(end)}.",
             f"With {last.san}, {last.side}’s {last.name} uses that opening to {effect}.",
