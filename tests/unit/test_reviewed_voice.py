@@ -29,6 +29,30 @@ class CheckedIdea(WeakSquare):
     line: tuple[str, ...] = ("g4d1", "e5e6")
 
 
+_BLACKBURNE = "r2q2kr/p3b1pp/1p3p2/1B2Q3/3p2b1/2N1B3/PPP3PP/3R1RK1 b - - 0 19"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("voice", NARRATOR_VOICES)
+@pytest.mark.parametrize("index", [0, 1])
+async def test_a_weak_square_lead_replays_to_the_position_before_the_entry_move(
+    voice: NarratorVoice, index: int
+) -> None:
+    # The queen reaches e6 on the second ply, so its origin and the weak square are
+    # shown after 19...Bxd1, never claimed as facts of the analysed position.
+    idea = CheckedIdea()
+    result = await generate_reviewed_claim(idea, "played", ChooseWording(index), voice)
+    evidence = result.evidence(_BLACKBURNE)
+    assert joined_sentence_text(evidence) == result.claim.text
+    for sentence in evidence:
+        names_square = "e5" in sentence.text or "e6" in sentence.text
+        if sentence.kind == "line" and sentence.moves == ["g4d1"]:
+            assert sentence.detail == "White’s queen is on e5, and the light square e6 is weak."
+        elif names_square:
+            assert sentence.kind == "line" and sentence.moves == ["g4d1", "e5e6"]
+        assert sentence.kind != "fact"
+
+
 class ChooseWording:
     def __init__(self, index: int = 0) -> None:
         self.index = index

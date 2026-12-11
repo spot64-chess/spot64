@@ -158,9 +158,10 @@ async def test_supported_review_branches_share_one_narrator_deadline(
             ["h4f2", "e2f2", "b4c3"],
             ["h4f2", "e2f2", "b4c3"],
         ]
-        # The piece and its weak entry square are facts of the position before the move.
-        assert follow.kind == "fact" and follow.detail == follow.text
-        assert follow.moves == [] and follow.origin_fen is None
+        # The piece on its origin and the weak entry square hold just before the entry
+        # move, after the two plies that come first in this line.
+        assert follow.kind == "line" and follow.moves == ["h4f2", "e2f2"]
+        assert follow.detail is not None and follow.detail != follow.text
         assert " ".join(s.text for s in result.played.sentences) == result.played.explanation
 
 

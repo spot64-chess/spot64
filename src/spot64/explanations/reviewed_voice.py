@@ -170,16 +170,22 @@ async def generate_reviewed_claim(
             else:
                 proofs.append(SentenceProof(part, "advice"))
         else:
-            # Move, effect and pawn cover were all checked on the entry ply; the piece
-            # and its weak entry square are facts of the position before the move.
+            # Move, effect and pawn cover were all checked on the entry ply. The piece on
+            # its origin and the weak entry square hold just before the entry move, which
+            # can come after earlier plies of the line, so they replay to that position.
             through: int | Literal["advice"]
+            detail: str | None = None
             if any(s in part for s in ("{move}", "{effect}", "{cover}")):
                 through = len(idea.line)
             elif any(s in part for s in ("{actor}", "{entry}")):
-                through = 0
+                through = len(idea.line) - 1
+                detail = (
+                    f"{idea.side}’s {idea.piece} is on {idea.origin}, and the {idea.colour} "
+                    f"square {idea.square} is weak."
+                )
             else:
                 through = "advice"
-            proofs.append(SentenceProof(render(part, slot_values), through))
+            proofs.append(SentenceProof(render(part, slot_values), through, detail))
     return SentenceClaim(
         ExplanationClaim(text=text, evidence_ref=evidence_ref, line=idea.line, disclosure_level=1),
         tuple(proofs),

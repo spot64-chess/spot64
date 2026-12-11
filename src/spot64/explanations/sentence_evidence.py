@@ -73,7 +73,8 @@ class SentenceProof:
             return SentenceEvidence(
                 text=self.text, kind="fact", detail=self.detail or self.text, moves=[]
             )
-        assert 0 < self.through <= len(line)
+        if not 0 < self.through <= len(line):
+            raise ValueError(f"Witness of {self.through} plies is outside a {len(line)}-ply line")
         return SentenceEvidence.line(self.text, fen, line[: self.through], detail=self.detail)
 
 
@@ -85,7 +86,8 @@ class SentenceClaim:
     proofs: tuple[SentenceProof, ...]
 
     def __post_init__(self) -> None:
-        assert " ".join(proof.text for proof in self.proofs) == self.claim.text
+        if " ".join(proof.text for proof in self.proofs) != self.claim.text:
+            raise ValueError("Sentence proofs must join to the claim text")
 
     def evidence(self, fen: str) -> list[SentenceEvidence]:
         return [proof.evidence(fen, self.claim.line) for proof in self.proofs]
