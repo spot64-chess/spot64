@@ -288,7 +288,7 @@ The slot path does not run the claim grammar. On the slot path an `evidence_ref`
 | `chess_token_outside_slot` | the prose outside the slots holds chess content (section 13) |
 | `unsupported_claim` | the prose outside the slots states a relational claim no fact of the cited item supports (section 13, claim rule) |
 | `negated_claim` | the prose outside the slots states a negated relational claim ("you are not up a piece"); no fact records an absence |
-| `unrecognised_claim` | the prose outside the slots holds a chess word or claim that no rule reads (`claims.CLAIM_PREDICATE`), for example "this is a forcing idea" or "you trapped the queen"; an unchecked claim is not shown |
+| `unrecognised_claim` | the prose outside the slots holds a chess word or claim that no rule reads (`claims.CLAIM_PREDICATE`), for example "this is a forcing idea" or "you trapped the queen", or a named piece follows a word that acts on it and no rule reads that action, whatever the verb ("{best} lures {piece:1} away", "Nf3 chases the queen"); only prepositions, conjunctions, linking verbs and looking words ("see", "watch") may govern it; an unchecked claim is not shown |
 
 It raises `GroundedExplanationValidationError` with a `reason` code (`REJECTION_REASONS`) on the first failure:
 

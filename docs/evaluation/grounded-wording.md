@@ -55,8 +55,9 @@ Four sentences are too few to give a meaningful in-rule false-rejection rate. Th
 | main before #311 (`3f0c0d8`) | 6,007 | 1,862 | 31.3% |
 | Claims checked at their own move (#312, `90ccc78`) | 5,992 | 1,851 | 31.7% |
 | Unrecognised chess sentences rejected, and the later checks of #311 (`b1b86c1`) | 5,227 | 1,476 | 45.5% |
+| Unread actions on a named piece rejected (#321, `c29af9e`) | 5,212 | 1,471 | 45.7% |
 
-Checking each claim at its own move costs 11 explanations. Rejecting chess sentences no rule can read costs another 375, which is the cost #311 chose: an unchecked claim is not shown.
+Checking each claim at its own move costs 11 explanations. Rejecting chess sentences no rule can read costs another 375, which is the cost #311 chose: an unchecked claim is not shown. Rejecting a move or piece that acts on a named piece through a verb no rule reads (#321) costs 5 more explanations and 15 claims, such as "The {tactic} targets {piece:1} and {piece:2} on {square:1}." and "Your move left a {piece:1} and resulted in a {material_gain}." The replay then rejects 786 claims the runs had accepted, and the fixture pins the 717 unlabelled unrecognised ones. The labelled cases above give the same results.
 
 Relative to the decisions stored at recording time, main rejects 5 claims the runs had accepted and accepts 46 they had rejected. After #311 it rejects 771 and accepts 32. `tests/fixtures/narrator_replay_rejections.json` pins all 771: the 69 with a label from a separate pass that saw only the position, the slot values and the sentence one by one, and the 702 unlabelled unrecognised ones by count and digest.
 
@@ -75,7 +76,7 @@ What the validator checks on the slot path:
 - **Moment.** A claim is checked at the position its clause names: "after {played}", "before {best}", the end of a named line, a sequence of moves, or the move a sentence is about. Parts of one clause that name different moves are checked separately.
 - **Roles and movers.** Whose move a slot is, whether it is the played or the best move, and which side a line move belongs to.
 - **Scores.** Signs and perspective (always the learner's view), comparisons between moves ("{best} was stronger"), and whether a score or a factor such as king safety rose or fell for the move the sentence names. "{played} instead of {best}" names the choice and ranks nothing.
-- **Closed claim world.** A sentence with a chess word that no rule reads ("this is a forcing idea", "you trapped the queen", "guarantees a draw") falls back to the template.
+- **Closed claim world.** A sentence with a chess word that no rule reads ("this is a forcing idea", "you trapped the queen", "guarantees a draw") falls back to the template. So does a sentence in which a move or piece acts on a named piece through any verb no rule reads ("{best} lures {piece:1} away", "Nf3 chases the queen"). In the passive, only a listed set of verbs is caught ("the queen is lured away", "the king is pulled out").
 
 The grammar path checks only the code-written Analysis Board template. It applies the same checks to plain-text claims: signed scores within 25 cp, who wins which piece, which side played a move, and pieces on squares, hanging or attacked at the named moment, including promotion pieces and castling sides.
 
