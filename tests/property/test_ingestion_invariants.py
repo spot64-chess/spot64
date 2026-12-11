@@ -1,27 +1,12 @@
 import chess
 import chess.pgn
 from hypothesis import given
-from hypothesis import strategies as st
 
 from spot64.chess.games.ingestion import _get_canonical_id, ingest_fen, ingest_pgn
+from tests.property.strategies import legal_board
 
 
-# A basic strategy to generate random legal chess boards
-@st.composite
-def random_legal_board(draw) -> chess.Board:
-    board = chess.Board()
-    # Apply 0 to 40 random legal moves
-    num_moves = draw(st.integers(min_value=0, max_value=40))
-    for _ in range(num_moves):
-        legal_moves = list(board.legal_moves)
-        if not legal_moves:
-            break  # Game over
-        move = draw(st.sampled_from(legal_moves))
-        board.push(move)
-    return board
-
-
-@given(random_legal_board())
+@given(legal_board(max_plies=40))
 def test_ingest_fen_invariant(board: chess.Board):
     fen = board.fen()
     pos = ingest_fen(fen)

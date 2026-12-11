@@ -1,0 +1,1 @@
+{"property":"invalid_claims","name":"slot-belongs-to-other-variation","fen":"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1","lines":[{"pv":["e2e4"],"score_cp":25},{"pv":["d2d4"],"score_cp":18}],"expected":"slot_not_in_evidence","path":"slots","claim":{"text":"The first move is {first:line-2}.","evidence_ref":"line-1","disclosure_level":1}}

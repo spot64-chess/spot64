@@ -2,25 +2,13 @@ from __future__ import annotations
 
 import chess
 from hypothesis import given
-from hypothesis import strategies as st
 
 from spot64.learning.exercises.transfer import (
     mirror_and_swap_colours,
     mirror_move,
     verify_mirror_preserves_legal_moves,
 )
-
-
-@st.composite
-def legal_board(draw):
-    board = chess.Board()
-    move_count = draw(st.integers(min_value=0, max_value=80))
-    for _ in range(move_count):
-        legal_moves = list(board.legal_moves)
-        if not legal_moves:
-            break
-        board.push(draw(st.sampled_from(legal_moves)))
-    return board
+from tests.property.strategies import legal_board
 
 
 @given(legal_board())

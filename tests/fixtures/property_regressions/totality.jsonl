@@ -1,0 +1,1 @@
+{"property":"totality","name":"mixed-notation-and-slot","fen":"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1","lines":[{"pv":["e2e4"],"score_cp":25}],"expected":"stable_outcome","path":"slots","claim":{"text":"After {first:line-1}, the queen captures on a1.","evidence_ref":"line-1","disclosure_level":1}}
