@@ -1002,9 +1002,7 @@ _COPULA_RELATION = re.compile(
 # A trailing "the queen move" is a noun phrase, not a predicate of the queen.
 _PIECE_MOVE_NOUN = re.compile(rf"({PIECE_MARK})\s+move\s*$", re.I)
 # Phrases naming an opportunity or directing attention, not a chess action.
-_ATTENTION_TAILS = frozenset(
-    {"was there for you", "deserves a second look", "is important here"}
-)
+_ATTENTION_TAILS = frozenset({"was there for you", "deserves a second look", "is important here"})
 
 
 def _content_word(text: str) -> str | None:
