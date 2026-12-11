@@ -6,7 +6,7 @@ Usage:
     uv run python -m benchmarks.narrator.build_positions_live \\
         benchmarks/narrator/narrator.toml --report-only
 
-``positions.json`` comes from recorded Stockfish searches. This script takes the
+``[positions].file`` comes from recorded Stockfish searches. This script takes the
 same games and the same learner moves and runs Spot64's own pipeline on them with
 the engine profile in ``[positions.live].engine_config`` (selected through
 ``SPOT64_ENGINE_CONFIG``): ``FastPassOrchestrator`` over the whole game, the

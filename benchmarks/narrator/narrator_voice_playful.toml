@@ -63,7 +63,7 @@ grounding_context = "spot64.explanations.assembly:grounding_context_for"
 voice = "playful"
 
 [positions]
-file = "benchmarks/narrator/positions.json"
+file = "benchmarks/narrator/positions-v2.json"
 count = 50
 per_code_cap = 9
 per_game_cap = 2

@@ -29,8 +29,8 @@ def test_position_reproduction_verifies_tracked_output_without_rewriting(tmp_pat
     assert path.read_bytes() == b"{}\n"
 
 
-def test_default_positions_file_is_the_recorded_stockfish_file() -> None:
-    assert load_config(CONFIG).positions_file == ROOT / "benchmarks/narrator/positions.json"
+def test_default_positions_file_is_the_corrected_stockfish_file() -> None:
+    assert load_config(CONFIG).positions_file == ROOT / "benchmarks/narrator/positions-v2.json"
 
 
 def test_positions_file_switch_selects_the_caissa_file(tmp_path: Path) -> None:

@@ -59,8 +59,8 @@ def test_factor_positions_follow_the_configured_pipeline() -> None:
     config = load_config(ROOT / "benchmarks/narrator/narrator.toml")
     found = factor_positions(config)
     assert KING_FACT in found
-    # 33 of the 49 measured benchmark positions have a fitted factor change.
-    assert len(found) == 33
+    # 34 of the 50 positions in positions-v2.json have a fitted factor change.
+    assert len(found) == 34
 
 
 def test_summary_table_has_the_factor_column() -> None:
