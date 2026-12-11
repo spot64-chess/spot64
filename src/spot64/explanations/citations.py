@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from uuid import UUID
 
@@ -25,8 +25,14 @@ from spot64.chess.variants import (
     board_variant,
     variant_of,
 )
+from spot64.explanations.lesson_sentence_proofs import sentence_ranges, unavailable_sentences
 from spot64.explanations.move_text import DisplayedLine
 from spot64.explanations.score_text import supports_stated_score
+from spot64.explanations.sentence_evidence import (
+    SentenceEvidence,
+    SentenceProof,
+    joined_sentence_text,
+)
 from spot64.explanations.templates.provider import (
     better_move_sentences,
     name_stored_moves,
@@ -520,19 +526,31 @@ def check_saved_replays(
     opportunity: PersistedLessonOpportunity,
     evidence: list[Evidence],
     session: Session,
+    *,
+    sentences: list[SentenceEvidence] | None = None,
 ) -> None:
     """Keep ordinary prose when a historical claim has no verifiable continuation.
 
     Then show the stored engine moves an older lesson wrote as UCI in algebraic
     notation. Only the displayed copy changes; the saved lesson stays as it is.
     """
-    _check_saved_lines(spec, opportunity, evidence, session)
+    if sentences is not None:
+        sentences.clear()
+    _check_saved_lines(spec, opportunity, evidence, session, sentences=sentences)
     explanation = spec.explanation
     if explanation is None:
         return
     payloads = [item.payload for item in evidence]
     text = explanation.text
     named = name_stored_moves(text, payloads)
+    if sentences is not None:
+        if named != text:
+            sentences[:] = [
+                sentence.model_copy(update={"text": name_stored_moves(sentence.text, payloads)})
+                for sentence in sentences
+            ]
+        if not sentences or joined_sentence_text(sentences) != named:
+            sentences[:] = unavailable_sentences(named)
     if named == text:
         return
     explanation.text = named
@@ -548,6 +566,8 @@ def _check_saved_lines(
     opportunity: PersistedLessonOpportunity,
     evidence: list[Evidence],
     session: Session,
+    *,
+    sentences: list[SentenceEvidence] | None,
 ) -> None:
     explanation = spec.explanation
     claims = explanation.claims if explanation is not None else []
@@ -567,7 +587,8 @@ def _check_saved_lines(
         and item.kind == "blunder_analysis"
         and "The engine's mating line is: " in explanation.text
     ]
-    if not legacy and not has_animations and not any(claim.line for claim in claims):
+    stored_proofs = opportunity.explanation_sentence_proofs if sentences is not None else None
+    if not legacy and not has_animations and not stored_proofs and not any(c.line for c in claims):
         return
     game = session.get(Game, opportunity.game_id)
     try:
@@ -579,7 +600,10 @@ def _check_saved_lines(
         item.evidence_id: saved_lesson_citations(session, opportunity, item, board)
         for item in evidence
         if board is not None
-        and (item in legacy or any(c.line and c.evidence_ref == item.evidence_id for c in claims))
+        and (
+            item in legacy
+            or any((c.line or stored_proofs) and c.evidence_ref == item.evidence_id for c in claims)
+        )
     }
     summary = explanation.text if explanation is not None else ""
     # The narrator has already attributed every part of a joined summary.
@@ -603,6 +627,31 @@ def _check_saved_lines(
             )
         ):
             claims[index] = claim.model_copy(update={"line": ()})
+    if sentences is not None and board is not None and not separate_summary:
+        model_wording = opportunity.explanation_outcome == "accepted" or (
+            explanation is not None and explanation.deterministic_text not in (None, summary)
+        )
+        template_wording = (
+            explanation is not None and explanation.deterministic_text == summary
+        ) or opportunity.explanation_outcome not in (None, "accepted")
+        for index, claim in enumerate(claims):
+            saved = sources.get(claim.evidence_ref)
+            if model_wording:
+                if accepted and stored_proofs and len(stored_proofs) == len(claims) and saved:
+                    sentences.extend(
+                        _model_sentences(claim, board, stored_proofs[index], saved.verified)
+                    )
+                else:
+                    sentences.extend(unavailable_sentences(claim.text))
+            elif (
+                template_wording
+                and claim.line
+                and saved
+                and (item := by_id.get(claim.evidence_ref)) is not None
+            ):
+                sentences.extend(_mate_template_sentences(spec, claim, board, item, saved))
+            else:
+                sentences.extend(unavailable_sentences(claim.text))
     if len(legacy) == 1 and board is not None and explanation is not None:
         item = legacy[0]
         saved = sources[item.evidence_id]
@@ -641,6 +690,92 @@ def _check_saved_lines(
                 if d.command != "animate_line"
                 or (d.moves and any(line[: len(d.moves)] == tuple(d.moves) for line in verified))
             ]
+
+
+def _model_sentences(
+    claim: ExplanationClaim,
+    board: chess.Board,
+    proofs: Sequence[tuple[int, int | str]],
+    sources: Sequence[LineCitation],
+) -> list[SentenceEvidence]:
+    sentences: list[SentenceEvidence] = []
+    start = 0
+    for end, through in proofs:
+        if not start < end <= len(claim.text) or claim.text[end : end + 1] not in ("", " "):
+            return unavailable_sentences(claim.text)
+        if through == "advice":
+            proof = SentenceProof(claim.text[start:end], "advice")
+        elif type(through) is int and 0 < through <= len(claim.line):
+            proof = SentenceProof(claim.text[start:end], through)
+        elif through == 0 and any(not source.lead_in for source in sources):
+            proof = SentenceProof(
+                claim.text[start:end], 0, "From the saved position before your move."
+            )
+        else:
+            proof = SentenceProof(claim.text[start:end], None)
+        sentences.append(proof.evidence(board.fen(), claim.line))
+        start = end + 1
+    return sentences if start == len(claim.text) + 1 else unavailable_sentences(claim.text)
+
+
+def _mate_template_sentences(
+    spec: LessonSpec,
+    claim: ExplanationClaim,
+    board: chess.Board,
+    evidence: Evidence,
+    saved: SavedLessonSources,
+) -> list[SentenceEvidence]:
+    payload = evidence.payload
+    played, mate_in = payload.get("played_move"), payload.get("mate_in")
+    if payload.get("blunder_type") != "allowed_mate" or not isinstance(played, str):
+        return unavailable_sentences(claim.text)
+    line = claim.line
+    reply = next(
+        (
+            source
+            for source in saved.verified
+            if source.analysis_field == "reply_analysis_id"
+            and source.lead_in == line[:1]
+            and source.score_mate == mate_in
+            and source.replays(board, line)
+        ),
+        None,
+    )
+    if reply is None or type(mate_in) is not int:
+        return unavailable_sentences(claim.text)
+    mating_san = mating_line_san(
+        board_class(reply.variant)(reply.root_fen), list(line[1:]), mate_in
+    )
+    if not mating_san:
+        return unavailable_sentences(claim.text)
+    played_text = played_mate_sentence(played, mate_in)
+    threat_text = f"The threat starts with {mating_san[0]}."
+    accepted = {move.san for move in spec.interaction.accepted_moves}
+    alternatives: dict[str, str] = {}
+    for move, sentence in better_move_sentences(payload, board):
+        if board.san(board.parse_uci(move)) in accepted and any(
+            not source.lead_in
+            and source.rank == 0
+            and source.analysis_field in ("fast_analysis_id", "mate_source_analysis_id")
+            and source.replays(board, (move,))
+            for source in saved.verified
+        ):
+            alternatives[sentence.strip()] = move
+    sentences = []
+    for start, end in sentence_ranges(claim.text):
+        text = claim.text[start:end]
+        if text == played_text:
+            proof = SentenceProof(text, len(line)).evidence(board.fen(), line)
+        elif text == threat_text:
+            proof = SentenceProof(text, 2).evidence(board.fen(), line)
+        elif text in alternatives:
+            proof = SentenceEvidence.line(text, board.fen(), (alternatives[text],))
+        elif text == "Look for a move that keeps your king safe.":
+            proof = SentenceEvidence.advice(text)
+        else:
+            proof = SentenceEvidence(text=text, kind="unavailable", moves=[])
+        sentences.append(proof)
+    return sentences
 
 
 def _objective_lines(

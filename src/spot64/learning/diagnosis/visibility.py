@@ -9,6 +9,7 @@ from sqlmodel import Session
 from spot64.chess.analysis.models import PersistedLessonOpportunity
 from spot64.chess.analysis.stored_lesson import read_stored_lesson
 from spot64.explanations.citations import check_saved_replays
+from spot64.explanations.sentence_evidence import SentenceEvidence
 from spot64.learning.diagnosis.trust import TRUSTED_CODES
 from spot64.learning.evidence.composer import hanging_piece_proof
 from spot64.learning.evidence.models import Evidence
@@ -16,7 +17,11 @@ from spot64.learning.evidence.support import supports_saved_diagnosis
 
 
 def visible_game_lesson(
-    opportunity: PersistedLessonOpportunity, session: Session, *, mark_invalid: bool = True
+    opportunity: PersistedLessonOpportunity,
+    session: Session,
+    *,
+    mark_invalid: bool = True,
+    sentences: list[SentenceEvidence] | None = None,
 ) -> LessonSpec | None:
     if not isinstance(opportunity.lesson_spec, dict):
         return read_stored_lesson(opportunity, session, mark_invalid=mark_invalid)
@@ -75,5 +80,5 @@ def visible_game_lesson(
             return None
     # Parse made a detached copy: old rows and evidence remain unchanged.
     spec.diagnosis.secondary = []
-    check_saved_replays(spec, opportunity, proof_evidence, session)
+    check_saved_replays(spec, opportunity, proof_evidence, session, sentences=sentences)
     return spec

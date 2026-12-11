@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 import chess
 import pytest
 import pytest_asyncio
+from chess_lesson_spec import ExplanationClaim, LessonSpec
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
@@ -19,14 +20,19 @@ from spot64.chess.analysis.models import (
     EngineAnalysis,
     GameMoveReview,
     PersistedLessonOpportunity,
+    StoredSentenceProofs,
+    explanation_digest,
 )
 from spot64.chess.games.models import Game
+from spot64.explanations.assembly import grounding_context_for
 from spot64.explanations.citations import saved_lesson_citations
+from spot64.explanations.validator import validate_generated_explanation
 from spot64.learning.diagnosis.detectors.registration import register_seeded_detectors
 from spot64.learning.diagnosis.trust import TRUSTED_CODES
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.plugins.registry import PluginRegistry
 from spot64.learning.tolerance import review_band, review_loss
+from spot64.providers.llm import GeneratedExplanation
 
 CODE = "threat_processing.allowed_mate"
 
@@ -172,6 +178,151 @@ async def saved_mate(
     }
     db_session.commit()
     return game, opportunity, proof, token
+
+
+def _read_lesson_sentences(client: TestClient, game: Game, token: str) -> dict[str, Any]:
+    response = client.get(
+        f"/v1/games/{game.id}/learning-opportunities",
+        params={"player_id": game.owner_player_id},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 200
+    body: dict[str, Any] = response.json()
+    lesson = body["lessons"][0]
+    sentences = body["explanation_sentences"][lesson["lesson_id"]]
+    assert " ".join(sentence["text"] for sentence in sentences) == lesson["explanation"]["text"]
+    assert "explanation_sentences" not in lesson
+    return body
+
+
+def test_saved_template_evidence_uses_the_search_for_each_sentence(
+    client: TestClient, saved_mate: SavedMate
+) -> None:
+    game, _, proof, token = saved_mate
+    body = _read_lesson_sentences(client, game, token)
+    lesson = body["lessons"][0]
+    sentences = body["explanation_sentences"][lesson["lesson_id"]]
+    expected = [*game.moves, *proof.payload["mating_line"]]
+    assert [sentence["moves"] for sentence in sentences[:2]] == [expected, expected[:2]]
+    assert sentences[2]["moves"] == ["b1b3"]
+    assert all(sentence["origin_fen"] == game.headers["FEN"] for sentence in sentences)
+    assert body["explanation_outcomes"][lesson["lesson_id"]]["kind"] == "not_attempted"
+    review = client.get(f"/v1/games/{game.id}/review", headers={"Authorization": f"Bearer {token}"})
+    assert review.status_code == 200
+    assert review.json()["key_moments"][0]["explanation_sentences"] == sentences
+
+    other_token = client.post("/v1/players", json={"id": "other-learner"}).json()["access_token"]
+    for path in ("learning-opportunities", "review"):
+        other = client.get(
+            f"/v1/games/{game.id}/{path}",
+            params={"player_id": "other-learner"},
+            headers={"Authorization": f"Bearer {other_token}"},
+        )
+        assert other.status_code == 404
+        assert "explanation_sentences" not in other.json()
+
+
+@pytest.mark.parametrize("damage", ["truncated", "wrong root", "missing excerpt", "historical"])
+def test_unverified_saved_sentence_keeps_its_words_but_no_link(
+    client: TestClient, db_session: Session, saved_mate: SavedMate, damage: str
+) -> None:
+    game, opportunity, proof, token = saved_mate
+    text = opportunity.lesson_spec["explanation"]["text"]
+    if damage == "historical":
+        opportunity.lesson_spec = {**opportunity.lesson_spec, "explanation": {"text": text}}
+        opportunity.explanation_outcome = None
+        opportunity.explanation_digest = None
+    else:
+        reply_id = UUID(proof.payload["reply_analysis_id"])
+        reply = db_session.get(EngineAnalysis, reply_id)
+        assert reply is not None
+        if damage == "truncated":
+            reply.raw_result = [{**reply.raw_result[0], "pv": []}]
+        elif damage == "missing excerpt":
+            payload = dict(proof.payload)
+            del payload["reply_analysis_id"]
+            proof.payload = payload
+        else:
+            # Identical moves and engine scores are not evidence from a different root.
+            reply.position_id = opportunity.source_position_id
+    db_session.commit()
+
+    body = _read_lesson_sentences(client, game, token)
+    lesson_id = str(opportunity.id)
+    sentences = body["explanation_sentences"][lesson_id]
+    assert {sentence["kind"] for sentence in sentences} == {"unavailable"}
+    assert all(not sentence["moves"] and sentence["origin_fen"] is None for sentence in sentences)
+    if damage == "historical":
+        assert lesson_id not in body["explanation_outcomes"]
+
+
+def test_saved_model_proof_tracks_the_validated_sentence_not_its_san(
+    client: TestClient, db_session: Session, saved_mate: SavedMate
+) -> None:
+    game, opportunity, proof, token = saved_mate
+    lesson = LessonSpec.model_validate(opportunity.lesson_spec)
+    assert lesson.diagnosis is not None and lesson.explanation is not None
+    fen = lesson.source.fen
+    context = grounding_context_for(lesson.diagnosis, [proof], fen)
+    assert context.slots is not None
+    complete_line = lesson.explanation.claims[0].line
+    mate = next(
+        slot
+        for slot in context.slots.slots_for(proof.evidence_id).values()
+        if slot.name.startswith("mate:") and slot.citation == complete_line
+    )
+    played = "{played}"
+    template = f"The evaluation was {{eval_before}}. You played {played}. "
+    template += f"After {played}, {{{mate.name}}}. Look again."
+    validated: StoredSentenceProofs = []
+    explanation = validate_generated_explanation(
+        GeneratedExplanation(
+            claims=(
+                ExplanationClaim(text=template, evidence_ref=proof.evidence_id, disclosure_level=1),
+            )
+        ),
+        context,
+        sentence_proofs=validated,
+    )
+    explanation.deterministic_text = lesson.explanation.text
+    lesson.explanation = explanation
+    opportunity.lesson_spec = lesson.model_dump(mode="json")
+    opportunity.explanation_digest = explanation_digest(explanation)
+    opportunity.explanation_outcome = "accepted"
+    opportunity.explanation_model = "ollama/fixture"
+    opportunity.explanation_sentence_proofs = validated
+    db_session.commit()
+
+    body = _read_lesson_sentences(client, game, token)
+    lesson_id = str(opportunity.id)
+    sentences = body["explanation_sentences"][lesson_id]
+    assert [sentence["kind"] for sentence in sentences] == ["fact", "line", "line", "advice"]
+    assert [sentence["moves"] for sentence in sentences] == [
+        [],
+        list(complete_line[:1]),
+        list(complete_line),
+        [],
+    ]
+    assert body["explanation_outcomes"][lesson_id]["kind"] == "accepted"
+
+    # A checked model claim saved before the per-sentence side output is not recoverable.
+    opportunity.explanation_sentence_proofs = None
+    db_session.commit()
+    old = _read_lesson_sentences(client, game, token)["explanation_sentences"][lesson_id]
+    assert [sentence["text"] for sentence in old] == [sentence["text"] for sentence in sentences]
+    assert [sentence["kind"] for sentence in old] == ["unavailable"] * len(sentences)
+
+    # Stale sentence offsets never get applied to edited wording, even if the same
+    # game analysis and the original per-sentence proof are still present.
+    edited = explanation.text.replace("Look again.", "Look once more.")
+    explanation.text = edited
+    explanation.claims[0] = explanation.claims[0].model_copy(update={"text": edited})
+    opportunity.lesson_spec = lesson.model_dump(mode="json")
+    opportunity.explanation_sentence_proofs = validated
+    db_session.commit()
+    changed = _read_lesson_sentences(client, game, token)["explanation_sentences"][lesson_id]
+    assert changed[-1]["text"] == "Look once more."
+    assert {sentence["kind"] for sentence in changed} == {"unavailable"}
 
 
 def test_saved_lesson_replays_only_the_search_that_supplied_the_mate(

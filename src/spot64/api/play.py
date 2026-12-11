@@ -18,7 +18,9 @@ from spot64.api.auth import require_authenticated_player
 from spot64.api.models import Player
 from spot64.api.onboarding import manual_bot_level, onboarding_for
 from spot64.api.variant_games import require_standard
+from spot64.chess.analysis.coach_interruption import CoachInterruption
 from spot64.chess.analysis.jobs import submit_analysis_job
+from spot64.chess.analysis.models import PersistedLessonOpportunity
 from spot64.chess.games.assistance import AssistanceMode, StalePlaySnapshot, assistance_modes
 from spot64.chess.games.clock_models import PlayClock, PlayClockRead, TimeControl
 from spot64.chess.games.clocks import ClockConflict, PlayClockRuntime, project_clock, utc_now
@@ -35,6 +37,9 @@ from spot64.chess.opponents.bot_policy import SKILL_POLICY_VERSION, bot_policy_v
 from spot64.chess.opponents.bots import BOT_LEVELS, get_bot_level
 from spot64.chess.opponents.stockfish_opponent import StockfishOpponentProvider
 from spot64.explanations.assembly import ExplanationOutcome
+from spot64.explanations.lesson_sentence_proofs import unavailable_sentences
+from spot64.explanations.sentence_evidence import SentenceEvidence
+from spot64.learning.diagnosis.visibility import visible_game_lesson
 from spot64.learning.sparring import (
     IneligibleSparringSource,
     SparringAttempt,
@@ -137,6 +142,32 @@ class CriticalInterruptionRead(BaseModel):
     opportunity_id: UUID
     study_session_id: str
     explanation_outcome: ExplanationOutcome | None = None
+    explanation_sentences: list[SentenceEvidence] = Field(default_factory=list)
+
+
+def _read_interruption(
+    interruption: CoachInterruption | None, session: Session
+) -> CriticalInterruptionRead | None:
+    if interruption is None:
+        return None
+    sentences: list[SentenceEvidence] = []
+    opportunity = session.get(PersistedLessonOpportunity, interruption.opportunity_id)
+    shown = (
+        visible_game_lesson(opportunity, session, mark_invalid=False, sentences=sentences)
+        if opportunity is not None
+        else None
+    )
+    if shown is None:
+        shown = interruption.lesson
+        if shown.explanation is not None:
+            sentences = unavailable_sentences(shown.explanation.text)
+    return CriticalInterruptionRead(
+        lesson=shown,
+        opportunity_id=interruption.opportunity_id,
+        study_session_id=interruption.study_session_id,
+        explanation_outcome=interruption.explanation_outcome,
+        explanation_sentences=sentences,
+    )
 
 
 class PlayMoveResponse(BaseModel):
@@ -572,20 +603,10 @@ async def create_move(
         )
         pool_manager = getattr(request.app.state, "engine_pool_manager", None)
         schedule_pending_analysis(service, background_tasks, pool_manager)
-        interruption = move_result.interruption
         return PlayMoveResponse(
             opponent_move=move_result.opponent_move,
             status=move_result.status,
-            critical_interruption=(
-                CriticalInterruptionRead(
-                    lesson=interruption.lesson,
-                    opportunity_id=interruption.opportunity_id,
-                    study_session_id=interruption.study_session_id,
-                    explanation_outcome=interruption.explanation_outcome,
-                )
-                if interruption is not None
-                else None
-            ),
+            critical_interruption=_read_interruption(move_result.interruption, session),
             clock=move_result.clock,
         )
     except PlaySessionNotFound as error:
@@ -621,20 +642,10 @@ async def resume_play_session(
         schedule_pending_analysis(
             service, background_tasks, getattr(request.app.state, "engine_pool_manager", None)
         )
-        interruption = move_result.interruption
         return PlayMoveResponse(
             opponent_move=move_result.opponent_move,
             status=move_result.status,
-            critical_interruption=(
-                CriticalInterruptionRead(
-                    lesson=interruption.lesson,
-                    opportunity_id=interruption.opportunity_id,
-                    study_session_id=interruption.study_session_id,
-                    explanation_outcome=interruption.explanation_outcome,
-                )
-                if interruption is not None
-                else None
-            ),
+            critical_interruption=_read_interruption(move_result.interruption, session),
             clock=move_result.clock,
         )
     except PlaySessionNotFound as error:
