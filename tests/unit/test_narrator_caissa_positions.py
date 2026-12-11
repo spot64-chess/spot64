@@ -1,5 +1,6 @@
 """The Caissa positions file loads in the narrator benchmark and builds facts."""
 
+import hashlib
 import json
 import subprocess
 import tomllib
@@ -31,6 +32,16 @@ def test_position_reproduction_verifies_tracked_output_without_rewriting(tmp_pat
 
 def test_default_positions_file_is_the_corrected_stockfish_file() -> None:
     assert load_config(CONFIG).positions_file == ROOT / "benchmarks/narrator/positions-v2.json"
+
+
+def test_the_live_build_reads_the_set_the_stored_caissa_file_names() -> None:
+    """A rebuild of the Caissa file uses its recorded reference, not the default set (#316)."""
+    with CONFIG.open("rb") as stream:
+        live = tomllib.load(stream)["positions"]["live"]
+    raw = json.loads((ROOT / live["file"]).read_text(encoding="utf-8"))
+    assert live["reference"] == raw["reference_positions"]
+    reference = (ROOT / live["reference"]).read_bytes()
+    assert hashlib.sha256(reference).hexdigest() == raw["reference_sha256"]
 
 
 def test_positions_file_switch_selects_the_caissa_file(tmp_path: Path) -> None:

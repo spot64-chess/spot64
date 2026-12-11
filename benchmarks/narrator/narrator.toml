@@ -80,7 +80,11 @@ corpora = [
 # The profile is benchmark-only (not a config/engines/ default). Budgets match the
 # analysis job: review fast pass 10,000 nodes, focused and mate-source searches
 # 1,000,000 nodes MultiPV 4. concurrency = engine processes at once, 1 thread each.
+# reference is the recorded set the Caissa file was built from. It stays
+# positions.json, so the command above reproduces the stored Caissa file; a
+# Caissa set for positions-v2.json would be a new record with its own file.
 [positions.live]
+reference = "benchmarks/narrator/positions.json"
 engine_config = "benchmarks/narrator/engines/caissa.toml"
 engine_binary = "~/.local/opt/engines/caissa/caissa"   # hashed into the output
 file = "benchmarks/narrator/positions-caissa.json"
