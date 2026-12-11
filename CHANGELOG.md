@@ -30,6 +30,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- For contributors, rules 38 and 39 in `CONTRIBUTING.md` use the review's four severities: fix every Blocker, Critical and Major finding in one push or dispute it in the pull request, file Minor findings you don't take on as issues, and let a pull request merge itself once its review passed.
 - The [roadmap](docs/ROADMAP.md) marks three finished features as done: full engine output from any configured engine, the lesson specification 1.0, and board and piece presentation.
 - A model-written explanation that makes a chess statement the checker cannot read, such as "this is a forcing idea" or "you trapped the queen", now shows the code-written explanation instead of unchecked text. Comparisons between moves, and statements that the score or a position factor such as king safety rose or fell, are checked against the move they describe.
 - For contributors: the grammar-path check of plain-text claims, which validates the code-written Analysis Board template, now checks how its facts fit together, not only that each fact exists: whose side a score favours, who wins which piece and keeps it, which side played a move, and which piece stands, hangs or is attacked on a square at the moment the sentence names, such as "after Bxg5 Nf6 Bxf6". A promotion piece or castling side that differs from the move is also rejected.
