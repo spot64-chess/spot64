@@ -276,6 +276,10 @@ def test_text_without_chess_predicates_passes() -> None:
         "Bxg5! The queen must retreat.",
         "The queen is tempted forward.",
         "The queen runs away.",
+        "Bxg5 is after the queen.",
+        "Bxg5 is   after the queen.",
+        "The queen, after Bxg5, runs away.",
+        "The queen with Bxg5 runs away.",
     ],
 )
 def test_unknown_chess_predicate_rejects_claim(text: str) -> None:
@@ -284,7 +288,17 @@ def test_unknown_chess_predicate_rejects_claim(text: str) -> None:
     assert raised.value.reason == "unrecognised_claim"
 
 
-@pytest.mark.parametrize("text", ["Never overlook the queen.", "Use the queen."])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Never overlook the queen.",
+        "Use the queen.",
+        "Stay calm and don't get distracted.",
+        "Keep pushing forward with your plan.",
+        "The queen deserves a second look.",
+        "The queen is important here.",
+    ],
+)
 def test_advice_naming_one_piece_passes(text: str) -> None:
     _validate(MISSED_CAPTURE, text)
 

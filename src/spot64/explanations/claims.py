@@ -945,12 +945,6 @@ CLAIM_PREDICATE = re.compile(
             r"\b(?:draw|draws|drawing|repetition|perpetual|fortress|unbeatable|unstoppable"
             r"|guarantee\w*|inevitabl\w*)\b",
             r"\b(?:every|all)\s+(?:responses?|replies|reply|defen[cs]es?|lines?)\b",
-            # A piece moved by force: "the queen is lured away", "the king is pulled out".
-            r"\b(?:lur(?:e|es|ed|ing)|entic\w*|coax\w*|bait\w*|divert\w*|distract\w*"
-            r"|chas(?:e|es|ed|ing)|kick(?:s|ed|ing)?|drag(?:s|ged|ging)?|harass\w*|dislodg\w*"
-            r"|repel\w*)\b",
-            r"\b(?:pull|pulls|pulled|pulling|push|pushes|pushed|pushing|drive|drives|driven"
-            r"|driving|drove|drawn)\s+(?:out|away|back|forward|off|aside)\b",
         )
     ),
     re.IGNORECASE,
@@ -980,7 +974,7 @@ _JOINING = frozenset(
         # Prepositions.
         "about", "after", "against", "among", "around", "as", "at", "before", "behind",
         "beside", "between", "beyond", "by", "concerning", "despite", "during",
-        "following", "for", "from", "in", "including", "into", "involving", "like",
+        "following", "for", "from", "in", "into", "like",
         "near", "of", "on", "onto", "over", "regarding", "than", "through", "to",
         "toward", "towards", "under", "unlike", "via", "with", "without",
         # Conjunctions and relatives.
@@ -989,12 +983,28 @@ _JOINING = frozenset(
         "yet",
         # Pronouns.
         "he", "i", "it", "me", "she", "they", "them", "us", "we", "you",
-        # Forms of "to be", naming the parts of an idea, and focus words.
-        "am", "are", "be", "been", "being", "is", "was", "were", "include", "included",
-        "includes", "involve", "involved", "involves", "especially", "even", "just",
+        # Forms of "to be", and focus words.
+        "am", "are", "be", "been", "being", "is", "was", "were", "especially", "even", "just",
         "namely", "not", "notably", "only", "particularly", "specifically",
     }
 )  # fmt: skip
+
+# Linking words are harmless individually, but a copula plus a preposition
+# between chess mentions can itself be a predicate ("is after the queen").
+# Input whitespace is normalised before checking; a run of blanks here marks
+# a consumed construction, not two consecutive words.
+_COPULA_RELATION = re.compile(
+    r"\b(?:am|are|be|been|being|is|was|were)\s"
+    r"(?:after|against|at|behind|beside|between|by|for|from|in|into|near|on|"
+    r"onto|over|to|towards?|under|with|without)\b",
+    re.I,
+)
+# A trailing "the queen move" is a noun phrase, not a predicate of the queen.
+_PIECE_MOVE_NOUN = re.compile(rf"({PIECE_MARK})\s+move\s*$", re.I)
+# Phrases naming an opportunity or directing attention, not a chess action.
+_ATTENTION_TAILS = frozenset(
+    {"was there for you", "deserves a second look", "is important here"}
+)
 
 
 def _content_word(text: str) -> str | None:
@@ -1011,29 +1021,32 @@ def _content_word(text: str) -> str | None:
 def _unread_relation(prose: str) -> str | None:
     """Find unread relations and predicates with a piece as their subject."""
     for clause in _CLAUSE_END.split(prose):
+        clause = _PIECE_MOVE_NOUN.sub(r"\1", clause)
         mentions = list(_MENTION.finditer(clause))
         for left, right in pairwise(mentions):
             if PIECE_MARK not in (left[0], right[0]):
                 continue
-            word = _content_word(clause[left.end() : right.start()])
+            between = clause[left.end() : right.start()]
+            copula = _COPULA_RELATION.search(between)
+            if copula is not None:
+                return copula[0]
+            word = _content_word(between)
             if word is not None:
                 return word
-        if not mentions or mentions[-1][0] != PIECE_MARK:
-            continue
-        piece = mentions[-1]
-        # A piece following only joining words (or a comma ending the preceding
-        # phrase) can be the subject. Do not leave the rest of that statement
-        # unchecked merely because it contains no second chess mention.
-        prefix = clause[: piece.start()].rsplit(",", 1)[-1]
-        suffix = clause[piece.end() :]
-        if _content_word(prefix) is None:
-            # A noun modifier ("the queen move") and a neutral opportunity
-            # idiom do not state an additional chess action.
-            if " ".join(suffix.lower().split()) in ("move", "was there for you"):
+        for piece in mentions:
+            if piece[0] != PIECE_MARK:
                 continue
-            word = _content_word(suffix)
-            if word is not None:
-                return word
+            # A piece following only joining words (or a comma ending the
+            # previous phrase) can be the subject; a later mention does not
+            # end its predicate.
+            prefix = clause[: piece.start()].rsplit(",", 1)[-1]
+            suffix = clause[piece.end() :]
+            if _content_word(prefix) is None:
+                if " ".join(suffix.lower().split()) in _ATTENTION_TAILS:
+                    continue
+                word = _content_word(suffix)
+                if word is not None:
+                    return word
     return None
 
 

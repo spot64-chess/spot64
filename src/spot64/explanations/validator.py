@@ -329,6 +329,12 @@ _CLAUSE_BOUNDARY = re.compile(
     r"|\band\s+(?=\{(?:played|best|move:[^}]+)\}\s+(?:was|is|would|wins|loses)\b)",
     re.I,
 )
+# A time phrase parenthesised immediately after a named subject is part of
+# that subject's statement, not a new independent clause.
+_PIECE_TIME_PARENTHETICAL = re.compile(
+    r"(\{piece:\d+\})\s*,\s*(?=(?:after|before|with)\s+\{[^}]+\}\s*,)",
+    re.I,
+)
 _MOVE_ROLE = (
     r"(?:played|chose|made|selected|plays?|chooses?|makes?|selects?|responds? with|replies? with)"
 )
@@ -928,6 +934,7 @@ def _validate_slot_clauses(
     written: str, catalogue: SlotCatalogue, evidence_id: str, slots: Mapping[str, Slot]
 ) -> None:
     """Ground relational predicates at a single board moment, never the union of a line."""
+    written = _PIECE_TIME_PARENTHETICAL.sub(r"\1 ", written)
     if catalogue.moments is None:
         # Legacy hand-built catalogues may only provide the old relational facts.
         _check_claim(_claim_prose(written), catalogue.claim_facts(evidence_id))
@@ -1138,6 +1145,11 @@ def _check_segment(
 _NAMED_REFERENT = re.compile(rf"\b(?:{_NAMED_BEST}|{_NAMED_PLAYED})\b", re.I)
 # Advice a lesson gives when its line holds a capture.
 _CAPTURE_ADVICE = re.compile(r"\bcheck\s+the\s+opponent's\s+captures\s+before\s+moving\b", re.I)
+_TARGET_PREDICATE = re.compile(
+    r"\{(?P<name>piece:\d+)\}\s+(?:is|was)\s+(?:a|the)\s+target(?=\s*(?:[.;:!?]|$))",
+    re.I,
+)
+_TARGET_ROLES = frozenset({"targets", "defended targets", "target piece"})
 
 
 def _check_recognised(
@@ -1169,6 +1181,15 @@ def _check_recognised(
         if not any(name.startswith("capture:") for name in catalogue.slots_for(evidence_id)):
             raise _reject("unsupported_claim", f"advises on captures there are none of: {clause!r}")
         residue = _CAPTURE_ADVICE.sub(lambda match: " " * len(match[0]), residue)
+    # A piece expressly enumerated as a tactic target is not an unread claim
+    # when the narrator calls it a target. Check the role before blanking.
+    slots = catalogue.slots_for(evidence_id)
+    residue = _TARGET_PREDICATE.sub(
+        lambda match: (
+            " " * len(match[0]) if slots[match["name"]].meaning in _TARGET_ROLES else match[0]
+        ),
+        residue,
+    )
     names = (*catalogue.terms.get(evidence_id, ()), *catalogue.phrases.get(evidence_id, ()))
     residue = SLOT_TOKEN.sub(
         lambda match: f" {PIECE_MARK} " if match["name"].startswith("piece:") else " ~ ", residue
@@ -1194,7 +1215,7 @@ def render_slot_text(text: str, catalogue: SlotCatalogue, evidence_id: str) -> s
     """Check one slot claim's text (slot path) and return it with every slot filled."""
     slots = catalogue.slots_for(evidence_id)
     # The claim rule reads the text as written ("{eval_diff} pawns up in material").
-    written = text.replace("’", "'").replace("‘", "'")
+    written = " ".join(text.replace("’", "'").replace("‘", "'").split())
     text = _PAWN_UNIT_AFTER_SLOT.sub(r"\1", text)
     for match in SLOT_TOKEN.finditer(text):
         name = match.group("name")
@@ -2694,7 +2715,7 @@ _UNPARSED = re.compile(
 
 def _validate_claim_text(text: str, facts: _ClaimEvidence) -> None:
     """Check every chess fact in ``text`` against one evidence item and its boards."""
-    remaining = text.replace("’", "'").replace("‘", "'")
+    remaining = " ".join(text.replace("’", "'").replace("‘", "'").split())
     facts.text = remaining
     for pattern, handler in _RULES:
         for match in pattern.finditer(remaining):

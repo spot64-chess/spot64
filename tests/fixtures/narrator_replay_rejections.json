@@ -2,8 +2,8 @@
   "about": "Claims the slot validator rejects that the recorded runs accepted before #311 (benchmarks/narrator/replay_grounding.py). Labels come from a separate pass that saw only the position, the slot values and the sentence: true = every chess statement holds (a false rejection), false = a statement is wrong, unverifiable = the facts cannot settle it. Unrecognised claims rejected because no rule reads them carry no truth judgement; they are pinned by their count and the SHA-256 of the sorted JSON list of [position_id, reason, text].",
   "unchecked": {
     "reason": "unrecognised_claim",
-    "count": 721,
-    "sha256": "dc431fe78cebe78643f62961b5b11e8d5be31e4dfc5e7fcc314c482338a82c01"
+    "count": 746,
+    "sha256": "47bac6e6bf555a17746c0c257c0aea5bea1dbd09441cd954d57801920d7ed294"
   },
   "rejections": [
     {
