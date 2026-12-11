@@ -451,12 +451,24 @@ def compose_candidate_evidence(
             )
         )
 
+    try:
+        played: Move | None = before_board.parse_san(played_move)
+    except ValueError:
+        played = None
     best_move = _legal_pv_move(before_board, fast_analysis)
     if best_move is not None:
         best_move_uci = best_move.uci()
         best_score = fast_analysis.raw_result[0]
         winning_check = best_score.get("score_cp", 0) >= 300 or best_score.get("score_mate", 0) > 0
-        if before_board.gives_check(best_move) and swing_cp >= 300 and winning_check:
+        # A shallow score swing can flag even the move the fast PV recommends.
+        # Playing that very move is not a missed opportunity.
+        played_best = best_move == played
+        if (
+            before_board.gives_check(best_move)
+            and swing_cp >= 300
+            and winning_check
+            and not played_best
+        ):
             evidence.append(
                 _evidence(
                     kind="missed_opportunity",
@@ -472,10 +484,8 @@ def compose_candidate_evidence(
             )
         if (
             before_board.is_capture(best_move)
-            # A shallow score swing can flag even the move the fast PV recommends.
-            # Taking that very piece is not a missed capture.
             and swing_cp >= 200
-            and best_move != before_board.parse_san(played_move)
+            and not played_best
             and fast_gain is not None
             and fast_gain >= 1
             and fast_exchange_gain is not None
@@ -597,10 +607,6 @@ def compose_candidate_evidence(
                 payload={**provenance, **opening},
             )
         )
-    try:
-        played: Move | None = before_board.parse_san(played_move)
-    except ValueError:
-        played = None
     if (
         swing_cp >= 200
         and fast_line
