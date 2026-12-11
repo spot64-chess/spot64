@@ -24,6 +24,8 @@ interface Props {
   /** Leave the reader at the words when the example opens, but show the board when they step. */
   keepPlaceOnOpen?: boolean;
   returnControl?: { label: string; onReturn: () => void };
+  /** With reduced motion, offer only manual stepping (sentence evidence); other examples keep Play. */
+  stepOnlyWhenReducedMotion?: boolean;
   /** False once the board shows something else: the example stops and forgets its step. */
   active: boolean;
   /** The board this example drives. On a phone each step brings it into view; with no board nothing scrolls. */
@@ -62,12 +64,13 @@ function bringBoardIntoView(board: HTMLElement | null | undefined) {
 
 /** Start, pause, step through and replay an example line beside the words that explain it. */
 export function LinePlayback({ fen, moves, explanation = '', label, markMove = false, initialStep, keepPlaceOnOpen = false,
-  returnControl, active, board, onFrame, onStop }: Props) {
+  returnControl, stepOnlyWhenReducedMotion = false, active, board, onFrame, onStop }: Props) {
   const frames = useMemo(() => playbackFrames(fen, moves, explanation, markMove), [fen, moves, explanation, markMove]);
   const last = frames.length - 1;
   const [step, setStep] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
-  const reducedMotion = useSyncExternalStore(subscribeReducedMotion, prefersReducedMotion);
+  const prefersReduced = useSyncExternalStore(subscribeReducedMotion, prefersReducedMotion);
+  const reducedMotion = stepOnlyWhenReducedMotion && prefersReduced;
   const bar = useRef<HTMLDivElement>(null);
   const emit = useRef(onFrame);
   emit.current = onFrame;

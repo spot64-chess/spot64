@@ -32,7 +32,7 @@ function EvidenceDisclosure({ sentence, textId, open, label, returnLabel, board,
       {open && <>
         <p>{sentence.detail}</p>
         <LinePlayback fen={sentence.origin_fen!} moves={sentence.moves} label={label} board={board}
-          active initialStep={0} keepPlaceOnOpen
+          active initialStep={0} keepPlaceOnOpen stepOnlyWhenReducedMotion
           onFrame={frame => onPreview(frame.moves, sentence, frame.marks)} onStop={close}
           returnControl={{ label: returnLabel, onReturn: () => { close(); button.current?.focus(); } }} />
       </>}

@@ -208,4 +208,15 @@ describe('LinePlayback', () => {
     rerender(<LinePlayback fen={FEN} moves={[]} label="Line 1" active onFrame={onFrame} />);
     expect(screen.queryByRole('group', { name: 'Example: Line 1' })).toBeNull();
   });
+
+  it('with reduced motion, only a step-only example drops Play; other examples keep it', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)', media: query,
+      onchange: null, addListener: vi.fn(), removeListener: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn() }));
+    const { rerender } = render(<LinePlayback fen={FEN} moves={MOVES} label="Line 1" active onFrame={vi.fn()} />);
+    expect(button('Play example')).toBeTruthy();
+    rerender(<LinePlayback fen={FEN} moves={MOVES} label="Line 1" active stepOnlyWhenReducedMotion onFrame={vi.fn()} />);
+    expect(within(group()).queryByRole('button', { name: 'Play example' })).toBeNull();
+    expect(button('Next move')).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
 });
