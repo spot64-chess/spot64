@@ -777,6 +777,17 @@ def test_a_losing_quiet_move_names_the_opponent_as_ahead() -> None:
     assert "1.Kf1 leaves the opponent ahead by 6.25 pawns." in texts
 
 
+def test_a_defence_behind_the_attacking_pawn_is_not_stated() -> None:
+    # #336: White's e4 pawn blocks g2-d5, so Qg2 guards d5 only after exd5 opens the line.
+    # It does guard the attacked pawn on g3 now, and the validated template says so.
+    board = chess.Board("7k/3n4/r6r/3pp1P1/pP2P1np/2PR2pq/PB1P4/2RK1B2 b - - 0 38")
+    analysis = EngineAnalysis.from_search(board, raw_result=[{"pv": ["h3g2"], "score_cp": 0}])
+    facts = build_board_lines_facts(board, scored_legal_lines(board, analysis))
+    (claim,) = template_board_explanation(facts).claims
+    assert claim.text == "38...Qg2 defends the attacked pawn on g3."
+    assert list(claim.line) == ["h3g2"]
+
+
 def test_no_recorded_line_only_restates_its_move() -> None:
     for name in POSITIONS:
         for claim in template_board_explanation(_facts(name, 5)).claims:
