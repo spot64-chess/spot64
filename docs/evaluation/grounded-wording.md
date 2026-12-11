@@ -55,7 +55,7 @@ Four sentences are too few to give a meaningful in-rule false-rejection rate. Th
 | main before #311 (`3f0c0d8`) | 6,007 | 1,862 | 31.3% |
 | Claims checked at their own move (#312, `90ccc78`) | 5,992 | 1,851 | 31.7% |
 | Unrecognised chess sentences rejected, and the later checks of #311 (`b1b86c1`) | 5,227 | 1,476 | 45.5% |
-| Unread relations involving named pieces rejected (#321, `5060adb`) | 5,208 | 1,467 | 45.9% |
+| Unread relations involving named pieces rejected (#321, `f7563f3`) | 5,208 | 1,467 | 45.9% |
 
 Checking each claim at its own move costs 11 explanations. Rejecting chess sentences no rule can read costs another 375, which is the cost #311 chose: an unchecked claim is not shown. Rejecting additional unread relations involving a named piece (#321) costs 9 more explanations and 19 claims, such as "The {tactic} targets {piece:1} and {piece:2} on {square:1}." and "Your move left a {piece:1} and resulted in a {material_gain}." The replay then rejects 790 claims the runs had accepted, and the fixture pins the 721 unlabelled unrecognised ones. The labelled cases above give the same results.
 
