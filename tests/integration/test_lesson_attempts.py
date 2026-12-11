@@ -314,6 +314,7 @@ def test_empty_game_learning_opportunities_do_not_create_a_study_session(
         "session_id": None,
         "lessons": [],
         "explanation_outcomes": {},
+        "explanation_sentences": {},
         "next_cursor": None,
         "skill_names": {},
     }
