@@ -6,7 +6,7 @@ Usage:
     uv run python -m benchmarks.narrator.build_positions_live \\
         benchmarks/narrator/narrator.toml --report-only
 
-``positions.json`` comes from recorded Stockfish searches. This script takes the
+``[positions.live].reference`` comes from recorded Stockfish searches. This script takes the
 same games and the same learner moves and runs Spot64's own pipeline on them with
 the engine profile in ``[positions.live].engine_config`` (selected through
 ``SPOT64_ENGINE_CONFIG``): ``FastPassOrchestrator`` over the whole game, the
@@ -242,7 +242,7 @@ async def build(config_path: Path) -> Path:
     inner = StockfishAdapter(StockfishConfig())
     adapter = _BoundedAdapter(inner, budgets["concurrency"])
     identity = await inner.analysis_identity()
-    reference_path = REPO_ROOT / raw["positions"]["file"]
+    reference_path = REPO_ROOT / spec["reference"]
     references = json.loads(reference_path.read_text(encoding="utf-8"))["positions"]
     by_game: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for reference in references:
@@ -269,9 +269,9 @@ async def build(config_path: Path) -> Path:
             {
                 "source": (
                     "same games and learner moves as "
-                    f"{raw['positions']['file']}, live engine, Spot64 diagnosis pipeline"
+                    f"{spec['reference']}, live engine, Spot64 diagnosis pipeline"
                 ),
-                "reference_positions": raw["positions"]["file"],
+                "reference_positions": spec["reference"],
                 "reference_sha256": _sha256(reference_path),
                 "engine": {
                     "profile": spec["engine_config"],

@@ -44,6 +44,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- A lesson no longer says you missed a check when you played the check the engine recommended. For contributors, the narrator benchmark's new runs use the corrected `positions-v2.json`.
 - Model-written coaching checks material, evaluations and the identity of a move at the position it describes, rather than using facts from unrelated moves or variations.
 - For contributors: a macOS run of `scripts/desktop-scenarios.py --app` no longer leaves the debug build's WebKit store in `~/Library/WebKit`, and its step counts no longer change with how fast the first screen loads.
 - For contributors: the bulk analysis import test no longer fails on a slow or busy machine; it checks that no job waits for a database connection instead of timing the event loop.
