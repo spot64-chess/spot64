@@ -2,6 +2,11 @@
   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
   "source": "template",
   "fallback_reason": null,
+  "outcome": {
+    "kind": "not_attempted",
+    "model": null,
+    "reason": null
+  },
   "text": "1.e4 places the pawn in the centre. 1.Nf3 lets the knight attack a new square in the centre. 1.d4 places the pawn in the centre.",
   "lines": [
     {

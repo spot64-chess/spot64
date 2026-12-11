@@ -653,18 +653,18 @@ Factor changes across each mistake are narrator facts, so the narrator can name 
 
 ## 17. Observability
 
-The process counts narrator outcomes per pipeline: `lesson` (`resolve_explanation`) and `board` (`resolve_board_lines_explanation`). The counts start at zero when the server starts. They hold counts and reason codes only: no evidence, prompt, model output or player data.
+The Analysis Board response and each Game Review branch report an `outcome`: `accepted`, `not_attempted`, `rejected`, `timeout`, `provider_error` or `invalid_evidence`. Except for `not_attempted`, the outcome carries the provider and model name (for example, `ollama/qwen3.5:9b`). A rejection also carries the validator's reason. A mixed Board explanation has a fallback outcome: some model wording passed, but some claims still use the built-in wording. The Board's existing `source` and `fallback_reason` fields stay compatible.
 
-| Counter | Incremented when | Function |
-|---|---|---|
-| attempts | A configured provider is about to be used (after paths 1 to 3 of section 9) | `record_narrator_attempt` |
-| accepted | The provider's wording passed validation and replaced the template | `record_narrator_accepted` |
-| fallbacks by reason | Paths 4 to 5a of section 9 (`invalid_evidence`, `provider_error`, a validator code) | `record_template_fallback` |
+The process counts outcomes separately for `lesson`, `board` and `review`. Game Review counts each displayed branch separately. The counts reset when the server starts and contain no model names, evidence, prompts, model output or player data.
 
-- One lock guards all counters, so concurrent requests count correctly.
-- Each finished attempt adds one to `accepted` or to one fallback reason. A request in flight, or one ended by an unexpected exception, has an attempt only.
-- Template-only resolution (no provider) counts nothing. The fallback rate therefore measures the narrator, not the share of template output.
-- `narrator_counts()` returns a snapshot per pipeline. `template_fallback_counts()` returns the fallbacks by reason summed over both pipelines.
+| Counter | Incremented when |
+|---|---|
+| attempts | A provider is selected for an explanation; consent withdrawn before dispatch does not count |
+| accepted | The provider's wording passed validation and replaced the template |
+| not_attempted | Built-in wording was used without a provider attempt |
+| fallbacks by reason | An attempted explanation used built-in wording due to `invalid_evidence`, `timeout`, `provider_error` or a validator rejection |
+
+Every finished attempt is accepted or counted under one fallback reason. A request in flight, or one ended by an unexpected exception, has an attempt only. An explanation with no attempt does not enter the fallback rate.
 
 **Endpoint.** `GET /v1/diagnostics/narrator` (`api/diagnostics.py`) is read-only and needs no player token. It answers only a loopback client (`127.0.0.1`, `::1`); other clients get 403. The desktop shell token applies as for every other route. The response has `Cache-Control: no-store`.
 
@@ -673,13 +673,23 @@ The process counts narrator outcomes per pipeline: `lesson` (`resolve_explanatio
   "lesson": {
     "attempts": 12,
     "accepted": 9,
+    "not_attempted": 5,
     "fallbacks": 3,
     "fallback_rate": 0.25,
-    "fallbacks_by_reason": {"provider_error": 1, "unparsed_chess_token": 2}
+    "fallbacks_by_reason": {"provider_error": 1, "timeout": 2}
   },
   "board": {
     "attempts": 0,
     "accepted": 0,
+    "not_attempted": 1,
+    "fallbacks": 0,
+    "fallback_rate": null,
+    "fallbacks_by_reason": {}
+  },
+  "review": {
+    "attempts": 0,
+    "accepted": 0,
+    "not_attempted": 2,
     "fallbacks": 0,
     "fallback_rate": null,
     "fallbacks_by_reason": {}
