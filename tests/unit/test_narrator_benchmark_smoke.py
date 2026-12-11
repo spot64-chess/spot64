@@ -30,7 +30,7 @@ def test_configured_pipeline_paths_score_the_first_position() -> None:
     assert context.evidence
 
     # No provider: the pipeline returns the template floor without a model.
-    explanation = asyncio.run(
+    explanation, outcome = asyncio.run(
         entry(
             position.diagnosis,
             list(position.evidence),
@@ -41,3 +41,5 @@ def test_configured_pipeline_paths_score_the_first_position() -> None:
         )
     )
     assert explanation.text
+    assert outcome.kind == "not_attempted"
+    assert outcome.model is None
