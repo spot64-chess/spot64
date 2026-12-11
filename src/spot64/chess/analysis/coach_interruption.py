@@ -21,7 +21,11 @@ from spot64.chess.games.models import Game
 from spot64.chess.positions.models import Position
 from spot64.content.models import StudySession
 from spot64.content.puzzle_practice import lock_puzzle_player
-from spot64.explanations.assembly import resolve_explanation
+from spot64.explanations.assembly import (
+    ExplanationOutcome,
+    record_narrator_outcome,
+    resolve_explanation,
+)
 from spot64.explanations.settings import read_local_explanation_provider
 from spot64.explanations.templates.provider import TemplateExplanationProvider
 from spot64.learning.diagnosis.arbitration import arbitrate_diagnoses
@@ -139,17 +143,27 @@ async def _resolve_coach_explanation(
     player_id: str,
     owner_generation: int | None,
     accepted_moves: list[chess.Move],
-) -> Explanation:
+) -> tuple[Explanation, ExplanationOutcome]:
+    deadline = asyncio.get_running_loop().time() + COACH_EXPLANATION_TIMEOUT_SECONDS
     try:
-        async with asyncio.timeout(COACH_EXPLANATION_TIMEOUT_SECONDS):
+        async with asyncio.timeout_at(deadline):
             provider = await read_local_explanation_provider(session, player_id, owner_generation)
-            return await resolve_explanation(
-                diagnosis, evidence, fen, local_provider=provider, accepted_moves=accepted_moves
-            )
     except TimeoutError:
-        return await TemplateExplanationProvider().explain(
+        # No grant was read, so no model could be selected or tried.
+        outcome = ExplanationOutcome("not_attempted")
+        explanation = await TemplateExplanationProvider().explain(
             diagnosis, evidence, accepted_moves=accepted_moves
         )
+        record_narrator_outcome(outcome, "lesson")
+        return explanation, outcome
+    return await resolve_explanation(
+        diagnosis,
+        evidence,
+        fen,
+        local_provider=provider,
+        accepted_moves=accepted_moves,
+        deadline=deadline,
+    )
 
 
 async def prepare_coach_interruption(
@@ -188,7 +202,7 @@ async def prepare_coach_interruption(
     if lesson.diagnosis is None:
         raise ValueError("Coach interruptions require a player-game diagnosis")
     source_board = chess.Board(prepared.source_position.fen)
-    lesson.explanation = await _resolve_coach_explanation(
+    lesson.explanation, _ = await _resolve_coach_explanation(
         lesson.diagnosis,
         list(prepared.evidence),
         prepared.source_position.fen,

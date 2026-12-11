@@ -9,6 +9,7 @@ from chess_lesson_spec import Explanation
 import spot64.cli.analyse as analyse
 from spot64.chess.analysis.models import EngineAnalysis
 from spot64.chess.analysis.orchestration import CandidatePosition, FastPassResult
+from spot64.explanations.assembly import ExplanationOutcome
 from spot64.learning.diagnosis.models import DiagnosisCandidate
 from spot64.providers.engine import ENGINE_CONFIG_ENV
 
@@ -66,7 +67,11 @@ async def test_rejected_candidate_does_not_abort_later_cli_lessons(
     source_search = AsyncMock(side_effect=[first_source, _analysis("c7c5")])
     monkeypatch.setattr(analyse, "analyze_lesson_source", source_search)
     monkeypatch.setattr(
-        analyse, "resolve_explanation", AsyncMock(return_value=Explanation(text="Unit lesson"))
+        analyse,
+        "resolve_explanation",
+        AsyncMock(
+            return_value=(Explanation(text="Unit lesson"), ExplanationOutcome("not_attempted"))
+        ),
     )
     generated = AsyncMock(wraps=analyse.generate_exact_replay_exercise)
     monkeypatch.setattr(analyse, "generate_exact_replay_exercise", generated)

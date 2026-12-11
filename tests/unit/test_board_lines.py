@@ -39,6 +39,7 @@ from spot64.explanations.validator import (
 )
 from spot64.explanations.voice import voice_rules
 from spot64.providers.llm import ExplanationRequest, LLMProviderError, local_ollama
+from spot64.providers.llm.adapters import ExplanationConsentWithdrawn
 from spot64.providers.llm.config import MAX_CONCURRENT_CALLS_ENV
 from spot64.providers.llm.contracts import GeneratedExplanation
 from tests.fixtures.record_analysis_board_lines import engine_key
@@ -87,6 +88,8 @@ async def test_weak_square_leads_the_text_and_first_clickable_claim(
     monkeypatch.setattr(reviewed_theme, "assessment", assess)
 
     class Narrator:
+        model_identity = "ollama/test"
+
         async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
             # Choose one of the narrator's offered wordings for the verified idea.
             if request.claim_text_choices:
@@ -122,6 +125,9 @@ async def test_weak_square_leads_the_text_and_first_clickable_claim(
     [
         (True, "valid", "narrator", None),
         (True, "unavailable", "mixed", "provider_error"),
+        (True, "withdrawn", "mixed", "provider_error"),
+        (False, "withdrawn", "template", "provider_error"),
+        (None, "withdrawn", "template", "provider_error"),
         (True, "truncated", "mixed", "provider_error"),
         (True, "unsupported", "mixed", "unsupported_claim"),
         (False, "valid", "mixed", "unsupported_claim"),
@@ -131,7 +137,7 @@ async def test_weak_square_leads_the_text_and_first_clickable_claim(
 async def test_board_uses_one_client_and_voice_and_labels_the_wording_shown(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
-    lead_ok: bool,
+    lead_ok: bool | None,
     detail_outcome: str,
     source: str,
     reason: str | None,
@@ -159,11 +165,15 @@ async def test_board_uses_one_client_and_voice_and_labels_the_wording_shown(
         frames = payload["format"]["$defs"]["ExplanationClaim"]["properties"]["text"].get("enum")
         if frames and "{fact:line-2}" not in frames:
             calls.append("lead")
+            if lead_ok is None:
+                raise ExplanationConsentWithdrawn("Consent withdrawn before the lead")
             claim = _claim(frames[0] if lead_ok else "Unsupported claim", "idea", ())
         else:
             calls.append("detail")
             if detail_outcome == "unavailable":
                 return httpx.Response(503)
+            if detail_outcome == "withdrawn":
+                raise ExplanationConsentWithdrawn("Consent withdrawn after the lead")
             if detail_outcome == "truncated":
                 # SmolLM2 ended its full-line JSON in the middle of a string.
                 return httpx.Response(200, json={"message": {"content": '{"claims":[{"text":"'}})
@@ -173,12 +183,28 @@ async def test_board_uses_one_client_and_voice_and_labels_the_wording_shown(
         return httpx.Response(200, json={"message": {"content": body}})
 
     facts = _blackburne_facts(_DISPLAYED, competing=True)
+    before = assembly.narrator_counts()["board"]
     async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as client:
         result = await resolve_board_lines_explanation(
             facts, environment=env, client=client, voice="playful"
         )
-    assert calls == ["lead", "detail"]
+    after = assembly.narrator_counts()["board"]
+    assert calls == (["lead"] if lead_ok is None else ["lead", "detail"])
     assert (result.source, result.fallback_reason) == (source, reason)
+    assert after.attempts - before.attempts == (lead_ok is not None)
+    assert after.not_attempted - before.not_attempted == (lead_ok is None)
+    if detail_outcome == "withdrawn":
+        assert after.fallback_total - before.fallback_total == (lead_ok is not None)
+    if lead_ok is None:
+        assert result.outcome == assembly.ExplanationOutcome("not_attempted")
+    elif reason is None:
+        assert result.outcome == assembly.ExplanationOutcome("accepted", "ollama/test")
+    elif reason == "provider_error":
+        assert result.outcome == assembly.ExplanationOutcome("provider_error", "ollama/test")
+    else:
+        assert result.outcome.kind == "rejected"
+        assert result.outcome.model == "ollama/test"
+        assert result.outcome.reason == reason
     lead, *details = result.explanation.claims
     assert lead.line == tuple(_DISPLAYED[:2])
     assert lead.text.startswith("Where can" if lead_ok else "With 20. Qe6+")
@@ -222,14 +248,16 @@ async def test_detail_only_gets_the_time_left_by_the_accepted_lead(
         result = await resolve_board_lines_explanation(facts, environment=env, client=client)
     assert calls == ["lead", "detail"]
     assert (result.source, result.fallback_reason) == ("mixed", "provider_error")
+    assert result.outcome == assembly.ExplanationOutcome("timeout", "ollama/test")
     lead, *details = result.explanation.claims
     assert lead.text.startswith("Follow ") and lead.line == tuple(_DISPLAYED[:2])
     assert details == template_board_explanation(facts).claims[1:]
 
 
 @pytest.mark.asyncio
-async def test_stalled_local_chat_returns_the_verified_template_without_a_second_dispatch(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("authorized", [True, False])
+async def test_stalled_or_unauthorized_local_chat_returns_the_verified_template(
+    monkeypatch: pytest.MonkeyPatch, authorized: bool
 ) -> None:
     monkeypatch.setattr(
         reviewed_theme,
@@ -250,7 +278,7 @@ async def test_stalled_local_chat_returns_the_verified_template_without_a_second
     )
     limits = local_ollama.LocalOllamaLimits(operation_seconds=0.1)
     provider = local_ollama.LocalOllamaExplanationProvider(
-        "local", AsyncMock(return_value=True), limits
+        "local", AsyncMock(return_value=authorized), limits
     )
     facts = _blackburne_facts(_DISPLAYED)
     env = {"SPOT64_COACH_STOCKFISH_PATH": "/recorded/sf11"}
@@ -259,8 +287,13 @@ async def test_stalled_local_chat_returns_the_verified_template_without_a_second
         result = await resolve_board_lines_explanation(
             facts, environment=env, local_provider=provider
         )
-    assert paths == ["/api/tags", "/api/chat"]
+    assert paths == (["/api/tags", "/api/chat"] if authorized else ["/api/tags"])
     assert result.source == "template" and result.fallback_reason == "provider_error"
+    assert result.outcome == (
+        assembly.ExplanationOutcome("timeout", "ollama/local")
+        if authorized
+        else assembly.ExplanationOutcome("not_attempted")
+    )
     assert result.explanation == template.explanation
     assert result.explanation.claims[0].line == tuple(_DISPLAYED[:2])
 
@@ -489,6 +522,8 @@ def test_claim_without_a_line_is_linked_to_none() -> None:
 
 
 class _Provider:
+    model_identity = "ollama/test"
+
     def __init__(self, claims: tuple[ExplanationClaim, ...] | None) -> None:
         self.claims = claims
         self.requests: list[ExplanationRequest] = []

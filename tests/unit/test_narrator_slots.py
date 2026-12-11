@@ -291,6 +291,8 @@ def test_every_free_prose_grammar_text_is_rejected_on_the_slot_path(text: str, _
 
 
 class _Provider:
+    model_identity = "ollama/fixture"
+
     def __init__(self, text: str) -> None:
         self.text = text
         self.requests: list[ExplanationRequest] = []
@@ -401,9 +403,9 @@ async def test_slots_render_and_the_template_floor_holds_on_3000_fuzzed_position
             assert slot.value
             assert slot.value.lower() in rendered.lower()
         if True:
-            template = await resolve_explanation(diagnosis, [evidence], fen, environment={})
+            template, _ = await resolve_explanation(diagnosis, [evidence], fen, environment={})
             provider = _Provider(f"{slots['played'].value} was the mistake.")
-            explanation = await resolve_explanation(
+            explanation, _ = await resolve_explanation(
                 diagnosis, [evidence], fen, local_provider=provider, environment={}
             )
             assert explanation == template

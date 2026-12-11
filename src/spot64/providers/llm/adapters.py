@@ -20,11 +20,22 @@ MAX_OLLAMA_CONTEXT_TOKENS = 131072
 class LLMExplanationProvider(Protocol):
     """Provider boundary for schema-constrained explanation generation."""
 
+    @property
+    def model_identity(self) -> str: ...
+
     async def generate(self, request: ExplanationRequest) -> GeneratedExplanation: ...
 
 
 class LLMProviderError(RuntimeError):
     """Raised when an LLM provider cannot produce a valid structured response."""
+
+
+class ExplanationDeadlineError(LLMProviderError):
+    """The configured time budget expired before the explanation was ready."""
+
+
+class ExplanationConsentWithdrawn(LLMProviderError):
+    """The provider no longer has consent to dispatch this explanation."""
 
 
 def _schema(request: ExplanationRequest) -> dict[str, object]:
@@ -130,6 +141,10 @@ class OllamaExplanationAdapter:
         # None: the caller holds the slot (LocalOllamaExplanationProvider).
         self._max_concurrent_calls = max_concurrent_calls
 
+    @property
+    def model_identity(self) -> str:
+        return f"ollama/{self._model}"
+
     async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
         if self._max_concurrent_calls is None:
             return await self._generate(request)
@@ -154,6 +169,8 @@ class OllamaExplanationAdapter:
         try:
             response = await self._client.post(f"{self._base_url}/api/chat", json=payload)
             response.raise_for_status()
+        except httpx.TimeoutException as error:
+            raise ExplanationDeadlineError("Ollama explanation request timed out") from error
         except httpx.HTTPError as error:
             raise LLMProviderError("Ollama explanation request failed") from error
 
@@ -191,6 +208,10 @@ class HostedExplanationAdapter:
         self._api_key = api_key
         self._client = client
 
+    @property
+    def model_identity(self) -> str:
+        return f"openai/{self._model}"
+
     async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
         try:
             response = await self._client.post(
@@ -217,6 +238,8 @@ class HostedExplanationAdapter:
                 },
             )
             response.raise_for_status()
+        except httpx.TimeoutException as error:
+            raise ExplanationDeadlineError("Hosted explanation request timed out") from error
         except httpx.HTTPError as error:
             raise LLMProviderError("Hosted explanation request failed") from error
 

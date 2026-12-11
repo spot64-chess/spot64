@@ -62,7 +62,7 @@ def _mocked_client(handler: Callable[[httpx.Request], httpx.Response]) -> httpx.
 async def test_default_disabled_llm_renders_the_template() -> None:
     diagnosis, evidence = _diagnosis_and_evidence()
 
-    explanation = await resolve_explanation(diagnosis, evidence, _FEN, environment={})
+    explanation, _ = await resolve_explanation(diagnosis, evidence, _FEN, environment={})
 
     assert "e7" in explanation.text
     assert "Nf3" in explanation.text
@@ -74,7 +74,7 @@ async def test_explicit_template_configuration_renders_the_template(tmp_path: Pa
     diagnosis, evidence = _diagnosis_and_evidence()
     config_path = _write_toml(tmp_path, '[llm]\nprovider = "template"\n')
 
-    explanation = await resolve_explanation(
+    explanation, _ = await resolve_explanation(
         diagnosis,
         evidence,
         _FEN,
@@ -116,7 +116,7 @@ async def test_grounded_generation_replaces_the_template(tmp_path: Path) -> None
         )
 
     async with _mocked_client(handler) as client:
-        explanation = await resolve_explanation(
+        explanation, _ = await resolve_explanation(
             diagnosis,
             evidence,
             _FEN,
@@ -130,7 +130,7 @@ async def test_grounded_generation_replaces_the_template(tmp_path: Path) -> None
     )
     assert explanation.claims[0].evidence_ref == "ev_1"
     # The rule-built text stays beside the narrated one (LessonSpec 1.0).
-    template = await resolve_explanation(diagnosis, evidence, _FEN, environment={})
+    template, _ = await resolve_explanation(diagnosis, evidence, _FEN, environment={})
     assert explanation.deterministic_text == template.text != explanation.text
 
 
@@ -165,7 +165,7 @@ async def test_ungrounded_generation_falls_back_to_the_template(tmp_path: Path) 
         )
 
     async with _mocked_client(handler) as client:
-        explanation = await resolve_explanation(
+        explanation, _ = await resolve_explanation(
             diagnosis,
             evidence,
             _FEN,
@@ -190,7 +190,7 @@ async def test_a_malformed_generation_falls_back_to_the_template(tmp_path: Path)
         return httpx.Response(200, json={"message": {"content": "not json"}})
 
     async with _mocked_client(handler) as client:
-        explanation = await resolve_explanation(
+        explanation, _ = await resolve_explanation(
             diagnosis,
             evidence,
             _FEN,
@@ -210,6 +210,8 @@ async def test_local_wording_reuses_grounding_and_preserves_explicit_operator_pr
     phrasing = "Developing with {move:L1:1} was the recorded alternative."
 
     class LocalModel:
+        model_identity = "ollama/fixture"
+
         async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
             nonlocal attempted
             attempted = True
@@ -231,12 +233,12 @@ async def test_local_wording_reuses_grounding_and_preserves_explicit_operator_pr
             )
 
     diagnosis, evidence = _diagnosis_and_evidence()
-    template = await resolve_explanation(diagnosis, evidence, _FEN, environment={})
+    template, _ = await resolve_explanation(diagnosis, evidence, _FEN, environment={})
     environment: dict[str, str] = {}
     if outcome == "operator":
         operator = _write_toml(tmp_path, '[llm]\nprovider = "template"\n')
         environment["SPOT64_LLM_CONFIG"] = str(operator)
-    explanation = await resolve_explanation(
+    explanation, _ = await resolve_explanation(
         diagnosis, evidence, _FEN, local_provider=LocalModel(), environment=environment
     )
     assert attempted is (outcome != "operator")

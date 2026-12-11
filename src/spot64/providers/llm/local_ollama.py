@@ -35,6 +35,8 @@ from spot64.providers.llm.adapters import (
     DEFAULT_OLLAMA_CONTEXT_TOKENS,
     MAX_OLLAMA_CONTEXT_TOKENS,
     MIN_OLLAMA_CONTEXT_TOKENS,
+    ExplanationConsentWithdrawn,
+    ExplanationDeadlineError,
     LLMProviderError,
     OllamaExplanationAdapter,
 )
@@ -233,6 +235,10 @@ class LocalOllamaExplanationProvider:
         self._limits = limits
 
     @property
+    def model_identity(self) -> str:
+        return f"ollama/{self._model}"
+
+    @property
     def limits(self) -> LocalOllamaLimits:
         return self._limits if self._limits is not None else LocalOllamaLimits.from_environment()
 
@@ -240,7 +246,7 @@ class LocalOllamaExplanationProvider:
         # The catalog probe carries no evidence. Check committed consent at chat dispatch,
         # after probing and serialization, without holding a DB lock during network I/O.
         if not await self._still_authorized():
-            raise LLMProviderError("Local Ollama consent changed before dispatch")
+            raise ExplanationConsentWithdrawn("Local Ollama consent changed before dispatch")
 
     async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
         limits = self.limits
@@ -268,5 +274,7 @@ class LocalOllamaExplanationProvider:
                     client=client,
                     context_tokens=limits.context_tokens,
                 ).generate(request)
-        except (httpx.HTTPError, TimeoutError, ValueError, RecursionError) as error:
+        except (httpx.TimeoutException, TimeoutError) as error:
+            raise ExplanationDeadlineError("Local Ollama explanation timed out") from error
+        except (httpx.HTTPError, ValueError, RecursionError) as error:
             raise LLMProviderError("Local Ollama explanation unavailable") from error

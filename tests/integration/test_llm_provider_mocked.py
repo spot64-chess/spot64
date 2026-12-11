@@ -327,24 +327,24 @@ async def _two_step_server(provider: str, delay: float) -> AsyncIterator[tuple[s
 
 
 async def _lesson_result(environment: dict[str, str]) -> tuple[bool, bool]:
-    """(shows the template, counted provider_error) for one lesson."""
+    """(shows the template, counted timeout) for one lesson."""
     case = MISSED_CAPTURE
-    template = await resolve_explanation(_diagnosis(), [case.evidence], case.fen, environment={})
-    before = template_fallback_counts().get("provider_error", 0)
-    shown = await resolve_explanation(
+    template, _ = await resolve_explanation(_diagnosis(), [case.evidence], case.fen, environment={})
+    before = template_fallback_counts().get("timeout", 0)
+    shown, _ = await resolve_explanation(
         _diagnosis(), [case.evidence], case.fen, environment=environment
     )
-    return shown == template, template_fallback_counts().get("provider_error", 0) == before + 1
+    return shown == template, template_fallback_counts().get("timeout", 0) == before + 1
 
 
 async def _board_result(environment: dict[str, str]) -> tuple[bool, bool]:
-    """(shows the template, reports provider_error) for one Analysis Board request."""
+    """(shows the template, reports timeout) for one Analysis Board request."""
     facts = _facts("start", 3)
     template = template_board_explanation(facts)
     shown = await resolve_board_lines_explanation(facts, environment=environment)
     return (
         shown.source == "template" and shown.explanation == template,
-        shown.fallback_reason == "provider_error",
+        shown.outcome.kind == "timeout",
     )
 
 
@@ -365,8 +365,8 @@ async def test_a_slow_answer_in_two_steps_ends_at_one_total_deadline(
     monkeypatch.setattr(llm_config, "_validated_base_url", lambda url, **_kwargs: url)
     async with _two_step_server(provider, 0.4) as (base_url, sent):
         path = _operator_toml(tmp_path, provider, base_url, f"timeout_seconds = {seconds}\n")
-        template, provider_error = await result({"SPOT64_LLM_CONFIG": str(path), "KEY": "secret"})
+        template, timed_out = await result({"SPOT64_LLM_CONFIG": str(path), "KEY": "secret"})
         assert ("body" in sent) is not expired
-    assert provider_error is expired
+    assert timed_out is expired
     # The complete answer is not grounded, so the player sees the template in both cases.
     assert template

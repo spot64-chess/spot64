@@ -51,6 +51,8 @@ def _claim(text: str, evidence_ref: str, line: tuple[str, ...] = ()) -> Explanat
 
 
 class _Provider:
+    model_identity = "ollama/fixture"
+
     def __init__(self, *claims: ExplanationClaim) -> None:
         self.claims = claims
         self.requests: list[ExplanationRequest] = []
@@ -119,7 +121,7 @@ async def test_each_voice_rejects_a_raw_chess_claim_in_a_lesson(voice: NarratorV
     diagnosis, evidence, provider = _lesson(_RAW_LESSON_CLAIM)
     template = await TemplateExplanationProvider().explain(diagnosis, evidence)
     before = template_fallback_counts().get("chess_token_outside_slot", 0)
-    explanation = await resolve_explanation(
+    explanation, _ = await resolve_explanation(
         diagnosis, evidence, _FEN, local_provider=provider, environment={}, voice=voice
     )
     assert explanation == template
@@ -132,7 +134,7 @@ async def test_each_voice_rejects_a_raw_chess_claim_in_a_lesson(voice: NarratorV
 @pytest.mark.parametrize("voice", NARRATOR_VOICES)
 async def test_each_voice_accepts_the_same_slot_claim_in_a_lesson(voice: NarratorVoice) -> None:
     diagnosis, evidence, provider = _lesson(_SLOT_LESSON_CLAIM)
-    explanation = await resolve_explanation(
+    explanation, _ = await resolve_explanation(
         diagnosis,
         evidence,
         _FEN,

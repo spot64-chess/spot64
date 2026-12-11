@@ -40,7 +40,7 @@ from spot64.api.insights import (
     position_analysis_line,
 )
 from spot64.chess.variants import STANDARD, VariantName
-from spot64.explanations.assembly import TemplateFallbackReason
+from spot64.explanations.assembly import ExplanationOutcome, TemplateFallbackReason
 from spot64.explanations.board_lines import (
     BoardLinesExplanation,
     BoardLinesFacts,
@@ -168,6 +168,7 @@ class AnalysisExplanationRead(BaseModel):
     fen: str
     source: ExplanationSource
     fallback_reason: TemplateFallbackReason | None
+    outcome: ExplanationOutcome
     text: str
     lines: list[AnalysisExplanationLine]
     claims: list[AnalysisExplanationClaim]
@@ -291,6 +292,7 @@ def explanation_read(
         fen=board.fen(),
         source=resolved.source,
         fallback_reason=resolved.fallback_reason,
+        outcome=resolved.outcome,
         text=resolved.explanation.text,
         lines=read_lines,
         claims=claims,

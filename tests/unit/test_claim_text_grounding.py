@@ -407,6 +407,8 @@ def test_claim_text_is_checked_against_its_own_evidence_only() -> None:
 
 
 class _FixedProvider:
+    model_identity = "ollama/fixture"
+
     def __init__(self, text: str | None) -> None:
         self._text = text
 
@@ -446,11 +448,11 @@ async def test_template_fallback_is_logged_and_counted_by_reason(
     text: str | None, reason: str, caplog: pytest.LogCaptureFixture
 ) -> None:
     before = template_fallback_counts().get(reason, 0)
-    template = await resolve_explanation(
+    template, _ = await resolve_explanation(
         _diagnosis(), [MISSED_CAPTURE.evidence], MISSED_CAPTURE.fen, environment={}
     )
     with caplog.at_level(logging.INFO, logger=assembly.__name__):
-        explanation = await resolve_explanation(
+        explanation, _ = await resolve_explanation(
             _diagnosis(),
             [MISSED_CAPTURE.evidence],
             MISSED_CAPTURE.fen,
@@ -471,7 +473,7 @@ async def test_template_fallback_is_logged_and_counted_by_reason(
 @pytest.mark.asyncio
 async def test_grounded_generation_is_not_counted_as_fallback() -> None:
     before = template_fallback_counts()
-    explanation = await resolve_explanation(
+    explanation, _ = await resolve_explanation(
         _diagnosis(),
         [MISSED_CAPTURE.evidence],
         MISSED_CAPTURE.fen,
@@ -492,7 +494,7 @@ async def test_grounded_generation_is_not_counted_as_fallback() -> None:
 )
 async def test_template_wording_satisfies_the_claim_grammar(scenario: Scenario, code: str) -> None:
     """The deterministic floor's own sentences must pass the grammar it backs up."""
-    template = await resolve_explanation(
+    template, _ = await resolve_explanation(
         Diagnosis(primary=code, confidence=0.9, evidence_refs=[scenario.evidence.evidence_id]),
         [scenario.evidence],
         scenario.fen,

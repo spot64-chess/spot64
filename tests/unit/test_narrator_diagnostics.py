@@ -11,16 +11,17 @@ from fastapi.testclient import TestClient
 from spot64.api.app import app
 from spot64.explanations.assembly import (
     NARRATOR_PIPELINES,
+    ExplanationOutcome,
     NarratorCounts,
     NarratorPipeline,
     narrator_counts,
-    record_narrator_accepted,
     record_narrator_attempt,
-    record_template_fallback,
+    record_narrator_outcome,
     resolve_explanation,
     template_fallback_counts,
 )
 from spot64.explanations.board_lines import resolve_board_lines_explanation
+from spot64.providers.llm import ExplanationRequest, GeneratedExplanation
 from tests.unit.test_board_lines import _claim as _board_claim
 from tests.unit.test_board_lines import _facts as _board_facts
 from tests.unit.test_board_lines import _Provider as _BoardProvider
@@ -44,30 +45,41 @@ def _unchanged(before: dict[NarratorPipeline, NarratorCounts], pipeline: Narrato
     return _delta(before, pipeline) == (0, 0, {})
 
 
-async def _lesson(text: str | None) -> None:
-    await resolve_explanation(
+async def _lesson(text: str | None) -> ExplanationOutcome:
+    _, outcome = await resolve_explanation(
         _diagnosis(),
         [MISSED_CAPTURE.evidence],
         MISSED_CAPTURE.fen,
         local_provider=_FixedProvider(text),
         environment={},
     )
+    return outcome
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("text", "expected"),
+    ("text", "kind", "reason", "expected"),
     [
-        ("You played {played}, but {capture:best}.", (1, 1, {})),
-        ("Qh5 was the best move.", (1, 0, {"chess_token_outside_slot": 1})),
-        (None, (1, 0, {"provider_error": 1})),
+        ("You played {played}, but {capture:best}.", "accepted", None, (1, 1, {})),
+        (
+            "Qh5 was the best move.",
+            "rejected",
+            "chess_token_outside_slot",
+            (1, 0, {"chess_token_outside_slot": 1}),
+        ),
+        (None, "provider_error", None, (1, 0, {"provider_error": 1})),
     ],
 )
 async def test_lesson_pipeline_counts_each_outcome(
-    text: str | None, expected: tuple[int, int, dict[str, int]]
+    text: str | None, kind: str, reason: str | None, expected: tuple[int, int, dict[str, int]]
 ) -> None:
     before = narrator_counts()
-    await _lesson(text)
+    outcome = await _lesson(text)
+    assert (outcome.kind, outcome.model, outcome.reason) == (
+        kind,
+        _FixedProvider.model_identity,
+        reason,
+    )
     assert _delta(before, "lesson") == expected
     assert _unchanged(before, "board")
 
@@ -75,12 +87,36 @@ async def test_lesson_pipeline_counts_each_outcome(
 @pytest.mark.asyncio
 async def test_template_only_resolution_counts_no_attempt() -> None:
     before = narrator_counts()
-    await resolve_explanation(
+    _, outcome = await resolve_explanation(
         _diagnosis(), [MISSED_CAPTURE.evidence], MISSED_CAPTURE.fen, environment={}
     )
-    await resolve_board_lines_explanation(_board_facts("start", 3), environment={})
+    board = await resolve_board_lines_explanation(_board_facts("start", 3), environment={})
+    assert outcome == board.outcome == ExplanationOutcome("not_attempted")
     assert _unchanged(before, "lesson")
     assert _unchanged(before, "board")
+    counts = narrator_counts()
+    for pipeline in ("lesson", "board"):
+        assert counts[pipeline].not_attempted == before[pipeline].not_attempted + 1
+
+
+@pytest.mark.asyncio
+async def test_lesson_deadline_counts_separately_from_provider_error() -> None:
+    class TimedOutProvider:
+        model_identity = "ollama/test-narrator"
+
+        async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
+            raise TimeoutError
+
+    before = narrator_counts()
+    _, outcome = await resolve_explanation(
+        _diagnosis(),
+        [MISSED_CAPTURE.evidence],
+        MISSED_CAPTURE.fen,
+        local_provider=TimedOutProvider(),
+        environment={},
+    )
+    assert outcome == ExplanationOutcome("timeout", TimedOutProvider.model_identity)
+    assert _delta(before, "lesson") == (1, 0, {"timeout": 1})
 
 
 @pytest.mark.asyncio
@@ -115,26 +151,30 @@ async def test_board_pipeline_counts_each_outcome(
 
 
 def test_fallback_rate_is_fallbacks_per_attempt() -> None:
-    assert NarratorCounts(0, 0, {}).fallback_rate is None
-    counts = NarratorCounts(4, 1, {"provider_error": 1, "unknown_slot": 2})
+    assert NarratorCounts(0, 0, {}, 5).fallback_rate is None
+    counts = NarratorCounts(4, 1, {"provider_error": 1, "unknown_slot": 2}, 5)
     assert counts.fallback_total == 3
     assert counts.fallback_rate == 0.75
 
 
-def test_template_fallback_counts_sum_both_pipelines() -> None:
+def test_template_fallback_counts_sum_all_pipelines() -> None:
     before = template_fallback_counts().get("provider_error", 0)
-    record_template_fallback("provider_error", "lesson")
-    record_template_fallback("provider_error", "board")
-    assert template_fallback_counts()["provider_error"] == before + 2
+    outcome = ExplanationOutcome("provider_error", "ollama/fixture")
+    for pipeline in NARRATOR_PIPELINES:
+        record_narrator_attempt(pipeline)
+        record_narrator_outcome(outcome, pipeline, started=True)
+    assert template_fallback_counts()["provider_error"] == before + 3
 
 
 def test_counters_are_thread_safe() -> None:
     before = narrator_counts()
 
+    outcome = ExplanationOutcome("accepted", "ollama/fixture")
+
     def work() -> None:
         for _ in range(500):
             record_narrator_attempt("board")
-            record_narrator_accepted("board")
+            record_narrator_outcome(outcome, "board", started=True)
 
     threads = [threading.Thread(target=work) for _ in range(8)]
     for thread in threads:
@@ -151,7 +191,9 @@ def _client(host: str) -> TestClient:
 @pytest.mark.parametrize("host", ["127.0.0.1", "::1"])
 def test_endpoint_reports_counts_and_rate_per_pipeline(host: str) -> None:
     record_narrator_attempt("lesson")
-    record_template_fallback("unknown_slot", "lesson")
+    record_narrator_outcome(
+        ExplanationOutcome("rejected", "ollama/fixture", "unknown_slot"), "lesson", started=True
+    )
     response = _client(host).get("/v1/diagnostics/narrator")
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
@@ -163,6 +205,7 @@ def test_endpoint_reports_counts_and_rate_per_pipeline(host: str) -> None:
         assert body[pipeline] == {
             "attempts": expected.attempts,
             "accepted": expected.accepted,
+            "not_attempted": expected.not_attempted,
             "fallbacks": expected.fallback_total,
             "fallback_rate": expected.fallback_rate,
             "fallbacks_by_reason": expected.fallbacks,
