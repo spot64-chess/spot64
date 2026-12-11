@@ -18,11 +18,13 @@ from spot64.chess.games.play_session_service import PlaySessionService
 from spot64.chess.opponents.protocols import MoveDecision, OpponentContext
 from spot64.chess.positions.models import Position
 from spot64.content.models import StudySession
+from spot64.explanations.assembly import ExplanationOutcome, narrator_counts
 from spot64.learning.diagnosis.models import DiagnosisCandidate
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.profiling.models import ProfileObservation, SkillState
 from spot64.learning.scheduling.spaced_repetition import ReviewSchedule
 from spot64.providers.engine import ENGINE_CONFIG_ENV
+from spot64.providers.llm import ExplanationRequest, GeneratedExplanation
 from spot64.providers.stockfish.pool import EnginePoolManager
 
 CHECKMATE_FEN = "7k/8/5KQ1/8/8/8/8/8 w - - 0 1"
@@ -298,11 +300,23 @@ def test_coach_diagnostic_uses_template_when_explanation_times_out(
     _install_deterministic_diagnostic(monkeypatch)
     monkeypatch.delenv("SPOT64_LLM_CONFIG", raising=False)
 
-    async def slow_lookup(*_: object, **__: object) -> object:
-        await asyncio.Event().wait()
-        raise AssertionError("The optional explanation request should be cancelled first.")
+    started = False
 
-    monkeypatch.setattr(coach_interruption, "resolve_explanation", slow_lookup)
+    class SlowProvider:
+        model_identity = "ollama/coach-fixture"
+
+        async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
+            nonlocal started
+            started = True
+            await asyncio.Event().wait()
+            raise AssertionError("The explanation deadline must cancel the provider.")
+
+    monkeypatch.setattr(
+        coach_interruption,
+        "read_local_explanation_provider",
+        AsyncMock(return_value=SlowProvider()),
+    )
+    before = narrator_counts()["lesson"]
 
     response = client.post(
         f"/v1/play-sessions/{play_session.id}/moves",
@@ -315,6 +329,10 @@ def test_coach_diagnostic_uses_template_when_explanation_times_out(
     assert interruption is not None
     explanation = interruption["lesson"]["explanation"]
     assert explanation["text"]
+    assert started
+    after = narrator_counts()["lesson"]
+    assert after.attempts == before.attempts + 1
+    assert after.fallbacks.get("timeout", 0) == before.fallbacks.get("timeout", 0) + 1
     db_session.rollback()
     opportunity = db_session.exec(select(PersistedLessonOpportunity)).one()
     assert opportunity.lesson_spec["explanation"]["text"] == explanation["text"]
@@ -331,8 +349,10 @@ def test_coach_diagnostic_persists_the_resolved_explanation(
     play_session = _coach_session(db_session, coach_mode=True)
     _install_deterministic_diagnostic(monkeypatch)
 
-    async def resolved_explanation(*_: object, **__: object) -> Explanation:
-        return Explanation(text="Resolved explanation")
+    async def resolved_explanation(
+        *_: object, **__: object
+    ) -> tuple[Explanation, ExplanationOutcome]:
+        return Explanation(text="Resolved explanation"), ExplanationOutcome("not_attempted")
 
     monkeypatch.setattr(coach_interruption, "resolve_explanation", resolved_explanation)
 

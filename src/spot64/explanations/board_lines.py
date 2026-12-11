@@ -36,10 +36,11 @@ from pydantic import Field, PrivateAttr
 from spot64.chess.analysis.models import EngineAnalysis
 from spot64.chess.variants import STANDARD, VariantName, board_class, board_variant
 from spot64.explanations.assembly import (
+    ExplanationOutcome,
     TemplateFallbackReason,
-    record_narrator_accepted,
+    outcome_for_failure,
     record_narrator_attempt,
-    record_template_fallback,
+    record_narrator_outcome,
     run_with_explanation_provider,
 )
 from spot64.explanations.citations import LineCitation
@@ -836,11 +837,12 @@ ExplanationSource = Literal["template", "narrator", "mixed"]
 
 @dataclass(frozen=True)
 class BoardLinesExplanation:
-    """The explanation shown, which path produced it, and why a provider was not used."""
+    """The displayed explanation and the narrator's resolution of the request."""
 
     explanation: Explanation
     source: ExplanationSource
     fallback_reason: TemplateFallbackReason | None
+    outcome: ExplanationOutcome
 
 
 # Outer keys are the displayed candidate IDs. Every selectable text owns a verified replay.
@@ -931,8 +933,10 @@ async def resolve_board_lines_explanation(
     ``voice`` overrides the configured narrator voice (``run_with_explanation_provider``).
     """
     detail = template_board_explanation(facts)
+    not_attempted = ExplanationOutcome("not_attempted")
     if not detail.claims:
-        return BoardLinesExplanation(detail, "template", None)
+        record_narrator_outcome(not_attempted, "board")
+        return BoardLinesExplanation(detail, "template", None, not_attempted)
     best = facts.lines[0]
     idea = (
         await reviewed_idea_for_line(
@@ -944,45 +948,56 @@ async def resolve_board_lines_explanation(
     originals = list(detail.claims)
     if idea is not None:
         originals[0] = reviewed_claim(idea, best.line_id)
-    template = BoardLinesExplanation(_explanation(originals), "template", None)
+    template = BoardLinesExplanation(_explanation(originals), "template", None, not_attempted)
 
     async def attempt(
         provider: LLMExplanationProvider, chosen: NarratorVoice
     ) -> BoardLinesExplanation:
         record_narrator_attempt("board")
+        model = provider.model_identity
         selected: dict[str, ExplanationClaim] = {}
-        failure: TemplateFallbackReason | None = None
+        failure: ExplanationOutcome | None = None
         if idea is not None:
             try:
                 selected[best.line_id] = await generate_reviewed_claim(
                     idea, best.line_id, provider, chosen
                 )
-            except GroundedExplanationValidationError as error:
-                failure = error.reason
-            except LLMProviderError:
-                failure = "provider_error"
+            except (GroundedExplanationValidationError, LLMProviderError) as error:
+                failure = outcome_for_failure(error, model)
 
         remaining = originals if idea is None else originals[1:]
-        if remaining:
+        if remaining and (failure is None or failure.kind != "not_attempted"):
             try:
                 options = _candidate_options(facts, remaining, chosen)
                 generated = await provider.generate(_candidate_request(options, chosen))
                 selected.update(_selected_candidates(generated, options))
-            except LLMProviderError:
-                failure = "provider_error"
+            except LLMProviderError as error:
+                detail_failure = outcome_for_failure(error, model)
+                # Keep the legacy preference for detail errors unless the lead
+                # already timed out. Consent withdrawal overrides either.
+                if (
+                    failure is None
+                    or failure.kind != "timeout"
+                    or detail_failure.kind == "not_attempted"
+                ):
+                    failure = detail_failure
+
+        if failure is not None and failure.kind == "not_attempted":
+            return replace(template, fallback_reason="provider_error", outcome=failure)
 
         source: ExplanationSource
+        fallback_reason: TemplateFallbackReason | None = None
         if len(selected) == len(originals):
-            record_narrator_accepted("board")
+            outcome = ExplanationOutcome("accepted", model)
             source = "narrator"
         else:
-            failure = failure or "unsupported_claim"
-            record_template_fallback(failure, "board")
+            outcome = failure or ExplanationOutcome("rejected", model, "unsupported_claim")
+            fallback_reason = outcome.reason if outcome.kind == "rejected" else "provider_error"
             source = "mixed" if selected else "template"
         claims = [selected.get(claim.evidence_ref, claim) for claim in originals]
-        return BoardLinesExplanation(_explanation(claims), source, failure)
+        return BoardLinesExplanation(_explanation(claims), source, fallback_reason, outcome)
 
-    return await run_with_explanation_provider(
+    resolved = await run_with_explanation_provider(
         template,
         attempt,
         local_provider=local_provider,
@@ -990,6 +1005,8 @@ async def resolve_board_lines_explanation(
         client=client,
         voice=voice,
     )
+    record_narrator_outcome(resolved.outcome, "board", started=resolved is not template)
+    return resolved
 
 
 __all__ = [

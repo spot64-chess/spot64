@@ -1,7 +1,7 @@
 """Read-only, loopback-only process diagnostics.
 
 ``GET /v1/diagnostics/narrator`` reports the narrator's attempts, accepted
-generations and template fallbacks by reason code, per pipeline, since process
+generations, non-attempts and template fallbacks by reason code, per pipeline, since process
 start. It holds counts only: no evidence, prompt, model output or player data.
 """
 
@@ -20,6 +20,7 @@ router = APIRouter(prefix="/v1/diagnostics", tags=["diagnostics"])
 class NarratorPipelineCounts(BaseModel):
     attempts: int
     accepted: int
+    not_attempted: int
     fallbacks: int
     # Fallbacks per attempt; null before the first attempt.
     fallback_rate: float | None
@@ -29,12 +30,14 @@ class NarratorPipelineCounts(BaseModel):
 class NarratorDiagnosticsRead(BaseModel):
     lesson: NarratorPipelineCounts
     board: NarratorPipelineCounts
+    review: NarratorPipelineCounts
 
 
 def _pipeline(counts: NarratorCounts) -> NarratorPipelineCounts:
     return NarratorPipelineCounts(
         attempts=counts.attempts,
         accepted=counts.accepted,
+        not_attempted=counts.not_attempted,
         fallbacks=counts.fallback_total,
         fallback_rate=counts.fallback_rate,
         fallbacks_by_reason=dict(sorted(counts.fallbacks.items())),
@@ -59,5 +62,7 @@ def get_narrator_diagnostics(request: Request, response: Response) -> NarratorDi
     response.headers["Cache-Control"] = "no-store"
     counts = narrator_counts()
     return NarratorDiagnosticsRead(
-        lesson=_pipeline(counts["lesson"]), board=_pipeline(counts["board"])
+        lesson=_pipeline(counts["lesson"]),
+        board=_pipeline(counts["board"]),
+        review=_pipeline(counts["review"]),
     )

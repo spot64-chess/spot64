@@ -8,8 +8,8 @@ grounded in the diagnosis's own evidence; a rejected (ungrounded) generation
 falls back to the template rather than surfacing an error or a partial
 explanation. Rejection is expected behaviour, not a failure to suppress: each
 fallback is logged with its reason code (never evidence contents) and counted
-in-process. Attempts and accepted generations are counted too, per pipeline
-(lessons and Analysis Board lines), so the fallback-to-template rate is visible
+in-process. Attempts, accepts and non-attempts are counted per pipeline
+(lessons, Analysis Board lines and Game Review branches), so the fallback rate is visible
 via ``narrator_counts`` and ``GET /v1/diagnostics/narrator``.
 """
 
@@ -48,7 +48,11 @@ from spot64.explanations.validator import (
 from spot64.explanations.voice import DEFAULT_NARRATOR_VOICE, NarratorVoice, with_voice
 from spot64.learning.evidence.models import Evidence
 from spot64.providers.llm import ExplanationRequest, LLMMessage, LLMProviderError
-from spot64.providers.llm.adapters import LLMExplanationProvider
+from spot64.providers.llm.adapters import (
+    ExplanationConsentWithdrawn,
+    ExplanationDeadlineError,
+    LLMExplanationProvider,
+)
 from spot64.providers.llm.client import DeadlineClient
 from spot64.providers.llm.config import LLMProviderConfig, create_llm_provider
 from spot64.providers.llm.contracts import GeneratedExplanation
@@ -56,16 +60,49 @@ from spot64.providers.llm.local_ollama import LocalOllamaExplanationProvider, Lo
 
 logger = logging.getLogger(__name__)
 
-TemplateFallbackReason = RejectionReason | Literal["provider_error"]
+TemplateFallbackReason = RejectionReason | Literal["provider_error", "timeout"]
+ExplanationOutcomeKind = Literal[
+    "accepted", "not_attempted", "rejected", "timeout", "provider_error", "invalid_evidence"
+]
 
-NarratorPipeline = Literal["lesson", "board"]
-NARRATOR_PIPELINES: tuple[NarratorPipeline, ...] = ("lesson", "board")
+NarratorPipeline = Literal["lesson", "board", "review"]
+NARRATOR_PIPELINES: tuple[NarratorPipeline, ...] = ("lesson", "board", "review")
+
+
+@dataclass(frozen=True)
+class ExplanationOutcome:
+    """Where an explanation's wording came from, independent of LessonSpec."""
+
+    kind: ExplanationOutcomeKind
+    model: str | None = None
+    reason: RejectionReason | None = None
+
+    @property
+    def fallback_reason(self) -> TemplateFallbackReason | None:
+        if self.kind == "rejected":
+            return self.reason
+        if self.kind in ("timeout", "provider_error", "invalid_evidence"):
+            return self.kind
+        return None
+
+
+def outcome_for_failure(
+    error: GroundedExplanationValidationError | LLMProviderError, model: str
+) -> ExplanationOutcome:
+    if isinstance(error, GroundedExplanationValidationError):
+        return ExplanationOutcome("rejected", model, error.reason)
+    if isinstance(error, ExplanationConsentWithdrawn):
+        return ExplanationOutcome("not_attempted")
+    if isinstance(error, ExplanationDeadlineError):
+        return ExplanationOutcome("timeout", model)
+    return ExplanationOutcome("provider_error", model)
 
 
 @dataclass
 class _PipelineTally:
     attempts: int = 0
     accepted: int = 0
+    not_attempted: int = 0
     fallbacks: Counter[str] = field(default_factory=Counter)
 
 
@@ -81,6 +118,7 @@ class NarratorCounts:
     attempts: int
     accepted: int
     fallbacks: dict[str, int]
+    not_attempted: int
 
     @property
     def fallback_total(self) -> int:
@@ -104,18 +142,23 @@ def record_narrator_attempt(pipeline: NarratorPipeline = "lesson") -> None:
         _tallies[pipeline].attempts += 1
 
 
-def record_narrator_accepted(pipeline: NarratorPipeline = "lesson") -> None:
-    """Count one generation that passed validation and replaced the template."""
-    with _tallies_lock:
-        _tallies[pipeline].accepted += 1
-
-
-def record_template_fallback(
-    reason: TemplateFallbackReason, pipeline: NarratorPipeline = "lesson"
+def record_narrator_outcome(
+    outcome: ExplanationOutcome, pipeline: NarratorPipeline, *, started: bool = False
 ) -> None:
-    """Count and log one template fallback by reason code (never evidence)."""
+    """Finish an in-flight attempt or count an explanation without a provider."""
+    reason = outcome.fallback_reason
     with _tallies_lock:
-        _tallies[pipeline].fallbacks[reason] += 1
+        tally = _tallies[pipeline]
+        if outcome.kind == "not_attempted":
+            tally.not_attempted += 1
+            if started:
+                tally.attempts -= 1
+        elif outcome.kind == "accepted":
+            tally.accepted += 1
+        elif reason is not None:
+            tally.fallbacks[reason] += 1
+    if reason is None:
+        return
     logger.info(
         "Explanation generation fell back to the template: pipeline=%s reason=%s",
         pipeline,
@@ -141,7 +184,9 @@ def narrator_counts() -> dict[NarratorPipeline, NarratorCounts]:
     """A consistent snapshot of every pipeline's counts since process start."""
     with _tallies_lock:
         return {
-            pipeline: NarratorCounts(tally.attempts, tally.accepted, dict(tally.fallbacks))
+            pipeline: NarratorCounts(
+                tally.attempts, tally.accepted, dict(tally.fallbacks), tally.not_attempted
+            )
             for pipeline, tally in _tallies.items()
         }
 
@@ -246,46 +291,47 @@ async def _attempt_grounded_generation(
     fen: str,
     template_explanation: Explanation,
     voice: NarratorVoice = DEFAULT_NARRATOR_VOICE,
-) -> Explanation:
-    record_narrator_attempt("lesson")
+) -> tuple[Explanation, ExplanationOutcome]:
+    model = provider.model_identity
     try:
         facts = build_narrator_facts(diagnosis, evidence, fen)
     except NarratorFactsError as error:
         logger.warning("Narrator facts unavailable: %s", error)
-        record_template_fallback("invalid_evidence")
-        return template_explanation
+        return template_explanation, ExplanationOutcome("invalid_evidence", model)
     context = _grounding_context(facts, evidence, fen)
     request = _explanation_request(facts, voice)
     try:
         generated = await provider.generate(request)
         explanation = validate_generated_explanation(generated, context)
-    except GroundedExplanationValidationError as error:
-        record_template_fallback(error.reason)
-        return template_explanation
-    except LLMProviderError:
-        record_template_fallback("provider_error")
-        return template_explanation
-    record_narrator_accepted("lesson")
-    return explanation
+    except (GroundedExplanationValidationError, LLMProviderError) as error:
+        return template_explanation, outcome_for_failure(error, model)
+    return explanation, ExplanationOutcome("accepted", model)
 
 
 class _BudgetedProvider:
     """All generations for this explanation must finish by the same monotonic deadline."""
 
-    def __init__(self, provider: LLMExplanationProvider, seconds: float) -> None:
+    def __init__(
+        self, provider: LLMExplanationProvider, seconds: float, deadline: float | None
+    ) -> None:
         self.provider = provider
-        self.deadline = asyncio.get_running_loop().time() + seconds
+        configured = asyncio.get_running_loop().time() + seconds
+        self.deadline = configured if deadline is None else min(configured, deadline)
+
+    @property
+    def model_identity(self) -> str:
+        return self.provider.model_identity
 
     async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
         # timeout_at cancels on the next loop tick. Avoid even starting a new
         # local model probe or HTTP dispatch when the first call used the budget.
         if asyncio.get_running_loop().time() >= self.deadline:
-            raise LLMProviderError("Explanation deadline expired")
+            raise ExplanationDeadlineError("Explanation deadline expired")
         try:
             async with asyncio.timeout_at(self.deadline):
                 return await self.provider.generate(request)
         except TimeoutError as error:
-            raise LLMProviderError("Explanation deadline expired") from error
+            raise ExplanationDeadlineError("Explanation deadline expired") from error
 
 
 async def run_with_explanation_provider[T](
@@ -296,6 +342,7 @@ async def run_with_explanation_provider[T](
     environment: Mapping[str, str] | None,
     client: httpx.AsyncClient | None,
     voice: NarratorVoice | None = None,
+    deadline: float | None = None,
 ) -> T:
     """Run ``attempt`` with the configured provider and voice, else return ``template_result``.
 
@@ -323,7 +370,8 @@ async def run_with_explanation_provider[T](
             else LocalOllamaLimits.from_environment(environment_values)
         )
         return await attempt(
-            _BudgetedProvider(local_provider, limits.operation_seconds), voice or local_voice
+            _BudgetedProvider(local_provider, limits.operation_seconds, deadline),
+            voice or local_voice,
         )
 
     config = LLMProviderConfig.from_toml(Path(raw_path))
@@ -335,13 +383,17 @@ async def run_with_explanation_provider[T](
         provider = create_llm_provider(config, client=client, environment=environment_values)
         if provider is None:
             return template_result
-        return await attempt(_BudgetedProvider(provider, config.timeout_seconds), operator_voice)
+        return await attempt(
+            _BudgetedProvider(provider, config.timeout_seconds, deadline), operator_voice
+        )
 
     async with DeadlineClient(config.timeout_seconds) as owned_client:
         provider = create_llm_provider(config, client=owned_client, environment=environment_values)
         if provider is None:
             return template_result
-        return await attempt(_BudgetedProvider(provider, config.timeout_seconds), operator_voice)
+        return await attempt(
+            _BudgetedProvider(provider, config.timeout_seconds, deadline), operator_voice
+        )
 
 
 async def resolve_explanation(
@@ -354,7 +406,8 @@ async def resolve_explanation(
     client: httpx.AsyncClient | None = None,
     voice: NarratorVoice | None = None,
     accepted_moves: Collection[chess.Move] | None = None,
-) -> Explanation:
+    deadline: float | None = None,
+) -> tuple[Explanation, ExplanationOutcome]:
     """Resolve the client-visible explanation for a diagnosis.
 
     Always computes the deterministic template explanation first -- it is the
@@ -370,19 +423,28 @@ async def resolve_explanation(
         diagnosis, evidence, accepted_moves=accepted_moves
     )
 
-    async def attempt(provider: LLMExplanationProvider, chosen: NarratorVoice) -> Explanation:
+    started = False
+
+    async def attempt(
+        provider: LLMExplanationProvider, chosen: NarratorVoice
+    ) -> tuple[Explanation, ExplanationOutcome]:
+        nonlocal started
+        record_narrator_attempt("lesson")
+        started = True
         return await _attempt_grounded_generation(
             provider, diagnosis, evidence, fen, template_explanation, chosen
         )
 
-    explanation = await run_with_explanation_provider(
-        template_explanation,
+    explanation, outcome = await run_with_explanation_provider(
+        (template_explanation, ExplanationOutcome("not_attempted")),
         attempt,
         local_provider=local_provider,
         environment=environment,
         client=client,
         voice=voice,
+        deadline=deadline,
     )
     # LessonSpec 1.0 keeps the rule-built text beside a narrated one.
     explanation.deterministic_text = template_explanation.text
-    return explanation
+    record_narrator_outcome(outcome, "lesson", started=started)
+    return explanation, outcome

@@ -17,6 +17,7 @@ from spot64.chess.analysis.orchestration import CandidatePosition, FastPassResul
 from spot64.chess.games.ingestion import ingest_fen
 from spot64.chess.games.models import Game
 from spot64.chess.positions.models import Position
+from spot64.explanations.assembly import ExplanationOutcome
 from spot64.learning.diagnosis.models import DiagnosisCandidate
 from spot64.learning.diagnosis.visibility import visible_game_lesson
 from spot64.learning.evidence.composer import DIAGNOSIS_RULE_VERSION
@@ -105,8 +106,8 @@ def _install_candidates(
                 )
             ]
 
-    async def explanation(*_: object, **__: object) -> Explanation:
-        return Explanation(text="Selection test evidence.")
+    async def explanation(*_: object, **__: object) -> tuple[Explanation, ExplanationOutcome]:
+        return Explanation(text="Selection test evidence."), ExplanationOutcome("not_attempted")
 
     monkeypatch.setattr(jobs, "FastPassOrchestrator", FastPass)
     monkeypatch.setattr(jobs, "FocusedPassOrchestrator", FocusedPass)

@@ -115,6 +115,8 @@ def body(name: str, **extra: Any) -> dict[str, Any]:
 
 
 class _Provider:
+    model_identity = "ollama/test"
+
     def __init__(self, claims: tuple[ExplanationClaim, ...] | None) -> None:
         self.claims = claims
         self.requests: list[ExplanationRequest] = []
@@ -146,6 +148,7 @@ def test_template_explains_three_grounded_lines_for_any_position(
     data = response.json()
     assert data["source"] == "template"
     assert data["fallback_reason"] is None
+    assert data["outcome"] == {"kind": "not_attempted", "model": None, "reason": None}
     assert [line["line_id"] for line in data["lines"]] == ["line-1", "line-2", "line-3"]
     recorded_pvs = [entry["pv"] for entry in POSITIONS[name]["raw_result"][:3]]
     assert [[move["uci"] for move in line["moves"]] for line in data["lines"]] == recorded_pvs
@@ -395,6 +398,11 @@ def test_rejected_provider_output_falls_back_to_the_template(
     data = client.post(ENDPOINT, headers=headers, json=body("start")).json()
     assert data["source"] == "template"
     assert data["fallback_reason"] == reason
+    assert data["outcome"] == {
+        "kind": "provider_error" if claims is None else "rejected",
+        "model": "ollama/test",
+        "reason": None if claims is None else reason,
+    }
     assert data["claims"] == template["claims"]
 
 
@@ -477,6 +485,11 @@ def test_the_default_narrator_request_through_the_real_app(
 
     data = client.post(ENDPOINT, headers=headers, json=body("start", multipv=multipv)).json()
     assert data["source"] == "narrator", data
+    assert data["outcome"] == {
+        "kind": "accepted",
+        "model": f"ollama/{DEFAULT_NARRATOR_MODEL}",
+        "reason": None,
+    }
     assert daemon.paths == ["/api/tags", "/api/chat"]
     [chat] = daemon.chats
     assert chat["format"]["properties"]["claims"]["maxItems"] == len(data["lines"]) == multipv
@@ -665,6 +678,8 @@ def test_an_expired_deadline_leaves_later_plies_unknown(
 
 class _FirstCallBlocks:
     """The first model call runs until it is cancelled; later calls fail at once."""
+
+    model_identity = "ollama/test"
 
     def __init__(self) -> None:
         self.calls = 0

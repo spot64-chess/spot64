@@ -18,8 +18,13 @@ from pathlib import Path
 
 import httpx
 import pytest
+from chess_lesson_spec import Explanation
 
-from spot64.explanations.assembly import resolve_explanation, template_fallback_counts
+from spot64.explanations.assembly import (
+    ExplanationOutcome,
+    resolve_explanation,
+    template_fallback_counts,
+)
 from spot64.providers.llm import (
     HostedExplanationAdapter,
     LLMConfigurationError,
@@ -205,7 +210,7 @@ async def test_operator_explanation_over_the_server_limit_gets_the_template(
         await writer.drain()
         writer.close()
 
-    async def explain() -> object:
+    async def explain() -> tuple[Explanation, ExplanationOutcome]:
         # No ``client``: each explanation opens its own, as the server does.
         return await resolve_explanation(
             _diagnosis(), [MISSED_CAPTURE.evidence], MISSED_CAPTURE.fen
@@ -214,7 +219,7 @@ async def test_operator_explanation_over_the_server_limit_gets_the_template(
     async def authorized() -> bool:
         return True
 
-    template = await resolve_explanation(
+    template, _ = await resolve_explanation(
         _diagnosis(), [MISSED_CAPTURE.evidence], MISSED_CAPTURE.fen, environment={}
     )
     server = await asyncio.start_server(ollama, "127.0.0.1", 0)
@@ -225,6 +230,7 @@ async def test_operator_explanation_over_the_server_limit_gets_the_template(
             f'[llm]\nprovider = "ollama"\nmodel = "m"\nbase_url = "http://127.0.0.1:{port}"\n',
         )
         monkeypatch.setenv("SPOT64_LLM_CONFIG", str(config_path))
+        expected = (template, ExplanationOutcome("provider_error", "ollama/m"))
         holders = [asyncio.create_task(explain()) for _ in range(capacity)]
         try:
             async with asyncio.timeout(10):
@@ -232,7 +238,7 @@ async def test_operator_explanation_over_the_server_limit_gets_the_template(
                     await entered.acquire()
                 before = template_fallback_counts().get("provider_error", 0)
 
-                assert await explain() == template
+                assert await explain() == expected
                 assert template_fallback_counts()["provider_error"] == before + 1
                 # The owner's local model shares the limit.
                 with pytest.raises(LLMProviderError, match="busy"):
@@ -243,7 +249,7 @@ async def test_operator_explanation_over_the_server_limit_gets_the_template(
             release.set()
             async with asyncio.timeout(10):
                 results = await asyncio.gather(*holders, return_exceptions=True)
-        assert results == [template] * capacity
+        assert results == [expected] * capacity
         # The slots are free again after failed calls: this one reaches the server.
         async with asyncio.timeout(10):
             await explain()

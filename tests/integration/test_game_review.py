@@ -33,6 +33,7 @@ from spot64.chess.games.models import Game
 from spot64.chess.positions.models import Position
 from spot64.content.models import LessonAttempt, StudySession
 from spot64.explanations import reviewed_groups, reviewed_theme
+from spot64.explanations.assembly import ExplanationOutcome
 from spot64.explanations.weak_squares import WeakSquare
 from spot64.learning.diagnosis.detectors.registration import register_seeded_detectors
 from spot64.learning.diagnosis.taxonomy.seeds import SEED_CODES
@@ -41,7 +42,7 @@ from spot64.learning.evidence.models import Evidence
 from spot64.learning.plugins.registry import PluginRegistry
 from spot64.learning.profiling.models import ProfileObservation, SkillState
 from spot64.learning.scheduling.spaced_repetition import ReviewSchedule
-from spot64.providers.llm import ExplanationRequest, GeneratedExplanation
+from spot64.providers.llm import ExplanationRequest, GeneratedExplanation, LLMProviderError
 from spot64.providers.stockfish.pool import PoolBoundAdapter
 
 
@@ -95,6 +96,9 @@ async def test_supported_review_branches_share_one_narrator_deadline(
     assert template.preferred is not None
     assert "attacks the rook on a1" in template.played.explanation
     assert "checks the king on e2" in template.preferred.explanation
+    assert (
+        template.played.outcome == template.preferred.outcome == ExplanationOutcome("not_attempted")
+    )
     lipschuetz_assessment.reset_mock()
     searches_before_dispatch = []
     loop = asyncio.get_running_loop()
@@ -123,25 +127,80 @@ async def test_supported_review_branches_share_one_narrator_deadline(
         )
 
     provider = AsyncMock()
+    provider.model_identity = "ollama/test-narrator"
     provider.generate.side_effect = generate
     guard = asyncio.timeout(2)
     async with guard:
         result = await explain_review_comparison(comparison, provider)
     assert provider.generate.await_count == stall_on
     assert searches_before_dispatch == [1] * stall_on
-    assert result.preferred == template.preferred
+    assert result.preferred is not None
+    timeout = ExplanationOutcome("timeout", provider.model_identity)
+    assert result.preferred.outcome == timeout
+    assert result.preferred.explanation == template.preferred.explanation
+    assert result.preferred.moves == template.preferred.moves
+    assert result.preferred.analysis_id == template.preferred.analysis_id
     if stall_on == 1:
-        assert result == template
+        assert result.played.outcome == timeout
+        assert result.played.explanation == template.played.explanation
+        assert result.played.moves == template.played.moves
+        assert result.played.analysis_id == template.played.analysis_id
     else:
+        assert result.played.outcome == ExplanationOutcome("accepted", provider.model_identity)
         assert result.played.analysis_id == template.played.analysis_id
         assert result.played.moves == template.played.moves
         assert "White’s king takes back. Follow Black’s bishop" in result.played.explanation
         assert "attacks the rook on a1" in result.played.explanation
 
 
-def test_explain_historical_black_move_uses_only_the_referenced_branches(
-    client: TestClient, db_session: Session, lipschuetz_assessment: AsyncMock
+@pytest.mark.asyncio
+async def test_review_branch_failures_preserve_individual_template_wording(
+    lipschuetz_assessment: AsyncMock,
 ) -> None:
+    comparison = ReviewComparison(
+        _LIPSCHUETZ_FEN,
+        uuid4(),
+        Branch(uuid4(), ("h4f2", "e2f2", "b4c3"), 124),
+        Branch(uuid4(), ("h4e4", "e2d1"), 188),
+    )
+    template = await explain_review_comparison(comparison, None)
+    provider = AsyncMock()
+    provider.model_identity = "ollama/test-narrator"
+    provider.generate.side_effect = [
+        GeneratedExplanation(
+            claims=(
+                ExplanationClaim(
+                    text="Unverified prose.", evidence_ref="idea", line=(), disclosure_level=1
+                ),
+            ),
+        ),
+        LLMProviderError("Model unavailable"),
+    ]
+
+    result = await explain_review_comparison(comparison, provider)
+
+    assert result.preferred is not None and template.preferred is not None
+    assert result.played.explanation == template.played.explanation
+    assert result.played.outcome == ExplanationOutcome(
+        "rejected", provider.model_identity, "unsupported_claim"
+    )
+    assert result.preferred.explanation == template.preferred.explanation
+    assert result.preferred.outcome == ExplanationOutcome("provider_error", provider.model_identity)
+
+
+@pytest.mark.parametrize("broken_config", [False, True], ids=["no-model", "broken-config"])
+def test_explain_historical_black_move_uses_only_the_referenced_branches(
+    client: TestClient,
+    db_session: Session,
+    lipschuetz_assessment: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    broken_config: bool,
+) -> None:
+    if broken_config:
+        config = tmp_path / "narrator.toml"
+        config.write_text("[llm\n", encoding="utf-8")
+        monkeypatch.setenv("SPOT64_LLM_CONFIG", str(config))
     # Lipschuetz–Weiss, before the played 10...Qxf2+. The engine preferred 10...Qe4+.
     fen = _LIPSCHUETZ_FEN
     auth = _register(client)
@@ -183,6 +242,11 @@ def test_explain_historical_black_move_uses_only_the_referenced_branches(
     assert [step["uci"] for step in explanation["played"]["moves"]] == ["h4f2", "e2f2", "b4c3"]
     assert [step["uci"] for step in explanation["preferred"]["moves"]] == ["h4e4"]
     for branch in ("played", "preferred"):
+        assert explanation[branch]["outcome"] == {
+            "kind": "not_attempted",
+            "model": None,
+            "reason": None,
+        }
         board = chess.Board(fen)
         for step in explanation[branch]["moves"]:
             assert board.san(board.parse_uci(step["uci"])) == step["san"]
@@ -246,6 +310,7 @@ def test_review_line_stops_at_automatic_draw(
     branch = response.json()["played"]
     assert branch["analysis_id"] == str(before.id if same_search else after.id)
     assert branch["moves"] == [{"uci": played, "san": row.san}]
+    assert branch["outcome"]["kind"] == "not_attempted"
 
 
 @pytest.mark.parametrize("preferred", [True, False], ids=["preferred-line", "saved-reply"])

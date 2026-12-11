@@ -49,6 +49,10 @@ class LocalNarratorProvider:
         self.provider = provider
         self.voice: NarratorVoice = voice
 
+    @property
+    def model_identity(self) -> str:
+        return self.provider.model_identity
+
     async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
         return await self.provider.generate(request)
 

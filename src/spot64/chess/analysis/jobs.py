@@ -363,7 +363,7 @@ async def run_analysis_for_game(
         local_provider = await read_local_explanation_provider(
             session, game.owner_player_id, owner_generation
         )
-        lesson.explanation = await resolve_explanation(
+        lesson.explanation, _ = await resolve_explanation(
             diagnosis,
             item.evidence,
             fen_before,

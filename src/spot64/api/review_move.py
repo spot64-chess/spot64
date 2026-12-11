@@ -14,7 +14,13 @@ from spot64.chess.boards import board_from
 from spot64.chess.games.models import Game
 from spot64.chess.positions.models import Position
 from spot64.chess.variants import variant_of
-from spot64.explanations.assembly import run_with_explanation_provider
+from spot64.explanations.assembly import (
+    ExplanationOutcome,
+    outcome_for_failure,
+    record_narrator_attempt,
+    record_narrator_outcome,
+    run_with_explanation_provider,
+)
 from spot64.explanations.board_lines import ScoredLine, scored_legal_lines
 from spot64.explanations.group_lines import MoveIdea
 from spot64.explanations.reviewed_theme import assess_reviewed_position, idea_for_assessed_line
@@ -44,6 +50,7 @@ class ReviewBranchRead(BaseModel):
     analysis_id: UUID
     moves: list[PositionAnalysisMove]
     explanation: str
+    outcome: ExplanationOutcome
 
 
 class ReviewComparisonRead(BaseModel):
@@ -158,7 +165,15 @@ def _move_description(board: chess.Board, move: chess.Move) -> str:
     return f"{side}’s {chess.piece_name(piece.piece_type)} {action}."
 
 
-def _branch_read(fen: str, branch: Branch, claim: ExplanationClaim | None) -> ReviewBranchRead:
+def _branch_read(
+    fen: str,
+    branch: Branch,
+    result: tuple[ExplanationClaim, ExplanationOutcome | None] | None,
+) -> ReviewBranchRead:
+    claim, outcome = result if result is not None else (None, None)
+    if outcome is None:
+        outcome = ExplanationOutcome("not_attempted")
+        record_narrator_outcome(outcome, "review")
     board = chess.Board(fen)
     ref = str(branch.analysis_id)
     if claim and (
@@ -189,13 +204,19 @@ def _branch_read(fen: str, branch: Branch, claim: ExplanationClaim | None) -> Re
     if claim:
         sentences.append(claim.text)
     return ReviewBranchRead(
-        analysis_id=branch.analysis_id, moves=moves, explanation=" ".join(sentences)
+        analysis_id=branch.analysis_id,
+        moves=moves,
+        explanation=" ".join(sentences),
+        outcome=outcome,
     )
+
+
+type _ReviewClaims = dict[Branch, tuple[ExplanationClaim, ExplanationOutcome | None]]
 
 
 async def _review_claims(
     comparison: ReviewComparison, local_provider: LLMExplanationProvider | None
-) -> dict[Branch, ExplanationClaim]:
+) -> _ReviewClaims:
     # Both branches start on the same board. Classify it once, then check
     # each branch using only its own score and moves.
     scored = [
@@ -214,34 +235,36 @@ async def _review_claims(
             ideas[branch] = idea
     if not ideas:
         return {}
-    templates = {
-        branch: reviewed_claim(idea, str(branch.analysis_id)) for branch, idea in ideas.items()
+    claims: _ReviewClaims = {
+        branch: (reviewed_claim(idea, str(branch.analysis_id)), None)
+        for branch, idea in ideas.items()
     }
 
-    async def attempt(
-        provider: LLMExplanationProvider, voice: NarratorVoice
-    ) -> dict[Branch, ExplanationClaim]:
-        claims = templates.copy()
+    async def attempt(provider: LLMExplanationProvider, voice: NarratorVoice) -> _ReviewClaims:
+        model = provider.model_identity
         for branch, idea in ideas.items():
+            claim, _ = claims[branch]
+            record_narrator_attempt("review")
             try:
-                claims[branch] = await generate_reviewed_claim(
+                claim = await generate_reviewed_claim(
                     idea, str(branch.analysis_id), provider, voice
                 )
-            except (
-                GroundedExplanationValidationError,
-                LLMProviderError,
-                LLMConfigurationError,
-                OSError,
-            ):
-                continue
+            except (GroundedExplanationValidationError, LLMProviderError) as error:
+                outcome = outcome_for_failure(error, model)
+            except (LLMConfigurationError, OSError):
+                outcome = ExplanationOutcome("provider_error", model)
+            else:
+                outcome = ExplanationOutcome("accepted", model)
+            record_narrator_outcome(outcome, "review", started=True)
+            claims[branch] = (claim, outcome)
         return claims
 
     try:
         return await run_with_explanation_provider(
-            templates, attempt, local_provider=local_provider, environment=None, client=None
+            claims, attempt, local_provider=local_provider, environment=None, client=None
         )
     except (LLMConfigurationError, OSError):
-        return templates
+        return claims
 
 
 async def explain_review_comparison(

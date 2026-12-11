@@ -270,7 +270,7 @@ async def test_optional_consent_database_failure_fails_closed_without_affecting_
         primary="threat_processing.missed_capture", confidence=0.9, evidence_refs=["ev_1"]
     )
     expected = await TemplateExplanationProvider().explain(diagnosis, evidence)
-    explanation = await resolve_explanation(
+    explanation, outcome = await resolve_explanation(
         diagnosis,
         evidence,
         "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
@@ -278,6 +278,7 @@ async def test_optional_consent_database_failure_fails_closed_without_affecting_
         environment={},
     )
     assert explanation == expected
+    assert (outcome.kind, outcome.model) == ("not_attempted", None)
     assert paths == ([] if failure_read == 1 else ["/api/tags"])
     # The optional read owns its transaction; the analysis session stays usable.
     assert db_session.get(Player, OWNER) is not None

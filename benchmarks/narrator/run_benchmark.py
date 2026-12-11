@@ -13,7 +13,7 @@ Every generation goes through the production path: the configured
 ``OllamaExplanationAdapter`` built by ``create_llm_provider`` as the local
 provider. The adapter is wrapped only to time the call and keep its output.
 The pipeline's own validator decides acceptance; the accepted/fallback outcome
-and the fallback reason come from the pipeline (``template_fallback_counts``).
+and the fallback reason come from the pipeline's returned explanation outcome.
 Each claim is then validated on its own against the same grounding context to
 count rejected claims per explanation and their reasons.
 
@@ -104,7 +104,7 @@ CHESS_FACT_REASONS = frozenset(
     }
 )
 
-PipelineEntry = Callable[..., Awaitable[Explanation]]
+PipelineEntry = Callable[..., Awaitable[tuple[Explanation, assembly.ExplanationOutcome]]]
 ContextBuilder = Callable[[Diagnosis, Sequence[Evidence], str], GroundedExplanationContext]
 
 
@@ -524,6 +524,10 @@ class RecordingProvider:
         self.error: str | None = None
         self.latency_s: float | None = None
 
+    @property
+    def model_identity(self) -> str:
+        return self._inner.model_identity
+
     async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
         self.request = request
         started = time.perf_counter()
@@ -652,13 +656,13 @@ async def run_one(
         if adapter is None:
             raise RuntimeError("create_llm_provider returned no provider for an ollama config")
         provider = RecordingProvider(adapter)
-        before = assembly.template_fallback_counts()
         # A pipeline exception is a measured outcome: the app would surface it
         # instead of the template (see the report, validator `_tactic` defect).
         explanation: Explanation | None = None
+        decision: assembly.ExplanationOutcome | None = None
         pipeline_exception: str | None = None
         try:
-            explanation = await entry(
+            explanation, decision = await entry(
                 position.diagnosis,
                 list(position.evidence),
                 position.fen,
@@ -668,17 +672,10 @@ async def run_one(
             )
         except Exception as error:
             pipeline_exception = f"{type(error).__name__}: {error}; cause={error.__cause__!r}"
-        after = assembly.template_fallback_counts()
-    fallback = [reason for reason, count in after.items() if count > before.get(reason, 0)]
-    if len(fallback) > 1:
-        raise RuntimeError(f"More than one fallback recorded for one call: {fallback}")
-    accepted = explanation is not None and bool(explanation.claims)
-    if explanation is not None and accepted == bool(fallback):
-        raise RuntimeError("Pipeline outcome and fallback counter disagree")
-    if explanation is None:
+    if decision is None:
         outcome = "pipeline_exception"
     else:
-        outcome = "accepted" if accepted else "fallback"
+        outcome = "accepted" if decision.kind == "accepted" else "fallback"
     context = context_builder(position.diagnosis, list(position.evidence), position.fen)
     board = chess.Board(context.fen)
     claims = (
@@ -694,7 +691,7 @@ async def run_one(
         "run": run_index,
         "outcome": outcome,
         "pipeline_exception": pipeline_exception,
-        "fallback_reason": fallback[0] if fallback else None,
+        "fallback_reason": decision.fallback_reason if decision else None,
         "provider_error": provider.error,
         "latency_s": provider.latency_s,
         "prompt_chars": sum(len(m.content) for m in provider.request.messages)

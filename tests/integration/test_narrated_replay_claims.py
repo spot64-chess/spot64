@@ -33,6 +33,8 @@ _LINE = re.compile(r"\{line:(L\d+)\} = .*\[moves for reference: (?P<moves>[^\]]*
 class _Narrator:
     """Only the model's generate is a stub. Validation and saving are real."""
 
+    model_identity = "ollama/fixture"
+
     def __init__(self, template: str) -> None:
         self.template = template
 
