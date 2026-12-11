@@ -6,6 +6,8 @@
 # creates one Ollama model per entry from benchmarks/narrator/modelfiles/.
 # Rebuild the positions file (deterministic, no engine needed):
 #   uv run python -m benchmarks.narrator.build_positions benchmarks/narrator/narrator.toml
+# positions.json, the set this file names, rebuilds byte for byte only at its
+# pinned commit a50e641; later code builds positions-v2.json (#316).
 
 [run]
 runs_per_position = 3
