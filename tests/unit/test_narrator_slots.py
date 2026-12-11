@@ -194,12 +194,15 @@ def test_the_catalogue_renders_values_from_the_facts() -> None:
             "You played Nf3, but Bxg5 captures the black queen on g5.",
         ),
         (
+            "{capture:best}, and you played {played}.",
+            "Bxg5 captures the black queen on g5, and you played Nf3.",
+        ),
+        (
             "The evaluation went from {eval_before} to {eval_after}.",
             "The evaluation went from +8.50 pawns to -0.40 pawns.",
         ),
         ("{played} cost you {eval_diff}.", "Nf3 cost you 8.90 pawns."),
         ("{mistake}: look for {best} next time.", "Missed capture: look for Bxg5 next time."),
-        ("{piece:1} was there for you.", "The black queen on g5 was there for you."),
     ],
 )
 def test_valid_slots_render(text: str, rendered: str) -> None:
@@ -211,6 +214,77 @@ def test_unchecked_chess_advice_falls_back() -> None:
     with pytest.raises(GroundedExplanationValidationError) as raised:
         _render("Slow down and compare forcing moves.")
     assert raised.value.reason == "unrecognised_claim"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "{best} lures {piece:1} away.",
+        "{best}\tlures {piece:1} away.",
+        "{best} pulls {piece:1} out.",
+        "{best} drags {piece:1} into the open.",
+        "{best} drives {piece:1} back.",
+        "{best} sends {piece:1} packing.",
+        "{best} chases {piece:1}.",
+        "{best} coaxes {piece:1} forward.",
+        "{best} goes for {piece:1}.",
+        "{best} goes after {piece:1}.",
+        "{best} closes in on {piece:1}.",
+        "{best} zeroes in on {piece:1}.",
+        "{piece:1} is tempted forward by {best}.",
+        "{piece:1} is tempted forward.",
+        "{piece:1} is lured away.",
+        "{piece:1} runs away.",
+        "After {best}, {piece:1} has to retreat.",
+        "{best}! {piece:1} must retreat.",
+        "{piece:1} after {best} must retreat.",
+        "{piece:1}, after {best}, runs away.",
+        "{piece:1} with {best} runs away.",
+        "{best} is after {piece:1}.",
+        "{best} is   after {piece:1}.",
+        "{best} is about {piece:1}.",
+        "{best} is beyond {piece:1}.",
+        "{best} is through {piece:1}.",
+        "{best} involves {piece:1}.",
+        "Watch how {piece:1} gets chased.",
+        "Notice that {piece:1} must retreat.",
+        "See how {piece:1} runs away.",
+        "Keep an eye on {piece:1}. {best} lures it away.",
+        "{capture:best}, and it runs away.",
+        "{capture:best}, which now runs away.",
+        "{capture:best},which now runs away.",
+        "{capture:best} which now runs away.",
+        "{capture:best} that runs away.",
+        "{capture:best}, and then the {piece:1} runs away.",
+        "{capture:best}, so the {piece:1} runs away.",
+        "You played {played} and lured {piece:1} away.",
+        "{piece:1} was there for you.",
+        "{piece:1} deserves a second look.",
+        "{piece:1} is important here.",
+        "Use {piece:1}.",
+        "Don't forget {piece:1}.",
+        "Never overlook {piece:1}.",
+        "Find {piece:1}.",
+        "Remember {piece:1} next time.",
+        "Count {piece:1} before you move.",
+        "Ask what {piece:1} is doing.",
+    ],
+)
+def test_unread_piece_predicate_falls_back(text: str) -> None:
+    assert _reason(text) == "unrecognised_claim"
+
+
+@pytest.mark.parametrize("pronoun", ["it", "he", "she", "they", "him", "her", "them"])
+def test_unread_pronoun_to_previously_checked_piece_falls_back(pronoun: str) -> None:
+    assert _reason(f"{{capture:best}}. {{best}} lures {pronoun} away.") == "unrecognised_claim"
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Stay calm and don't get distracted.", "Keep pushing forward with your plan."],
+)
+def test_non_chess_advice_still_passes(text: str) -> None:
+    assert _render(text) == text
 
 
 def test_rendered_claims_keep_their_contract_fields() -> None:

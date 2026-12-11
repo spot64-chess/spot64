@@ -950,25 +950,32 @@ CLAIM_PREDICATE = re.compile(
 )
 
 
-def unrecognised_predicate(prose: str, names: Iterable[str] = ()) -> str | None:
+def unrecognised_predicate(
+    prose: str, names: Iterable[str] = (), *, require_match: bool = False
+) -> str | None:
     """The first chess predicate in ``prose`` that no claim rule reads, else ``None``.
 
     ``prose`` has its recognised constructions blanked by the caller; this
     blanks the claim rules' matches, then the fact ``names`` code chose (a
     mistake class, a tactic, a factor name). It decides recognition only:
-    ``unsupported_claim`` checks the matched claims against the facts.
+    ``unsupported_claim`` checks the matched claims against the facts. With
+    ``require_match``, even prose without a known chess word needs a rule to
+    read its predicate. Naming a fact alone does not read a predicate.
     """
     remaining = prose
+    matched = False
     for rule, _ in CLAIM_RULES:
-        remaining = rule.compiled().sub(lambda match: " " * len(match[0]), remaining)
+        remaining, count = rule.compiled().subn(lambda match: " " * len(match[0]), remaining)
+        matched |= count > 0
     for name in sorted(names, key=len, reverse=True):
         # "missed direct threat" also reads "missed a direct threat".
         words = r"\s+(?:(?:a|an|the)\s+)?".join(re.escape(word) for word in name.split())
         remaining = re.sub(
             rf"\b{words}\b", lambda match: " " * len(match[0]), remaining, flags=re.I
         )
-    found = CLAIM_PREDICATE.search(remaining)
-    return " ".join(found[0].split()) if found else None
+    if found := CLAIM_PREDICATE.search(remaining):
+        return " ".join(found[0].split())
+    return "piece predicate" if require_match and not matched else None
 
 
 __all__ = [
