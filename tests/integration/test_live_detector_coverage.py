@@ -20,7 +20,7 @@ from spot64.learning.diagnosis.arbitration import arbitrate_diagnoses
 from spot64.learning.diagnosis.detectors.registration import register_seeded_detectors
 from spot64.learning.diagnosis.models import LearningOpportunity, PlayerContext
 from spot64.learning.diagnosis.trust import TRUSTED_CODES
-from spot64.learning.evaluation.real_games import reference_labels
+from spot64.learning.evaluation.deep_reference import reference_labels
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.plugins.interfaces import PatternDetector
 from spot64.learning.plugins.registry import PluginKind, PluginRegistry

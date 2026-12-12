@@ -1,8 +1,9 @@
 """Offline, engine-derived diagnosis measurement (not independent coach review).
 
 Run: uv run python -m spot64.learning.evaluation.real_games [--check]
-Support is the number of emitted diagnoses, TP + FP. Reference labels use only
-recorded million-node source/reply PVs, never fast signals or composer evidence.
+Support is the number of emitted diagnoses, TP + FP. Reference labels use the
+played move and recorded million-node source/reply PVs, never fast signals or
+composer evidence.
 The independent oracle accounts for exchanges locally on the capture square.
 Every registered detector is arbitrated in isolation so a stronger competing
 cause cannot hide false positives in this report.
@@ -26,10 +27,7 @@ from spot64.learning.diagnosis.arbitration import arbitrate_diagnoses
 from spot64.learning.diagnosis.detectors.registration import register_seeded_detectors
 from spot64.learning.diagnosis.models import LearningOpportunity, PlayerContext
 from spot64.learning.diagnosis.taxonomy.seeds import SEED_CODES
-from spot64.learning.evaluation.deep_reference import (
-    reference_labels,
-    trust_holdout_reference_labels,
-)
+from spot64.learning.evaluation.deep_reference import recapture_corrected_reference_labels
 from spot64.learning.evaluation.lichess_themes import wilson
 from spot64.learning.evaluation.motif_holdout_protocol import CODES as MOTIF_HOLDOUT_CODES
 from spot64.learning.evaluation.motif_holdout_protocol import (
@@ -234,6 +232,8 @@ async def measure(path: Path = CORPUS) -> dict[str, Score]:
             focused = EngineAnalysis(
                 config={}, raw_result=game["focused"][str(candidate.move_index)]
             )
+            played_move = game["moves"][candidate.move_index]
+            deep_before = game["deep_before"][str(candidate.move_index)]
             evidence = compose_candidate_evidence(
                 before_board=before,
                 after_board=after,
@@ -244,25 +244,27 @@ async def measure(path: Path = CORPUS) -> dict[str, Score]:
                 reply_analysis=candidate.after_analysis,
                 mate_source_analysis=EngineAnalysis(
                     config={"nodes": 1_000_000, "multipv": 4},
-                    raw_result=game["deep_before"][str(candidate.move_index)],
+                    raw_result=deep_before,
                 ),
                 focused_analysis=focused,
-                played_move=game["moves"][candidate.move_index],
+                played_move=played_move,
                 swing_cp=candidate.swing_cp,
             )
-            labeller = trust_holdout_reference_labels if is_trust_holdout else reference_labels
-            labels = labeller(
-                before, after, game["deep_before"][str(candidate.move_index)], focused.raw_result
+            labels = recapture_corrected_reference_labels(
+                before,
+                after,
+                deep_before,
+                focused.raw_result,
+                played_move=played_move,
+                trust_holdout=is_trust_holdout,
             )
             if is_motif_holdout:
-                labels |= motif_holdout_reference_labels(
-                    before, after, game["deep_before"][str(candidate.move_index)]
-                )
+                labels |= motif_holdout_reference_labels(before, after, deep_before)
             opportunity = LearningOpportunity(
                 opportunity_id="recorded",
                 position_id="recorded",
                 player_id="recorded",
-                played_move=game["moves"][candidate.move_index],
+                played_move=played_move,
                 engine_eval_before=0,
                 engine_eval_after=-candidate.swing_cp / 100,
             )
@@ -296,9 +298,7 @@ async def measure(path: Path = CORPUS) -> dict[str, Score]:
                                         "allowed_mate_false_positive": game["id"],
                                         "move_index": candidate.move_index,
                                         "before_fen": before.fen(),
-                                        "deep_before": game["deep_before"][
-                                            str(candidate.move_index)
-                                        ][0],
+                                        "deep_before": deep_before[0],
                                         "deep_reply": focused.raw_result[0],
                                         "fast_reply": candidate.after_analysis.raw_result[0],
                                     },
