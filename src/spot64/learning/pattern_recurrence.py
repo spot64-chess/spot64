@@ -498,9 +498,16 @@ async def _game_occurrences(
                 )
                 if candidate.skill_id in TRUSTED_CODES
             }
-            if required_codes - {candidate.skill_id for candidate in candidates}:
+            saved_codes = {candidate.skill_id for candidate in candidates}
+            if required_codes - saved_codes:
                 # Missing a competing cause can also change primary arbitration.
                 supported.clear()
+            if saved_codes - required_codes:
+                # A diagnosis the current rules no longer give must not compete
+                # with surviving diagnoses or remove this game from coverage.
+                candidates = [
+                    candidate for candidate in candidates if candidate.skill_id in required_codes
+                ]
         # One primary cause per occurrence, exactly as in the producer. The
         # evidence join and per-code capability checks remain independent gates.
         selection = arbitrate_diagnoses(candidates, saved)

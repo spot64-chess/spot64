@@ -58,6 +58,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- **Patterns** no longer counts an old hanging-piece lesson when your opponent simply took back the piece you traded for equal or greater material. The saved lesson and its evidence stay unchanged.
 - **Settings → Explanations** says when a model has no recorded lesson explanations instead of saying it never tried any.
 - New missed knight fork lessons count the pieces the knight attacks correctly, and recurring-pattern reports explain that a fork can attack two or more pieces.
 - New lessons no longer call it a hanging-piece mistake when your opponent recaptures the piece you just traded for an equal- or higher-value piece.

@@ -11,7 +11,7 @@ from spot64.chess.analysis.stored_lesson import read_stored_lesson
 from spot64.explanations.citations import check_saved_replays
 from spot64.explanations.sentence_evidence import SentenceEvidence
 from spot64.learning.diagnosis.trust import TRUSTED_CODES
-from spot64.learning.evidence.composer import hanging_piece_proof
+from spot64.learning.evidence.composer import hanging_piece_proof, is_compensated_recapture
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.evidence.support import supports_saved_diagnosis
 
@@ -22,6 +22,7 @@ def visible_game_lesson(
     *,
     mark_invalid: bool = True,
     sentences: list[SentenceEvidence] | None = None,
+    for_patterns: bool = False,
 ) -> LessonSpec | None:
     if not isinstance(opportunity.lesson_spec, dict):
         return read_stored_lesson(opportunity, session, mark_invalid=mark_invalid)
@@ -75,6 +76,12 @@ def visible_game_lesson(
             if proof is not None and all(
                 payload.get(key) == proof[key] for key in ("hanging_square", "hanging_piece")
             ):
+                if for_patterns:
+                    # Keep historical lessons replayable, but don't count an
+                    # even or winning trade as a hanging-piece occurrence.
+                    move = after.pop()
+                    if is_compensated_recapture(after, move, proof["hanging_square"]):
+                        continue
                 break
         else:
             return None
