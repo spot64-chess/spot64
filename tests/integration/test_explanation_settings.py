@@ -31,7 +31,6 @@ from spot64.explanations.settings import (
 from spot64.explanations.templates.provider import TemplateExplanationProvider
 from spot64.learning.evidence.models import Evidence
 from spot64.persistence.database import get_session
-from spot64.providers.llm import ExplanationRequest, LLMMessage, LLMProviderError
 from spot64.providers.llm import local_ollama as local
 from spot64.providers.llm.narrator_model import DEFAULT_NARRATOR_MODEL
 from tests.unit.test_reviewed_voice import CheckedIdea
@@ -170,12 +169,20 @@ async def test_consent_replaced_during_catalog_is_not_reused_for_chat(
     owner_generation = _owner_generation(db_session, OWNER)
     provider = await read_local_explanation_provider(db_session, OWNER, owner_generation)
     assert provider is not None
-    request = ExplanationRequest(messages=(LLMMessage(role="user", content="test evidence"),))
+    from tests.unit.test_claim_text_grounding import MISSED_CAPTURE, _diagnosis
+
+    diagnosis = _diagnosis()
+    evidence = [MISSED_CAPTURE.evidence]
+    fen = MISSED_CAPTURE.fen
+    template, _ = await resolve_explanation(diagnosis, evidence, fen, environment={})
     async with asyncio.TaskGroup() as tasks:
 
         async def attempt_generation() -> None:
-            with pytest.raises(LLMProviderError, match="consent changed"):
-                await provider.generate(request)
+            explanation, outcome = await resolve_explanation(
+                diagnosis, evidence, fen, local_provider=provider, environment={}
+            )
+            assert explanation == template
+            assert (outcome.kind, outcome.model) == ("not_attempted", None)
 
         tasks.create_task(attempt_generation())
         try:

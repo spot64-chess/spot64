@@ -35,6 +35,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- Local models now choose and order checked sentences for lessons instead of writing their own prose. The wording is less varied; each sentence makes only a claim Spot64 can check.
 - With the terse voice and a local model, the second wording of a Game Review idea, or of the Analysis Board's lead explanation, now separates its two sentences with a space instead of a line break, like every other wording.
 - A missed knight fork lesson now says the knight attacks both pieces, instead of saying it wins both, which the lesson's evidence does not prove.
 - For contributors, rules 38 and 39 in `CONTRIBUTING.md` use the review's four severities: fix every Blocker, Critical and Major finding in one push or dispute it in the pull request, file Minor findings you don't take on as issues, and let a pull request merge itself once its review passed.

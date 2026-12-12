@@ -3,12 +3,16 @@ from __future__ import annotations
 import json
 import threading
 from collections.abc import Mapping
-from typing import Protocol, cast
+from typing import Protocol, cast, runtime_checkable
 
 import httpx
 from pydantic import ValidationError
 
-from spot64.providers.llm.contracts import ExplanationRequest, GeneratedExplanation
+from spot64.providers.llm.contracts import (
+    ExplanationRequest,
+    FrameChoiceRequest,
+    GeneratedExplanation,
+)
 
 # Ollama ``num_ctx`` for narrator calls. The system prompt and slot list must
 # leave room for a 2,048-token answer.
@@ -26,8 +30,19 @@ class LLMExplanationProvider(Protocol):
     async def generate(self, request: ExplanationRequest) -> GeneratedExplanation: ...
 
 
+@runtime_checkable
+class LLMFrameChoiceProvider(Protocol):
+    """Provider capability used only by the local lesson route."""
+
+    async def choose_frames(self, request: FrameChoiceRequest) -> object: ...
+
+
 class LLMProviderError(RuntimeError):
     """Raised when an LLM provider cannot produce a valid structured response."""
+
+
+class InvalidFrameChoice(LLMProviderError):
+    """A response is not a single unambiguous JSON choice."""
 
 
 class ExplanationDeadlineError(LLMProviderError):
@@ -67,7 +82,7 @@ def _require_all_properties(value: object) -> None:
             _require_all_properties(child)
 
 
-def _messages(request: ExplanationRequest) -> list[dict[str, str]]:
+def _messages(request: ExplanationRequest | FrameChoiceRequest) -> list[dict[str, str]]:
     return [message.model_dump() for message in request.messages]
 
 
@@ -98,6 +113,17 @@ def _parse_generated_explanation(raw: str, provider: str) -> GeneratedExplanatio
         return GeneratedExplanation.model_validate_json(raw)
     except ValidationError as error:
         raise LLMProviderError(f"{provider} returned an invalid explanation schema") from error
+
+
+def _strict_json_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise InvalidFrameChoice("Duplicate key in frame choice")
+    return obj
+
+
+def _reject_json_constant(_: str) -> object:
+    raise InvalidFrameChoice("Non-JSON value in frame choice")
 
 
 class CallSlots:
@@ -146,21 +172,39 @@ class OllamaExplanationAdapter:
         return f"ollama/{self._model}"
 
     async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
+        return _parse_generated_explanation(
+            await self._content(request, _schema(request)), "Ollama"
+        )
+
+    async def choose_frames(self, request: FrameChoiceRequest) -> object:
+        content = await self._content(request, request.response_schema())
+        try:
+            return json.loads(
+                content, object_pairs_hook=_strict_json_object, parse_constant=_reject_json_constant
+            )
+        except (ValueError, RecursionError) as error:
+            raise InvalidFrameChoice("Ollama returned invalid frame choice JSON") from error
+
+    async def _content(
+        self, request: ExplanationRequest | FrameChoiceRequest, schema: dict[str, object]
+    ) -> str:
         if self._max_concurrent_calls is None:
-            return await self._generate(request)
+            return await self._request(request, schema)
         if not CALL_SLOTS.try_acquire(self._max_concurrent_calls):
             raise LLMProviderError("Ollama is busy with other explanations")
         try:
-            return await self._generate(request)
+            return await self._request(request, schema)
         finally:
             CALL_SLOTS.release()
 
-    async def _generate(self, request: ExplanationRequest) -> GeneratedExplanation:
+    async def _request(
+        self, request: ExplanationRequest | FrameChoiceRequest, schema: dict[str, object]
+    ) -> str:
         payload: dict[str, object] = {
             "model": self._model,
             "messages": _messages(request),
             "stream": False,
-            "format": _schema(request),
+            "format": schema,
             # The narrator only words engine evidence; it must not reason.
             "think": False,
         }
@@ -187,7 +231,7 @@ class OllamaExplanationAdapter:
         content = message.get("content")
         if not isinstance(content, str):
             raise LLMProviderError("Ollama response lacks string message.content")
-        return _parse_generated_explanation(content, "Ollama")
+        return content
 
 
 class HostedExplanationAdapter:

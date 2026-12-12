@@ -595,7 +595,7 @@ def _check_saved_lines(
         and item.kind == "blunder_analysis"
         and "The engine's mating line is: " in explanation.text
     ]
-    stored_proofs = opportunity.explanation_sentence_proofs if sentences is not None else None
+    stored_proofs = opportunity.explanation_sentence_proofs
     bare_template = (
         sentences is not None
         and explanation is not None
@@ -638,19 +638,47 @@ def _check_saved_lines(
     accepted = opportunity.explanation_digest is not None and (
         opportunity.explanation_digest == explanation_digest(explanation)
     )
+    frames = None
+    local_frames = (
+        accepted
+        and opportunity.explanation_outcome == "accepted"
+        and (opportunity.explanation_model or "").startswith("ollama/")
+    )
     for index, claim in enumerate(claims):
-        if claim.line and not (
-            board is not None
-            and claim.evidence_ref in by_id
-            and sources[claim.evidence_ref].supports(
+        if not claim.line:
+            continue
+        saved = sources.get(claim.evidence_ref)
+        if board is not None and saved is not None:
+            if saved.supports(
                 board,
                 by_id[claim.evidence_ref],
                 claim.line,
                 "" if accepted else claim.text,
                 summary="" if accepted else separate_summary,
-            )
-        ):
-            claims[index] = claim.model_copy(update={"line": ()})
+            ):
+                continue
+            if (
+                local_frames
+                and spec.diagnosis is not None
+                and stored_proofs
+                and len(stored_proofs) == len(claims)
+            ):
+                # A catalogue sentence can identify an exact original search even
+                # when the same prefix occurs in other searches. Do not grant this
+                # exception to arbitrary prose or an edited saved claim.
+                from spot64.explanations.lesson_frames import build_lesson_frame_offers
+
+                if frames is None:
+                    frames = build_lesson_frame_offers(spec.diagnosis, evidence, board.fen()).frames
+                if any(
+                    frame.claim == claim
+                    and tuple(map(tuple, stored_proofs[index]))
+                    == ((len(claim.text), frame.proof.through),)
+                    and frame.replays(saved.verified, board)
+                    for frame in frames
+                ):
+                    continue
+        claims[index] = claim.model_copy(update={"line": ()})
     if sentences is not None and board is not None and not separate_summary:
         model_wording = opportunity.explanation_outcome == "accepted" or (
             explanation is not None and explanation.deterministic_text not in (None, summary)

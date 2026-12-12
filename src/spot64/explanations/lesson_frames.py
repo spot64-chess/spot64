@@ -15,10 +15,10 @@ from typing import Literal
 import chess
 from chess_lesson_spec import Diagnosis, Explanation, ExplanationClaim
 
-from spot64.explanations.citations import lesson_citations
+from spot64.explanations.citations import LineCitation, lesson_citations
+from spot64.explanations.factor_facts import MeasuredPoint
 from spot64.explanations.facts import (
     MAX_LINE_PLIES,
-    CentipawnEvaluation,
     EvidenceFacts,
     MoveFacts,
     NarratorFacts,
@@ -29,12 +29,10 @@ from spot64.explanations.facts import (
 from spot64.explanations.lesson_frame_proofs import LessonFrameProof, SentencePremise
 from spot64.explanations.sentence_evidence import SentenceEvidence
 from spot64.explanations.slots import (
-    FACTOR_REFERENCES,
     evaluation_value,
     factor_point_prefixes,
     factor_value,
     move_event_slots,
-    pawn_units,
     piece_phrase,
 )
 from spot64.explanations.validator import GroundedExplanationValidationError
@@ -130,12 +128,49 @@ class LessonFrameOffer:
     def text(self) -> str:
         return self.claim.text
 
+    def replays(self, verified: Sequence[LineCitation], board: chess.Board) -> bool:
+        """Disambiguate ranked search prefixes using the frame's known sources."""
+        if self.role in {"factor_change", "factor_contribution"}:
+            # Factor values describe the board, not the rank or score of a search.
+            return any(citation.replays(board, self.claim.line) for citation in verified)
+        for premise in self.proof.premises:
+            source = _REPLAY_SOURCES.get(premise.source)
+            if source is None:
+                field, _, ordinal = premise.source.partition(":rank-")
+                if not ordinal:
+                    return False
+                source = (field, int(ordinal) - 1)
+            field, rank = source
+            if not any(
+                citation.analysis_field == field
+                and citation.rank == rank
+                and citation.replays(board, premise.moves)
+                for citation in verified
+            ):
+                return False
+        return bool(self.claim.line)
+
+
+_REPLAY_SOURCES = {
+    "fast_line": ("fast_analysis_id", 0),
+    "fast_pass": ("fast_analysis_id", 0),
+    "reply_pass": ("reply_analysis_id", 0),
+    "proving_line": ("reply_analysis_id", 0),
+    "mating_line": ("reply_analysis_id", 0),
+    "mate_source_pass": ("mate_source_analysis_id", 0),
+}
+
 
 @dataclass(frozen=True)
 class LessonFrameOffers:
     origin_fen: str
     frames: tuple[LessonFrameOffer, ...] = ()
     openers: tuple[LessonFrameOffer, ...] = ()
+    factor_pairs: tuple[tuple[int, int], ...] = ()
+
+    @property
+    def detector_lead_id(self) -> int | None:
+        return next((frame.id for frame in self.frames if frame.role == "detector_lead"), None)
 
 
 @dataclass(frozen=True)
@@ -170,11 +205,6 @@ def _played_move(c: _Context) -> Iterator[_Binding]:
 def _preferred(c: _Context) -> Iterator[_Binding]:
     if c.best is not None:
         yield _Binding((c.best.san,), (_best(c.best),))
-
-
-def _comparison(c: _Context) -> Iterator[_Binding]:
-    if c.best is not None:
-        yield _Binding((c.played.san, c.best.san), (_best(c.best), _played(c)))
 
 
 def _root_events(c: _Context, *, best: bool, only: str | None = None) -> Iterator[_Binding]:
@@ -284,60 +314,83 @@ def _score_change(c: _Context) -> Iterator[_Binding]:
         yield _Binding((before[0], after[0], c.played.san), (after[1], before[1]))
 
 
-def _score_gap(c: _Context) -> Iterator[_Binding]:
-    position = c.facts.position
-    best, after = position.best_move_evaluation, position.evaluation_after
-    if (
-        c.best is not None
-        and isinstance(best, CentipawnEvaluation)
-        and isinstance(after, CentipawnEvaluation)
-        and best.source == "fast_pass"
-        and (gap := best.centipawns - after.centipawns) > 0
-        and gap == position.evaluation_difference_cp
-    ):
-        yield _Binding(
-            (c.best.san, c.played.san, pawn_units(gap, signed=False)),
-            (
-                _premise(best.source, "best", (c.best.uci,)),
-                _premise(after.source, "after", (c.played.uci,)),
-            ),
-        )
-
-
-def _factor(c: _Context, reference: Literal["before", "best"]) -> Iterator[_Binding]:
+def _factor(c: _Context) -> Iterator[_Binding]:
     factors = c.facts.factors
     if factors is None:
         return
     points = factor_point_prefixes(factors)
-    played, baseline = points.get("played"), points.get(reference)
-    if (
-        not played
-        or played[0] != c.played.uci
-        or baseline is None
-        or reference == "before"
-        and baseline != ()
-        or reference == "best"
-        and (not baseline or c.best is None or baseline[0] != c.best.uci)
-    ):
+    played = points.get("played")
+    if not played or played[0] != c.played.uci or points.get("before") != ():
         return
 
-    def point_name(prefix: tuple[str, ...], san: str) -> str:
-        return f"at ply {len(prefix)} of the continuation starting with {san}"
-
-    # The existing factor formatter supplies direction and units, but the
-    # sentence must locate the measured endpoint, not the first ply of its PV.
-    lead = "after your move, " if len(played) == 1 else f"{point_name(played, c.played.san)}, "
-    reference_text = FACTOR_REFERENCES[reference]
-    if len(baseline) > 1 and c.best is not None:
-        reference_text = point_name(baseline, c.best.san)
+    # Only compare the quiet endpoint with the root on that same replay.
+    lead = (
+        "after your move, "
+        if len(played) == 1
+        else f"at ply {len(played)} of the continuation starting with {c.played.san}, "
+    )
     for change in factors.changes:
-        if change.compared_with == reference:
-            text = factor_value(change, "you", reference_text, lead)
+        if change.compared_with == "before":
+            text = factor_value(change, "you", "", lead)
             yield _Binding(
                 (text[0].upper() + text[1:],),
                 (
                     _premise(factors.source, "played_quiet", played),
-                    _premise(factors.source, f"{reference}_quiet", baseline),
+                    _premise(factors.source, "before_quiet"),
+                ),
+            )
+
+
+type _FactorSentence = tuple[str, SentencePremise]
+
+
+def _factor_pairs(
+    c: _Context, measurements: Sequence[MeasuredPoint]
+) -> Iterator[tuple[_FactorSentence, _FactorSentence]]:
+    factors = c.facts.factors
+    if factors is None or c.best is None:
+        return
+    played = next((m for m in measurements if m.point.point == "played"), None)
+    best = next((m for m in measurements if m.point.point == "best"), None)
+    if played is None or played.values is None or best is None or best.values is None:
+        return
+    played_line, best_line = played.point.uci, best.point.uci
+    if played_line[:1] != (c.played.uci,) or best_line[:1] != (c.best.uci,):
+        return
+    played_end, best_end = c.move_at(played_line), c.move_at(best_line)
+    if played_end is None or best_end is None:
+        return
+
+    played_at = (
+        f"After you played {c.played.san}"
+        if len(played_line) == 1
+        else (
+            f"After {played_end.san} (ply {len(played_line)} "
+            f"of the line starting with your move {c.played.san})"
+        )
+    )
+    best_at = (
+        f"After {c.best.san} in the engine’s alternative"
+        if len(best_line) == 1
+        else (
+            f"After {best_end.san} (ply {len(best_line)} "
+            f"of the engine’s line starting with {c.best.san})"
+        )
+    )
+    played_proof = _premise(factors.source, "played_quiet", played_line)
+    best_proof = _premise(factors.source, "best_quiet", best_line)
+    for change in factors.changes:
+        if change.compared_with == "best":
+            key = change.kind, change.guide_name
+            label = f"the {change.name} contribution is"
+            yield (
+                (
+                    f"{played_at}, {label} {played.values[key]:+.2f} pawns from your side.",
+                    played_proof,
+                ),
+                (
+                    f"{best_at}, {label} {best.values[key]:+.2f} pawns from your side.",
+                    best_proof,
                 ),
             )
 
@@ -517,18 +570,25 @@ _LEADS = {
     _THREAT: _Frame(
         "D4", "detector_lead", "After {}, the engine’s reply is {}, capturing {}.", _direct_threat
     ),
-    _FORK: _Frame("D5", "detector_lead", "After {}, your knight on {} attacks {}.", _fork),
+    _FORK: _Frame(
+        "D5",
+        "detector_lead",
+        "In the engine’s alternative {}, your knight on {} attacks {}.",
+        _fork,
+    ),
     _MATE: _Frame("D6", "detector_lead", "After {}, your opponent can force mate in {}.", _mate),
 }
 
-# The order is the offer budget policy. Alternate candidates inside a tier so
-# one branch or comparison cannot fill the menu with variants of a single frame.
+_CORE_MOVES = (
+    _Frame("M1", "played", "You played {}.", _played_move),
+    _Frame("M3", "alternative", "The engine preferred {}.", _preferred),
+)
+
+# Alternate candidates inside a tier so one branch cannot fill the menu.
 _FRAME_TIERS = (
     (
-        _Frame("M2", "comparison", "You played {}; the engine preferred {}.", _comparison),
         _Frame("L1", "diagnosis", "This lesson is about {}.", _label),
-        _Frame("F1", "factor_change", "{}.", lambda c: _factor(c, "before")),
-        _Frame("F2", "factor_comparison", "{}.", lambda c: _factor(c, "best")),
+        _Frame("F1", "factor_change", "{}.", _factor),
     ),
     (
         _Frame("B1", "best_effect", _BEST_EVENT, lambda c: _root_events(c, best=True)),
@@ -538,7 +598,18 @@ _FRAME_TIERS = (
             "From your side, the evaluation went from {} to {} after {}.",
             _score_change,
         ),
-        _Frame("E3", "score_gap", "The engine scored {} higher than {} by {}.", _score_gap),
+        _Frame(
+            "E2b",
+            "after_score",
+            "After {}, the evaluation from your side was {}.",
+            lambda c: _score_at(c, "after"),
+        ),
+        _Frame(
+            "E4",
+            "best_score",
+            "The engine scored its top continuation, starting with {}, at {}.",
+            lambda c: _score_at(c, "best"),
+        ),
         _Frame("B2", "played_effect", "On your move, {}.", lambda c: _root_events(c, best=False)),
         _Frame(
             "G1",
@@ -580,20 +651,6 @@ _FRAME_TIERS = (
             "Before your move, the evaluation from your side was {}.",
             lambda c: _score_at(c, "before"),
         ),
-        _Frame(
-            "E2b",
-            "after_score",
-            "After {}, the evaluation from your side was {}.",
-            lambda c: _score_at(c, "after"),
-        ),
-        _Frame(
-            "E4",
-            "best_score",
-            "The engine scored its top continuation, starting with {}, at {}.",
-            lambda c: _score_at(c, "best"),
-        ),
-        _Frame("M1", "played", "You played {}.", _played_move),
-        _Frame("M3", "alternative", "The engine preferred {}.", _preferred),
         _Frame("L2", "tactic", "The engine’s alternative shows a {}.", _tactic),
     ),
 )
@@ -604,10 +661,28 @@ _OPENERS = (
 )
 
 
+def _offer(
+    c: _Context,
+    id_: int,
+    code: str,
+    role: str,
+    text: str,
+    premises: tuple[SentencePremise, ...],
+) -> LessonFrameOffer:
+    primary = premises[0].moves if premises else ()
+    line = max((p.moves for p in premises), key=len, default=())
+    return LessonFrameOffer(
+        id_,
+        code,
+        role,
+        ExplanationClaim(text=text, evidence_ref=c.item.evidence_id, line=line, disclosure_level=1),
+        LessonFrameProof(text, "advice" if role == "advice" else len(primary), premises=premises),
+    )
+
+
 def _offers(
-    c: _Context, tiers: Iterable[tuple[_Frame, ...]], *, start: int = 1
+    c: _Context, tiers: Iterable[tuple[_Frame, ...]], seen: set[str], *, start: int = 1
 ) -> Iterator[LessonFrameOffer]:
-    seen: set[str] = set()
     next_id = start
     for tier in tiers:
         for bindings in zip_longest(*(iter(frame.bind(c)) for frame in tier)):
@@ -618,20 +693,7 @@ def _offers(
                 if text in seen:
                     continue
                 seen.add(text)
-                line = binding.premises[0].moves if binding.premises else ()
-                yield LessonFrameOffer(
-                    next_id,
-                    frame.code,
-                    frame.role,
-                    ExplanationClaim(
-                        text=text, evidence_ref=c.item.evidence_id, line=line, disclosure_level=1
-                    ),
-                    LessonFrameProof(
-                        text,
-                        "advice" if frame.role == "advice" else len(line),
-                        premises=binding.premises,
-                    ),
-                )
+                yield _offer(c, next_id, frame.code, frame.role, text, binding.premises)
                 next_id += 1
 
 
@@ -648,8 +710,9 @@ def build_lesson_frame_offers(
     lead = _LEADS.get(diagnosis.primary)
     if lead is None or limit == 0:
         return LessonFrameOffers(fen)
+    measurements: list[MeasuredPoint] = []
     try:
-        facts = build_narrator_facts(diagnosis, evidence, fen)
+        facts = build_narrator_facts(diagnosis, evidence, fen, factor_measurements=measurements)
     except ValueError:
         return LessonFrameOffers(fen)
     position = facts.position
@@ -670,9 +733,27 @@ def build_lesson_frame_offers(
         best,
         lines,
     )
-    frames = tuple(islice(_offers(c, ((lead,), *_FRAME_TIERS)), limit))
-    openers = _OPENERS if any(frame.code == "M2" for frame in frames) else _OPENERS[:1]
-    return LessonFrameOffers(fen, frames, tuple(_offers(c, (openers,), start=len(frames) + 1)))
+    seen: set[str] = set()
+    frames = list(islice(_offers(c, ((lead,), _CORE_MOVES), seen), limit))
+    pairs: list[tuple[int, int]] = []
+    for played_factor, best_factor in islice(
+        _factor_pairs(c, measurements), min(2, (limit - len(frames)) // 2)
+    ):
+        left, right = len(frames) + 1, len(frames) + 2
+        for id_, (text, proof) in zip((left, right), (played_factor, best_factor), strict=True):
+            frames.append(_offer(c, id_, "F2", "factor_contribution", text, (proof,)))
+            seen.add(text)
+        pairs.append((left, right))
+    frames.extend(
+        islice(_offers(c, _FRAME_TIERS, seen, start=len(frames) + 1), limit - len(frames))
+    )
+    openers = _OPENERS if any(frame.code == "M3" for frame in frames) else _OPENERS[:1]
+    return LessonFrameOffers(
+        fen,
+        tuple(frames),
+        tuple(_offers(c, (openers,), set(), start=len(frames) + 1)),
+        tuple(pairs),
+    )
 
 
 def render_lesson_frame_choice(choice: object, offers: LessonFrameOffers) -> RenderedLessonFrames:
@@ -691,7 +772,8 @@ def render_lesson_frame_choice(choice: object, offers: LessonFrameOffers) -> Ren
         raise GroundedExplanationValidationError(
             "Expected non-empty frame IDs and a nullable opener ID", reason="unrecognised_claim"
         )
-    if len(ids) != len(set(ids)):
+    selected_ids = set(ids)
+    if len(ids) != len(selected_ids):
         raise GroundedExplanationValidationError(
             "Frame IDs must be unique", reason="unsupported_claim"
         )
@@ -700,6 +782,17 @@ def render_lesson_frame_choice(choice: object, offers: LessonFrameOffers) -> Ren
     if any(id_ not in by_id for id_ in ids) or (opener is not None and opener not in openers):
         raise GroundedExplanationValidationError(
             "Frame ID was not offered in that role", reason="unsupported_claim"
+        )
+    lead = offers.detector_lead_id
+    if lead is not None and lead not in selected_ids:
+        raise GroundedExplanationValidationError(
+            "The choice must include the offered detector lead", reason="unsupported_claim"
+        )
+    if any(
+        (left in selected_ids) != (right in selected_ids) for left, right in offers.factor_pairs
+    ):
+        raise GroundedExplanationValidationError(
+            "Choose both sentences in a factor pair, or neither", reason="unsupported_claim"
         )
     selected = [openers[opener]] if opener is not None else []
     selected.extend(by_id[id_] for id_ in ids)

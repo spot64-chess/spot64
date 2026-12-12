@@ -421,12 +421,14 @@ class _Provider:
 
 
 @pytest.mark.asyncio
-async def test_resolve_sends_the_slot_list_and_accepts_a_continuation_line() -> None:
+async def test_resolve_sends_the_slot_list_and_accepts_a_continuation_line(
+    hosted_lesson_options,
+) -> None:
     diagnosis, evidence = _missed_capture()
     line = ("g1f3", "g5g2", "h1g1")
     provider = _Provider("After {played}, {capture:L2:2}.", line=line)
     explanation, _ = await resolve_explanation(
-        diagnosis, evidence, _FEN, local_provider=provider, environment={}
+        diagnosis, evidence, _FEN, **hosted_lesson_options(provider)
     )
     assert explanation.claims[0].line == line
     assert explanation.text == "After Nf3, Qxg2 captures the white pawn on g2."
@@ -434,12 +436,14 @@ async def test_resolve_sends_the_slot_list_and_accepts_a_continuation_line() -> 
 
 
 @pytest.mark.asyncio
-async def test_played_slot_cannot_identify_a_reply_shared_by_two_searches() -> None:
+async def test_played_slot_cannot_identify_a_reply_shared_by_two_searches(
+    hosted_lesson_options,
+) -> None:
     diagnosis, evidence = _missed_capture()
     shared = ("g1f3", "g5g2")
     provider = _Provider("After {played}, your opponent has a strong reply.", line=shared)
     explanation, _ = await resolve_explanation(
-        diagnosis, evidence, _FEN, local_provider=provider, environment={}
+        diagnosis, evidence, _FEN, **hosted_lesson_options(provider)
     )
     assert provider.requests
     assert all(claim.line != shared for claim in explanation.claims)
@@ -448,6 +452,7 @@ async def test_played_slot_cannot_identify_a_reply_shared_by_two_searches() -> N
 @pytest.mark.asyncio
 async def test_illegal_evidence_falls_back_to_the_template_with_a_reason(
     caplog: pytest.LogCaptureFixture,
+    hosted_lesson_options,
 ) -> None:
     diagnosis, evidence = _missed_capture()
     broken = [
@@ -459,7 +464,7 @@ async def test_illegal_evidence_falls_back_to_the_template_with_a_reason(
     provider = _Provider("Bxg5 wins the queen.")
     with caplog.at_level(logging.INFO, logger=assembly.__name__):
         explanation, outcome = await resolve_explanation(
-            diagnosis, broken, _FEN, local_provider=provider, environment={}
+            diagnosis, broken, _FEN, **hosted_lesson_options(provider)
         )
     assert (outcome.kind, outcome.model, outcome.reason) == (
         "invalid_evidence",

@@ -12,7 +12,6 @@ from spot64.explanations.assembly import (
     NARRATOR_SYSTEM_PROMPT,
     narrator_system_prompt,
     resolve_explanation,
-    template_fallback_counts,
 )
 from spot64.explanations.board_lines import (
     BOARD_NARRATOR_SYSTEM_PROMPT,
@@ -24,7 +23,6 @@ from spot64.explanations.board_lines import (
 from spot64.explanations.facts import build_narrator_facts
 from spot64.explanations.settings import OPERATOR_LLM_CONFIG, LocalNarratorProvider
 from spot64.explanations.slots import CHESS_PROSE, lesson_slot_catalogue
-from spot64.explanations.templates.provider import TemplateExplanationProvider
 from spot64.explanations.voice import (
     DEFAULT_NARRATOR_VOICE,
     NARRATOR_VOICES,
@@ -37,12 +35,10 @@ from spot64.explanations.voice import (
 from spot64.learning.evidence.models import Evidence
 from spot64.providers.llm import ExplanationRequest, GeneratedExplanation
 from spot64.providers.llm.config import LLMConfigurationError, LLMProviderConfig
+from spot64.providers.llm.contracts import FrameChoiceRequest
 from tests.unit.test_board_lines import _facts as _board_facts
 from tests.unit.test_narrator_facts import _FEN, _missed_capture
 
-# A raw chess claim written as prose, not through a slot.
-_RAW_LESSON_CLAIM = "You played Nf3 and lost the queen on g5."
-_SLOT_LESSON_CLAIM = "You played {played}, but {capture:best}."
 _RAW_BOARD_CLAIM = "Line 1 wins a queen."
 
 
@@ -62,11 +58,20 @@ class _Provider:
         return GeneratedExplanation(claims=self.claims)
 
 
-def _lesson(text: str) -> tuple[Diagnosis, list[Evidence], _Provider]:
-    """A missed-capture lesson and a provider that answers ``text`` for its evidence."""
+class _ChoiceProvider:
+    model_identity = "ollama/fixture"
+
+    def __init__(self) -> None:
+        self.requests: list[FrameChoiceRequest] = []
+
+    async def choose_frames(self, request: FrameChoiceRequest) -> object:
+        self.requests.append(request)
+        return {"frames": [request.frame_ids[0]], "opener": None}
+
+
+def _lesson() -> tuple[Diagnosis, list[Evidence], _ChoiceProvider]:
     diagnosis, evidence = _missed_capture()
-    facts = build_narrator_facts(diagnosis, evidence, _FEN)
-    return diagnosis, evidence, _Provider(_claim(text, facts.evidence[0].evidence_id))
+    return diagnosis, evidence, _ChoiceProvider()
 
 
 def test_there_are_three_voices_and_coach_is_the_default() -> None:
@@ -117,32 +122,13 @@ def test_voices_differ_only_in_the_last_line() -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("voice", NARRATOR_VOICES)
-async def test_each_voice_rejects_a_raw_chess_claim_in_a_lesson(voice: NarratorVoice) -> None:
-    diagnosis, evidence, provider = _lesson(_RAW_LESSON_CLAIM)
-    template = await TemplateExplanationProvider().explain(diagnosis, evidence)
-    before = template_fallback_counts().get("chess_token_outside_slot", 0)
-    explanation, _ = await resolve_explanation(
+async def test_local_voice_does_not_change_the_offered_sentences(voice: NarratorVoice) -> None:
+    diagnosis, evidence, provider = _lesson()
+    explanation, outcome = await resolve_explanation(
         diagnosis, evidence, _FEN, local_provider=provider, environment={}, voice=voice
     )
-    assert explanation == template
-    assert template_fallback_counts()["chess_token_outside_slot"] == before + 1
-    [request] = provider.requests
-    assert request.messages[0].content == narrator_system_prompt(voice)
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("voice", NARRATOR_VOICES)
-async def test_each_voice_accepts_the_same_slot_claim_in_a_lesson(voice: NarratorVoice) -> None:
-    diagnosis, evidence, provider = _lesson(_SLOT_LESSON_CLAIM)
-    explanation, _ = await resolve_explanation(
-        diagnosis,
-        evidence,
-        _FEN,
-        local_provider=provider,
-        environment={},
-        voice=voice,
-    )
-    assert explanation.text == "You played Nf3, but Bxg5 captures the black queen on g5."
+    assert outcome.kind == "accepted"
+    assert "Bxg5" in explanation.text and "queen on g5" in explanation.text
 
 
 @pytest.mark.asyncio
@@ -162,29 +148,29 @@ async def test_each_voice_rejects_a_raw_chess_claim_on_the_board(voice: Narrator
 
 @pytest.mark.asyncio
 async def test_without_a_voice_setting_the_default_voice_is_used() -> None:
-    diagnosis, evidence, provider = _lesson(_SLOT_LESSON_CLAIM)
+    diagnosis, evidence, provider = _lesson()
     await resolve_explanation(diagnosis, evidence, _FEN, local_provider=provider, environment={})
     board = _Provider(_claim(_RAW_BOARD_CLAIM, "line-1", ("e2e4",)))
     await resolve_board_lines_explanation(
         _board_facts("start", 3), local_provider=board, environment={}
     )
-    assert provider.requests[0].messages[0].content == narrator_system_prompt("coach")
+    assert "only if it helps" in provider.requests[0].messages[0].content
     assert board.requests[0].messages[0].content == board_narrator_system_prompt("coach")
     assert narrator_system_prompt() == narrator_system_prompt("coach")
 
 
 @pytest.mark.asyncio
 async def test_the_local_grant_carries_its_voice_and_an_explicit_voice_wins() -> None:
-    diagnosis, evidence, inner = _lesson(_SLOT_LESSON_CLAIM)
+    diagnosis, evidence, inner = _lesson()
     local = LocalNarratorProvider(inner, "terse")
     await resolve_explanation(diagnosis, evidence, _FEN, local_provider=local, environment={})
     await resolve_explanation(
         diagnosis, evidence, _FEN, local_provider=local, environment={}, voice="playful"
     )
-    assert [request.messages[0].content for request in inner.requests] == [
-        narrator_system_prompt("terse"),
-        narrator_system_prompt("playful"),
-    ]
+    terse, playful = inner.requests
+    assert "Skip the opener" in terse.messages[0].content
+    assert "a fitting opener" in playful.messages[0].content
+    assert terse.messages[1] == playful.messages[1]
 
 
 def test_the_operator_config_reads_an_optional_voice() -> None:
@@ -211,9 +197,14 @@ async def test_the_operator_voice_reaches_the_prompt(
     config.write_text(
         f'[llm]\nprovider = "ollama"\nmodel = "m"\nbase_url = "http://127.0.0.1:11434"\n{line}'
     )
-    diagnosis, evidence, provider = _lesson(_SLOT_LESSON_CLAIM)
+    diagnosis, evidence, provider = _lesson()
     monkeypatch.setattr(assembly, "create_llm_provider", lambda *_args, **_kwargs: provider)
     await resolve_explanation(
         diagnosis, evidence, _FEN, environment={OPERATOR_LLM_CONFIG: str(config)}
     )
-    assert provider.requests[0].messages[0].content == narrator_system_prompt(voice)
+    fragment = {
+        "coach": "only if it helps",
+        "terse": "Skip the opener",
+        "playful": "a fitting opener",
+    }
+    assert fragment[voice] in provider.requests[0].messages[0].content

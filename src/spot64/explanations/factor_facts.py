@@ -497,18 +497,22 @@ def mistake_factor_facts(
     config: FactorConfig = FACTOR_CONFIG,
     *,
     point_score: PointScore | None = None,
+    measurements: list[MeasuredPoint] | None = None,
 ) -> FactorFacts:
     """Factor facts of one mistake; ``played_line`` starts with the learner's move.
 
     ``point_score`` gives the engine score at a measured position; each
     comparison's sign rule uses the score change between its two points, or
     ``swing_cp`` when either score is unknown.
+    ``measurements`` optionally receives the raw point values for this request.
     """
     learner = before.turn
     measured = [measure_point(before, "before", (), 0, learner, config)]
     measured.append(measure_point(before, "played", played_line, 1, learner, config))
     if best_line:
         measured.append(measure_point(before, "best", best_line, 1, learner, config))
+    if measurements is not None:
+        measurements.extend(measured)
     by_point = {m.point.point: m for m in measured}
     changes: list[FactorChange] = []
     swings: list[FactorSwing] = []

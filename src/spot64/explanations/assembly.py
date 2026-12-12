@@ -1,14 +1,13 @@
 """Resolve the client-visible explanation for a diagnosis.
 
 The template floor (``explanations/templates/provider.py``) is always
-computed and is the default explanation. When an operator has configured an
-LLM provider (``SPOT64_LLM_CONFIG``, off by default), its output is routed
-through ``explanations/validator.py`` and only trusted if every claim is
-grounded in the diagnosis's own evidence; a rejected (ungrounded) generation
-falls back to the template rather than surfacing an error or a partial
-explanation. Rejection is expected behaviour, not a failure to suppress: each
-fallback is logged with its reason code (never evidence contents) and counted
-in-process. Attempts, accepts and non-attempts are counted per pipeline
+computed and is the default explanation. A local model chooses from checked
+sentences; an explicitly configured hosted provider returns slot-based claims
+that ``explanations/validator.py`` checks against the diagnosis's evidence.
+An unusable reply falls back to the template rather than surfacing an error or
+a partial explanation. Each fallback is logged with its reason code (never
+evidence contents) and counted in-process. Attempts, accepts and non-attempts
+are counted per pipeline
 (lessons, Analysis Board lines and Game Review branches), so the fallback rate is visible
 via ``narrator_counts`` and ``GET /v1/diagnostics/narrator``.
 """
@@ -37,6 +36,11 @@ from spot64.explanations.facts import (
     build_narrator_facts,
     verified_lines_by_evidence,
 )
+from spot64.explanations.lesson_frames import (
+    LessonFrameOffers,
+    build_lesson_frame_offers,
+    render_lesson_frame_choice,
+)
 from spot64.explanations.settings import OPERATOR_LLM_CONFIG, LocalNarratorProvider
 from spot64.explanations.slots import lesson_slot_catalogue
 from spot64.explanations.templates.provider import TemplateExplanationProvider
@@ -52,11 +56,13 @@ from spot64.providers.llm import ExplanationRequest, LLMMessage, LLMProviderErro
 from spot64.providers.llm.adapters import (
     ExplanationConsentWithdrawn,
     ExplanationDeadlineError,
+    InvalidFrameChoice,
     LLMExplanationProvider,
+    LLMFrameChoiceProvider,
 )
 from spot64.providers.llm.client import DeadlineClient
 from spot64.providers.llm.config import LLMProviderConfig, create_llm_provider
-from spot64.providers.llm.contracts import GeneratedExplanation
+from spot64.providers.llm.contracts import FrameChoiceRequest, GeneratedExplanation
 from spot64.providers.llm.local_ollama import LocalOllamaExplanationProvider, LocalOllamaLimits
 
 logger = logging.getLogger(__name__)
@@ -312,6 +318,74 @@ async def _attempt_grounded_generation(
     return explanation, ExplanationOutcome("accepted", model)
 
 
+_FRAME_CHOICE_STYLE: Mapping[NarratorVoice, str] = {
+    "coach": "Choose a short, helpful explanation. Use an opener only if it helps.",
+    "terse": "Choose the fewest sentences needed. Skip the opener.",
+    "playful": "Choose a short explanation and a fitting opener if one is offered.",
+}
+
+
+def _lesson_frame_request(offers: LessonFrameOffers, voice: NarratorVoice) -> FrameChoiceRequest:
+    required = (
+        f"\nInclude sentence {lead} (the point of this lesson)."
+        if (lead := offers.detector_lead_id) is not None
+        else ""
+    )
+    if offers.factor_pairs:
+        pairs = "; ".join(f"{left} and {right}" for left, right in offers.factor_pairs)
+        required += f"\nFor each factor pair, choose both sentences or neither: {pairs}."
+    sentences = "\n".join(f"{frame.id}. {frame.text}" for frame in offers.frames)
+    openers = "\n".join(f"{frame.id}. {frame.text}" for frame in offers.openers)
+    return FrameChoiceRequest(
+        messages=(
+            LLMMessage(
+                role="system",
+                content=(
+                    "Choose numbered sentences to explain the lesson. Return only a JSON object "
+                    'with "frames" (a nonempty list of sentence IDs in your chosen order) and '
+                    '"opener" (one opener ID or null). Do not repeat IDs or write any prose. '
+                    + _FRAME_CHOICE_STYLE[voice]
+                    + required
+                ),
+            ),
+            LLMMessage(
+                role="user",
+                content=f"Lesson sentences:\n{sentences}\nOptional openers:\n{openers or 'None'}",
+            ),
+        ),
+        frame_ids=tuple(frame.id for frame in offers.frames),
+        opener_ids=tuple(frame.id for frame in offers.openers),
+    )
+
+
+async def _attempt_frame_choice(
+    provider: LLMExplanationProvider,
+    diagnosis: Diagnosis,
+    evidence: Sequence[Evidence],
+    fen: str,
+    template_explanation: Explanation,
+    voice: NarratorVoice,
+    sentence_proofs: StoredSentenceProofs | None,
+) -> tuple[Explanation, ExplanationOutcome]:
+    model = provider.model_identity
+    offers = build_lesson_frame_offers(diagnosis, evidence, fen)
+    if not offers.frames:
+        return template_explanation, ExplanationOutcome("invalid_evidence", model)
+    try:
+        if not isinstance(provider, LLMFrameChoiceProvider):
+            raise LLMProviderError("Local provider cannot choose lesson frames")
+        choice = await provider.choose_frames(_lesson_frame_request(offers, voice))
+        rendered = render_lesson_frame_choice(choice, offers)
+    except InvalidFrameChoice:
+        return template_explanation, ExplanationOutcome("rejected", model, "unrecognised_claim")
+    except (GroundedExplanationValidationError, LLMProviderError) as error:
+        return template_explanation, outcome_for_failure(error, model)
+    if sentence_proofs is not None:
+        # Exactly one sentence per claim; its witness is a prefix of that claim.
+        sentence_proofs.extend([(len(proof.text), proof.through)] for proof in rendered.proofs)
+    return rendered.explanation, ExplanationOutcome("accepted", model)
+
+
 class _BudgetedProvider:
     """All generations for this explanation must finish by the same monotonic deadline."""
 
@@ -327,13 +401,22 @@ class _BudgetedProvider:
         return self.provider.model_identity
 
     async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
+        return await self._within_budget(lambda: self.provider.generate(request))
+
+    async def choose_frames(self, request: FrameChoiceRequest) -> object:
+        provider = self.provider
+        if not isinstance(provider, LLMFrameChoiceProvider):
+            raise LLMProviderError("Local provider cannot choose lesson frames")
+        return await self._within_budget(lambda: provider.choose_frames(request))
+
+    async def _within_budget[T](self, run: Callable[[], Awaitable[T]]) -> T:
         # timeout_at cancels on the next loop tick. Avoid even starting a new
         # local model probe or HTTP dispatch when the first call used the budget.
         if asyncio.get_running_loop().time() >= self.deadline:
             raise ExplanationDeadlineError("Explanation deadline expired")
         try:
             async with asyncio.timeout_at(self.deadline):
-                return await self.provider.generate(request)
+                return await run()
         except TimeoutError as error:
             raise ExplanationDeadlineError("Explanation deadline expired") from error
 
@@ -347,6 +430,8 @@ async def run_with_explanation_provider[T](
     client: httpx.AsyncClient | None,
     voice: NarratorVoice | None = None,
     deadline: float | None = None,
+    attempt_local_frames: Callable[[LLMExplanationProvider, NarratorVoice], Awaitable[T]]
+    | None = None,
 ) -> T:
     """Run ``attempt`` with the configured provider and voice, else return ``template_result``.
 
@@ -373,7 +458,7 @@ async def run_with_explanation_provider[T](
             if isinstance(inner, LocalOllamaExplanationProvider)
             else LocalOllamaLimits.from_environment(environment_values)
         )
-        return await attempt(
+        return await (attempt_local_frames or attempt)(
             _BudgetedProvider(local_provider, limits.operation_seconds, deadline),
             voice or local_voice,
         )
@@ -382,6 +467,8 @@ async def run_with_explanation_provider[T](
     if config.provider == "template":
         return template_result
     operator_voice = voice or config.voice
+    if config.provider == "ollama" and attempt_local_frames is not None:
+        attempt = attempt_local_frames
 
     if client is not None:
         provider = create_llm_provider(config, client=client, environment=environment_values)
@@ -418,7 +505,8 @@ async def resolve_explanation(
     Always computes the deterministic template explanation first -- it is the
     floor every diagnosis falls back to. Explicit operator configuration takes
     precedence over the owner's installation-local model. Both are subject to
-    the same grounding check; only a grounded response replaces the template.
+    separate grounding boundaries: local models select checked sentences, while
+    hosted models retain the checked slot wording path.
 
     ``client`` lets a caller (tests, or a host that already owns a shared
     client) supply one; when omitted, a client is opened and closed for the
@@ -440,6 +528,16 @@ async def resolve_explanation(
             provider, diagnosis, evidence, fen, template_explanation, chosen, sentence_proofs
         )
 
+    async def attempt_frames(
+        provider: LLMExplanationProvider, chosen: NarratorVoice
+    ) -> tuple[Explanation, ExplanationOutcome]:
+        nonlocal started
+        record_narrator_attempt("lesson")
+        started = True
+        return await _attempt_frame_choice(
+            provider, diagnosis, evidence, fen, template_explanation, chosen, sentence_proofs
+        )
+
     explanation, outcome = await run_with_explanation_provider(
         (template_explanation, ExplanationOutcome("not_attempted")),
         attempt,
@@ -448,6 +546,7 @@ async def resolve_explanation(
         client=client,
         voice=voice,
         deadline=deadline,
+        attempt_local_frames=attempt_frames,
     )
     # LessonSpec 1.0 keeps the rule-built text beside a narrated one.
     explanation.deterministic_text = template_explanation.text

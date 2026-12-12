@@ -24,7 +24,7 @@ from spot64.chess.analysis.models import (
     explanation_digest,
 )
 from spot64.chess.games.models import Game
-from spot64.explanations.assembly import grounding_context_for
+from spot64.explanations.assembly import grounding_context_for, resolve_explanation
 from spot64.explanations.citations import saved_lesson_citations
 from spot64.explanations.validator import validate_generated_explanation
 from spot64.learning.diagnosis.detectors.registration import register_seeded_detectors
@@ -33,6 +33,7 @@ from spot64.learning.evidence.models import Evidence
 from spot64.learning.plugins.registry import PluginRegistry
 from spot64.learning.tolerance import review_band, review_loss
 from spot64.providers.llm import GeneratedExplanation
+from spot64.providers.llm.contracts import FrameChoiceRequest
 
 CODE = "threat_processing.allowed_mate"
 
@@ -260,6 +261,72 @@ def test_unverified_saved_sentence_keeps_its_words_but_no_link(
     assert all(not sentence["moves"] and sentence["origin_fen"] is None for sentence in sentences)
     if damage == "historical":
         assert lesson_id not in body["explanation_outcomes"]
+
+
+@pytest.mark.asyncio
+async def test_local_frames_keep_separate_replays_when_searches_share_a_move(
+    client: TestClient, db_session: Session, saved_mate: SavedMate
+) -> None:
+    game, opportunity, proof, token = saved_mate
+    lesson = LessonSpec.model_validate(opportunity.lesson_spec)
+    assert lesson.diagnosis is not None
+    fen = lesson.source.fen
+    board = chess.Board(fen)
+    played = board.parse_uci(game.moves[0])
+    best = board.parse_uci(proof.payload["fast_line"][0])
+    played_text = f"You played {board.san(played)}."
+    best_text = f"The engine preferred {board.san(best)}."
+    mate_line = [played.uci(), *proof.payload["mating_line"]]
+
+    class LocalChoice:
+        model_identity = "ollama/local-frames"
+
+        async def choose_frames(self, request: FrameChoiceRequest) -> object:
+            labels = {
+                text: int(number)
+                for row in request.messages[-1].content.splitlines()
+                if (number := row.partition(". ")[0]).isdigit()
+                if (text := row.partition(". ")[2])
+            }
+            lead = next(text for text in labels if "can force mate" in text)
+            return {
+                "frames": [labels[lead], labels[played_text], labels[best_text]],
+                "opener": None,
+            }
+
+    stored: StoredSentenceProofs = []
+    lesson.explanation, outcome = await resolve_explanation(
+        lesson.diagnosis,
+        [proof],
+        fen,
+        local_provider=LocalChoice(),
+        environment={},
+        sentence_proofs=stored,
+    )
+    assert outcome.kind == "accepted"
+    opportunity.lesson_spec = lesson.model_dump(mode="json")
+    opportunity.explanation_digest = explanation_digest(lesson.explanation)
+    opportunity.explanation_outcome = outcome.kind
+    opportunity.explanation_model = outcome.model
+    opportunity.explanation_sentence_proofs = stored
+    db_session.commit()
+
+    body = _read_lesson_sentences(client, game, token)
+    mate, actual, alternative = body["explanation_sentences"][str(opportunity.id)]
+    assert mate["moves"] == mate_line
+    assert (actual["text"], actual["moves"]) == (played_text, [played.uci()])
+    assert (alternative["text"], alternative["moves"]) == (best_text, [best.uci()])
+
+    # The deeper mate-source search can share the move but cannot authenticate
+    # the fast-pass move when the latter's original saved result is damaged.
+    search = db_session.get(EngineAnalysis, UUID(proof.payload["fast_analysis_id"]))
+    assert search is not None
+    search.raw_result = []
+    db_session.commit()
+    body = _read_lesson_sentences(client, game, token)
+    mate, actual, alternative = body["explanation_sentences"][str(opportunity.id)]
+    assert mate["moves"] == mate_line and actual["moves"] == [played.uci()]
+    assert alternative["kind"] == "unavailable" and not alternative["moves"]
 
 
 def test_saved_model_proof_tracks_the_validated_sentence_not_its_san(
