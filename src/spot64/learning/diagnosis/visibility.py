@@ -22,8 +22,14 @@ def visible_game_lesson(
     *,
     mark_invalid: bool = True,
     sentences: list[SentenceEvidence] | None = None,
-    for_patterns: bool = False,
+    counting_mistakes: bool = False,
 ) -> LessonSpec | None:
+    """The lesson as the player may see and practise it, or None when withdrawn.
+
+    ``counting_mistakes`` is for readers that count the player's mistakes
+    (patterns, opening error rate). It also applies the current
+    compensated-recapture rule to hanging-piece lessons saved before it.
+    """
     if not isinstance(opportunity.lesson_spec, dict):
         return read_stored_lesson(opportunity, session, mark_invalid=mark_invalid)
     diagnosis = opportunity.lesson_spec.get("diagnosis")
@@ -76,9 +82,9 @@ def visible_game_lesson(
             if proof is not None and all(
                 payload.get(key) == proof[key] for key in ("hanging_square", "hanging_piece")
             ):
-                if for_patterns:
+                if counting_mistakes:
                     # Keep historical lessons replayable, but don't count an
-                    # even or winning trade as a hanging-piece occurrence.
+                    # even or winning trade as a hanging-piece mistake.
                     move = after.pop()
                     if is_compensated_recapture(after, move, proof["hanging_square"]):
                         continue

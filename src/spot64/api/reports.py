@@ -299,7 +299,7 @@ def read_player_patterns(player_id: str, session: Session) -> PatternsReport:
             if schedule is None or schedule.retired_at is not None:
                 continue
             try:
-                spec = visible_game_lesson(row, session, for_patterns=True)
+                spec = visible_game_lesson(row, session, counting_mistakes=True)
             except (TypeError, ValidationError, ValueError):
                 continue
             if spec is None or spec.diagnosis is None:
@@ -444,7 +444,7 @@ def read_openings_report(player_id: str, session: Session) -> OpeningsReport:
             .join(Game, col(PersistedLessonOpportunity.game_id) == Game.id)
             .where(Game.owner_player_id == player_id)
         ).all()
-        if visible_game_lesson(opportunity, session) is not None
+        if visible_game_lesson(opportunity, session, counting_mistakes=True) is not None
     }
     grouped: dict[str, list[Game]] = defaultdict(list)
     for game in games:

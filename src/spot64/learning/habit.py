@@ -118,7 +118,12 @@ def edit_goal(player_id: str, goal: int, session: Session) -> None:
 def _lesson_source(
     opportunity: PersistedLessonOpportunity, player_id: str, session: Session
 ) -> tuple[LessonSpec, Position, Game] | None:
-    """Current trust/ownership proof shared by credits, supply and invalidity."""
+    """Current trust/ownership proof shared by credits, supply and invalidity.
+
+    This deliberately reads lessons as Train offers them, not with
+    ``counting_mistakes``: a lesson Train still offers stays in the supply and
+    still earns credit when practised.
+    """
     if (
         opportunity.player_id != player_id
         or opportunity.verification_status != "verified"

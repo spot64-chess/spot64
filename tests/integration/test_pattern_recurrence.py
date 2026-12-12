@@ -939,11 +939,21 @@ def test_old_hanging_lesson_counts_like_a_new_game(
     ]
     lesson, saved = _save_legacy_hanging_lesson(db_session, old_game)
     lesson_spec, payload = lesson.lesson_spec, saved.payload
+    # Every seeded game is in one family, so the old game alone sets its error rate.
+    monkeypatch.setattr(
+        reports, "classify_opening_family", lambda moves, families: families[0].family_id
+    )
 
     row = read_pattern(client, auth, code=HANGING_CODE)
     response = client.get("/v1/players/recurrence-owner/patterns", headers=auth)
     assert response.status_code == 200, response.text
     skill_moves = response.json()["skill_moves"].get(HANGING_CODE, [])
+    response = client.get("/v1/reports/openings?player_id=recurrence-owner", headers=auth)
+    assert response.status_code == 200, response.text
+    (opening,) = response.json()["openings"]
+    response = client.get("/v1/players/recurrence-owner/habit", headers=auth)
+    assert response.status_code == 200, response.text
+    supply = response.json()["supply"]
 
     assert row["status"] == "comparison"
     for period in ("before", "after"):
@@ -955,6 +965,10 @@ def test_old_hanging_lesson_counts_like_a_new_game(
         expected,
         expected,
     )
+    assert opening["game_count"] == 6
+    assert opening["error_rate"] == expected / 6
+    # Train still offers the saved lesson, so practice availability still counts it.
+    assert supply["eligible_lesson_retries"] == 1
     db_session.refresh(lesson)
     db_session.refresh(saved)
     assert lesson.lesson_spec == lesson_spec
