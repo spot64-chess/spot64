@@ -83,6 +83,12 @@ Relative to the decisions stored at recording time, main before #311 rejects 5 c
 
 Of the 47 rejections the validator checked and found unsupported, the labels call 6 true. The 900 unlabelled rejections are rejected because no rule can check them, not because they were judged false. The 32 newly accepted claims all write the unit after a score slot ("{eval_diff} pawns"), which is now allowed.
 
+## Lesson frames (unreleased groundwork)
+
+The catalogue for [#321](https://github.com/spot64-chess/spot64/issues/321) builds complete sentences for the six trusted lesson diagnoses. A choice can contain only IDs from that lesson's menu and an optional advice opener. Sentences render in the chosen order, with the opener first. Moves, pieces, scores and position factors come from checked evidence, not from the choice. Each sentence keeps its exact replay or root fact; comparisons also keep the other premise, including its branch and source.
+
+This is groundwork only. The app does not use the catalogue yet, and existing saved explanations and the prose checks measured above are unchanged. The next pull request (PR 2) will decide whether a choice must include the detector lead.
+
 ## Limits
 
 What the validator checks on the slot path:
