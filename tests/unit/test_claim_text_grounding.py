@@ -301,6 +301,12 @@ def test_text_without_chess_predicates_passes(text: str) -> None:
         "See how the queen runs away.",
         "Keep an eye on the queen. Bxg5 lures it away.",
         "Bxg5 wins the queen, and it runs away.",
+        "Bxg5 captures the queen on g5 and chases the king.",
+        "Bxg5 wins the queen and lures the king out.",
+        "Bxg5 wins the queen because the king is lured out.",
+        "Bxg5 wins the queen as the king runs away.",
+        "Bxg5 wins the queen as it runs away.",
+        "Bxg5 wins the queen after the king runs away.",
         "Bxg5 wins the queen, then the queen runs away.",
         "Bxg5 wins the queen then the queen runs away.",
         "Bxg5 wins the queen and the queen runs away.",
@@ -316,6 +322,12 @@ def test_unknown_chess_predicate_rejects_claim(text: str) -> None:
     with pytest.raises(GroundedExplanationValidationError) as raised:
         _validate(MISSED_CAPTURE, text)
     assert raised.value.reason == "unrecognised_claim"
+
+
+def test_capture_and_material_clauses_must_each_match_the_evidence() -> None:
+    with pytest.raises(GroundedExplanationValidationError) as raised:
+        _validate(HANGING_PIECE, "The c7 pawn captures on a6 and wins a bishop worth 3 pawns.")
+    assert raised.value.reason == "move_not_verified"
 
 
 @pytest.mark.parametrize("pronoun", ["it", "he", "she", "they", "him", "her", "them"])

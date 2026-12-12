@@ -57,19 +57,19 @@ Four sentences are too few to give a meaningful in-rule false-rejection rate. Th
 | main before #311 (`3f0c0d8`) | 6,007 | 1,862 | 31.3% |
 | Claims checked at their own move (#312, `90ccc78`) | 5,992 | 1,851 | 31.7% |
 | Unrecognised chess sentences rejected, and the later checks of #311 (`b1b86c1`) | 5,227 | 1,476 | 45.5% |
-| Clauses about pieces must have a recognised predicate (#321) | 5,045 | 1,407 | 48.1% |
+| Clauses about pieces must have a recognised predicate (#321) | 5,101 | 1,420 | 47.6% |
 
-Checking each claim at its own move costs 11 explanations. Rejecting chess sentences no rule can read costs another 375. The piece-clause check costs 69 more: an unchecked claim about a piece is not shown, even when it is phrased as advice ("Keep an eye on the queen").
+Checking each claim at its own move costs 11 explanations. Rejecting chess sentences no rule can read costs another 375. The piece-clause check costs 56 more: an unchecked claim about a piece is not shown, even when it is phrased as advice ("Keep an eye on the queen").
 
-Relative to the decisions stored at recording time, main before #311 rejects 5 claims the runs had accepted and accepts 46 they had rejected. After #311 it rejects 771 and accepts 32. After #321 it rejects 953 and still accepts the same 32. `tests/fixtures/narrator_replay_rejections.json` pins all 953: the unchanged 69 from a separate labelling pass that saw only the position, the slot values and the sentence one by one, and the 884 unlabelled `unrecognised_claim` rejections by count and digest. The 182 added rejections have no truth labels, so the replay cannot say how many of them are false rejections.
+Relative to the decisions stored at recording time, main before #311 rejects 5 claims the runs had accepted and accepts 46 they had rejected. After #311 it rejects 771 and accepts 32. After #321 it rejects 897 and still accepts the same 32. `tests/fixtures/narrator_replay_rejections.json` pins all 897: the unchanged 69 from a separate labelling pass that saw only the position, the slot values and the sentence one by one, and the 828 unlabelled `unrecognised_claim` rejections by count and digest. The 126 added rejections have no truth labels, so the replay cannot say how many of them are false rejections.
 
 | Reason | Labelled false | Labelled true (false rejection) | Unverifiable | No truth label |
 |---|---|---|---|---|
 | `unsupported_claim` (checked and not supported) | 33 | 6 | 8 | |
-| `unrecognised_claim` (no rule can check it) | 4 | 13 | 2 | 884 |
+| `unrecognised_claim` (no rule can check it) | 4 | 13 | 2 | 828 |
 | `chess_token_outside_slot`, `negated_claim` | 2 | | 1 | |
 
-Of the 47 rejections the validator checked and found unsupported, the labels call 6 true. The 884 unlabelled rejections are rejected because no rule can check them, not because they were judged false. The 32 newly accepted claims all write the unit after a score slot ("{eval_diff} pawns"), which is now allowed.
+Of the 47 rejections the validator checked and found unsupported, the labels call 6 true. The 828 unlabelled rejections are rejected because no rule can check them, not because they were judged false. The 32 newly accepted claims all write the unit after a score slot ("{eval_diff} pawns"), which is now allowed.
 
 ## Limits
 
@@ -85,7 +85,7 @@ The grammar path checks only the code-written Analysis Board template. It applie
 What it does not do:
 
 - **Future positions.** A claim about a position after the evidence lines end ("your opponent will eventually win the pawn", "later you can castle") cannot be checked and is rejected. #311 left open whether to search further to support such claims.
-- **Cross-sentence references.** The check treats an otherwise unread pronoun after a piece mention as a possible reference to that piece. It does not resolve which piece the pronoun means or use a previous clause to prove the new statement. "It offered better mobility" after a sentence about {best} is not linked to the best move. "The best reply" is not read as the best move.
+- **Cross-sentence references.** On the slot path, an otherwise unread pronoun can refer to a piece even when the claim itself names no piece. The check does not resolve which piece the pronoun means or use a previous clause to prove the new statement. A pronoun in a clause that a recognised rule or fact slot already reads does not by itself cause fallback. "The best reply" is not read as the best move.
 - **Counts and absences.** "Each side still has one pawn" and other counts of pieces have no rule. No fact records an absence ("you are not up a piece").
 - **Plain notation on the slot path.** True sentences that write squares or moves outside slots are rejected (70 of the 72 labelled false rejections).
 - **Engine accuracy.** Every check trusts the engine lines and scores in the evidence. A wrong engine line makes a matching sentence pass.

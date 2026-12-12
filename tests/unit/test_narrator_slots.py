@@ -226,6 +226,10 @@ def test_unchecked_chess_advice_falls_back() -> None:
         "{best} drives {piece:1} back.",
         "{best} sends {piece:1} packing.",
         "{best} chases {piece:1}.",
+        "{best} kicks {piece:1}.",
+        "{best} pushes {piece:1} back.",
+        "{best} forces {piece:1} to move.",
+        "{best} entices {piece:1} forward.",
         "{best} coaxes {piece:1} forward.",
         "{best} goes for {piece:1}.",
         "{best} goes after {piece:1}.",
@@ -251,6 +255,8 @@ def test_unchecked_chess_advice_falls_back() -> None:
         "See how {piece:1} runs away.",
         "Keep an eye on {piece:1}. {best} lures it away.",
         "{capture:best}, and it runs away.",
+        "{capture:best} and chases {piece:1}.",
+        "{capture:best} and lures it away.",
         "{capture:best}, which now runs away.",
         "{capture:best},which now runs away.",
         "{capture:best} which now runs away.",
@@ -277,6 +283,28 @@ def test_unread_piece_predicate_falls_back(text: str) -> None:
 @pytest.mark.parametrize("pronoun", ["it", "he", "she", "they", "him", "her", "them"])
 def test_unread_pronoun_to_previously_checked_piece_falls_back(pronoun: str) -> None:
     assert _reason(f"{{capture:best}}. {{best}} lures {pronoun} away.") == "unrecognised_claim"
+
+
+@pytest.mark.parametrize(
+    ("text", "opening"),
+    [
+        (
+            "Your king safety was {factor:king_safety:best}.",
+            "Your king safety was after your move,",
+        ),
+        ("The best move kept your king safety.", "The best move kept your king safety."),
+        (
+            "{factor:pawn_shelter:best} shows the difference in pawn shelter.",
+            "After your move, pawn shelter is",
+        ),
+        (
+            "However, {best} was stronger because it would {capture:best}.",
+            "However, Bxg5 was stronger because it would Bxg5 captures the black queen on g5.",
+        ),
+    ],
+)
+def test_factor_names_and_pronouns_in_read_clauses_pass(text: str, opening: str) -> None:
+    assert _render(text).startswith(opening)
 
 
 @pytest.mark.parametrize(
@@ -414,13 +442,37 @@ def test_every_free_prose_grammar_text_is_rejected_on_the_slot_path(text: str, _
 class _Provider:
     model_identity = "ollama/fixture"
 
-    def __init__(self, text: str) -> None:
-        self.text = text
+    def __init__(self, claims: tuple[ExplanationClaim, ...]) -> None:
+        self.claims = claims
         self.requests: list[ExplanationRequest] = []
 
     async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
         self.requests.append(request)
-        return GeneratedExplanation(claims=(_claim(self.text, "ev_fuzz"),))
+        return GeneratedExplanation(claims=self.claims)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "texts",
+    [
+        ("{capture:best}.", "{best} lures it away."),
+        ("{best} chases him.",),
+        ("{best} drives them back.",),
+        ("{best} cuts off its escape.",),
+    ],
+)
+async def test_unread_pronouns_in_separate_claims_use_the_template(texts: tuple[str, ...]) -> None:
+    diagnosis, evidence = _missed_capture()
+    evidence_id = diagnosis.evidence_refs[0]
+    provider = _Provider(tuple(_claim(text, evidence_id) for text in texts))
+
+    explanation, outcome = await resolve_explanation(
+        diagnosis, evidence, _FEN, local_provider=provider, environment={}
+    )
+
+    assert outcome.kind == "rejected"
+    assert outcome.reason == "unrecognised_claim"
+    assert explanation.text == explanation.deterministic_text
 
 
 def _random_line(board: chess.Board, rng: random.Random, plies: int) -> list[str]:
@@ -525,7 +577,7 @@ async def test_slots_render_and_the_template_floor_holds_on_3000_fuzzed_position
             assert slot.value.lower() in rendered.lower()
         if True:
             template, _ = await resolve_explanation(diagnosis, [evidence], fen, environment={})
-            provider = _Provider(f"{slots['played'].value} was the mistake.")
+            provider = _Provider((_claim(f"{slots['played'].value} was the mistake.", "ev_fuzz"),))
             explanation, _ = await resolve_explanation(
                 diagnosis, [evidence], fen, local_provider=provider, environment={}
             )
