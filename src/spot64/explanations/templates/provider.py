@@ -227,16 +227,26 @@ def _allowed_mate_text(payload: Mapping[str, Any], code: str) -> str:
     return f"{played_mate_sentence(played_move, mate_in)} {threat}{advice}"
 
 
-def _knight_fork_text(payload: Mapping[str, Any], code: str) -> str:
+_FORK_COUNTS = {2: "two", 3: "three", 4: "four"}
+
+
+def _knight_fork_text(payload: Mapping[str, Any], code: str, *, legacy_count: bool = False) -> str:
     played_move = _field(payload, "played_move", code)
     best_move = _move(payload, "best_move", code)
     fork_square = _field(payload, "fork_square", code)
     targets = _field(payload, "targets", code)
+    count = "two" if legacy_count else _FORK_COUNTS.get(len(targets))
+    fork = f"forks {count} pieces" if count else "makes a fork"
     description = _target_list_description(targets)
     return (
-        f"Playing {best_move} forks two pieces on {fork_square}: it attacks "
+        f"Playing {best_move} {fork} on {fork_square}: it attacks "
         f"{description}, but you played {played_move} instead."
     )
+
+
+def legacy_knight_fork_text(payload: Mapping[str, Any]) -> str:
+    """Match a saved lesson from before the template counted its targets."""
+    return _knight_fork_text(payload, "tactics.fork.knight", legacy_count=True)
 
 
 def _pin_text(payload: Mapping[str, Any], code: str) -> str:

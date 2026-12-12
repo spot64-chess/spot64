@@ -189,7 +189,7 @@ def test_patterns_reports_recurring_diagnosis_from_owned_games(
     for evidence_ref in evidence_refs:
         game = create_report_game(db_session, player_id)
         game_ids.append(str(game.id))
-        create_report_lesson(db_session, game, "threat_processing.missed_capture", evidence_ref)
+        create_report_lesson(db_session, game, "tactics.fork.knight", evidence_ref)
     other_game = Game(pgn="1. d4 d5", owner_player_id="another-player")
     db_session.add(other_game)
     db_session.flush()
@@ -220,15 +220,15 @@ def test_patterns_reports_recurring_diagnosis_from_owned_games(
     assert report["status"] == "recurring_diagnosis"
     assert len(report["recurring_diagnoses"]) == 1
     pattern = report["recurring_diagnoses"][0]
-    assert pattern["diagnosis"] == "threat_processing.missed_capture"
-    assert pattern["name"] == "Missed capture"
+    assert pattern["diagnosis"] == "tactics.fork.knight"
+    assert pattern["name"] == "Knight fork"
     assert pattern["occurrence_count"] == 3
     assert pattern["game_ids"] == sorted(game_ids)
     assert pattern["evidence_references"] == evidence_refs
     assert pattern["total_occurrences"] == 3
     assert pattern["scored_occurrences"] == 0
     assert pattern["observed_loss"] is None
-    assert pattern["template"]
+    assert pattern["template"] == "A knight attacks two or more pieces at once."
     assert isinstance(pattern["practice_themes"], list)
     assert {(move["game_id"], move["ply"]) for move in pattern["supporting_moves"]} == {
         (game_id, 1) for game_id in game_ids
