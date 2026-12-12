@@ -9,6 +9,7 @@ import pytest
 
 from spot64.chess.analysis.models import EngineAnalysis
 from spot64.learning.evaluation.deep_reference import (
+    recapture_corrected_reference_labels,
     reference_labels,
     trust_holdout_reference_labels,
 )
@@ -72,8 +73,12 @@ def test_trust_holdout_reference_does_not_reward_the_same_identity_defect_as_a_t
     assert game["fast"][index][0]["pv"][0] != source[0]["pv"][0]
     historical = reference_labels(before, after, source, reply)
     corrected = trust_holdout_reference_labels(before, after, source, reply)
+    recapture_corrected = recapture_corrected_reference_labels(
+        before, after, source, reply, played_move=game["moves"][index], trust_holdout=True
+    )
     assert "threat_processing.missed_capture" in historical
     assert corrected == historical - {"threat_processing.missed_capture"}
+    assert "threat_processing.missed_capture" not in recapture_corrected
 
 
 @pytest.mark.parametrize("played,expected", [("exd5", False), ("Kf2", True)])

@@ -13,7 +13,12 @@ import chess.pgn
 import pytest
 
 from spot64.learning.evaluation import deep_reference
-from spot64.learning.evaluation.deep_reference import exchange_gain, reference_labels, replay_line
+from spot64.learning.evaluation.deep_reference import (
+    exchange_gain,
+    recapture_corrected_reference_labels,
+    reference_labels,
+    replay_line,
+)
 from spot64.learning.evaluation.real_games import (
     ALLOWED_MATE,
     CORPUS,
@@ -97,6 +102,50 @@ def test_capture_recapture_is_not_hanging_or_a_direct_material_loss() -> None:
     labels = reference_labels(original, exchange, [], [{"pv": ["d5d4", "d3d4"]}])
     assert "board_awareness.hanging_piece" not in labels
     assert "threat_processing.missed_direct_threat" not in labels
+
+
+@pytest.mark.parametrize("victim,expected_hanging", [("q", False), ("p", True)])
+def test_recapture_reference_distinguishes_a_winning_trade_from_a_loss(
+    victim: str, expected_hanging: bool
+) -> None:
+    before = chess.Board(f"8/8/8/8/8/1{victim}k5/8/KR6 w - - 0 1")
+    after = before.copy(stack=False)
+    after.push_uci("b1b3")
+    reply = [{"pv": ["c3b3"]}]
+    labels = recapture_corrected_reference_labels(before, after, [], reply, played_move="b1b3")
+    assert ("board_awareness.hanging_piece" in labels) is expected_hanging
+    assert "threat_processing.missed_direct_threat" in labels
+
+
+@pytest.mark.parametrize(
+    ("game_id", "ply", "expected_hanging"),
+    [
+        ("m6c8eqiw", 80, False),  # Bxf5 exf5
+        ("7dn33ypj", 43, False),  # Qxc7+ Kxc7
+        ("wkc0hzao", 52, False),  # Nxe3 Qxe3
+        ("9eowgcah", 44, True),  # Rxc8 leaves the knight on d7.
+    ],
+)
+def test_recapture_reference_replays_recorded_piece_losses(
+    game_id: str, ply: int, expected_hanging: bool
+) -> None:
+    corpus = json.loads(CORPUS.read_text())
+    game = next(game for game in corpus["games"] if game["id"] == f"https://lichess.org/{game_id}")
+    before = chess.Board()
+    for san in game["moves"][: ply - 1]:
+        before.push_san(san)
+    played = game["moves"][ply - 1]
+    after = before.copy(stack=False)
+    after.push_san(played)
+    source, reply = (game[key][str(ply - 1)] for key in ("deep_before", "focused"))
+    historical = reference_labels(before, after, source, reply)
+    corrected = recapture_corrected_reference_labels(
+        before, after, source, reply, played_move=played
+    )
+    code = "board_awareness.hanging_piece"
+    assert code in historical
+    assert (code in corrected) is expected_hanging
+    assert corrected - {code} == historical - {code}
 
 
 def test_reference_uses_material_and_lines_not_payload_flags() -> None:
@@ -333,6 +382,31 @@ def test_reference_never_attributes_a_later_win_to_an_even_initial_trade() -> No
     labels = reference_labels(before, after, [], line)
     assert "board_awareness.hanging_piece" not in labels
     assert "threat_processing.missed_direct_threat" not in labels
+
+
+@pytest.mark.asyncio
+async def test_report_does_not_count_compensated_recapture_as_a_missed_hanging_piece(
+    tmp_path: Path,
+) -> None:
+    from spot64.learning.evaluation.real_games import measure
+
+    corpus = json.loads(CORPUS.read_text())
+    game = next(game for game in corpus["games"] if game["id"] == "https://lichess.org/m6c8eqiw")
+    ply = 80  # Bxf5 trades a bishop for a rook; the reply takes back the bishop.
+    code = "board_awareness.hanging_piece"
+    scores = []
+    for last_ply in (ply - 1, ply):
+        path = tmp_path / f"through-ply-{last_ply}.json"
+        path.write_text(
+            json.dumps(
+                {
+                    "provenance": {"game_count": 1},
+                    "games": [{**game, "moves": game["moves"][:last_ply]}],
+                }
+            )
+        )
+        scores.append((await measure(path))[code])
+    assert scores[0] == scores[1]
 
 
 @pytest.mark.asyncio

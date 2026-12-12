@@ -196,3 +196,35 @@ def trust_holdout_reference_labels(
         if recommended.fen() == after.fen():
             labels.remove("threat_processing.missed_capture")
     return labels
+
+
+def recapture_corrected_reference_labels(
+    before: chess.Board,
+    after: chess.Board,
+    deep_before: list[dict[str, Any]],
+    deep_after: list[dict[str, Any]],
+    *,
+    played_move: str,
+    trust_holdout: bool = False,
+) -> set[str]:
+    """Correct hanging-piece recaptures without changing either historical oracle."""
+    labeller = trust_holdout_reference_labels if trust_holdout else reference_labels
+    labels = labeller(before, after, deep_before, deep_after)
+    hanging_piece = "board_awareness.hanging_piece"
+    if hanging_piece not in labels:
+        return labels
+
+    played = before.parse_san(played_move)
+    reply = chess.Move.from_uci(deep_after[0]["pv"][0])
+    if reply.to_square != played.to_square or not before.is_capture(played):
+        return labels
+
+    captured_square = played.to_square
+    if before.is_en_passant(played):
+        captured_square += -8 if before.turn == chess.WHITE else 8
+    captured = before.piece_type_at(captured_square)
+    moved = before.piece_type_at(played.from_square)
+    assert captured is not None and moved is not None
+    if VALUES[captured] >= VALUES[moved]:
+        labels.remove(hanging_piece)
+    return labels

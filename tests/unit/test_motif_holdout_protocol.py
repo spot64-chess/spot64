@@ -360,7 +360,7 @@ async def test_historical_measurement_omits_unmeasured_new_codes(
     assert len(scores) == 11
 
 
-def test_historical_helper_import_does_not_load_the_motif_holdout_freeze(
+def test_motif_holdout_protocol_defers_reading_the_source_freeze(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import importlib.util
@@ -381,7 +381,6 @@ def test_historical_helper_import_does_not_load_the_motif_holdout_freeze(
 
     monkeypatch.setattr(Path, "read_bytes", missing_manifest)
     spec.loader.exec_module(module)
-    assert callable(real_games.reference_labels)
     with pytest.raises(FileNotFoundError):
         module.get_protocol()
 

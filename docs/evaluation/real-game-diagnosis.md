@@ -265,3 +265,19 @@ Game: <https://lichess.org/0sara2m9>. Before FEN: `1Q3bnr/5ppp/p3pk2/8/2P5/2N1BN
 - Fast after: `score_mate = +2`, PV `b8e5 f6g6 e5g5`.
 - Deep before: `score_mate = -6`, PV `f8d6 b8d6 h7h6 e3d4 f6g6 d6g3 g6h5 g3h4 h5g6 h4g4 g6h7 g4g7`.
 - Deep after: `score_mate = +2`, PV `b8e5 f6g6 e5g5`.
+
+## Compensated recaptures: corrected reference replay (#366)
+
+The corrected hanging-piece reference uses the learner's recorded move and the first deep reply. It withholds the label only if the reply takes the piece that just moved and that move captured a piece worth at least as much as the moving piece was worth before the capture. A different piece left hanging still counts. The reference does not read detector or composer evidence. The missed-capture omission rule still applies only to the trust holdout, and the separate motif reference is unchanged.
+
+The same five pinned corpora were replayed offline with the detector from #367. Run `uv run --frozen python -m spot64.learning.evaluation.real_games --check`; use `measure` on `TACTICS_HOLDOUT_CORPUS` and `MOTIF_HOLDOUT_CORPUS` for the two descriptive rows the CLI does not print. The historical reference functions and the recordings remain unchanged. The old-reference column reproduces the post-fix results from #367 (`ce32a76a325b548da09e48c07a4775e397d1ee29`); the new column records a separate measurement, not a new holdout. The check evaluates the declared precision and support thresholds, not fixed counts.
+
+| Corpus | TP / FP / FN old → corrected | Support | Precision old → corrected | Recall old → corrected | Numeric gate |
+| --- | --- | ---: | --- | --- | --- |
+| Original40 | 58 / 8 / 23 → 58 / 8 / 10 | 66 | 0.879 → 0.879 | 0.716 → 0.853 | pass → pass |
+| Fresh80 | 113 / 11 / 42 → 113 / 11 / 21 | 124 | 0.911 → 0.911 | 0.729 → 0.843 | pass → pass |
+| Trust holdout | 99 / 12 / 43 → 99 / 12 / 23 | 111 | 0.892 → 0.892 | 0.697 → 0.811 | pass → pass |
+| Tactics holdout | 103 / 8 / 36 → 103 / 8 / 12 | 111 | 0.928 → 0.928 | 0.741 → 0.896 | pass → pass |
+| Motif holdout | 93 / 9 / 43 → 93 / 9 / 22 | 102 | 0.912 → 0.912 | 0.684 → 0.809 | pass → pass |
+
+The corrected reference removes 99 false negatives without changing any prediction or other code's counts. No trust decision changes: hanging-piece trust still uses Original40, and the other four rows are descriptive. The declared gates and confirmed-mate material suppression passed. The higher measured recall reflects the reference correction, not a detector change or evidence of better teaching.
