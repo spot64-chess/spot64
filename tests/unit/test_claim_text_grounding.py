@@ -154,6 +154,9 @@ CORRECT = [
     (MISSED_CAPTURE, "The swing is 850 centipawns."),
     (MISSED_CAPTURE, "Your bishop to g5 wins the queen."),
     (MISSED_CAPTURE, "A swing of 8.4 pawns is within the stated tolerance."),
+    (MISSED_CAPTURE, "The queen is worth 9 pawns."),
+    (MISSED_CAPTURE, "Bxg5 wins the queen, which is worth 9 pawns."),
+    (MISSED_CAPTURE, "Bxg5 wins the queen which is worth 9 pawns."),
     (ALLOWED_MATE, "After g4, Black replies Qh4#, mate in 1."),
     (ALLOWED_MATE, "Your move g4 allows the opponent's queen to h4 with checkmate."),
     (ALLOWED_MATE, "It is White's turn, and g2g4 allows mate in one."),
@@ -205,6 +208,7 @@ ADVERSARIAL = [
     (MISSED_CAPTURE, "The evaluation drops to 7.4.", "evaluation_not_supported"),
     (MISSED_CAPTURE, "The evaluation is –2.3.", "evaluation_not_supported"),
     (MISSED_CAPTURE, "Bxg5, scored 0.41, keeps the queen safe.", "evaluation_not_supported"),
+    (MISSED_CAPTURE, "The queen is worth 5 pawns.", "material_not_supported"),
     # Chess tokens outside the grammar.
     (MISSED_CAPTURE, "White is completely winning here.", "unparsed_chess_token"),
     (MISSED_CAPTURE, "Play Ng1-f3 now.", "unparsed_chess_token"),
@@ -249,8 +253,17 @@ def test_evaluation_tolerance_boundary() -> None:
     assert raised.value.reason == "evaluation_not_supported"
 
 
-def test_text_without_chess_predicates_passes() -> None:
-    _validate(MISSED_CAPTURE, "Pause to compare the two ideas.")
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Pause to compare the two ideas.",
+        "Stay calm and don't get distracted.",
+        "Keep pushing forward with your plan.",
+        "The swing is 8.50 pawns. It stings.",
+    ],
+)
+def test_text_without_chess_predicates_passes(text: str) -> None:
+    _validate(MISSED_CAPTURE, text)
 
 
 @pytest.mark.parametrize(
@@ -261,11 +274,79 @@ def test_text_without_chess_predicates_passes() -> None:
         "This is the best plan.",
         "The bishop defends everything.",
         "You chose wisely because it was stronger.",
+        "Bxg5 lures the queen away.",
+        "Nf3 pulls the king out.",
+        "Bxg5 drives the queen back.",
+        "Nf3 chases the queen.",
+        "Nf3 coaxes the queen forward.",
+        "Nf3 goes after the queen.",
+        "Bxg5 takes aim at the queen.",
+        "Nf3 closes in on the queen.",
+        "The queen is lured away.",
+        "After Bxg5, the queen runs away.",
+        "After Bxg5 the queen must retreat.",
+        "Bxg5! The queen must retreat.",
+        "The queen is tempted forward.",
+        "The queen runs away.",
+        "Bxg5 is after the queen.",
+        "Bxg5 is   after the queen.",
+        "The queen, after Bxg5, runs away.",
+        "The queen with Bxg5 runs away.",
+        "Bxg5 is about the queen.",
+        "Bxg5 is beyond the queen.",
+        "Bxg5 is through the queen.",
+        "Bxg5 involves the queen.",
+        "Watch how the queen gets chased.",
+        "Notice that the queen must retreat.",
+        "See how the queen runs away.",
+        "Keep an eye on the queen. Bxg5 lures it away.",
+        "Bxg5 wins the queen, and it runs away.",
+        "Bxg5 wins the queen, luring it out.",
+        "Bxg5 wins the queen: it runs away.",
+        "Bxg5 wins the queen (which runs away).",
+        "Bxg5 wins the queen when the king runs away.",
+        "Bxg5 wins the queen since the king is lured out.",
+        "Bxg5 wins the queen or lures the king out.",
+        "Bxg5 wins the queen in a way that lures the king out.",
+        "Bxg5 wins the queen, with the king lured out.",
+        "Nf3 chases him.",
+        "Bxg5 chases them.",
+        "Nf3 chases it.",
+        "Bxg5 wins the queen. It looks like it was lured out.",
+        "They are better prepared, chasing your king.",
+        "Bxg5 captures the queen on g5 and chases the king.",
+        "Bxg5 wins the queen and lures the king out.",
+        "Bxg5 wins the queen because the king is lured out.",
+        "Bxg5 wins the queen as the king runs away.",
+        "Bxg5 wins the queen as it runs away.",
+        "Bxg5 wins the queen after the king runs away.",
+        "Bxg5 wins the queen, then the queen runs away.",
+        "Bxg5 wins the queen then the queen runs away.",
+        "Bxg5 wins the queen and the queen runs away.",
+        "Bxg5 wins the queen, which now runs away.",
+        "Bxg5 wins the queen that runs away.",
+        "Bxg5 wins the queen, so the queen runs away.",
+        "You played Nf3 and lured the queen away.",
+        "Never overlook the queen.",
+        "Use the queen.",
     ],
 )
 def test_unknown_chess_predicate_rejects_claim(text: str) -> None:
     with pytest.raises(GroundedExplanationValidationError) as raised:
         _validate(MISSED_CAPTURE, text)
+    assert raised.value.reason == "unrecognised_claim"
+
+
+def test_capture_and_material_clauses_must_each_match_the_evidence() -> None:
+    with pytest.raises(GroundedExplanationValidationError) as raised:
+        _validate(HANGING_PIECE, "The c7 pawn captures on a6 and wins a bishop worth 3 pawns.")
+    assert raised.value.reason == "move_not_verified"
+
+
+@pytest.mark.parametrize("pronoun", ["it", "he", "she", "they", "him", "her", "them"])
+def test_unread_pronoun_to_previously_checked_piece_falls_back(pronoun: str) -> None:
+    with pytest.raises(GroundedExplanationValidationError) as raised:
+        _validate(MISSED_CAPTURE, f"Bxg5 captures the queen on g5. Bxg5 lures {pronoun} away.")
     assert raised.value.reason == "unrecognised_claim"
 
 

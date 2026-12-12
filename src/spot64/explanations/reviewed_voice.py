@@ -11,7 +11,7 @@ from spot64.explanations.assembly import run_with_explanation_provider
 from spot64.explanations.group_lines import MoveIdea
 from spot64.explanations.sentence_evidence import SentenceClaim, SentenceProof
 from spot64.explanations.slots import Slot, SlotCatalogue, render
-from spot64.explanations.validator import GroundedExplanationValidationError, render_slot_text
+from spot64.explanations.validator import GroundedExplanationValidationError
 from spot64.explanations.voice import NarratorVoice, with_voice
 from spot64.explanations.weak_squares import WeakSquare
 from spot64.providers.llm import (
@@ -161,7 +161,8 @@ async def generate_reviewed_claim(
             "Expected one offered frame", reason="unsupported_claim"
         )
     frame = choices[claim.text]
-    text = render_slot_text(" ".join(frame.parts), slots, ref)
+    # The whole frame was chosen verbatim; all chess statements come from the checked idea.
+    text = render(" ".join(frame.parts), slot_values)
     proofs: list[SentenceProof] = []
     for part in frame.parts:
         if isinstance(idea, MoveIdea):

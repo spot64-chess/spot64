@@ -866,7 +866,9 @@ def _slot_as_material(prose: str) -> str | None:
     return None
 
 
-def unsupported_claim(prose: str, facts: ClaimFacts) -> RejectedClaim | None:
+def unsupported_claim(
+    prose: str, facts: ClaimFacts, *, read_spans: list[tuple[int, int]] | None = None
+) -> RejectedClaim | None:
     """The first claim in ``prose`` that is negated or no fact supports, else ``None``.
 
     The validator runs it after the vocabulary rule, and it only adds
@@ -891,6 +893,8 @@ def unsupported_claim(prose: str, facts: ClaimFacts) -> RejectedClaim | None:
                 continue  # "the evaluation is down {eval} pawns": a score, not material
             if not supported(claim, facts, about_best=_about_best(prose, match)):
                 return RejectedClaim(match[0].strip(), negated=False)
+            if read_spans is not None:
+                read_spans.append(match.span())
         remaining = pattern.sub(lambda match: " " * len(match[0]), remaining)
     return None
 
@@ -957,6 +961,7 @@ def unrecognised_predicate(prose: str, names: Iterable[str] = ()) -> str | None:
     blanks the claim rules' matches, then the fact ``names`` code chose (a
     mistake class, a tactic, a factor name). It decides recognition only:
     ``unsupported_claim`` checks the matched claims against the facts.
+    Naming a fact alone does not read a predicate.
     """
     remaining = prose
     for rule, _ in CLAIM_RULES:
@@ -967,8 +972,9 @@ def unrecognised_predicate(prose: str, names: Iterable[str] = ()) -> str | None:
         remaining = re.sub(
             rf"\b{words}\b", lambda match: " " * len(match[0]), remaining, flags=re.I
         )
-    found = CLAIM_PREDICATE.search(remaining)
-    return " ".join(found[0].split()) if found else None
+    if found := CLAIM_PREDICATE.search(remaining):
+        return " ".join(found[0].split())
+    return None
 
 
 __all__ = [
