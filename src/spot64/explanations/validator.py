@@ -341,7 +341,7 @@ _PAWN_UNIT_AFTER_SLOT = re.compile(
 # Keep a temporal lead-in ("After {played}, ...") with its predicate. A
 # contrast or new sentence, however, can independently describe another branch.
 _CLAUSE_BOUNDARY = re.compile(
-    r"[.!?;\n]+|\b(?:but|whereas|while)\b"
+    r"[.!?;]+|\b(?:but|whereas|while)\b"
     r"|,\s*(?:and\s+)?(?=(?:after|before|with)\s+\{)"
     r"|\band\s+(?=(?:after|before|with)\s+\{)"
     r"|\band\s+(?=\{(?:played|best|move:[^}]+)\}\s+(?:was|is|would|wins|loses)\b)",
@@ -1236,7 +1236,7 @@ _PIECE_PRONOUN = re.compile(rf"\b{_PRONOUN_WORD}\b", re.I)
 _FACTOR_NAMES = frozenset((*GROUP_NAMES.values(), *TERM_NAMES.values()))
 _PIECE_RELATIVE = re.compile(
     rf"(?:\s+(?:on|from)\s+(?:{SQUARE_TOKEN}|\{{\s*square:[^}}]+\}}))?"
-    r"[^\w.!?;{}\n]+(which|that)\b",
+    r"[^\w.!?;{}]+(which|that)\b",
     re.I,
 )
 # Dummy "it" introducing a complement, or complete tone about human experience
@@ -2049,7 +2049,7 @@ def _mate_in(match: re.Match[str], facts: _ClaimEvidence) -> None:
 
 
 _WORTH_SUBJECT = re.compile(
-    r"\b(?:queen|rook|bishop|knight|pawn)\b"
+    rf"\b{_COLOUR}(?:queen|rook|bishop|knight|pawn)\b(?:\s+on\s+{_SQ}\b)?"
     r"(?:\s*,?\s*(?:which|that)\b)?\s+(?:is\s+)?worth\s*$",
     re.I,
 )
@@ -2398,14 +2398,18 @@ def _piece_captures(match: re.Match[str], facts: _ClaimEvidence) -> None:
     origin = chess.parse_square(match["origin"])
     target = chess.parse_square(match["target"])
     piece_type = _PIECE_TYPES[match["piece"].lower()]
-    if not any(
-        fact.move.from_square == origin
+    matching = [
+        fact
+        for fact in facts.moves
+        if fact.move.from_square == origin
         and fact.move.to_square == target
         and fact.piece.piece_type == piece_type
         and fact.board.is_capture(fact.move)
-        for fact in facts.moves
-    ):
+    ]
+    _check_piece(facts, piece_type, None, origin, match[0], match)
+    if not matching:
         raise _reject("move_not_verified", f"describes a capture outside evidence: {match[0]!r}")
+    _check_move_anchor(match, facts, matching)
 
 
 def _square_piece(match: re.Match[str], facts: _ClaimEvidence) -> None:

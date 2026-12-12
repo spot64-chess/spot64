@@ -503,6 +503,8 @@ def _check(text: str, line: tuple[str, ...] = ()) -> None:
         "After Bxg5 you would be up 9 points of material.",
         "Material is equal before the capture.",
         "After Nf3 Qxg2, the queen attacks the rook on h1.",
+        "After Nf3, the g5 queen captures on g2.",
+        "After Nf3, the queen attacks the bishop on c1.",
         "Qxg2 attacks the undefended rook on h1.",
         "Your bishop on c1 attacks the queen on g5.",
         "After Bxg5 Nf6 Bxf6, Black is down a queen and a knight in material.",
@@ -534,7 +536,10 @@ def test_continuation_line_is_citable() -> None:
         # narrated move along the line: each balance or attack is checked there.
         ("After Bxg5 Nf6 Bxf6, Black is down a queen.", "material_not_supported"),
         ("Your opponent is ahead in material after Bxg5.", "material_not_supported"),
-        ("After Nf3 the queen takes on g2 and attacks the knight on b1.", "threat_not_supported"),
+        ("After Nf3 the queen takes on g2 and attacks the bishop on c1.", "threat_not_supported"),
+        ("After Bxg5 Nf6, the g5 queen captures on g2.", "piece_not_on_square"),
+        ("After Bxg5, the g5 queen captures on g2.", "piece_not_on_square"),
+        ("After Nf3 Qxg2 Rg1, the g5 queen captures on g2.", "piece_not_on_square"),
         # No rule checks which piece "takes on g2" (before #321 "the king takes
         # on g2" passed too), so a piece narrated that way is unread.
         ("After Nf3 the queen takes on g2 and attacks the rook on h1.", "unrecognised_claim"),
