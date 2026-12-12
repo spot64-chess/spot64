@@ -47,6 +47,9 @@ _KNIGHT_FORK = ("r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1", ("b5c7",))
 _DISCOVERED_SKEWER = ("4r3/8/8/4k3/8/8/4N3/4R1K1 w - - 0 1", ("e2c1",))
 _DISCOVERED_ATTACK = ("4q2k/8/8/8/8/8/4N3/4R1K1 w - - 0 1", ("e2c1",))
 _WEAK_ENTRY = ("8/5p2/7k/8/8/8/8/K3R3 b - - 0 1", ("f7f5", "e1e6"))
+# Rank boundaries of the weak-square zone: White's 5th rank counts, its 4th doesn't.
+_WEAK_FIFTH_RANK = ("8/8/8/7k/8/8/8/K3R3 w - - 0 1", ("e1e5",))
+_WEAK_FOURTH_RANK = ("8/8/8/8/7k/8/8/K3R3 w - - 0 1", ("e1e4",))
 _CONCEPT_EDGE_FENS = (
     "7k/8/8/8/Pp6/8/8/7K b - a3 0 1",  # legal en passant
     "4k3/P7/8/8/8/8/8/4K3 w - - 0 1",  # all four promotions
@@ -64,7 +67,7 @@ _CONCEPT_EDGE_LINES = {
     "skewer": (_DISCOVERED_SKEWER,),
     "discovered_attacks": (_DISCOVERED_ATTACK, _DISCOVERED_SKEWER),
     "move_concepts": (_KNIGHT_FORK, _DISCOVERED_SKEWER, _DISCOVERED_ATTACK),
-    "find_weak_square": (_WEAK_ENTRY,),
+    "find_weak_square": (_WEAK_ENTRY, _WEAK_FIFTH_RANK, _WEAK_FOURTH_RANK),
 }
 
 

@@ -9,3 +9,5 @@
 {"property":"concept_mirror","name":"back-rank-two-mates","finder":"back_rank_weakness","fen":"k2r4/8/8/8/8/4r3/5PPP/6K1 b - - 0 1","concept":"back_rank_weakness"}
 {"property":"concept_mirror","name":"overload-distinct-unguarded-target","finder":"overloaded_pieces","fen":"k7/3q4/8/1n6/8/7b/8/1R4KR w - - 0 1","concept":"overloading"}
 {"property":"concept_mirror","name":"exchange-equal-value-recaptures","finder":"static_exchange","fen":"8/4k3/3N4/2Bp2n1/8/8/4K1B1/8 b - - 0 1","move":"g5e4","value":-3}
+{"property":"concept_mirror","name":"weak-square-entry-on-fifth-rank","finder":"find_weak_square","fen":"8/8/8/7k/8/8/8/K3R3 w - - 0 1","line":["e1e5"],"cp_white":50,"entry":"e5"}
+{"property":"concept_mirror","name":"weak-square-no-entry-on-fourth-rank","finder":"find_weak_square","fen":"8/8/8/8/7k/8/8/K3R3 w - - 0 1","line":["e1e4"],"cp_white":50}
