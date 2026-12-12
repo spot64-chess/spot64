@@ -281,3 +281,19 @@ The same five pinned corpora were replayed offline with the detector from #367. 
 | Motif holdout | 93 / 9 / 43 → 93 / 9 / 22 | 102 | 0.912 → 0.912 | 0.684 → 0.809 | pass → pass |
 
 The corrected reference removes 99 false negatives without changing any prediction or other code's counts. No trust decision changes: hanging-piece trust still uses Original40, and the other four rows are descriptive. The declared gates and confirmed-mate material suppression passed. The higher measured recall reflects the reference correction, not a detector change or evidence of better teaching.
+
+## Played checks: corrected reference replay (#326)
+
+The corrected missed-check reference requires the learner to have played a different move from the winning check at the start of the deep line. For example, at move index 59 in <https://lichess.org/ui2g2idg>, Black played `Qc2+` (`a4c2`), the reference line's first move, so the check was not missed. The reference uses the recorded move and deep line, not detector or composer evidence. The recapture correction and the trust holdout's missed-capture rule are unchanged.
+
+The same five pinned corpora were replayed offline with the recapture-corrected reference from `aeb0d33` and with the additional played-check correction. Run `uv run --frozen python -m spot64.learning.evaluation.real_games --check`; use `measure` on `TACTICS_HOLDOUT_CORPUS` and `MOTIF_HOLDOUT_CORPUS` for the two descriptive missed-check rows the CLI does not print. The historical reference functions, recordings and previous results remain unchanged.
+
+| Corpus | TP / FP / FN old → corrected | Support | Precision old → corrected | Recall old → corrected | Numeric gate |
+| --- | --- | ---: | --- | --- | --- |
+| Original40 | 25 / 4 / 12 → 25 / 4 / 11 | 29 | 0.862 → 0.862 | 0.676 → 0.694 | pass → pass |
+| Fresh80 | 68 / 6 / 21 → 68 / 6 / 20 | 74 | 0.919 → 0.919 | 0.764 → 0.773 | pass → pass |
+| Trust holdout | 61 / 3 / 28 → 61 / 3 / 24 | 64 | 0.953 → 0.953 | 0.685 → 0.718 | pass → pass |
+| Tactics holdout | 45 / 1 / 30 → 45 / 1 / 29 | 46 | 0.978 → 0.978 | 0.600 → 0.608 | pass → pass |
+| Motif holdout | 31 / 2 / 14 → 31 / 2 / 13 | 33 | 0.939 → 0.939 | 0.689 → 0.705 | pass → pass |
+
+The corrected reference removes eight false negatives without changing any prediction, other code's counts or trust decision. Missed-check trust still uses Original40; the other four rows are descriptive. The declared gates and confirmed-mate material suppression passed. The higher measured recall reflects the reference correction, not a detector change or evidence of better teaching.
