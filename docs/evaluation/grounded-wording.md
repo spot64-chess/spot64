@@ -1,6 +1,10 @@
 # Grounded wording: measured false acceptances and false rejections
 
-A model-written explanation is shown only when the validator can check every chess statement in it against the cited evidence or the board ([narrator pipeline](../narrator-pipeline.md)). Anything it can't check falls back to the code-written template. This page measures how often the validator accepts a false statement and how often it rejects a true one, on cases its authors did not label, and what the stricter checks cost on recorded model output (issue #311).
+For lessons, Ollama now chooses complete sentences that Spot64 checks against the cited evidence or the board. A reply containing prose, or any invalid sentence choice, falls back to the built-in explanation. This closes the local lesson path to the extra predicates reported in [#352](https://github.com/spot64-chess/spot64/issues/352); it does not change the hosted prose validator or its other callers.
+
+If a sentence's built-in wording changes, an older lesson keeps its saved wording, but **Show evidence** can report evidence as unavailable when more than one search line begins with the saved moves and the reader can no longer identify the original line.
+
+The measurements below are for that original prose path ([#311](https://github.com/spot64-chess/spot64/issues/311)), not a test of a model's sentence choices. In the [#321 offline replay](https://github.com/spot64-chess/spot64/issues/321#issuecomment-7652554820), the 12-sentence menu covered every fact in 862 of 1,392 previously accepted explanations (61.9%) without factor pairs, and 1,119 (80.4%) with up to two pairs. A pair gives the absolute contribution on each branch instead of stating a difference, so each sentence has its own replay. Raising the cap to 14 or 16 covered 1,153 (82.8%) and 1,166 (83.8%), below the 90.8% reference that allowed every qualifying factor comparison. The cap stays at 12. See the [narrator pipeline](../narrator-pipeline.md) for the current contract.
 
 ## Independently labelled cases
 
@@ -34,7 +38,7 @@ The first measurement found three false acceptances. #311 fixed all three before
 
 ### What the false rejections are
 
-70 of the 72 false rejections are `chess_token_outside_slot`. The labeller wrote squares and moves in plain text, for example "You take the black knight on d4". On the slot path, which is the only path model-written text takes, the model must name every square, move and number through a slot, and the narrator prompt says so. These sentences are true but break that rule, so they fall back to the template by design. The rule predates #311.
+70 of the 72 false rejections are `chess_token_outside_slot`. The labeller wrote squares and moves in plain text, for example "You take the black knight on d4". On the measured prose path, the model must name every square, move and number through a slot, and the narrator prompt says so. These sentences are true but break that rule, so they fall back to the template by design. The rule predates #311.
 
 The labelled set holds only four buildable accept-labelled sentences that keep the slot rule. Two are accepted and two rejected:
 

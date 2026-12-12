@@ -46,7 +46,11 @@ from spot64.providers.llm.config import (
     bounded_int,
     max_concurrent_calls,
 )
-from spot64.providers.llm.contracts import ExplanationRequest, GeneratedExplanation
+from spot64.providers.llm.contracts import (
+    ExplanationRequest,
+    FrameChoiceRequest,
+    GeneratedExplanation,
+)
 
 LOCAL_OLLAMA_BASE_URL = "http://127.0.0.1:11434"
 _PROBE_SECONDS = 4.0
@@ -254,17 +258,23 @@ class LocalOllamaExplanationProvider:
             raise ExplanationConsentWithdrawn("Local Ollama consent changed before dispatch")
 
     async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
+        return await self._call(lambda adapter: adapter.generate(request))
+
+    async def choose_frames(self, request: FrameChoiceRequest) -> object:
+        return await self._call(lambda adapter: adapter.choose_frames(request))
+
+    async def _call[T](self, run: Callable[[OllamaExplanationAdapter], Awaitable[T]]) -> T:
         limits = self.limits
         if not CALL_SLOTS.try_acquire(limits.max_concurrent_calls):
             raise LLMProviderError("Local Ollama is busy with other explanations")
         try:
-            return await self._generate(request, limits)
+            return await self._generate(run, limits)
         finally:
             CALL_SLOTS.release()
 
-    async def _generate(
-        self, request: ExplanationRequest, limits: LocalOllamaLimits
-    ) -> GeneratedExplanation:
+    async def _generate[T](
+        self, run: Callable[[OllamaExplanationAdapter], Awaitable[T]], limits: LocalOllamaLimits
+    ) -> T:
         try:
             async with (
                 asyncio.timeout(limits.operation_seconds),
@@ -273,12 +283,13 @@ class LocalOllamaExplanationProvider:
                 if not _permitted_name(self._model) or self._model not in await _models(client):
                     raise LLMProviderError("Local Ollama model is not installed locally")
                 client.event_hooks["request"].append(self._authorize_dispatch)
-                return await OllamaExplanationAdapter(
+                adapter = OllamaExplanationAdapter(
                     base_url=LOCAL_OLLAMA_BASE_URL,
                     model=self._model,
                     client=client,
                     context_tokens=limits.context_tokens,
-                ).generate(request)
+                )
+                return await run(adapter)
         except (httpx.TimeoutException, TimeoutError) as error:
             raise ExplanationDeadlineError("Local Ollama explanation timed out") from error
         except (httpx.HTTPError, ValueError, RecursionError) as error:

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import re
+from functools import partial
 from typing import Any
 
 import chess
@@ -19,10 +20,11 @@ from spot64.chess.analysis.models import PersistedLessonOpportunity
 from spot64.chess.games.models import Game
 from spot64.explanations.move_text import DisplayedLine
 from spot64.explanations.score_text import supports_stated_score
-from spot64.explanations.settings import LocalNarratorProvider
+from spot64.explanations.settings import OPERATOR_LLM_CONFIG, LocalNarratorProvider
 from spot64.learning.diagnosis.detectors.registration import register_seeded_detectors
 from spot64.learning.plugins.registry import PluginRegistry
 from spot64.providers.llm import ExplanationRequest, GeneratedExplanation
+from spot64.providers.llm.contracts import FrameChoiceRequest
 
 # 1. f3 e5 2. g4 Qh4#, the review's game, and its mirror 1. g4 e5 2. f3 Qh4#.
 FOOLS_MATE = ["f2f3", "e7e5", "g2g4", "d8h4"]
@@ -33,7 +35,7 @@ _LINE = re.compile(r"\{line:(L\d+)\} = .*\[moves for reference: (?P<moves>[^\]]*
 class _Narrator:
     """Only the model's generate is a stub. Validation and saving are real."""
 
-    model_identity = "ollama/fixture"
+    model_identity = "openai/replay-fixture"
 
     def __init__(self, template: str) -> None:
         self.template = template
@@ -65,6 +67,18 @@ class _Narrator:
                 ]
             }
         )
+
+
+@pytest.fixture
+def hosted_job(monkeypatch: pytest.MonkeyPatch, hosted_lesson_options):
+    def install(template: str) -> None:
+        monkeypatch.setattr(
+            jobs,
+            "resolve_explanation",
+            partial(jobs.resolve_explanation, **hosted_lesson_options(_Narrator(template))),
+        )
+
+    return install
 
 
 @pytest.mark.asyncio
@@ -108,14 +122,15 @@ class _Narrator:
 async def test_new_narrated_claim_keeps_its_replay(
     client: TestClient,
     db_session: Session,
-    monkeypatch: pytest.MonkeyPatch,
+    hosted_job,
     moves: list[str],
     template: str,
     shown: str,
     line: str | None,
 ) -> None:
-    game, token = await _analyse(client, db_session, monkeypatch, moves, template)
-    lessons = _lessons(client, game, token)
+    hosted_job(template)
+    game, token = await _analyse(client, db_session, moves)
+    lessons = _lesson_response(client, game, token)["lessons"]
     assert len(lessons) == 1
     claim = lessons[0]["explanation"]["claims"][0]
     assert claim["text"] == shown
@@ -134,11 +149,10 @@ async def test_new_narrated_claim_keeps_its_replay(
 async def test_edited_saved_text_falls_back_to_text_only(
     client: TestClient,
     db_session: Session,
-    monkeypatch: pytest.MonkeyPatch,
+    hosted_job,
 ) -> None:
-    game, token = await _analyse(
-        client, db_session, monkeypatch, FOOLS_MATE, "{move:?:e4} is the better move."
-    )
+    hosted_job("{move:?:e4} is the better move.")
+    game, token = await _analyse(client, db_session, FOOLS_MATE)
     opportunity = db_session.exec(
         select(PersistedLessonOpportunity).where(PersistedLessonOpportunity.game_id == game.id)
     ).one()
@@ -152,24 +166,69 @@ async def test_edited_saved_text_falls_back_to_text_only(
     db_session.add(opportunity)
     db_session.commit()
 
-    lessons = _lessons(client, game, token)
+    lessons = _lesson_response(client, game, token)["lessons"]
     assert len(lessons) == 1
     claim = lessons[0]["explanation"]["claims"][0]
     assert claim["text"] == edited
     assert claim["line"] == []
 
 
-async def _analyse(
-    client: TestClient,
-    db_session: Session,
-    monkeypatch: pytest.MonkeyPatch,
-    moves: list[str],
-    template: str,
-) -> tuple[Game, str]:
+@pytest.mark.asyncio
+async def test_local_frame_job_saves_and_replays_each_chosen_sentence(
+    client: TestClient, db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv(OPERATOR_LLM_CONFIG, raising=False)
+    opener = "Take a closer look."
+    played = "You played g4."
+    lead = "After g4, your opponent can force mate in 1."
+
+    class Chooser:
+        model_identity = "ollama/frame-fixture"
+
+        async def choose_frames(self, request: FrameChoiceRequest) -> object:
+            offered = {
+                text: int(id_)
+                for row in request.messages[-1].content.splitlines()
+                if (id_ := row.partition(". ")[0]).isdigit()
+                if (text := row.partition(". ")[2])
+            }
+            return {"frames": [offered[played], offered[lead]], "opener": offered[opener]}
+
     async def provider(*_: object) -> LocalNarratorProvider:
-        return LocalNarratorProvider(_Narrator(template))
+        return LocalNarratorProvider(Chooser())
 
     monkeypatch.setattr(jobs, "read_local_explanation_provider", provider)
+    game, token = await _analyse(client, db_session, FOOLS_MATE)
+    row = db_session.exec(
+        select(PersistedLessonOpportunity).where(PersistedLessonOpportunity.game_id == game.id)
+    ).one()
+    assert row.explanation_sentence_proofs == [
+        [[len(opener), "advice"]],
+        [[len(played), 1]],
+        [[len(lead), 2]],
+    ]
+    body = _lesson_response(client, game, token)
+    [lesson] = body["lessons"]
+    lesson_id = lesson["lesson_id"]
+    assert lesson["explanation"]["text"] == f"{opener} {played} {lead}"
+    assert body["explanation_outcomes"][lesson_id] == {
+        "kind": "accepted",
+        "model": "ollama/frame-fixture",
+        "reason": None,
+    }
+    sentences = body["explanation_sentences"][lesson_id]
+    assert [(sentence["text"], sentence["kind"], sentence["moves"]) for sentence in sentences] == [
+        (opener, "advice", []),
+        (played, "line", ["g2g4"]),
+        (lead, "line", ["g2g4", "d8h4"]),
+    ]
+    board = chess.Board(sentences[-1]["origin_fen"])
+    for move in sentences[-1]["moves"]:
+        board.push_uci(move)
+    assert board.is_checkmate()
+
+
+async def _analyse(client: TestClient, db_session: Session, moves: list[str]) -> tuple[Game, str]:
     registry = PluginRegistry()
     register_seeded_detectors(registry)
     token = client.post("/v1/players", json={"id": "narrated"}).json()["access_token"]
@@ -180,15 +239,15 @@ async def _analyse(
     return game, token
 
 
-def _lessons(client: TestClient, game: Game, token: str) -> list[dict[str, Any]]:
+def _lesson_response(client: TestClient, game: Game, token: str) -> dict[str, Any]:
     response = client.get(
         f"/v1/games/{game.id}/learning-opportunities",
         params={"player_id": "narrated"},
         headers={"Authorization": f"Bearer {token}"},
     )
     assert response.status_code == 200
-    lessons: list[dict[str, Any]] = response.json()["lessons"]
-    return lessons
+    body: dict[str, Any] = response.json()
+    return body
 
 
 @pytest.mark.parametrize(

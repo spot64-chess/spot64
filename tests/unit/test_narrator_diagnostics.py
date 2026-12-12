@@ -21,11 +21,12 @@ from spot64.explanations.assembly import (
     template_fallback_counts,
 )
 from spot64.explanations.board_lines import resolve_board_lines_explanation
-from spot64.providers.llm import ExplanationRequest, GeneratedExplanation
+from spot64.providers.llm import LLMProviderError
+from spot64.providers.llm.contracts import FrameChoiceRequest
 from tests.unit.test_board_lines import _claim as _board_claim
 from tests.unit.test_board_lines import _facts as _board_facts
 from tests.unit.test_board_lines import _Provider as _BoardProvider
-from tests.unit.test_claim_text_grounding import MISSED_CAPTURE, _diagnosis, _FixedProvider
+from tests.unit.test_claim_text_grounding import MISSED_CAPTURE, _diagnosis
 
 
 def _delta(
@@ -45,12 +46,37 @@ def _unchanged(before: dict[NarratorPipeline, NarratorCounts], pipeline: Narrato
     return _delta(before, pipeline) == (0, 0, {})
 
 
-async def _lesson(text: str | None) -> ExplanationOutcome:
+@pytest.mark.asyncio
+async def test_missing_local_choice_capability_is_not_counted_as_model_unavailability() -> None:
+    before = narrator_counts()
+    with pytest.raises(TypeError, match="must implement choose_frames"):
+        await resolve_explanation(
+            _diagnosis(),
+            [MISSED_CAPTURE.evidence],
+            MISSED_CAPTURE.fen,
+            local_provider=_BoardProvider(None),
+            environment={},
+        )
+    assert narrator_counts()["lesson"].fallbacks == before["lesson"].fallbacks
+
+
+async def _lesson(choice_kind: str) -> ExplanationOutcome:
+    class ChoiceProvider:
+        model_identity = "ollama/fixture"
+
+        async def choose_frames(self, request: FrameChoiceRequest) -> object:
+            if choice_kind == "provider_error":
+                raise LLMProviderError("model unavailable")
+            return {
+                "frames": [request.frame_ids[0] if choice_kind == "valid" else 0],
+                "opener": None,
+            }
+
     _, outcome = await resolve_explanation(
         _diagnosis(),
         [MISSED_CAPTURE.evidence],
         MISSED_CAPTURE.fen,
-        local_provider=_FixedProvider(text),
+        local_provider=ChoiceProvider(),
         environment={},
     )
     return outcome
@@ -58,26 +84,21 @@ async def _lesson(text: str | None) -> ExplanationOutcome:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("text", "kind", "reason", "expected"),
+    ("choice_kind", "kind", "reason", "expected"),
     [
-        ("You played {played}, but {capture:best}.", "accepted", None, (1, 1, {})),
-        (
-            "Qh5 was the best move.",
-            "rejected",
-            "chess_token_outside_slot",
-            (1, 0, {"chess_token_outside_slot": 1}),
-        ),
-        (None, "provider_error", None, (1, 0, {"provider_error": 1})),
+        ("valid", "accepted", None, (1, 1, {})),
+        ("unknown", "rejected", "unsupported_claim", (1, 0, {"unsupported_claim": 1})),
+        ("provider_error", "provider_error", None, (1, 0, {"provider_error": 1})),
     ],
 )
 async def test_lesson_pipeline_counts_each_outcome(
-    text: str | None, kind: str, reason: str | None, expected: tuple[int, int, dict[str, int]]
+    choice_kind: str, kind: str, reason: str | None, expected: tuple[int, int, dict[str, int]]
 ) -> None:
     before = narrator_counts()
-    outcome = await _lesson(text)
+    outcome = await _lesson(choice_kind)
     assert (outcome.kind, outcome.model, outcome.reason) == (
         kind,
-        _FixedProvider.model_identity,
+        "ollama/fixture",
         reason,
     )
     assert _delta(before, "lesson") == expected
@@ -104,7 +125,7 @@ async def test_lesson_deadline_counts_separately_from_provider_error() -> None:
     class TimedOutProvider:
         model_identity = "ollama/test-narrator"
 
-        async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
+        async def choose_frames(self, request: FrameChoiceRequest) -> object:
             raise TimeoutError
 
     before = narrator_counts()

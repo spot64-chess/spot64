@@ -10,7 +10,11 @@ import pytest
 from chess_lesson_spec import Diagnosis
 from pydantic import ValidationError
 
-from spot64.explanations.facts import MAX_LINE_PLIES
+from spot64.chess.analysis.models import StoredSentenceProofs
+from spot64.explanations.assembly import resolve_explanation
+from spot64.explanations.factor_facts import _learner_values
+from spot64.explanations.factors import evaluate_factors
+from spot64.explanations.facts import MAX_LINE_PLIES, build_narrator_facts
 from spot64.explanations.lesson_frame_proofs import LessonFrameEvidence, SentencePremise
 from spot64.explanations.lesson_frames import (
     LessonFrameOffer,
@@ -20,6 +24,7 @@ from spot64.explanations.lesson_frames import (
 )
 from spot64.explanations.validator import GroundedExplanationValidationError
 from spot64.learning.evidence.models import Evidence
+from spot64.providers.llm.contracts import FrameChoiceRequest
 from tests.unit.test_narrator_facts import _CASES, _FEN, _diagnoses, _missed_capture
 
 
@@ -86,6 +91,7 @@ async def _detected(case_name: str, code: str) -> tuple[Diagnosis, list[Evidence
             "knight-fork-winning-line",
             "tactics.fork.knight",
             "D5",
+            "In the engine’s alternative Nf6, "
             "your knight on f6 attacks the black rook on h5 and the black rook on g8",
             "a missed knight fork",
             {"targets": [{"square": "f6", "piece": "r"}, {"square": "g8", "piece": "r"}]},
@@ -108,7 +114,7 @@ async def test_leads_require_the_detector_and_its_exact_facts(
     offers = build_lesson_frame_offers(diagnosis, evidence, fen)
     first = offers.frames[0]
     assert first.code == lead and text in first.text
-    assert offers.frames[1].code == "M2"
+    assert [frame.code for frame in offers.frames[1:3]] == ["M1", "M3"]
     assert next(f for f in offers.frames if f.code == "L1").text == f"This lesson is about {label}."
     checked = render_lesson_frame_choice({"frames": [first.id], "opener": None}, offers)
     proof = checked.evidence()[0]
@@ -116,7 +122,7 @@ async def test_leads_require_the_detector_and_its_exact_facts(
     changed = build_lesson_frame_offers(
         diagnosis, _with_payload(diagnosis, evidence, **mutation), fen
     )
-    assert changed.frames[0].code == "M2"
+    assert changed.frames[0].code == "M1"
     assert lead not in _codes(changed)
 
 
@@ -126,15 +132,12 @@ def test_score_and_factor_proofs_bind_their_sources_and_both_moments(capture) ->
     frames = {frame.code: frame for frame in offers.frames}
     assert {
         "M1",
-        "M2",
         "M3",
         "E1",
         "E2a",
         "E2b",
-        "E3",
         "E4",
         "F1",
-        "F2",
         "G1",
         "L1",
     } <= frames.keys()
@@ -145,44 +148,33 @@ def test_score_and_factor_proofs_bind_their_sources_and_both_moments(capture) ->
     assert frames["E4"].text.endswith("starting with Bxg5, at +8.50 pawns.")
     assert frames["G1"].claim.line == ("c1g5", "g8f6", "g5f6")
     assert "12 points in your favour" in frames["G1"].text
-    selected = [frames[key].id for key in ("M2", "E1", "E3", "F1", "F2")]
+    selected = [frames[key].id for key in ("D3", "M1", "M3", "E1", "E2b", "E4", "F1")]
     result = render_lesson_frame_choice({"frames": selected, "opener": None}, offers)
     proofs = result.evidence()
     assert all(isinstance(proof, LessonFrameEvidence) for proof in proofs)
-    comparison, change, gap, before_factor, best_factor = proofs
-    assert isinstance(comparison, LessonFrameEvidence)
-    assert [(p.moment, p.moves) for p in comparison.premises] == [
-        ("best", ("c1g5",)),
-        ("played", ("g1f3",)),
-    ]
+    _, played, best, change, after_score, best_score, before_factor = proofs
+    assert played.moves == ["g1f3"] and best.moves == ["c1g5"]
     assert isinstance(change, LessonFrameEvidence)
     assert [(p.source, p.moment, p.moves) for p in change.premises] == [
         ("reply_pass", "after", ("g1f3",)),
         ("fast_pass", "before", ()),
     ]
-    assert isinstance(gap, LessonFrameEvidence)
-    assert gap.text == "The engine scored Bxg5 higher than Nf3 by 8.90 pawns."
-    assert [(p.source, p.moves) for p in gap.premises] == [
-        ("fast_pass", ("c1g5",)),
-        ("reply_pass", ("g1f3",)),
-    ]
+    assert isinstance(after_score, LessonFrameEvidence)
+    assert isinstance(best_score, LessonFrameEvidence)
+    assert [(p.source, p.moves) for p in after_score.premises] == [("reply_pass", ("g1f3",))]
+    assert [(p.source, p.moves) for p in best_score.premises] == [("fast_pass", ("c1g5",))]
     assert isinstance(before_factor, LessonFrameEvidence)
-    assert isinstance(best_factor, LessonFrameEvidence)
     assert "at ply 2" in before_factor.text.lower()
     assert [(p.moment, p.moves) for p in before_factor.premises] == [
         ("played_quiet", ("g1f3", "g5g2")),
         ("before_quiet", ()),
     ]
-    assert [(p.moment, p.moves) for p in best_factor.premises] == [
-        ("played_quiet", ("g1f3", "g5g2")),
-        ("best_quiet", ("c1g5",)),
-    ]
-    assert best_factor.premises[0].source == best_factor.premises[1].source != "fast_pass"
-    assert LessonFrameEvidence.model_validate_json(gap.model_dump_json()) == gap
+    assert before_factor.premises[0].source == before_factor.premises[1].source != "fast_pass"
+    assert LessonFrameEvidence.model_validate_json(best_score.model_dump_json()) == best_score
     illegal = SentencePremise(source="played_move", moment="played", moves=("e8e7",))
     with pytest.raises(ValidationError):
         LessonFrameEvidence.model_validate(
-            gap.model_dump() | {"premises": (gap.premises[0], illegal)}
+            best_score.model_dump() | {"premises": (best_score.premises[0], illegal)}
         )
 
 
@@ -213,14 +205,77 @@ def test_events_do_not_borrow_a_capture_or_mover(capture) -> None:
     assert "B1" not in _codes(offers)  # the only best effect is already the D3 lead
 
 
+def test_factor_pairs_name_and_replay_the_two_measured_endpoints(capture) -> None:
+    diagnosis, evidence = capture
+    root = chess.Board(_FEN)
+    factors = build_narrator_facts(diagnosis, evidence, _FEN).factors
+    assert factors is not None
+    points = {point.point: point.uci for point in factors.points if point.quiet}
+    changes = [change for change in factors.changes if change.compared_with == "best"][:2]
+
+    offers = build_lesson_frame_offers(diagnosis, evidence, _FEN)
+    assert [frame.code for frame in offers.frames[:3]] == ["D3", "M1", "M3"]
+    assert len(offers.factor_pairs) == len(changes) == 2
+    assert points["played"] == ("g1f3", "g5g2") and points["best"] == ("c1g5",)
+    phrases = {
+        "played": "After Qxg2 (ply 2 of the line starting with your move Nf3)",
+        "best": "After Bxg5 in the engine’s alternative",
+    }
+    frames = {frame.id: frame for frame in offers.frames}
+    lead = offers.detector_lead_id
+    for (left, right), change in zip(offers.factor_pairs, changes, strict=True):
+        for only in (left, right):
+            with pytest.raises(GroundedExplanationValidationError, match="both sentences"):
+                render_lesson_frame_choice({"frames": [lead, only], "opener": None}, offers)
+        result = render_lesson_frame_choice({"frames": [lead, right, left], "opener": None}, offers)
+        assert result.explanation.text.endswith(f"{frames[right].text} {frames[left].text}")
+        for branch, proof in zip(("best", "played"), result.evidence()[1:], strict=True):
+            board = root.copy(stack=False)
+            assert proof.moves == list(points[branch])
+            for move in proof.moves:
+                board.push_uci(move)
+            value = _learner_values(evaluate_factors(board), root.turn)[
+                change.kind, change.guide_name
+            ]
+            assert proof.text.startswith(phrases[branch] + ", ")
+            assert proof.text.endswith(
+                f"the {change.name} contribution is {value:+.2f} pawns from your side."
+            )
+
+    # An odd spare slot after the core facts must not offer half a pair.
+    short = build_lesson_frame_offers(diagnosis, evidence, _FEN, limit=4)
+    assert not short.factor_pairs and all(frame.code != "F2" for frame in short.frames)
+    assert build_lesson_frame_offers(diagnosis, evidence, _FEN, limit=5).factor_pairs == ((4, 5),)
+
+
+@pytest.mark.asyncio
+async def test_local_reply_with_only_half_a_factor_pair_saves_no_proofs(capture) -> None:
+    diagnosis, evidence = capture
+    menu = build_lesson_frame_offers(diagnosis, evidence, _FEN)
+    left, right = menu.factor_pairs[0]
+
+    class HalfPair:
+        model_identity = "ollama/fixture"
+
+        async def choose_frames(self, request: FrameChoiceRequest) -> object:
+            assert f"both sentences or neither: {left} and {right}" in request.messages[0].content
+            return {"frames": [menu.detector_lead_id, left], "opener": None}
+
+    proofs: StoredSentenceProofs = []
+    template, _ = await resolve_explanation(diagnosis, evidence, _FEN, environment={})
+    explanation, outcome = await resolve_explanation(
+        diagnosis, evidence, _FEN, local_provider=HalfPair(), environment={}, sentence_proofs=proofs
+    )
+    assert explanation == template and not proofs
+    assert (outcome.kind, outcome.reason) == ("rejected", "unsupported_claim")
+
+
 def test_swapped_branches_do_not_offer_alternative_or_factor(capture) -> None:
     diagnosis, evidence = capture
     swapped = _with_payload(diagnosis, evidence, fast_line=["g1f3"], best_move="g1f3")
     offers = build_lesson_frame_offers(diagnosis, swapped, _FEN, limit=100)
     assert {"M1", "E1", "E2a", "E2b", "L1", "T1"} <= _codes(offers)
-    assert not {"D3", "M2", "M3", "B1", "F1", "F2", "G1", "E3", "E4", "L2", "T2", "T3"} & _codes(
-        offers
-    )
+    assert not {"D3", "M3", "B1", "F1", "F2", "G1", "E4", "L2", "T2", "T3"} & _codes(offers)
 
 
 def test_absent_scores_and_lines_are_not_invented(capture) -> None:
@@ -235,12 +290,14 @@ def test_absent_scores_and_lines_are_not_invented(capture) -> None:
     assert not build_lesson_frame_offers(diagnosis, evidence, chess.STARTING_FEN).frames
 
 
-def test_a_nonpositive_score_gap_does_not_dispute_the_engine_ranking(capture) -> None:
+def test_engine_ranking_and_scores_are_separate_sentences(capture) -> None:
     diagnosis, evidence = capture
     scores = _with_payload(diagnosis, evidence, fast_score_cp=-100, reply_score_cp=40)
     offers = build_lesson_frame_offers(diagnosis, scores, _FEN, limit=100)
-    assert {"M2", "E1", "E4"} <= _codes(offers)
-    assert "E3" not in _codes(offers)
+    choices = {f.code: f.text for f in offers.frames}
+    assert choices["M3"] == "The engine preferred Bxg5."
+    assert choices["E4"].endswith("-1.00 pawns.")
+    assert choices["E2b"].endswith("-0.40 pawns.")
 
 
 @pytest.mark.asyncio
@@ -249,19 +306,21 @@ async def test_engine_continuation_does_not_credit_the_played_mistake() -> None:
         "hanging-and-direct-threat", "board_awareness.hanging_piece"
     )
     offers = build_lesson_frame_offers(diagnosis, evidence, fen)
-    comparison = next(frame for frame in offers.frames if frame.code == "M2")
+    lead_id = offers.detector_lead_id
+    played = next(frame for frame in offers.frames if frame.code == "M1")
+    best = next(frame for frame in offers.frames if frame.code == "M3")
     reply = next(
         frame for frame in offers.frames if frame.code == "R2" and frame.claim.line[0] == "e1e2"
     )
     assert all("continuation beginning with Qe2" not in frame.text for frame in offers.frames)
     result = render_lesson_frame_choice(
-        {"frames": [comparison.id, reply.id], "opener": None}, offers
+        {"frames": [played.id, best.id, reply.id, lead_id], "opener": None}, offers
     )
     assert result.explanation.text.startswith(
-        "You played Qe2; the engine preferred Qd1. "
+        "You played Qe2. The engine preferred Qd1. "
         "After you played Qe2, the engine’s line continues with "
     )
-    assert result.evidence()[1].moves == ["e1e2", "e8e2"]
+    assert result.evidence()[2].moves == ["e1e2", "e8e2"]
 
 
 def test_equal_scores_are_two_observations_not_a_change(capture) -> None:
@@ -284,7 +343,7 @@ def test_long_excerpt_can_show_its_first_move_but_not_its_material_result(captur
     continuation = next(f for f in offers.frames if f.code == "R2" and f.claim.line[0] == pv[0])
     assert continuation.claim.line == tuple(pv[:MAX_LINE_PLIES])
     proof = render_lesson_frame_choice(
-        {"frames": [continuation.id], "opener": None}, offers
+        {"frames": [continuation.id, offers.detector_lead_id], "opener": None}, offers
     ).evidence()[0]
     assert proof.moves == pv[:MAX_LINE_PLIES]
 
@@ -321,8 +380,8 @@ async def test_played_capture_and_hanging_exchange_use_different_victims_and_pre
     assert "the black queen on b3" in played.text
     assert "the white rook on b3" in hanging.text
     assert played.claim.line == ("b1b3",)
-    assert hanging.claim.line == ("b1b3", "c3b3")
-    assert hanging.proof.premises[1].moves == material.claim.line == ("b1b3", "c3b3", "a1b1")
+    assert hanging.claim.line == material.claim.line == ("b1b3", "c3b3", "a1b1")
+    assert hanging.proof.evidence(fen, hanging.claim.line).moves == ["b1b3", "c3b3"]
     assert material.text == (
         "Across your move and the engine’s reply line, "
         "the material swing is 4 points in your favour."
@@ -350,7 +409,7 @@ async def test_mate_scores_keep_the_winner_and_material_is_not_an_evaluation() -
     assert next(f for f in offers.frames if f.code == "E2b").text.endswith(
         "mate in 2 for your opponent."
     )
-    assert not {"E3", "F1", "F2", "G1"} & _codes(offers)
+    assert not {"F1", "G1"} & _codes(offers)
     learner_mate = _with_payload(diagnosis, evidence, fast_score_cp=None, fast_score_mate=2)
     offers = build_lesson_frame_offers(diagnosis, learner_mate, fen, limit=100)
     assert next(f for f in offers.frames if f.code == "E4").text.endswith("mate in 2 for you.")
@@ -383,9 +442,10 @@ async def test_all_fixture_sentences_have_replayable_or_non_chess_proofs() -> No
                     assert isinstance(proof, LessonFrameEvidence)
                     assert claim.text == proof.text
                     assert claim.evidence_ref in diagnosis.evidence_refs
-                    assert claim.line == tuple(proof.moves)
+                    assert claim.line[: len(proof.moves)] == tuple(proof.moves)
                     for premise in proof.premises:
                         assert len(premise.moves) <= MAX_LINE_PLIES
+                        assert claim.line[: len(premise.moves)] == premise.moves
                         replay = chess.Board(proof.origin_fen or board.fen())
                         for uci in premise.moves:
                             assert replay.push_uci(uci)
@@ -412,6 +472,7 @@ def test_choices_are_bound_to_the_menu_and_reject_prose(capture) -> None:
     bad_choices = [
         {"frames": [10_000], "opener": None},
         {"frames": [first.id, first.id], "opener": None},
+        {"frames": [second.id], "opener": None},  # missing the available detector lead
         {"frames": [], "opener": opener.id},
         {"frames": [opener.id], "opener": None},
         {"frames": [first.id], "opener": second.id},

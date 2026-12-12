@@ -24,7 +24,7 @@ from spot64.learning.evidence.models import Evidence
 from spot64.learning.profiling.models import ProfileObservation, SkillState
 from spot64.learning.scheduling.spaced_repetition import ReviewSchedule
 from spot64.providers.engine import ENGINE_CONFIG_ENV
-from spot64.providers.llm import ExplanationRequest, GeneratedExplanation
+from spot64.providers.llm.contracts import FrameChoiceRequest
 from spot64.providers.stockfish.pool import EnginePoolManager
 
 CHECKMATE_FEN = "7k/8/5KQ1/8/8/8/8/8 w - - 0 1"
@@ -309,7 +309,7 @@ def test_coach_diagnostic_uses_template_when_explanation_times_out(
     class SlowProvider:
         model_identity = "ollama/coach-fixture"
 
-        async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
+        async def choose_frames(self, request: FrameChoiceRequest) -> object:
             nonlocal started
             started = True
             loop = asyncio.get_running_loop()

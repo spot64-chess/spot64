@@ -1,6 +1,6 @@
 # Narrator pipeline: how engine variations reach the explanation LLM
 
-The narrator is an optional LLM that words a lesson explanation or an explanation of the Analysis Board's engine lines (section 12). The engine and deterministic detectors decide every chess fact. The LLM receives evidence the server has already composed. The LLM writes no chess token itself: it names facts by slot (`{played}`, `{capture:best}`) and code fills each slot from the facts (section 13). Its output is shown only if `validate_generated_explanation` accepts it. Otherwise the deterministic template is shown.
+The narrator is optional. For lessons, Ollama chooses and orders complete sentences that Spot64 has checked against the engine and detector evidence. An explicitly configured hosted model still uses the lesson slot prompt. The Analysis Board and Game Review keep their existing wording paths. If a model's reply fails its checks, Spot64 keeps the built-in wording.
 
 Paths are relative to the repository root.
 
@@ -23,11 +23,14 @@ flowchart TD
     RE --> TP["TemplateExplanationProvider.explain<br/>always computed first"]
     RE --> NF["build_narrator_facts<br/>explanations/facts.py<br/>JSON, schemas/narrator-facts.schema.json"]
     NF -->|"NarratorFactsError"| TP
-    NF -->|"SPOT64_LLM_CONFIG set"| OP["create_llm_provider<br/>OllamaExplanationAdapter (think false, num_ctx 4096) / HostedExplanationAdapter"]
-    NF -->|"unset + owner grant"| LO["LocalOllamaExplanationProvider<br/>127.0.0.1:11434, SPOT64_LOCAL_LLM_* limits<br/>default 180 s, 256 KiB / 256 KiB, think false, num_ctx 4096"]
+    NF -->|"operator hosted"| OP["HostedExplanationAdapter"]
+    NF -->|"owner grant or operator Ollama"| FM["Offer checked lesson sentences<br/>lesson_frames.py"]
+    FM --> LO["Ollama chooses sentence IDs"]
     GR["OwnerExplanationSettings<br/>explanations/settings.py<br/>api/explanation_settings.py"] --> LO
     OP --> VA["validate_generated_explanation<br/>explanations/validator.py"]
-    LO --> VA
+    LO --> RF["render_lesson_frame_choice"]
+    RF -->|"accepted"| EX
+    RF -->|"invalid choice"| TP
     VA -->|"accepted"| EX["Explanation(text, claims)"]
     VA -->|"GroundedExplanationValidationError"| TP
     OP -->|"LLMProviderError"| TP
@@ -114,7 +117,17 @@ Only codes in `TRUSTED_CODES` (`learning/diagnosis/trust.py:12-21`) reach an exp
 1. Computes `TemplateExplanationProvider().explain(diagnosis, evidence)` first (`assembly.py:135`).
 2. If `SPOT64_LLM_CONFIG` is unset: uses `local_provider` if given, else returns the template (`assembly.py:139-148`).
 3. If it is set: `LLMProviderConfig.from_toml`. With `provider = "template"`, it returns the template. Otherwise `create_llm_provider` builds an adapter. Operator config overrides the owner grant. Steps 2 and 3 are `run_with_explanation_provider`, shared with the Analysis Board path (section 12).
-4. `_attempt_grounded_generation` (`assembly.py:99-112`) builds the grounding context and the request, calls `provider.generate`, and validates the result.
+4. An owner grant or operator Ollama config uses `_attempt_frame_choice`. Explicitly configured hosted lessons use `_attempt_grounded_generation`.
+
+### Ollama lesson choices
+
+`build_lesson_frame_offers` replays evidence and offers up to 12 complete factual sentences, with any detector lead and the played and preferred moves first. A separate list contains optional openers. The prompt gives each sentence a request-local number; it sends no evidence keys, proof moves or slot catalogue. The voice guides the choice, not the wording of a factual sentence.
+
+The model returns `{"frames":[1,3],"opener":null}`: one or more distinct offered factual IDs in the order to display, and either `null` or one offered opener ID. An offered detector lead is required. The opener, if chosen, goes first. Ollama receives an ID-only JSON schema; the server checks the reply again, rejecting prose, extra keys, duplicate IDs, unknown IDs, IDs in the wrong role and incomplete factor pairs. An invalid reply, missing evidence, a provider failure, a deadline or withdrawn consent keeps the built-in explanation without retrying as prose.
+
+Each sentence becomes one LessonSpec claim. **Show evidence** uses the existing per-claim sentence end and proof prefix, or the advice marker for an opener. Played and preferred moves, scores and factor contributions get separate sentences. The menu reserves room for up to two factor pairs after the core facts. A pair gives the factor's contribution in pawns at each line's first quiet position and names the move that reaches it; neither sentence states a difference. The model must choose both or neither. Existing saved lessons, schemas and proof storage are unchanged.
+
+### Hosted lesson wording
 
 `_attempt_grounded_generation` first calls `build_narrator_facts(diagnosis, evidence, fen)` (`explanations/facts.py`). A `NarratorFactsError` (no referenced evidence, unparsable FEN, payload `before_fen` differing from `fen`, referenced items disagreeing on `played_move` or `before_fen`, an illegal played move or stored line, an untaxonomised code) logs a warning and falls back to the template with reason `invalid_evidence`; no provider is called. `fen` is the **before** position in all three callers (`jobs.py`, `analyse.py`, `coach_interruption.py`). `_grounding_context` keeps the referenced evidence, takes the verified lines from the facts (`verified_lines_by_evidence`) and sets `requested_hint_level = 3`.
 
@@ -203,7 +216,7 @@ After-position lines (`focused_line`, `threat_move`, `incoming_threat`) are pref
 
 | Provider | Transport | Output contract | Reference |
 |---|---|---|---|
-| `OllamaExplanationAdapter` | `POST {base_url}/api/chat`, `stream: false`, `think: false` (the narrator must not reason; the benchmark measured every model with it), `format` = `GeneratedExplanation` JSON schema; with `context_tokens`, also `options.num_ctx` | `message.content` parsed by `GeneratedExplanation.model_validate_json`; with `context_tokens`, `prompt_eval_count >= context_tokens` raises `LLMProviderError` (truncated prompt) | `adapters.py` |
+| `OllamaExplanationAdapter` | `POST {base_url}/api/chat`, `stream: false`, `think: false`; `format` is a choice schema over the offered IDs for lessons, or the existing `GeneratedExplanation` schema for other requests. With `context_tokens`, also `options.num_ctx`. | `message.content` is strict JSON for a lesson choice, otherwise the existing `GeneratedExplanation`. With `context_tokens`, a prompt that fills the context is rejected. | `adapters.py` |
 | `HostedExplanationAdapter` | `POST {base_url}/v1/chat/completions`, bearer key from `llm.api_key_environment`, one forced strict function `submit_grounded_explanation` | `tool_calls[0].function.arguments` parsed the same way; `_strict_schema` marks every property required and removes defaults | `adapters.py:110-172` |
 | `LocalOllamaExplanationProvider` | fixed `LOCAL_OLLAMA_BASE_URL = "http://127.0.0.1:11434"`; `_BoundedTransport` (no proxy env, no retries, no redirects, identity encoding only) | lists `/api/tags`, requires the granted model to be installed and not a `*cloud` name or remote entry (`_permitted_name`, `_models`), rechecks consent in a request hook (`_authorize_dispatch`), then delegates to `OllamaExplanationAdapter` with `context_tokens` | `local_ollama.py` |
 
@@ -287,9 +300,11 @@ The slot path does not run the claim grammar. On the slot path an `evidence_ref`
 | `unknown_slot` | a `{...}` names no slot of this position, or braces are malformed (`{played`, `{}`, `{Played}`) |
 | `slot_not_in_evidence` | the slot exists for another evidence item of this position, not the cited one |
 | `chess_token_outside_slot` | the prose outside the slots holds chess content (section 13) |
-| `unsupported_claim` | the prose outside the slots states a relational claim no fact of the cited item supports (section 13, claim rule) |
+| `unsupported_claim` | the prose outside the slots states a relational claim no fact of the cited item supports (section 13, claim rule); a local lesson choice repeats a sentence, names an unknown ID or an ID in the wrong role, omits a required detector lead, or chooses only half of a factor pair |
 | `negated_claim` | the prose outside the slots states a negated relational claim ("you are not up a piece"); no fact records an absence |
-| `unrecognised_claim` | the prose outside the slots holds a chess word or claim that no rule reads (`claims.CLAIM_PREDICATE`), for example "this is a forcing idea" or "you trapped the queen"; an unchecked claim is not shown |
+| `unrecognised_claim` | the prose outside the slots holds a chess word or claim that no rule reads (`claims.CLAIM_PREDICATE`), for example "this is a forcing idea" or "you trapped the queen"; a local lesson reply is valid JSON but not a choice of the required shape |
+
+A local reply that cannot be decoded as strict JSON is a `provider_error`, not a rejection (section 9).
 
 It raises `GroundedExplanationValidationError` with a `reason` code (`REJECTION_REASONS`) on the first failure:
 
@@ -334,13 +349,13 @@ Paths that return the template instead of LLM output:
 | 2 | `[llm] provider = "template"` | `assembly.py:151-152` |
 | 3 | `create_llm_provider` returns `None` (template config only) | `assembly.py:156-157,164-165` |
 | 4 | `NarratorFactsError` from `build_narrator_facts` (section 5); reason `invalid_evidence`, a warning names the cause; no provider is called | `_attempt_grounded_generation`, `assembly.py` |
-| 5 | `LLMProviderError` from `generate`: HTTP error or non-2xx, invalid JSON, wrong shape, schema mismatch, no choices or tool call, wrong function name, prompt filled the Ollama context; local: model not installed or not permitted, request or response over its byte limit, encoded or ambiguous framing, length mismatch. Outcome: `provider_error` | `assembly.py`, `adapters.py`, `local_ollama.py` |
-| 5a | `GroundedExplanationValidationError` (section 8). Outcome: `rejected`, with the validator's reason code | `assembly.py` |
+| 5 | `LLMProviderError` from `generate` or `choose_frames`: HTTP error or non-2xx, invalid JSON (including duplicate object keys in a choice), prose response schema mismatch, no choices or tool call, wrong function name, prompt filled the Ollama context; local: model not installed or not permitted, request or response over its byte limit, encoded or ambiguous framing, length mismatch. Outcome: `provider_error` | `assembly.py`, `adapters.py`, `local_ollama.py` |
+| 5a | `GroundedExplanationValidationError` (section 8), including a reply that decodes as JSON but does not pass the local lesson's choice validation. Outcome: `rejected`, with the validator's reason code | `assembly.py`, `lesson_frames.py` |
 | 5b | `ExplanationConsentWithdrawn` before any request for the explanation is sent. Outcome: `not_attempted` | `assembly.py`, `local_ollama.py` |
 | 6 | `ExplanationDeadlineError`, including the coach's short generation budget. Outcome: `timeout` | `assembly.py`, `coach_interruption.py` |
 | 7 | Consent read raises `SQLAlchemyError`: provider `None`, then path 1 | `settings.py:75-78` |
 
-Failures that do **not** fall back. These propagate to the caller: `ExplanationTemplateError` (raised before any LLM call, because the template is computed first) and `LLMConfigurationError` (bad config file, missing API key env var, non-HTTPS URL, invalid `SPOT64_LOCAL_LLM_*` value).
+Failures that do **not** fall back. These propagate to the caller: `ExplanationTemplateError` (raised before any LLM call, because the template is computed first), `LLMConfigurationError` (bad config file, missing API key env var, non-HTTPS URL, invalid `SPOT64_LOCAL_LLM_*` value), and a wiring error if the selected local lesson provider does not implement `choose_frames`.
 
 `record_narrator_outcome` counts these outcomes in process (section 17). Attempted fallbacks emit `explanation_template_fallback` with the pipeline and reason code, never evidence. The LessonSpec `Explanation` has no field naming its source.
 
@@ -426,7 +441,7 @@ Both requests use the same resolved provider, supplied operator HTTP client and 
 
 ## 13. Fact slots
 
-The narrator writes prose with named slots; code writes every chess token. For example the claim text `You played {played}, but {capture:best}.` renders as `You played Nf3, but Bxg5 captures the black queen on g5.` Module: `src/spot64/explanations/slots.py`.
+On the slot path, the narrator writes prose with named slots; code writes every chess token. For example the claim text `You played {played}, but {capture:best}.` renders as `You played Nf3, but Bxg5 captures the black queen on g5.` Module: `src/spot64/explanations/slots.py`. Ollama lessons use complete sentences instead (section 5).
 
 **Reviewed weak-square helper.** For one standalone line, `theme_for_line` checks the line and calls `voice_reviewed_idea`. Both accept the owner's `local_provider`, operator `environment`, optional operator HTTPX `client` and `voice` override. The result cites the caller's evidence ID and the full checked replay prefix, including moves before the entry square. For a response with multiple generations, check the lines with `reviewed_idea_for_line` first. Run one `run_with_explanation_provider` callback for the response and pass its provider and voice directly to `generate_reviewed_claim`. This keeps all wording within the response's budget.
 
@@ -546,7 +561,7 @@ The output contract is `GeneratedExplanation` claims with `text`, `evidence_ref`
 
 ## 14. Narrator voice
 
-A voice sets the tone and sentence style of the plain words around the slots. It adds no chess fact and asks for no reasoning. Module: `src/spot64/explanations/voice.py`.
+For prose, a voice sets the tone and sentence style of the plain words around the slots. For Ollama lessons, it guides the choice of checked sentences and whether to include an opener. Neither path adds a chess fact or asks the model to reason.
 
 | Voice | Prompt fragment (start) |
 |---|---|
@@ -554,9 +569,9 @@ A voice sets the tone and sentence style of the plain words around the slots. It
 | `terse` | as few plain words as possible; no greetings, praise or filler |
 | `playful` | lively, everyday words; a warm, cheerful tone; short sentences |
 
-**Prompt.** `with_voice` appends one line to the system prompt: the voice fragment, then a fixed sentence that every slot rule applies and that the voice never adds a chess fact. `narrator_system_prompt(voice)` (lessons) and `board_narrator_system_prompt(voice)` (Analysis Board) build it. The facts JSON and slot list do not depend on the voice.
+**Prompt.** For hosted lessons, the Analysis Board and Game Review, `with_voice` adds the voice fragment and a reminder that all slot rules still apply. The facts JSON and slot list do not depend on the voice. For Ollama lessons, `_FRAME_CHOICE_STYLE` in `assembly.py` tells Coach to choose a short, helpful explanation, Terse to use the fewest sentences and no opener, and Playful to choose a short explanation with a fitting opener. Every voice gets the same menu.
 
-**Checks.** The voice does not reach the validator. Every voice uses the same slot path, the same prose rules (`NOTATION`, `CHESS_WORDS` and the vocabulary rule) and the same reason codes (sections 8 and 13). Tests (`tests/unit/test_narrator_voice.py`) check, for each voice, that the prompt builds, that a raw chess claim outside a slot falls back as `chess_token_outside_slot` for lessons and the Analysis Board, and that no fragment matches `CHESS_PROSE` or names reasoning.
+**Checks.** Voice does not change validation. Hosted lesson, Analysis Board and Game Review prose all retain their slot and vocabulary checks. Ollama lessons must still choose valid offered IDs, include any required lead, and choose both or neither sentence of a factor pair (sections 5 and 8).
 
 **Selection.** `run_with_explanation_provider` picks the voice in this order:
 

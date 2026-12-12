@@ -31,7 +31,12 @@ from chess_lesson_spec import Diagnosis
 from pydantic import BaseModel, ConfigDict, Field
 
 from spot64.chess.analysis.models import EngineAnalysis
-from spot64.explanations.factor_facts import FactorFacts, evaluation_cp, mistake_factor_facts
+from spot64.explanations.factor_facts import (
+    FactorFacts,
+    MeasuredPoint,
+    evaluation_cp,
+    mistake_factor_facts,
+)
 from spot64.learning.diagnosis.taxonomy.seeds import SEED_CODES
 from spot64.learning.evidence.composer import PIECE_VALUES
 from spot64.learning.evidence.models import Evidence
@@ -851,6 +856,8 @@ def narrator_factor_facts(
     lines: Sequence[VerifiedLineFacts],
     evaluations: StoredEvaluations,
     swing_cp: int | None,
+    *,
+    measurements: list[MeasuredPoint] | None = None,
 ) -> FactorFacts | None:
     """Factor facts at the three points of the mistake (``factor_facts``).
 
@@ -867,11 +874,16 @@ def narrator_factor_facts(
         point_score=line_point_score(
             evaluations.before, ((line.uci, line.moves) for line in lines)
         ),
+        measurements=measurements,
     )
 
 
 def build_narrator_facts(
-    diagnosis: Diagnosis, evidence: Sequence[Evidence], fen: str
+    diagnosis: Diagnosis,
+    evidence: Sequence[Evidence],
+    fen: str,
+    *,
+    factor_measurements: list[MeasuredPoint] | None = None,
 ) -> NarratorFacts:
     """Compute the narrator's facts for ``diagnosis`` from ``fen`` (before the mistake)."""
     referenced = [item for item in evidence if item.evidence_id in diagnosis.evidence_refs]
@@ -937,7 +949,15 @@ def build_narrator_facts(
         ),
         evidence=tuple(evidence_facts),
         lines=tuple(lines),
-        factors=narrator_factor_facts(before, played, best_move, lines, evaluations, swing_cp),
+        factors=narrator_factor_facts(
+            before,
+            played,
+            best_move,
+            lines,
+            evaluations,
+            swing_cp,
+            measurements=factor_measurements,
+        ),
     )
 
 

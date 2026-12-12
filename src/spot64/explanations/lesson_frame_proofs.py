@@ -52,13 +52,16 @@ class LessonFrameProof(SentenceProof):
     def evidence(self, fen: str, line: Sequence[str]) -> SentenceEvidence:
         if self.through == "advice":
             return SentenceEvidence.advice(self.text)
-        if self.through != len(line):
-            raise ValueError("A frame's claim line must be its exact display proof")
+        if self.through is None or not 0 <= self.through <= len(line):
+            raise ValueError("A frame's display proof must be a prefix of its claim line")
+        if any(tuple(line[: len(p.moves)]) != p.moves for p in self.premises):
+            raise ValueError("A frame's premises must share one replay")
+        display = line[: self.through]
         return LessonFrameEvidence(
             text=self.text,
-            kind="line" if line else "fact",
-            detail=self.detail or (None if line else self.text),
-            origin_fen=fen if line else None,
-            moves=list(line),
+            kind="line" if display else "fact",
+            detail=self.detail or (None if display else self.text),
+            origin_fen=fen if display else None,
+            moves=list(display),
             premises=self.premises,
         )

@@ -4,6 +4,7 @@ before display, always falling back to the template floor on rejection.
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Callable
 from pathlib import Path
@@ -12,9 +13,11 @@ import httpx
 import pytest
 from chess_lesson_spec import Diagnosis
 
+from spot64.chess.analysis.models import StoredSentenceProofs
 from spot64.explanations.assembly import resolve_explanation
 from spot64.learning.evidence.models import Evidence
-from spot64.providers.llm import ExplanationRequest, GeneratedExplanation, LLMProviderError
+from spot64.providers.llm import LLMProviderError
+from spot64.providers.llm.contracts import FrameChoiceRequest
 
 _FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
@@ -85,7 +88,9 @@ async def test_explicit_template_configuration_renders_the_template(tmp_path: Pa
 
 
 @pytest.mark.asyncio
-async def test_grounded_generation_replaces_the_template(tmp_path: Path) -> None:
+async def test_operator_ollama_selects_numbered_sentences_and_saves_each_proof(
+    tmp_path: Path,
+) -> None:
     diagnosis, evidence = _diagnosis_and_evidence()
     config_path = _write_toml(
         tmp_path,
@@ -93,49 +98,51 @@ async def test_grounded_generation_replaces_the_template(tmp_path: Path) -> None
     )
 
     def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        prompt = body["messages"][-1]["content"]
+        played, best = (
+            int(line.partition(". ")[0])
+            for line in prompt.splitlines()
+            if line.endswith(("You played e3.", "The engine preferred Nf3."))
+        )
+        properties = body["format"]["properties"]
+        assert set(properties) == {"frames", "opener"}
+        assert {played, best} <= set(properties["frames"]["items"]["enum"])
         return httpx.Response(
             200,
-            json={
-                "message": {
-                    "content": json.dumps(
-                        {
-                            "claims": [
-                                {
-                                    "text": "The {tactic} on {square:1} was there: "
-                                    "{piece:2} was the target.",
-                                    "evidence_ref": "ev_1",
-                                    "line": ["g1f3"],
-                                    "certainty": "observed",
-                                    "disclosure_level": 1,
-                                }
-                            ]
-                        }
-                    )
-                }
-            },
+            json={"message": {"content": json.dumps({"frames": [best, played], "opener": None})}},
         )
 
+    proofs: StoredSentenceProofs = []
     async with _mocked_client(handler) as client:
-        explanation, _ = await resolve_explanation(
+        explanation, outcome = await resolve_explanation(
             diagnosis,
             evidence,
             _FEN,
             environment={"SPOT64_LLM_CONFIG": str(config_path)},
             client=client,
+            sentence_proofs=proofs,
         )
 
-    # Slots are filled by code.
-    assert explanation.text == (
-        "The knight fork on e7 was there: the black queen on d5 was the target."
-    )
-    assert explanation.claims[0].evidence_ref == "ev_1"
+    assert outcome.kind == "accepted"
+    assert explanation.text == "The engine preferred Nf3. You played e3."
+    assert [(claim.evidence_ref, claim.line) for claim in explanation.claims] == [
+        ("ev_1", ("g1f3",)),
+        ("ev_1", ("e2e3",)),
+    ]
+    assert proofs == [[(len("The engine preferred Nf3."), 1)], [(len("You played e3."), 1)]]
     # The rule-built text stays beside the narrated one (LessonSpec 1.0).
     template, _ = await resolve_explanation(diagnosis, evidence, _FEN, environment={})
     assert explanation.deterministic_text == template.text != explanation.text
 
 
 @pytest.mark.asyncio
-async def test_ungrounded_generation_falls_back_to_the_template(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "text", ["{capture:best} and then retreats.", "Bxg5 lures and wins the queen."]
+)
+async def test_piece_gate_prose_payload_falls_back_without_saving_proofs(
+    tmp_path: Path, text: str
+) -> None:
     diagnosis, evidence = _diagnosis_and_evidence()
     config_path = _write_toml(
         tmp_path,
@@ -151,8 +158,8 @@ async def test_ungrounded_generation_falls_back_to_the_template(tmp_path: Path) 
                         {
                             "claims": [
                                 {
-                                    "text": "Your queen on h4 was hanging.",
-                                    "evidence_ref": "ev_unknown",
+                                    "text": text,
+                                    "evidence_ref": "ev_1",
                                     "line": [],
                                     "certainty": "observed",
                                     "disclosure_level": 1,
@@ -164,22 +171,29 @@ async def test_ungrounded_generation_falls_back_to_the_template(tmp_path: Path) 
             },
         )
 
+    proofs: StoredSentenceProofs = []
     async with _mocked_client(handler) as client:
-        explanation, _ = await resolve_explanation(
+        explanation, outcome = await resolve_explanation(
             diagnosis,
             evidence,
             _FEN,
             environment={"SPOT64_LLM_CONFIG": str(config_path)},
             client=client,
+            sentence_proofs=proofs,
         )
 
-    assert "e7" in explanation.text
-    assert "Nf3" in explanation.text
-    assert explanation.text != "Your queen on h4 was hanging."
+    template, _ = await resolve_explanation(diagnosis, evidence, _FEN, environment={})
+    assert explanation == template and not proofs
+    assert (outcome.kind, outcome.reason) == ("rejected", "unrecognised_claim")
 
 
 @pytest.mark.asyncio
-async def test_a_malformed_generation_falls_back_to_the_template(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "content", ["not json", '{"frames":[1],"opener":null,"opener":null}', "NaN"]
+)
+async def test_a_malformed_generation_falls_back_to_the_template(
+    tmp_path: Path, content: str
+) -> None:
     diagnosis, evidence = _diagnosis_and_evidence()
     config_path = _write_toml(
         tmp_path,
@@ -187,10 +201,10 @@ async def test_a_malformed_generation_falls_back_to_the_template(tmp_path: Path)
     )
 
     def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={"message": {"content": "not json"}})
+        return httpx.Response(200, json={"message": {"content": content}})
 
     async with _mocked_client(handler) as client:
-        explanation, _ = await resolve_explanation(
+        explanation, outcome = await resolve_explanation(
             diagnosis,
             evidence,
             _FEN,
@@ -198,39 +212,53 @@ async def test_a_malformed_generation_falls_back_to_the_template(tmp_path: Path)
             client=client,
         )
 
-    assert "e7" in explanation.text
+    template, _ = await resolve_explanation(diagnosis, evidence, _FEN, environment={})
+    assert explanation == template
+    assert (outcome.kind, outcome.reason) == ("provider_error", None)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure", ["no_offers", "expired"])
+async def test_local_choice_does_not_dispatch_without_evidence_or_time(failure: str) -> None:
+    class LocalChoice:
+        model_identity = "ollama/fixture"
+
+        async def choose_frames(self, request: FrameChoiceRequest) -> object:
+            pytest.fail("no local request should have been sent")
+
+    diagnosis, evidence = _diagnosis_and_evidence()
+    if failure == "no_offers":
+        evidence = [
+            item.model_copy(update={"payload": {**item.payload, "focused_line": ["e1e8"]}})
+            for item in evidence
+        ]
+    deadline = asyncio.get_running_loop().time() if failure == "expired" else None
+    template, _ = await resolve_explanation(diagnosis, evidence, _FEN, environment={})
+    explanation, outcome = await resolve_explanation(
+        diagnosis, evidence, _FEN, local_provider=LocalChoice(), environment={}, deadline=deadline
+    )
+    assert explanation == template
+    assert outcome.kind == ("invalid_evidence" if failure == "no_offers" else "timeout")
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("outcome", ["valid", "unverified", "unavailable", "operator"])
-async def test_local_wording_reuses_grounding_and_preserves_explicit_operator_precedence(
+async def test_local_frame_choice_preserves_explicit_operator_precedence(
     outcome: str, tmp_path: Path
 ) -> None:
     attempted = False
-    phrasing = "Developing with {move:L1:1} was the recorded alternative."
 
     class LocalModel:
         model_identity = "ollama/fixture"
 
-        async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
+        async def choose_frames(self, request: FrameChoiceRequest) -> object:
             nonlocal attempted
             attempted = True
-            assert "ev_1" in request.messages[-1].content
+            assert "ev_1" not in request.messages[-1].content
             if outcome == "unavailable":
                 raise LLMProviderError("fixture unavailable")
-            return GeneratedExplanation.model_validate(
-                {
-                    "claims": [
-                        {
-                            "text": phrasing,
-                            "evidence_ref": "absent" if outcome == "unverified" else "ev_1",
-                            "certainty": "observed",
-                            "disclosure_level": 1,
-                            "line": ["g1f3"],
-                        }
-                    ]
-                }
-            )
+            ids = [0] if outcome == "unverified" else [request.frame_ids[0]]
+            return {"frames": ids, "opener": None}
 
     diagnosis, evidence = _diagnosis_and_evidence()
     template, _ = await resolve_explanation(diagnosis, evidence, _FEN, environment={})
@@ -243,7 +271,7 @@ async def test_local_wording_reuses_grounding_and_preserves_explicit_operator_pr
     )
     assert attempted is (outcome != "operator")
     if outcome == "valid":
-        assert explanation.text == "Developing with Nf3 was the recorded alternative."
+        assert explanation.text == "You played e3."
         assert explanation.claims[0].evidence_ref == "ev_1"
     else:
         assert explanation == template

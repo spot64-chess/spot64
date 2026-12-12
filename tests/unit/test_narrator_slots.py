@@ -482,13 +482,16 @@ class _Provider:
         ("{best} cuts off its escape.",),
     ],
 )
-async def test_unread_pronouns_in_separate_claims_use_the_template(texts: tuple[str, ...]) -> None:
+async def test_unread_pronouns_in_separate_claims_use_the_template(
+    texts: tuple[str, ...],
+    hosted_lesson_options,
+) -> None:
     diagnosis, evidence = _missed_capture()
     evidence_id = diagnosis.evidence_refs[0]
     provider = _Provider(tuple(_claim(text, evidence_id) for text in texts))
 
     explanation, outcome = await resolve_explanation(
-        diagnosis, evidence, _FEN, local_provider=provider, environment={}
+        diagnosis, evidence, _FEN, **hosted_lesson_options(provider)
     )
 
     assert outcome.kind == "rejected"
@@ -507,12 +510,16 @@ async def test_unread_pronouns_in_separate_claims_use_the_template(texts: tuple[
         ("{capture:best}\nwhich now runs away.", "unrecognised_claim"),
     ],
 )
-async def test_newlines_preserve_claim_context(text: str, reason: str) -> None:
+async def test_newlines_preserve_claim_context(
+    text: str,
+    reason: str,
+    hosted_lesson_options,
+) -> None:
     diagnosis, evidence = _missed_capture()
     provider = _Provider((_claim(text, diagnosis.evidence_refs[0]),))
 
     explanation, outcome = await resolve_explanation(
-        diagnosis, evidence, _FEN, local_provider=provider, environment={}
+        diagnosis, evidence, _FEN, **hosted_lesson_options(provider)
     )
 
     assert outcome.kind == "rejected"
@@ -521,12 +528,14 @@ async def test_newlines_preserve_claim_context(text: str, reason: str) -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_new_sentence_after_a_line_break_is_not_a_relative_clause() -> None:
+async def test_a_new_sentence_after_a_line_break_is_not_a_relative_clause(
+    hosted_lesson_options,
+) -> None:
     diagnosis, evidence = _missed_capture()
     claim = _claim("{capture:best}\nThat was a {mistake}.", diagnosis.evidence_refs[0])
 
     explanation, outcome = await resolve_explanation(
-        diagnosis, evidence, _FEN, local_provider=_Provider((claim,)), environment={}
+        diagnosis, evidence, _FEN, **hosted_lesson_options(_Provider((claim,)))
     )
 
     assert outcome.kind == "accepted"
@@ -616,7 +625,9 @@ def _render_each_slot(
 
 
 @pytest.mark.asyncio
-async def test_slots_render_and_the_template_floor_holds_on_3000_fuzzed_positions() -> None:
+async def test_slots_render_and_the_template_floor_holds_on_3000_fuzzed_positions(
+    hosted_lesson_options,
+) -> None:
     rng = random.Random(386)
     checked = 0
     while checked < 3000:
@@ -637,7 +648,7 @@ async def test_slots_render_and_the_template_floor_holds_on_3000_fuzzed_position
             template, _ = await resolve_explanation(diagnosis, [evidence], fen, environment={})
             provider = _Provider((_claim(f"{slots['played'].value} was the mistake.", "ev_fuzz"),))
             explanation, _ = await resolve_explanation(
-                diagnosis, [evidence], fen, local_provider=provider, environment={}
+                diagnosis, [evidence], fen, **hosted_lesson_options(provider)
             )
             assert explanation == template
             assert len(provider.requests) == 1

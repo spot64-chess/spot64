@@ -2,15 +2,22 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
+from pathlib import Path
+from typing import TYPE_CHECKING, TypedDict
 
+import httpx
 import pytest
+import pytest_asyncio
 
 from spot64.providers.engine.config import (
     ENGINE_CONFIG_ENV,
     LADDER_ENGINE_CONFIG_ENV,
     STOCKFISH_PATH_ENV,
 )
+
+if TYPE_CHECKING:
+    from spot64.providers.llm.adapters import LLMExplanationProvider
 
 # The developer's engine selection. Without it every test starts from the
 # default engine profile (Stockfish on PATH), and bot moves use that engine. A
@@ -29,3 +36,34 @@ def _no_developer_engine_config() -> Iterator[None]:
         for name in DEVELOPER_ENGINE_ENV:
             patch.delenv(name, raising=False)
         yield
+
+
+class _HostedLessonOptions(TypedDict):
+    environment: dict[str, str]
+    client: httpx.AsyncClient
+
+
+@pytest_asyncio.fixture
+async def hosted_lesson_options(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[Callable[[LLMExplanationProvider], _HostedLessonOptions]]:
+    """Exercise the hosted prose path without network access."""
+    from spot64.explanations import assembly
+    from spot64.explanations.settings import OPERATOR_LLM_CONFIG
+
+    config = tmp_path / "hosted-lesson.toml"
+    config.write_text(
+        '[llm]\nprovider="openai"\nmodel="fixture"\n'
+        'base_url="https://example.invalid"\napi_key_environment="UNUSED_FIXTURE_KEY"\n'
+    )
+
+    def reject_request(request: httpx.Request) -> httpx.Response:
+        pytest.fail("a test narrator must not make HTTP requests")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(reject_request)) as client:
+
+        def use(provider: LLMExplanationProvider) -> _HostedLessonOptions:
+            monkeypatch.setattr(assembly, "create_llm_provider", lambda *_args, **_kwargs: provider)
+            return {"environment": {OPERATOR_LLM_CONFIG: str(config)}, "client": client}
+
+        yield use
