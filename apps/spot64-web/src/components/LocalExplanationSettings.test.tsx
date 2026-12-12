@@ -452,7 +452,7 @@ describe('Local explanation settings', () => {
       .mockResolvedValueOnce(response({ mode: 'disabled', model: null }));
     acceptanceMock.mockImplementationOnce(() => Promise.resolve(response({ minimum_tried: 20, models: [entry({ model: 'ollama/local:a', current: true })] })));
     render(<LocalExplanationSettings />);
-    expect(await screen.findByRole('listitem')).toHaveTextContent('ollama/local:a has not tried any of your lesson explanations yet.');
+    expect(await screen.findByRole('listitem')).toHaveTextContent('ollama/local:a has no recorded lesson explanations yet.');
     fireEvent.click(screen.getByRole('button', { name: 'Use built-in wording' }));
     expect(await screen.findByText('Saved. Explanations use the built-in wording.')).toBeVisible();
     expect(acceptanceMock).toHaveBeenCalledTimes(2);

@@ -12,7 +12,7 @@ const percent = (value: number) => `${Math.round(value * 100)}%`;
 
 /** How often one model's wording passed the checks, from the player's saved lessons. */
 export function acceptanceText(entry: ModelAcceptance): string {
-  if (entry.tried === 0) return `${entry.model} has not tried any of your lesson explanations yet.`;
+  if (entry.tried === 0) return `${entry.model} has no recorded lesson explanations yet.`;
   const counts = `${entry.model} worded ${entry.passed} of the ${entry.tried} lesson ${entry.tried === 1 ? 'explanation' : 'explanations'} it tried`;
   if (entry.rate === null || entry.low === null || entry.high === null) return `${counts}. Not enough explanations yet to estimate a rate.`;
   return `${counts} (${percent(entry.rate)}, likely between ${percent(entry.low)} and ${percent(entry.high)}).`;
