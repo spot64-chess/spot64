@@ -72,6 +72,7 @@ class _Context:
     played: MoveFacts
     best: MoveFacts | None
     lines: tuple[VerifiedLineFacts, ...]
+    legacy_factor_wording: bool
 
     def pv(self, field: str, *, reply: bool = False) -> tuple[str, ...]:
         """The exact stored PV, not its merged display line or another search's PV."""
@@ -334,7 +335,12 @@ def _factor(c: _Context) -> Iterator[_Binding]:
     )
     for change in factors.changes:
         if change.compared_with == "before":
-            text = factor_value(change, "you", "", lead)
+            if c.legacy_factor_wording:
+                direction = "rose" if change.change_pawns > 0 else "fell"
+                amount = abs(change.change_pawns)
+                text = f"{lead}{change.name} {direction} by {amount:.2f} pawns for you"
+            else:
+                text = factor_value(change, "you", "", lead)
             yield _Binding(
                 (text[0].upper() + text[1:],),
                 (
@@ -385,16 +391,13 @@ def _factor_pairs(
     for change in factors.changes:
         if change.compared_with == "best":
             key = change.kind, change.guide_name
-            label = f"the {change.name} contribution is"
+            if c.legacy_factor_wording:
+                label, units = f"the {change.name} contribution is", "pawns from your side"
+            else:
+                label, units = f"your score for {change.display_name} is", "pawns"
             yield (
-                (
-                    f"{played_at}, {label} {played.values[key]:+.2f} pawns from your side.",
-                    played_proof,
-                ),
-                (
-                    f"{best_at}, {label} {best.values[key]:+.2f} pawns from your side.",
-                    best_proof,
-                ),
+                (f"{played_at}, {label} {played.values[key]:+.2f} {units}.", played_proof),
+                (f"{best_at}, {label} {best.values[key]:+.2f} {units}.", best_proof),
             )
 
 
@@ -706,8 +709,9 @@ def build_lesson_frame_offers(
     fen: str,
     *,
     limit: int = DEFAULT_FRAME_LIMIT,
+    legacy_factor_wording: bool = False,
 ) -> LessonFrameOffers:
-    """Build a bounded menu for one standard-chess lesson without calling a provider."""
+    """Build a lesson menu. Use legacy wording only to verify an already saved claim."""
     if limit < 0:
         raise ValueError("Frame limit cannot be negative")
     lead = _LEADS.get(diagnosis.primary)
@@ -736,6 +740,7 @@ def build_lesson_frame_offers(
         played,
         best,
         lines,
+        legacy_factor_wording,
     )
     seen: set[str] = set()
     frames = list(islice(_offers(c, ((lead,), _CORE_MOVES), seen), limit))

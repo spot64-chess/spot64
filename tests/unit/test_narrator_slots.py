@@ -306,13 +306,13 @@ def test_unread_pronoun_to_previously_checked_piece_falls_back(pronoun: str) -> 
     ("text", "opening"),
     [
         (
-            "Your king safety was {factor:king_safety:best}.",
-            "Your king safety was after your move,",
+            "Look at king safety: {factor:king_safety:best}.",
+            "Look at king safety: after your move, your score for king safety is",
         ),
         ("The best move kept your king safety.", "The best move kept your king safety."),
         (
-            "{factor:pawn_shelter:best} shows the difference in pawn shelter.",
-            "After your move, pawn shelter is",
+            "Compare the pawn shelter: {factor:pawn_shelter:best}.",
+            "Compare the pawn shelter: after your move, your score for pawn cover near the king is",
         ),
         (
             "However, {best} was stronger because it would {capture:best}.",

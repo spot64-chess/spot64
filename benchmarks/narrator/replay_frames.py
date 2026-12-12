@@ -42,7 +42,7 @@ from spot64.providers.llm.contracts import GeneratedExplanation
 
 _EVENTS = {"capture", "check", "mate", "threat", "promotion", "castle"}
 _PAWNS = re.compile(r"([+-]\d+\.\d{2}) pawns")
-_COMPARISON = re.compile(r"(.+) is (\d+\.\d{2}) pawns (better|worse) for you than .+")
+_COMPARISON = re.compile(r"your score for (.+) is (\d+\.\d{2}) pawns (higher|lower) than .+")
 
 
 def _sha(value: str) -> str:
@@ -80,7 +80,7 @@ def _factor_supported(
     if comparison is None:
         return False
     name, amount, direction = comparison.groups()
-    delta = Decimal(amount) * (1 if direction == "better" else -1)
+    delta = Decimal(amount) * (1 if direction == "higher" else -1)
     by_id = {frame.id: frame for frame in menu.frames}
     for ids in menu.factor_pairs:
         played_frame, best_frame = (by_id[id_] for id_ in ids)
@@ -88,7 +88,7 @@ def _factor_supported(
         for point, frame in (("played", played_frame), ("best", best_frame)):
             prefix = points.get(point)
             premise = frame.proof.premises[0]
-            _, _, contribution = _normalize(frame.text).partition(f"the {name} contribution is ")
+            _, _, contribution = _normalize(frame.text).partition(f"your score for {name} is ")
             value = _PAWNS.search(contribution)
             if value is None or premise.moves != prefix or premise.source != slot.source:
                 break

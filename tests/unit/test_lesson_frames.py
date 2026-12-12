@@ -4,15 +4,33 @@ from __future__ import annotations
 
 from dataclasses import replace
 from typing import Any
+from unittest.mock import Mock
+from uuid import uuid4
 
 import chess
 import pytest
-from chess_lesson_spec import Diagnosis
+from chess_lesson_spec import Diagnosis, Explanation, ExplanationClaim, LessonSpec
 from pydantic import ValidationError
+from sqlmodel import Session
 
-from spot64.chess.analysis.models import StoredSentenceProofs
+from spot64.chess.analysis.models import (
+    PersistedLessonOpportunity,
+    StoredSentenceProofs,
+    explanation_digest,
+)
+from spot64.chess.games.models import Game
+from spot64.explanations import citations, lesson_frames
 from spot64.explanations.assembly import resolve_explanation
-from spot64.explanations.factor_facts import _learner_values
+from spot64.explanations.board_lines import SIDE_TO_MOVE
+from spot64.explanations.citations import LineCitation, SavedLessonSources
+from spot64.explanations.factor_facts import (
+    GROUP_NAMES,
+    TERM_NAMES,
+    FactorChange,
+    MeasuredPoint,
+    _learner_values,
+    factor_key,
+)
 from spot64.explanations.factors import evaluate_factors
 from spot64.explanations.facts import MAX_LINE_PLIES, build_narrator_facts
 from spot64.explanations.lesson_frame_proofs import LessonFrameEvidence, SentencePremise
@@ -22,6 +40,8 @@ from spot64.explanations.lesson_frames import (
     build_lesson_frame_offers,
     render_lesson_frame_choice,
 )
+from spot64.explanations.sentence_evidence import SentenceEvidence
+from spot64.explanations.slots import factor_slots, lesson_slot_catalogue
 from spot64.explanations.validator import GroundedExplanationValidationError
 from spot64.learning.evidence.models import Evidence
 from spot64.providers.llm.contracts import FrameChoiceRequest
@@ -239,13 +259,203 @@ def test_factor_pairs_name_and_replay_the_two_measured_endpoints(capture) -> Non
             ]
             assert proof.text.startswith(phrases[branch] + ", ")
             assert proof.text.endswith(
-                f"the {change.name} contribution is {value:+.2f} pawns from your side."
+                f"your score for {change.display_name} is {value:+.2f} pawns."
             )
 
     # An odd spare slot after the core facts must not offer half a pair.
     short = build_lesson_frame_offers(diagnosis, evidence, _FEN, limit=4)
     assert not short.factor_pairs and all(frame.code != "F2" for frame in short.frames)
     assert build_lesson_frame_offers(diagnosis, evidence, _FEN, limit=5).factor_pairs == ((4, 5),)
+
+
+# Reviewed noun phrases, independent of the renderer's name lookup.
+_FACTOR_LABELS = {
+    "Pawns": "pawn structure",
+    "Pieces": "piece placement",
+    "Mobility": "mobility",
+    "Threats": "threats",
+    "Passed pawns": "passed pawns",
+    "Space": "space",
+    "King": "king safety",
+    "Doubled isolated": "doubled isolated pawns",
+    "Isolated": "isolated pawns",
+    "Backward": "backward pawns",
+    "Doubled": "doubled pawns",
+    "Connected bonus": "connected pawns",
+    "Weak unopposed pawn": "weak pawns with no enemy pawn on the same file",
+    "Weak lever": "pawns with two pawn attackers and no pawn support",
+    "Blocked": "blocked pawns",
+    "Outpost total": "outposts",
+    "Minor behind pawn": "knights and bishops behind pawns",
+    "Bishop pawns": "pawns on squares of the same colour as a friendly bishop",
+    "Bishop xray pawns": "enemy pawns on bishops' diagonals",
+    "Rook on queen file": "rooks on the same file as a queen",
+    "Rook on king ring": "rooks lined up with the area around the king",
+    "Bishop on king ring": "bishops lined up with the area around the king",
+    "Rook on file": "rooks on open or half-open files",
+    "Trapped rook": "trapped rooks",
+    "Weak queen": "queen vulnerability",
+    "Queen infiltration": "queens entering enemy territory",
+    "King protector": "distance from knights and bishops to the friendly king",
+    "Long diagonal bishop": "bishops on long diagonals",
+    "Hanging": "hanging pieces",
+    "King threat": "threats from the king",
+    "Pawn push threat": "threats from pawn advances",
+    "Threat safe pawn": "threats from safe pawns",
+    "Slider on queen": "bishop and rook pressure on the queen",
+    "Knight on queen": "knight pressure on the queen",
+    "Restricted": "pressure on contested squares",
+    "Weak queen protection": "weak targets defended by the queen",
+    "Minor threat": "threats from knights and bishops",
+    "Rook threat": "rook threats",
+    "Passed rank": "how far passed pawns have advanced",
+    "Passed block": "how safely passed pawns can advance",
+    "Passed file": "which files passed pawns are on",
+    "King proximity": "how close the kings are to passed pawns",
+    "Shelter strength": "pawn cover near the king",
+    "Shelter storm": "opposing pawn advances near the king",
+    "King danger": "pressure on the king",
+    "Flank attack": "attacks on the king's side of the board",
+    "Pawnless flank": "lack of pawns on the king's side of the board",
+    "King pawn distance": "distance from the king to the nearest friendly pawn",
+    "Endgame shelter": "blocked pawn advances near the king in the endgame",
+}
+
+
+@pytest.mark.parametrize(
+    ("sign", "direction", "relative"), [(-1, "fell", "lower"), (1, "rose", "higher")]
+)
+def test_every_factor_label_in_lesson_frames_and_slots(
+    capture, monkeypatch: pytest.MonkeyPatch, sign: int, direction: str, relative: str
+) -> None:
+    diagnosis, evidence = capture
+    facts = build_narrator_facts(diagnosis, evidence, _FEN)
+    assert facts.factors is not None
+    assert _FACTOR_LABELS.keys() == GROUP_NAMES.keys() | TERM_NAMES.keys()
+
+    for guide_name, label in _FACTOR_LABELS.items():
+        kind = "group" if guide_name in GROUP_NAMES else "term"
+        name = (GROUP_NAMES if kind == "group" else TERM_NAMES)[guide_name]
+        key = factor_key(name)
+        before = FactorChange(
+            key=key,
+            name=name,
+            guide_name=guide_name,
+            kind=kind,
+            compared_with="before",
+            change_pawns=sign * 0.16,
+        )
+        versus = before.model_copy(update={"compared_with": "best", "change_pawns": sign * 0.25})
+        factors = facts.factors.model_copy(update={"changes": (before, versus)})
+        with_changes = facts.model_copy(update={"factors": factors})
+
+        # Present every possible measured factor to the same production menu.
+        values = {"before": sign * 0.24, "played": sign * 0.40, "best": sign * 0.15}
+        measurements = [
+            MeasuredPoint(point, {(kind, guide_name): values[point.point]})
+            for point in factors.points
+        ]
+
+        def supplied_facts(
+            *args, factor_measurements, measured=measurements, result=with_changes, **kwargs
+        ):
+            factor_measurements.extend(measured)
+            return result
+
+        monkeypatch.setattr(lesson_frames, "build_narrator_facts", supplied_facts)
+        menu = build_lesson_frame_offers(diagnosis, evidence, _FEN)
+        assert [frame.text for frame in menu.frames if frame.code == "F1"] == [
+            f"At ply 2 of the continuation starting with Nf3, "
+            f"your score for {label} {direction} by 0.16 pawns."
+        ], guide_name
+        assert [frame.text for frame in menu.frames if frame.code == "F2"] == [
+            f"After Qxg2 (ply 2 of the line starting with your move Nf3), "
+            f"your score for {label} is {values['played']:+.2f} pawns.",
+            f"After Bxg5 in the engine’s alternative, "
+            f"your score for {label} is {values['best']:+.2f} pawns.",
+        ], guide_name
+
+        slots = lesson_slot_catalogue(with_changes).slots_for(diagnosis.evidence_refs[0])
+        assert slots[f"factor:{key}:played"].value == (
+            f"after your move, your score for {label} {direction} by 0.16 pawns"
+        )
+        assert slots[f"factor:{key}:best"].value == (
+            f"after your move, your score for {label} is 0.25 pawns {relative} "
+            "than after the best move"
+        )
+        board_factors = factors.model_copy(update={"changes": (versus,)})
+        (board_slot,) = factor_slots(
+            board_factors,
+            side=SIDE_TO_MOVE,
+            references={"best": "in line 1"},
+            suffix="line-2",
+            lead="in line 2, ",
+        )
+        assert board_slot.value == (
+            f"in line 2, the side to move's score for {label} is 0.25 pawns {relative} "
+            "than in line 1"
+        )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "At ply 2 of the continuation starting with Nf3, king attack fell by 0.58 pawns for you.",
+        "After Qxg2 (ply 2 of the line starting with your move Nf3), "
+        "the king attack contribution is -0.90 pawns from your side.",
+    ],
+)
+def test_saved_factor_frame_keeps_its_old_text_and_replay(
+    capture, monkeypatch: pytest.MonkeyPatch, text: str
+) -> None:
+    diagnosis, evidence = capture
+    line = ("g1f3", "g5g2")
+    game = Game(pgn="")
+    source = LineCitation(_FEN, "reply", line, analysis_field="reply_analysis_id")
+    other = replace(source, analysis_id="focused", analysis_field="focused_analysis_id")
+    sources = SavedLessonSources((source,), (source, other))
+    monkeypatch.setattr(citations, "saved_lesson_citations", lambda *args: sources)
+    session = Mock(spec=Session)
+    session.get.return_value = game
+    for saved_text, expected in (
+        (text, "line"),
+        (text.replace("king attack", "queen attack"), "unavailable"),
+    ):
+        claim = ExplanationClaim(
+            text=saved_text, evidence_ref=diagnosis.evidence_refs[0], line=line, disclosure_level=1
+        )
+        explanation = Explanation(text=saved_text, deterministic_text="Look again.", claims=[claim])
+        spec = LessonSpec.model_validate(
+            {
+                "schema_version": "1.0.0",
+                "lesson_id": "saved-factor-frame",
+                "source": {"kind": "player_game", "fen": _FEN},
+                "diagnosis": diagnosis,
+                "objective": {"type": "exact_replay", "instruction": "Find a sound move."},
+                "interaction": {
+                    "input": "move",
+                    "maximum_attempts": 3,
+                    "accepted_moves": [{"san": "Bxg5"}],
+                },
+                "verification": {"status": "verified", "engine": "stockfish"},
+                "explanation": explanation,
+            }
+        )
+        opportunity = PersistedLessonOpportunity(
+            game_id=game.id,
+            source_position_id=uuid4(),
+            lesson_spec=spec.model_dump(mode="json"),
+            explanation_digest=explanation_digest(explanation),
+            explanation_outcome="accepted",
+            explanation_model="ollama/test",
+            explanation_sentence_proofs=[[(len(saved_text), 2)]],
+        )
+        sentences: list[SentenceEvidence] = []
+        citations.check_saved_replays(spec, opportunity, evidence, session, sentences=sentences)
+        (sentence,) = sentences
+        assert sentence.text == saved_text
+        assert sentence.kind == expected
+        assert sentence.moves == (list(line) if expected == "line" else [])
 
 
 @pytest.mark.asyncio

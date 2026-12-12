@@ -224,12 +224,13 @@ def test_lesson_factor_slots_are_code_rendered_and_labelled() -> None:
         if (c.key, c.compared_with) == ("king_safety", "best")
     )
     assert king.value == (
-        f"after your move, king safety is {abs(change.change_pawns):.2f} pawns worse for you "
-        "than after the best move"
+        f"after your move, your score for king safety is {abs(change.change_pawns):.2f} pawns "
+        "lower than after the best move"
     )
     before = next(c for c in facts.factors.changes if c.compared_with == "before")  # type: ignore[union-attr]
     assert factor[f"factor:{before.key}:played"].value == (
-        f"after your move, {before.name} fell by {abs(before.change_pawns):.2f} pawns for you"
+        f"after your move, your score for {before.display_name} fell by "
+        f"{abs(before.change_pawns):.2f} pawns"
     )
     assert king.source == FACTOR_SOURCE
     assert all(slot.source == FACTOR_SOURCE for slot in factor.values())
@@ -266,8 +267,10 @@ def test_analysis_board_factor_slots_name_their_line() -> None:
         slots = catalogue.slots_for(line.line_id)
         for change in line.factors.changes:
             slot = slots[f"factor:{change.key}:{line.line_id}"]
-            assert slot.value.startswith(f"in line {line.rank}, {change.name} is ")
-            assert slot.value.endswith("for the side to move than in line 1")
+            assert slot.value.startswith(
+                f"in line {line.rank}, the side to move's score for {change.display_name} is "
+            )
+            assert slot.value.endswith("than in line 1")
             assert slot.source == FACTOR_SOURCE
     assert any(line.factors and line.factors.changes for line in facts.lines[1:])
 
@@ -285,8 +288,9 @@ def test_the_prompt_lists_the_factor_slots_and_names_causes_only_through_them() 
     assert "With no factor slot, name no cause." in system.content
     for change in facts.factors.changes:  # type: ignore[union-attr]
         suffix = FACTOR_SLOT_SUFFIX[change.compared_with]
-        assert f"{{factor:{change.key}:{suffix}}} = after your move, {change.name} " in (
-            slots.content
+        assert (
+            f"{{factor:{change.key}:{suffix}}} = after your move, "
+            f"your score for {change.display_name} " in slots.content
         )
     assert f"come from {FACTOR_SOURCE}." in slots.content
     assert "king" in slots.content.split("Allowed plain words: ")[1]

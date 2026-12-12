@@ -121,13 +121,12 @@ def factor_names(changes: Iterable[FactorChange]) -> tuple[tuple[str, ...], tupl
     "connected pawns") names the side's own king, pieces or pawns, and its
     words are vocabulary words; claims about them are read by the claim rule.
     """
-    names = list(
-        dict.fromkeys((change.name, factor_group(change) == "Threats") for change in changes)
-    )
-    return (
-        tuple(name for name, threats in names if not threats),
-        tuple(name for name, threats in names if threats),
-    )
+    terms: dict[str, None] = {}
+    phrases: dict[str, None] = {}
+    for change in changes:
+        names = phrases if factor_group(change) == "Threats" else terms
+        names[change.name] = names[change.display_name] = None
+    return tuple(terms), tuple(phrases)
 
 
 def chess_words_outside_slots(
@@ -184,6 +183,7 @@ class Slot:
     preview: str | None = None
     cite: tuple[str, ...] | None = None
     fact_prefix: Prefix | None = None
+    factor_change: FactorChange | None = None
 
     @property
     def citation(self) -> tuple[str, ...]:
@@ -470,21 +470,15 @@ def line_slots(
 
 
 def factor_value(change: FactorChange, side: str, reference: str, lead: str = "") -> str:
-    """A clause stating one change, for example (``reference`` in brackets):
-
-    - ``""``: ``after your move, king safety fell by 0.65 pawns for you``;
-    - ``"after the best move"``: ``after your move, king safety is 0.60 pawns worse for
-      you than after the best move``.
-
-    ``lead`` (``after your move, ``; Analysis Board ``in line 2, ``) names the
-    position the change belongs to, so the value is true wherever it is placed.
-    """
+    """State a change in the net factor score, not a change to a piece or count."""
+    owner = "your" if side == "you" else f"{side}'s"
+    subject = f"{lead}{owner} score for {change.display_name}"
     amount = f"{abs(change.change_pawns):.2f} pawns"
     if not reference:
         direction = "rose" if change.change_pawns > 0 else "fell"
-        return f"{lead}{change.name} {direction} by {amount} for {side}"
-    relation = "better" if change.change_pawns > 0 else "worse"
-    return f"{lead}{change.name} is {amount} {relation} for {side} than {reference}"
+        return f"{subject} {direction} by {amount}"
+    relation = "higher" if change.change_pawns > 0 else "lower"
+    return f"{subject} is {amount} {relation} than {reference}"
 
 
 # The reference point of a lesson factor change, as code words it, and the
@@ -526,6 +520,7 @@ def factor_slots(
             phrase=True,
             source=factors.source,
             fact_prefix=fact_prefix if change.compared_with in kept else None,
+            factor_change=change,
         )
         for change in factors.changes
     ]

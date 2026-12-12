@@ -58,6 +58,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- Lessons, the Analysis Board and Game Review describe changes such as knight pressure on the queen in plain English and make clear whose score changed.
 - For contributors, property tests no longer change the Hypothesis profile of other tests and respect an explicitly selected profile.
 - For contributors, narrator benchmark replays can use the v2 positions file even when Git is set to check out text with Windows line endings.
 - Model explanations that start a new line with "That …" after a move are no longer read as a claim about a piece, so they keep the model's wording.
