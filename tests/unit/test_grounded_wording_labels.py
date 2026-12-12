@@ -25,6 +25,7 @@ from spot64.explanations.validator import (
 from spot64.learning.diagnosis.detectors.registration import register_seeded_detectors
 from spot64.learning.diagnosis.models import DiagnosisCandidate, LearningOpportunity, PlayerContext
 from spot64.learning.evidence.composer import compose_candidate_evidence
+from spot64.learning.evidence.models import Evidence
 from spot64.learning.plugins.interfaces import PatternDetector
 from spot64.learning.plugins.registry import PluginKind, PluginRegistry
 from spot64.providers.llm import GeneratedExplanation
@@ -105,7 +106,7 @@ def _analysis(case_id: str, pv: list[str], cp: int, nodes: int) -> EngineAnalysi
     )
 
 
-async def _context(case: LabelledCase) -> tuple[GroundedExplanationContext, str]:
+async def _lesson_inputs(case: LabelledCase) -> tuple[Diagnosis, list[Evidence]]:
     data = case["evidence"]
     before = chess.Board(case["fen"])
     move = chess.Move.from_uci(data["played_move"])
@@ -162,15 +163,23 @@ async def _context(case: LabelledCase) -> tuple[GroundedExplanationContext, str]
             confidence=0,
             evidence_refs=[engine.evidence_id],
         )
+    return diagnosis, evidence
+
+
+async def _context(case: LabelledCase) -> tuple[GroundedExplanationContext, str]:
+    diagnosis, evidence = await _lesson_inputs(case)
     context = grounding_context_for(diagnosis, evidence, case["fen"])
     assert context.slots is not None
+    data = case["evidence"]
     # The case supplies at most one explicit named piece. Only cite matching
     # production evidence; after-move hanging-piece proof cannot stand in for
     # an unrelated root piece, even when both are loose on the board.
     metadata = data.get("before") or data.get("after")
     tokens = set(slot_names(case["text"]))
     if metadata and tokens & {"piece:1", "square:1"}:
-        moment = before if "before" in data else after
+        moment = chess.Board(case["fen"])
+        if "after" in data:
+            moment.push_uci(data["played_move"])
         square = chess.parse_square(metadata["hanging_square"])
         piece = chess.Piece.from_symbol(metadata["hanging_piece"])
         assert (square, piece) in _loose_pieces(moment, not piece.color), case["id"]

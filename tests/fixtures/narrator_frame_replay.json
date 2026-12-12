@@ -1,0 +1,997 @@
+{
+  "archives": {
+    "runs_20261127_213350.jsonl": "benchmarks/narrator/positions-caissa.json",
+    "runs_20261127_220133.jsonl": "benchmarks/narrator/positions-caissa.json",
+    "runs_20261127_221105.jsonl": "benchmarks/narrator/positions.json",
+    "runs_20261127_222432.jsonl": "benchmarks/narrator/positions-caissa.json",
+    "runs_20261127_223247.jsonl": "benchmarks/narrator/positions-caissa.json"
+  },
+  "menus": {
+    "benchmarks/narrator/positions-caissa.json": {
+      "fresh80_recorded:https://lichess.org/1ronesu1:56": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "de36d2d8d4046b82e36b4031ec9f45a4d378f827d6479b36c465c34653ade2ed",
+        "pairs": [],
+        "proofs_sha256": "1251d7eeb37bec86d498cd1e63d778700ffc9fec84ef3081a039a535f27a1f5f"
+      },
+      "fresh80_recorded:https://lichess.org/cnw6r6h7:34": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "d3c47ac3549c41906d4368eea9bf8618506d96800d249cf2661a2f4f94b3c52b",
+        "pairs": [
+          [
+            4,
+            5
+          ]
+        ],
+        "proofs_sha256": "2547d105ae27f79a34e5bad260f1bee480a944ad18d7410a7fa7fd1d6cb2bc54"
+      },
+      "fresh80_recorded:https://lichess.org/grcc15yt:30": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "40dd5727ba1ef5d6b06294c33f79e35eeac15f2cc4a469029a7275be604c4ec9",
+        "pairs": [],
+        "proofs_sha256": "b259c6d04b8fa97ed58b7fe38d888e2e2dc4aea51c3bd171fe2113c612fe7fad"
+      },
+      "fresh80_recorded:https://lichess.org/grcc15yt:51": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "365b32c2d41635afdd75354c50382ee82c61aabcad962dc3d0f214105a8a63b6",
+        "pairs": [],
+        "proofs_sha256": "45cc0b9323d6837f352d41fb040d80455c09ff98c70a27c789f56811ce47274e"
+      },
+      "fresh80_recorded:https://lichess.org/mfm4dwt8:22": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "b3d2a2afcde51c7cdbb7913a6ec6fc5c8d0a925d53e670f98045a7f3db550f73",
+        "pairs": [],
+        "proofs_sha256": "b1299166a521afd1015a52f1ab4395a45b4ae264f6b3f212ba0e887e75048d06"
+      },
+      "fresh80_recorded:https://lichess.org/vnzp3o18:76": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "6d44b693936e1f9132eeeeb85eca5bdae14a5f496930e2b55874c17c996c7b50",
+        "pairs": [],
+        "proofs_sha256": "98501fe04952e7e925c962654e24a740ce693f03ea326e23f3d01fbe6e1f2d23"
+      },
+      "fresh80_recorded:https://lichess.org/vwa8ajti:54": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "e26df673f1a221319a9818d5a271f60bf41fa7103bae8005881d735da9fd7d51",
+        "pairs": [],
+        "proofs_sha256": "a3142721f78168060cf11a584b8bdc3e854ad3ae965c2ff70e9ed19db6914b86"
+      },
+      "fresh80_recorded:https://lichess.org/zyhneh6b:28": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "01b1e1acda3e978b0d745ba2871ab76b4dc3c6dc5105f2d8c87ec0c7b08be90b",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "8128029bbb2b88b220e5f8a3cc49f03e6d96155c796192d9b5cb4fe4dc03c97e"
+      },
+      "recorded:https://lichess.org/0sara2m9:23": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "692e07d04f992794c366afe9108c738c196b61b7fe8735163c2d99d2bb2e730b",
+        "pairs": [],
+        "proofs_sha256": "01392063bc5f08d00329e7f6644b6638b78329d7c0020cc490926ef1822e885b"
+      },
+      "recorded:https://lichess.org/15lzmn9d:7": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "c6d9dad5341bf049e0cd8e79e04d0589fb8cf13c69003075ff3054f0c8b657f3",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "1c1f8cbe7dca1c64e61bd30c3220b38012320f87ba2eddac331ae0ae7d68e8ac"
+      },
+      "recorded:https://lichess.org/15lzmn9d:8": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "deb6c8bbd7bda3287eec69c5a76b83e32804584f58d36906c58310ebc0ab6f22",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "cb44a422cda21714f2e897edb499b71cddea721cf5344a6237f320be3220fca8"
+      },
+      "recorded:https://lichess.org/55a83jiu:42": {
+        "count": 15,
+        "lead": null,
+        "offers_sha256": "ae7caebfd642dd4140c2443746b5f9806fffce00d6775487a70d2cde86be8136",
+        "pairs": [
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6
+          ]
+        ],
+        "proofs_sha256": "611fd819e7199b51bbc581947c5cefef9c8c73e26c86284152e675780361a4ad"
+      },
+      "recorded:https://lichess.org/55a83jiu:49": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "98f796fb19e277138e633628cd2ddba1b8ef6a858c00ef0574e07073e1f924c2",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "658220e765a2ff6ef6c0b83324da20fd9f53eade3da0a747eba844343fdffd3f"
+      },
+      "recorded:https://lichess.org/61wsdfp4:43": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "a9369d501b4cbea45d0ee23325b2c648e41ab7014e022b09dee8ea27d6cdef1c",
+        "pairs": [],
+        "proofs_sha256": "5f00fdcbbe7bf43c6b2a0da7f00110720eb13bdf7ad5d35a42e9346aef072210"
+      },
+      "recorded:https://lichess.org/6x5nq6qd:25": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "b82bcd640f8911cf7664d73d51d6ee11cc436e2d2962afa40f08efebe1d9629f",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "d9497243b140210fe12f9c070acc02e99c11e3207dc74c26c807777ef1ebc467"
+      },
+      "recorded:https://lichess.org/7hvhc1t7:20": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "2f47d561aac62e67f1defb64a6defc92661d0db39ddc848409c6a065ee168c44",
+        "pairs": [
+          [
+            4,
+            5
+          ]
+        ],
+        "proofs_sha256": "66978ace073d209189d2984c65cc260c21ec96d877f5a9dbf2b9e845177619e7"
+      },
+      "recorded:https://lichess.org/8ok6jtv5:17": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "7dc82b299fa512ab2d4bd19b5f980206698e705056117bb71f09ab0e8afb1afe",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "d0921b363f83a3e25f6704e7784f617c5d09faf388a6d54c164002e1558690d3"
+      },
+      "recorded:https://lichess.org/8ok6jtv5:32": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "83d976b861a0a4488f8f7a86f13e4d64a6978a3d49a1b72c8242d2c0fb67760e",
+        "pairs": [],
+        "proofs_sha256": "1ba1f1649d8769bcfe88ed8118cfa4871a82860cb36b4934666843805d2218b9"
+      },
+      "recorded:https://lichess.org/9opx3qh7:58": {
+        "count": 15,
+        "lead": null,
+        "offers_sha256": "e9482c6221bec5448e32f0165e8534ae017af8033c964fa54f4c0d5b03820879",
+        "pairs": [
+          [
+            3,
+            4
+          ]
+        ],
+        "proofs_sha256": "df5e146ae623cdd5c9895a6672a11aaaceff814ffafaa8f107aded4f57b8a338"
+      },
+      "recorded:https://lichess.org/a301qp92:20": {
+        "count": 15,
+        "lead": null,
+        "offers_sha256": "67cd05d704d3835301e4ef87da39ae4487c2a5bcc68056d88dfc08008940a6aa",
+        "pairs": [
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6
+          ]
+        ],
+        "proofs_sha256": "611f1ff2eb09172615acafa5635e738fbb8ef3312a55231ddb4e8d68cefa02df"
+      },
+      "recorded:https://lichess.org/a301qp92:21": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "c5208f280f80ff9d2e06d320296c172a92f6361caed7157444c7c054a92bfc9f",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "af86e089ac0ab969de0f26b2fdd8ac31cee004a389bfd3bc19652654101b3b6d"
+      },
+      "recorded:https://lichess.org/fiv37vzi:35": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "2d867c3d7bed6073a5a8c54801c3bf41b84586c3c655ac58ea9b0b62bfc431c7",
+        "pairs": [],
+        "proofs_sha256": "baa749d5d8c618dcc7bb333bcca9548fdd8de45c3addf907e4a864cefc4e002b"
+      },
+      "recorded:https://lichess.org/fl7asfa0:23": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "a200175406f696d6c61998d34167a83fcba72708ce814d9c2d6b1efc390284d5",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "16307e6795b460b0f2a76f25ce4b7d5fbef682056f34c17532e49d9e7ef0ddaf"
+      },
+      "recorded:https://lichess.org/fl7asfa0:37": {
+        "count": 15,
+        "lead": null,
+        "offers_sha256": "56ef3a260f27250bad412775f58cf93d8f393eca7e5c67f035faa3cd70e99231",
+        "pairs": [
+          [
+            3,
+            4
+          ]
+        ],
+        "proofs_sha256": "468b12fd18a24d1edcf4b1e8acca36b9be8df608c4814c990d596fe017d4e68f"
+      },
+      "recorded:https://lichess.org/fwbxa5oz:71": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "3c652bd31f8054c8028609bf565c875c1286fbfc90ab8b3a5847c780527c944e",
+        "pairs": [],
+        "proofs_sha256": "4148a72a1d649167e501d9072c85892800fd5768f5099dfee73107711334afb1"
+      },
+      "recorded:https://lichess.org/l0gjct48:47": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "793db3f0db8a0978371082f0758171dfad225ba8edfa06417edba50c6d9e3f5b",
+        "pairs": [],
+        "proofs_sha256": "ac59ac22a459dd8c3113bb95a6498998ac56c5868887b3e7147caab468a2d67d"
+      },
+      "recorded:https://lichess.org/l0gjct48:49": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "ec3870a0594ef77dc186351546ba7e8a29154c5bbb9eb4e13b6b5990b45b11e9",
+        "pairs": [],
+        "proofs_sha256": "94826efba36549d60a6d49592e030111e5d58a800682dabf483c30139f983288"
+      },
+      "recorded:https://lichess.org/mntamgdj:7": {
+        "count": 15,
+        "lead": null,
+        "offers_sha256": "f5ffd059a4e16763dcc472e2dbeb6d767ccef600f4e8670e02543c6a9c480bca",
+        "pairs": [
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6
+          ]
+        ],
+        "proofs_sha256": "aec8c60666d876b7271c75069f27ca0336eb44d70e35e739ce678f1ab4c8e1cd"
+      },
+      "recorded:https://lichess.org/ufcqmfxx:33": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "e9365517e57a596ec0577b7634d93c977c0a19ee2ce84115c8ee6867ba7826a2",
+        "pairs": [],
+        "proofs_sha256": "0d2b7dbc40128d92df2aa7d64491f71a8003be2a521107b5b20ff58f29543deb"
+      },
+      "recorded:https://lichess.org/wkc0hzao:30": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "5d0aee2d5c243fd8ce010ed78c50cbf08438cb5529883b6f9d1b2547e0ff3a62",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "be7595b88159e2bb2f726c55ec7ab49ef5d212c6048f9fc9c96a099d0c32d776"
+      },
+      "recorded:https://lichess.org/y3m3quag:6": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "c2e88b159da4d69bdcec1e578b03d3e861174d7c1e47959058b8c13cc4ae06df",
+        "pairs": [
+          [
+            4,
+            5
+          ]
+        ],
+        "proofs_sha256": "29e4ec2cc739b5bb94d529af8d8f12c29ca34dc2d5479cdbf4e74b42fd7fe258"
+      },
+      "recorded:https://lichess.org/z2ncoii6:29": {
+        "count": 15,
+        "lead": null,
+        "offers_sha256": "893ffc8fae1c718bdedce8421fb3672dd7e1648db0158ec3ba2d359bba49105b",
+        "pairs": [
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6
+          ]
+        ],
+        "proofs_sha256": "970b7dc4b052a11f8049919e6f0c9c7b7b4f568720ab1e3e55b406252e5860f2"
+      }
+    },
+    "benchmarks/narrator/positions.json": {
+      "fresh80_recorded:https://lichess.org/1ronesu1:56": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "2a3a2dfe1a70e774503decc8df68be501ac44a7c1a0f7150c271c51ab2e3e13a",
+        "pairs": [],
+        "proofs_sha256": "1251d7eeb37bec86d498cd1e63d778700ffc9fec84ef3081a039a535f27a1f5f"
+      },
+      "fresh80_recorded:https://lichess.org/cnw6r6h7:34": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "acb51bcbd7770aed6f7071912bcb62340898d082503f320ba6d33554e476d967",
+        "pairs": [
+          [
+            4,
+            5
+          ]
+        ],
+        "proofs_sha256": "2547d105ae27f79a34e5bad260f1bee480a944ad18d7410a7fa7fd1d6cb2bc54"
+      },
+      "fresh80_recorded:https://lichess.org/grcc15yt:30": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "a16ea0193db449e94af57a0fd1e5adb0b1148f49ce77e745fc06ee41aef9e33b",
+        "pairs": [],
+        "proofs_sha256": "03300f591cc8c35198977b1887be2814950b7d8a365755a3392510c7cc825963"
+      },
+      "fresh80_recorded:https://lichess.org/grcc15yt:51": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "74077fe6a0fe65a2b2e10d93993f1a0f03677edc79b1520e5072c7a4d1afea35",
+        "pairs": [],
+        "proofs_sha256": "d4eaa803e974df57e07aa035edd8a8666c2f9ba0b8a65dc8772074bbe357aa17"
+      },
+      "fresh80_recorded:https://lichess.org/mfm4dwt8:22": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "01c5b50ea3bfc557a5629565c33ee38da3c32e835681c9efc09bbc4ecd05c372",
+        "pairs": [],
+        "proofs_sha256": "86694cb44fe278615e1848743d409eed618f38f5bde8941702b065d03dbf0453"
+      },
+      "fresh80_recorded:https://lichess.org/vnzp3o18:76": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "fcd3960634d56b5570596317987a731bfe66508a0c4def07aa85b8699ddb8cee",
+        "pairs": [],
+        "proofs_sha256": "98501fe04952e7e925c962654e24a740ce693f03ea326e23f3d01fbe6e1f2d23"
+      },
+      "fresh80_recorded:https://lichess.org/vwa8ajti:54": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "e8cda911258992a837af1966864a4d72194d7353b8828c35d45454817d70c85a",
+        "pairs": [],
+        "proofs_sha256": "b55d493d2bfdb207495ff48567bc821e0651808b5b5727ed96650a32f80eead1"
+      },
+      "fresh80_recorded:https://lichess.org/zyhneh6b:28": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "245e34c6126ae9367022936cca35005d939c9a6ef4f6a1bc6b573dafda2c9a31",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "59439ca74dbc68c3c1ced91ee23ccf5e0ca937ecdd9a3c9ed967e396d43a0fc5"
+      },
+      "recorded:https://lichess.org/0sara2m9:23": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "7a3a23ffc84add01ae123309537e2776451467ec3571d0994217d2db6b11536e",
+        "pairs": [],
+        "proofs_sha256": "12f23f6091c505d222827258c04b0018ecf0d24132bd0b691c619e6adbdaa084"
+      },
+      "recorded:https://lichess.org/15lzmn9d:7": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "c6d9dad5341bf049e0cd8e79e04d0589fb8cf13c69003075ff3054f0c8b657f3",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "1c1f8cbe7dca1c64e61bd30c3220b38012320f87ba2eddac331ae0ae7d68e8ac"
+      },
+      "recorded:https://lichess.org/15lzmn9d:8": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "b326f6df43ddef43b716a656467f0daa81f9db50deba2ceb803ed0e242f31b15",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "cb44a422cda21714f2e897edb499b71cddea721cf5344a6237f320be3220fca8"
+      },
+      "recorded:https://lichess.org/55a83jiu:42": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "4d26d8790f07bcad8c4acf048827955641d6077d5e42751f5bd122f4c3551779",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "1cc90620568dc4f16af5fe04b18c16915f3ba0b5795baa49f21b7fbdf01a8f7f"
+      },
+      "recorded:https://lichess.org/55a83jiu:49": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "98f796fb19e277138e633628cd2ddba1b8ef6a858c00ef0574e07073e1f924c2",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "658220e765a2ff6ef6c0b83324da20fd9f53eade3da0a747eba844343fdffd3f"
+      },
+      "recorded:https://lichess.org/61wsdfp4:30": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "ec84ebb37de2e4d95a1a367acab58460769c961312f5e7e7b3060142fc024614",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "8a24c41d4d0db0b2a74d7f85019e2cd88ccc13e2d76444c3ae8f24f370846858"
+      },
+      "recorded:https://lichess.org/61wsdfp4:43": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "383006fb736c13d43e6bc32bd319ba12f26edc63ad62051c448702f8fca64d2b",
+        "pairs": [],
+        "proofs_sha256": "93e56c10b55dbc2a7ebde11c399326001a399af6edfd17b1a70686119e91de31"
+      },
+      "recorded:https://lichess.org/6x5nq6qd:25": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "c29af94b55440747d710fbe0312c4deb4e7a4e92a6f3f06db309e443f8cae130",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "d9497243b140210fe12f9c070acc02e99c11e3207dc74c26c807777ef1ebc467"
+      },
+      "recorded:https://lichess.org/6x5nq6qd:57": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "43f9f74fb3fe114d040847625c37322d7a76762f966d1f796801ba592c6211a9",
+        "pairs": [
+          [
+            4,
+            5
+          ]
+        ],
+        "proofs_sha256": "67d6894389805abde0582bd2b61b830bf142b0f5137d33d7828838cc4e841eba"
+      },
+      "recorded:https://lichess.org/7hvhc1t7:16": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "a90f7ea4253b6c9b23937b569e521569f63ca570c3b93019ffb9e7b985666914",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "6dc1daeba342085dfd4f09200185101845caa5482db2b12e763dd3da0179ecc3"
+      },
+      "recorded:https://lichess.org/7hvhc1t7:20": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "50ab622d926bf34f22b91bd62e93e07a9c17386ee97389d059c6ab0466ca963e",
+        "pairs": [
+          [
+            4,
+            5
+          ]
+        ],
+        "proofs_sha256": "66978ace073d209189d2984c65cc260c21ec96d877f5a9dbf2b9e845177619e7"
+      },
+      "recorded:https://lichess.org/7rzcutsf:4": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "4e436993ea93227888978b1d3fac9a479fb4c3b936c8683d488dee8a94e2319d",
+        "pairs": [
+          [
+            4,
+            5
+          ]
+        ],
+        "proofs_sha256": "6b0728e95f97cd323e85bd240a902552c83f2ca79a16c8e11bbae1c9d5b95b87"
+      },
+      "recorded:https://lichess.org/7rzcutsf:5": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "8a6a5eaa9950473d3e2d4bafd995a48b5ab2ec2da80fbe12fc4ddef56b1f925b",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "3dcf145ffe2e6cd5117a03571eaad72028b61b2010eb76aeb0193b0e8c955459"
+      },
+      "recorded:https://lichess.org/8dqmtc5l:26": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "20ea0683d791e9bdba10923846a2ddd9bf597080b524b700361e8229b0a3c25f",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "038689b2d3fdcbca3ee6f6437b069e91084bbe2efcad5ce41df3aac26b66938b"
+      },
+      "recorded:https://lichess.org/8dqmtc5l:28": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "14e7257d5b328631444920d2435a66723bc5c58dedb8a9db9682c8fead2dba54",
+        "pairs": [],
+        "proofs_sha256": "05cd2c48770926666b24974a8ff0b82243f4910f329bad078288b03567e117c0"
+      },
+      "recorded:https://lichess.org/8ok6jtv5:17": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "2237399d13e8008428fcf3aa6351d0acb2ba27242c5b7bf4c36a94d7b8c54bd7",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "d0921b363f83a3e25f6704e7784f617c5d09faf388a6d54c164002e1558690d3"
+      },
+      "recorded:https://lichess.org/8ok6jtv5:32": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "a3790be31e509e78ee30dd0df5fc33d52b8701f4e9d6df7427fa6c58b418e304",
+        "pairs": [],
+        "proofs_sha256": "bc906e119311902de4c6a3a2b15478ade4dba4702d1a334ad496f0efbafd8442"
+      },
+      "recorded:https://lichess.org/9opx3qh7:58": {
+        "count": 15,
+        "lead": null,
+        "offers_sha256": "a15e3c1e5d5703b5d318a26ad2d0113ba639e387c6319bcc81bf03cf7f0f6471",
+        "pairs": [
+          [
+            3,
+            4
+          ]
+        ],
+        "proofs_sha256": "51525ddfef82967ad5dda0b4bce1af9253134e1f8eb0fdbd17de4d90f0c00d80"
+      },
+      "recorded:https://lichess.org/a301qp92:20": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "4fa03b71b93f0719f9aa32b5b73fd059a84dad96ca58d87579ba6c796a03f33d",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "0110bb6806d7e0ab5c85ca7a266b31e8b7c7ae901cd3cd9dd92041c577d2b974"
+      },
+      "recorded:https://lichess.org/a301qp92:21": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "ca18383ac4f4abb1621f84580ac4e6937a746f8877c0b85b5355e2de9afe144a",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "b213d6d4aa593f7fa30867d17a50f8ed8336c6526237bcabe99a14cacb9e7fd4"
+      },
+      "recorded:https://lichess.org/ce12lh0d:32": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "d7469094e27c3e316c2793c09a8ea087545bc6a6bb8fdf059870767d2041c7d4",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "92121415f104622aa8bd18671bcf69d971bacd90dde491ac2201a7ee9b909983"
+      },
+      "recorded:https://lichess.org/descpsmi:82": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "1b0c760988a5a4e8715fd4f3188a675903f243c53f68fe3625dc9a7a0d5590ec",
+        "pairs": [],
+        "proofs_sha256": "fb3e7f04dd5fc11884f49817af0df7f369504dc92b7e4c119a8275e21c5a8c4b"
+      },
+      "recorded:https://lichess.org/fiv37vzi:35": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "9c1b6a8a110592c5f475833ce7825c91c84e7af924333d4c1a0014a1aad1a8e3",
+        "pairs": [],
+        "proofs_sha256": "66e580d9319d0550512f721c8256374d9d4cf076c53eec93b5fb76374c6738c4"
+      },
+      "recorded:https://lichess.org/fiv37vzi:42": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "6b56e3824a6c906261c9c61538656b7ecd139b50536f1568ffee5ce4048e14d8",
+        "pairs": [
+          [
+            4,
+            5
+          ]
+        ],
+        "proofs_sha256": "b63ac3989e795b2edd632d4e4fa40d86d95f75d2fc5c5749eff724f9db400692"
+      },
+      "recorded:https://lichess.org/fl7asfa0:23": {
+        "count": 15,
+        "lead": null,
+        "offers_sha256": "bb4134d84069dc10f8bc7ee15a2780d8f4f0201413f8f04f157109d974b9aa39",
+        "pairs": [
+          [
+            3,
+            4
+          ],
+          [
+            5,
+            6
+          ]
+        ],
+        "proofs_sha256": "2b501673fe71586260811d23461c1f4634ab62752a42707a4dc10761ffa098f2"
+      },
+      "recorded:https://lichess.org/fl7asfa0:37": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "a2f2d1f958d26f22ed6e439c7d3338c6eef23bda2e2c237eb1902ed29f9ee748",
+        "pairs": [],
+        "proofs_sha256": "c098c68455cbd3c9a09fe9c56621b044451e088fdcc8cf4dd130b1173767075a"
+      },
+      "recorded:https://lichess.org/fwbxa5oz:71": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "26193d280cb73010cd470e93ae4fa92ac39bcacc6f20ae22e61c3b23016a6aa6",
+        "pairs": [],
+        "proofs_sha256": "312d96c560a4663cb8b5905c1a7edc73121d0a3627eee89a1d9291f3a0ec03fe"
+      },
+      "recorded:https://lichess.org/l0gjct48:47": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "a19a16c867ea7f4bf182acb3ddc360f707b7f3993ace7ca07e02acdda83cc0cc",
+        "pairs": [],
+        "proofs_sha256": "19260fec103d346e7ce90cc1247ed0cef0202d8af003a5dc68e94f0eea3290f6"
+      },
+      "recorded:https://lichess.org/l0gjct48:49": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "e3be0c0fa4e1c1d72d25ff47559dbe6624ad53ad30eb95791e9b1a1e5f534cb0",
+        "pairs": [],
+        "proofs_sha256": "94826efba36549d60a6d49592e030111e5d58a800682dabf483c30139f983288"
+      },
+      "recorded:https://lichess.org/mntamgdj:20": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "8d93472dfd5bae70353e09aaf7691c31c2949b8824e4438779237996d27aba6b",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "b83cf08bd2514b962b0ba0612cb1526d1d1f3ef54eda73c269df30c37e4f6b0a"
+      },
+      "recorded:https://lichess.org/mntamgdj:7": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "1cbe490d32f46ff4ef7399a899ba479d59509fb4ee28a0b72c291e40fdf534fc",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "9e41a3a06fccdaa884a89c9b68434830c1bec7a974d1791a7c7008ab6a36d459"
+      },
+      "recorded:https://lichess.org/r5urywfn:74": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "00ebf95898c1b664d00c1fdb8ef60de356c9ed293d26b7d390bda4b013550f82",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "b46babc08583e2ce6e10dd80efa3d701aeacfcf1e16505ede94d74b5785d9edb"
+      },
+      "recorded:https://lichess.org/r5urywfn:86": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "f06203c9c36995a6636438864e69dd54956daaecd4476ea1763e0b1b098d633e",
+        "pairs": [],
+        "proofs_sha256": "002fb0e9c85de588b5d0cec9b41e56d7ae1ffa708528269447f3f7d92a6248d3"
+      },
+      "recorded:https://lichess.org/ufcqmfxx:33": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "2a4a8e0e573b6632cd420f7d1b702f623211e41a33ee23d4640b937ce8734a3f",
+        "pairs": [],
+        "proofs_sha256": "e2e42828c2dffb859f7ed7cae9372c9068d13c8143a970a7a5c76e296722ebbf"
+      },
+      "recorded:https://lichess.org/ufcqmfxx:34": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "3815e1905456617d2b44b66bdec6727ece8bab8f81ec847965d793ef9372b360",
+        "pairs": [],
+        "proofs_sha256": "f9fb58fb46e10772d07c0913b032180be70407ad8b40caca2830dcc7fa67b8c6"
+      },
+      "recorded:https://lichess.org/ui2g2idg:42": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "f7b0375e03c7b0c15591acaaaba0fed691a12ce90be0be33a0e62b6888fdcc67",
+        "pairs": [],
+        "proofs_sha256": "64e2aea0ea92d24ead3d78973d0e0d550d71ce34249bde907246b95c144e01e2"
+      },
+      "recorded:https://lichess.org/ui2g2idg:59": {
+        "count": 13,
+        "lead": null,
+        "offers_sha256": "dceec74f84d631f86a96be80b6c8d10bef9a7e62afc438d33bf942cc25420f0f",
+        "pairs": [],
+        "proofs_sha256": "4205e67e5628f9873b23f4a92a935666ae17de9e5934b89004e42f65905b64a9"
+      },
+      "recorded:https://lichess.org/wkc0hzao:30": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "bc6beaa3834744176870d5b5f87a2b2ac88b5af70e1b8ebe15595209523b5d74",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "be7595b88159e2bb2f726c55ec7ab49ef5d212c6048f9fc9c96a099d0c32d776"
+      },
+      "recorded:https://lichess.org/y3m3quag:35": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "7eb83ffab62e37b8860820f3bc78606944bee0669055b13d136e4e5bb9ca2dd9",
+        "pairs": [],
+        "proofs_sha256": "52ffaaa590931a362482d5f420086ce97a6172f9f5933827150c219ddddc0cd7"
+      },
+      "recorded:https://lichess.org/y3m3quag:6": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "fde5377f5d66a67da5918ae8413fbf9e3c0c7d70a9a63c91a45b10f756b8888b",
+        "pairs": [
+          [
+            4,
+            5
+          ]
+        ],
+        "proofs_sha256": "4bafb6dceae1a27727bc152b064abd6381840f69109f45b13fa012948cb982c2"
+      },
+      "recorded:https://lichess.org/z2ncoii6:29": {
+        "count": 15,
+        "lead": 1,
+        "offers_sha256": "c4f8232b1d7c2ec97e3f9336a5a9ed22e5f4bae80e3a80eadd127da9ed2f1a84",
+        "pairs": [
+          [
+            4,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ],
+        "proofs_sha256": "78fbe5074b98c003b500b0963a907d096cbf2c868b43205e8014e9882615ed3a"
+      },
+      "recorded:https://lichess.org/z2ncoii6:37": {
+        "count": 15,
+        "lead": null,
+        "offers_sha256": "44010b3050be503291586e740cc3493d513342ec7d316c14b587ac7290407abc",
+        "pairs": [
+          [
+            3,
+            4
+          ]
+        ],
+        "proofs_sha256": "02495271536623b5e714e690da9011becbf5c33847bda3b8fb4eed37dcb9515e"
+      }
+    }
+  },
+  "preservation": {
+    "accepted": 1392,
+    "accepted_sha256": "03061476000aeb761c355b5e02a36b1f23f1a142c5c6dec550756c964fb5fec5",
+    "by_code": {
+      "board_awareness.hanging_piece": {
+        "accepted": 315,
+        "preserved": 289
+      },
+      "tactics.fork.knight": {
+        "accepted": 183,
+        "preserved": 153
+      },
+      "threat_processing.allowed_mate": {
+        "accepted": 402,
+        "preserved": 386
+      },
+      "threat_processing.missed_capture": {
+        "accepted": 253,
+        "preserved": 199
+      },
+      "threat_processing.missed_check": {
+        "accepted": 86,
+        "preserved": 80
+      },
+      "threat_processing.missed_direct_threat": {
+        "accepted": 153,
+        "preserved": 107
+      }
+    },
+    "preserved": 1214,
+    "preserved_sha256": "c2b1bd6d48631c7ced6a2cc49ffba6c8e84823e57ecea1c13c70543cc1ac4405"
+  },
+  "rejections": {
+    "half_pair": {
+      "unsupported_claim: Choose both sentences in a factor pair, or neither": 46
+    },
+    "missing_lead": {
+      "unsupported_claim: The choice must include the offered detector lead": 72
+    },
+    "prose": {
+      "unrecognised_claim: Expected frames and opener only": 82
+    },
+    "unknown_id": {
+      "unsupported_claim: Frame ID was not offered in that role": 82
+    }
+  }
+}

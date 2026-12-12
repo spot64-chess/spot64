@@ -30,6 +30,7 @@ from chess_lesson_spec import ExplanationClaim
 
 from benchmarks.narrator.run_benchmark import (
     ContextBuilder,
+    Position,
     _claim_reason,
     _resolve,
     load_positions,
@@ -89,21 +90,42 @@ def _records(path: Path) -> Iterator[dict[str, Any]]:
                 yield json.loads(line)
 
 
+def checked_positions_file(header: dict[str, Any], root: Path) -> Path | None:
+    """Resolve a recorded positions file only when its bytes match the archive."""
+    path = root / header["positions_file"]
+    wanted = header["positions_sha256"]
+    if not path.is_file():
+        return None
+    actual = hashlib.sha256(path.read_bytes()).hexdigest()
+    return path if actual in (wanted, PORTED_SETS.get(wanted)) else None
+
+
+def positions_by_id(path: Path) -> dict[str, Position]:
+    return {position.position_id: position for position in load_positions(path)}
+
+
+def stored_claim(stored: dict[str, Any]) -> ExplanationClaim:
+    return ExplanationClaim(
+        text=stored["text"],
+        evidence_ref=stored["evidence_ref"],
+        line=tuple(stored.get("line") or ()),
+        certainty=stored.get("certainty", "observed"),
+        disclosure_level=stored.get("disclosure_level", 1),
+    )
+
+
 def replay(results: Path = RESULTS, root: Path = ROOT) -> Replay:
     """Validate every stored claim of every rebuildable slot-path run again."""
     out = Replay()
     for path in sorted(results.glob("runs_*.jsonl")):
         records = _records(path)
         header = next(records)
-        positions_file = root / header["positions_file"]
-        wanted = header["positions_sha256"]
-        if not positions_file.exists() or hashlib.sha256(
-            positions_file.read_bytes()
-        ).hexdigest() not in (wanted, PORTED_SETS.get(wanted)):
+        positions_file = checked_positions_file(header, root)
+        if positions_file is None:
             out.skipped_files.append(path.name)
             continue
         builder = cast(ContextBuilder, _resolve(header["pipeline"]["grounding_context"]))
-        positions = {p.position_id: p for p in load_positions(positions_file)}
+        positions = positions_by_id(positions_file)
         contexts: dict[str, GroundedExplanationContext] = {}
         used = False
         for record in records:
@@ -117,13 +139,7 @@ def replay(results: Path = RESULTS, root: Path = ROOT) -> Replay:
                 if contexts[position_id].slots is not None:
                     _probe(out, position_id, contexts[position_id])
             for stored in record.get("claims") or ():
-                claim = ExplanationClaim(
-                    text=stored["text"],
-                    evidence_ref=stored["evidence_ref"],
-                    line=tuple(stored.get("line") or ()),
-                    certainty=stored.get("certainty", "observed"),
-                    disclosure_level=stored.get("disclosure_level", 1),
-                )
+                claim = stored_claim(stored)
                 reason, _ = _claim_reason(claim, contexts[position_id])
                 before = stored.get("rejection_reason")
                 if before is None:

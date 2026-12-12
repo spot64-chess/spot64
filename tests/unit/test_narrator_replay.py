@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from benchmarks.narrator import replay_grounding
+from benchmarks.narrator.replay_frames import replay_frames
 from benchmarks.narrator.replay_grounding import ISSUE_EXAMPLE, WRONG_SIDE, replay
 
 
@@ -83,6 +84,19 @@ def test_the_replay_rejects_exactly_the_labelled_claims() -> None:
     # Every newly accepted claim is the unit after an evaluation slot: "{eval_diff} pawns".
     assert set(result.newly_accepted) == {"chess_token_outside_slot"}
     assert all(" pawn" in text for *_, text in result.accepted_examples)
+
+
+def test_frame_replay_pins_the_menus_proofs_preservation_and_rejections() -> None:
+    pin = Path(__file__).parents[1] / "fixtures/narrator_frame_replay.json"
+    assert replay_frames() == json.loads(pin.read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("stamp", ["20261212_182019", "20261212_183719"])
+def test_recorded_frame_model_choices_match_the_evaluation_digest(stamp: str) -> None:
+    archive = replay_grounding.RESULTS / "frames"
+    summary = json.loads((archive / f"summary_{stamp}.json").read_text(encoding="utf-8"))
+    digest = hashlib.sha256((archive / summary["source"]).read_bytes()).hexdigest()
+    assert digest == summary["sha256"]
 
 
 def test_a_ported_digest_does_not_hide_an_exact_match(

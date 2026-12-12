@@ -1,10 +1,10 @@
 # Grounded wording: measured false acceptances and false rejections
 
-For lessons, Ollama now chooses complete sentences that Spot64 checks against the cited evidence or the board. A reply containing prose, or any invalid sentence choice, falls back to the built-in explanation. This closes the local lesson path to the extra predicates reported in [#352](https://github.com/spot64-chess/spot64/issues/352); it does not change the hosted prose validator or its other callers.
+For lessons, Ollama now chooses complete sentences that Spot64 checks against the cited evidence or the board. A reply containing prose, or any invalid sentence choice, falls back to the built-in explanation. The unchecked forms reported in [#352](https://github.com/spot64-chess/spot64/issues/352) can no longer reach local-model lessons: the reply carries IDs, not any of the model's wording. Hosted explanations and the Analysis Board template's grammar path still use the prose validator, so #352 remains open for those paths.
 
 If a sentence's built-in wording changes, an older lesson keeps its saved wording, but **Show evidence** can report evidence as unavailable when more than one search line begins with the saved moves and the reader can no longer identify the original line.
 
-The measurements below are for that original prose path ([#311](https://github.com/spot64-chess/spot64/issues/311)), not a test of a model's sentence choices. In the [#321 offline replay](https://github.com/spot64-chess/spot64/issues/321#issuecomment-7652554820), the 12-sentence menu covered every fact in 862 of 1,392 previously accepted explanations (61.9%) without factor pairs, and 1,119 (80.4%) with up to two pairs. A pair gives the absolute contribution on each branch instead of stating a difference, so each sentence has its own replay. Raising the cap to 14 or 16 covered 1,153 (82.8%) and 1,166 (83.8%), below the 90.8% reference that allowed every qualifying factor comparison. The cap stays at 12. See the [narrator pipeline](../narrator-pipeline.md) for the current contract.
+The first two sections retain the original [#311](https://github.com/spot64-chess/spot64/issues/311) prose measurements. The [lesson frame evaluation](#lesson-frame-evaluation) reports the separate ID-choice results. See the [narrator pipeline](../narrator-pipeline.md) for the current contract.
 
 ## Independently labelled cases
 
@@ -87,11 +87,53 @@ Relative to the decisions stored at recording time, main before #311 rejects 5 c
 
 Of the 47 rejections the validator checked and found unsupported, the labels call 6 true. The 900 unlabelled rejections are rejected because no rule can check them, not because they were judged false. The 32 newly accepted claims all write the unit after a score slot ("{eval_diff} pawns"), which is now allowed.
 
-## Lesson frames (unreleased groundwork)
+## Lesson frame evaluation
 
-The catalogue for [#321](https://github.com/spot64-chess/spot64/issues/321) builds complete sentences for the six trusted lesson diagnoses. A choice can contain only IDs from that lesson's menu and an optional advice opener. Sentences render in the chosen order, with the opener first. Moves, pieces, scores and position factors come from checked evidence, not from the choice. Each sentence keeps its exact replay or root fact; comparisons also keep the other premise, including its branch and source.
+The catalogue for [#321](https://github.com/spot64-chess/spot64/issues/321) builds complete sentences for the six trusted lesson diagnoses. A choice can contain only IDs from that lesson's menu and an optional advice opener. If an ID appears more than once, Spot64 keeps only its first occurrence. A reply must still include the detector's main sentence when one is offered, and both sentences of a selected factor pair. Neither the choice nor its order can change a sentence's proof.
 
-This is groundwork only. The app does not use the catalogue yet, and existing saved explanations and the prose checks measured above are unchanged. The next pull request (PR 2) will decide whether a choice must include the detector lead.
+### Offline replay and preservation
+
+`uv run --frozen python -m benchmarks.narrator.replay_frames` rebuilds the menus for 82 recorded position/evidence pairs (50 Stockfish and 32 Caissa), without calling a model or engine. `tests/fixtures/narrator_frame_replay.json` pins the ordered offer IDs, roles, catalogue codes, text digests and rendered proof prefixes for each position. It also pins the required lead and factor-pair membership. The replay repeats an offered ID on all 82 menus: it must render once, with the same proof. It also runs 282 rejection probes for unknown IDs, half pairs, missing leads and legacy prose. The previous archive digests and the prose rejection pin remain unchanged.
+
+| Evaluation | Population | Coverage |
+|---|---|---|
+| [#321 proposal replay](https://github.com/spot64-chess/spot64/issues/321#issuecomment-7652554820), before factor pairs | 1,392 accepted prose explanations | Estimated paraphrase-and-fact coverage: 862 (61.9%) |
+| [#321 proposal replay](https://github.com/spot64-chess/spot64/issues/321#issuecomment-7652554820), with up to two pairs | Same | Estimated paraphrase-and-fact coverage: 1,119 (80.4%) with 12 offers; 1,153 (82.8%) with 14; 1,166 (83.8%) with 16; 90.8% when every qualifying pair could be offered |
+| #321 frame replay pin, based on the local lesson path at `b7e2715` | Same five archives, 1,392 complete explanations accepted by the prose validator | All explicit slot facts matched available sentences in 1,214 explanations (87.2%) |
+
+The new figure is a deterministic **slot-fact** measure, not an updated estimate of prose equivalence. It checks matching facts at the verified move, score perspective or factor moment. It counts paired factor values as carrying the old difference when the displayed values reproduce it within rounding. It makes no judgement about wording outside slots and does not count explanations with a slot-free claim as fully matched. It also does not say that a model will choose every matched sentence. The previous estimate used a separate paraphrase matcher; the figures are not a before-and-after comparison.
+
+### Independent labels on the frame path
+
+The original 156 case IDs, text, evidence and labels are unchanged. `tests/fixtures/grounded_wording/frame_mapping.json` records the frame intents that express the positive labels, and why the remaining labels cannot be expressed. The test runs the production offer builder, checks the matched sentences and their replay prefixes, and checks that the negative cases cannot add prose or request an ID for a move effect that did not happen.
+
+| Original label | Frame-path mapping | Cases |
+|---|---|---:|
+| Accept | A frame intent with a verified prefix expresses the fact | 12 |
+| Accept | Uncovered: no trusted lesson diagnosis on the recorded evidence | 60 |
+| Accept | Uncovered: the wording would need a fact outside this menu, such as the position of an unmoved piece, a count or a particular reply check | 6 |
+| Reject | Not offerable: no trusted lesson, or the assertion is not expressible by choosing from the menu | 73 |
+| Reject | Invalid ID: the asserted capture, check or mate has no offered ID at the named move | 5 |
+
+The corpus was labelled for prose, not sampled from the six trusted lesson types. These counts are mappings, not a false-rejection rate for local models or a new estimate of chess accuracy.
+
+### Recorded local model choices
+
+The [original 12-offer runs](../../benchmarks/narrator/results/frames/runs_20261212_182019.jsonl) and [summary](../../benchmarks/narrator/results/frames/summary_20261212_182019.json) record `b7e2715`. A [separate 12-offer rerun](../../benchmarks/narrator/results/frames/runs_20261212_183719.jsonl) and [summary](../../benchmarks/narrator/results/frames/summary_20261212_183719.json) record the first-occurrence rule on the uncommitted #321 branch; the run header records the exact renderer and benchmark digests. Both runs used the same model digests, prompts and settings on an Apple M1 Pro with Ollama 0.40.22. Each model answered once on the same 50 [`positions-v2.json`](../../benchmarks/narrator/positions-v2.json) positions, after one excluded warm-up, using Coach voice, with thinking off and no short coach deadline. Latency is measured for the warm provider call (median and 95th percentile). Frame counts exclude the optional opener.
+
+| Model and cap | Valid choices | Template fallbacks | Accepted replies with repeats collapsed | Lead included / delivered | Mean raw IDs / delivered frames | Median / p95 |
+|---|---:|---|---:|---:|---:|---:|
+| `qwen2.5:7b-instruct`, 12, original | 49/50 (98%) | 1/50: `unsupported_claim`, duplicate IDs | 0 | 47/47 / 46/47 | 5.30 / 5.20 | 3.26 s / 3.87 s |
+| `gemma4:12b-mlx`, 12, original | 39/50 (78%) | 11/50: `unsupported_claim`, duplicate IDs | 0 | 47/47 / 36/47 | 8.38 / 8.18 | 7.38 s / 8.96 s |
+| `qwen2.5:7b-instruct`, 12, repeated IDs collapsed | 50/50 (100%) | 0/50 | 2 | 47/47 / 47/47 | 5.30 / 5.26 | 2.35 s / 2.95 s |
+| `gemma4:12b-mlx`, 12, repeated IDs collapsed | 49/50 (98%) | 1/50: `unsupported_claim`, half factor pair | 11 | 47/47 / 46/47 | 8.48 / 8.16 | 5.31 s / 6.34 s |
+| `qwen2.5:7b-instruct`, 14, original rule (local pilot) | 50/50 (100%) | 0/50 | 0 | 47/47 / 47/47 | 5.36 / 5.36 | 2.78 s / 3.42 s |
+
+Three positions offered no detector lead, so lead coverage is unavailable on those three; they are still in the validity, fallback and latency totals. Inclusion counts IDs even in invalid replies. Delivery requires an accepted choice: it measures whether the chosen wording gives the menu's key detector fact, not whether the fallback also explains it. In the original run, Gemma repeated the lead ID in all 11 invalid replies; Qwen repeated two non-lead IDs in its one invalid reply. In the rerun, Gemma repeated IDs in 12 replies: 11 became valid choices and one still omitted half of a factor pair. Both Qwen replies with repeated IDs passed. Provider latency is measured before validation, so the lower rerun times are not a speedup from collapsing IDs.
+
+The 14-offer pilot used the same Qwen digest and positions and changed only the menu cap for requests. It picked an added sentence in 27 of 50 replies. The working tree contained unreleased evaluation changes, so the pilot is not part of the immutable run archive (raw SHA-256 `c70b7d72610c12e4c497ed8c757dac24321e5db2d7b9f898488386e3df2974bd`). One sequential pass does not establish that the higher cap improves reliability or latency. The production cap stays at 12.
+
+To collect a new baseline with the same settings, start an idle local Ollama with both tags installed and run `uv run --frozen python -m benchmarks.narrator.run_frame_models /tmp/new-frame-runs.jsonl` from the repository root. The runner unloads models between runs. Use a new results path rather than rewriting a recorded measurement.
 
 ## Limits
 

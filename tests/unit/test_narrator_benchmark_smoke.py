@@ -68,7 +68,7 @@ async def test_benchmark_records_the_local_choice_http_call(
         sent.append(request)
         body = json.loads(request.content)
         first = body["format"]["properties"]["frames"]["items"]["enum"][0]
-        choice = {"frames": [first], "opener": None}
+        choice = {"frames": [first, first], "opener": None}
         chosen_sentence = next(
             line.removeprefix(f"{first}. ")
             for line in body["messages"][-1]["content"].splitlines()
