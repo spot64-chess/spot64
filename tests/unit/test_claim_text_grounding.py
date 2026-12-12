@@ -155,6 +155,7 @@ CORRECT = [
     (MISSED_CAPTURE, "Your bishop to g5 wins the queen."),
     (MISSED_CAPTURE, "A swing of 8.4 pawns is within the stated tolerance."),
     (MISSED_CAPTURE, "The queen is worth 9 pawns."),
+    (MISSED_CAPTURE, "The black queen on g5 is worth 9 pawns."),
     (MISSED_CAPTURE, "Bxg5 wins the queen, which is worth 9 pawns."),
     (MISSED_CAPTURE, "Bxg5 wins the queen which is worth 9 pawns."),
     (ALLOWED_MATE, "After g4, Black replies Qh4#, mate in 1."),
@@ -209,6 +210,8 @@ ADVERSARIAL = [
     (MISSED_CAPTURE, "The evaluation is –2.3.", "evaluation_not_supported"),
     (MISSED_CAPTURE, "Bxg5, scored 0.41, keeps the queen safe.", "evaluation_not_supported"),
     (MISSED_CAPTURE, "The queen is worth 5 pawns.", "material_not_supported"),
+    (MISSED_CAPTURE, "The white queen on g5 is worth 9 pawns.", "piece_not_on_square"),
+    (MISSED_CAPTURE, "The black queen on g4 is worth 9 pawns.", "piece_not_on_square"),
     # Chess tokens outside the grammar.
     (MISSED_CAPTURE, "White is completely winning here.", "unparsed_chess_token"),
     (MISSED_CAPTURE, "Play Ng1-f3 now.", "unparsed_chess_token"),

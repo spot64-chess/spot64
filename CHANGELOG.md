@@ -55,7 +55,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
-- Model-written coaching falls back to the code-written explanation when it adds an unchecked claim about a piece, even when the claim follows a checked fact or calls the piece only "it".
+- Model explanations that put a line break after `After <move>,` are checked at that move again.
+- Model-written coaching falls back to the code-written explanation when it says something about a piece, or about "it", that no check reads, such as "lures it away". Some wordings, such as one verb shared by a checked and an unchecked action, still get through (#352).
 - **Explain lines** no longer says a move defends a piece the moved piece can only reach after the opponent captures and opens the line, such as a queen behind its own pawn; it names a piece the move does guard, or the move's score.
 - Explanations judge an exchange the same way whichever side is to move: when two equally cheap pieces can recapture, Spot64 now tries both, so a recapture that opens a check, such as a knight leaving its bishop's line to the king, no longer changes whether a piece counts as hanging.
 - For contributors: the coach explanation timeout test no longer fails on busy CI runners; it moves the event loop clock past the budget instead of racing the wall clock.

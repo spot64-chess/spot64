@@ -493,6 +493,30 @@ async def test_unread_pronouns_in_separate_claims_use_the_template(texts: tuple[
     assert explanation.text == explanation.deterministic_text
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        ("After {best},\n{threat:L2:2}.", "unsupported_claim"),
+        ("After {best}\n{capture:L2:2}.", "unsupported_claim"),
+        ("After {best},\nthe evaluation is {eval_after}.", "unsupported_claim"),
+        ("In {line:L1},\n{threat:L2:2}.", "unsupported_claim"),
+        ("{capture:best}\nwhich now runs away.", "unrecognised_claim"),
+    ],
+)
+async def test_newlines_preserve_claim_context(text: str, reason: str) -> None:
+    diagnosis, evidence = _missed_capture()
+    provider = _Provider((_claim(text, diagnosis.evidence_refs[0]),))
+
+    explanation, outcome = await resolve_explanation(
+        diagnosis, evidence, _FEN, local_provider=provider, environment={}
+    )
+
+    assert outcome.kind == "rejected"
+    assert outcome.reason == reason
+    assert explanation.text == explanation.deterministic_text
+
+
 def _random_line(board: chess.Board, rng: random.Random, plies: int) -> list[str]:
     replay = board.copy(stack=False)
     line = []
