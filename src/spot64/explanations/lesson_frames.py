@@ -17,6 +17,7 @@ from chess_lesson_spec import Diagnosis, Explanation, ExplanationClaim
 
 from spot64.explanations.citations import lesson_citations
 from spot64.explanations.facts import (
+    MAX_LINE_PLIES,
     CentipawnEvaluation,
     EvidenceFacts,
     MoveFacts,
@@ -41,7 +42,6 @@ from spot64.learning.evidence.composer import (
     allowed_mate_line,
     hanging_piece_proof,
     knight_fork_targets,
-    line_material_gain,
 )
 from spot64.learning.evidence.models import Evidence
 
@@ -52,6 +52,14 @@ _CAPTURE = "threat_processing.missed_capture"
 _THREAT = "threat_processing.missed_direct_threat"
 _FORK = "tactics.fork.knight"
 _MATE = "threat_processing.allowed_mate"
+_DIAGNOSIS_LABELS = {
+    _HANGING: "a hanging piece",
+    _CHECK: "a missed check",
+    _CAPTURE: "a missed capture",
+    _THREAT: "a missed direct threat",
+    _FORK: "a missed knight fork",
+    _MATE: "an allowed mate",
+}
 
 
 @dataclass(frozen=True)
@@ -188,7 +196,7 @@ class _Line:
 
 def _engine_lines(c: _Context) -> Iterator[_Line]:
     # The mating and reply lines take precedence over a coincident focused line.
-    # A display line can inherit a shorter PV's origin; use the stored PV itself.
+    # Use an exact excerpt of each source PV, never extend it with a merged line.
     seen = set()
     sources = [
         ("mating_line", c.pv("mating_line", reply=c.item.tactic == "allowed_mate")),
@@ -200,37 +208,32 @@ def _engine_lines(c: _Context) -> Iterator[_Line]:
         for s in lesson_citations(c.evidence, c.board)
         if s.rank is not None
     )
-    for source, pv in sources:
+    for source, stored in sources:
+        pv = stored[:MAX_LINE_PLIES]
         if not pv or pv in seen:
             continue
         for line in c.lines:
-            overlap = min(len(pv), len(line.uci))
-            if line.uci[:overlap] == pv[:overlap] and (
-                len(pv) <= len(line.uci) or line.full_plies is not None
-            ):
+            if line.uci[: len(pv)] == pv:
                 seen.add(pv)
                 yield _Line(source, pv, line.moves[: len(pv)])
                 break
 
 
-def _continuations(c: _Context) -> Iterator[_Binding]:
+def _continuations(c: _Context, *, after_played: bool) -> Iterator[_Binding]:
     for line in c.engine_lines:
-        yield _Binding((line.moves[0].san,), (_premise(line.source, "continuation", line.uci),))
+        if (line.uci[0] == c.played.uci) != after_played:
+            continue
+        if after_played and len(line.moves) < 2:
+            continue
+        words = (c.played.san, line.moves[1].san) if after_played else (line.moves[0].san,)
+        yield _Binding(words, (_premise(line.source, "continuation", line.uci),))
 
 
-def _named_plies(c: _Context) -> Iterator[_Binding]:
-    for line in c.engine_lines:
-        for move in line.moves[1:]:
-            prefix = line.uci[: move.ply]
-            yield _Binding(
-                (line.moves[0].san, str(move.ply), move.san),
-                (_premise(line.source, f"ply:{move.ply}", prefix),),
-            )
-
-
-def _later_events(c: _Context) -> Iterator[_Binding]:
+def _later_events(c: _Context, *, after_played: bool) -> Iterator[_Binding]:
     seen = set()
     for line in c.engine_lines:
+        if (line.uci[0] == c.played.uci) != after_played:
+            continue
         first = line.moves[0].san
         for move in line.moves[1:]:
             prefix = line.uci[: move.ply]
@@ -277,7 +280,7 @@ def _score_at(c: _Context, moment: _ScoreMoment) -> Iterator[_Binding]:
 def _score_change(c: _Context) -> Iterator[_Binding]:
     before = _score(c, "before")
     after = _score(c, "after")
-    if before and after:
+    if before and after and before[0] != after[0]:
         yield _Binding((before[0], after[0], c.played.san), (after[1], before[1]))
 
 
@@ -341,7 +344,8 @@ def _factor(c: _Context, reference: Literal["before", "best"]) -> Iterator[_Bind
 
 def _label(c: _Context) -> Iterator[_Binding]:
     yield _Binding(
-        (c.facts.position.mistake_class.name.lower(),), (_premise("diagnosis", "lesson"),)
+        (_DIAGNOSIS_LABELS[c.facts.position.mistake_class.code],),
+        (_premise("diagnosis", "lesson"),),
     )
 
 
@@ -357,14 +361,19 @@ def _material(c: _Context) -> Iterator[_Binding]:
     else:
         return
     pv = c.pv(field, reply=reply)
-    root = c.board
-    if reply:
-        root = c.board.copy(stack=False)
-        root.push_uci(c.played.uci)
-    gain = line_material_gain(root, list(pv[1:] if reply else pv))
-    if gain and gain == c.item.material_gain:
-        beneficiary = "your opponent’s" if (gain > 0) == reply else "your"
-        branch = "the engine’s reply line" if reply else "the engine’s preferred line"
+    # A material result needs the entire source line, not a bounded excerpt.
+    end = c.move_at(pv) if pv else None
+    if end is None:
+        return
+    start = c.facts.position.material.learner_advantage
+    finish = end.material_after.learner_advantage
+    gain = finish - start
+    # The detector prices a reply from the opponent's turn, after the played
+    # move. Check that measurement at its own root, then state the full swing.
+    source_gain = c.played.material_after.learner_advantage - finish if reply else gain
+    if gain and source_gain and source_gain == c.item.material_gain:
+        beneficiary = "your" if gain > 0 else "your opponent’s"
+        branch = "your move and the engine’s reply line" if reply else "the engine’s preferred line"
         points = abs(gain)
         yield _Binding(
             (branch, str(points), "" if points == 1 else "s", beneficiary),
@@ -534,14 +543,34 @@ _FRAME_TIERS = (
         _Frame(
             "G1",
             "material",
-            "In {}, the material swing is {} point{} in {} favour.",
+            "Across {}, the material swing is {} point{} in {} favour.",
             _material,
         ),
     ),
     (
-        _Frame("R1", "later_effect", "In one engine line starting with {}, {}.", _later_events),
         _Frame(
-            "R2", "continuation", "The engine has a continuation beginning with {}.", _continuations
+            "R1",
+            "later_effect",
+            "In one engine line after you played {}, {}.",
+            lambda c: _later_events(c, after_played=True),
+        ),
+        _Frame(
+            "R2",
+            "continuation",
+            "After you played {}, the engine’s line continues with {}.",
+            lambda c: _continuations(c, after_played=True),
+        ),
+        _Frame(
+            "R1",
+            "later_effect",
+            "In one engine line starting with {}, {}.",
+            lambda c: _later_events(c, after_played=False),
+        ),
+        _Frame(
+            "R2",
+            "continuation",
+            "The engine has a continuation beginning with {}.",
+            lambda c: _continuations(c, after_played=False),
         ),
     ),
     (
@@ -566,12 +595,6 @@ _FRAME_TIERS = (
         _Frame("M1", "played", "You played {}.", _played_move),
         _Frame("M3", "alternative", "The engine preferred {}.", _preferred),
         _Frame("L2", "tactic", "The engine’s alternative shows a {}.", _tactic),
-        _Frame(
-            "R3",
-            "named_ply",
-            "In the engine continuation after {}, the move at ply {} is {}.",
-            _named_plies,
-        ),
     ),
 )
 _OPENERS = (
@@ -584,18 +607,17 @@ _OPENERS = (
 def _offers(
     c: _Context, tiers: Iterable[tuple[_Frame, ...]], *, start: int = 1
 ) -> Iterator[LessonFrameOffer]:
-    seen: set[tuple[str, tuple[tuple[str, tuple[str, ...]], ...]]] = set()
+    seen: set[str] = set()
     next_id = start
     for tier in tiers:
         for bindings in zip_longest(*(iter(frame.bind(c)) for frame in tier)):
             for frame, binding in zip(tier, bindings, strict=True):
-                if binding is None:
+                if binding is None or any(len(p.moves) > MAX_LINE_PLIES for p in binding.premises):
                     continue
                 text = frame.template.format(*binding.words)
-                key = (text, tuple((p.moment, p.moves) for p in binding.premises))
-                if key in seen:
+                if text in seen:
                     continue
-                seen.add(key)
+                seen.add(text)
                 line = binding.premises[0].moves if binding.premises else ()
                 yield LessonFrameOffer(
                     next_id,
@@ -681,9 +703,14 @@ def render_lesson_frame_choice(choice: object, offers: LessonFrameOffers) -> Ren
         )
     selected = [openers[opener]] if opener is not None else []
     selected.extend(by_id[id_] for id_ in ids)
+    texts = [frame.text for frame in selected]
+    if len(texts) != len(set(texts)):
+        raise GroundedExplanationValidationError(
+            "Selected sentences must be unique", reason="unsupported_claim"
+        )
     return RenderedLessonFrames(
         Explanation(
-            text=" ".join(frame.text for frame in selected),
+            text=" ".join(texts),
             claims=[frame.claim for frame in selected],
         ),
         tuple(frame.proof for frame in selected),

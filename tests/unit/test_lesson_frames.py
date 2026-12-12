@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import chess
@@ -9,8 +10,10 @@ import pytest
 from chess_lesson_spec import Diagnosis
 from pydantic import ValidationError
 
+from spot64.explanations.facts import MAX_LINE_PLIES
 from spot64.explanations.lesson_frame_proofs import LessonFrameEvidence, SentencePremise
 from spot64.explanations.lesson_frames import (
+    LessonFrameOffer,
     LessonFrameOffers,
     build_lesson_frame_offers,
     render_lesson_frame_choice,
@@ -45,13 +48,14 @@ async def _detected(case_name: str, code: str) -> tuple[Diagnosis, list[Evidence
 
 
 @pytest.mark.parametrize(
-    ("case", "code", "lead", "text", "mutation"),
+    ("case", "code", "lead", "text", "label", "mutation"),
     [
         (
             "hanging-and-direct-threat",
             "board_awareness.hanging_piece",
             "D1",
             "wins",
+            "a hanging piece",
             {"hanging_square": "a1"},
         ),
         (
@@ -59,6 +63,7 @@ async def _detected(case_name: str, code: str) -> tuple[Diagnosis, list[Evidence
             "threat_processing.missed_check",
             "D2",
             "gives check",
+            "a missed check",
             {"missed_type": "capture"},
         ),
         (
@@ -66,6 +71,7 @@ async def _detected(case_name: str, code: str) -> tuple[Diagnosis, list[Evidence
             "threat_processing.missed_capture",
             "D3",
             "captures",
+            "a missed capture",
             {"captured_square": "a1"},
         ),
         (
@@ -73,6 +79,7 @@ async def _detected(case_name: str, code: str) -> tuple[Diagnosis, list[Evidence
             "threat_processing.missed_direct_threat",
             "D4",
             "capturing",
+            "a missed direct threat",
             {"threatened_square": "a1"},
         ),
         (
@@ -80,6 +87,7 @@ async def _detected(case_name: str, code: str) -> tuple[Diagnosis, list[Evidence
             "tactics.fork.knight",
             "D5",
             "your knight on f6 attacks the black rook on h5 and the black rook on g8",
+            "a missed knight fork",
             {"targets": [{"square": "f6", "piece": "r"}, {"square": "g8", "piece": "r"}]},
         ),
         (
@@ -87,19 +95,21 @@ async def _detected(case_name: str, code: str) -> tuple[Diagnosis, list[Evidence
             "threat_processing.allowed_mate",
             "D6",
             "your opponent can force mate in 2",
+            "an allowed mate",
             {"mate_in": 1},
         ),
     ],
 )
 @pytest.mark.asyncio
 async def test_leads_require_the_detector_and_its_exact_facts(
-    case: str, code: str, lead: str, text: str, mutation: dict[str, Any]
+    case: str, code: str, lead: str, text: str, label: str, mutation: dict[str, Any]
 ) -> None:
     diagnosis, evidence, fen = await _detected(case, code)
     offers = build_lesson_frame_offers(diagnosis, evidence, fen)
     first = offers.frames[0]
     assert first.code == lead and text in first.text
     assert offers.frames[1].code == "M2"
+    assert next(f for f in offers.frames if f.code == "L1").text == f"This lesson is about {label}."
     checked = render_lesson_frame_choice({"frames": [first.id], "opener": None}, offers)
     proof = checked.evidence()[0]
     assert proof.origin_fen == fen and proof.moves
@@ -113,7 +123,7 @@ async def test_leads_require_the_detector_and_its_exact_facts(
 def test_score_and_factor_proofs_bind_their_sources_and_both_moments(capture) -> None:
     diagnosis, evidence = capture
     offers = build_lesson_frame_offers(diagnosis, evidence, _FEN, limit=100)
-    frames = {frame.code: frame for frame in offers.frames if frame.code not in {"R1", "R2", "R3"}}
+    frames = {frame.code: frame for frame in offers.frames}
     assert {
         "M1",
         "M2",
@@ -176,14 +186,14 @@ def test_score_and_factor_proofs_bind_their_sources_and_both_moments(capture) ->
         )
 
 
-def test_events_and_named_plies_do_not_borrow_a_capture_or_mover(capture) -> None:
+def test_events_do_not_borrow_a_capture_or_mover(capture) -> None:
     diagnosis, evidence = capture
     offers = build_lesson_frame_offers(diagnosis, evidence, _FEN, limit=100)
     assert "B2" not in _codes(offers)  # Nf3 does not capture the queen on the best branch.
     reply = next(
         frame for frame in offers.frames if frame.code == "R1" and "Qxg2 captures" in frame.text
     )
-    assert "starting with Nf3" in reply.text and "white pawn on g2" in reply.text
+    assert "after you played Nf3" in reply.text and "white pawn on g2" in reply.text
     assert reply.proof.premises[0].moment == "opponent:ply:2"
     assert reply.claim.line == ("g1f3", "g5g2")
     learner = next(
@@ -200,10 +210,6 @@ def test_events_and_named_plies_do_not_borrow_a_capture_or_mover(capture) -> Non
     assert (
         first_reply.proof.premises[0].source == "proving_line"
     )  # never append the focused line's third ply
-    ply = next(
-        frame for frame in offers.frames if frame.code == "R3" and "ply 2 is Nf6" in frame.text
-    )
-    assert ply.claim.line == ("c1g5", "g8f6")
     assert "B1" not in _codes(offers)  # the only best effect is already the D3 lead
 
 
@@ -238,6 +244,74 @@ def test_a_nonpositive_score_gap_does_not_dispute_the_engine_ranking(capture) ->
 
 
 @pytest.mark.asyncio
+async def test_engine_continuation_does_not_credit_the_played_mistake() -> None:
+    diagnosis, evidence, fen = await _detected(
+        "hanging-and-direct-threat", "board_awareness.hanging_piece"
+    )
+    offers = build_lesson_frame_offers(diagnosis, evidence, fen)
+    comparison = next(frame for frame in offers.frames if frame.code == "M2")
+    reply = next(
+        frame for frame in offers.frames if frame.code == "R2" and frame.claim.line[0] == "e1e2"
+    )
+    assert all("continuation beginning with Qe2" not in frame.text for frame in offers.frames)
+    result = render_lesson_frame_choice(
+        {"frames": [comparison.id, reply.id], "opener": None}, offers
+    )
+    assert result.explanation.text.startswith(
+        "You played Qe2; the engine preferred Qd1. "
+        "After you played Qe2, the engine’s line continues with "
+    )
+    assert result.evidence()[1].moves == ["e1e2", "e8e2"]
+
+
+def test_equal_scores_are_two_observations_not_a_change(capture) -> None:
+    diagnosis, evidence = capture
+    equal = _with_payload(diagnosis, evidence, fast_score_cp=500, reply_score_cp=-500)
+    offers = build_lesson_frame_offers(diagnosis, equal, _FEN, limit=100)
+    assert "E1" not in _codes(offers)
+    assert {f.code: f.text for f in offers.frames if f.code in {"E2a", "E2b"}} == {
+        "E2a": "Before your move, the evaluation from your side was +5.00 pawns.",
+        "E2b": "After Nf3, the evaluation from your side was +5.00 pawns.",
+    }
+
+
+def test_long_excerpt_can_show_its_first_move_but_not_its_material_result(capture) -> None:
+    diagnosis, evidence = capture
+    pv = ["c1g5", "g8f6", "g5f6", "b8c6", "g1f3", "c6b8", "f3g1", "b8c6", "g1f3"]
+    extended = _with_payload(diagnosis, evidence, fast_line=pv)
+    offers = build_lesson_frame_offers(diagnosis, extended, _FEN, limit=100)
+    assert "G1" not in _codes(offers)
+    continuation = next(f for f in offers.frames if f.code == "R2" and f.claim.line[0] == pv[0])
+    assert continuation.claim.line == tuple(pv[:MAX_LINE_PLIES])
+    proof = render_lesson_frame_choice(
+        {"frames": [continuation.id], "opener": None}, offers
+    ).evidence()[0]
+    assert proof.moves == pv[:MAX_LINE_PLIES]
+
+
+def _recount_material(board: chess.Board, frame: LessonFrameOffer) -> None:
+    values = (0, 1, 3, 3, 5, 9, 0)
+    learner = board.turn
+
+    def count(position: chess.Board) -> int:
+        return sum(
+            values[piece]
+            * (len(position.pieces(piece, learner)) - len(position.pieces(piece, not learner)))
+            for piece in chess.PIECE_TYPES
+        )
+
+    replay = board.copy(stack=False)
+    for uci in frame.claim.line:
+        assert replay.push_uci(uci)
+    gain = count(replay) - count(board)
+    assert gain != 0
+    beneficiary = "your" if gain > 0 else "your opponent’s"
+    assert frame.text.endswith(
+        f"{abs(gain)} point{'s' if abs(gain) != 1 else ''} in {beneficiary} favour."
+    )
+
+
+@pytest.mark.asyncio
 async def test_played_capture_and_hanging_exchange_use_different_victims_and_prefixes() -> None:
     diagnosis, evidence, fen = await _detected("threat_parried", "board_awareness.hanging_piece")
     offers = build_lesson_frame_offers(diagnosis, evidence, fen)
@@ -249,7 +323,11 @@ async def test_played_capture_and_hanging_exchange_use_different_victims_and_pre
     assert played.claim.line == ("b1b3",)
     assert hanging.claim.line == ("b1b3", "c3b3")
     assert hanging.proof.premises[1].moves == material.claim.line == ("b1b3", "c3b3", "a1b1")
-    assert "5 points in your opponent’s favour" in material.text
+    assert material.text == (
+        "Across your move and the engine’s reply line, "
+        "the material swing is 4 points in your favour."
+    )
+    _recount_material(chess.Board(fen), material)
     tampered = _with_payload(diagnosis, evidence, material_gain=9)
     assert "G1" not in _codes(build_lesson_frame_offers(diagnosis, tampered, fen))
 
@@ -288,6 +366,10 @@ async def test_all_fixture_sentences_have_replayable_or_non_chess_proofs() -> No
             if not menu.frames:
                 continue
             codes |= _codes(menu)
+            assert len({frame.text for frame in menu.frames}) == len(menu.frames)
+            for frame in menu.frames:
+                if frame.code == "G1":
+                    _recount_material(board, frame)
             for opener in menu.openers:
                 result = render_lesson_frame_choice(
                     {"frames": [f.id for f in menu.frames], "opener": opener.id}, menu
@@ -303,10 +385,11 @@ async def test_all_fixture_sentences_have_replayable_or_non_chess_proofs() -> No
                     assert claim.evidence_ref in diagnosis.evidence_refs
                     assert claim.line == tuple(proof.moves)
                     for premise in proof.premises:
+                        assert len(premise.moves) <= MAX_LINE_PLIES
                         replay = chess.Board(proof.origin_fen or board.fen())
                         for uci in premise.moves:
                             assert replay.push_uci(uci)
-    assert {"B1", "B2", "L2", "R1", "R2", "R3"} <= codes
+    assert {"B1", "B2", "G1", "L2", "R1", "R2"} <= codes
 
 
 def test_choices_are_bound_to_the_menu_and_reject_prose(capture) -> None:
@@ -319,6 +402,13 @@ def test_choices_are_bound_to_the_menu_and_reject_prose(capture) -> None:
         {"frames": [second.id, first.id], "opener": opener.id}, offers
     )
     assert actual.explanation.text == f"{opener.text} {second.text} {first.text}"
+    duplicate_text_menu = replace(offers, frames=(first, replace(first, id=second.id)))
+    with pytest.raises(
+        GroundedExplanationValidationError, match="Selected sentences must be unique"
+    ):
+        render_lesson_frame_choice(
+            {"frames": [first.id, second.id], "opener": None}, duplicate_text_menu
+        )
     bad_choices = [
         {"frames": [10_000], "opener": None},
         {"frames": [first.id, first.id], "opener": None},
