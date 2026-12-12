@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - For contributors, a checked sentence catalogue and replay proofs lay the groundwork for local-model lesson wording; the app still uses its existing narrator.
 - For contributors, generated positions also check that board concept finders (forks, skewers, weak squares, open files and more) describe facts the board supports and agree on a colour-mirrored board ([how to run and replay the checks](docs/property-testing.md)).
+- For contributors, the board concept property checks now cover the rank boundaries of the weak-square zone on both colours.
 - In saved lessons, **Show evidence** replays the moves behind a sentence without changing your answer. Lessons show where the wording came from when a source was recorded, and say when evidence is unavailable.
 - On the Analysis Board and in Game Review, **Show evidence** beside a sentence opens the fact behind it and replays its moves up to the point the sentence makes. The board starts paused, and you can return to the game. The APIs include the same evidence; advice and sentences whose proof could not be recovered have no replay.
 - **Settings → Explanations** shows, for each language model, how many of your saved lessons it worded, how many it tried, and why the rest used the built-in wording, with a rate from 20 tried explanations; `spot64-cli narrator stats` prints the same counts.
