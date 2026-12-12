@@ -58,7 +58,7 @@ Four sentences are too few to give a meaningful in-rule false-rejection rate. Th
 | Claims checked at their own move (#312, `90ccc78`) | 5,992 | 1,851 | 31.7% |
 | Unrecognised chess sentences rejected, and the later checks of #311 (`b1b86c1`) | 5,227 | 1,476 | 45.5% |
 | Clauses about pieces must have a recognised predicate (#321, `55604b5`) | 5,101 | 1,420 | 47.6% |
-| Each piece reference must be read by the predicate itself (#321) | 5,029 | 1,392 | 48.6% |
+| Each piece reference must be read by the predicate itself (#321, `4772659`) | 5,029 | 1,392 | 48.6% |
 
 Checking each claim at its own move costs 11 explanations. Rejecting chess sentences no rule can read costs another 375. The piece-clause check costs 56 more: an unchecked claim about a piece is not shown, even when it is phrased as advice ("Keep an eye on the queen"). Checking individual references instead of whole clauses costs another 28 explanations. We replayed the recorded generations through the lesson's `resolve_explanation` with a stub local provider: none of the 28 added fallbacks had an unread predicate about a piece. The unread clauses were:
 
