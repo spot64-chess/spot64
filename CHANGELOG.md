@@ -59,6 +59,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- For contributors, the narrated replay claim tests replay recorded Stockfish 18 searches, so they pass with any local engine instead of failing when Stockfish 19 is installed.
 - The openings report API (`/v1/reports/openings`) no longer counts an old hanging-piece lesson on an even or winning trade, as **Patterns** already does. Such lessons stay in Train and in the daily practice count.
 - **Patterns** no longer counts an old hanging-piece lesson when your opponent simply took back the piece you traded for equal or greater material. The saved lesson and its evidence stay unchanged.
 - **Settings → Explanations** says when a model has no recorded lesson explanations instead of saying it never tried any.
