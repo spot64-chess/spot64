@@ -22,6 +22,7 @@ from spot64.explanations.validator import (
     validate_generated_explanation,
 )
 from spot64.providers.llm.contracts import GeneratedExplanation
+from tests.property.profiles import property_settings
 from tests.property.strategies import (
     LessonSearch,
     allowed_mate_search,
@@ -154,6 +155,7 @@ def _note_claim(family: str, search: LessonSearch, claim: ExplanationClaim, expe
 
 # max_examples: 100 in ci, 1,000 in explore. Exercise a known-accepted fast
 # move and a catalogue variation, which may have ambiguous search provenance.
+@property_settings()
 @given(search=_LESSON_SEARCHES, data=st.data())
 def test_accepted_lesson_lines_replay(search: LessonSearch, data: DataObject) -> None:
     context = lesson_context(search)
@@ -171,6 +173,7 @@ def test_accepted_lesson_lines_replay(search: LessonSearch, data: DataObject) ->
 
 # max_examples: 100 in ci, 1,000 in explore. Exercise all applicable mutations
 # per search (ownership and off-variation moves depend on the catalogue).
+@property_settings()
 @given(search=_LESSON_SEARCHES, data=st.data())
 def test_invalid_lesson_claims_have_exact_reasons(search: LessonSearch, data: DataObject) -> None:
     context = lesson_context(search)
@@ -199,6 +202,7 @@ def test_invalid_lesson_claims_have_exact_reasons(search: LessonSearch, data: Da
 
 # max_examples: 100 in ci, 1,000 in explore. Mix arbitrary text with actual
 # lesson slots so the validator sees both rejected and accepted outcomes.
+@property_settings()
 @given(search=_LESSON_SEARCHES, text=generated_text(), data=st.data())
 def test_lesson_validator_is_total_and_deterministic(
     search: LessonSearch, text: str, data: DataObject
@@ -212,6 +216,7 @@ def test_lesson_validator_is_total_and_deterministic(
 
 
 # max_examples: 100 in ci, 1,000 in explore. Vary move counters and side to move.
+@property_settings()
 @given(search=allowed_mate_search())
 def test_code_written_mate_lesson_claim_replays(search: LessonSearch) -> None:
     note_case("lesson_template", search, expected="saved_replay_and_text")

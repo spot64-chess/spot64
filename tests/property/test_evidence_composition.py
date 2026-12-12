@@ -21,6 +21,7 @@ from spot64.learning.evidence.motifs import CAPABILITIES
 from spot64.learning.evidence.support import validated_motif_line
 from spot64.learning.plugins.interfaces import PatternDetector
 from spot64.learning.plugins.registry import PluginKind, PluginRegistry
+from tests.property.profiles import property_settings
 from tests.property.strategies import (
     LessonSearch,
     SearchLine,
@@ -155,6 +156,7 @@ async def check_motif_round_trip(search: LessonSearch, code: str) -> None:
 
 
 # max_examples: 100 in ci, 1,000 in explore. Include both kinds of saved mating line.
+@property_settings()
 @given(search=st.one_of(lesson_search(), allowed_mate_search(), motif_search("tactics.back_rank")))
 def test_composer_replays_saved_lines(search: LessonSearch) -> None:
     note_case("composer_lines", search, expected="legal_payload_lines")
@@ -163,6 +165,7 @@ def test_composer_replays_saved_lines(search: LessonSearch) -> None:
 
 # max_examples per motif: 100 in ci, 1,000 in explore.
 @pytest.mark.parametrize("code", tuple(CAPABILITIES))
+@property_settings()
 @given(data=st.data())
 def test_composed_motif_is_detected(code: str, data: DataObject) -> None:
     search = data.draw(motif_search(code))

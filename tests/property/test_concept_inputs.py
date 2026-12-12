@@ -10,7 +10,7 @@ from typing import Literal
 
 import chess
 import pytest
-from hypothesis import assume, given, note, settings
+from hypothesis import assume, given, note
 from hypothesis import strategies as st
 from hypothesis.strategies import DataObject
 
@@ -19,6 +19,7 @@ from spot64.explanations.concepts import ConceptFact
 from spot64.explanations.weak_squares import WeakSquare, find_weak_square
 from spot64.learning.evidence.composer import PIECE_VALUES, line_material_gain
 from spot64.learning.exercises.transfer import mirror_move
+from tests.property.profiles import property_settings
 from tests.property.strategies import concept_board, concept_edge_line
 
 _COLOUR_FINDERS = {
@@ -414,7 +415,7 @@ def _concept_input(finder: str, data: DataObject) -> ConceptInput:
     ],
 )
 # 30 CI / 300 explore per (property, finder); each move example samples one legal move.
-@settings(max_examples=settings().max_examples * 3 // 10)
+@property_settings(max_examples_percent=30)
 @given(data=st.data())
 def test_concept_inputs(family: Family, finder: str, data: DataObject) -> None:
     case = _concept_input(finder, data)

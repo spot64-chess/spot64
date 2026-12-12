@@ -7,13 +7,14 @@ from sqlmodel import Session, SQLModel, create_engine
 from spot64.learning.profiling.models import SkillState
 from spot64.learning.profiling.profile_update import apply_analysis_observation
 from spot64.persistence.models import load_models
+from tests.property.profiles import property_settings
 
 # create_all needs every table that a foreign key names, so register all models.
 load_models()
 
 
 # Each example builds a fresh SQLite schema; its time is not what this test measures.
-@settings(deadline=None)
+@settings(parent=property_settings(), deadline=None)
 @given(st.integers(min_value=2, max_value=10), st.sampled_from([1200, 1900]))
 def test_repeated_diagnoses_monotonically_lower_mastery_and_uncertainty(
     observation_count: int, rating: int

@@ -26,6 +26,7 @@ from spot64.explanations.validator import (
     validate_generated_explanation,
 )
 from spot64.providers.llm.contracts import GeneratedExplanation
+from tests.property.profiles import property_settings
 from tests.property.strategies import (
     BoardSearch,
     ClaimMutation,
@@ -138,6 +139,7 @@ def _note_case(
 
 
 # max_examples: 100 in ci, 1,000 in explore. Check every template claim in the search.
+@property_settings()
 @given(search=board_search())
 def test_template_claims_validate(search: BoardSearch) -> None:
     facts = search.facts()
@@ -150,6 +152,7 @@ def test_template_claims_validate(search: BoardSearch) -> None:
 
 
 # max_examples: 100 in ci, 1,000 in explore. Exercise both paths per search.
+@property_settings()
 @given(search=board_search(), data=st.data())
 def test_accepted_lines_replay(search: BoardSearch, data: DataObject) -> None:
     facts = search.facts()
@@ -174,6 +177,7 @@ def test_accepted_lines_replay(search: BoardSearch, data: DataObject) -> None:
 
 
 # max_examples: 100 in ci, 1,000 in explore. Every mutation is tried per search.
+@property_settings()
 @given(search=board_search(min_lines=2), data=st.data())
 def test_invalid_claims_have_exact_reasons(search: BoardSearch, data: DataObject) -> None:
     facts = search.facts()
@@ -191,6 +195,7 @@ def test_invalid_claims_have_exact_reasons(search: BoardSearch, data: DataObject
 
 
 # max_examples: 100 in ci, 1,000 in explore. Try each text twice on each path.
+@property_settings()
 @given(search=board_search(), text=generated_text(), data=st.data())
 def test_validator_is_total_and_deterministic(
     search: BoardSearch, text: str, data: DataObject
@@ -204,6 +209,7 @@ def test_validator_is_total_and_deterministic(
 
 
 # max_examples: 100 in ci, 1,000 in explore. Compare every candidate's first slot.
+@property_settings()
 @given(search=board_search())
 def test_first_slot_uses_numbered_san(search: BoardSearch) -> None:
     _note_case("first_slot_san", search, expected="numbered_san")
