@@ -12,6 +12,7 @@ from zipfile import ZipFile
 import chess
 import chess.pgn
 import pytest
+from chess_lesson_spec import LessonSpec
 from fastapi.testclient import TestClient
 from sqlalchemy import event
 from sqlmodel import Session, select
@@ -30,10 +31,11 @@ from spot64.chess.positions.models import Position
 from spot64.content.models import ContentAttempt, ContentItem, LessonAttempt, StudySession
 from spot64.content.puzzle_practice import utc_now
 from spot64.content.puzzle_runs import PuzzleRun
-from spot64.learning.evidence.composer import compose_candidate_evidence
+from spot64.learning.evidence.composer import compose_candidate_evidence, hanging_piece_proof
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.pattern_recurrence import PatternRecurrenceReport
 from spot64.learning.progress import RESET_AT_KEY
+from spot64.learning.scheduling.spaced_repetition import ReviewSchedule
 from spot64.providers.stockfish.adapter import StockfishAdapter
 from spot64.providers.stockfish.pool import PoolBoundAdapter
 
@@ -52,10 +54,13 @@ def seed_online_game(
     moves: int = 20,
     quiet_candidates: bool = False,
     game_id: UUID | None = None,
+    fen: str | None = None,
+    mainline: list[str] | None = None,
 ) -> Game:
     """Synthetic legal PGN + saved analyses, not recorded engine/user outcomes."""
+    fen = FEN if fen is None else fen
     node = chess.pgn.Game()
-    node.setup(chess.Board(FEN))
+    node.setup(chess.Board(fen))
     node.headers.update(
         {
             "Site": f"https://www.chess.com/game/live/{uuid4().int}",
@@ -67,8 +72,9 @@ def seed_online_game(
         }
     )
     tail = node.end()
-    ucis = ["g1f3", "e8f8", "f3g1", "f8e8"] * ((moves + 1) // 2)
-    ucis = ucis[: moves * 2]
+    ucis = mainline
+    if ucis is None:
+        ucis = (["g1f3", "e8f8", "f3g1", "f8e8"] * ((moves + 1) // 2))[: moves * 2]
     for uci in ucis:
         tail = tail.add_variation(chess.Move.from_uci(uci))
     game = Game(
@@ -86,7 +92,7 @@ def seed_online_game(
     )
     session.add(game)
     session.flush()
-    board = chess.Board(FEN)
+    board = chess.Board(fen)
     positions = []
     analyses = []
     for index in range(len(ucis) + 1):
@@ -107,7 +113,7 @@ def seed_online_game(
         analyses.append(analysis)
         if index < len(ucis):
             board.push_uci(ucis[index])
-    board = chess.Board(FEN)
+    board = chess.Board(fen)
     history = []
     for index, uci in enumerate(ucis):
         before = board.copy()
@@ -141,7 +147,7 @@ def seed_online_game(
                     before_board=before,
                     after_board=board.copy(),
                     history_san=list(history),
-                    initial_fen=FEN,
+                    initial_fen=fen,
                     position_id=str(positions[index + 1].id),
                     fast_analysis=analyses[index],
                     reply_analysis=analyses[index + 1],
@@ -221,11 +227,15 @@ def auth_player(client: TestClient, owner: str = "recurrence-owner") -> dict[str
 
 
 def read_pattern(
-    client: TestClient, auth: dict[str, str], owner: str = "recurrence-owner"
+    client: TestClient,
+    auth: dict[str, str],
+    owner: str = "recurrence-owner",
+    *,
+    code: str = CODE,
 ) -> dict[str, Any]:
     response = client.get(f"/v1/players/{owner}/progress/pattern-recurrence", headers=auth)
     assert response.status_code == 200, response.text
-    return next(row for row in response.json()["patterns"] if row["code"] == CODE)
+    return next(row for row in response.json()["patterns"] if row["code"] == code)
 
 
 def train(
@@ -799,6 +809,156 @@ def test_saved_candidate_verified_abstention_keeps_real_zero(
         assert row[period]["occurrences"] == 0
         assert row[period]["per_100_moves"] == 0
         assert row[period]["excluded"] == {}
+
+
+HANGING_CODE = "board_awareness.hanging_piece"
+COMPENSATED_FEN = "8/8/8/8/8/1qk5/8/KR6 w - - 0 1"
+COMPENSATED_LINE = ["b1b3", "c3b3"] + ["a1b1", "b3c3", "b1a1", "c3b3"] * 10
+
+
+def _save_legacy_hanging_lesson(
+    session: Session, game: Game
+) -> tuple[PersistedLessonOpportunity, Evidence]:
+    """Keep a pre-#367 witness and lesson beside their original game searches."""
+    review = session.exec(
+        select(GameMoveReview).where(GameMoveReview.game_id == game.id, GameMoveReview.ply == 1)
+    ).one()
+    evidence = session.exec(
+        select(Evidence).where(Evidence.position_id == str(review.reached_position_id))
+    ).all()
+    saved = next(
+        (item for item in evidence if item.payload.get("blunder_type") == "hanging_piece_lost"),
+        None,
+    )
+    if saved is None:
+        engine = next(item for item in evidence if item.kind == "engine_analysis")
+        # Before #367, a profitable reply alone could label the piece as hanging.
+        proof = hanging_piece_proof(
+            chess.Board(engine.payload["after_fen"]), chess.WHITE, engine.payload["proving_line"]
+        )
+        assert proof is not None
+        saved = Evidence(
+            evidence_id=str(uuid4()),
+            kind="blunder_analysis",
+            position_id=engine.position_id,
+            engine_analysis_id=engine.engine_analysis_id,
+            claim="the fast-pass reply wins this piece in its own local exchange",
+            payload={
+                **engine.payload,
+                "diagnosis_rule_version": "fast-local-v1",
+                **proof,
+            },
+            producer=engine.producer,
+        )
+    fen = game.headers["FEN"]
+    square = saved.payload["hanging_square"]
+    lesson = PersistedLessonOpportunity(
+        player_id=game.owner_player_id,
+        game_id=game.id,
+        source_position_id=review.source_position_id,
+        verification_status="verified",
+        verification_analysis_id=review.before_analysis_id,
+        lesson_spec=LessonSpec.model_validate(
+            {
+                "schema_version": "1.0.0",
+                "lesson_id": str(uuid4()),
+                "source": {"kind": "custom", "fen": fen},
+                "diagnosis": {
+                    "primary": HANGING_CODE,
+                    "confidence": 1.0,
+                    "evidence_refs": [saved.evidence_id],
+                },
+                "objective": {"type": "find_best_move", "instruction": "Find the best move."},
+                "interaction": {
+                    "input": "move",
+                    "maximum_attempts": 3,
+                    "accepted_moves": [{"san": review.san}],
+                },
+                "verification": {"status": "verified", "engine": "synthetic"},
+                "explanation": {"text": f"The opponent can take your piece on {square}."},
+            }
+        ).model_dump(mode="json"),
+    )
+    session.add_all(
+        [
+            saved,
+            lesson,
+            ReviewSchedule(
+                player_id=game.owner_player_id,
+                item_id=str(lesson.id),
+                skill_id=HANGING_CODE,
+                next_review_at=TRAINING,
+            ),
+        ]
+    )
+    session.commit()
+    return lesson, saved
+
+
+@pytest.mark.parametrize(
+    ("fen", "mainline", "expected"),
+    [
+        (COMPENSATED_FEN, COMPENSATED_LINE, 0),
+        (
+            "r5k1/p2b2pp/1p2p3/q2pnp2/8/P3P3/1P1NBPPP/1Qr2RK1 w - - 0 22",
+            ["f1c1", "a5d2", "c1c2"] + ["g8h8", "g1h1", "h8g8", "h1g1"] * 10,
+            1,
+        ),
+    ],
+    ids=["compensated-recapture", "different-piece-hangs"],
+)
+def test_old_hanging_lesson_counts_like_a_new_game(
+    client: TestClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    fen: str,
+    mainline: list[str],
+    expected: int,
+) -> None:
+    auth = auth_player(client)
+    puzzle = seed_puzzle(db_session)
+    puzzle.skill_mapping = {HANGING_CODE: 1.0}
+    db_session.add(puzzle)
+    db_session.commit()
+    monkeypatch.setattr("spot64.content.puzzle_practice.utc_now", lambda: TRAINING)
+    complete_failed_puzzle(client, auth)
+    for day in (-3, -2, 2, 3):
+        seed_online_game(
+            db_session, "recurrence-owner", TRAINING + timedelta(days=day), candidates=0
+        )
+    old_game, _new_game = [
+        seed_online_game(
+            db_session,
+            "recurrence-owner",
+            TRAINING + timedelta(days=day),
+            fen=fen,
+            mainline=mainline[:40],
+            quiet_candidates=True,
+        )
+        for day in (-1, 1)
+    ]
+    lesson, saved = _save_legacy_hanging_lesson(db_session, old_game)
+    lesson_spec, payload = lesson.lesson_spec, saved.payload
+
+    row = read_pattern(client, auth, code=HANGING_CODE)
+    response = client.get("/v1/players/recurrence-owner/patterns", headers=auth)
+    assert response.status_code == 200, response.text
+    skill_moves = response.json()["skill_moves"].get(HANGING_CODE, [])
+
+    assert row["status"] == "comparison"
+    for period in ("before", "after"):
+        assert row[period]["games"] == 3
+        assert row[period]["owner_moves"] == 60
+        assert row[period]["excluded"] == {}
+    assert (row["before"]["occurrences"], row["after"]["occurrences"], len(skill_moves)) == (
+        expected,
+        expected,
+        expected,
+    )
+    db_session.refresh(lesson)
+    db_session.refresh(saved)
+    assert lesson.lesson_spec == lesson_spec
+    assert saved.payload == payload
 
 
 def test_owner_library_exceeding_sqlite_bind_limit_is_not_capped(

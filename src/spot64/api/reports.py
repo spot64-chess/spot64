@@ -299,7 +299,7 @@ def read_player_patterns(player_id: str, session: Session) -> PatternsReport:
             if schedule is None or schedule.retired_at is not None:
                 continue
             try:
-                spec = visible_game_lesson(row, session)
+                spec = visible_game_lesson(row, session, for_patterns=True)
             except (TypeError, ValidationError, ValueError):
                 continue
             if spec is None or spec.diagnosis is None:

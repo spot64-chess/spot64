@@ -34,6 +34,7 @@ PIECE_VALUES: Mapping[int, int] = {
 }
 _PIECE_VALUES = PIECE_VALUES
 
+# Saved-input compatibility marker, not a revision of each chess rule.
 DIAGNOSIS_RULE_VERSION = "fast-local-v1"
 
 
@@ -228,7 +229,7 @@ def hanging_piece_proof(board: Board, mover: Color, line: list[str]) -> dict[str
     }
 
 
-def _is_compensated_recapture(board: Board, played: Move, hanging_square: str) -> bool:
+def is_compensated_recapture(board: Board, played: Move, hanging_square: str) -> bool:
     """A reply taking the same piece back can be part of an even or winning trade."""
     if hanging_square != square_name(played.to_square) or not board.is_capture(played):
         return False
@@ -463,7 +464,7 @@ def compose_candidate_evidence(
         played = None
     if swing_cp >= 200 and played is not None:
         hanging_piece = hanging_piece_proof(after_board, mover, reply_line)
-        if hanging_piece is not None and not _is_compensated_recapture(
+        if hanging_piece is not None and not is_compensated_recapture(
             before_board, played, hanging_piece["hanging_square"]
         ):
             evidence.append(
