@@ -335,6 +335,12 @@ def test_text_without_chess_predicates_passes(text: str) -> None:
         "Use the queen.",
         "The rooks on open or half-open files decide.",
         "Watch the queens entering enemy territory.",
+        "Bxg5 kicks the horse.",
+        "Bxg5 lures the monarch away.",
+        "Bxg5 chases the Q away.",
+        "Bxg5 wins the queen, who runs away.",
+        "This one runs away.",
+        "The latter runs away.",
     ],
 )
 def test_unknown_chess_predicate_rejects_claim(text: str) -> None:

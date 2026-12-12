@@ -291,6 +291,14 @@ def test_unchecked_chess_advice_falls_back() -> None:
         "Remember {piece:1} next time.",
         "Count {piece:1} before you move.",
         "Ask what {piece:1} is doing.",
+        # Piece synonyms and letters, and relative or demonstrative references (#352).
+        "{best} kicks the horse.",
+        "{best} lures the monarch away.",
+        "{best} chases the Q away.",
+        "{capture:best}, who runs away.",
+        "{capture:best}. Its escape is cut off.",
+        "This one runs away",
+        "The latter runs away",
     ],
 )
 def test_unread_piece_predicate_falls_back(text: str) -> None:
