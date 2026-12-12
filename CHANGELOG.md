@@ -68,6 +68,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Explanations judge an exchange the same way whichever side is to move: when two equally cheap pieces can recapture, Spot64 now tries both, so a recapture that opens a check, such as a knight leaving its bishop's line to the king, no longer changes whether a piece counts as hanging.
 - For contributors: the coach explanation timeout test no longer fails on busy CI runners; it moves the event loop clock past the budget instead of racing the wall clock.
 - A lesson no longer says you missed a check when you played the check the engine recommended. For contributors, the narrator benchmark's new runs use the corrected `positions-v2.json`.
+- A lesson no longer says you missed a tactic, such as a knight fork, when you played the move the engine recommended.
 - Model-written coaching checks material, evaluations and the identity of a move at the position it describes, rather than using facts from unrelated moves or variations.
 - For contributors: a macOS run of `scripts/desktop-scenarios.py --app` no longer leaves the debug build's WebKit store in `~/Library/WebKit`, and its step counts no longer change with how fast the first screen loads.
 - For contributors: the bulk analysis import test no longer fails on a slow or busy machine; it checks that no job waits for a database connection instead of timing the event loop.

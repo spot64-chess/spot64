@@ -518,7 +518,7 @@ def compose_candidate_evidence(
                     },
                 )
             )
-        if swing_cp >= 200:
+        if swing_cp >= 200 and not played_best:
             for payload in (
                 _knight_fork_payload(before_board, best_move, fast_gain),
                 _pin_payload(before_board.copy(), best_move, fast_gain),
