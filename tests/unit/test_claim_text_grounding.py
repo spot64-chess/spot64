@@ -328,6 +328,7 @@ def test_text_without_chess_predicates_passes(text: str) -> None:
         "Bxg5 wins the queen and the queen runs away.",
         "Bxg5 wins the queen, which now runs away.",
         "Bxg5 wins the queen that runs away.",
+        "Bxg5 wins the queen, That runs away.",
         "Bxg5 wins the queen, so the queen runs away.",
         "You played Nf3 and lured the queen away.",
         "Never overlook the queen.",
