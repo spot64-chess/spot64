@@ -162,12 +162,24 @@ def _recapture_gain(board: chess.Board, square: chess.Square) -> int:
     captures = [m for m in board.legal_moves if m.to_square == square and board.is_capture(m)]
     if not captures:
         return 0
-    move = min(captures, key=lambda m: (_value(board.piece_at(m.from_square)), -(m.promotion or 0)))
-    gain = _captured_value(board, move)
-    board.push(move)
-    gain -= _recapture_gain(board, square)
-    board.pop()
-    return max(0, gain)
+
+    def cost(move: chess.Move) -> tuple[int, int]:
+        return _value(board.piece_at(move.from_square)), -(move.promotion or 0)
+
+    cheapest = min(map(cost, captures))
+    # Equally cheap recaptures can differ: one may open a line, as a knight leaving a
+    # bishop's diagonal to the king does. Try each, so the result never depends on
+    # move order and stays the same with colours mirrored.
+    best = 0
+    for move in captures:
+        if cost(move) != cheapest:
+            continue
+        gain = _captured_value(board, move)
+        board.push(move)
+        gain -= _recapture_gain(board, square)
+        board.pop()
+        best = max(best, gain)
+    return best
 
 
 def static_exchange(board: chess.Board, move: chess.Move) -> int:

@@ -51,6 +51,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Fixed
 
 - **Explain lines** no longer says a move defends a piece the moved piece can only reach after the opponent captures and opens the line, such as a queen behind its own pawn; it names a piece the move does guard, or the move's score.
+- Explanations judge an exchange the same way whichever side is to move: when two equally cheap pieces can recapture, Spot64 now tries both, so a recapture that opens a check, such as a knight leaving its bishop's line to the king, no longer changes whether a piece counts as hanging.
 - A lesson no longer says you missed a check when you played the check the engine recommended. For contributors, the narrator benchmark's new runs use the corrected `positions-v2.json`.
 - Model-written coaching checks material, evaluations and the identity of a move at the position it describes, rather than using facts from unrelated moves or variations.
 - For contributors: a macOS run of `scripts/desktop-scenarios.py --app` no longer leaves the debug build's WebKit store in `~/Library/WebKit`, and its step counts no longer change with how fast the first screen loads.
