@@ -1,0 +1,41 @@
+{
+  "source_sha256": "a5c8f387a8fc854556a5f9415191e652aab46f178c45ee1aee139282cf997fff",
+  "no_trusted_lesson": [
+    "blackburne", "queens_gambit", "slav", "najdorf", "exchange", "kings_gambit",
+    "scandinavian", "black_promotion", "white_promotion", "kings_indian", "en_passant",
+    "knight_fork"
+  ],
+  "covered": {
+    "scholar-01": ["M3", "The engine preferred g6.", "g7g6"],
+    "scholar-02": ["R2", "After you played Nf6, the engine’s line continues with Qxf7#.", "g8f6 h5f7"],
+    "scholar-03": ["R1", "In one engine line after you played Nf6, Qxf7# captures the black pawn on f7.", "g8f6 h5f7"],
+    "scholar-05": ["E2b", "After Nf6, the evaluation from your side was -99.00 pawns.", "g8f6"],
+    "loose_rooks-01": ["B1", "In the engine’s alternative, Rxa2 captures the black rook on a2.", "a1a2"],
+    "loose_rooks-05": ["E1", "From your side, the evaluation went from +5.50 pawns to -5.50 pawns after Kd1.", "e1d1"],
+    "minor_piece-01": ["B1", "In the engine’s alternative, exd5 captures the black pawn on d5.", "e4d5"],
+    "minor_piece-02": ["B1", "In the engine’s alternative, exd5 captures the black pawn on d5.", "e4d5"],
+    "minor_piece-04": ["R1", "In one engine line after you played Nd4, Nxd4 captures the white knight on d4.", "f3d4 c6d4"],
+    "back_rank-01": ["D2", "In the engine’s alternative, Re1# is checkmate.", "e8e1"],
+    "back_rank-02": ["D2", "In the engine’s alternative, Re1# is checkmate.", "e8e1"],
+    "back_rank-03": ["R2", "After you played Ra8, the engine’s line continues with h3.", "e8a8 h2h3"]
+  },
+  "uncovered": {
+    "scholar-04": "No frame states where the unmoved king stands after the knight move.",
+    "loose_rooks-02": "The exchange frame names the rook taken on the reply, not its occupancy immediately after Kd1.",
+    "loose_rooks-03": "The cap excludes a reply check frame at this position; the exchange frame does not say check.",
+    "loose_rooks-04": "The exchange frame is not an absolute material balance at the reply ply.",
+    "minor_piece-03": "The played-move frame does not state the black knight’s unchanged square.",
+    "minor_piece-05": "Net material won on the line is not its absolute balance or a count of remaining knights."
+  },
+  "invalid_id": {
+    "scholar-06": ["check", "played"],
+    "scholar-07": ["mate", "best"],
+    "loose_rooks-08": ["capture", "played"],
+    "back_rank-04": ["mate", "played"],
+    "back_rank-05": ["capture", "best"]
+  },
+  "counts": {
+    "accept": {"frame_intent": 12, "uncovered_fact": 66},
+    "reject": {"not_offerable": 73, "invalid_id": 5}
+  }
+}

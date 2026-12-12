@@ -226,7 +226,7 @@ def test_factor_pairs_name_and_replay_the_two_measured_endpoints(capture) -> Non
     for (left, right), change in zip(offers.factor_pairs, changes, strict=True):
         for only in (left, right):
             with pytest.raises(GroundedExplanationValidationError, match="both sentences"):
-                render_lesson_frame_choice({"frames": [lead, only], "opener": None}, offers)
+                render_lesson_frame_choice({"frames": [lead, only, only], "opener": None}, offers)
         result = render_lesson_frame_choice({"frames": [lead, right, left], "opener": None}, offers)
         assert result.explanation.text.endswith(f"{frames[right].text} {frames[left].text}")
         for branch, proof in zip(("best", "played"), result.evidence()[1:], strict=True):
@@ -452,6 +452,17 @@ async def test_all_fixture_sentences_have_replayable_or_non_chess_proofs() -> No
     assert {"B1", "B2", "G1", "L2", "R1", "R2"} <= codes
 
 
+def test_frame_offers_log_why_referenced_evidence_cannot_be_built(
+    capture: tuple[Diagnosis, list[Evidence]], caplog: pytest.LogCaptureFixture
+) -> None:
+    diagnosis, _ = capture
+
+    offers = build_lesson_frame_offers(diagnosis, [], _FEN)
+
+    assert not offers.frames
+    assert "Lesson frame facts unavailable: Diagnosis references no evidence" in caplog.messages
+
+
 def test_choices_are_bound_to_the_menu_and_reject_prose(capture) -> None:
     diagnosis, evidence = capture
     offers = build_lesson_frame_offers(diagnosis, evidence, _FEN, limit=2)
@@ -459,9 +470,10 @@ def test_choices_are_bound_to_the_menu_and_reject_prose(capture) -> None:
     first, second = offers.frames
     opener = offers.openers[0]
     actual = render_lesson_frame_choice(
-        {"frames": [second.id, first.id], "opener": opener.id}, offers
+        {"frames": [second.id, first.id, second.id, first.id], "opener": opener.id}, offers
     )
     assert actual.explanation.text == f"{opener.text} {second.text} {first.text}"
+    assert actual.proofs == (opener.proof, second.proof, first.proof)
     duplicate_text_menu = replace(offers, frames=(first, replace(first, id=second.id)))
     with pytest.raises(
         GroundedExplanationValidationError, match="Selected sentences must be unique"
@@ -470,13 +482,12 @@ def test_choices_are_bound_to_the_menu_and_reject_prose(capture) -> None:
             {"frames": [first.id, second.id], "opener": None}, duplicate_text_menu
         )
     bad_choices = [
-        {"frames": [10_000], "opener": None},
-        {"frames": [first.id, first.id], "opener": None},
-        {"frames": [second.id], "opener": None},  # missing the available detector lead
+        {"frames": [first.id, 10_000, 10_000], "opener": None},
+        {"frames": [second.id, second.id], "opener": None},  # missing the detector lead
         {"frames": [], "opener": opener.id},
         {"frames": [opener.id], "opener": None},
         {"frames": [first.id], "opener": second.id},
-        {"frames": [True], "opener": None},
+        {"frames": [first.id, True], "opener": None},
         {"frames": [first.id], "opener": False},
         {"frames": [first.id]},
         {"frames": [first.id], "opener": None, "text": "Bxg5 lures and wins the queen."},

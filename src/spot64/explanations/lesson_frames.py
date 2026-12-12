@@ -6,6 +6,7 @@ advice. The legacy free-prose validator is not the authority for these sentences
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from functools import cached_property
@@ -42,6 +43,8 @@ from spot64.learning.evidence.composer import (
     knight_fork_targets,
 )
 from spot64.learning.evidence.models import Evidence
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_FRAME_LIMIT = 12
 _HANGING = "board_awareness.hanging_piece"
@@ -713,7 +716,8 @@ def build_lesson_frame_offers(
     measurements: list[MeasuredPoint] = []
     try:
         facts = build_narrator_facts(diagnosis, evidence, fen, factor_measurements=measurements)
-    except ValueError:
+    except ValueError as error:
+        logger.warning("Lesson frame facts unavailable: %s", error)
         return LessonFrameOffers(fen)
     position = facts.position
     best, played = position.best_move, position.played_move
@@ -757,7 +761,7 @@ def build_lesson_frame_offers(
 
 
 def render_lesson_frame_choice(choice: object, offers: LessonFrameOffers) -> RenderedLessonFrames:
-    """Accept only the exact JSON shape and IDs offered in this request."""
+    """Accept offered IDs in first-occurrence order, using the exact JSON shape."""
     if not isinstance(choice, dict) or choice.keys() != {"frames", "opener"}:
         raise GroundedExplanationValidationError(
             "Expected frames and opener only", reason="unrecognised_claim"
@@ -772,14 +776,12 @@ def render_lesson_frame_choice(choice: object, offers: LessonFrameOffers) -> Ren
         raise GroundedExplanationValidationError(
             "Expected non-empty frame IDs and a nullable opener ID", reason="unrecognised_claim"
         )
-    selected_ids = set(ids)
-    if len(ids) != len(selected_ids):
-        raise GroundedExplanationValidationError(
-            "Frame IDs must be unique", reason="unsupported_claim"
-        )
+    selected_ids = dict.fromkeys(ids)
     by_id = {frame.id: frame for frame in offers.frames}
     openers = {frame.id: frame for frame in offers.openers}
-    if any(id_ not in by_id for id_ in ids) or (opener is not None and opener not in openers):
+    if any(id_ not in by_id for id_ in selected_ids) or (
+        opener is not None and opener not in openers
+    ):
         raise GroundedExplanationValidationError(
             "Frame ID was not offered in that role", reason="unsupported_claim"
         )
@@ -795,7 +797,7 @@ def render_lesson_frame_choice(choice: object, offers: LessonFrameOffers) -> Ren
             "Choose both sentences in a factor pair, or neither", reason="unsupported_claim"
         )
     selected = [openers[opener]] if opener is not None else []
-    selected.extend(by_id[id_] for id_ in ids)
+    selected.extend(by_id[id_] for id_ in selected_ids)
     texts = [frame.text for frame in selected]
     if len(texts) != len(set(texts)):
         raise GroundedExplanationValidationError(
