@@ -1,0 +1,691 @@
+"""Choose complete lesson sentences, never provider-written prose or proof.
+
+The catalogue binds checked narrator facts, replayed detector facts, or fixed
+advice. The legacy free-prose validator is not the authority for these sentences.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from dataclasses import dataclass
+from functools import cached_property
+from itertools import islice, zip_longest
+from typing import Literal
+
+import chess
+from chess_lesson_spec import Diagnosis, Explanation, ExplanationClaim
+
+from spot64.explanations.citations import lesson_citations
+from spot64.explanations.facts import (
+    CentipawnEvaluation,
+    EvidenceFacts,
+    MoveFacts,
+    NarratorFacts,
+    UnknownEvaluation,
+    VerifiedLineFacts,
+    build_narrator_facts,
+)
+from spot64.explanations.lesson_frame_proofs import LessonFrameProof, SentencePremise
+from spot64.explanations.sentence_evidence import SentenceEvidence
+from spot64.explanations.slots import (
+    FACTOR_REFERENCES,
+    evaluation_value,
+    factor_point_prefixes,
+    factor_value,
+    move_event_slots,
+    pawn_units,
+    piece_phrase,
+)
+from spot64.explanations.validator import GroundedExplanationValidationError
+from spot64.learning.evidence.composer import (
+    allowed_mate_line,
+    hanging_piece_proof,
+    knight_fork_targets,
+    line_material_gain,
+)
+from spot64.learning.evidence.models import Evidence
+
+DEFAULT_FRAME_LIMIT = 12
+_HANGING = "board_awareness.hanging_piece"
+_CHECK = "threat_processing.missed_check"
+_CAPTURE = "threat_processing.missed_capture"
+_THREAT = "threat_processing.missed_direct_threat"
+_FORK = "tactics.fork.knight"
+_MATE = "threat_processing.allowed_mate"
+
+
+@dataclass(frozen=True)
+class _Context:
+    facts: NarratorFacts
+    evidence: Evidence
+    item: EvidenceFacts
+    board: chess.Board
+    played: MoveFacts
+    best: MoveFacts | None
+    lines: tuple[VerifiedLineFacts, ...]
+
+    def pv(self, field: str, *, reply: bool = False) -> tuple[str, ...]:
+        """The exact stored PV, not its merged display line or another search's PV."""
+        raw = self.evidence.payload.get(field)
+        if not isinstance(raw, list) or not raw or not all(isinstance(m, str) for m in raw):
+            return ()
+        return (self.played.uci, *raw) if reply else tuple(raw)
+
+    def captured(self, role: str, move: MoveFacts) -> bool:
+        victim = move.captures
+        return victim is not None and any(
+            piece.role == role
+            and (piece.square, piece.piece, piece.colour)
+            == (victim.square, victim.piece, victim.colour)
+            for piece in self.item.pieces
+        )
+
+    def move_at(self, prefix: tuple[str, ...]) -> MoveFacts | None:
+        return next(
+            (
+                line.moves[len(prefix) - 1]
+                for line in self.lines
+                if line.uci[: len(prefix)] == prefix
+            ),
+            None,
+        )
+
+    @cached_property
+    def engine_lines(self) -> tuple[_Line, ...]:
+        return tuple(_engine_lines(self))
+
+
+@dataclass(frozen=True)
+class _Binding:
+    words: tuple[str, ...] = ()
+    # The first premise is also the display proof in the v1 LessonSpec claim.
+    premises: tuple[SentencePremise, ...] = ()
+
+
+@dataclass(frozen=True)
+class _Frame:
+    code: str
+    role: str
+    template: str
+    bind: Callable[[_Context], Iterable[_Binding]]
+
+
+@dataclass(frozen=True)
+class LessonFrameOffer:
+    id: int
+    code: str
+    role: str
+    claim: ExplanationClaim
+    proof: LessonFrameProof
+
+    @property
+    def text(self) -> str:
+        return self.claim.text
+
+
+@dataclass(frozen=True)
+class LessonFrameOffers:
+    origin_fen: str
+    frames: tuple[LessonFrameOffer, ...] = ()
+    openers: tuple[LessonFrameOffer, ...] = ()
+
+
+@dataclass(frozen=True)
+class RenderedLessonFrames:
+    explanation: Explanation
+    proofs: tuple[LessonFrameProof, ...]
+    origin_fen: str
+
+    def evidence(self) -> list[SentenceEvidence]:
+        return [
+            proof.evidence(self.origin_fen, claim.line)
+            for claim, proof in zip(self.explanation.claims, self.proofs, strict=True)
+        ]
+
+
+def _premise(source: str, moment: str, moves: tuple[str, ...] = ()) -> SentencePremise:
+    return SentencePremise(source=source, moment=moment, moves=moves)
+
+
+def _played(c: _Context) -> SentencePremise:
+    return _premise("played_move", "played", (c.played.uci,))
+
+
+def _best(best: MoveFacts) -> SentencePremise:
+    return _premise("fast_line", "best", (best.uci,))
+
+
+def _played_move(c: _Context) -> Iterator[_Binding]:
+    yield _Binding((c.played.san,), (_played(c),))
+
+
+def _preferred(c: _Context) -> Iterator[_Binding]:
+    if c.best is not None:
+        yield _Binding((c.best.san,), (_best(c.best),))
+
+
+def _comparison(c: _Context) -> Iterator[_Binding]:
+    if c.best is not None:
+        yield _Binding((c.played.san, c.best.san), (_best(c.best), _played(c)))
+
+
+def _root_events(c: _Context, *, best: bool, only: str | None = None) -> Iterator[_Binding]:
+    move = c.best if best else c.played
+    if move is None:
+        return
+    proof = _best(move) if best else _played(c)
+    for slot in move_event_slots(proof.moment, move, proof.moves):
+        if only is None or slot.name.partition(":")[0] == only:
+            yield _Binding((slot.value,), (proof,))
+
+
+@dataclass(frozen=True)
+class _Line:
+    source: str
+    uci: tuple[str, ...]
+    moves: tuple[MoveFacts, ...]
+
+
+def _engine_lines(c: _Context) -> Iterator[_Line]:
+    # The mating and reply lines take precedence over a coincident focused line.
+    # A display line can inherit a shorter PV's origin; use the stored PV itself.
+    seen = set()
+    sources = [
+        ("mating_line", c.pv("mating_line", reply=c.item.tactic == "allowed_mate")),
+        ("proving_line", c.pv("proving_line", reply=True)),
+        ("fast_line", c.pv("fast_line")),
+    ]
+    sources.extend(
+        (f"{s.analysis_field}:rank-{s.rank + 1}", s.lead_in + s.pv)
+        for s in lesson_citations(c.evidence, c.board)
+        if s.rank is not None
+    )
+    for source, pv in sources:
+        if not pv or pv in seen:
+            continue
+        for line in c.lines:
+            overlap = min(len(pv), len(line.uci))
+            if line.uci[:overlap] == pv[:overlap] and (
+                len(pv) <= len(line.uci) or line.full_plies is not None
+            ):
+                seen.add(pv)
+                yield _Line(source, pv, line.moves[: len(pv)])
+                break
+
+
+def _continuations(c: _Context) -> Iterator[_Binding]:
+    for line in c.engine_lines:
+        yield _Binding((line.moves[0].san,), (_premise(line.source, "continuation", line.uci),))
+
+
+def _named_plies(c: _Context) -> Iterator[_Binding]:
+    for line in c.engine_lines:
+        for move in line.moves[1:]:
+            prefix = line.uci[: move.ply]
+            yield _Binding(
+                (line.moves[0].san, str(move.ply), move.san),
+                (_premise(line.source, f"ply:{move.ply}", prefix),),
+            )
+
+
+def _later_events(c: _Context) -> Iterator[_Binding]:
+    seen = set()
+    for line in c.engine_lines:
+        first = line.moves[0].san
+        for move in line.moves[1:]:
+            prefix = line.uci[: move.ply]
+            if prefix in seen:
+                continue
+            seen.add(prefix)
+            for slot in move_event_slots("ply", move, prefix):
+                yield _Binding(
+                    (first, slot.value),
+                    (_premise(line.source, f"{move.mover}:ply:{move.ply}", prefix),),
+                )
+
+
+_ScoreMoment = Literal["before", "after", "best"]
+
+
+def _score(c: _Context, moment: _ScoreMoment) -> tuple[str, SentencePremise] | None:
+    position = c.facts.position
+    prefix: tuple[str, ...]
+    if moment == "best":
+        if c.best is None:
+            return None
+        score, prefix = position.best_move_evaluation, (c.best.uci,)
+    elif moment == "after":
+        score, prefix = position.evaluation_after, (c.played.uci,)
+    else:
+        score, prefix = position.evaluation_before, ()
+    if isinstance(score, UnknownEvaluation):
+        return None
+    value = evaluation_value(score, side="you", other="your opponent")
+    if value is None or moment == "best" and score.source != "fast_pass":
+        return None
+    return value, _premise(score.source, moment, prefix)
+
+
+def _score_at(c: _Context, moment: _ScoreMoment) -> Iterator[_Binding]:
+    score = _score(c, moment)
+    if score is not None:
+        value, premise = score
+        move = c.best if moment == "best" else c.played if moment == "after" else None
+        yield _Binding((move.san, value) if move is not None else (value,), (premise,))
+
+
+def _score_change(c: _Context) -> Iterator[_Binding]:
+    before = _score(c, "before")
+    after = _score(c, "after")
+    if before and after:
+        yield _Binding((before[0], after[0], c.played.san), (after[1], before[1]))
+
+
+def _score_gap(c: _Context) -> Iterator[_Binding]:
+    position = c.facts.position
+    best, after = position.best_move_evaluation, position.evaluation_after
+    if (
+        c.best is not None
+        and isinstance(best, CentipawnEvaluation)
+        and isinstance(after, CentipawnEvaluation)
+        and best.source == "fast_pass"
+        and (gap := best.centipawns - after.centipawns) > 0
+        and gap == position.evaluation_difference_cp
+    ):
+        yield _Binding(
+            (c.best.san, c.played.san, pawn_units(gap, signed=False)),
+            (
+                _premise(best.source, "best", (c.best.uci,)),
+                _premise(after.source, "after", (c.played.uci,)),
+            ),
+        )
+
+
+def _factor(c: _Context, reference: Literal["before", "best"]) -> Iterator[_Binding]:
+    factors = c.facts.factors
+    if factors is None:
+        return
+    points = factor_point_prefixes(factors)
+    played, baseline = points.get("played"), points.get(reference)
+    if (
+        not played
+        or played[0] != c.played.uci
+        or baseline is None
+        or reference == "before"
+        and baseline != ()
+        or reference == "best"
+        and (not baseline or c.best is None or baseline[0] != c.best.uci)
+    ):
+        return
+
+    def point_name(prefix: tuple[str, ...], san: str) -> str:
+        return f"at ply {len(prefix)} of the continuation starting with {san}"
+
+    # The existing factor formatter supplies direction and units, but the
+    # sentence must locate the measured endpoint, not the first ply of its PV.
+    lead = "after your move, " if len(played) == 1 else f"{point_name(played, c.played.san)}, "
+    reference_text = FACTOR_REFERENCES[reference]
+    if len(baseline) > 1 and c.best is not None:
+        reference_text = point_name(baseline, c.best.san)
+    for change in factors.changes:
+        if change.compared_with == reference:
+            text = factor_value(change, "you", reference_text, lead)
+            yield _Binding(
+                (text[0].upper() + text[1:],),
+                (
+                    _premise(factors.source, "played_quiet", played),
+                    _premise(factors.source, f"{reference}_quiet", baseline),
+                ),
+            )
+
+
+def _label(c: _Context) -> Iterator[_Binding]:
+    yield _Binding(
+        (c.facts.position.mistake_class.name.lower(),), (_premise("diagnosis", "lesson"),)
+    )
+
+
+def _material(c: _Context) -> Iterator[_Binding]:
+    code = c.facts.position.mistake_class.code
+    if code == _CAPTURE and c.item.tactic == "capture" and c.best is not None:
+        field, reply = "fast_line", False
+    elif (code, c.item.tactic) in {
+        (_HANGING, "hanging_piece_lost"),
+        (_THREAT, "missed_direct_threat"),
+    }:
+        field, reply = "proving_line", True
+    else:
+        return
+    pv = c.pv(field, reply=reply)
+    root = c.board
+    if reply:
+        root = c.board.copy(stack=False)
+        root.push_uci(c.played.uci)
+    gain = line_material_gain(root, list(pv[1:] if reply else pv))
+    if gain and gain == c.item.material_gain:
+        beneficiary = "your opponent’s" if (gain > 0) == reply else "your"
+        branch = "the engine’s reply line" if reply else "the engine’s preferred line"
+        points = abs(gain)
+        yield _Binding(
+            (branch, str(points), "" if points == 1 else "s", beneficiary),
+            (_premise(field, "material_end", pv),),
+        )
+
+
+def _hanging(c: _Context) -> Iterator[_Binding]:
+    if c.item.tactic != "hanging_piece_lost":
+        return
+    pv = c.pv("proving_line", reply=True)
+    reply = c.move_at(pv[:2]) if len(pv) >= 2 else None
+    if reply is None or reply.mover != "opponent" or not c.captured("hanging_piece", reply):
+        return
+    after = c.board.copy(stack=False)
+    after.push_uci(c.played.uci)
+    if hanging_piece_proof(after, c.board.turn, list(pv[1:])) is None or reply.captures is None:
+        return
+    target = chess.Move.from_uci(reply.uci).to_square
+    exchange_end = 1
+    for uci in pv[1:]:
+        move = chess.Move.from_uci(uci)
+        if move.to_square != target or not after.is_capture(move):
+            break
+        after.push(move)
+        exchange_end += 1
+    yield _Binding(
+        (c.played.san, piece_phrase(reply.captures)),
+        (
+            _premise("proving_line", "local_exchange", pv[:exchange_end]),
+            _premise("proving_line", "full_reply_material", pv),
+        ),
+    )
+
+
+def _missed_check(c: _Context) -> Iterator[_Binding]:
+    if (
+        c.best is not None
+        and c.item.tactic == "check"
+        and c.evidence.payload.get("best_move") == c.best.uci
+    ):
+        yield from _root_events(c, best=True, only="mate" if c.best.checkmate else "check")
+
+
+def _missed_capture(c: _Context) -> Iterator[_Binding]:
+    if (
+        c.best is not None
+        and c.item.tactic == "capture"
+        and c.evidence.payload.get("best_move") == c.best.uci
+        and c.captured("captured_piece", c.best)
+    ):
+        yield from _root_events(c, best=True, only="capture")
+
+
+def _direct_threat(c: _Context) -> Iterator[_Binding]:
+    if c.item.tactic != "missed_direct_threat":
+        return
+    pv = c.pv("proving_line", reply=True)
+    reply = c.move_at(pv[:2]) if len(pv) >= 2 else None
+    if (
+        reply is not None
+        and reply.mover == "opponent"
+        and reply.captures is not None
+        and c.evidence.payload.get("threat_move") == reply.uci
+        and c.captured("threatened_piece", reply)
+    ):
+        yield _Binding(
+            (c.played.san, reply.san, piece_phrase(reply.captures)),
+            (_premise("proving_line", "opponent:ply:2", pv[:2]),),
+        )
+
+
+def _fork(c: _Context) -> Iterator[_Binding]:
+    if (
+        c.item.tactic != "knight_fork"
+        or c.best is None
+        or c.evidence.payload.get("best_move") != c.best.uci
+    ):
+        return
+    move = chess.Move.from_uci(c.best.uci)
+    square = chess.square_name(move.to_square)
+    if c.evidence.payload.get("fork_square") != square:
+        return
+    targets = knight_fork_targets(c.board, move)
+    stored = c.evidence.payload.get("targets")
+    if (
+        len(targets) >= 2
+        and isinstance(stored, list)
+        and len(stored) == len(targets)
+        and all(target in stored for target in targets)
+    ):
+        pieces = [piece_phrase(piece) for piece in c.item.pieces if piece.role == "targets"]
+        yield _Binding(
+            (c.best.san, square, " and ".join((", ".join(pieces[:-1]), pieces[-1]))),
+            (_best(c.best),),
+        )
+
+
+def _tactic(c: _Context) -> Iterator[_Binding]:
+    if c.facts.position.mistake_class.code == _FORK:
+        for binding in _fork(c):
+            yield _Binding(("knight fork",), binding.premises)
+
+
+def _mate(c: _Context) -> Iterator[_Binding]:
+    pv = c.pv("mating_line", reply=True)
+    if not pv or type(c.item.mate_in) is not int:
+        return
+    after = c.board.copy(stack=False)
+    after.push_uci(c.played.uci)
+    proving = c.pv("proving_line", reply=True)
+    if (
+        c.evidence.payload.get("after_fen") == after.fen()
+        and allowed_mate_line(c.evidence.payload) is not None
+        and c.evidence.payload.get("reply_score_mate") == c.item.mate_in
+        and (not proving or proving[: len(pv)] == pv)
+    ):
+        yield _Binding(
+            (c.played.san, str(c.item.mate_in)),
+            (
+                _premise("mating_line", "opponent_mate", pv),
+                _premise("mate_source_pass", "before"),
+            ),
+        )
+
+
+def _advice(_: _Context) -> tuple[_Binding, ...]:
+    return (_Binding(),)
+
+
+_BEST_EVENT = "In the engine’s alternative, {}."
+_LEADS = {
+    _HANGING: _Frame(
+        "D1",
+        "detector_lead",
+        "In the engine’s reply line after {}, your opponent wins {} in the exchange.",
+        _hanging,
+    ),
+    _CHECK: _Frame("D2", "detector_lead", _BEST_EVENT, _missed_check),
+    _CAPTURE: _Frame("D3", "detector_lead", _BEST_EVENT, _missed_capture),
+    _THREAT: _Frame(
+        "D4", "detector_lead", "After {}, the engine’s reply is {}, capturing {}.", _direct_threat
+    ),
+    _FORK: _Frame("D5", "detector_lead", "After {}, your knight on {} attacks {}.", _fork),
+    _MATE: _Frame("D6", "detector_lead", "After {}, your opponent can force mate in {}.", _mate),
+}
+
+# The order is the offer budget policy. Alternate candidates inside a tier so
+# one branch or comparison cannot fill the menu with variants of a single frame.
+_FRAME_TIERS = (
+    (
+        _Frame("M2", "comparison", "You played {}; the engine preferred {}.", _comparison),
+        _Frame("L1", "diagnosis", "This lesson is about {}.", _label),
+        _Frame("F1", "factor_change", "{}.", lambda c: _factor(c, "before")),
+        _Frame("F2", "factor_comparison", "{}.", lambda c: _factor(c, "best")),
+    ),
+    (
+        _Frame("B1", "best_effect", _BEST_EVENT, lambda c: _root_events(c, best=True)),
+        _Frame(
+            "E1",
+            "score_change",
+            "From your side, the evaluation went from {} to {} after {}.",
+            _score_change,
+        ),
+        _Frame("E3", "score_gap", "The engine scored {} higher than {} by {}.", _score_gap),
+        _Frame("B2", "played_effect", "On your move, {}.", lambda c: _root_events(c, best=False)),
+        _Frame(
+            "G1",
+            "material",
+            "In {}, the material swing is {} point{} in {} favour.",
+            _material,
+        ),
+    ),
+    (
+        _Frame("R1", "later_effect", "In one engine line starting with {}, {}.", _later_events),
+        _Frame(
+            "R2", "continuation", "The engine has a continuation beginning with {}.", _continuations
+        ),
+    ),
+    (
+        _Frame(
+            "E2a",
+            "before_score",
+            "Before your move, the evaluation from your side was {}.",
+            lambda c: _score_at(c, "before"),
+        ),
+        _Frame(
+            "E2b",
+            "after_score",
+            "After {}, the evaluation from your side was {}.",
+            lambda c: _score_at(c, "after"),
+        ),
+        _Frame(
+            "E4",
+            "best_score",
+            "The engine scored its top continuation, starting with {}, at {}.",
+            lambda c: _score_at(c, "best"),
+        ),
+        _Frame("M1", "played", "You played {}.", _played_move),
+        _Frame("M3", "alternative", "The engine preferred {}.", _preferred),
+        _Frame("L2", "tactic", "The engine’s alternative shows a {}.", _tactic),
+        _Frame(
+            "R3",
+            "named_ply",
+            "In the engine continuation after {}, the move at ply {} is {}.",
+            _named_plies,
+        ),
+    ),
+)
+_OPENERS = (
+    _Frame("T1", "advice", "Take a closer look.", _advice),
+    _Frame("T2", "advice", "Compare the options.", _advice),
+    _Frame("T3", "advice", "Spot the difference.", _advice),
+)
+
+
+def _offers(
+    c: _Context, tiers: Iterable[tuple[_Frame, ...]], *, start: int = 1
+) -> Iterator[LessonFrameOffer]:
+    seen: set[tuple[str, tuple[tuple[str, tuple[str, ...]], ...]]] = set()
+    next_id = start
+    for tier in tiers:
+        for bindings in zip_longest(*(iter(frame.bind(c)) for frame in tier)):
+            for frame, binding in zip(tier, bindings, strict=True):
+                if binding is None:
+                    continue
+                text = frame.template.format(*binding.words)
+                key = (text, tuple((p.moment, p.moves) for p in binding.premises))
+                if key in seen:
+                    continue
+                seen.add(key)
+                line = binding.premises[0].moves if binding.premises else ()
+                yield LessonFrameOffer(
+                    next_id,
+                    frame.code,
+                    frame.role,
+                    ExplanationClaim(
+                        text=text, evidence_ref=c.item.evidence_id, line=line, disclosure_level=1
+                    ),
+                    LessonFrameProof(
+                        text,
+                        "advice" if frame.role == "advice" else len(line),
+                        premises=binding.premises,
+                    ),
+                )
+                next_id += 1
+
+
+def build_lesson_frame_offers(
+    diagnosis: Diagnosis,
+    evidence: Sequence[Evidence],
+    fen: str,
+    *,
+    limit: int = DEFAULT_FRAME_LIMIT,
+) -> LessonFrameOffers:
+    """Build a bounded menu for one standard-chess lesson without calling a provider."""
+    if limit < 0:
+        raise ValueError("Frame limit cannot be negative")
+    lead = _LEADS.get(diagnosis.primary)
+    if lead is None or limit == 0:
+        return LessonFrameOffers(fen)
+    try:
+        facts = build_narrator_facts(diagnosis, evidence, fen)
+    except ValueError:
+        return LessonFrameOffers(fen)
+    position = facts.position
+    best, played = position.best_move, position.played_move
+    item = facts.evidence[0]
+    lines = tuple(line for line in facts.lines if line.line_id in item.line_ids)
+    if best is not None and (
+        best.uci == played.uci
+        or not any("fast_line" in line.origins and line.uci[0] == best.uci for line in lines)
+    ):
+        best = None
+    c = _Context(
+        facts,
+        next(e for e in evidence if e.evidence_id == item.evidence_id),
+        item,
+        chess.Board(fen),
+        played,
+        best,
+        lines,
+    )
+    frames = tuple(islice(_offers(c, ((lead,), *_FRAME_TIERS)), limit))
+    openers = _OPENERS if any(frame.code == "M2" for frame in frames) else _OPENERS[:1]
+    return LessonFrameOffers(fen, frames, tuple(_offers(c, (openers,), start=len(frames) + 1)))
+
+
+def render_lesson_frame_choice(choice: object, offers: LessonFrameOffers) -> RenderedLessonFrames:
+    """Accept only the exact JSON shape and IDs offered in this request."""
+    if not isinstance(choice, dict) or choice.keys() != {"frames", "opener"}:
+        raise GroundedExplanationValidationError(
+            "Expected frames and opener only", reason="unrecognised_claim"
+        )
+    ids, opener = choice["frames"], choice["opener"]
+    if (
+        not isinstance(ids, list)
+        or not ids
+        or any(type(id_) is not int for id_ in ids)
+        or (opener is not None and type(opener) is not int)
+    ):
+        raise GroundedExplanationValidationError(
+            "Expected non-empty frame IDs and a nullable opener ID", reason="unrecognised_claim"
+        )
+    if len(ids) != len(set(ids)):
+        raise GroundedExplanationValidationError(
+            "Frame IDs must be unique", reason="unsupported_claim"
+        )
+    by_id = {frame.id: frame for frame in offers.frames}
+    openers = {frame.id: frame for frame in offers.openers}
+    if any(id_ not in by_id for id_ in ids) or (opener is not None and opener not in openers):
+        raise GroundedExplanationValidationError(
+            "Frame ID was not offered in that role", reason="unsupported_claim"
+        )
+    selected = [openers[opener]] if opener is not None else []
+    selected.extend(by_id[id_] for id_ in ids)
+    return RenderedLessonFrames(
+        Explanation(
+            text=" ".join(frame.text for frame in selected),
+            claims=[frame.claim for frame in selected],
+        ),
+        tuple(frame.proof for frame in selected),
+        offers.origin_fen,
+    )
