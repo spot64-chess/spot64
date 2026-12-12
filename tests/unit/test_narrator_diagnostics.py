@@ -46,6 +46,20 @@ def _unchanged(before: dict[NarratorPipeline, NarratorCounts], pipeline: Narrato
     return _delta(before, pipeline) == (0, 0, {})
 
 
+@pytest.mark.asyncio
+async def test_missing_local_choice_capability_is_not_counted_as_model_unavailability() -> None:
+    before = narrator_counts()
+    with pytest.raises(TypeError, match="must implement choose_frames"):
+        await resolve_explanation(
+            _diagnosis(),
+            [MISSED_CAPTURE.evidence],
+            MISSED_CAPTURE.fen,
+            local_provider=_BoardProvider(None),
+            environment={},
+        )
+    assert narrator_counts()["lesson"].fallbacks == before["lesson"].fallbacks
+
+
 async def _lesson(choice_kind: str) -> ExplanationOutcome:
     class ChoiceProvider:
         model_identity = "ollama/fixture"

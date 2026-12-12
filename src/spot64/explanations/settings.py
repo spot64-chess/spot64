@@ -20,8 +20,7 @@ from spot64.explanations.voice import (
 )
 from spot64.providers.llm.adapters import (
     LLMExplanationProvider,
-    LLMFrameChoiceProvider,
-    LLMProviderError,
+    require_frame_choice_provider,
 )
 from spot64.providers.llm.contracts import (
     ExplanationRequest,
@@ -65,9 +64,7 @@ class LocalNarratorProvider:
         return await self.provider.generate(request)
 
     async def choose_frames(self, request: FrameChoiceRequest) -> object:
-        if not isinstance(self.provider, LLMFrameChoiceProvider):
-            raise LLMProviderError("Local provider cannot choose lesson frames")
-        return await self.provider.choose_frames(request)
+        return await require_frame_choice_provider(self.provider).choose_frames(request)
 
 
 def operator_manages_explanations() -> bool:

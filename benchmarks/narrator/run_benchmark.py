@@ -67,9 +67,11 @@ from spot64.providers.llm import (
     ExplanationRequest,
     GeneratedExplanation,
     LLMProviderConfig,
+    LLMProviderError,
     create_llm_provider,
 )
-from spot64.providers.llm.adapters import LLMExplanationProvider
+from spot64.providers.llm.adapters import LLMExplanationProvider, require_frame_choice_provider
+from spot64.providers.llm.contracts import FrameChoiceRequest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MODELFILES = Path(__file__).resolve().parent / "modelfiles"
@@ -519,8 +521,9 @@ class RecordingProvider:
 
     def __init__(self, inner: LLMExplanationProvider) -> None:
         self._inner = inner
-        self.request: ExplanationRequest | None = None
+        self.request: ExplanationRequest | FrameChoiceRequest | None = None
         self.generated: GeneratedExplanation | None = None
+        self.frame_choice: object = None
         self.error: str | None = None
         self.latency_s: float | None = None
 
@@ -529,16 +532,29 @@ class RecordingProvider:
         return self._inner.model_identity
 
     async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
+        self.generated = await self._record(request, lambda: self._inner.generate(request))
+        return self.generated
+
+    async def choose_frames(self, request: FrameChoiceRequest) -> object:
+        self.frame_choice = await self._record(
+            request, lambda: require_frame_choice_provider(self._inner).choose_frames(request)
+        )
+        return self.frame_choice
+
+    async def _record[T](
+        self,
+        request: ExplanationRequest | FrameChoiceRequest,
+        invoke: Callable[[], Awaitable[T]],
+    ) -> T:
         self.request = request
         started = time.perf_counter()
         try:
-            self.generated = await self._inner.generate(request)
-        except Exception as error:
+            return await invoke()
+        except LLMProviderError as error:
             self.error = f"{type(error).__name__}: {error}; cause={error.__cause__!r}"
             raise
         finally:
             self.latency_s = time.perf_counter() - started
-        return self.generated
 
 
 def _claim_reason(claim: Any, context: GroundedExplanationContext) -> tuple[str | None, str | None]:
@@ -676,13 +692,34 @@ async def run_one(
         outcome = "pipeline_exception"
     else:
         outcome = "accepted" if decision.kind == "accepted" else "fallback"
-    context = context_builder(position.diagnosis, list(position.evidence), position.fen)
-    board = chess.Board(context.fen)
-    claims = (
-        [_claim_record(claim, context, board) for claim in provider.generated.claims]
-        if provider.generated is not None
-        else []
-    )
+    if isinstance(provider.request, FrameChoiceRequest):
+        claims = [
+            {
+                **claim.model_dump(mode="json"),
+                "rejection_reason": None,
+                "rejection_message": None,
+                "san_tokens": [],
+            }
+            for claim in (
+                explanation.claims if explanation is not None and outcome == "accepted" else ()
+            )
+        ]
+        contract = {"frame_choice": provider.frame_choice}
+    else:
+        context = context_builder(position.diagnosis, list(position.evidence), position.fen)
+        board = chess.Board(context.fen)
+        claims = (
+            [_claim_record(claim, context, board) for claim in provider.generated.claims]
+            if provider.generated is not None
+            else []
+        )
+        # Every slot the generated claims name, in claim order. Slot
+        # benchmarks retain their original method of counting coverage.
+        contract = (
+            {"slots_used": [slot for claim in claims for slot in claim["slots"]]}
+            if context.slots is not None
+            else {}
+        )
     body = transport.last_body or {}
     return {
         "model": model.name,
@@ -705,13 +742,7 @@ async def run_one(
         "think_tag_in_content": "<think>" in str((body.get("message") or {}).get("content", "")),
         "explanation_text": explanation.text if explanation is not None else None,
         "claims": claims,
-        # Every slot the generated claims name, in claim order. Present
-        # only in records of the slot pipeline; coverage counts from it.
-        **(
-            {"slots_used": [slot for claim in claims for slot in claim["slots"]]}
-            if context.slots is not None
-            else {}
-        ),
+        **contract,
     }
 
 
@@ -1054,11 +1085,14 @@ def summarize(records: Sequence[dict[str, Any]], config: BenchConfig) -> dict[st
         claims = [claim for run in runs for claim in run["claims"]]
         generated = [run for run in runs if run["provider_error"] is None]
         reasons = Counter(c["rejection_reason"] for c in claims if c["rejection_reason"])
+        prose_generated = [run for run in generated if "frame_choice" not in run]
         chess_false = [
             sum(1 for c in run["claims"] if c["rejection_reason"] in CHESS_FACT_REASONS)
-            for run in generated
+            for run in prose_generated
         ]
-        rejected = [sum(1 for c in run["claims"] if c["rejection_reason"]) for run in generated]
+        rejected = [
+            sum(1 for c in run["claims"] if c["rejection_reason"]) for run in prose_generated
+        ]
         san = [token for claim in claims for token in claim["san_tokens"]]
         latencies = [run["latency_s"] for run in runs]
         prompt_tokens = [r["prompt_eval_count"] for r in runs if r["prompt_eval_count"] is not None]

@@ -595,7 +595,7 @@ def _check_saved_lines(
         and item.kind == "blunder_analysis"
         and "The engine's mating line is: " in explanation.text
     ]
-    stored_proofs = opportunity.explanation_sentence_proofs
+    stored_proofs = opportunity.explanation_sentence_proofs if sentences is not None else None
     bare_template = (
         sentences is not None
         and explanation is not None

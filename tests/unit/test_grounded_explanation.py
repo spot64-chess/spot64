@@ -188,7 +188,9 @@ async def test_piece_gate_prose_payload_falls_back_without_saving_proofs(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("content", ["not json", '{"frames":[1],"opener":null,"opener":null}'])
+@pytest.mark.parametrize(
+    "content", ["not json", '{"frames":[1],"opener":null,"opener":null}', "NaN"]
+)
 async def test_a_malformed_generation_falls_back_to_the_template(
     tmp_path: Path, content: str
 ) -> None:
@@ -202,7 +204,7 @@ async def test_a_malformed_generation_falls_back_to_the_template(
         return httpx.Response(200, json={"message": {"content": content}})
 
     async with _mocked_client(handler) as client:
-        explanation, _ = await resolve_explanation(
+        explanation, outcome = await resolve_explanation(
             diagnosis,
             evidence,
             _FEN,
@@ -210,7 +212,9 @@ async def test_a_malformed_generation_falls_back_to_the_template(
             client=client,
         )
 
-    assert "e7" in explanation.text
+    template, _ = await resolve_explanation(diagnosis, evidence, _FEN, environment={})
+    assert explanation == template
+    assert (outcome.kind, outcome.reason) == ("provider_error", None)
 
 
 @pytest.mark.asyncio

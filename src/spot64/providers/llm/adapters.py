@@ -37,12 +37,15 @@ class LLMFrameChoiceProvider(Protocol):
     async def choose_frames(self, request: FrameChoiceRequest) -> object: ...
 
 
+def require_frame_choice_provider(provider: object) -> LLMFrameChoiceProvider:
+    """A missing capability is a wiring error, not a failed model response."""
+    if not isinstance(provider, LLMFrameChoiceProvider):
+        raise TypeError(f"{type(provider).__name__} must implement choose_frames for local lessons")
+    return provider
+
+
 class LLMProviderError(RuntimeError):
     """Raised when an LLM provider cannot produce a valid structured response."""
-
-
-class InvalidFrameChoice(LLMProviderError):
-    """A response is not a single unambiguous JSON choice."""
 
 
 class ExplanationDeadlineError(LLMProviderError):
@@ -118,12 +121,12 @@ def _parse_generated_explanation(raw: str, provider: str) -> GeneratedExplanatio
 def _strict_json_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     obj = dict(pairs)
     if len(obj) != len(pairs):
-        raise InvalidFrameChoice("Duplicate key in frame choice")
+        raise ValueError("Duplicate key in frame choice")
     return obj
 
 
 def _reject_json_constant(_: str) -> object:
-    raise InvalidFrameChoice("Non-JSON value in frame choice")
+    raise ValueError("Non-JSON value in frame choice")
 
 
 class CallSlots:
@@ -183,7 +186,7 @@ class OllamaExplanationAdapter:
                 content, object_pairs_hook=_strict_json_object, parse_constant=_reject_json_constant
             )
         except (ValueError, RecursionError) as error:
-            raise InvalidFrameChoice("Ollama returned invalid frame choice JSON") from error
+            raise LLMProviderError("Ollama returned invalid frame choice JSON") from error
 
     async def _content(
         self, request: ExplanationRequest | FrameChoiceRequest, schema: dict[str, object]

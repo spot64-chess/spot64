@@ -559,7 +559,7 @@ Without a source checkout (the desktop app), do the same steps by hand:
 
 Then choose **Look for a language model on this computer** in **Settings → Explanations**. Settings preselects the recommended model when it is installed, unless you already enabled another model; your saved choice stays until you change it. Spot64 turns the model’s thinking mode off (`think: false`) on every request. The model was measured with Ollama 0.40.18. If `ollama create` fails on an older Ollama, update Ollama and try again.
 
-When enabled, Spot64 sends checked lesson sentences and facts for other new explanations to the selected local service. Ollama is a separate process and can log or forward what it receives. Enable this setting only if you trust the service. Missing, slow or rejected replies use the built-in wording. Coach mode keeps its short response budget, so a cold or slow model falls back without delaying the move beyond that budget.
+When enabled, Spot64 sends checked lesson sentences and facts for other new explanations to the selected local service. For Analysis Board and Game Review explanations, Spot64 checks the model's claims against the evidence before showing them. Ollama is a separate process and can log or forward what it receives. Enable this setting only if you trust the service. Missing, slow or rejected replies use the built-in wording. Coach mode keeps its short response budget, so a cold or slow model falls back without delaying the move beyond that budget.
 
 Before you turn on the language model, you can choose an **Explanation voice**:
 
@@ -569,7 +569,7 @@ Before you turn on the language model, you can choose an **Explanation voice**:
 | Terse | few words, no filler |
 | Playful | light and cheerful |
 
-The voice guides which checked sentences the local model chooses for a lesson and whether it adds an opener. The same chess facts and checks apply to every voice. To change the voice, choose **Look for a language model on this computer** again, choose the voice, tick the agreement again and select **Use this language model**. While a model is in use, the agreement and **Use this language model** only switch to a different model or voice. An operator sets the voice with `voice` in the `[llm]` table of the configuration file.
+The voice guides which checked sentences the local model chooses for a lesson and whether it adds an opener. It also sets the tone of local-model wording in Analysis Board and Game Review. The same chess facts and checks apply to every voice. To change the voice, choose **Look for a language model on this computer** again, choose the voice, tick the agreement again and select **Use this language model**. While a model is in use, the agreement and **Use this language model** only switch to a different model or voice. An operator sets the voice with `voice` in the `[llm]` table of the configuration file.
 
 **Use built-in wording** turns it off; that prevents new evidence requests from being dispatched; requests already dispatched cannot be recalled, and saved explanations do not change. The choice belongs to the current player on this installation. Resetting learning keeps it, exporting/restoring an account does not transfer it, and deleting the account removes it. In an operator-run installation with explicit explanation configuration, the operator's choice takes precedence.
 

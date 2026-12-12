@@ -56,9 +56,8 @@ from spot64.providers.llm import ExplanationRequest, LLMMessage, LLMProviderErro
 from spot64.providers.llm.adapters import (
     ExplanationConsentWithdrawn,
     ExplanationDeadlineError,
-    InvalidFrameChoice,
     LLMExplanationProvider,
-    LLMFrameChoiceProvider,
+    require_frame_choice_provider,
 )
 from spot64.providers.llm.client import DeadlineClient
 from spot64.providers.llm.config import LLMProviderConfig, create_llm_provider
@@ -367,17 +366,14 @@ async def _attempt_frame_choice(
     voice: NarratorVoice,
     sentence_proofs: StoredSentenceProofs | None,
 ) -> tuple[Explanation, ExplanationOutcome]:
+    chooser = require_frame_choice_provider(provider)
     model = provider.model_identity
     offers = build_lesson_frame_offers(diagnosis, evidence, fen)
     if not offers.frames:
         return template_explanation, ExplanationOutcome("invalid_evidence", model)
     try:
-        if not isinstance(provider, LLMFrameChoiceProvider):
-            raise LLMProviderError("Local provider cannot choose lesson frames")
-        choice = await provider.choose_frames(_lesson_frame_request(offers, voice))
+        choice = await chooser.choose_frames(_lesson_frame_request(offers, voice))
         rendered = render_lesson_frame_choice(choice, offers)
-    except InvalidFrameChoice:
-        return template_explanation, ExplanationOutcome("rejected", model, "unrecognised_claim")
     except (GroundedExplanationValidationError, LLMProviderError) as error:
         return template_explanation, outcome_for_failure(error, model)
     if sentence_proofs is not None:
@@ -404,9 +400,7 @@ class _BudgetedProvider:
         return await self._within_budget(lambda: self.provider.generate(request))
 
     async def choose_frames(self, request: FrameChoiceRequest) -> object:
-        provider = self.provider
-        if not isinstance(provider, LLMFrameChoiceProvider):
-            raise LLMProviderError("Local provider cannot choose lesson frames")
+        provider = require_frame_choice_provider(self.provider)
         return await self._within_budget(lambda: provider.choose_frames(request))
 
     async def _within_budget[T](self, run: Callable[[], Awaitable[T]]) -> T:
