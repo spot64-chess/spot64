@@ -1,0 +1,25 @@
+{
+  "comparison_cap": 12,
+  "frame_limit": 14,
+  "models": {
+    "qwen2.5-7b": {
+      "extra_frames_delivered": 27,
+      "fallback": 0,
+      "fallback_reasons": {},
+      "invalid_choice_details": {},
+      "lead_chosen": 47,
+      "lead_delivered": 47,
+      "lead_offered": 47,
+      "mean_frames": 5.36,
+      "mean_frames_delivered": 5.36,
+      "median_s": 2.7771540414833,
+      "model_digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+      "n": 50,
+      "p95_s": 3.4188615589926483,
+      "valid": 50
+    }
+  },
+  "positions_sha256": "51f6b7ad3fd7674c480fd38c81f301305a68f5ffe9248995da223a5ed6d51910",
+  "sha256": "c70b7d72610c12e4c497ed8c757dac24321e5db2d7b9f898488386e3df2974bd",
+  "source": "runs_20261212_183009.jsonl"
+}

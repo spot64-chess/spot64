@@ -16,6 +16,12 @@ import pytest
 from benchmarks.narrator import replay_grounding
 from benchmarks.narrator.replay_frames import replay_frames
 from benchmarks.narrator.replay_grounding import ISSUE_EXAMPLE, WRONG_SIDE, replay
+from benchmarks.narrator.summarize_frame_models import (
+    ARCHIVE,
+    frame_summary_markdown,
+    summarize_frame_run,
+    write_frame_summary,
+)
 
 
 def test_checked_out_archive_matches_the_port_manifest() -> None:
@@ -91,12 +97,28 @@ def test_frame_replay_pins_the_menus_proofs_preservation_and_rejections() -> Non
     assert replay_frames() == json.loads(pin.read_text(encoding="utf-8"))
 
 
-@pytest.mark.parametrize("stamp", ["20261212_182019", "20261212_183719"])
-def test_recorded_frame_model_choices_match_the_evaluation_digest(stamp: str) -> None:
-    archive = replay_grounding.RESULTS / "frames"
-    summary = json.loads((archive / f"summary_{stamp}.json").read_text(encoding="utf-8"))
-    digest = hashlib.sha256((archive / summary["source"]).read_bytes()).hexdigest()
-    assert digest == summary["sha256"]
+@pytest.mark.parametrize("stamp", ["20261212_182019", "20261212_183009", "20261212_183719"])
+def test_recorded_frame_model_summaries_rebuild_from_the_archives(stamp: str) -> None:
+    actual = summarize_frame_run(ARCHIVE / f"runs_{stamp}.jsonl")
+    expected = json.loads((ARCHIVE / f"summary_{stamp}.json").read_text(encoding="utf-8"))
+    assert actual == expected
+    assert frame_summary_markdown(actual) == (ARCHIVE / f"summary_{stamp}.md").read_text(
+        encoding="utf-8"
+    )
+
+
+def test_frame_summary_writer_refuses_to_replace_a_recorded_report(tmp_path: Path) -> None:
+    raw = ARCHIVE / "runs_20261212_182019.jsonl"
+    source = tmp_path / raw.name
+    source.write_bytes(raw.read_bytes())
+    _, report = write_frame_summary(source)
+    original_report = report.read_bytes()
+    report.write_bytes(original_report + b"edited report\n")
+
+    with pytest.raises(FileExistsError, match="Refusing to change recorded summary"):
+        write_frame_summary(source)
+
+    assert report.read_bytes() == original_report + b"edited report\n"
 
 
 def test_a_ported_digest_does_not_hide_an_exact_match(

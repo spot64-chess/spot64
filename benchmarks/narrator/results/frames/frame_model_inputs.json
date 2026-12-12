@@ -1,0 +1,442 @@
+{
+  "menus": {
+    "fresh80_recorded:https://lichess.org/1ronesu1:56": {
+      "lead": 1,
+      "pairs": []
+    },
+    "fresh80_recorded:https://lichess.org/cnw6r6h7:34": {
+      "lead": 1,
+      "pairs": [
+        [
+          4,
+          5
+        ]
+      ]
+    },
+    "fresh80_recorded:https://lichess.org/grcc15yt:30": {
+      "lead": 1,
+      "pairs": []
+    },
+    "fresh80_recorded:https://lichess.org/grcc15yt:51": {
+      "lead": 1,
+      "pairs": []
+    },
+    "fresh80_recorded:https://lichess.org/mfm4dwt8:22": {
+      "lead": 1,
+      "pairs": []
+    },
+    "fresh80_recorded:https://lichess.org/vnzp3o18:76": {
+      "lead": 1,
+      "pairs": []
+    },
+    "fresh80_recorded:https://lichess.org/vwa8ajti:54": {
+      "lead": 1,
+      "pairs": []
+    },
+    "fresh80_recorded:https://lichess.org/zyhneh6b:28": {
+      "lead": 1,
+      "pairs": [
+        [
+          4,
+          5
+        ],
+        [
+          6,
+          7
+        ]
+      ]
+    },
+    "recorded:https://lichess.org/0sara2m9:23": {
+      "lead": 1,
+      "pairs": []
+    },
+    "recorded:https://lichess.org/15lzmn9d:7": {
+      "lead": 1,
+      "pairs": [
+        [
+          4,
+          5
+        ],
+        [
+          6,
+          7
+        ]
+      ]
+    },
+    "recorded:https://lichess.org/15lzmn9d:8": {
+      "lead": 1,
+      "pairs": [
+        [
+          4,
+          5
+        ],
+        [
+          6,
+          7
+        ]
+      ]
+    },
+    "recorded:https://lichess.org/55a83jiu:42": {
+      "lead": 1,
+      "pairs": [
+        [
+          4,
+          5
+        ],
+        [
+          6,
+          7
+        ]
+      ]
+    },
+    "recorded:https://lichess.org/55a83jiu:49": {
+      "lead": 1,
+      "pairs": [
+        [
+          4,
+          5
+        ],
+        [
+          6,
+          7
+        ]
+      ]
+    },
+    "recorded:https://lichess.org/61wsdfp4:30": {
+      "lead": 1,
+      "pairs": [
+        [
+          4,
+          5
+        ],
+        [
+          6,
+          7
+        ]
+      ]
+    },
+    "recorded:https://lichess.org/61wsdfp4:43": {
+      "lead": 1,
+      "pairs": []
+    },
+    "recorded:https://lichess.org/6x5nq6qd:25": {
+      "lead": 1,
+      "pairs": [
+        [
+          4,
+          5
+        ],
+        [
+          6,
+          7
+        ]
+      ]
+    },
+    "recorded:https://lichess.org/6x5nq6qd:57": {
+      "lead": 1,
+      "pairs": [
+        [
+          4,
+          5
+        ]
+      ]
+    },
+    "recorded:https://lichess.org/7hvhc1t7:16": {
+      "lead": 1,
+      "pairs": [
+        [
+          4,
+          5
+        ],
+        [
+          6,
+          7
+        ]
+      ]
+    },
+    "recorded:https://lichess.org/7hvhc1t7:20": {
+      "lead": 1,
+      "pairs": [
+        [
+          4,
+          5
+        ]
+      ]
+    },
+    "recorded:https://lichess.org/7rzcutsf:4": {
+      "lead": 1,
+      "pairs": [
+        [
+          4,
+          5
+        ]
+      ]
+    },
+    "recorded:https://lichess.org/7rzcutsf:5": {
+      "lead": 1,
+      "pairs": [
+        [
+          4,
+          5
+        ],
+        [
+          6,
+          7
+        ]
+      ]
+    },
+    "recorded:https://lichess.org/8dqmtc5l:26": {
+      "lead": 1,
+      "pairs": [
+        [
+          4,
+          5
+        ],
+        [
+          6,
+          7
+        ]
+      ]
+    },
+    "recorded:https://lichess.org/8dqmtc5l:28": {
+      "lead": 1,
+      "pairs": []
+    },
+    "recorded:https://lichess.org/8ok6jtv5:17": {
+      "lead": 1,
+      "pairs": [
+        [
+          4,
+          5
+        ],
+        [
+          6,
+          7
+        ]
+      ]
+    },
+    "recorded:https://lichess.org/8ok6jtv5:32": {
+      "lead": 1,
+      "pairs": []
+    },
+    "recorded:https://lichess.org/9opx3qh7:58": {
+      "lead": null,
+      "pairs": [
+        [
+          3,
+          4
+        ]
+      ]
+    },
+    "recorded:https://lichess.org/a301qp92:20": {
+      "lead": 1,
+      "pairs": [
+        [
+          4,
+          5
+        ],
+        [
+          6,
+          7
+        ]
+      ]
+    },
+    "recorded:https://lichess.org/a301qp92:21": {
+      "lead": 1,
+      "pairs": [
+        [
+          4,
+          5
+        ],
+        [
+          6,
+          7
+        ]
+      ]
+    },
+    "recorded:https://lichess.org/ce12lh0d:32": {
+      "lead": 1,
+      "pairs": [
+        [
+          4,
+          5
+        ],
+        [
+          6,
+          7
+        ]
+      ]
+    },
+    "recorded:https://lichess.org/descpsmi:82": {
+      "lead": 1,
+      "pairs": []
+    },
+    "recorded:https://lichess.org/fiv37vzi:35": {
+      "lead": 1,
+      "pairs": []
+    },
+    "recorded:https://lichess.org/fiv37vzi:42": {
+      "lead": 1,
+      "pairs": [
+        [
+          4,
+          5
+        ]
+      ]
+    },
+    "recorded:https://lichess.org/fl7asfa0:23": {
+      "lead": null,
+      "pairs": [
+        [
+          3,
+          4
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "recorded:https://lichess.org/fl7asfa0:37": {
+      "lead": 1,
+      "pairs": []
+    },
+    "recorded:https://lichess.org/fwbxa5oz:71": {
+      "lead": 1,
+      "pairs": []
+    },
+    "recorded:https://lichess.org/l0gjct48:47": {
+      "lead": 1,
+      "pairs": []
+    },
+    "recorded:https://lichess.org/l0gjct48:49": {
+      "lead": 1,
+      "pairs": []
+    },
+    "recorded:https://lichess.org/mntamgdj:20": {
+      "lead": 1,
+      "pairs": [
+        [
+          4,
+          5
+        ],
+        [
+          6,
+          7
+        ]
+      ]
+    },
+    "recorded:https://lichess.org/mntamgdj:7": {
+      "lead": 1,
+      "pairs": [
+        [
+          4,
+          5
+        ],
+        [
+          6,
+          7
+        ]
+      ]
+    },
+    "recorded:https://lichess.org/r5urywfn:74": {
+      "lead": 1,
+      "pairs": [
+        [
+          4,
+          5
+        ],
+        [
+          6,
+          7
+        ]
+      ]
+    },
+    "recorded:https://lichess.org/r5urywfn:86": {
+      "lead": 1,
+      "pairs": []
+    },
+    "recorded:https://lichess.org/ufcqmfxx:33": {
+      "lead": 1,
+      "pairs": []
+    },
+    "recorded:https://lichess.org/ufcqmfxx:34": {
+      "lead": 1,
+      "pairs": []
+    },
+    "recorded:https://lichess.org/ui2g2idg:42": {
+      "lead": 1,
+      "pairs": []
+    },
+    "recorded:https://lichess.org/ui2g2idg:61": {
+      "lead": 1,
+      "pairs": []
+    },
+    "recorded:https://lichess.org/wkc0hzao:30": {
+      "lead": 1,
+      "pairs": [
+        [
+          4,
+          5
+        ],
+        [
+          6,
+          7
+        ]
+      ]
+    },
+    "recorded:https://lichess.org/y3m3quag:35": {
+      "lead": 1,
+      "pairs": []
+    },
+    "recorded:https://lichess.org/y3m3quag:6": {
+      "lead": 1,
+      "pairs": [
+        [
+          4,
+          5
+        ]
+      ]
+    },
+    "recorded:https://lichess.org/z2ncoii6:29": {
+      "lead": 1,
+      "pairs": [
+        [
+          4,
+          5
+        ],
+        [
+          6,
+          7
+        ]
+      ]
+    },
+    "recorded:https://lichess.org/z2ncoii6:37": {
+      "lead": null,
+      "pairs": [
+        [
+          3,
+          4
+        ]
+      ]
+    }
+  },
+  "opener_count": 3,
+  "positions_sha256": "51f6b7ad3fd7674c480fd38c81f301305a68f5ffe9248995da223a5ed6d51910",
+  "runs": {
+    "runs_20261212_182019.jsonl": {
+      "frame_limit": 12,
+      "sha256": "a1668aebf9f857d24be4872148447b2a793f2c348bfc6de824ea2712db70b001"
+    },
+    "runs_20261212_183009.jsonl": {
+      "comparison_cap": 12,
+      "frame_limit": 14,
+      "sha256": "c70b7d72610c12e4c497ed8c757dac24321e5db2d7b9f898488386e3df2974bd"
+    },
+    "runs_20261212_183719.jsonl": {
+      "baseline_source": "runs_20261212_182019.jsonl",
+      "frame_limit": 12,
+      "sha256": "01dec758ddf6fd85246c99d62fc147181a3b8d9fd7e5c20832c5ed203f0d7e4d"
+    }
+  }
+}
