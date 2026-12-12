@@ -30,7 +30,7 @@ from spot64.chess.analysis.models import StoredSentenceProofs
 from spot64.chess.variants import STANDARD, VariantName, board_class
 from spot64.explanations.citations import LineCitation, joined_claim_text, supports_lesson_replay
 from spot64.explanations.claims import ClaimFacts, unrecognised_predicate, unsupported_claim
-from spot64.explanations.factor_facts import GROUP_NAMES, TERM_DISPLAY_NAMES, TERM_NAMES
+from spot64.explanations.factor_facts import GROUP_NAMES, TERM_NAMES
 from spot64.explanations.facts import (
     PIECE_LIST_FIELDS,
     PIECE_SQUARE_FIELDS,
@@ -1226,9 +1226,9 @@ _PIECE_WORD = r"(?:king|queen|rook|bishop|knight|pawn|piece)s?"
 _PIECE_MENTION = re.compile(rf"\b{_PIECE_WORD}\b", re.I)
 _PRONOUN_WORD = r"(?:it|he|she|they|him|her|them|its|his|their)"
 _PIECE_PRONOUN = re.compile(rf"\b{_PRONOUN_WORD}\b", re.I)
-_FACTOR_NAMES = frozenset(
-    (*GROUP_NAMES.values(), *TERM_NAMES.values(), *TERM_DISPLAY_NAMES.values())
-)
+# Only the original factor vocabulary is excluded from literal piece mentions.
+# Display labels are safe in factor slots, not a general exemption for prose.
+_FACTOR_NAMES = frozenset((*GROUP_NAMES.values(), *TERM_NAMES.values()))
 _PIECE_RELATIVE = re.compile(
     rf"(?:\s+(?:on|from)\s+(?:{SQUARE_TOKEN}|\{{\s*square:[^}}]+\}}))?"
     # A capitalised "That" opening a new line starts a sentence, not a relative clause.

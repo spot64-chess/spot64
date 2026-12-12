@@ -330,8 +330,9 @@ def test_renamed_factor_is_not_a_piece_mention_and_keeps_its_direction() -> None
         grounding_context_for(diagnosis, evidence, _FEN), slots=lesson_slot_catalogue(with_change)
     )
     evidence_id = diagnosis.evidence_refs[0]
-    text = "Notice the knight pressure on the queen."
-    assert _validate(text, context, evidence_id) == text
+    assert _rejects(
+        "Notice the knight pressure on the queen.", context, evidence_id, "unrecognised_claim"
+    )
     assert _validate("{factor:knight_on_the_queen:played}.", context, evidence_id) == (
         "After your move, your score for knight pressure on the queen fell by 0.16 pawns."
     )
