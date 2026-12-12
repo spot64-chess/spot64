@@ -1,9 +1,9 @@
-"""Legal chess positions, engine-shaped search output and Analysis Board claims."""
+"""Legal chess positions, engine-shaped search output and grounded claims."""
 
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal, NotRequired, TypedDict
 
@@ -22,8 +22,10 @@ from spot64.explanations.board_lines import (
 )
 from spot64.explanations.slots import SlotCatalogue, slot_names
 from spot64.explanations.validator import RejectionReason
+from spot64.learning.exercises.transfer import mirror_move
 
-_FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "analysis_board_lines.json"
+_FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+_FIXTURE = _FIXTURES / "analysis_board_lines.json"
 _RECORDED_FENS: tuple[str, ...] = tuple(
     item["fen"] for item in json.loads(_FIXTURE.read_text(encoding="utf-8"))["positions"].values()
 )
@@ -74,7 +76,13 @@ def board_search(draw: DrawFn, *, min_lines: int = 1) -> BoardSearch:
             lambda board: board.legal_moves.count() >= min_lines
         )
     )
+    return BoardSearch(root.fen(), _search_lines(draw, root, min_lines=min_lines))
+
+
+def _search_lines(draw: DrawFn, root: chess.Board, *, min_lines: int = 1) -> list[SearchLine]:
     first_moves = list(root.legal_moves)
+    if not first_moves:
+        return []
     lines: list[SearchLine] = []
     for _ in range(draw(st.integers(min_lines, min(3, len(first_moves))))):
         replay = root.copy(stack=False)
@@ -100,7 +108,104 @@ def board_search(draw: DrawFn, *, min_lines: int = 1) -> BoardSearch:
         else:
             lines.append({"pv": pv, "score_cp": draw(st.integers(-1200, 1200))})
     lines.sort(key=_score_order, reverse=True)
-    return BoardSearch(root.fen(), lines)
+    return lines
+
+
+@dataclass(frozen=True)
+class LessonSearch:
+    fen: str
+    played: str  # UCI, so fixture playback recomputes SAN from the root.
+    fast: list[SearchLine]
+    reply: list[SearchLine]
+    focused: list[SearchLine]
+    swing_cp: int
+    mate_source: list[SearchLine] | None = None
+    depth: Literal["deep", "interactive"] = "deep"
+
+    def mirrored(self) -> LessonSearch:
+        def move(uci: str) -> str:
+            return mirror_move(chess.Move.from_uci(uci)).uci()
+
+        def lines(source: list[SearchLine]) -> list[SearchLine]:
+            return [{**line, "pv": [move(uci) for uci in line["pv"]]} for line in source]
+
+        return replace(
+            self,
+            fen=chess.Board(self.fen).mirror().fen(),
+            played=move(self.played),
+            fast=lines(self.fast),
+            reply=lines(self.reply),
+            focused=lines(self.focused),
+            mate_source=lines(self.mate_source) if self.mate_source is not None else None,
+        )
+
+
+_SWING_CP = st.one_of(st.sampled_from([99, 100, 199, 200, 299, 300]), st.integers(-1000, 1500))
+_MOTIF_FIXTURES = json.loads(
+    (_FIXTURES / "motif_holdout" / "synthetic_cases.json").read_text(encoding="utf-8")
+)
+
+
+@st.composite
+def lesson_search(draw: DrawFn, *, different_best: bool = False) -> LessonSearch:
+    """Search at a decision and at the position reached by a legal played move."""
+    source = draw(board_search(min_lines=2 if different_best else 1))
+    reached = chess.Board(source.fen)
+    best = source.lines[0]["pv"][0]
+    choices = [
+        move.uci() for move in reached.legal_moves if not different_best or move.uci() != best
+    ]
+    played = draw(st.sampled_from(choices))
+    reached.push_uci(played)
+    return LessonSearch(
+        source.fen,
+        played,
+        source.lines,
+        _search_lines(draw, reached),
+        _search_lines(draw, reached),
+        draw(_SWING_CP),
+        depth=draw(st.sampled_from(("deep", "interactive"))),
+    )
+
+
+@st.composite
+def motif_search(draw: DrawFn, code: str) -> LessonSearch:
+    """Vary a known motif by colour, move counters, played move and reply searches."""
+    proof = draw(st.sampled_from([case for case in _MOTIF_FIXTURES if case["code"] == code]))
+    root = chess.Board(proof["fen"])
+    root.fullmove_number = draw(st.integers(1, 90))
+    fen = root.fen()
+    pv = proof["line"]
+    played = draw(st.sampled_from([move.uci() for move in root.legal_moves if move.uci() != pv[0]]))
+    root.push_uci(played)
+    fast: SearchLine = (
+        {"pv": pv, "score_mate": proof["mate"]}
+        if proof["mate"] is not None
+        else {"pv": pv, "score_cp": draw(st.integers(200, 1200))}
+    )
+    search = LessonSearch(
+        fen,
+        played,
+        [fast],
+        _search_lines(draw, root),
+        _search_lines(draw, root),
+        draw(st.integers(200, 1500)),
+    )
+    return search.mirrored() if draw(st.booleans()) else search
+
+
+@st.composite
+def allowed_mate_search(draw: DrawFn) -> LessonSearch:
+    """Vary the recorded mate-in-one, keeping the fast and reply roots distinct."""
+    root = chess.Board("8/8/8/8/8/1qk5/8/KR6 w - - 0 1")
+    root.fullmove_number = draw(st.integers(1, 90))
+    root.halfmove_clock = draw(st.integers(0, 80))
+    best: SearchLine = {"pv": ["b1b3", "c3b3"], "score_cp": draw(st.integers(-100, 100))}
+    reply: SearchLine = {"pv": ["b3b2"], "score_mate": 1}
+    search = LessonSearch(
+        root.fen(), "b1h1", [best], [reply], [], draw(st.integers(200, 1500)), mate_source=[best]
+    )
+    return search.mirrored() if draw(st.booleans()) else search
 
 
 def template_claims(facts: BoardLinesFacts) -> st.SearchStrategy[ExplanationClaim]:

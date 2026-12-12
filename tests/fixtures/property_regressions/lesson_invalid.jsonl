@@ -1,0 +1,1 @@
+{"property":"lesson_invalid","name":"legal-move-outside-saved-lines","fen":"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1","played":"e2e4","fast":[{"pv":["d2d4"],"score_cp":200}],"reply":[{"pv":["e7e5"],"score_cp":0}],"focused":[],"swing_cp":200,"claim":{"text":"{played}.","evidence_ref":"evidence-0","line":["g1f3"],"disclosure_level":1},"expected":"unverified_line"}
