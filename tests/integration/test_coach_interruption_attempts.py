@@ -299,6 +299,10 @@ def test_coach_diagnostic_uses_template_when_explanation_times_out(
     play_session = _coach_session(db_session, coach_mode=True)
     _install_deterministic_diagnostic(monkeypatch)
     monkeypatch.delenv("SPOT64_LLM_CONFIG", raising=False)
+    # A budget no machine needs to reach the provider; the stalled call then moves the
+    # loop clock past it, so the provider always starts and always times out (#343).
+    budget = 60.0
+    monkeypatch.setattr(coach_interruption, "COACH_EXPLANATION_TIMEOUT_SECONDS", budget)
 
     started = False
 
@@ -308,6 +312,9 @@ def test_coach_diagnostic_uses_template_when_explanation_times_out(
         async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
             nonlocal started
             started = True
+            loop = asyncio.get_running_loop()
+            real_time = loop.time
+            monkeypatch.setattr(loop, "time", lambda: real_time() + budget)
             await asyncio.Event().wait()
             raise AssertionError("The explanation deadline must cancel the provider.")
 
