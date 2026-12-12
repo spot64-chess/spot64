@@ -1,0 +1,3 @@
+{"property":"concept_totality","name":"terminal-position","finder":"position_concepts","fen":"7k/6Q1/6K1/8/8/8/8/8 b - - 0 1"}
+{"property":"concept_totality","name":"rook-underpromotion","finder":"move_concepts","fen":"4k3/P7/8/8/8/8/8/4K3 w - - 0 1","move":"a7a8r"}
+{"property":"concept_totality","name":"exchange-en-passant","finder":"static_exchange","fen":"7k/8/8/8/Pp6/8/8/7K b - a3 0 1","move":"b4a3","value":1}

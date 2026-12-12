@@ -15,6 +15,10 @@ claim rows carry `claim`, whose reference is the `evidence-N` alias in composer
 order. A motif case names a `code`; a registry case supplies that code, extra
 evidence `rows`, the eval `before` and two `drops` in pawns, an input `order`
 by index, and `split`. The built-in template regenerates its own claims.
+
+Concept rows use `fen` and `finder`, with a UCI `move`, a `square`, or a
+UCI `line` and White-relative `cp_white` as appropriate. A seed can also
+require a specific emitted `concept`, weak-square `entry`, or helper `value`.
 """
 
 from __future__ import annotations
@@ -26,10 +30,12 @@ from dataclasses import fields
 from pathlib import Path
 from typing import Any
 
+import chess
 import pytest
 from chess_lesson_spec import ExplanationClaim
 
 from spot64.explanations.validator import REJECTION_REASONS
+from spot64.explanations.weak_squares import WeakSquare
 from tests.property.strategies import BoardSearch, ClaimMutation, LessonSearch
 from tests.property.test_board_grounding import (
     check_accepted_lines,
@@ -38,6 +44,7 @@ from tests.property.test_board_grounding import (
     check_template_claims,
     check_totality,
 )
+from tests.property.test_concept_inputs import CONCEPT_CHECKS, ConceptInput
 from tests.property.test_detector_registry import check_registry, registry_evidence
 from tests.property.test_evidence_composition import check_composer, check_motif_round_trip
 from tests.property.test_lesson_grounding import (
@@ -104,10 +111,33 @@ def _check_lesson_regression(case: dict[str, Any]) -> None:
             pytest.fail(f"Unknown property: {family!r}")
 
 
+def _check_concept_regression(case: dict[str, Any]) -> None:
+    board = chess.Board(case["fen"])
+    inputs = ConceptInput(
+        board,
+        move=board.parse_uci(case["move"]) if "move" in case else None,
+        square=chess.parse_square(case["square"]) if "square" in case else None,
+        line=tuple(case.get("line", ())),
+        cp_white=case.get("cp_white", 50),
+    )
+    result = CONCEPT_CHECKS[case["property"]](inputs, case["finder"])
+    if "concept" in case:
+        assert isinstance(result, tuple)
+        assert any(fact.concept == case["concept"] for facts in result for fact in facts)
+    if "entry" in case:
+        assert isinstance(result, WeakSquare)
+        assert result.square == case["entry"]
+    if "value" in case:
+        assert type(result) is type(case["value"]) and result == case["value"]
+
+
 @pytest.mark.parametrize(
     "case", list(_cases()), ids=lambda case: f"{case['property']}-{case['name']}"
 )
 def test_property_regression(case: dict[str, Any]) -> None:
+    if case["property"] in CONCEPT_CHECKS:
+        _check_concept_regression(case)
+        return
     if "played" in case:
         _check_lesson_regression(case)
         return

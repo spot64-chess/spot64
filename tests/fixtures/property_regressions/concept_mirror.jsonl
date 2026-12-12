@@ -1,0 +1,11 @@
+{"property":"concept_mirror","name":"blockade-relative-forward","finder":"blockades","fen":"4k3/8/3n4/3P4/8/8/8/4K3 w - - 0 1","concept":"blockade"}
+{"property":"concept_mirror","name":"advanced-centre-pawns","finder":"space_advantage","fen":"r1bqkb1r/pp1n1ppp/2n1p3/2ppP3/3P1P2/2P2N2/PP4PP/RNBQKB1R b KQkq - 0 1","concept":"space"}
+{"property":"concept_mirror","name":"discovered-skewer","finder":"skewer","fen":"4r3/8/8/4k3/8/8/4N3/4R1K1 w - - 0 1","move":"e2c1","concept":"skewer"}
+{"property":"concept_mirror","name":"white-relative-evaluation","finder":"find_weak_square","fen":"8/8/7k/8/8/8/8/K3R3 w - - 0 1","line":["e1e6"],"cp_white":50,"entry":"e6"}
+{"property":"concept_mirror","name":"weak-square-two-new-targets","finder":"find_weak_square","fen":"7k/2r5/5r2/8/1N6/8/8/7K w - - 0 1","line":["b4d5"],"cp_white":50,"entry":"d5"}
+{"property":"concept_mirror","name":"en-passant-prevents-passed-pawn","finder":"is_passed","fen":"7k/8/8/8/Pp6/8/8/7K b - a3 0 1","square":"a4","value":false}
+{"property":"concept_mirror","name":"exchange-with-promotion","finder":"static_exchange","fen":"4k3/P7/8/8/8/8/8/4K3 w - - 0 1","move":"a7a8n","value":2}
+{"property":"concept_mirror","name":"hanging-piece-tied-attackers","finder":"hanging_pieces","fen":"r1bqkb1r/ppppNppp/2n4n/8/8/8/PPPPPPPP/R1BQKBNR b KQkq - 0 3","concept":"hanging_piece"}
+{"property":"concept_mirror","name":"back-rank-two-mates","finder":"back_rank_weakness","fen":"k2r4/8/8/8/8/4r3/5PPP/6K1 b - - 0 1","concept":"back_rank_weakness"}
+{"property":"concept_mirror","name":"overload-distinct-unguarded-target","finder":"overloaded_pieces","fen":"k7/3q4/8/1n6/8/7b/8/1R4KR w - - 0 1","concept":"overloading"}
+{"property":"concept_mirror","name":"exchange-equal-value-recaptures","finder":"static_exchange","fen":"8/4k3/3N4/2Bp2n1/8/8/4K1B1/8 b - - 0 1","move":"g5e4","value":-3}

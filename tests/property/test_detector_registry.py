@@ -182,7 +182,7 @@ async def check_registry(
 # max_examples per registry key: 40 in ci, 400 in explore. Every example
 # calls the detector five times; this budget keeps the 14-key product bounded.
 @pytest.mark.parametrize("code", DETECTOR_CODES)
-@settings(max_examples=settings.default.max_examples * 2 // 5)
+@settings(max_examples=settings().max_examples * 2 // 5)
 @given(data=st.data())
 def test_registry_detector_contract(code: str, data: DataObject) -> None:
     search = data.draw(motif_search(code) if code in CAPABILITIES else lesson_search())
@@ -195,8 +195,20 @@ def test_registry_detector_contract(code: str, data: DataObject) -> None:
     evidence, positives = registry_evidence(search, code, rows)
     order = data.draw(st.permutations(range(len(evidence))))
     split = data.draw(st.integers(0, len(order)))
-    parameters = {"before": before, "drops": (low, high), "order": order, "split": split}
+    drops = (low, high)
     note_case(
-        "detector_registry", search, expected="invariants", code=code, rows=rows, **parameters
+        "detector_registry",
+        search,
+        expected="invariants",
+        code=code,
+        rows=rows,
+        before=before,
+        drops=drops,
+        order=order,
+        split=split,
     )
-    asyncio.run(check_registry(search, code, evidence, positives, **parameters))
+    asyncio.run(
+        check_registry(
+            search, code, evidence, positives, before=before, drops=drops, order=order, split=split
+        )
+    )
