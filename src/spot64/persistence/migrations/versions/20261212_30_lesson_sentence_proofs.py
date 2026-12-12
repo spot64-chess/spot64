@@ -31,7 +31,7 @@ def upgrade() -> None:
     if columns is None or _COLUMN in columns:
         return
     with op.batch_alter_table(_TABLE) as batch:
-        batch.add_column(sa.Column(_COLUMN, sa.JSON(), nullable=True))
+        batch.add_column(sa.Column(_COLUMN, sa.JSON(none_as_null=True), nullable=True))
 
 
 def downgrade() -> None:
@@ -39,7 +39,13 @@ def downgrade() -> None:
     if columns is None or _COLUMN not in columns:
         return
     lessons = sa.table(_TABLE, sa.column(_COLUMN, sa.JSON()))
-    recorded = sa.select(1).select_from(lessons).where(lessons.c[_COLUMN].is_not(None)).limit(1)
+    proofs = lessons.c[_COLUMN]
+    recorded = (
+        sa.select(1)
+        .select_from(lessons)
+        .where(proofs.is_not(None), sa.cast(proofs, sa.String) != "null")
+        .limit(1)
+    )
     if op.get_bind().execute(recorded).first():
         raise RuntimeError(
             "Cannot downgrade while saved lessons have recorded sentence proofs; "

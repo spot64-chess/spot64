@@ -187,14 +187,15 @@ def validate_generated_explanation(
             claims.append(claim.model_copy(update={"text": text, "line": line}))
             if proofs is not None:
                 end = -1
-                saved: list[tuple[int, int | Literal["advice"]]] = []
+                saved: list[tuple[int, int | Literal["advice"] | None]] = []
                 for proof in proofs:
-                    if proof.prefix is None or (
-                        proof.prefix != "advice" and not _is_prefix(proof.prefix, line)
-                    ):
-                        raise _reject("unverified_line", "cannot isolate a sentence's proof")
                     end += 1 + len(proof.text)
-                    saved.append((end, "advice" if proof.prefix == "advice" else len(proof.prefix)))
+                    through: int | Literal["advice"] | None = None
+                    if proof.prefix == "advice":
+                        through = "advice"
+                    elif proof.prefix is not None and _is_prefix(proof.prefix, line):
+                        through = len(proof.prefix)
+                    saved.append((end, through))
                 checked_sentences.append(saved)
 
         cited = claims[-1].line
@@ -1264,8 +1265,9 @@ def render_slot_text(
     # rule adds.
     anchors: list[tuple[int, tuple[str, ...]]] | None = [] if sentence_proofs is not None else None
     _validate_slot_clauses(written, catalogue, evidence_id, slots, anchors)
+    rendered_text = render(text, slots)
     if sentence_proofs is None or anchors is None:
-        return render(text, slots)
+        return rendered_text
     for start, end in sentence_ranges(written):
         sentence = written[start:end]
         named = [slots[name] for name in slot_names(sentence)]
@@ -1292,7 +1294,9 @@ def render_slot_text(
             prefix = "advice"
         rendered = render(_PAWN_UNIT_AFTER_SLOT.sub(r"\1", original[start:end]), slots)
         sentence_proofs.append(_RenderedSentence(rendered, prefix))
-    return " ".join(proof.text for proof in sentence_proofs)
+    if " ".join(proof.text for proof in sentence_proofs) != rendered_text:
+        sentence_proofs.clear()
+    return rendered_text
 
 
 async def attach_validated_explanation(

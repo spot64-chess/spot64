@@ -7,8 +7,9 @@ from uuid import uuid4
 import pytest
 import sqlalchemy as sa
 from alembic import command
-from sqlmodel import create_engine
+from sqlmodel import Session, create_engine
 
+from spot64.chess.analysis.models import PersistedLessonOpportunity, StoredSentenceProofs
 from spot64.persistence.database import _migration_config
 
 _PREVIOUS = "20261211_29"
@@ -31,6 +32,19 @@ def _insert(engine: sa.Engine, **values: object) -> None:
         )
 
 
+def _insert_orm(engine: sa.Engine, proofs: StoredSentenceProofs | None) -> None:
+    with Session(engine) as session:
+        session.add(
+            PersistedLessonOpportunity(
+                game_id=uuid4(),
+                source_position_id=uuid4(),
+                lesson_spec={"lesson_id": "new"},
+                explanation_sentence_proofs=proofs,
+            )
+        )
+        session.commit()
+
+
 def test_upgrading_leaves_legacy_lessons_without_proofs_and_allows_empty_downgrade(
     tmp_path: Path,
 ) -> None:
@@ -47,11 +61,18 @@ def test_upgrading_leaves_legacy_lessons_without_proofs_and_allows_empty_downgra
         assert row[_COLUMN] is None
         assert row["explanation_digest"] == "existing-digest"
 
+        _insert_orm(engine, None)
+        _insert(engine, **{_COLUMN: sa.JSON.NULL})
+        with engine.connect() as connection:
+            stored = connection.scalars(sa.select(sa.cast(lessons.c[_COLUMN], sa.String))).all()
+        assert stored.count(None) == 2
+        assert stored.count("null") == 1
+
         command.downgrade(config, _PREVIOUS)
         lessons = sa.Table(_TABLE, sa.MetaData(), autoload_with=engine)
         assert _COLUMN not in lessons.c
         with engine.connect() as connection:
-            assert connection.scalar(sa.select(lessons.c.lesson_spec)) == {"lesson_id": "legacy"}
+            assert {"lesson_id": "legacy"} in connection.scalars(sa.select(lessons.c.lesson_spec))
     finally:
         engine.dispose()
 
@@ -59,15 +80,17 @@ def test_upgrading_leaves_legacy_lessons_without_proofs_and_allows_empty_downgra
 def test_downgrade_refuses_to_discard_recorded_proofs(tmp_path: Path) -> None:
     engine = create_engine(f"sqlite:///{tmp_path / 'recorded-proofs.sqlite'}")
     config = _migration_config(engine)
-    proofs = [{"claim": 0, "sentences": [[0, 12, 1]]}]
+    proofs: StoredSentenceProofs = [[(12, 1), (30, None), (52, "advice")]]
     try:
         command.upgrade(config, "head")
-        _insert(engine, **{_COLUMN: proofs})
+        _insert_orm(engine, proofs)
 
         with pytest.raises(RuntimeError, match="recorded sentence proofs"):
             command.downgrade(config, _PREVIOUS)
         lessons = sa.Table(_TABLE, sa.MetaData(), autoload_with=engine)
         with engine.connect() as connection:
-            assert connection.scalar(sa.select(lessons.c[_COLUMN])) == proofs
+            assert connection.scalar(sa.select(lessons.c[_COLUMN])) == [
+                [[12, 1], [30, None], [52, "advice"]]
+            ]
     finally:
         engine.dispose()

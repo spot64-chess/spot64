@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 import chess
 from chess_lesson_spec import Explanation
 from pydantic import BaseModel, ConfigDict, PrivateAttr
-from sqlalchemy import UniqueConstraint
+from sqlalchemy import Column, UniqueConstraint
 from sqlmodel import JSON, Field, SQLModel
 
 from spot64.chess.variants import VariantName, board_variant
@@ -118,8 +118,9 @@ def explanation_digest(explanation: Explanation | None) -> str | None:
 
 
 # Per claim, the exclusive display-text end offset and either witnessing plies
-# (zero for a root fact) or an advice marker. Offsets retain no model prose.
-type StoredSentenceProofs = list[list[tuple[int, int | Literal["advice"]]]]
+# (zero for a root fact), an advice marker, or None for an unisolated proof.
+# Offsets retain no model prose.
+type StoredSentenceProofs = list[list[tuple[int, int | Literal["advice"] | None]]]
 
 
 class PersistedLessonOpportunity(SQLModel, table=True):
@@ -136,7 +137,9 @@ class PersistedLessonOpportunity(SQLModel, table=True):
     # saved this lesson. Older rows and edited text get the strict text check.
     explanation_digest: str | None = None
     # Per-claim sentence ends and witnessing plies from the slot validator.
-    explanation_sentence_proofs: StoredSentenceProofs | None = Field(default=None, sa_type=JSON)
+    explanation_sentence_proofs: StoredSentenceProofs | None = Field(
+        default=None, sa_column=Column(JSON(none_as_null=True), nullable=True)
+    )
     # NULL means no outcome was recorded, not that no model was tried.
     explanation_outcome: str | None = None
     explanation_reason: str | None = None

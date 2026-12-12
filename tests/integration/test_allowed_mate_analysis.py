@@ -196,15 +196,21 @@ def _read_lesson_sentences(client: TestClient, game: Game, token: str) -> dict[s
 
 
 def test_saved_template_evidence_uses_the_search_for_each_sentence(
-    client: TestClient, saved_mate: SavedMate
+    client: TestClient, saved_mate: SavedMate, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     game, _, proof, token = saved_mate
+
+    def unexpected_search(*_args: object, **_kw: object) -> None:
+        pytest.fail("Reading a saved mate lesson must not launch an engine")
+
+    monkeypatch.setattr(chess.engine, "popen_uci", unexpected_search)
     body = _read_lesson_sentences(client, game, token)
     lesson = body["lessons"][0]
     sentences = body["explanation_sentences"][lesson["lesson_id"]]
     expected = [*game.moves, *proof.payload["mating_line"]]
     assert [sentence["moves"] for sentence in sentences[:2]] == [expected, expected[:2]]
     assert sentences[2]["moves"] == ["b1b3"]
+    assert [sentence["kind"] for sentence in sentences] == ["line", "line", "line"]
     assert all(sentence["origin_fen"] == game.headers["FEN"] for sentence in sentences)
     assert body["explanation_outcomes"][lesson["lesson_id"]]["kind"] == "not_attempted"
     review = client.get(f"/v1/games/{game.id}/review", headers={"Authorization": f"Bearer {token}"})

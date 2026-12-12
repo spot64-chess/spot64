@@ -109,6 +109,25 @@ def test_sentence_proof_keeps_repeated_san_at_its_own_ply() -> None:
     assert advice == "Look again."
 
 
+def test_mixed_line_sentence_does_not_change_narrator_acceptance() -> None:
+    context, evidence_id = _context()
+    generated = GeneratedExplanation(
+        claims=(
+            _claim(
+                "You played {played}, but {best} was stronger: {capture:best}. Look again.",
+                evidence_id,
+            ),
+        )
+    )
+    plain = validate_generated_explanation(generated, context)
+    proofs: StoredSentenceProofs = []
+    result = validate_generated_explanation(generated, context, sentence_proofs=proofs)
+    assert result == plain
+    assert proofs == [
+        [(len(result.text) - len(" Look again."), None), (len(result.text), "advice")]
+    ]
+
+
 def test_bare_moves_in_separate_claims_still_form_a_variation() -> None:
     context, evidence_id = _context()
     generated = GeneratedExplanation(

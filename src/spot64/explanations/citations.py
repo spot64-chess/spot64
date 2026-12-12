@@ -34,11 +34,19 @@ from spot64.explanations.sentence_evidence import (
     joined_sentence_text,
 )
 from spot64.explanations.templates.provider import (
+    ACCEPTED_MOVES_FIELD,
+    HANGING_PIECE_ADVICE,
+    ExplanationTemplateError,
     better_move_sentences,
     name_stored_moves,
     played_mate_sentence,
+    render_template_text,
 )
-from spot64.learning.evidence.composer import mating_line_san
+from spot64.learning.evidence.composer import (
+    hanging_piece_proof,
+    knight_fork_targets,
+    mating_line_san,
+)
 from spot64.learning.evidence.models import Evidence
 
 
@@ -588,7 +596,22 @@ def _check_saved_lines(
         and "The engine's mating line is: " in explanation.text
     ]
     stored_proofs = opportunity.explanation_sentence_proofs if sentences is not None else None
-    if not legacy and not has_animations and not stored_proofs and not any(c.line for c in claims):
+    bare_template = (
+        sentences is not None
+        and explanation is not None
+        and not claims
+        and opportunity.explanation_outcome != "accepted"
+        and explanation.deterministic_text in (None, explanation.text)
+        and spec.diagnosis is not None
+        and len(evidence) == 1
+    )
+    if (
+        not bare_template
+        and not legacy
+        and not has_animations
+        and not stored_proofs
+        and not any(c.line for c in claims)
+    ):
         return
     game = session.get(Game, opportunity.game_id)
     try:
@@ -602,6 +625,7 @@ def _check_saved_lines(
         if board is not None
         and (
             item in legacy
+            or bare_template
             or any((c.line or stored_proofs) and c.evidence_ref == item.evidence_id for c in claims)
         )
     }
@@ -652,6 +676,11 @@ def _check_saved_lines(
                 sentences.extend(_mate_template_sentences(spec, claim, board, item, saved))
             else:
                 sentences.extend(unavailable_sentences(claim.text))
+    if bare_template and sentences is not None and board is not None:
+        item = evidence[0]
+        sentences.extend(
+            _bare_template_sentences(spec, summary, board, item, sources[item.evidence_id])
+        )
     if len(legacy) == 1 and board is not None and explanation is not None:
         item = legacy[0]
         saved = sources[item.evidence_id]
@@ -678,6 +707,8 @@ def _check_saved_lines(
                         disclosure_level=3,
                     )
                 )
+                if bare_template and sentences is not None:
+                    sentences[:] = _mate_template_sentences(spec, claims[-1], board, item, saved)
                 break
     if has_animations:
         verified = [tuple(c.line) for c in claims if c.line]
@@ -695,7 +726,7 @@ def _check_saved_lines(
 def _model_sentences(
     claim: ExplanationClaim,
     board: chess.Board,
-    proofs: Sequence[tuple[int, int | str]],
+    proofs: Sequence[tuple[int, int | str | None]],
     sources: Sequence[LineCitation],
 ) -> list[SentenceEvidence]:
     sentences: list[SentenceEvidence] = []
@@ -716,6 +747,151 @@ def _model_sentences(
         sentences.append(proof.evidence(board.fen(), claim.line))
         start = end + 1
     return sentences if start == len(claim.text) + 1 else unavailable_sentences(claim.text)
+
+
+def _template_alternatives(
+    spec: LessonSpec, board: chess.Board, evidence: Evidence, saved: SavedLessonSources
+) -> dict[str, str]:
+    accepted = {move.san for move in spec.interaction.accepted_moves}
+    return {
+        sentence.strip(): move
+        for move, sentence in better_move_sentences(evidence.payload, board)
+        if board.san(board.parse_uci(move)) in accepted
+        and any(
+            not source.lead_in
+            and source.rank == 0
+            and source.analysis_field in ("fast_analysis_id", "mate_source_analysis_id")
+            and source.replays(board, (move,))
+            for source in saved.verified
+        )
+    }
+
+
+def _capture_matches(board: chess.Board, move: chess.Move, square: object, symbol: object) -> bool:
+    if not board.is_capture(move):
+        return False
+    target = move.to_square
+    if board.is_en_passant(move):
+        target += -8 if board.turn == chess.WHITE else 8
+    piece = board.piece_at(target)
+    return chess.square_name(target) == square and piece is not None and piece.symbol() == symbol
+
+
+def _bare_template_sentences(
+    spec: LessonSpec,
+    summary: str,
+    board: chess.Board,
+    evidence: Evidence,
+    saved: SavedLessonSources,
+) -> list[SentenceEvidence]:
+    assert spec.diagnosis is not None
+    code = spec.diagnosis.primary
+    payload = evidence.payload
+    if code == "threat_processing.allowed_mate":
+        return []  # The legacy mate replay is restored separately.
+    if payload.get("before_fen") != board.fen():
+        return []
+    played = payload.get("played_move")
+    if not isinstance(played, str):
+        return []
+    after = board.copy(stack=False)
+    try:
+        actual = after.push_san(played).uci()
+    except ValueError:
+        return []
+    if payload.get("after_fen") != after.fen():
+        return []
+
+    witnesses: dict[str, SentenceEvidence] = {}
+    if code == "board_awareness.hanging_piece":
+        witnesses[HANGING_PIECE_ADVICE] = SentenceEvidence.advice(HANGING_PIECE_ADVICE)
+    for source in saved.verified:
+        line = _bare_template_line(code, evidence, board, after, actual, source)
+        if not line:
+            continue
+        try:
+            text = render_template_text(code, {**payload, ACCEPTED_MOVES_FIELD: ()})
+        except ExplanationTemplateError:
+            continue
+        for index, (start, end) in enumerate(sentence_ranges(text)):
+            sentence = text[start:end]
+            if sentence in witnesses:
+                continue
+            if code == "threat_processing.missed_check" and index == 0:
+                witnesses[sentence] = SentenceEvidence.line(sentence, board.fen(), (actual,))
+            else:
+                witnesses[sentence] = SentenceEvidence.line(sentence, board.fen(), line)
+        break
+
+    if code in {"board_awareness.hanging_piece", "threat_processing.missed_direct_threat"}:
+        for sentence, move in _template_alternatives(spec, board, evidence, saved).items():
+            witnesses[sentence] = SentenceEvidence.line(sentence, board.fen(), (move,))
+    sentences = []
+    for start, end in sentence_ranges(summary):
+        text = summary[start:end]
+        sentences.append(
+            witnesses.get(text) or SentenceEvidence(text=text, kind="unavailable", moves=[])
+        )
+    return sentences
+
+
+def _bare_template_line(
+    code: str,
+    evidence: Evidence,
+    board: chess.Board,
+    after: chess.Board,
+    played: str,
+    source: LineCitation,
+) -> tuple[str, ...]:
+    payload = evidence.payload
+    if not source.pv or source.rank != 0:
+        return ()
+    first = chess.Move.from_uci(source.pv[0])
+    if source.analysis_field == "reply_analysis_id" and source.lead_in == (played,):
+        if code == "threat_processing.missed_direct_threat" and (
+            first.uci() == payload.get("threat_move")
+            and _capture_matches(
+                after, first, payload.get("threatened_square"), payload.get("threatened_piece")
+            )
+        ):
+            return (played, first.uci())
+        if code == "board_awareness.hanging_piece":
+            proof = hanging_piece_proof(after, board.turn, list(source.pv))
+            if proof is not None and all(
+                proof[field] == payload.get(field) for field in ("hanging_square", "hanging_piece")
+            ):
+                exchange = after.copy(stack=False)
+                clip = [played]
+                for uci in source.pv:
+                    move = chess.Move.from_uci(uci)
+                    if move.to_square != first.to_square or not exchange.is_capture(move):
+                        break
+                    clip.append(uci)
+                    exchange.push(move)
+                return tuple(clip)
+        return ()
+    if (
+        source.analysis_field != "fast_analysis_id"
+        or source.lead_in
+        or first.uci() == played
+        or first.uci() != payload.get("best_move")
+    ):
+        return ()
+    if code == "threat_processing.missed_check" and board.gives_check(first):
+        return (first.uci(),)
+    if code == "threat_processing.missed_capture" and _capture_matches(
+        board, first, payload.get("captured_square"), payload.get("captured_piece")
+    ):
+        return (first.uci(),)
+    if code == "tactics.fork.knight":
+        targets = knight_fork_targets(board, first)
+        if (
+            len(targets) >= 2
+            and targets == payload.get("targets")
+            and chess.square_name(first.to_square) == payload.get("fork_square")
+        ):
+            return (first.uci(),)
+    return ()
 
 
 def _mate_template_sentences(
@@ -750,17 +926,7 @@ def _mate_template_sentences(
         return unavailable_sentences(claim.text)
     played_text = played_mate_sentence(played, mate_in)
     threat_text = f"The threat starts with {mating_san[0]}."
-    accepted = {move.san for move in spec.interaction.accepted_moves}
-    alternatives: dict[str, str] = {}
-    for move, sentence in better_move_sentences(payload, board):
-        if board.san(board.parse_uci(move)) in accepted and any(
-            not source.lead_in
-            and source.rank == 0
-            and source.analysis_field in ("fast_analysis_id", "mate_source_analysis_id")
-            and source.replays(board, (move,))
-            for source in saved.verified
-        ):
-            alternatives[sentence.strip()] = move
+    alternatives = _template_alternatives(spec, board, evidence, saved)
     sentences = []
     for start, end in sentence_ranges(claim.text):
         text = claim.text[start:end]
@@ -768,6 +934,8 @@ def _mate_template_sentences(
             proof = SentenceProof(text, len(line)).evidence(board.fen(), line)
         elif text == threat_text:
             proof = SentenceProof(text, 2).evidence(board.fen(), line)
+        elif text == f"The engine's mating line is: {' '.join(mating_san)}.":
+            proof = SentenceProof(text, len(line)).evidence(board.fen(), line)
         elif text in alternatives:
             proof = SentenceEvidence.line(text, board.fen(), (alternatives[text],))
         elif text == "Look for a move that keeps your king safe.":
