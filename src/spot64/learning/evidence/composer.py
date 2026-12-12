@@ -228,6 +228,16 @@ def hanging_piece_proof(board: Board, mover: Color, line: list[str]) -> dict[str
     }
 
 
+def _is_compensated_recapture(board: Board, played: Move, hanging_square: str) -> bool:
+    """A reply taking the same piece back can be part of an even or winning trade."""
+    if hanging_square != square_name(played.to_square) or not board.is_capture(played):
+        return False
+    captured = board.piece_at(_capture_square(board, played))
+    moved = board.piece_at(played.from_square)
+    assert captured is not None and moved is not None
+    return _piece_value(captured) >= _piece_value(moved)
+
+
 def knight_fork_targets(board: Board, move: Move) -> list[dict[str, str]]:
     moving_piece = board.piece_at(move.from_square)
     if moving_piece is None or moving_piece.piece_type != KNIGHT:
@@ -447,22 +457,25 @@ def compose_candidate_evidence(
                 },
             )
         )
-    hanging_piece = hanging_piece_proof(after_board, mover, reply_line)
-    if hanging_piece is not None and swing_cp >= 200:
-        evidence.append(
-            _evidence(
-                kind="blunder_analysis",
-                position_id=position_id,
-                engine_analysis_id=engine_analysis_id,
-                claim="the fast-pass reply wins this piece in its own local exchange",
-                payload={**provenance, **hanging_piece},
-            )
-        )
-
     try:
         played: Move | None = before_board.parse_san(played_move)
     except ValueError:
         played = None
+    if swing_cp >= 200 and played is not None:
+        hanging_piece = hanging_piece_proof(after_board, mover, reply_line)
+        if hanging_piece is not None and not _is_compensated_recapture(
+            before_board, played, hanging_piece["hanging_square"]
+        ):
+            evidence.append(
+                _evidence(
+                    kind="blunder_analysis",
+                    position_id=position_id,
+                    engine_analysis_id=engine_analysis_id,
+                    claim="the fast-pass reply wins this piece in its own local exchange",
+                    payload={**provenance, **hanging_piece},
+                )
+            )
+
     best_move = _legal_pv_move(before_board, fast_analysis)
     if best_move is not None:
         best_move_uci = best_move.uci()

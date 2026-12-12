@@ -58,6 +58,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- New lessons no longer call it a hanging-piece mistake when your opponent recaptures the piece you just traded for an equal- or higher-value piece.
 - Model-worded lessons and explanations name factor changes such as knight pressure on the queen in plain English and say whose score changed.
 - For contributors, property tests no longer change the Hypothesis profile of other tests and respect an explicitly selected profile.
 - For contributors, narrator benchmark replays can use the v2 positions file even when Git is set to check out text with Windows line endings.
