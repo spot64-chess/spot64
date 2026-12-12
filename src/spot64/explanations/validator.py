@@ -1236,7 +1236,7 @@ _PIECE_PRONOUN = re.compile(rf"\b{_PRONOUN_WORD}\b", re.I)
 _FACTOR_NAMES = frozenset((*GROUP_NAMES.values(), *TERM_NAMES.values()))
 _PIECE_RELATIVE = re.compile(
     rf"(?:\s+(?:on|from)\s+(?:{SQUARE_TOKEN}|\{{\s*square:[^}}]+\}}))?"
-    r"[^\w.!?;{}]+(which|that)\b",
+    r"[^\w.!?;{}]+((?-i:which|that))\b",
     re.I,
 )
 # Dummy "it" introducing a complement, or complete tone about human experience

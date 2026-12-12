@@ -517,6 +517,19 @@ async def test_newlines_preserve_claim_context(text: str, reason: str) -> None:
     assert explanation.text == explanation.deterministic_text
 
 
+@pytest.mark.asyncio
+async def test_a_new_sentence_after_a_line_break_is_not_a_relative_clause() -> None:
+    diagnosis, evidence = _missed_capture()
+    claim = _claim("{capture:best}\nThat was a {mistake}.", diagnosis.evidence_refs[0])
+
+    explanation, outcome = await resolve_explanation(
+        diagnosis, evidence, _FEN, local_provider=_Provider((claim,)), environment={}
+    )
+
+    assert outcome.kind == "accepted"
+    assert explanation.text != explanation.deterministic_text
+
+
 def _random_line(board: chess.Board, rng: random.Random, plies: int) -> list[str]:
     replay = board.copy(stack=False)
     line = []
