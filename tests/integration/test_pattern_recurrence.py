@@ -939,11 +939,21 @@ def test_old_hanging_lesson_counts_like_a_new_game(
     ]
     lesson, saved = _save_legacy_hanging_lesson(db_session, old_game)
     lesson_spec, payload = lesson.lesson_spec, saved.payload
+    # Every seeded game is in one family, so the old game alone sets its error rate.
+    monkeypatch.setattr(
+        reports, "classify_opening_family", lambda moves, families: families[0].family_id
+    )
 
     row = read_pattern(client, auth, code=HANGING_CODE)
     response = client.get("/v1/players/recurrence-owner/patterns", headers=auth)
     assert response.status_code == 200, response.text
     skill_moves = response.json()["skill_moves"].get(HANGING_CODE, [])
+    response = client.get("/v1/reports/openings?player_id=recurrence-owner", headers=auth)
+    assert response.status_code == 200, response.text
+    (opening,) = response.json()["openings"]
+    response = client.get("/v1/players/recurrence-owner/habit", headers=auth)
+    assert response.status_code == 200, response.text
+    supply = response.json()["supply"]
 
     assert row["status"] == "comparison"
     for period in ("before", "after"):
@@ -955,10 +965,54 @@ def test_old_hanging_lesson_counts_like_a_new_game(
         expected,
         expected,
     )
+    assert opening["game_count"] == 6
+    assert opening["error_rate"] == expected / 6
+    # Train still offers the saved lesson, so practice availability still counts it.
+    assert supply["eligible_lesson_retries"] == 1
     db_session.refresh(lesson)
     db_session.refresh(saved)
     assert lesson.lesson_spec == lesson_spec
     assert saved.payload == payload
+
+
+THREAT_CODE = "threat_processing.missed_direct_threat"
+
+
+def test_dropped_hanging_candidate_no_longer_wins_arbitration(
+    client: TestClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An old hanging-piece witness must not outrank the diagnoses it competed with."""
+    auth = auth_player(client)
+    puzzle = seed_puzzle(db_session)
+    puzzle.skill_mapping = {CODE: 1.0, HANGING_CODE: 1.0, THREAT_CODE: 1.0}
+    db_session.add(puzzle)
+    db_session.commit()
+    monkeypatch.setattr("spot64.content.puzzle_practice.utc_now", lambda: TRAINING)
+    complete_failed_puzzle(client, auth)
+    for day in (-3, -2, 1, 2, 3):
+        seed_online_game(
+            db_session, "recurrence-owner", TRAINING + timedelta(days=day), candidates=0
+        )
+    # Nxf3 exf3 trades knights evenly and leaves the queen's threat to the rook.
+    # The current rules give a missed direct threat and a missed capture here;
+    # the saved pre-#367 witness also calls the knight hanging, and it used to win.
+    game = seed_online_game(
+        db_session,
+        "recurrence-owner",
+        TRAINING - timedelta(days=1),
+        fen="4k3/8/8/8/4p3/5n2/q7/R1K3N1 w - - 0 1",
+        mainline=["g1f3", "e4f3"] + ["c1d1", "e8f8", "d1c1", "f8e8"] * 9 + ["c1d1", "e8f8"],
+    )
+    _save_legacy_hanging_lesson(db_session, game)
+
+    rows = [read_pattern(client, auth, code=code) for code in (HANGING_CODE, CODE, THREAT_CODE)]
+
+    for row in rows:
+        assert row["before"]["games"] == 3
+        assert row["before"]["excluded"] == {}
+    assert [row["before"]["occurrences"] for row in rows] == [0, 0, 1]
 
 
 def test_owner_library_exceeding_sqlite_bind_limit_is_not_capped(
