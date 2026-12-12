@@ -1222,9 +1222,17 @@ _TARGET_PREDICATE = re.compile(
     re.I,
 )
 _TARGET_ROLES = frozenset({"targets", "defended targets", "target piece"})
-_PIECE_WORD = r"(?:king|queen|rook|bishop|knight|pawn|piece)s?"
+# Piece names, with the synonyms a model uses for them ("the horse", "the monarch").
+_PIECE_WORD = r"(?:(?:king|queen|rook|bishop|knight|pawn|piece|horse|steed|monarch)s?|majesty)"
 _PIECE_MENTION = re.compile(rf"\b{_PIECE_WORD}\b", re.I)
-_PRONOUN_WORD = r"(?:it|he|she|they|him|her|them|its|his|their)"
+# In prose, a capital piece letter on its own also names a piece ("chases the Q"),
+# but never a move's promotion suffix ("e8=Q") or a SAN move ("Qb2").
+_PROSE_PIECE = re.compile(rf"\b{_PIECE_WORD}\b|(?<![=\w])(?-i:[KQRBN])(?![\w=+#-])", re.I)
+# Words that can refer back to a piece, including relative and demonstrative ones.
+_PRONOUN_WORD = (
+    r"(?:it|he|she|they|him|her|them|its|his|their|who|whom|whose"
+    r"|(?:this|that|the\s+other)\s+one|the\s+(?:latter|former))"
+)
 _PIECE_PRONOUN = re.compile(rf"\b{_PRONOUN_WORD}\b", re.I)
 # Only the original factor vocabulary is excluded from literal piece mentions.
 # Display labels are safe in factor slots, not a general exemption for prose.
@@ -1235,16 +1243,33 @@ _PIECE_RELATIVE = re.compile(
     r"(?:[^\w.!?;{}\n]*\n[^\w.!?;{}]*(?!(?-i:That)\b)|[^\w.!?;{}\n]+)(which|that)\b",
     re.I,
 )
-# Dummy "it" introducing a complement, or complete tone about human experience
-# or preparation. Recognise only the pronoun so the frame reads no chess claim.
+# Dummy "it" introducing a complement, or complete tone about human experience,
+# preparation or a mistake ("that one stings"). Recognise only the pronoun so the
+# frame reads no chess claim.
 _TONE_PRONOUN = re.compile(
-    r"^\s*(?=(it|they)\b)(?:it\s+(?:looks|sounds)\s+like\b"
+    r"^\s*(?=(it|they|(?:this|that)\s+one)\b)(?:it\s+(?:looks|sounds)\s+like\b"
     r"|(?:it\s+happens\s+to\s+(?:everyone|us\s+all|you)"
-    r"|they\s+are\s+(?:well|better)\s+prepared(?:\s+than\s+(?:you|we)\s+(?:think|expect))?)"
-    r"\s*[.!?]?\s*$)",
+    r"|they\s+are\s+(?:well|better)\s+prepared(?:\s+than\s+(?:you|we)\s+(?:think|expect))?"
+    r"|(?:this|that)\s+one\s+(?:stings|hurts))"
+    r"\s*[,.!?]?\s*$)",
     re.I,
 )
-_SUBJECT_PRONOUNS = frozenset({"it", "he", "she", "they", "which", "that"})
+_SUBJECT_PRONOUNS = frozenset(
+    {
+        "it",
+        "he",
+        "she",
+        "they",
+        "which",
+        "that",
+        "who",
+        "this one",
+        "that one",
+        "the other one",
+        "the latter",
+        "the former",
+    }
+)
 _SUBJECT_GAP = re.compile(
     r"\s+(?:(?:would|could|will|can|should|might|may|must|shall|"
     r"do|does|did|have|has|had|am|is|are|was|were|be|been|being)\s+)*",
@@ -1275,7 +1300,7 @@ def _unread_piece_reference(
     for start, end in (*pieces, *references):
         if any(left <= start and end <= right for left, right in predicates):
             continue  # Recognised rules include the objects they check.
-        if prose[start:end].lower() in _SUBJECT_PRONOUNS and any(
+        if " ".join(prose[start:end].lower().split()) in _SUBJECT_PRONOUNS and any(
             end < left and _SUBJECT_GAP.fullmatch(prose, end, left) for left, _ in predicates
         ):
             continue
@@ -1347,9 +1372,9 @@ def _check_recognised(
     )
     literal = SLOT_TOKEN.sub(lambda match: " " * len(match[0]), literal)
     names = (*catalogue.terms.get(evidence_id, ()), *catalogue.phrases.get(evidence_id, ()))
-    if _PIECE_MENTION.search(literal):
+    if _PROSE_PIECE.search(literal):
         literal = blank_phrases(literal, (name for name in names if name in _FACTOR_NAMES))
-        pieces.extend(match.span() for match in _PIECE_MENTION.finditer(literal))
+        pieces.extend(match.span() for match in _PROSE_PIECE.finditer(literal))
     prose = _claim_prose(prose_outside_slots(residue), catalogue.learner_color)
     _check_vocabulary(prose, clause, names)
     return pieces, predicates
@@ -3057,7 +3082,7 @@ def _validate_claim_text(text: str, facts: _ClaimEvidence) -> None:
     _check_claim(remaining, ClaimFacts(), predicates)
     literal = EVALUATION.sub(lambda match: " " * len(match[0]), facts.text)
     literal = blank_phrases(literal, _FACTOR_NAMES)
-    pieces = [match.span() for match in _PIECE_MENTION.finditer(literal)]
+    pieces = [match.span() for match in _PROSE_PIECE.finditer(literal)]
     _check_vocabulary(remaining, facts.text)
     if unread := _unread_piece_reference(
         facts.text,
