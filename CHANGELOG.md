@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- For contributors, the mate-lesson property check records why the grammar validator rejects some built-in lesson sentences that saved-lesson replay accepts, and fails when a new built-in sentence or a changed verdict appears ([property tests](docs/property-testing.md)).
 - For contributors, a checked sentence catalogue and replay proofs lay the groundwork for local-model lesson wording; the app still uses its existing narrator.
 - For contributors, generated positions also check that board concept finders (forks, skewers, weak squares, open files and more) describe facts the board supports and agree on a colour-mirrored board ([how to run and replay the checks](docs/property-testing.md)).
 - In saved lessons, **Show evidence** replays the moves behind a sentence without changing your answer. Lessons show where the wording came from when a source was recorded, and say when evidence is unavailable.
