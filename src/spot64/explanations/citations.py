@@ -38,6 +38,7 @@ from spot64.explanations.templates.provider import (
     HANGING_PIECE_ADVICE,
     ExplanationTemplateError,
     better_move_sentences,
+    legacy_knight_fork_text,
     name_stored_moves,
     played_mate_sentence,
     render_template_text,
@@ -859,6 +860,12 @@ def _bare_template_sentences(
             continue
         try:
             text = render_template_text(code, {**payload, ACCEPTED_MOVES_FIELD: ()})
+            if (
+                code == "tactics.fork.knight"
+                and summary != text
+                and summary == legacy_knight_fork_text(payload)
+            ):
+                text = summary
         except ExplanationTemplateError:
             continue
         for index, (start, end) in enumerate(sentence_ranges(text)):

@@ -13,7 +13,7 @@ from chess_lesson_spec import Diagnosis
 
 from spot64.chess.analysis.models import EngineAnalysis
 from spot64.explanations.templates import provider
-from spot64.learning.evidence.composer import compose_candidate_evidence
+from spot64.learning.evidence.composer import compose_candidate_evidence, knight_fork_targets
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.exercises.sound_moves import sound_moves
 
@@ -94,11 +94,6 @@ async def test_older_evidence_with_algebraic_moves_is_shown_as_stored() -> None:
             "Bb5",
         ),
         (
-            "tactics.fork.knight",
-            {"best_move": "g1f3", "fork_square": "f3", "targets": [{"piece": "p", "square": "d4"}]},
-            "Playing Nf3 forks",
-        ),
-        (
             "tactics.overloaded_defender",
             {
                 "defender_square": "d8",
@@ -121,6 +116,45 @@ def test_other_templates_avoid_engine_notation_and_jargon(
     assert expected in text
     assert UCI.search(text) is None
     assert not any(word in text for word in JARGON)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("top_ranks", "expected"),
+    [
+        ("4k2r/3q4/P2p1p2/2pNp3", "forks two pieces on f6: it attacks queen on d7, king on e8"),
+        (
+            "4k1rr/3q4/P2p1p2/2pNp3",
+            "forks three pieces on f6: it attacks queen on d7, king on e8, rook on g8",
+        ),
+        (
+            "4k1rr/3q4/P2p1p2/2pNp2r",
+            "forks four pieces on f6: it attacks rook on h5, queen on d7, king on e8, rook on g8",
+        ),
+        (
+            "4k1rr/3q3b/P2p1p2/2pNp2r",
+            "makes a fork on f6: it attacks rook on h5, queen on d7, bishop on h7, "
+            "king on e8, rook on g8",
+        ),
+    ],
+)
+async def test_knight_fork_template_names_the_targets_it_counts(
+    top_ranks: str, expected: str
+) -> None:
+    board = chess.Board(f"{top_ranks}/1P2P2n/2NP2P1/2P2P2/1R3RK1 w - - 1 28")
+    best = chess.Move.from_uci("d5f6")
+    targets = knight_fork_targets(board, best)
+    text = await _explain(
+        "tactics.fork.knight",
+        _payload(
+            before_fen=board.fen(),
+            played_move="bxc5",
+            best_move=best.uci(),
+            fork_square="f6",
+            targets=targets,
+        ),
+    )
+    assert text == f"Playing Nxf6+ {expected}, but you played bxc5 instead."
 
 
 @pytest.mark.asyncio
