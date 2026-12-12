@@ -1,5 +1,6 @@
 # The replay and archive manifest identify the exact committed bytes.
 /positions.json -text
 /positions-caissa.json -text
+/positions-v2.json -text
 /results/** -text
 /voice/results/** -text

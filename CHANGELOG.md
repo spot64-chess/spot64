@@ -58,6 +58,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- For contributors, narrator benchmark replays can use the v2 positions file even when Git is set to check out text with Windows line endings.
 - Model explanations that start a new line with "That …" after a move are no longer read as a claim about a piece, so they keep the model's wording.
 - Model explanations that put a line break after `After <move>,` are checked at that move again.
 - Model-written coaching falls back to the code-written explanation when it says something about a piece, or about "it", that no check reads, such as "lures it away". Some wordings still get through, such as a synonym ("the horse") or two verbs that share one piece ("lures and wins the queen") (#352).
