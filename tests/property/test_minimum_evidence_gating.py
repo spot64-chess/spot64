@@ -9,6 +9,7 @@ from spot64.learning.profiling.context import (
     SkillContext,
 )
 from spot64.learning.profiling.models import SkillState
+from tests.property.profiles import property_settings
 
 CONTEXT = SkillContext(
     opening_or_pawn_structure="queen-gambit",
@@ -20,6 +21,7 @@ CONTEXT = SkillContext(
 )
 
 
+@property_settings()
 @example(outcomes=[True] * (DEFAULT_MINIMUM_CONTEXT_OPPORTUNITIES - 1))
 @example(outcomes=[True] * DEFAULT_MINIMUM_CONTEXT_OPPORTUNITIES)
 @given(outcomes=st.lists(st.booleans(), max_size=25))

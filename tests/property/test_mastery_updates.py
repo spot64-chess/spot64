@@ -4,8 +4,10 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from spot64.learning.profiling.models import SkillState
+from tests.property.profiles import property_settings
 
 
+@property_settings()
 @given(
     alpha=st.floats(min_value=0.1, max_value=100.0), beta=st.floats(min_value=0.1, max_value=100.0)
 )
@@ -18,6 +20,7 @@ def test_success_increases_mastery(alpha, beta):
     assert state.expected_mastery > initial_mastery
 
 
+@property_settings()
 @given(
     alpha=st.floats(min_value=0.1, max_value=100.0), beta=st.floats(min_value=0.1, max_value=100.0)
 )
@@ -30,6 +33,7 @@ def test_failure_decreases_mastery(alpha, beta):
     assert state.expected_mastery < initial_mastery
 
 
+@property_settings()
 @given(
     dt_days=st.floats(min_value=0.1, max_value=3650.0),
     alpha_evidence=st.floats(min_value=0.0, max_value=50.0),
@@ -71,6 +75,7 @@ def test_decay_shrinks_evidence(dt_days, alpha_evidence, beta_evidence):
     assert state.beta >= prior_beta - 1e-7
 
 
+@property_settings()
 @given(success=st.booleans(), hint_assisted=st.booleans())
 def test_uncertainty_shrinks_with_evidence(success, hint_assisted):
     state = SkillState(player_id="test", concept_code="test", alpha=1.0, beta=1.0)

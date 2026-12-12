@@ -3,9 +3,11 @@ import chess.pgn
 from hypothesis import given
 
 from spot64.chess.games.ingestion import _get_canonical_id, ingest_fen, ingest_pgn
+from tests.property.profiles import property_settings
 from tests.property.strategies import legal_board
 
 
+@property_settings()
 @given(legal_board(max_plies=40))
 def test_ingest_fen_invariant(board: chess.Board):
     fen = board.fen()

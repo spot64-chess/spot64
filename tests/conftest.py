@@ -15,6 +15,7 @@ from spot64.providers.engine.config import (
     LADDER_ENGINE_CONFIG_ENV,
     STOCKFISH_PATH_ENV,
 )
+from tests.property.profiles import configure_property_settings
 
 if TYPE_CHECKING:
     from spot64.providers.llm.adapters import LLMExplanationProvider
@@ -24,6 +25,15 @@ if TYPE_CHECKING:
 # test that needs a profile or a Stockfish path sets it with monkeypatch.
 # SPOT64_TEST_SECOND_ENGINE is a test input, not engine configuration, and stays.
 DEVELOPER_ENGINE_ENV = (ENGINE_CONFIG_ENV, LADDER_ENGINE_CONFIG_ENV, STOCKFISH_PATH_ENV)
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_configure(config: pytest.Config) -> None:
+    # The import above registers explore before Hypothesis configures pytest.
+    # Select settings for property decorators after Hypothesis handles its options.
+    configure_property_settings(
+        explicit_profile=config.getoption("--hypothesis-profile", default=None) is not None
+    )
 
 
 @pytest.fixture(autouse=True)

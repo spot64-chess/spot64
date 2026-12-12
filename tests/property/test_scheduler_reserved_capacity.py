@@ -2,6 +2,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from spot64.learning.scheduling.composer import SessionComposer
+from tests.property.profiles import property_settings
 
 
 @st.composite
@@ -25,6 +26,7 @@ def skewed_candidate_pool(draw):
     return pool
 
 
+@property_settings()
 @given(skewed_candidate_pool(), st.integers(min_value=5, max_value=30))
 def test_reserved_capacity_is_never_zero_regardless_of_skew(pool, session_size):
     """

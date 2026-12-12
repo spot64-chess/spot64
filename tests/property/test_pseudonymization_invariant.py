@@ -12,6 +12,7 @@ from spot64.learning.evaluation.public_benchmark import (
     build_public_benchmark_artifact,
     gate_public_benchmark_records,
 )
+from tests.property.profiles import property_settings
 
 _SALT = "test-export-salt-do-not-reuse-in-production"
 
@@ -49,6 +50,7 @@ def test_benchmark_game_has_no_raw_identifier_or_timing_field() -> None:
     }
 
 
+@property_settings()
 @given(record=source_records())
 def test_opponent_identifier_never_appears_unpseudonymized_in_export(
     record: BenchmarkSourceRecord,
@@ -62,6 +64,7 @@ def test_opponent_identifier_never_appears_unpseudonymized_in_export(
     assert game.opponent_pseudonym.startswith("opp_")
 
 
+@property_settings()
 @given(record=source_records())
 def test_timing_data_never_appears_unaggregated_in_export(
     record: BenchmarkSourceRecord,
@@ -81,6 +84,7 @@ def test_timing_data_never_appears_unaggregated_in_export(
         assert summary.mean_move_ms == expected_mean
 
 
+@property_settings()
 @given(identifier=st.text(min_size=1, max_size=40).filter(lambda s: s.strip() != ""))
 def test_pseudonymization_is_deterministic_for_same_identifier_and_salt(
     identifier: str,
@@ -108,6 +112,7 @@ def test_pseudonymization_is_deterministic_for_same_identifier_and_salt(
     assert pseudonym_a == pseudonym_b
 
 
+@property_settings()
 @given(identifier=st.text(min_size=1, max_size=40).filter(lambda s: s.strip() != ""))
 def test_pseudonymization_differs_across_salts(identifier: str) -> None:
     record = BenchmarkSourceRecord(
