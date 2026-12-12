@@ -45,7 +45,7 @@ from spot64.explanations.slots import factor_slots, lesson_slot_catalogue
 from spot64.explanations.validator import GroundedExplanationValidationError
 from spot64.learning.evidence.models import Evidence
 from spot64.providers.llm.contracts import FrameChoiceRequest
-from tests.unit.test_narrator_facts import _CASES, _FEN, _diagnoses, _missed_capture
+from tests.unit.test_narrator_facts import _CASES, _FEN, _compose, _diagnoses, _missed_capture
 
 
 @pytest.fixture
@@ -581,17 +581,58 @@ def _recount_material(board: chess.Board, frame: LessonFrameOffer) -> None:
 
 
 @pytest.mark.asyncio
-async def test_played_capture_and_hanging_exchange_use_different_victims_and_prefixes() -> None:
-    diagnosis, evidence, fen = await _detected("threat_parried", "board_awareness.hanging_piece")
+async def test_compensated_recapture_is_not_a_hanging_piece_lesson() -> None:
+    _, _, evidence, san, swing = next(case for case in _CASES if case[0] == "threat_parried")
+    # Even with an injected large evaluation drop, Rxb3+ Kxb3 trades a rook for a queen.
+    assert all(
+        diagnosis.primary != "board_awareness.hanging_piece"
+        for diagnosis in await _diagnoses(evidence, san, swing)
+    )
+
+
+@pytest.mark.parametrize(
+    ("fen", "played", "reply", "hanging_square"),
+    [
+        ("8/8/8/8/8/1rk5/8/KR6 w - - 0 1", "b1b3", ["c3b3"], None),
+        ("8/8/8/8/8/1pk5/8/KR6 w - - 0 1", "b1b3", ["c3b3"], "b3"),
+        (
+            "1qR2rk1/1p1nbppp/p3p3/8/Q2PNP2/1P2P3/P2B2PP/R5K1 b - - 0 22",
+            "f8c8",
+            ["a4d7", "c8c7"],
+            "d7",
+        ),
+    ],
+    ids=["equal-recapture", "losing-recapture", "different-piece-hangs"],
+)
+@pytest.mark.asyncio
+async def test_hanging_piece_distinguishes_a_trade_from_leaving_a_piece(
+    fen: str, played: str, reply: list[str], hanging_square: str | None
+) -> None:
+    evidence, san = _compose(chess.Board(fen), played, [], [{"pv": reply}], [], swing_cp=300)
+    diagnoses = await _diagnoses(evidence, san, 300)
+    hanging = [d for d in diagnoses if d.primary == "board_awareness.hanging_piece"]
+    if hanging_square is None:
+        assert not hanging
+    else:
+        (diagnosis,) = hanging
+        proof = next(item for item in evidence if item.evidence_id in diagnosis.evidence_refs)
+        assert proof.payload["hanging_square"] == hanging_square
+
+
+@pytest.mark.asyncio
+async def test_played_capture_and_reply_use_different_victims_and_prefixes() -> None:
+    diagnosis, evidence, fen = await _detected(
+        "threat_parried", "threat_processing.missed_direct_threat"
+    )
     offers = build_lesson_frame_offers(diagnosis, evidence, fen)
-    hanging = next(f for f in offers.frames if f.code == "D1")
+    reply = next(f for f in offers.frames if f.code == "D4")
     played = next(f for f in offers.frames if f.code == "B2" and "captures" in f.text)
     material = next(f for f in offers.frames if f.code == "G1")
     assert "the black queen on b3" in played.text
-    assert "the white rook on b3" in hanging.text
+    assert "the white rook on b3" in reply.text
     assert played.claim.line == ("b1b3",)
-    assert hanging.claim.line == material.claim.line == ("b1b3", "c3b3", "a1b1")
-    assert hanging.proof.evidence(fen, hanging.claim.line).moves == ["b1b3", "c3b3"]
+    assert reply.claim.line == ("b1b3", "c3b3")
+    assert material.claim.line == ("b1b3", "c3b3", "a1b1")
     assert material.text == (
         "Across your move and the engine’s reply line, "
         "the material swing is 4 points in your favour."
@@ -599,6 +640,21 @@ async def test_played_capture_and_hanging_exchange_use_different_victims_and_pre
     _recount_material(chess.Board(fen), material)
     tampered = _with_payload(diagnosis, evidence, material_gain=9)
     assert "G1" not in _codes(build_lesson_frame_offers(diagnosis, tampered, fen))
+
+
+@pytest.mark.asyncio
+async def test_hanging_piece_lead_agrees_with_full_line_material() -> None:
+    diagnosis, evidence, fen = await _detected(
+        "hanging-and-direct-threat", "board_awareness.hanging_piece"
+    )
+    offers = build_lesson_frame_offers(diagnosis, evidence, fen)
+    hanging = next(f for f in offers.frames if f.code == "D1")
+    material = next(f for f in offers.frames if f.code == "G1")
+    assert "wins the white queen on e2 in the exchange" in hanging.text
+    assert hanging.claim.line == material.claim.line == ("e1e2", "e8e2")
+    assert hanging.proof.evidence(fen, hanging.claim.line).moves == ["e1e2", "e8e2"]
+    assert material.text.endswith("9 points in your opponent’s favour.")
+    _recount_material(chess.Board(fen), material)
 
 
 @pytest.mark.asyncio

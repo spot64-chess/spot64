@@ -199,6 +199,33 @@ Preregistration commit: `d1cb51c59dd8f273c319fe356cb2a26ec5f83b4f` (revision `mo
 
 No motif code passes, so none enters current trust, historical trust, recurring Patterns, training lessons or puzzle weak-skill weighting. Knight fork trust from the tactics holdout and its theme mapping are unchanged. A below-gate result does not authorize another sample or rule tuning. These are engine-derived operational-reference results, not human-coach validation or evidence of learning improvement.
 
+## Compensated recaptures: development replay (#358)
+
+New hanging-piece diagnoses exclude a recapture of the piece the learner just moved if that move took a piece of equal or greater material value. This does not excuse leaving a different piece hanging, even if the full line gains material. Saved lessons keep their original reply-exchange proof and are not re-diagnosed.
+
+The five pinned recordings were replayed offline with `uv run --frozen python -m spot64.learning.evaluation.real_games --check`, before the change at `884b38b067c667c07a4bda0764daf89a04995e31` and after applying the recapture rule. The last two hanging-piece rows are not printed by `--check`; they were obtained from `measure` on those same recordings. The reference labels, recordings and trust thresholds are unchanged. This is a development replay, not a new holdout or trust decision. Recall is TP / (TP + FN).
+
+| Corpus | TP / FP / FN before → after | Support before → after | Precision before → after | Recall before → after | Numeric gate |
+| --- | --- | --- | --- | --- | --- |
+| Original40 | 69 / 8 / 12 → 58 / 8 / 23 | 77 → 66 | 0.896 → 0.879 | 0.852 → 0.716 | pass → pass |
+| Fresh80 | 128 / 12 / 27 → 113 / 11 / 42 | 140 → 124 | 0.914 → 0.911 | 0.826 → 0.729 | pass → pass |
+| Trust holdout | 112 / 15 / 30 → 99 / 12 / 43 | 127 → 111 | 0.882 → 0.892 | 0.789 → 0.697 | pass → pass |
+| Tactics holdout | 120 / 10 / 19 → 103 / 8 / 36 | 130 → 111 | 0.923 → 0.928 | 0.863 → 0.741 | pass → pass |
+| Motif holdout | 106 / 9 / 30 → 93 / 9 / 43 | 115 → 102 | 0.922 → 0.912 | 0.779 → 0.684 | pass → pass |
+
+Both runs passed the declared trust gates and confirmed-mate material suppression. No other printed row changed. The unchanged oracle starts after the learner's move and labels 69 of the 75 removed emissions positive. Hanging-piece trust remains based on original40, where no false positives were removed and measured recall fell from 0.852 to 0.716.
+
+Of the 589 original emissions, 39 favoured the learner if the played move was included. The new rule removes 26 of those 39 (3, 5, 6, 9 and 3 by corpus), plus 39 even full lines and 10 that favoured the opponent later in the line. The immediate trade, not the material after later moves, decides whether the recapture is excluded.
+
+| Game / ply | Before FEN | Played move | Recorded reply (UCI) | Full-line net | Hanging-piece verdict |
+| --- | --- | --- | --- | ---: | --- |
+| [m6c8eqiw](https://lichess.org/m6c8eqiw) / 80 | `r7/4k3/4bp2/3p1Rp1/Pp2P1P1/1P1p4/3R4/5K2 b - - 0 40` | `Bxf5` | `e4f5 e7d6` | +2 | Excluded: bishop took a rook and was recaptured |
+| [7dn33ypj](https://lichess.org/7dn33ypj) / 43 | `r7/ppq4Q/3kpp2/2p1n1N1/3b4/2N3P1/PP3P1P/R4RK1 w - - 2 22` | `Qxc7+` | `d6c7 g5e6 c7d7 e6f4 a8h8 c3e4 e5f3 g1g2 h8h2 g2f3` | +3 | Excluded: queen took a queen and was recaptured |
+| [wkc0hzao](https://lichess.org/wkc0hzao) / 52 | `1r3rk1/3q1ppp/4p3/1b1nP3/3PQ3/bR2BN2/3N1PPP/1R4K1 b - - 11 26` | `Nxe3` | `e4e3 a3e7 d4d5 e6d5 f3d4 e7c5 d2f3 c5d4 f3d4` | +1 | Excluded: knight took a bishop and was recaptured |
+| [8dqmtc5l](https://lichess.org/8dqmtc5l) / 56 | `7k/1p3pp1/3N3p/p2b1B2/6n1/4P1PN/P2P1n1P/6KR b - - 3 28` | `Bxh1` | `h3f2 g4f2 g1f2 h1d5 a2a3 d5c6 e3e4 b7b5` | +2 | Kept: a separate knight hangs on f2 |
+| [9eowgcah](https://lichess.org/9eowgcah) / 44 | `1qR2rk1/1p1nbppp/p3p3/8/Q2PNP2/1P2P3/P2B2PP/R5K1 b - - 0 22` | `Rxc8` | `a4d7 c8c7` | +2 | Kept: a separate knight hangs on d7 |
+| [ayxflpm0](https://lichess.org/ayxflpm0) / 10 | `rnb1kb1r/pppp1ppp/5q2/4N3/2B1n3/5P2/PPPP2PP/RNBQK2R b KQkq - 0 5` | `Qxe5` | `f3e4 e5e4` | +1 | Kept: a separate knight hangs on e4 |
+
 ## Exact original40 allowed-mate false-positive evidence
 
 All PVs below are the exact first recorded UCI PV. Ply is one-based; `move_index` is zero-based. Fast searches use 10,000 nodes; references use 1,000,000 nodes, MultiPV 4. An absent mate score means that the recording has `score_cp` instead. Each deep label below is negative because the mover was already forced-mated before playing the move.
