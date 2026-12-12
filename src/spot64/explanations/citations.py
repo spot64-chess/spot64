@@ -638,7 +638,7 @@ def _check_saved_lines(
     accepted = opportunity.explanation_digest is not None and (
         opportunity.explanation_digest == explanation_digest(explanation)
     )
-    frames = None
+    frame_menus = {}
     local_frames = (
         accepted
         and opportunity.explanation_outcome == "accepted"
@@ -668,16 +668,36 @@ def _check_saved_lines(
                 # exception to arbitrary prose or an edited saved claim.
                 from spot64.explanations.lesson_frames import build_lesson_frame_offers
 
-                if frames is None:
-                    frames = build_lesson_frame_offers(spec.diagnosis, evidence, board.fen()).frames
-                if any(
-                    frame.claim == claim
-                    and tuple(map(tuple, stored_proofs[index]))
-                    == ((len(claim.text), frame.proof.through),)
-                    and frame.replays(saved.verified, board)
-                    for frame in frames
-                ):
-                    continue
+                proof = tuple(map(tuple, stored_proofs[index]))
+                # Try the original factor menu only if today's exact wording
+                # did not match. Neither path accepts arbitrary paraphrases.
+                for legacy_factor_wording in (False, True):
+                    if legacy_factor_wording not in frame_menus:
+                        offered = build_lesson_frame_offers(
+                            spec.diagnosis,
+                            evidence,
+                            board.fen(),
+                            legacy_factor_wording=legacy_factor_wording,
+                        ).frames
+                        frame_menus[legacy_factor_wording] = (
+                            tuple(
+                                frame
+                                for frame in offered
+                                if frame.role in {"factor_change", "factor_contribution"}
+                            )
+                            if legacy_factor_wording
+                            else offered
+                        )
+                    if any(
+                        frame.claim == claim
+                        and proof == ((len(claim.text), frame.proof.through),)
+                        and frame.replays(saved.verified, board)
+                        for frame in frame_menus[legacy_factor_wording]
+                    ):
+                        break
+                else:
+                    claims[index] = claim.model_copy(update={"line": ()})
+                continue
         claims[index] = claim.model_copy(update={"line": ()})
     if sentences is not None and board is not None and not separate_summary:
         model_wording = opportunity.explanation_outcome == "accepted" or (

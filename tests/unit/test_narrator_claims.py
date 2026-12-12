@@ -303,7 +303,41 @@ def test_only_threats_factor_names_are_phrases() -> None:
         _change("Weak queen", "weak queen"),
         _change("King", "king safety", "group"),
     ]
-    assert factor_names(changes) == (("king safety", "weak queen"), ("rook threats",))
+    assert factor_names(changes) == (
+        ("king safety", "weak queen", "queen vulnerability"),
+        ("rook threats",),
+    )
+
+
+def test_renamed_factor_is_not_a_piece_mention_and_keeps_its_direction() -> None:
+    from tests.unit.test_narrator_facts import _FEN, _missed_capture
+
+    diagnosis, evidence = _missed_capture()
+    facts = build_narrator_facts(diagnosis, evidence, _FEN)
+    assert facts.factors is not None
+    change = FactorChange(
+        key="knight_on_the_queen",
+        name="knight on the queen",
+        kind="term",
+        guide_name="Knight on queen",
+        compared_with="before",
+        change_pawns=-0.16,
+    )
+    with_change = facts.model_copy(
+        update={"factors": facts.factors.model_copy(update={"changes": (change,)})}
+    )
+    context = dataclasses.replace(
+        grounding_context_for(diagnosis, evidence, _FEN), slots=lesson_slot_catalogue(with_change)
+    )
+    evidence_id = diagnosis.evidence_refs[0]
+    assert _rejects(
+        "Notice the knight pressure on the queen.", context, evidence_id, "unrecognised_claim"
+    )
+    assert _validate("{factor:knight_on_the_queen:played}.", context, evidence_id) == (
+        "After your move, your score for knight pressure on the queen fell by 0.16 pawns."
+    )
+    assert _rejects("Knight pressure on the queen rose.", context, evidence_id, "unsupported_claim")
+    assert _rejects("Knight on the queen rose.", context, evidence_id, "unsupported_claim")
 
 
 def test_a_lesson_factor_name_and_its_slot() -> None:

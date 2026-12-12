@@ -152,8 +152,8 @@ HEALTH_SCALE: Mapping[str, HealthScale] = {
     "Overall": HealthScale(full=0.85, empty=-5.65),
 }
 
-# Plain names, learner's view. A name is also the vocabulary the narrator may
-# use outside slots when the change passes (validator, ``chess_token_outside_slot``).
+# These names supply stable slot keys, archived prose vocabulary and the exact
+# text of factor sentences in lessons saved before the wording was revised.
 GROUP_NAMES: Mapping[str, str] = {
     "Pawns": "pawn structure",
     "Pieces": "piece placement",
@@ -207,6 +207,43 @@ TERM_NAMES: Mapping[str, str] = {
     "King pawn distance": "king distance to pawns",
     "Endgame shelter": "endgame shelter",
 }
+
+# Clearer sentence labels for terms that need more than their original short name.
+TERM_DISPLAY_NAMES: Mapping[str, str] = {
+    "Weak unopposed pawn": "weak pawns with no enemy pawn on the same file",
+    "Weak lever": "pawns with two pawn attackers and no pawn support",
+    "Minor behind pawn": "knights and bishops behind pawns",
+    "Bishop pawns": "pawns on squares of the same colour as a friendly bishop",
+    "Bishop xray pawns": "enemy pawns on bishops' diagonals",
+    "Rook on queen file": "rooks on the same file as a queen",
+    "Rook on king ring": "rooks lined up with the area around the king",
+    "Bishop on king ring": "bishops lined up with the area around the king",
+    "Rook on file": "rooks on open or half-open files",
+    "Trapped rook": "trapped rooks",
+    "Weak queen": "queen vulnerability",
+    "Queen infiltration": "queens entering enemy territory",
+    "King protector": "distance from knights and bishops to the friendly king",
+    "Long diagonal bishop": "bishops on long diagonals",
+    "King threat": "threats from the king",
+    "Pawn push threat": "threats from pawn advances",
+    "Threat safe pawn": "threats from safe pawns",
+    "Slider on queen": "bishop and rook pressure on the queen",
+    "Knight on queen": "knight pressure on the queen",
+    "Restricted": "pressure on contested squares",
+    "Weak queen protection": "weak targets defended by the queen",
+    "Minor threat": "threats from knights and bishops",
+    "Passed rank": "how far passed pawns have advanced",
+    "Passed block": "how safely passed pawns can advance",
+    "Passed file": "which files passed pawns are on",
+    "King proximity": "how close the kings are to passed pawns",
+    "Shelter strength": "pawn cover near the king",
+    "Shelter storm": "opposing pawn advances near the king",
+    "King danger": "pressure on the king",
+    "Flank attack": "attacks on the king's side of the board",
+    "Pawnless flank": "lack of pawns on the king's side of the board",
+    "King pawn distance": "distance from the king to the nearest friendly pawn",
+    "Endgame shelter": "blocked pawn advances near the king in the endgame",
+}
 # A term that is the only part of its group (Mobility, Space) is the group.
 _SINGLE_PART_GROUPS = frozenset(
     group for group in GROUP_NAMES if sum(1 for _, g in PARTS if g == group) == 1
@@ -251,6 +288,10 @@ class FactorChange(_Facts):
     change_pawns: float = Field(
         description="Played point minus the reference point, learner's view, pawns."
     )
+
+    @property
+    def display_name(self) -> str:
+        return TERM_DISPLAY_NAMES.get(self.guide_name, self.name)
 
 
 class FactorSwing(_Facts):
@@ -584,6 +625,7 @@ __all__ = [
     "HEALTH_SCALE",
     "HealthScale",
     "health_values",
+    "TERM_DISPLAY_NAMES",
     "TERM_NAMES",
     "FactorChange",
     "FactorConfig",

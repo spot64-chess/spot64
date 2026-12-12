@@ -333,6 +333,8 @@ def test_text_without_chess_predicates_passes(text: str) -> None:
         "You played Nf3 and lured the queen away.",
         "Never overlook the queen.",
         "Use the queen.",
+        "The rooks on open or half-open files decide.",
+        "Watch the queens entering enemy territory.",
     ],
 )
 def test_unknown_chess_predicate_rejects_claim(text: str) -> None:

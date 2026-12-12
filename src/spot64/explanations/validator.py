@@ -766,10 +766,6 @@ def _versus(clause: str, start: int, end: int) -> str:
 # A factor named in prose with a direction: "your king attack was worse",
 # "king safety fell", "a drop in pawn shelter". The direction must match the
 # factor slot's own change (learner's view).
-_FACTOR_VALUE = re.compile(
-    r"^(?:after your move, )?(?P<name>.+?) (?:(?P<moved>rose|fell) by"
-    r"|is [\d.]+ pawns (?P<rel>better|worse) for you than after the best move)",
-)
 _FACTOR_UP = (
     r"better|stronger|higher|rose|rise|rises|improved|improves|improvement|increased"
     r"|increases|increase|grew"
@@ -803,25 +799,22 @@ def _factor_judgements(clause: str, slots: Mapping[str, Slot]) -> list[_Span]:
     stated direction matches the measured change for the move it judges."""
     moved: dict[str, int] = {}
     versus_best: dict[str, int] = {}
-    for name, slot in slots.items():
-        if not name.startswith("factor:"):
+    for slot in slots.values():
+        change = slot.factor_change
+        if change is None or not slot.name.endswith((":played", ":best")):
             continue
-        found = _FACTOR_VALUE.match(slot.value)
-        if found is None:
-            continue
-        factor = found["name"].lower()
-        if found["moved"]:
-            moved[factor] = 1 if found["moved"] == "rose" else -1
-        else:
-            versus_best[factor] = 1 if found["rel"] == "better" else -1
+        directions = moved if change.compared_with == "before" else versus_best
+        directions[change.name] = directions[change.display_name] = (
+            1 if change.change_pawns > 0 else -1
+        )
     judged: list[tuple[re.Match[str], str, int | None, int | None]] = []
     for match in _FACTOR_TOKEN.finditer(clause):
         token = slots.get(match["slot"])
-        found = _FACTOR_VALUE.match(token.value) if token is not None else None
-        if found is None:
+        change = token.factor_change if token is not None else None
+        if change is None:
             continue
-        factor = found["name"].lower()
-        own = moved.get(factor) if found["moved"] else None
+        factor = change.name
+        own = moved.get(factor) if change.compared_with == "before" else None
         judged.append((match, factor, own, versus_best.get(factor)))
     for factor in sorted({*moved, *versus_best}, key=len, reverse=True):
         words = r"\s+".join(re.escape(word) for word in factor.split())
@@ -1233,6 +1226,8 @@ _PIECE_WORD = r"(?:king|queen|rook|bishop|knight|pawn|piece)s?"
 _PIECE_MENTION = re.compile(rf"\b{_PIECE_WORD}\b", re.I)
 _PRONOUN_WORD = r"(?:it|he|she|they|him|her|them|its|his|their)"
 _PIECE_PRONOUN = re.compile(rf"\b{_PRONOUN_WORD}\b", re.I)
+# Only the original factor vocabulary is excluded from literal piece mentions.
+# Display labels are safe in factor slots, not a general exemption for prose.
 _FACTOR_NAMES = frozenset((*GROUP_NAMES.values(), *TERM_NAMES.values()))
 _PIECE_RELATIVE = re.compile(
     rf"(?:\s+(?:on|from)\s+(?:{SQUARE_TOKEN}|\{{\s*square:[^}}]+\}}))?"
