@@ -8,13 +8,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- For contributors, generated positions also check that board concept finders (forks, skewers, weak squares, open files and more) describe facts the board supports and agree on a colour-mirrored board ([how to run and replay the checks](docs/property-testing.md)).
 - In saved lessons, **Show evidence** replays the moves behind a sentence without changing your answer. Lessons show where the wording came from when a source was recorded, and say when evidence is unavailable.
 - On the Analysis Board and in Game Review, **Show evidence** beside a sentence opens the fact behind it and replays its moves up to the point the sentence makes. The board starts paused, and you can return to the game. The APIs include the same evidence; advice and sentences whose proof could not be recovered have no replay.
 - **Settings → Explanations** shows, for each language model, how many of your saved lessons it worded, how many it tried, and why the rest used the built-in wording, with a rate from 20 tried explanations; `spot64-cli narrator stats` prints the same counts.
 - Saved lessons keep whether a model supplied the wording and why the built-in wording was used. The lesson APIs and player data exports carry the record; older lessons have no recorded outcome.
 - The Analysis Board and Game Review APIs report whether a model worded an explanation and why the built-in wording was used; local narrator diagnostics distinguish timeouts and count explanations that did not try a model.
 - For contributors, collect a read-only release receipt with source, build, verification and candidate acceptance status, without publishing private maintainer notes.
-- For contributors, generated chess positions and legal lines check Analysis Board and lesson explanations, lesson evidence, mistake detectors, and board concept finders without running an engine or a language model ([how to run and replay the checks](docs/property-testing.md)).
+- For contributors, generated chess positions and legal lines check Analysis Board and lesson explanations, lesson evidence, and mistake detectors without running an engine or a language model ([how to run and replay the checks](docs/property-testing.md)).
 - **Review** finds only-moves: a best move whose second-best alternative loses 30 points or more of the chance of winning. Analysis checks the position before every move with a second engine line, the move list marks only-moves by either side with □, **Auto** stops at them, and the summary counts yours. Games analysed before this change show only-moves as unavailable.
 - Hints, move and line explanations, and lessons can play their line as an example beside the words: play, pause, step and replay it, and the example stops where a move makes its point, such as a queen move that defends a knight, with both pieces ringed and the point written out.
 - Analysis Board and Game Review now explain more positions with a fork, a piece left without a defender, or a discovered check, when the engine line shows it; other positions keep the usual explanation.

@@ -182,7 +182,7 @@ async def check_registry(
 # max_examples per registry key: 40 in ci, 400 in explore. Every example
 # calls the detector five times; this budget keeps the 14-key product bounded.
 @pytest.mark.parametrize("code", DETECTOR_CODES)
-@settings(max_examples=settings.default.max_examples * 2 // 5)
+@settings(max_examples=settings().max_examples * 2 // 5)
 @given(data=st.data())
 def test_registry_detector_contract(code: str, data: DataObject) -> None:
     search = data.draw(motif_search(code) if code in CAPABILITIES else lesson_search())

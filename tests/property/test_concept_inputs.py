@@ -17,9 +17,9 @@ from hypothesis.strategies import DataObject
 from spot64.explanations import concepts
 from spot64.explanations.concepts import ConceptFact
 from spot64.explanations.weak_squares import WeakSquare, find_weak_square
-from spot64.learning.evidence.composer import PIECE_VALUES
+from spot64.learning.evidence.composer import PIECE_VALUES, line_material_gain
 from spot64.learning.exercises.transfer import mirror_move
-from tests.property.strategies import concept_board
+from tests.property.strategies import concept_board, concept_edge_line
 
 _COLOUR_FINDERS = {
     finder.__name__: finder
@@ -56,6 +56,8 @@ _SIDE_PAWNS = re.compile(
     rf"\b(White|Black) has (?:doubled pawns on|more space: its pawns on) ({_SQUARE_LIST})\b"
 )
 _BLOCKADE = re.compile(rf"\bthe passed pawn on ({_SQUARE})\b")
+_WEAK_FOR = re.compile(rf"({_SQUARE}) is a weak square for (White|Black): ")
+_HALF_OPEN = re.compile(r"half-open ([a-h])-file: only (White|Black) has a pawn on it\.$")
 _THREAT = re.compile(rf"(?:checks|attacks) the ({_PIECE_NAMES}) on ({_SQUARE})")
 _SQUARE_TOKEN = re.compile(_SQUARE)
 _COLOURS = (chess.WHITE, chess.BLACK)
@@ -153,8 +155,27 @@ def _ground_fact(board: chess.Board, fact: ConceptFact) -> None:
         assert target is not None and chess.parse_square(target[1]) == pawn
         _assert_pieces(board, fact, target[1], "pawn", not blocker_colour)
     elif fact.concept == "weak_square":
-        # This finder distinguishes an empty weak square from an occupied outpost.
-        assert board.piece_at(fact.squares[0]) is None, fact.text
+        claim = _WEAK_FOR.match(fact.text)
+        assert claim is not None, fact.text
+        square = chess.parse_square(claim[1])
+        assert board.piece_at(square) is None, fact.text
+        side = claim[2] == "White"
+        guards = _PIECE_ON.match(fact.text, claim.end())
+        assert guards is not None and guards[2] in ("pawn", "pawns"), fact.text
+        pawn_guards = board.attackers(not side, square) & board.pieces(chess.PAWN, not side)
+        for name in _SQUARE_TOKEN.findall(guards[3]):
+            assert chess.parse_square(name) in pawn_guards, fact.text
+    elif fact.concept == "half_open_file":
+        claim = _HALF_OPEN.search(fact.text)
+        assert claim is not None, fact.text
+        file = chess.FILE_NAMES.index(claim[1])
+        assert file == chess.square_file(fact.squares[0]), fact.text
+        side = claim[2] == "White"
+        pawns = board.pawns & chess.BB_FILES[file]
+        assert pawns & board.occupied_co[side], fact.text
+        assert not pawns & board.occupied_co[not side], fact.text
+    elif fact.concept in _WITNESS_CONCEPTS:
+        _ground_witness(board, fact)
 
 
 def _ground_weak_square(case: ConceptInput, fact: WeakSquare) -> None:
@@ -231,51 +252,71 @@ def _fact_keys(
     )
 
 
+def _can_recapture(board: chess.Board, take: chess.Move) -> bool:
+    board.push(take)
+    try:
+        return any(board.generate_legal_captures(to_mask=chess.BB_SQUARES[take.to_square]))
+    finally:
+        board.pop()
+
+
+def _ground_witness(board: chess.Board, fact: ConceptFact) -> None:
+    subject, witness, *_ = fact.squares
+    side = board.color_at(subject)
+    assert side is not None
+    attack = board.copy(stack=False)
+    if attack.turn == side:
+        attack.turn, attack.ep_square = not side, None
+    if fact.concept == "hanging_piece":
+        takes = attack.generate_legal_captures(
+            from_mask=chess.BB_SQUARES[witness], to_mask=chess.BB_SQUARES[subject]
+        )
+        if fact.text.endswith("is worth less."):
+            assert any(takes), fact.text
+            attacker, victim = board.piece_type_at(witness), board.piece_type_at(subject)
+            assert attacker is not None and attacker != chess.KING and victim is not None
+            assert PIECE_VALUES[attacker] < PIECE_VALUES[victim], fact.text
+        else:
+            reason = (
+                "no piece can take back" if board.attackers(side, subject) else "nothing defends it"
+            )
+            assert fact.text.endswith(f"attacks it and {reason}."), fact.text
+            assert any(not _can_recapture(attack, take) for take in takes), fact.text
+    elif fact.concept == "back_rank_weakness":
+        move = attack.parse_san(fact.text.split(" can mate with ")[1].removesuffix("."))
+        assert move.from_square == witness, fact.text
+        attack.push(move)
+        assert attack.is_checkmate(), fact.text
+    else:
+        _ground_overload(attack, fact)
+
+
+def _ground_overload(attack: chess.Board, fact: ConceptFact) -> None:
+    defender, first, second, left_unguarded = (
+        chess.parse_square(squares) for _, _, squares in _PIECE_ON.findall(fact.text)
+    )
+    _, _, replay = fact.text.partition(" and after ")
+    take_san, recapture_san = replay.split()[:2]
+    after = attack.copy(stack=False)
+    take = after.parse_san(take_san)
+    assert after.is_capture(take) and take.to_square == first, fact.text
+    assert second == left_unguarded and second != take.to_square, fact.text
+    after.push(take)
+    recapture = after.push_san(recapture_san)
+    assert recapture.from_square == defender and recapture.to_square == first, fact.text
+    line = [take.uci(), recapture.uci()]
+    for grab in after.generate_legal_captures(to_mask=chess.BB_SQUARES[second]):
+        if not _can_recapture(after, grab):
+            gain = line_material_gain(attack, [*line, grab.uci()])
+            if gain is not None and gain >= concepts.LOSS:
+                return
+    pytest.fail(f"No winning free capture supports {fact.text}")
+
+
 def _ground_alternative_witnesses(board: chess.Board, facts: list[ConceptFact]) -> None:
     for fact in facts:
-        if fact.concept not in _WITNESS_CONCEPTS:
-            continue
-        _ground_fact(board, fact)
-        subject, witness, *_ = fact.squares
-        side = board.color_at(subject)
-        assert side is not None
-        attack = board.copy(stack=False)
-        if attack.turn == side:
-            attack.turn, attack.ep_square = not side, None
-        if fact.concept == "hanging_piece":
-            takes = list(
-                attack.generate_legal_captures(
-                    from_mask=chess.BB_SQUARES[witness], to_mask=chess.BB_SQUARES[subject]
-                )
-            )
-            assert takes, fact.text
-            if fact.text.endswith("is worth less."):
-                attacker, victim = board.piece_type_at(witness), board.piece_type_at(subject)
-                assert attacker is not None and attacker != chess.KING and victim is not None
-                assert PIECE_VALUES[attacker] < PIECE_VALUES[victim], fact.text
-            else:
-                for take in takes:
-                    attack.push(take)
-                    can_recapture = any(
-                        attack.generate_legal_captures(to_mask=chess.BB_SQUARES[subject])
-                    )
-                    attack.pop()
-                    if not can_recapture:
-                        break
-                else:
-                    pytest.fail(f"No free capture supports {fact.text}")
-        elif fact.concept == "back_rank_weakness":
-            move = attack.parse_san(fact.text.split(" can mate with ")[1].removesuffix("."))
-            assert move.from_square == witness, fact.text
-            attack.push(move)
-            assert attack.is_checkmate(), fact.text
-        else:
-            _, _, replay = fact.text.partition(" and after ")
-            take_san, recapture_san = replay.split()[:2]
-            take = attack.push_san(take_san)
-            recapture = attack.push_san(recapture_san)
-            assert take.to_square in fact.squares[1:], fact.text
-            assert recapture.from_square == subject and recapture.to_square == take.to_square
+        if fact.concept in _WITNESS_CONCEPTS:
+            _ground_fact(board, fact)
 
 
 def check_concept_mirror(case: ConceptInput, finder: str) -> Result:
@@ -330,7 +371,16 @@ def _draw_move(board: chess.Board, data: DataObject) -> chess.Move:
     )
 
 
-def _concept_input(board: chess.Board, finder: str, data: DataObject) -> ConceptInput:
+def _concept_input(finder: str, data: DataObject) -> ConceptInput:
+    edge = data.draw(concept_edge_line(finder), label="tactical continuation")
+    if edge is not None:
+        fen, uci_line = edge
+        board = chess.Board(fen)
+        if finder == "find_weak_square":
+            return ConceptInput(board, line=uci_line)
+        return ConceptInput(board, move=board.parse_uci(uci_line[0]))
+
+    board = data.draw(concept_board(), label="board")
     if finder in _MOVE_FINDERS or finder == "static_exchange":
         assume(bool(board.legal_moves))
         return ConceptInput(board, move=_draw_move(board, data))
@@ -364,9 +414,9 @@ def _concept_input(board: chess.Board, finder: str, data: DataObject) -> Concept
     ],
 )
 # 30 CI / 300 explore per (property, finder); each move example samples one legal move.
-@settings(max_examples=settings.default.max_examples * 3 // 10)
-@given(board=concept_board(), data=st.data())
-def test_concept_inputs(family: Family, finder: str, board: chess.Board, data: DataObject) -> None:
-    case = _concept_input(board, finder, data)
+@settings(max_examples=settings().max_examples * 3 // 10)
+@given(data=st.data())
+def test_concept_inputs(family: Family, finder: str, data: DataObject) -> None:
+    case = _concept_input(finder, data)
     case.note_case(family, finder)
     CONCEPT_CHECKS[family](case, finder)
