@@ -35,6 +35,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- Model-written coaching also falls back to the code-written explanation when it refers to a piece by another name ("the horse", "the Q") or as "who", "this one" or "the latter".
 - If a local model picks the same lesson sentence more than once, Spot64 shows it only at its first occurrence instead of switching to built-in wording.
 - Local models now choose and order checked sentences for lessons instead of writing their own prose. The wording is less varied; each sentence makes only a claim Spot64 can check.
 - With the terse voice and a local model, the second wording of a Game Review idea, or of the Analysis Board's lead explanation, now separates its two sentences with a space instead of a line break, like every other wording.
@@ -69,7 +70,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - For contributors, narrator benchmark replays can use the v2 positions file even when Git is set to check out text with Windows line endings.
 - Model explanations that start a new line with "That …" after a move are no longer read as a claim about a piece, so they keep the model's wording.
 - Model explanations that put a line break after `After <move>,` are checked at that move again.
-- Model-written coaching falls back to the code-written explanation when it says something about a piece, or about "it", that no check reads, such as "lures it away". Some wordings still get through, such as a synonym ("the horse") or two verbs that share one piece ("lures and wins the queen") (#352).
+- Model-written coaching falls back to the code-written explanation when it says something about a piece, or about "it", that no check reads, such as "lures it away". Some wordings still get through, such as two verbs that share one piece ("lures and wins the queen") or a clause with no stated subject ("and then retreats") (#352).
 - **Explain lines** no longer says a move defends a piece the moved piece can only reach after the opponent captures and opens the line, such as a queen behind its own pawn; it names a piece the move does guard, or the move's score.
 - Explanations judge an exchange the same way whichever side is to move: when two equally cheap pieces can recapture, Spot64 now tries both, so a recapture that opens a check, such as a knight leaving its bishop's line to the king, no longer changes whether a piece counts as hanging.
 - For contributors: the coach explanation timeout test no longer fails on busy CI runners; it moves the event loop clock past the budget instead of racing the wall clock.
