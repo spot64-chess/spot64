@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import chess
 import pytest
+from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
 import spot64.chess.analysis.jobs as jobs
@@ -136,6 +137,140 @@ def _registry() -> PluginRegistry:
     registry = PluginRegistry()
     register_seeded_detectors(registry)
     return registry
+
+
+@pytest.mark.parametrize(
+    ("fixture_id", "code", "clips"),
+    [
+        (
+            "hanging-and-direct-threat",
+            "board_awareness.hanging_piece",
+            [["e1e2", "e8e2"], ["e1d1"], []],
+        ),
+        ("direct-threat", "threat_processing.missed_direct_threat", [["e2e3", "e8e3"], ["e2e4"]]),
+        ("missed-check", "threat_processing.missed_check", [["h5h4"], ["h5a5"]]),
+        ("missed-capture", "threat_processing.missed_capture", [["e1e5"]]),
+        ("knight-fork", "tactics.fork.knight", [["e4f6"]]),
+    ],
+)
+@pytest.mark.asyncio
+async def test_builtin_lesson_sentences_follow_saved_proofs(
+    fixture_id: str,
+    code: str,
+    clips: list[list[str]],
+    client: TestClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    if fixture_id == "direct-threat":
+        # A pawn capture can prove a threat without also diagnosing a hanging piece.
+        fixture: LiveFixture = {
+            "id": fixture_id,
+            "initial_fen": "4r1k1/8/8/8/8/8/4P3/K7 w - - 0 1",
+            "moves": ["e2e3"],
+            "candidate": {
+                "move_index": 0,
+                "swing_cp": 300,
+                "fast_before_pv": ["e2e4"],
+                "fast_after_pv": ["e8e3"],
+                "focused_multipv": [["e8e3"], ["g8h7"]],
+            },
+            "expected_labels": [code],
+        }
+    else:
+        fixture = next(item for item in _FIXTURES if item["id"] == fixture_id)
+    if fixture_id == "knight-fork":
+        fixture = {
+            **fixture,
+            "candidate": {
+                **fixture["candidate"],
+                "fast_before_pv": ["e4f6", "a8b8", "f6h5"],
+            },
+        }
+    monkeypatch.setitem(_FIXTURES_BY_INITIAL_FEN, fixture["initial_fen"], fixture)
+    before, _, after_fen = _replay_fixture(fixture)
+    monkeypatch.setitem(_FIXTURES_BY_CANDIDATE_FEN, after_fen, fixture)
+
+    class FixtureFastPass(_FixtureFastPassOrchestrator):
+        async def run_fast_pass(
+            self, moves: list[str], initial_fen: str | None = None
+        ) -> FastPassResult:
+            result = await super().run_fast_pass(moves, initial_fen)
+            candidate = result.candidates[0]
+            candidate.before_analysis.raw_result = [
+                {"pv": fixture["candidate"]["fast_before_pv"], "score_cp": 400}
+            ]
+            return result
+
+    async def source_analysis(_self: object, fen: str, **limits: int) -> EngineAnalysis:
+        assert fen == before.fen()
+        return EngineAnalysis(
+            position_id=uuid4(),
+            config=limits,
+            raw_result=[{"pv": fixture["candidate"]["fast_before_pv"], "score_cp": 400}],
+        )
+
+    monkeypatch.delenv("SPOT64_LLM_CONFIG", raising=False)
+    monkeypatch.setattr(jobs, "FastPassOrchestrator", FixtureFastPass)
+    monkeypatch.setattr(jobs, "FocusedPassOrchestrator", _FixtureFocusedPassOrchestrator)
+    monkeypatch.setattr(jobs.StockfishAdapter, "analyze_position", source_analysis)
+    player = "sentence-reader"
+    token = client.post("/v1/players", json={"id": player}).json()["access_token"]
+    game = Game(
+        pgn="",
+        headers={"FEN": fixture["initial_fen"]},
+        moves=fixture["moves"],
+        owner_color="white",
+        owner_player_id=player,
+    )
+    db_session.add(game)
+    db_session.commit()
+    await jobs.run_analysis_for_game(game, db_session, _registry())
+
+    def unexpected_search(*_args: object, **_kw: object) -> None:
+        pytest.fail("Reading a saved lesson must not launch an engine")
+
+    monkeypatch.setattr(jobs.StockfishAdapter, "__init__", unexpected_search)
+    monkeypatch.setattr(chess.engine, "popen_uci", unexpected_search)
+
+    def read_lesson() -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        response = client.get(
+            f"/v1/games/{game.id}/learning-opportunities",
+            params={"player_id": player},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert response.status_code == 200
+        body = response.json()
+        (lesson,) = body["lessons"]
+        assert lesson["diagnosis"]["primary"] == code
+        return lesson, body["explanation_sentences"][lesson["lesson_id"]]
+
+    lesson, sentences = read_lesson()
+    assert lesson["explanation"]["claims"] == []
+    assert " ".join(sentence["text"] for sentence in sentences) == lesson["explanation"]["text"]
+    assert [sentence["kind"] for sentence in sentences] == [
+        "line" if clip else "advice" for clip in clips
+    ]
+    assert [sentence["moves"] for sentence in sentences] == clips
+    assert [sentence.get("origin_fen") for sentence in sentences] == [
+        before.fen() if clip else None for clip in clips
+    ]
+
+    persisted = db_session.exec(select(PersistedLessonOpportunity)).one()
+    # A legal SAN or plausible phrase is not evidence for different wording.
+    modified = "You had a forced mate."
+    persisted.lesson_spec = {
+        **persisted.lesson_spec,
+        "explanation": {
+            **persisted.lesson_spec["explanation"],
+            "text": modified,
+            "deterministic_text": modified,
+        },
+    }
+    db_session.add(persisted)
+    db_session.commit()
+    _, (sentence,) = read_lesson()
+    assert (sentence["text"], sentence["kind"], sentence["moves"]) == (modified, "unavailable", [])
 
 
 def _diagnosis_codes(lesson_spec: dict[str, Any]) -> set[str]:

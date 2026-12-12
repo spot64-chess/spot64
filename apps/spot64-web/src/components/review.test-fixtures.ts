@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js';
-import type { GameReviewRead, LessonSpec, ReviewBand } from '../api/types';
+import type { GameReviewRead, LessonSpec, ReviewBand, ReviewComparisonRead } from '../api/types';
 
 export const reviewLesson = {
   schema_version: '0.1.0', lesson_id: 'opportunity-1',
@@ -44,5 +44,29 @@ export function makeGameReview(overrides: Partial<GameReviewRead> = {}): GameRev
     session_id: 'study-1', backfill_required: false, nodes: 10000,
     skill_names: { 'board_awareness.hanging_piece': 'Hanging piece', 'threat_processing.missed_capture': 'Missed capture' },
     ...overrides,
+  };
+}
+
+/** The explanation of 2.Bc4 in makeGameReview; each branch has an extra ply beyond the sentence. */
+export function reviewComparison(source_fen: string): ReviewComparisonRead {
+  return {
+    review_id: 'review-1', source_fen,
+    played: {
+      analysis_id: 'after',
+      explanation: 'The bishop aims at f7. Look at what Black can do next.',
+      moves: [{ uci: 'f1c4', san: 'Bc4' }, { uci: 'b8c6', san: 'Nc6' }],
+      sentences: [
+        { kind: 'line', text: 'The bishop aims at f7.', detail: 'Bc4 attacks f7.', origin_fen: source_fen, moves: ['f1c4'] },
+        { kind: 'advice', text: 'Look at what Black can do next.', detail: null, origin_fen: null, moves: [] },
+      ],
+    },
+    preferred: {
+      analysis_id: 'before',
+      explanation: 'The knight attacks e5.',
+      moves: [{ uci: 'g1f3', san: 'Nf3' }, { uci: 'b8c6', san: 'Nc6' }],
+      sentences: [
+        { kind: 'line', text: 'The knight attacks e5.', detail: 'Nf3 attacks e5.', origin_fen: source_fen, moves: ['g1f3'] },
+      ],
+    },
   };
 }

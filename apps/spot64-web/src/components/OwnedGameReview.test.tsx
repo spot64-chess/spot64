@@ -4,7 +4,7 @@ import type { Key } from 'chessground/types';
 import { Chess } from 'chess.js';
 import { AnalysisScreen } from './AnalysisScreen';
 import { ApiClient, ApiRequestError } from '../api/client';
-import { makeGameReview, reviewLesson } from './review.test-fixtures';
+import { makeGameReview, reviewComparison, reviewLesson } from './review.test-fixtures';
 import type { GameReviewRead, PlaySessionRead, SparringAttemptRead } from '../api/types';
 
 const boards = vi.hoisted(() => new Map<string, { set: Mock; after?: (from: Key, to: Key) => void }>());
@@ -36,6 +36,42 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); localStorage.clear(); });
 
 describe('owned move-by-move review', () => {
+  it('replays only the chosen sentence from before the move and restores the selected game ply', async () => {
+    const review = makeGameReview();
+    const move = review.moves[2];
+    const explanation = reviewComparison(move.source_fen);
+    const explain = vi.spyOn(ApiClient, 'explainReviewMove').mockResolvedValue(explanation);
+    render(<AnalysisScreen gameId="game-1" initialPly={3} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Explain my move' }));
+    const played = within(await screen.findByRole('group', { name: 'You played' }));
+    const preferred = within(screen.getByRole('group', { name: 'The engine preferred' }));
+
+    fireEvent.click(played.getByRole('button', { name: 'Show evidence' }));
+    expect(played.getByText('Bc4 attacks f7.')).toBeVisible();
+    expect(played.getByText('Advice')).toBeVisible();
+    expect(boards.get('review-board')!.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen: move.source_fen }));
+
+    const opener = preferred.getByRole('button', { name: 'Show evidence' });
+    fireEvent.click(opener);
+    expect(played.queryByText('Bc4 attacks f7.')).not.toBeInTheDocument();
+    const clip = within(preferred.getByRole('group', { name: 'Example: Evidence: The engine preferred' }));
+    expect(clip.getByRole('status')).toHaveTextContent('Move 0 of 1');
+    fireEvent.click(clip.getByRole('button', { name: 'Next move' }));
+    const expected = new Chess(move.source_fen).move('Nf3').after;
+    expect(boards.get('review-board')!.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen: expected }));
+    expect(clip.getByRole('button', { name: 'Next move' })).toBeDisabled();
+    fireEvent.click(clip.getByRole('button', { name: 'Return to game' }));
+    expect(opener).toHaveFocus();
+    expect(screen.getByTestId('review-selected-position')).toHaveTextContent('Ply 3: Bc4');
+    expect(boards.get('review-board')!.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen: move.fen }));
+
+    fireEvent.click(opener);
+    fireEvent.click(screen.getByTestId('review-move-4'));
+    expect(screen.queryByRole('button', { name: 'Hide evidence' })).not.toBeInTheDocument();
+    expect(boards.get('review-board')!.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen: review.moves[3].fen }));
+    expect(explain).toHaveBeenCalledExactlyOnceWith('game-1', 3);
+  });
+
   it('copies and starts play from the displayed board while explaining 10...Qxf2+', async () => {
     const fen = 'rnb1k2r/pp3ppp/8/3pP3/1b1P3q/8/P1P1KQPP/R1B2BNR b kq - 4 10';
     const chess = new Chess(fen);
@@ -52,14 +88,16 @@ describe('owned move-by-move review', () => {
     vi.spyOn(ApiClient, 'analyzePosition').mockResolvedValue({ variant: 'chess', fen: capture.after, lines: [line] });
     vi.spyOn(ApiClient, 'explainPosition').mockResolvedValue({
       fen: capture.after, source: 'template', fallback_reason: null, text: 'White takes back.', facts: {}, lines: [line],
-      claims: [{ line_id: line.line_id, evidence_ref: line.line_id, moves: [recapture.lan], text: 'White takes back.' }],
+      claims: [{ line_id: line.line_id, evidence_ref: line.line_id, moves: [recapture.lan], text: 'White takes back.',
+        sentences: [{ kind: 'line', text: 'White takes back.', detail: recapture.san, origin_fen: capture.after, moves: [recapture.lan] }] }],
     });
     const explain = vi.spyOn(ApiClient, 'explainReviewMove').mockResolvedValue({
       review_id: 'review-1', source_fen: fen,
       played: { analysis_id: 'after', explanation: 'White takes back.', moves: [
         { uci: capture.lan, san: capture.san }, { uci: recapture.lan, san: recapture.san },
-      ] },
-      preferred: { analysis_id: 'before', explanation: 'Black gives check.', moves: [{ uci: 'h4e4', san: 'Qe4+' }] },
+      ], sentences: [{ kind: 'line', text: 'White takes back.', detail: recapture.san, origin_fen: fen, moves: [capture.lan, recapture.lan] }] },
+      preferred: { analysis_id: 'before', explanation: 'Black gives check.', moves: [{ uci: 'h4e4', san: 'Qe4+' }],
+        sentences: [{ kind: 'line', text: 'Black gives check.', detail: 'Qe4+', origin_fen: fen, moves: ['h4e4'] }] },
     });
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });

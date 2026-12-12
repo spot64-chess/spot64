@@ -12,17 +12,34 @@ from spot64.explanations import (
     reviewed_structure,
     reviewed_tactics,
 )
+from spot64.explanations.sentence_evidence import SentenceProof
 from spot64.explanations.weak_squares import WeakSquare, find_weak_square
 
 
 @dataclass(frozen=True)
 class MoveIdea:
-    observation: str
+    observation: str | tuple[str, ...]
     consequence: str
     line: tuple[str, ...]
+    observation_ply: int | None
+    recapture: str | None = None
+
+    def observation_proofs(self) -> tuple[SentenceProof, ...]:
+        parts = (self.observation,) if isinstance(self.observation, str) else self.observation
+        return tuple(SentenceProof(part, self.observation_ply) for part in parts)
+
+    def consequence_proofs(self) -> tuple[SentenceProof, ...]:
+        if self.recapture is None:
+            return (SentenceProof(self.consequence, len(self.line)),)
+        return (
+            SentenceProof(self.consequence, len(self.line) - 1),
+            SentenceProof(self.recapture, len(self.line)),
+        )
 
     def explanation(self) -> str:
-        return f"{self.observation} {self.consequence}"
+        return " ".join(
+            proof.text for proof in (*self.observation_proofs(), *self.consequence_proofs())
+        )
 
 
 _FINDERS = {
@@ -59,7 +76,12 @@ def idea_for_group(
     match = match or reviewed_tactics.find(group, boards, cp_white)
     if match is None:
         return None
-    ply, observation, consequence = match
-    if not 0 < ply < len(boards):
+    if not 0 <= match.observation_ply <= match.ply < len(boards) or not match.ply:
         raise ValueError("Coaching evidence must end on a displayed move")
-    return MoveIdea(observation, consequence, tuple(line[:ply]))
+    return MoveIdea(
+        match.observation,
+        match.consequence,
+        tuple(line[: match.ply]),
+        match.observation_ply,
+        match.recapture,
+    )

@@ -18,13 +18,20 @@ class WeakSquare:
     consequence: str
     line: tuple[str, ...]
 
-    def explanation(self) -> str:
+    def observation(self) -> str:
         return (
             f"With {self.move}, {self.side}’s {self.piece} moves from {self.origin} to the "
-            f"{self.colour} square {self.square} and {self.consequence}. "
-            f"After that move, no {self.defender.lower()} pawn guards {self.square}, "
-            f"and none can reach a square that guards it just by moving straight ahead."
+            f"{self.colour} square {self.square} and {self.consequence}."
         )
+
+    def pawn_cover(self) -> str:
+        return (
+            f"After that move, no {self.defender.lower()} pawn guards {self.square}, "
+            "and none can reach a square that guards it just by moving straight ahead."
+        )
+
+    def explanation(self) -> str:
+        return f"{self.observation()} {self.pawn_cover()}"
 
 
 def _pawn_can_cover(board: chess.Board, side: chess.Color, square: chess.Square) -> bool:

@@ -18,6 +18,7 @@ from pathlib import Path
 import chess
 
 from spot64.explanations.reviewed_structure import GROUPS, find
+from tests.fixtures.reviewed_wording import recorded_wording
 
 FIT = "factor-clusters-v1/signed-score-patterns/half-pawn/big-cluster/four-tests/explore-56"
 ASSIGNMENTS = f"{FIT}/assignments.csv"
@@ -116,7 +117,8 @@ def replay(root: Path) -> None:
                         ).fetchone()[0]
                     )
                     assert example["game"] == f"{headers['White']} – {headers['Black']}", pid
-                    assert (list(result) if result else None) == example["expected"], pid
+                    expected = example["expected"]
+                    assert recorded_wording(result) == (tuple(expected) if expected else None), pid
     assert not examples, f"Fixture positions absent from archive: {sorted(examples)}"
     repo = Path(__file__).resolve().parents[2]
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()

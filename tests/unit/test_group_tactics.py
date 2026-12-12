@@ -17,6 +17,8 @@ from spot64.explanations.board_lines import (
 )
 from spot64.explanations.group_lines import idea_for_group
 from spot64.explanations.reviewed_groups import Assessment, assessment
+from spot64.explanations.reviewed_voice import reviewed_claim
+from spot64.explanations.sentence_evidence import joined_sentence_text
 
 ROOT = Path(__file__).parents[2] / "benchmarks/factor_calibration"
 CASES = json.loads((ROOT / "group-tactic-cases.json").read_text())["cases"]
@@ -74,13 +76,19 @@ async def test_board_and_review_show_the_tactic_with_playable_moves(
     )
     analysis = EngineAnalysis.from_search(board, raw_result=[{"pv": list(line), "score_cp": score}])
     facts = build_board_lines_facts(board, scored_legal_lines(board, analysis))
-    lead = (await resolve_board_lines_explanation(facts)).explanation.claims[0]
+    resolved = await resolve_board_lines_explanation(facts)
+    wording = resolved.sentence_claims[0]
+    lead = wording.claim
+    sentences = wording.evidence(fen)
+    assert joined_sentence_text(sentences) == lead.text
     assert lead.text == case["explanation"]
     assert lead.line == tuple(case["evidence"])
 
     branch = Branch(uuid4(), line, score)
     review = await explain_review_comparison(ReviewComparison(fen, uuid4(), branch, None), None)
     assert review.played.explanation.endswith(lead.text)
+    assert review.played.sentences[-len(sentences) :] == sentences
+    assert joined_sentence_text(review.played.sentences) == review.played.explanation
     assert tuple(step.uci for step in review.played.moves) == lead.line
     for step in review.played.moves:
         move = board.parse_uci(step.uci)
@@ -94,10 +102,18 @@ def test_fork_names_both_targets_and_the_capture_that_follows() -> None:
     boards = _boards(fen, ["d4e2", "g1h1", "e2c3", "d5c3"])
     evidence = reviewed_tactics.double_attack(boards, chess.BLACK)
     assert evidence is not None
-    ply, observation, consequence = evidence
-    assert ply == 4
-    assert "attacks the king and the queen on c3" in observation
-    assert consequence.endswith("16...Nxc3. White takes back with 17. Nxc3.")
+    assert evidence.ply == 4
+    assert "attacks the king and the queen on c3" in evidence.observation
+    assert evidence.consequence.endswith("16...Nxc3.")
+    assert evidence.recapture == "White takes back with 17. Nxc3."
+    line = ["d4e2", "g1h1", "e2c3", "d5c3"]
+    idea = idea_for_group(chess.Board(fen), line, 24, -100)
+    assert idea is not None
+    attack, capture, recapture = reviewed_claim(idea, "line-1").evidence(fen)
+    # Both captures are spelled Nxc3. Their producers know which move each means.
+    assert capture.detail == "Ne2+ Kh1 Nxc3"
+    assert recapture.detail == "Ne2+ Kh1 Nxc3 Nxc3"
+    assert [attack.moves, capture.moves, recapture.moves] == [line[:1], line[:3], line]
 
 
 def test_fork_is_not_a_gain_when_the_line_gives_the_material_back() -> None:

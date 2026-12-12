@@ -1,50 +1,55 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { SentenceEvidence } from '../api/types';
 import { LessonExplanationText } from './LessonExplanationText';
 import { reviewLesson } from './review.test-fixtures';
+
+const line: SentenceEvidence = {
+  text: 'e4 claims the centre.', kind: 'line', detail: 'e4', moves: ['e2e4'],
+  origin_fen: reviewLesson.source.fen,
+};
 
 describe('player-facing lesson explanations', () => {
   it.each([
     "The engine's mating line is: Qh4+ g3 Qxg3#.",
     'Consider 1.e4 e5 2.Nf3 before committing.',
-    'Kb3+ Kb1 Qb2# ends the game.',
-    'Try (Kb3+ Kb1 Qb2#).',
-    'The plan is Qc8+ Qc4 Rc1+.',
-  ])('keeps all the saved words without a verified replay: %s', (text) => {
-    render(<LessonExplanationText lesson={{ ...reviewLesson, explanation: { text } }} />);
-    expect(screen.getByText(text)).toBeVisible();
-    expect(screen.queryByText('Show continuation')).toBeNull();
-  });
-
-  it('leaves moves embedded in a word or after a dot alone', () => {
-    const text = 'Leave file4 e5 and file.e4 e5 as written.';
-    render(<LessonExplanationText lesson={{ ...reviewLesson, explanation: { text } }} />);
-    expect(screen.getByText(text)).toBeVisible();
-    expect(screen.queryByText('Show continuation')).toBeNull();
-  });
-
-  it('replays a modern citation from the saved FEN and tolerates an invalid older citation', () => {
-    const text = 'Try e4 e5 Nf3. Compare d4 d5 Nc3.';
+  ])('keeps historical wording without inferring proof or source: %s', text => {
     render(<LessonExplanationText lesson={{ ...reviewLesson, explanation: { text, claims: [
-      { text, evidence_ref: 'line-1', disclosure_level: 1, line: ['e2e4', 'e7e5', 'g1f3'] }, { text, evidence_ref: 'line-2', disclosure_level: 1, line: ['e2e4', 'a1a8'] },
-    ] } }} />);
-    expect(screen.getByText('Try e4 …. Compare d4 d5 Nc3.')).toBeVisible();
-    const summary = screen.getByText('Show continuation');
-    expect(summary.closest('details')!.open).toBe(false);
-    fireEvent.click(summary);
-    expect(screen.getByText('e4 e5 Nf3')).toBeVisible();
-  });
-
-  it('keeps a single mating move in the sentence', () => {
-    render(<LessonExplanationText lesson={{ ...reviewLesson, explanation: { text: "The engine's mating line is: Qh4#." } }} />);
-    expect(screen.getByText("The engine's mating line is: Qh4#.")).toBeVisible();
-    expect(screen.queryByText('Show continuation')).toBeNull();
-  });
-
-  it('preserves authored notation', () => {
-    const text = 'Compare 1.e4 e5 2.Nf3 with the game.';
-    render(<LessonExplanationText lesson={{ ...reviewLesson, source: { ...reviewLesson.source, kind: 'external' }, explanation: { text } }} />);
+      { text, evidence_ref: 'old', disclosure_level: 3, line: ['e2e4', 'e7e5'] },
+    ] } }} onPreview={vi.fn()} />);
     expect(screen.getByText(text)).toBeVisible();
-    expect(screen.queryByText('Show continuation')).toBeNull();
+    expect(screen.getByText('Evidence unavailable')).toBeVisible();
+    expect(screen.getByText('No wording source was recorded.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Show evidence' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['accepted', 'Wording: AI model (fixture).'],
+    ['not_attempted', 'Wording: built-in.'],
+  ] as const)('uses the same checked replay for %s wording', (kind, source) => {
+    const advice: SentenceEvidence = { text: 'Take another look.', kind: 'advice', moves: [], detail: null, origin_fen: null };
+    const unknown: SentenceEvidence = { ...advice, text: 'Then Nf3.', kind: 'unavailable' };
+    const onPreview = vi.fn();
+    render(<LessonExplanationText lesson={{ ...reviewLesson, explanation: {
+      text: `${line.text} ${advice.text} ${unknown.text}`,
+    } }} evidence={{
+      explanation_sentences: [line, advice, unknown], explanation_outcome: { kind, model: 'fixture', reason: null },
+    }} onPreview={onPreview} />);
+    expect(screen.getByText(source)).toBeVisible();
+    expect(screen.getByText('Advice')).toBeVisible();
+    expect(screen.getByText('Evidence unavailable')).toBeVisible();
+    const show = screen.getByRole('button', { name: 'Show evidence' });
+    expect(show).toHaveAccessibleDescription(line.text);
+    fireEvent.click(show);
+    expect(onPreview).toHaveBeenCalledWith([], line);
+  });
+
+  it('leaves external lessons as ordinary prose', () => {
+    const text = 'Use e4 to take space.';
+    render(<LessonExplanationText lesson={{ ...reviewLesson, source: {
+      ...reviewLesson.source, kind: 'external',
+    }, explanation: { text } }} onPreview={vi.fn()} />);
+    expect(screen.getByText(text)).toBeVisible();
+    expect(screen.queryByText('Evidence unavailable')).not.toBeInTheDocument();
   });
 });

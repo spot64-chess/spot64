@@ -6,9 +6,9 @@ from itertools import combinations
 import chess
 
 from spot64.explanations.reviewed_guards import guards
+from spot64.explanations.reviewed_proof import IdeaMatch
 
 GROUPS = frozenset({4, 5, 15, 16, 21, 33, 35, 43, 45, 49, 54})
-type Evidence = tuple[int, str, str]
 type Line = Sequence[chess.Board]
 sq = chess.square_name
 
@@ -59,7 +59,7 @@ def _home_minors(board: chess.Board, side: chess.Color) -> chess.SquareSet:
     )
 
 
-def _clear_for_castling(boards: Line, ply: int) -> Evidence | None:
+def _clear_for_castling(boards: Line, ply: int) -> IdeaMatch | None:
     if ply + 2 >= len(boards):
         return None
     before, after, reply, last = boards[ply - 1 : ply + 3]
@@ -74,7 +74,8 @@ def _clear_for_castling(boards: Line, ply: int) -> Evidence | None:
     if before.occupied & path != chess.BB_SQUARES[origin] or after.occupied & path:
         return None
     rook = chess.square(5 if reply.is_kingside_castling(castle) else 3, rank)
-    return (
+    return IdeaMatch(
+        ply - 1,
         ply + 2,
         f"{_side(side)}’s {_piece(before, origin)} is the last piece between "
         f"the king and the rook on {sq(corner)}.",
@@ -83,7 +84,7 @@ def _clear_for_castling(boards: Line, ply: int) -> Evidence | None:
     )
 
 
-def _development(group: int, boards: Line, ply: int) -> Evidence | None:
+def _development(group: int, boards: Line, ply: int) -> IdeaMatch | None:
     before, after = boards[ply - 1], boards[ply]
     side = before.turn
     move = after.peek()
@@ -147,17 +148,18 @@ def _development(group: int, boards: Line, ply: int) -> Evidence | None:
                     or chess.square_rank(reply.to_square) == chess.square_rank(idle)
                 ):
                     continue
-                return (
+                return IdeaMatch(
+                    ply - 1,
                     ply + 1,
                     observation,
                     f"{action} while {_side(not side)} brings the {_name(before, idle)} "
                     f"out with {_move(boards, ply + 1)}.",
                 )
-            return (ply, observation, f"{action}.")
+            return IdeaMatch(ply - 1, ply, observation, f"{action}.")
     return None
 
 
-def _back_wing_pawn(boards: Line, ply: int) -> Evidence | None:
+def _back_wing_pawn(boards: Line, ply: int) -> IdeaMatch | None:
     before, after = boards[ply - 1], boards[ply]
     queen_move = after.peek()
     q = queen_move.to_square
@@ -180,7 +182,8 @@ def _back_wing_pawn(boards: Line, ply: int) -> Evidence | None:
                     break
             elif move.from_square == pawn:
                 if chess.square_file(move.to_square) == file and guards(last, q, move.to_square):
-                    return (
+                    return IdeaMatch(
+                        ply,
                         end,
                         f"With {_move(boards, ply)}, {_side(side)} brings the queen "
                         f"behind the pawn on {sq(pawn)}.",
@@ -191,7 +194,7 @@ def _back_wing_pawn(boards: Line, ply: int) -> Evidence | None:
     return None
 
 
-def _queen(group: int, boards: Line, ply: int) -> Evidence | None:
+def _queen(group: int, boards: Line, ply: int) -> IdeaMatch | None:
     before, after = boards[ply - 1], boards[ply]
     move = after.peek()
     q = move.to_square
@@ -233,7 +236,8 @@ def _queen(group: int, boards: Line, ply: int) -> Evidence | None:
                     if chess.square_rank(q) == chess.square_rank(target)
                     else "along the diagonal"
                 )
-                return (
+                return IdeaMatch(
+                    ply,
                     end,
                     opening,
                     f"That opens a path {route} to the {_piece(middle, target)}, "
@@ -241,7 +245,8 @@ def _queen(group: int, boards: Line, ply: int) -> Evidence | None:
                 )
             break
         if group == 15 and target in new and target in last.checkers() and guards(last, q, target):
-            return (
+            return IdeaMatch(
+                ply,
                 end,
                 opening,
                 f"The queen now guards {sq(target)}, where the {_name(last, target)} "
@@ -250,7 +255,7 @@ def _queen(group: int, boards: Line, ply: int) -> Evidence | None:
     return None
 
 
-def _coordination(boards: Line, ply: int) -> Evidence | None:
+def _coordination(boards: Line, ply: int) -> IdeaMatch | None:
     if ply + 2 >= len(boards):
         return None
     before, after, reply, last = boards[ply - 1 : ply + 3]
@@ -268,7 +273,8 @@ def _coordination(boards: Line, ply: int) -> Evidence | None:
         or back.to_square != defended
     ):
         return None
-    return (
+    return IdeaMatch(
+        ply,
         ply + 2,
         f"With {_move(boards, ply)}, {_side(before.turn)} uses the "
         f"{_piece(after, move.to_square)} to guard the {_piece(before, defended)}.",
@@ -277,7 +283,7 @@ def _coordination(boards: Line, ply: int) -> Evidence | None:
     )
 
 
-def _drive_off_attacker(boards: Line, ply: int) -> Evidence | None:
+def _drive_off_attacker(boards: Line, ply: int) -> IdeaMatch | None:
     if ply + 1 >= len(boards):
         return None
     before, after, reply = boards[ply - 1 : ply + 2]
@@ -302,7 +308,8 @@ def _drive_off_attacker(boards: Line, ply: int) -> Evidence | None:
             chess.ROOK,
             chess.QUEEN,
         ) and target in _reach(after, attacker) - _reach(reply, retreat.to_square):
-            return (
+            return IdeaMatch(
+                ply - 1,
                 ply + 1,
                 f"The {_piece(before, attacker)} is attacking {_side(before.turn)}’s "
                 f"{_piece(before, target)}.",
@@ -313,7 +320,7 @@ def _drive_off_attacker(boards: Line, ply: int) -> Evidence | None:
     return None
 
 
-def _clear_path(boards: Line, ply: int) -> Evidence | None:
+def _clear_path(boards: Line, ply: int) -> IdeaMatch | None:
     if ply + 2 >= len(boards):
         return None
     before, after, reply, last = boards[ply - 1 : ply + 3]
@@ -333,7 +340,8 @@ def _clear_path(boards: Line, ply: int) -> Evidence | None:
     if not targets:
         return None
     name = chess.piece_name(slider.piece_type)
-    return (
+    return IdeaMatch(
+        ply,
         ply + 2,
         f"With {_move(boards, ply)}, {_side(before.turn)} moves the {_name(before, origin)} "
         f"out of the way of the {name} on {sq(follow.from_square)}.",
@@ -342,7 +350,7 @@ def _clear_path(boards: Line, ply: int) -> Evidence | None:
     )
 
 
-def _initiative(boards: Line, ply: int) -> Evidence | None:
+def _initiative(boards: Line, ply: int) -> IdeaMatch | None:
     if ply + 1 >= len(boards):
         return None
     before, after, reply = boards[ply - 1 : ply + 2]
@@ -361,7 +369,8 @@ def _initiative(boards: Line, ply: int) -> Evidence | None:
     guard = next((s for s in after.attackers(before.turn, dest) if guards(after, s, dest)), None)
     if guard is None:
         return None
-    return (
+    return IdeaMatch(
+        ply,
         ply + 1,
         f"With {_move(boards, ply)}, {_side(before.turn)} attacks the {_piece(after, target)} "
         f"with the {_piece(after, dest)}.",
@@ -371,7 +380,7 @@ def _initiative(boards: Line, ply: int) -> Evidence | None:
     )
 
 
-def _tie_down(boards: Line, ply: int) -> Evidence | None:
+def _tie_down(boards: Line, ply: int) -> IdeaMatch | None:
     if ply + 1 >= len(boards):
         return None
     before, after, reply = boards[ply - 1 : ply + 2]
@@ -399,7 +408,8 @@ def _tie_down(boards: Line, ply: int) -> Evidence | None:
             or not all(guards(reply, defence.to_square, target) for target in (a, b))
         ):
             continue
-        return (
+        return IdeaMatch(
+            ply,
             ply + 1,
             f"{_side(before.turn)} plays {_move(boards, ply)}, aiming the {_piece(after, dest)} "
             f"at the {_piece(reply, a)} and the {_piece(reply, b)}.",
@@ -417,7 +427,7 @@ def _passed(board: chess.Board, pawn: chess.Square, side: chess.Color) -> bool:
     )
 
 
-def _file_counterplay(boards: Line, ply: int) -> Evidence | None:
+def _file_counterplay(boards: Line, ply: int) -> IdeaMatch | None:
     before, after = boards[ply - 1], boards[ply]
     side = before.turn
     move = after.peek()
@@ -434,7 +444,8 @@ def _file_counterplay(boards: Line, ply: int) -> Evidence | None:
     for rook in after.pieces(chess.ROOK, side) & chess.BB_FILES[chess.square_file(pawn)]:
         if (rook > pawn) == side or not guards(after, rook, pawn):
             continue
-        return (
+        return IdeaMatch(
+            ply,
             ply,
             f"{_side(not side)} has two rooks on the d-file, but {_move(boards, ply)} "
             f"gives {_side(side)} a passed pawn on {sq(pawn)}.",
@@ -444,7 +455,7 @@ def _file_counterplay(boards: Line, ply: int) -> Evidence | None:
     return None
 
 
-def _contest_file(boards: Line, ply: int) -> Evidence | None:
+def _contest_file(boards: Line, ply: int) -> IdeaMatch | None:
     before, after = boards[ply - 1], boards[ply]
     move = after.peek()
     d = move.to_square
@@ -461,7 +472,8 @@ def _contest_file(boards: Line, ply: int) -> Evidence | None:
             take, back = reply.peek(), last.peek()
             if take.from_square == opponent and take.to_square == d:
                 if back.to_square == d and reply.piece_type_at(back.from_square) == chess.ROOK:
-                    return (
+                    return IdeaMatch(
+                        ply,
                         end + 1,
                         f"With {_move(boards, ply)}, {_side(before.turn)} puts a rook on {sq(d)} "
                         f"facing the rook on {sq(opponent)} along the open d-file.",
@@ -474,7 +486,7 @@ def _contest_file(boards: Line, ply: int) -> Evidence | None:
     return None
 
 
-def find(group: int, boards: Sequence[chess.Board], cp_white: int) -> tuple[int, str, str] | None:
+def find(group: int, boards: Sequence[chess.Board], cp_white: int) -> IdeaMatch | None:
     """Return the final evidence ply and the two sentences it supports."""
     if group not in GROUPS or abs(cp_white) < 50:
         return None

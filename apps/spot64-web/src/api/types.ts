@@ -86,12 +86,21 @@ export interface PositionExplanationLine extends PositionAnalysisLine {
   seldepth: number | null;
 }
 
+export interface SentenceEvidence {
+  text: string;
+  kind: 'line' | 'fact' | 'advice' | 'unavailable';
+  detail: string | null;
+  origin_fen: string | null;
+  moves: string[];
+}
+
 /** One grounded claim; `moves` is the UCI prefix of the linked line that it cites. */
 export interface PositionExplanationClaim {
   text: string;
   evidence_ref: string;
   line_id: string;
   moves: string[];
+  sentences: SentenceEvidence[];
 }
 
 export interface PositionExplanationRead {
@@ -392,7 +401,23 @@ export interface LessonContext {
   opponent: string;
 }
 
-export interface TrainingSessionRead {
+export interface LessonExplanationOutcome {
+  kind: 'accepted' | 'not_attempted' | 'rejected' | 'timeout' | 'provider_error' | 'invalid_evidence';
+  model: string | null;
+  reason: string | null;
+}
+
+export interface LessonExplanationRead {
+  explanation_sentences?: SentenceEvidence[];
+  explanation_outcome?: LessonExplanationOutcome | null;
+}
+
+interface LessonExplanationMaps {
+  explanation_sentences?: Record<string, SentenceEvidence[]>;
+  explanation_outcomes?: Record<string, LessonExplanationOutcome>;
+}
+
+export interface TrainingSessionRead extends LessonExplanationMaps {
   session_id: string;
   lessons: LessonSpec[];
   move_choices: Record<string, SafeOrBlunderChoice[]>;
@@ -400,7 +425,7 @@ export interface TrainingSessionRead {
   contexts: Record<string, LessonContext>;
 }
 
-export interface GameLearningSessionRead {
+export interface GameLearningSessionRead extends LessonExplanationMaps {
   session_id: string | null;
   lessons: LessonSpec[];
   next_cursor: string | null;
@@ -414,6 +439,7 @@ export interface ReviewBranchRead {
   analysis_id: string;
   explanation: string;
   moves: PositionAnalysisMove[];
+  sentences: SentenceEvidence[];
 }
 
 export interface ReviewComparisonRead {
@@ -446,7 +472,7 @@ export interface GameMoveReviewRead {
   sparring?: SparringAttemptRead | null;
 }
 
-export interface GameReviewKeyMoment {
+export interface GameReviewKeyMoment extends LessonExplanationRead {
   ply: number;
   lesson_id: string;
   lesson: LessonSpec;
@@ -715,7 +741,7 @@ export interface PlayMoveCreate {
 }
 
 
-export interface CriticalInterruptionRead {
+export interface CriticalInterruptionRead extends LessonExplanationRead {
   lesson: LessonSpec;
   opportunity_id: string;
   study_session_id: string;

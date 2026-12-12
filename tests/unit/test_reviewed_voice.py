@@ -7,13 +7,15 @@ from chess_lesson_spec import ExplanationClaim
 
 from spot64.explanations.group_lines import MoveIdea
 from spot64.explanations.reviewed_voice import generate_reviewed_claim, voice_reviewed_idea
+from spot64.explanations.sentence_evidence import joined_sentence_text
 from spot64.explanations.settings import LocalNarratorProvider
 from spot64.explanations.voice import NARRATOR_VOICES, NarratorVoice
+from spot64.explanations.weak_squares import WeakSquare
 from spot64.providers.llm import ExplanationRequest, GeneratedExplanation, LLMProviderError
 
 
 @dataclass(frozen=True)
-class CheckedIdea:
+class CheckedIdea(WeakSquare):
     """Recorded #188 result for Blackburne–Wilson, registry position 31208."""
 
     side: str = "White"
@@ -26,13 +28,29 @@ class CheckedIdea:
     defender: str = "Black"
     line: tuple[str, ...] = ("g4d1", "e5e6")
 
-    def explanation(self) -> str:
-        return (
-            f"With {self.move}, {self.side}’s {self.piece} moves from {self.origin} to the "
-            f"{self.colour} square {self.square} and {self.consequence}. "
-            f"After that move, no {self.defender.lower()} pawn guards {self.square}, "
-            "and none can reach a square that guards it just by moving straight ahead."
-        )
+
+_BLACKBURNE = "r2q2kr/p3b1pp/1p3p2/1B2Q3/3p2b1/2N1B3/PPP3PP/3R1RK1 b - - 0 19"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("voice", NARRATOR_VOICES)
+@pytest.mark.parametrize("index", [0, 1])
+async def test_a_weak_square_lead_replays_to_the_position_before_the_entry_move(
+    voice: NarratorVoice, index: int
+) -> None:
+    # The queen reaches e6 on the second ply, so its origin and the weak square are
+    # shown after 19...Bxd1, never claimed as facts of the analysed position.
+    idea = CheckedIdea()
+    result = await generate_reviewed_claim(idea, "played", ChooseWording(index), voice)
+    evidence = result.evidence(_BLACKBURNE)
+    assert joined_sentence_text(evidence) == result.claim.text
+    for sentence in evidence:
+        names_square = "e5" in sentence.text or "e6" in sentence.text
+        if sentence.kind == "line" and sentence.moves == ["g4d1"]:
+            assert sentence.detail == "White’s queen is on e5, and the light square e6 is weak."
+        elif names_square:
+            assert sentence.kind == "line" and sentence.moves == ["g4d1", "e5e6"]
+        assert sentence.kind != "fact"
 
 
 class ChooseWording:
@@ -57,14 +75,19 @@ class ChooseWording:
 async def test_each_voice_keeps_the_two_verified_facts_and_the_cited_moves(
     voice: NarratorVoice, index: int
 ) -> None:
-    idea = MoveIdea(
-        "White advances the passed pawn from e5 to e6.",
-        "The rook on e1 still protects the pawn along the open squares behind it.",
-        ("e5e6",),
-    )
-    claim = await generate_reviewed_claim(idea, "played", ChooseWording(index), voice)
-    assert idea.observation in claim.text and idea.consequence in claim.text
-    assert claim.line == idea.line and claim.evidence_ref == "played"
+    observation = "White advances the passed pawn from e5 to e6."
+    consequence = "Black’s king moves to h7."
+    idea = MoveIdea(observation, consequence, ("e5e6", "h8h7"), observation_ply=1)
+    result = await generate_reviewed_claim(idea, "played", ChooseWording(index), voice)
+    fen = "7k/8/8/4P3/8/8/8/4R1K1 w - - 0 1"
+    evidence = result.evidence(fen)
+    assert joined_sentence_text(evidence) == result.claim.text
+    assert result.claim.line == idea.line and result.claim.evidence_ref == "played"
+    assert [(s.text, s.origin_fen, s.moves) for s in evidence if s.kind == "line"] == [
+        (observation, fen, ["e5e6"]),
+        (consequence, fen, ["e5e6", "h8h7"]),
+    ]
+    assert sum(s.kind == "advice" for s in evidence) == (0 if voice == "terse" else 1)
 
 
 @pytest.mark.asyncio

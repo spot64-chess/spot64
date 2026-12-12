@@ -1,11 +1,11 @@
 """Verify attack readings against the moves that the player can replay."""
 
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 
 import chess
 
 from spot64.explanations.reviewed_attack_lines import (
-    Lead,
     Ply,
     castle,
     open_line,
@@ -13,6 +13,7 @@ from spot64.explanations.reviewed_attack_lines import (
     sheltered_check,
     square,
 )
+from spot64.explanations.reviewed_proof import IdeaMatch
 
 MINORS = (chess.KNIGHT, chess.BISHOP)
 MAJORS = (chess.ROOK, chess.QUEEN)
@@ -24,7 +25,7 @@ def _arrival(line: Sequence[Ply], index: int) -> int | None:
     return next((i for i in range(index - 1, -1, -1) if line[i].dst == origin), None)
 
 
-def _racing_pawns(line: Sequence[Ply], side: bool) -> Lead | None:
+def _racing_pawns(line: Sequence[Ply], side: bool) -> IdeaMatch | None:
     check = line[-1]
     king = check.after.king(not side)
     if (
@@ -44,7 +45,9 @@ def _racing_pawns(line: Sequence[Ply], side: bool) -> Lead | None:
     if j is None or line[j].victim != chess.PAWN:
         return None
     grab = line[j]
-    return (
+    return IdeaMatch(
+        run.index,
+        check.index,
         f"{grab.side} takes a pawn with {grab.san} and pushes the same pawn "
         f"on to {square(run.dst)}.",
         f"{check.side} uses that time to advance a pawn to {square(advance.dst)}, "
@@ -52,7 +55,7 @@ def _racing_pawns(line: Sequence[Ply], side: bool) -> Lead | None:
     )
 
 
-def _pawn_grab(line: Sequence[Ply], side: bool) -> Lead | None:
+def _pawn_grab(line: Sequence[Ply], side: bool) -> IdeaMatch | None:
     if len(line) < 3:
         return None
     if pressure := _racing_pawns(line, side):
@@ -72,13 +75,15 @@ def _pawn_grab(line: Sequence[Ply], side: bool) -> Lead | None:
     answer = f"the {take.name} moves to {square(retreat.dst)}"
     if retreat.attacks(chase.dst):
         answer = f"from {square(retreat.dst)} the {take.name} attacks the {chase.name} in return"
-    return (
+    return IdeaMatch(
+        take.index,
+        retreat.index,
         f"{take.side}’s {take.name} takes the pawn on {square(take.dst)} with {take.san}.",
         f"{chase.side}’s {chase.name} attacks the {take.name} with {chase.san}, and {answer}.",
     )
 
 
-def _breach(line: Sequence[Ply], side: bool) -> Lead | None:
+def _breach(line: Sequence[Ply], side: bool) -> IdeaMatch | None:
     last = line[-1]
     if (
         last.piece != chess.Piece(chess.PAWN, side)
@@ -104,15 +109,17 @@ def _breach(line: Sequence[Ply], side: bool) -> Lead | None:
     target = targets[0]
     target_piece = last.after.piece_at(target)
     assert target_piece is not None
-    return (
-        f"{push.side}’s pawn reaches {square(push.dst)}, attacking the {reply.name} on "
-        f"{square(reply.src)} and sending it to {square(reply.dst)}.",
+    return IdeaMatch(
+        reply.index,
+        last.index,
+        f"{push.side}’s pawn reaches {square(push.dst)}, attacking the {reply.name} "
+        f"on {square(reply.src)} and sending it to {square(reply.dst)}.",
         f"The same pawn then breaks through with {last.san}, taking a pawn beside the king "
         f"and attacking the {chess.piece_name(target_piece.piece_type)} on {square(target)}.",
     )
 
 
-def _exchange(line: Sequence[Ply], side: bool) -> Lead | None:
+def _exchange(line: Sequence[Ply], side: bool) -> IdeaMatch | None:
     if len(line) < 4:
         return None
     attack, reply, take, recapture = line[-4:]
@@ -129,7 +136,9 @@ def _exchange(line: Sequence[Ply], side: bool) -> Lead | None:
     ):
         return None
     target = chess.piece_name(take.victim)
-    return (
+    return IdeaMatch(
+        attack.index,
+        line[-1].index,
         f"{attack.san} puts {attack.side}’s {attack.name} on {square(attack.dst)}, "
         f"where it attacks the {target} on {square(take.dst)}.",
         f"The {target} stays there, so {take.san} trades the {attack.name} for it "
@@ -137,7 +146,7 @@ def _exchange(line: Sequence[Ply], side: bool) -> Lead | None:
     )
 
 
-def _sacrifice(line: Sequence[Ply], side: bool) -> Lead | None:
+def _sacrifice(line: Sequence[Ply], side: bool) -> IdeaMatch | None:
     if len(line) < 2:
         return None
     take, back = line[-2:]
@@ -149,7 +158,9 @@ def _sacrifice(line: Sequence[Ply], side: bool) -> Lead | None:
         and back.dst == take.dst
         and back.victim == take.piece.piece_type
     ):
-        return (
+        return IdeaMatch(
+            take.index,
+            back.index,
             f"From {square(take.src)}, {take.side}’s {take.name} can reach the rook "
             f"on {square(take.dst)} with {take.san}.",
             f"{back.side} takes back with the pawn from {square(back.src)}, "
@@ -175,7 +186,9 @@ def _sacrifice(line: Sequence[Ply], side: bool) -> Lead | None:
         or loss.piece.piece_type != chess.PAWN
     ):
         return None
-    return (
+    return IdeaMatch(
+        entry.index,
+        escape.index,
         f"{loss.side}’s pawn takes the {chess.piece_name(loss.victim)} on {square(loss.dst)}, "
         f"but {entry.san} lets {entry.side}’s queen take the pawn’s place.",
         f"From there the queen reaches {square(check.dst)} with check ({check.san}), "
@@ -183,7 +196,7 @@ def _sacrifice(line: Sequence[Ply], side: bool) -> Lead | None:
     )
 
 
-def _two_targets(line: Sequence[Ply], side: bool) -> Lead | None:
+def _two_targets(line: Sequence[Ply], side: bool) -> IdeaMatch | None:
     if len(line) < 3:
         return None
     attack, reply, take = line[-3:]
@@ -200,7 +213,9 @@ def _two_targets(line: Sequence[Ply], side: bool) -> Lead | None:
     ):
         return None
     target = chess.piece_name(take.victim)
-    return (
+    return IdeaMatch(
+        attack.index,
+        line[-1].index,
         f"{attack.san} puts {attack.side}’s {attack.name} on {square(attack.dst)}, "
         f"attacking both the {reply.name} on {square(reply.src)} "
         f"and the {target} on {square(take.dst)}.",
@@ -215,12 +230,12 @@ def _fork_recapture(capture: Ply, following: chess.Board) -> str | None:
         return None
     piece = capture.after.piece_at(move.from_square)
     assert piece is not None
-    back = Ply(capture.after, following, move, piece)
+    back = Ply(capture.index + 1, capture.after, following, move, piece)
     name = chess.piece_name(piece.piece_type)
     return f"{back.side}’s {name} takes the {capture.name} back with {back.san}."
 
 
-def _exposed_king(line: Sequence[Ply], side: bool) -> Lead | None:
+def _exposed_king(line: Sequence[Ply], side: bool) -> IdeaMatch | None:
     if len(line) < 3:
         return None
     first, reply, last = line[-3:]
@@ -232,7 +247,9 @@ def _exposed_king(line: Sequence[Ply], side: bool) -> Lead | None:
         and first.dst != last.src
         and chess.square_rank(reply.dst) not in (0, 1, 6, 7)
     ):
-        return (
+        return IdeaMatch(
+            reply.index,
+            last.index,
             f"{first.side} gives check with the {first.name} ({first.san}), "
             f"sending the king to {square(reply.dst)}.",
             f"The {last.name} can reach the king there too, checking from "
@@ -248,7 +265,9 @@ def _exposed_king(line: Sequence[Ply], side: bool) -> Lead | None:
         and last.victim == chess.QUEEN
         and not last.after.queens
     ):
-        return (
+        return IdeaMatch(
+            first.index,
+            last.index,
             f"{first.san} brings {first.side}’s queen to {square(first.dst)} with check.",
             f"{reply.side} can answer by taking the checking queen with {reply.san}, "
             f"so after {last.san} neither side has a queen left to attack with.",
@@ -256,7 +275,7 @@ def _exposed_king(line: Sequence[Ply], side: bool) -> Lead | None:
     return None
 
 
-def _queen_checks(line: Sequence[Ply], side: bool) -> Lead | None:
+def _queen_checks(line: Sequence[Ply], side: bool) -> IdeaMatch | None:
     if len(line) < 3:
         return None
     first, reply, last = line[-3:]
@@ -274,7 +293,9 @@ def _queen_checks(line: Sequence[Ply], side: bool) -> Lead | None:
         direction = "rank"
     else:
         direction = "diagonal"
-    return (
+    return IdeaMatch(
+        reply.index,
+        last.index,
         f"{first.san} brings {first.side}’s queen to {square(first.dst)} with check, "
         f"and the king moves to {square(reply.dst)}.",
         f"{last.san} puts the queen on the same {direction} as the king, "
@@ -282,7 +303,7 @@ def _queen_checks(line: Sequence[Ply], side: bool) -> Lead | None:
     )
 
 
-def _centre(line: Sequence[Ply], side: bool) -> Lead | None:
+def _centre(line: Sequence[Ply], side: bool) -> IdeaMatch | None:
     if len(line) < 3:
         return None
     capture, recapture, reply = line[-3:]
@@ -301,7 +322,9 @@ def _centre(line: Sequence[Ply], side: bool) -> Lead | None:
     answer = f"moves to {square(reply.dst)}"
     if reply.victim is not None:
         answer = f"takes the {chess.piece_name(reply.victim)} on {square(reply.dst)}"
-    return (
+    return IdeaMatch(
+        recapture.index,
+        reply.index,
         f"{recapture.side} uses the pawn exchange to bring the {recapture.name} "
         f"to {square(recapture.dst)} with {recapture.san}.",
         f"From the centre it attacks the {reply.name} on {square(reply.src)}, "
@@ -309,7 +332,7 @@ def _centre(line: Sequence[Ply], side: bool) -> Lead | None:
     )
 
 
-_DETECTORS: dict[int, Callable[[Sequence[Ply], bool], Lead | None]] = {
+_DETECTORS: dict[int, Callable[[Sequence[Ply], bool], IdeaMatch | None]] = {
     2: _pawn_grab,
     6: _breach,
     7: lambda line, side: open_line(line, side, repeated_check=True),
@@ -326,23 +349,27 @@ _DETECTORS: dict[int, Callable[[Sequence[Ply], bool], Lead | None]] = {
 GROUPS = frozenset(_DETECTORS)
 
 
-def find(group: int, boards: Sequence[chess.Board], cp_white: int) -> tuple[int, str, str] | None:
+def find(group: int, boards: Sequence[chess.Board], cp_white: int) -> IdeaMatch | None:
     """Return the observation and the last displayed ply its wording needs."""
     detect = _DETECTORS.get(group)
     if detect is None or not cp_white:
         return None
     line: list[Ply] = []
     displayed = boards[:13]
-    for before, after in zip(displayed, displayed[1:]):
+    for ply, (before, after) in enumerate(zip(displayed, displayed[1:]), 1):
         move = after.peek()
         piece = before.piece_at(move.from_square)
         assert piece is not None
-        line.append(Ply(before, after, move, piece))
+        line.append(Ply(ply, before, after, move, piece))
         lead = detect(line, cp_white > 0)
         if lead:
             next_ply = len(line) + 1
             if group == 38 and next_ply < len(displayed):
                 if back := _fork_recapture(line[-1], displayed[next_ply]):
-                    return next_ply, lead[0], f"{lead[1].removesuffix('.')} before {back}"
-            return len(line), *lead
+                    return replace(
+                        lead,
+                        ply=next_ply,
+                        consequence=f"{lead.consequence.removesuffix('.')} before {back}",
+                    )
+            return lead
     return None

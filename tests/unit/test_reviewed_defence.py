@@ -12,6 +12,7 @@ import chess
 import pytest
 
 from spot64.explanations.reviewed_defence import GROUPS, find
+from tests.fixtures.reviewed_wording import recorded_wording
 
 CASES = json.loads((Path(__file__).parents[1] / "fixtures" / "reviewed_defence.json").read_text())
 HITS = {row["group"]: row for row in CASES if row["expected"]}
@@ -42,9 +43,10 @@ def test_archived_line(row):
     boards = replay(row)
     original = [(b.fen(), b.move_stack.copy()) for b in boards]
     result = find(row["group"], boards, row["cp_white"])
-    assert (list(result) if result else None) == row["expected"]
+    expected = row["expected"]
+    assert recorded_wording(result) == (tuple(expected) if expected else None)
     if result:
-        ply, _, _ = result
+        ply = result.ply
         assert find(row["group"], boards[: ply + 1], row["cp_white"]) == result
         assert find(row["group"], boards[:ply], row["cp_white"]) != result
     assert [(b.fen(), b.move_stack) for b in boards] == original
@@ -63,11 +65,13 @@ def test_colour_reversal_and_score_direction(group):
         for m in boards[ply].move_stack
     ]
     result = find(group, snapshots(boards[0].mirror(), reflected), -row["cp_white"])
-    assert result is not None and result[0] == ply
+    assert result is not None and result.ply == ply
     if group != 3:  # The worse side can also trade to relieve pressure in group 3.
         assert find(group, boards[: ply + 1], -row["cp_white"]) is None
     else:
-        assert find(group, boards[: ply + 1], -row["cp_white"]) == tuple(row["expected"])
+        assert recorded_wording(find(group, boards[: ply + 1], -row["cp_white"])) == tuple(
+            row["expected"]
+        )
 
 
 @pytest.mark.parametrize("group", sorted(HITS))
@@ -101,7 +105,7 @@ def test_promoting_to_block_check_names_the_piece_that_takes_the_checker(symbol,
     promoted = chess.Piece.from_symbol(symbol.upper())
     assert boards[1].piece_at(chess.B8) == boards[3].piece_at(chess.A8) == promoted
     assert find(36, boards[:3], 80) is None
-    assert find(36, boards, 80) == (
+    assert recorded_wording(find(36, boards, 80)) == (
         3,
         f"White blocks the rook’s check with b8={symbol.upper()}, promoting the pawn "
         f"from b7 to a {name} on b8.",

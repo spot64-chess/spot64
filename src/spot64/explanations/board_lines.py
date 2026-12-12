@@ -77,6 +77,7 @@ from spot64.explanations.reviewed_voice import (
     generate_reviewed_claim,
     reviewed_claim,
 )
+from spot64.explanations.sentence_evidence import SentenceClaim, SentenceProof
 from spot64.explanations.slots import (
     Slot,
     SlotCatalogue,
@@ -821,10 +822,10 @@ BOARD_NARRATOR_SYSTEM_PROMPT = (
     'replay. Use line [], certainty "observed" and disclosure_level 1.'
 )
 
-_BOARD_FRAMES: dict[NarratorVoice, tuple[str, str]] = {
-    "coach": ("{fact}", "Look at the position after the move. {fact}"),
-    "terse": ("{fact}", "On the board: {fact}"),
-    "playful": ("{fact}", "Spot the idea? {fact}"),
+_BOARD_LEADS: dict[NarratorVoice, str] = {
+    "coach": "Look at the position after the move.",
+    "terse": "On the board:",
+    "playful": "Spot the idea?",
 }
 
 
@@ -836,7 +837,11 @@ def board_narrator_system_prompt(voice: NarratorVoice = DEFAULT_NARRATOR_VOICE) 
 def board_lines_request(
     facts: BoardLinesFacts, voice: NarratorVoice = DEFAULT_NARRATOR_VOICE
 ) -> ExplanationRequest:
-    options = _candidate_options(facts, template_board_claims(facts).claims, voice)
+    options = _candidate_options(
+        facts,
+        [_template_sentence_claim(claim) for claim in template_board_claims(facts).claims],
+        voice,
+    )
     return _candidate_request(options, voice)
 
 
@@ -851,43 +856,72 @@ class BoardLinesExplanation:
     source: ExplanationSource
     fallback_reason: TemplateFallbackReason | None
     outcome: ExplanationOutcome
+    sentence_claims: tuple[SentenceClaim, ...]
 
 
 # Outer keys are the displayed candidate IDs. Every selectable text owns a verified replay.
-CandidateOptions = dict[str, dict[str, ExplanationClaim]]
+CandidateOptions = dict[str, dict[str, SentenceClaim]]
+
+
+def _template_sentence_claim(claim: ExplanationClaim) -> SentenceClaim:
+    # The line template emits exactly one sentence and chooses its own witness.
+    return SentenceClaim(claim, (SentenceProof(claim.text, len(claim.line)),))
 
 
 def _candidate_options(
-    facts: BoardLinesFacts, originals: Sequence[ExplanationClaim], voice: NarratorVoice
+    facts: BoardLinesFacts, originals: Sequence[SentenceClaim], voice: NarratorVoice
 ) -> CandidateOptions:
     options: CandidateOptions = {}
     by_id = {line.line_id: line for line in facts.lines}
     catalogue = board_slot_catalogue(facts)
     for original in originals:
-        ref = original.evidence_ref
+        claim = original.claim
+        (proof,) = original.proofs
+        ref = claim.evidence_ref
         line = by_id[ref]
         fact = "{fact:" + ref + "}"
-        slots = dict(catalogue.slots_for(ref))
-        slots[f"fact:{ref}"] = Slot(f"fact:{ref}", original.text, "")
-        frames = [frame.replace("{fact}", fact) for frame in _BOARD_FRAMES[voice]]
+        slots = catalogue.slots_for(ref)
+        wordings = {fact: original}
+
+        def wording(*proofs: SentenceProof) -> SentenceClaim:
+            text = " ".join(sentence.text for sentence in proofs)
+            return SentenceClaim(claim.model_copy(update={"text": text}), proofs)
+
+        lead = _BOARD_LEADS[voice]
+        if voice == "terse":
+            wordings[f"{lead} {fact}"] = wording(replace(proof, text=f"{lead} {proof.text}"))
+        else:
+            wordings[f"{lead} {fact}"] = wording(SentenceProof(lead, "advice"), proof)
+
         # An additional grounded wording can name the final mating ply explicitly.
         if line.outcome.ends_in_checkmate:
-            event = "{mate:" + ref + f":{len(line.uci)}" + "}"
-            frames.extend(
-                [
-                    f"In {{line:{ref}}}, {event}.",
-                    f"In {{line:{ref}}}, consider {{move:{ref}:{len(line.uci)}}}. {event}.",
-                ]
+            ply = len(line.uci)
+            mate = slots[f"mate:{ref}:{ply}"]
+            event = f"{{{mate.name}}}."
+            direct = f"In {{line:{ref}}}, {event}"
+            prompt = f"In {{line:{ref}}}, consider {{move:{ref}:{ply}}}."
+            witness = len(mate.citation)
+            wordings[direct] = wording(SentenceProof(render(direct, slots), witness))
+            # The prompt names the mating move itself, so it replays through that ply.
+            wordings[f"{prompt} {event}"] = wording(
+                SentenceProof(render(prompt, slots), ply),
+                SentenceProof(render(event, slots), witness),
             )
-        elif f"eval:{ref}" in slots:
+        elif (evaluation := slots.get(f"eval:{ref}")) is not None:
+            value = evaluation.value
             if isinstance(line.evaluation, CentipawnEvaluation):
                 sign = 1 if facts.position.side_to_move == "white" else -1
                 score = pawn_units(sign * line.evaluation.centipawns, signed=True)
-                slots[f"eval:{ref}"] = Slot(f"eval:{ref}", f"{score} for White", "")
-            frames.append(f"{fact} The engine scores this candidate at {{eval:{ref}}}.")
-        options[ref] = {
-            frame: original.model_copy(update={"text": render(frame, slots)}) for frame in frames
-        }
+                value = f"{score} for White"
+            frame = f"{fact} The engine scores this candidate at {{{evaluation.name}}}."
+            assert evaluation.anchor
+            wordings[frame] = wording(
+                proof,
+                SentenceProof(
+                    f"The engine scores this candidate at {value}.", len(evaluation.anchor), value
+                ),
+            )
+        options[ref] = wordings
     return options
 
 
@@ -896,8 +930,8 @@ def _candidate_request(options: CandidateOptions, voice: NarratorVoice) -> Expla
     choices = []
     for ref, wordings in options.items():
         prompt.append(f'evidence_ref "{ref}"')
-        for frame, claim in wordings.items():
-            prompt.append(f"{frame} = {claim.text}")
+        for frame, wording in wordings.items():
+            prompt.append(f"{frame} = {wording.claim.text}")
             choices.append(frame)
     return ExplanationRequest(
         claim_text_choices=tuple(choices),
@@ -911,7 +945,7 @@ def _candidate_request(options: CandidateOptions, voice: NarratorVoice) -> Expla
 
 def _selected_candidates(
     generated: GeneratedExplanation, options: CandidateOptions
-) -> dict[str, ExplanationClaim]:
+) -> dict[str, SentenceClaim]:
     """Missing or repeated IDs leave the candidate's original in place."""
     selected = {}
     for ref, wordings in options.items():
@@ -924,8 +958,17 @@ def _selected_candidates(
     return selected
 
 
-def _explanation(claims: Sequence[ExplanationClaim]) -> Explanation:
-    return Explanation(text=" ".join(claim.text for claim in claims), claims=list(claims))
+def _board_explanation(
+    sentence_claims: Sequence[SentenceClaim],
+    source: ExplanationSource,
+    fallback_reason: TemplateFallbackReason | None,
+    outcome: ExplanationOutcome,
+) -> BoardLinesExplanation:
+    claims = [part.claim for part in sentence_claims]
+    explanation = Explanation(text=" ".join(claim.text for claim in claims), claims=claims)
+    return BoardLinesExplanation(
+        explanation, source, fallback_reason, outcome, tuple(sentence_claims)
+    )
 
 
 async def resolve_board_lines_explanation(
@@ -944,7 +987,7 @@ async def resolve_board_lines_explanation(
     not_attempted = ExplanationOutcome("not_attempted")
     if not detail.claims:
         record_narrator_outcome(not_attempted, "board")
-        return BoardLinesExplanation(detail, "template", None, not_attempted)
+        return BoardLinesExplanation(detail, "template", None, not_attempted, ())
     best = facts.lines[0]
     idea = (
         await reviewed_idea_for_line(
@@ -953,17 +996,17 @@ async def resolve_board_lines_explanation(
         if facts.variant == STANDARD and isinstance(best.evaluation, CentipawnEvaluation)
         else None
     )
-    originals = list(detail.claims)
+    originals = [_template_sentence_claim(claim) for claim in detail.claims]
     if idea is not None:
         originals[0] = reviewed_claim(idea, best.line_id)
-    template = BoardLinesExplanation(_explanation(originals), "template", None, not_attempted)
+    template = _board_explanation(originals, "template", None, not_attempted)
 
     async def attempt(
         provider: LLMExplanationProvider, chosen: NarratorVoice
     ) -> BoardLinesExplanation:
         record_narrator_attempt("board")
         model = provider.model_identity
-        selected: dict[str, ExplanationClaim] = {}
+        selected: dict[str, SentenceClaim] = {}
         failure: ExplanationOutcome | None = None
         if idea is not None:
             try:
@@ -1000,8 +1043,8 @@ async def resolve_board_lines_explanation(
             outcome = failure or ExplanationOutcome("rejected", model, "unsupported_claim")
             fallback_reason = outcome.reason if outcome.kind == "rejected" else "provider_error"
             source = "mixed" if selected else "template"
-        claims = [selected.get(claim.evidence_ref, claim) for claim in originals]
-        return BoardLinesExplanation(_explanation(claims), source, fallback_reason, outcome)
+        claims = [selected.get(wording.claim.evidence_ref, wording) for wording in originals]
+        return _board_explanation(claims, source, fallback_reason, outcome)
 
     resolved = await run_with_explanation_provider(
         template,

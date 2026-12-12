@@ -12,6 +12,7 @@ import chess
 import pytest
 
 from spot64.explanations.reviewed_activity import GROUPS, find
+from tests.fixtures.reviewed_wording import recorded_wording
 
 CASES = json.loads(
     (Path(__file__).resolve().parents[1] / "fixtures/reviewed_groups/activity.json").read_text(
@@ -50,10 +51,10 @@ def test_archived_line(case):
     original = [(b.fen(), tuple(b.move_stack)) for b in boards]
     result = find(case["group"], boards, case["cp_white"])
     expected = case["expected"]
-    assert result == (tuple(expected) if expected else None)
+    assert recorded_wording(result) == (tuple(expected) if expected else None)
     assert [(b.fen(), tuple(b.move_stack)) for b in boards] == original
     if result:
-        end = result[0]
+        end = result.ply
         assert find(case["group"], boards[: end + 1], case["cp_white"]) == result
         assert find(case["group"], boards[:end], case["cp_white"]) != result
         assert find(case["group"], boards[: end + 1], -case["cp_white"]) is None
@@ -65,8 +66,10 @@ def test_same_evidence_for_opposite_colours(case):
     boards = snapshots(chess.Board(case["fen"]), case["pv"], mirror=True)
     result = find(case["group"], boards, -case["cp_white"])
     assert result is not None
-    assert result[0] == case["expected"][0]
-    assert ("White" if case["cp_white"] < 0 else "Black") in " ".join(result[1:])
+    assert result.ply == case["expected"][0]
+    wording = recorded_wording(result)
+    assert wording is not None
+    assert ("White" if case["cp_white"] < 0 else "Black") in " ".join(wording[1:])
 
 
 @pytest.mark.parametrize("group", sorted(GROUPS))
@@ -118,7 +121,7 @@ def test_king_can_guard_a_rook_if_it_can_take_back():
     position.push_san("Qxf2+")
     assert chess.Move(chess.G1, chess.F2) in position.legal_moves
     result = find(45, boards, 100)
-    assert result and "king on g1 guards f2" in result[2]
+    assert result and "king on g1 guards f2" in result.consequence
 
 
 def test_defender_must_be_able_to_answer_each_capture():

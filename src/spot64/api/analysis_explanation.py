@@ -53,6 +53,7 @@ from spot64.explanations.board_lines import (
     resolve_board_lines_explanation,
     scored_legal_lines,
 )
+from spot64.explanations.sentence_evidence import SentenceEvidence
 from spot64.explanations.settings import (
     local_explanation_owner_generation,
     read_local_explanation_provider,
@@ -162,6 +163,7 @@ class AnalysisExplanationClaim(BaseModel):
     evidence_ref: str
     line_id: str
     moves: list[str] = Field(description="UCI prefix of the linked line the claim cites.")
+    sentences: list[SentenceEvidence]
 
 
 class AnalysisExplanationRead(BaseModel):
@@ -279,17 +281,21 @@ def explanation_read(
                 moves=white_view.moves,
             )
         )
-    claims = [
-        AnalysisExplanationClaim(
-            text=claim.text,
-            evidence_ref=claim.evidence_ref,
-            line_id=claim_line_id(claim, facts),
-            moves=list(claim.line),
+    fen = board.fen()
+    claims = []
+    for wording in resolved.sentence_claims:
+        claim = wording.claim
+        claims.append(
+            AnalysisExplanationClaim(
+                text=claim.text,
+                evidence_ref=claim.evidence_ref,
+                line_id=claim_line_id(claim, facts),
+                moves=list(claim.line),
+                sentences=wording.evidence(fen),
+            )
         )
-        for claim in resolved.explanation.claims
-    ]
     return AnalysisExplanationRead(
-        fen=board.fen(),
+        fen=fen,
         source=resolved.source,
         fallback_reason=resolved.fallback_reason,
         outcome=resolved.outcome,

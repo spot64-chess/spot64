@@ -19,13 +19,14 @@ checked on one of two paths:
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any, Literal, get_args
 
 import chess
 from chess_lesson_spec import Explanation, ExplanationClaim, LessonSpec
 
+from spot64.chess.analysis.models import StoredSentenceProofs
 from spot64.chess.variants import STANDARD, VariantName, board_class
 from spot64.explanations.citations import LineCitation, joined_claim_text, supports_lesson_replay
 from spot64.explanations.claims import ClaimFacts, unrecognised_predicate, unsupported_claim
@@ -39,6 +40,7 @@ from spot64.explanations.facts import (
     MateEvaluation,
     StoredEvaluations,
 )
+from spot64.explanations.lesson_sentence_proofs import sentence_ranges
 from spot64.explanations.move_text import SAN_TOKEN as _SAN_TOKEN
 from spot64.explanations.move_text import SIDE_MOVE, SQUARE_TOKEN, UCI_TOKEN
 from spot64.explanations.score_text import EVALUATION, MATE_IN, centipawns, mate_distance
@@ -134,6 +136,8 @@ _CERTAINTY_RANK = {"observed": 0, "likely": 1, "certain": 2}
 def validate_generated_explanation(
     generated: GeneratedExplanation,
     context: GroundedExplanationContext,
+    *,
+    sentence_proofs: StoredSentenceProofs | None = None,
 ) -> Explanation:
     """Validate provider claims before constructing a client-visible explanation."""
 
@@ -150,6 +154,7 @@ def validate_generated_explanation(
 
     evidence_by_id = _evidence_by_id(context.evidence)
     claims: list[ExplanationClaim] = []
+    checked_sentences: StoredSentenceProofs = []
     bare_moves: set[tuple[str, ...]] = set()
     for claim in generated.claims:
         if context.slots is not None:
@@ -166,7 +171,10 @@ def validate_generated_explanation(
             )
             claims.append(claim)
         else:
-            text = render_slot_text(claim.text, context.slots, claim.evidence_ref)
+            proofs: list[_RenderedSentence] | None = [] if sentence_proofs is not None else None
+            text = render_slot_text(
+                claim.text, context.slots, claim.evidence_ref, sentence_proofs=proofs
+            )
             slots = context.slots.slots_for(claim.evidence_ref)
             bare_moves.update(_unexplained_moves(claim.text, slots))
             line = slot_citation(
@@ -177,6 +185,18 @@ def validate_generated_explanation(
                 claim.line,
             )
             claims.append(claim.model_copy(update={"text": text, "line": line}))
+            if proofs is not None:
+                end = -1
+                saved: list[tuple[int, int | Literal["advice"] | None]] = []
+                for proof in proofs:
+                    end += 1 + len(proof.text)
+                    through: int | Literal["advice"] | None = None
+                    if proof.prefix == "advice":
+                        through = "advice"
+                    elif proof.prefix is not None and _is_prefix(proof.prefix, line):
+                        through = len(proof.prefix)
+                    saved.append((end, through))
+                checked_sentences.append(saved)
 
         cited = claims[-1].line
         evidence = evidence_by_id[claim.evidence_ref]
@@ -198,6 +218,8 @@ def validate_generated_explanation(
     # fine, and a grounded clause can explain any further ply on the line.
     if any(moves[:ply] in bare_moves for moves in bare_moves for ply in range(1, len(moves))):
         raise _reject("unsupported_claim", "lists moves without explaining them")
+    if sentence_proofs is not None:
+        sentence_proofs.extend(checked_sentences)
     return Explanation(text=joined_claim_text(claims), claims=claims)
 
 
@@ -918,8 +940,20 @@ def _claim_prose(text: str, learner_color: str | None = None) -> str:
     return prose
 
 
+def _clauses(written: str) -> Iterator[tuple[int, str]]:
+    start = 0
+    for delimiter in _CLAUSE_BOUNDARY.finditer(written):
+        yield start, written[start : delimiter.start()]
+        start = delimiter.end()
+    yield start, written[start:]
+
+
 def _validate_slot_clauses(
-    written: str, catalogue: SlotCatalogue, evidence_id: str, slots: Mapping[str, Slot]
+    written: str,
+    catalogue: SlotCatalogue,
+    evidence_id: str,
+    slots: Mapping[str, Slot],
+    anchors: list[tuple[int, tuple[str, ...]]] | None = None,
 ) -> None:
     """Ground relational predicates at a single board moment, never the union of a line."""
     if catalogue.moments is None:
@@ -931,7 +965,7 @@ def _validate_slot_clauses(
     previous: tuple[str, ...] | None = None
     played = slots.get("played")
     best = slots.get("best")
-    for clause in _CLAUSE_BOUNDARY.split(written):
+    for offset, clause in _clauses(written):
         # Each anchored phrase (a move slot, "after the best move") starts the part
         # of the clause that speaks about its position: (offset, anchor, slot name).
         events: list[tuple[int, tuple[str, ...], str]] = []
@@ -1021,6 +1055,8 @@ def _validate_slot_clauses(
                 anchor = ()
             free = not _PAST.search(clause)
             _check_segment(clause, anchor, catalogue, evidence_id, slots, free_factor=free)
+            if anchors is not None and anchor and clause.strip():
+                anchors.append((offset, anchor))
             continue
 
         _check_sequence(clause, events)
@@ -1049,6 +1085,10 @@ def _validate_slot_clauses(
                         "unsupported_claim", f"mixes evaluation moments: {clause.strip()!r}"
                     )
         previous = max((anchor for _, anchor, _ in events), key=len)
+        if anchors is not None:
+            anchors.extend(
+                (offset + start, anchor) for start, anchor, _ in events + scores if anchor
+            )
 
 
 # "After {A}, ... {B}", "In {line}, ... {B}", "{A} leads to / allows / then {B}": B
@@ -1182,10 +1222,23 @@ def _check_claim(prose: str, facts: ClaimFacts) -> None:
         raise _reject("unsupported_claim", f"states a chess claim no fact supports: {claim.text!r}")
 
 
-def render_slot_text(text: str, catalogue: SlotCatalogue, evidence_id: str) -> str:
+@dataclass(frozen=True)
+class _RenderedSentence:
+    text: str
+    prefix: tuple[str, ...] | Literal["advice"] | None
+
+
+def render_slot_text(
+    text: str,
+    catalogue: SlotCatalogue,
+    evidence_id: str,
+    *,
+    sentence_proofs: list[_RenderedSentence] | None = None,
+) -> str:
     """Check one slot claim's text (slot path) and return it with every slot filled."""
     slots = catalogue.slots_for(evidence_id)
     # The claim rule reads the text as written ("{eval_diff} pawns up in material").
+    original = text
     written = text.replace("’", "'").replace("‘", "'")
     text = _PAWN_UNIT_AFTER_SLOT.sub(r"\1", text)
     for match in SLOT_TOKEN.finditer(text):
@@ -1210,8 +1263,40 @@ def render_slot_text(text: str, catalogue: SlotCatalogue, evidence_id: str) -> s
         )
     # After the slot-token rule, so these reasons count only what the claim
     # rule adds.
-    _validate_slot_clauses(written, catalogue, evidence_id, slots)
-    return render(text, slots)
+    anchors: list[tuple[int, tuple[str, ...]]] | None = [] if sentence_proofs is not None else None
+    _validate_slot_clauses(written, catalogue, evidence_id, slots, anchors)
+    rendered_text = render(text, slots)
+    if sentence_proofs is None or anchors is None:
+        return rendered_text
+    for start, end in sentence_ranges(written):
+        sentence = written[start:end]
+        named = [slots[name] for name in slot_names(sentence)]
+        prefixes = [anchor for offset, anchor in anchors if max(0, start - 1) <= offset < end]
+        prefixes.extend(
+            (slot.anchor or ()) if slot.name.startswith("line:") else slot.citation
+            for slot in named
+        )
+        deepest = max(prefixes, key=len, default=())
+        prose = prose_outside_slots(sentence)
+        prefix: tuple[str, ...] | Literal["advice"] | None
+        if not all(_is_prefix(item, deepest) for item in prefixes):
+            prefix = None
+        elif (
+            deepest
+            or named
+            or (
+                not _CAPTURE_ADVICE.fullmatch(prose.strip(" .!?"))
+                and chess_words_outside_slots(prose, frozenset()) is not None
+            )
+        ):
+            prefix = deepest
+        else:
+            prefix = "advice"
+        rendered = render(_PAWN_UNIT_AFTER_SLOT.sub(r"\1", original[start:end]), slots)
+        sentence_proofs.append(_RenderedSentence(rendered, prefix))
+    if " ".join(proof.text for proof in sentence_proofs) != rendered_text:
+        sentence_proofs.clear()
+    return rendered_text
 
 
 async def attach_validated_explanation(

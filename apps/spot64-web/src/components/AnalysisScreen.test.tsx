@@ -3,9 +3,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { AnalysisScreen } from './AnalysisScreen';
 import { ApiClient, ApiRequestError, EngineUnavailableError } from '../api/client';
 import { Chess } from 'chess.js';
-import type { PositionAnalysisRead, PositionExplanationRead } from '../api/types';
+import type { PositionAnalysisRead, PositionExplanationRead, SentenceEvidence } from '../api/types';
 import { ANALYSIS_STORAGE_KEY, clearStoredAnalysis } from './analysisStorage';
 import { BUSY_RETRY_DELAYS_MS } from './useEngine';
+import { PLAYBACK_START_MS, PLAYBACK_STEP_MS } from './LinePlayback';
 
 vi.mock('chessground', () => ({
   Chessground: () => ({ set: vi.fn(), destroy: vi.fn(), redrawAll: vi.fn(), setPieces: vi.fn() }),
@@ -598,8 +599,10 @@ describe('AnalysisScreen', () => {
           moves: [{ uci: 'd2d4', san: 'd4' }, { uci: 'g8f6', san: 'Nf6' }] },
       ],
       claims: [
-        { text: '1.e4 places the pawn in the centre.', evidence_ref: 'line-1', line_id: 'line-1', moves: ['e2e4'] },
-        { text: 'After 1.d4, Nf6 develops the knight.', evidence_ref: 'line-2', line_id: 'line-2', moves: ['d2d4', 'g8f6'] },
+        { text: '1.e4 places the pawn in the centre.', evidence_ref: 'line-1', line_id: 'line-1', moves: ['e2e4'],
+          sentences: [{ text: '1.e4 places the pawn in the centre.', kind: 'line', detail: 'e4', origin_fen: startFen, moves: ['e2e4'] }] },
+        { text: 'After 1.d4, Nf6 develops the knight.', evidence_ref: 'line-2', line_id: 'line-2', moves: ['d2d4', 'g8f6'],
+          sentences: [{ text: 'After 1.d4, Nf6 develops the knight.', kind: 'line', detail: 'd4 Nf6', origin_fen: startFen, moves: ['d2d4', 'g8f6'] }] },
       ],
       facts: {},
     };
@@ -616,13 +619,13 @@ describe('AnalysisScreen', () => {
       expect(screen.getByLabelText('Line 2 evaluation +0.30')).toBeInTheDocument();
       expect(cited()).toEqual([]);
 
-      const comparison = claims.getByRole('button', { name: /^Line 2 · d4: After 1\.d4/ });
+      const comparison = claims.getByRole('button', { name: 'Line 2 · d4: Preview line' });
       fireEvent.mouseEnter(comparison);
       expect(cited()).toEqual(['d4', 'Nf6']);
       fireEvent.mouseLeave(comparison);
       expect(cited()).toEqual([]);
 
-      const opening = claims.getByRole('button', { name: /^Line 1 · e4: 1\.e4/ });
+      const opening = claims.getByRole('button', { name: 'Line 1 · e4: Preview line' });
       fireEvent.click(opening);
       expect(opening).toHaveAttribute('aria-pressed', 'true');
       expect(cited()).toEqual(['e4']);
@@ -633,6 +636,60 @@ describe('AnalysisScreen', () => {
       expect(cited()).toEqual(['e4']);
       fireEvent.click(opening);
       expect(cited()).toEqual([]);
+    });
+
+    it('keeps the explanation wording and pins only a server-linked sentence until dismissed or the position changes', async () => {
+      const sentences: SentenceEvidence[] = [
+        explained.claims[1].sentences[0],
+        { text: 'After 1.d4, e5 wins a pawn.', kind: 'unavailable', detail: null, origin_fen: null, moves: [] },
+        { text: 'There are four knights at the start.', kind: 'fact', detail: 'Two knights on each side.', origin_fen: null, moves: [] },
+        { text: 'Look at the position after the move.', kind: 'advice', detail: null, origin_fen: null, moves: [] },
+      ];
+      const text = sentences.map(sentence => sentence.text).join(' ');
+      vi.mocked(ApiClient.explainPosition).mockResolvedValue({
+        ...explained, text: `${explained.claims[0].text} ${text}`,
+        claims: [explained.claims[0], { ...explained.claims[1], text, sentences }],
+      });
+      render(<AnalysisScreen />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Explain lines' }));
+      const claims = await screen.findByRole('list', { name: 'Explanation claims' });
+      const row = within(claims).getAllByRole('listitem')[1];
+      expect([...row.querySelectorAll('.sentence-evidence__text')].map(node => node.textContent).join(' ')).toBe(text);
+      expect(within(row).getByText('Evidence unavailable')).toBeVisible();
+      expect(within(row).getByText('Two knights on each side.')).toBeVisible();
+      expect(within(row).getByText('Advice')).toBeVisible();
+
+      const requests = vi.mocked(ApiClient.analyzePosition).mock.calls.length;
+      const disclosure = within(row).getByRole('button', { name: 'Show evidence' });
+      vi.useFakeTimers();
+      try {
+        disclosure.focus();
+        fireEvent.click(disclosure);
+        act(() => { vi.advanceTimersByTime(PLAYBACK_START_MS + PLAYBACK_STEP_MS); });
+        expect(within(row).getByRole('group', { name: 'Example: Evidence for line 2' }))
+          .toHaveTextContent('Start of the example. Move 0 of 2.');
+      } finally { vi.useRealTimers(); }
+      expect(disclosure).toHaveFocus();
+      expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+      expect(document.getElementById(disclosure.getAttribute('aria-controls')!)).toHaveTextContent('d4 Nf6');
+      const clip = within(row).getByRole('group', { name: 'Example: Evidence for line 2' });
+      fireEvent.click(within(clip).getByRole('button', { name: 'Next move' }));
+      expect(clip).toHaveTextContent('Move 1 of 2: d4.');
+      expect(screen.getByText('d4: White pawn')).toBeInTheDocument();
+      expect(cited()).toEqual(['d4', 'Nf6']);
+      expect(openMove()).toHaveTextContent('Initial position');
+
+      fireEvent.click(disclosure);
+      expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.getByText('d2: White pawn')).toBeInTheDocument();
+      expect(ApiClient.analyzePosition).toHaveBeenCalledTimes(requests);
+      expect(ApiClient.explainPosition).toHaveBeenCalledTimes(1);
+
+      fireEvent.click(disclosure);
+      fireEvent.click(within(row).getByRole('button', { name: 'Play example' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Play line 1 through 1: e4' }));
+      expect(screen.queryByRole('group', { name: 'Example: Evidence for line 2' })).not.toBeInTheDocument();
+      expect(openMove()).toHaveAccessibleName('1. e4');
     });
 
     it.each([

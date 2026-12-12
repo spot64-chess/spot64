@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- In saved lessons, **Show evidence** replays the moves behind a sentence without changing your answer. Lessons show where the wording came from when a source was recorded, and say when evidence is unavailable.
+- On the Analysis Board and in Game Review, **Show evidence** beside a sentence opens the fact behind it and replays its moves up to the point the sentence makes. The board starts paused, and you can return to the game. The APIs include the same evidence; advice and sentences whose proof could not be recovered have no replay.
 - **Settings → Explanations** shows, for each language model, how many of your saved lessons it worded, how many it tried, and why the rest used the built-in wording, with a rate from 20 tried explanations; `spot64-cli narrator stats` prints the same counts.
 - Saved lessons keep whether a model supplied the wording and why the built-in wording was used. The lesson APIs and player data exports carry the record; older lessons have no recorded outcome.
 - The Analysis Board and Game Review APIs report whether a model worded an explanation and why the built-in wording was used; local narrator diagnostics distinguish timeouts and count explanations that did not try a model.
@@ -31,6 +33,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- With the terse voice and a local model, the second wording of a Game Review idea, or of the Analysis Board's lead explanation, now separates its two sentences with a space instead of a line break, like every other wording.
+- A missed knight fork lesson now says the knight attacks both pieces, instead of saying it wins both, which the lesson's evidence does not prove.
 - For contributors, rules 38 and 39 in `CONTRIBUTING.md` use the review's four severities: fix every Blocker, Critical and Major finding in one push or dispute it in the pull request, file Minor findings you don't take on as issues, and let a pull request merge itself once its review passed.
 - The [roadmap](docs/ROADMAP.md) marks three finished features as done: full engine output from any configured engine, the lesson specification 1.0, and board and piece presentation.
 - A model-written explanation that makes a chess statement the checker cannot read, such as "this is a forcing idea" or "you trapped the queen", now shows the code-written explanation instead of unchecked text. Comparisons between moves, and statements that the score or a position factor such as king safety rose or fell, are checked against the move they describe.

@@ -146,6 +146,9 @@ def _target_list_description(targets: Sequence[Mapping[str, Any]]) -> str:
     return ", ".join(f"{_piece_name(target['piece'])} on {target['square']}" for target in targets)
 
 
+HANGING_PIECE_ADVICE = "Before moving, check what can be taken."
+
+
 def _hanging_piece_text(payload: Mapping[str, Any], code: str) -> str:
     played_move = _field(payload, "played_move", code)
     square = _field(payload, "hanging_square", code)
@@ -168,7 +171,7 @@ def _hanging_piece_text(payload: Mapping[str, Any], code: str) -> str:
     return (
         f"After {played_move}, your opponent can take your {piece} on {square} "
         f"and come out ahead after the captures.{_better_move_sentence(payload)} "
-        "Before moving, check what can be taken."
+        f"{HANGING_PIECE_ADVICE}"
     )
 
 
@@ -231,7 +234,7 @@ def _knight_fork_text(payload: Mapping[str, Any], code: str) -> str:
     targets = _field(payload, "targets", code)
     description = _target_list_description(targets)
     return (
-        f"Playing {best_move} forks two pieces on {fork_square}: it wins "
+        f"Playing {best_move} forks two pieces on {fork_square}: it attacks "
         f"{description}, but you played {played_move} instead."
     )
 
@@ -336,6 +339,13 @@ _TEMPLATES: dict[str, Callable[[Mapping[str, Any], str], str]] = {
 }
 
 
+def render_template_text(code: str, payload: Mapping[str, Any]) -> str:
+    render = _TEMPLATES.get(code)
+    if render is None:
+        raise ExplanationTemplateError(f"No grounded template is registered for {code!r}")
+    return render(payload, code)
+
+
 def _matched_evidence(diagnosis: Diagnosis, evidence: Sequence[Evidence]) -> Evidence:
     by_id = {item.evidence_id: item for item in evidence}
     for evidence_id in diagnosis.evidence_refs:
@@ -369,11 +379,6 @@ class TemplateExplanationProvider:
             raise ExplanationTemplateError(f"Untrusted detector diagnosis: {diagnosis.primary!r}")
         if diagnosis.secondary:
             raise ExplanationTemplateError("A diagnosed explanation must have exactly one cause")
-        render = _TEMPLATES.get(diagnosis.primary)
-        if render is None:
-            raise ExplanationTemplateError(
-                f"No grounded template is registered for taxonomy code {diagnosis.primary!r}"
-            )
         matched = _matched_evidence(diagnosis, evidence)
         payload: Mapping[str, Any] = matched.payload
         if accepted_moves is not None:
@@ -381,7 +386,7 @@ class TemplateExplanationProvider:
                 **payload,
                 ACCEPTED_MOVES_FIELD: frozenset(move.uci() for move in accepted_moves),
             }
-        text = render(payload, diagnosis.primary)
+        text = render_template_text(diagnosis.primary, payload)
         if (
             diagnosis.primary == "threat_processing.allowed_mate"
             and payload.get("before_fen") is not None

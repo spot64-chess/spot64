@@ -10,7 +10,8 @@ from collections.abc import Callable, Sequence
 import chess
 from chess import square_name as square
 
-from spot64.explanations.reviewed_structure_moves import Evidence, Ply
+from spot64.explanations.reviewed_proof import IdeaMatch
+from spot64.explanations.reviewed_structure_moves import Ply
 
 _VALUE = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
 
@@ -68,15 +69,15 @@ def _list(board: chess.Board, targets: Sequence[int]) -> str:
     return " and ".join(named) if len(named) == 2 else ", ".join(named[:-1]) + " and " + named[-1]
 
 
-def _take_back(boards: Sequence[chess.Board], index: int) -> str:
+def _take_back(boards: Sequence[chess.Board], index: int) -> str | None:
     reply = Ply(boards, index + 1) if index + 1 < len(boards) else None
     take = Ply(boards, index)
     if reply is None or reply.move.to_square != take.move.to_square:
-        return ""
-    return f" {reply.side} takes back with {reply.san}."
+        return None
+    return f"{reply.side} takes back with {reply.san}."
 
 
-def double_attack(boards: Sequence[chess.Board], favoured: chess.Color) -> Evidence | None:
+def double_attack(boards: Sequence[chess.Board], favoured: chess.Color) -> IdeaMatch | None:
     """One move attacks two targets; the line shows which one the piece takes or loses."""
     for i in range(1, len(boards) - 1):
         attack = Ply(boards, i)
@@ -106,7 +107,8 @@ def double_attack(boards: Sequence[chess.Board], favoured: chess.Color) -> Evide
                     and following.before.is_capture(following.move)
                 )
             ):
-                return (
+                return IdeaMatch(
+                    attack.index,
                     reply.index,
                     observation,
                     f"{reply.side} takes the {mover} at once with {reply.san}, "
@@ -131,10 +133,12 @@ def double_attack(boards: Sequence[chess.Board], favoured: chess.Color) -> Evide
         else:
             answer = f"{reply.side} plays {reply.san}"
         back = _take_back(boards, take.index)
-        return (
+        return IdeaMatch(
+            attack.index,
             take.index + 1 if back else take.index,
             observation,
-            f"{answer}, and the {mover} takes the {victim} with {take.san}.{back}",
+            f"{answer}, and the {mover} takes the {victim} with {take.san}.",
+            recapture=back,
         )
     return None
 
@@ -161,7 +165,7 @@ def _cover_lost(boards: Sequence[chess.Board], k: int, target: int, name: str) -
     return None
 
 
-def loose_piece(boards: Sequence[chess.Board], favoured: chess.Color) -> Evidence | None:
+def loose_piece(boards: Sequence[chess.Board], favoured: chess.Color) -> IdeaMatch | None:
     """The favoured side takes a piece that nothing guards and keeps the gain."""
     for i in range(1, len(boards)):
         take = Ply(boards, i)
@@ -201,14 +205,17 @@ def loose_piece(boards: Sequence[chess.Board], favoured: chess.Color) -> Evidenc
         while k > 0 and loose(boards[k - 1]):
             k -= 1
         name = chess.piece_name(piece.piece_type)
-        observation = f"{take.opponent}’s {name} on {square(target)} has no defender."
+        observation: str | tuple[str, ...] = (
+            f"{take.opponent}’s {name} on {square(target)} has no defender."
+        )
         if k > 0:
             cause = _cover_lost(boards, k, target, name)
             if cause:
-                observation = f"{cause} From then on, the {name} has no defender."
+                observation = (cause, f"From then on, the {name} has no defender.")
             else:
                 observation = f"After {Ply(boards, k).san}, {observation}"
-        return (
+        return IdeaMatch(
+            k,
             i,
             observation,
             f"{take.side} takes it with {take.san}, and no {take.opponent.lower()} piece "
@@ -217,7 +224,7 @@ def loose_piece(boards: Sequence[chess.Board], favoured: chess.Color) -> Evidenc
     return None
 
 
-def discovered_check(boards: Sequence[chess.Board], favoured: chess.Color) -> Evidence | None:
+def discovered_check(boards: Sequence[chess.Board], favoured: chess.Color) -> IdeaMatch | None:
     """A piece steps aside with check from a piece behind it, then takes something."""
     for i in range(1, len(boards) - 2):
         reveal = Ply(boards, i)
@@ -244,7 +251,8 @@ def discovered_check(boards: Sequence[chess.Board], favoured: chess.Color) -> Ev
         # "Must" only when the reply is forced.
         forced = reveal.after.legal_moves.count() == 1
         verb = "must answer" if forced else "answers"
-        return (
+        return IdeaMatch(
+            reveal.index,
             take.index,
             f"{steps} out of the way, so the "
             f"{_name(reveal.after, behind)} on {square(behind)} gives check.",
@@ -255,7 +263,7 @@ def discovered_check(boards: Sequence[chess.Board], favoured: chess.Color) -> Ev
     return None
 
 
-Reading = Callable[[Sequence[chess.Board], chess.Color], Evidence | None]
+Reading = Callable[[Sequence[chess.Board], chess.Color], IdeaMatch | None]
 
 # The archived motif map lists these tactics among each group's recurring evidence:
 # knight forks, removed defenders and discovered checks for 12, pawn forks for 24,
@@ -268,7 +276,7 @@ _READINGS: dict[int, tuple[Reading, ...]] = {
 GROUPS = frozenset(_READINGS)
 
 
-def find(group: int, boards: Sequence[chess.Board], cp_white: int) -> Evidence | None:
+def find(group: int, boards: Sequence[chess.Board], cp_white: int) -> IdeaMatch | None:
     """Try the group's tactical readings on the first twelve displayed plies."""
     if group not in _READINGS or abs(cp_white) < 50:
         return None

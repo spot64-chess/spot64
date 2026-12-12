@@ -5,6 +5,7 @@ from typing import Any, Literal
 from uuid import uuid4
 
 from chess import (
+    BB_KNIGHT_ATTACKS,
     BISHOP,
     KING,
     KNIGHT,
@@ -15,6 +16,7 @@ from chess import (
     Color,
     Move,
     Piece,
+    scan_forward,
     square_name,
 )
 
@@ -226,18 +228,24 @@ def hanging_piece_proof(board: Board, mover: Color, line: list[str]) -> dict[str
     }
 
 
-def _knight_fork_payload(board: Board, move: Move, gain: int | None) -> dict[str, Any] | None:
+def knight_fork_targets(board: Board, move: Move) -> list[dict[str, str]]:
     moving_piece = board.piece_at(move.from_square)
-    if moving_piece is None or moving_piece.piece_type != KNIGHT or gain is None or gain < 1:
-        return None
-    board.push(move)
+    if moving_piece is None or moving_piece.piece_type != KNIGHT:
+        return []
     targets = []
-    for square in board.attacks(move.to_square):
+    for square in scan_forward(BB_KNIGHT_ATTACKS[move.to_square]):
         target = board.piece_at(square)
         if target is None or target.color == moving_piece.color:
             continue
         if target.piece_type == KING or _piece_value(target) >= 3:
             targets.append({"square": square_name(square), "piece": target.symbol()})
+    return targets
+
+
+def _knight_fork_payload(board: Board, move: Move, gain: int | None) -> dict[str, Any] | None:
+    if gain is None or gain < 1:
+        return None
+    targets = knight_fork_targets(board, move)
     if len(targets) < 2:
         return None
     return {
@@ -512,7 +520,7 @@ def compose_candidate_evidence(
             )
         if swing_cp >= 200:
             for payload in (
-                _knight_fork_payload(before_board.copy(), best_move, fast_gain),
+                _knight_fork_payload(before_board, best_move, fast_gain),
                 _pin_payload(before_board.copy(), best_move, fast_gain),
                 _overload_payload(before_board.copy(), best_move, fast_gain),
             ):

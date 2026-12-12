@@ -13,6 +13,7 @@ import pytest
 from spot64.explanations.reviewed_guards import guards
 from spot64.explanations.reviewed_structure import GROUPS, find
 from tests.fixtures import replay_reviewed_structure as archive
+from tests.fixtures.reviewed_wording import recorded_wording
 
 
 class Example(TypedDict):
@@ -63,9 +64,11 @@ def test_archived_stockfish_line(case: Example) -> None:
     original = [(b.fen(), tuple(b.move_stack)) for b in boards]
     group, cp = case["group"], case["cp_white"]
     result = find(group, boards, cp)
-    assert (list(result) if result else None) == case["expected"]
-    if result:
-        last, observation, consequence = result
+    wording = recorded_wording(result)
+    expected = case["expected"]
+    assert wording == (tuple(expected) if expected else None)
+    if wording:
+        last, observation, consequence = wording
         assert 1 <= last <= 12
         assert observation.endswith(".") and consequence.endswith(".")
         assert find(group, boards[: last + 1], cp) == result
@@ -103,12 +106,12 @@ def test_same_blockade_for_either_colour_only_on_a_passed_pawn() -> None:
     fen = "7k/8/6B1/8/3p4/8/8/K7 w - - 0 1"
     white = snapshots(fen, "g6d3")
     black = snapshots(chess.Board(fen).mirror().fen(), "g3d6")
-    assert find(8, white, 50) == (
+    assert recorded_wording(find(8, white, 50)) == (
         1,
         "With 1. Bd3, White’s bishop steps in front of Black’s passed pawn on d4.",
         "The pawn cannot move straight to d3 while the bishop stands there.",
     )
-    assert find(8, black, -50) == (
+    assert recorded_wording(find(8, black, -50)) == (
         1,
         "With 1...Bd6, Black’s bishop steps in front of White’s passed pawn on d5.",
         "The pawn cannot move straight to d6 while the bishop stands there.",
@@ -130,13 +133,13 @@ def test_only_the_first_twelve_plies_are_displayed() -> None:
 @pytest.mark.parametrize("group", [8, 26, 50])
 def test_blockaded_pawn_advances_by_capturing(group: int) -> None:
     boards = snapshots("7k/8/6B1/8/3p4/2N5/8/K7 w - - 0 1", "g6d3 d4c3")
-    assert find(group, boards, 100) == (
+    assert recorded_wording(find(group, boards, 100)) == (
         2,
         "With 1. Bd3, White’s bishop steps in front of Black’s passed pawn on d4.",
         "The bishop blocks the straight push to d3, but the pawn advances "
         "by capturing on c3 with 1...dxc3.",
     )
-    assert find(group, boards[:2], 100) == (
+    assert recorded_wording(find(group, boards[:2], 100)) == (
         1,
         "With 1. Bd3, White’s bishop steps in front of Black’s passed pawn on d4.",
         "The pawn cannot move straight to d3 while the bishop stands there.",
@@ -149,7 +152,7 @@ def test_king_blocks_only_the_push_in_archive_position_29246() -> None:
         "b1k4r/p7/P5pp/1Bp2p2/3b2q1/2Q2PB1/1PP3KP/4R3 w - - 4 28",
         "c3d3 f5f4 e1e7 c8b8 b5c4 a8f3 d3f3 g4f3 g2f3 f4g3",
     )
-    assert find(26, boards, 123) == (
+    assert recorded_wording(find(26, boards, 123)) == (
         10,
         "With 32. Kxf3, White’s king steps in front of Black’s passed pawn on f4.",
         "The king blocks the straight push to f3, but the pawn advances "
@@ -191,7 +194,7 @@ def test_passed_pawn_support_after_a_checking_capture(
     assert boards[-1].is_pseudo_legal(recapture)
     assert boards[-1].is_legal(recapture) == can_recapture
 
-    result = find(group, boards, 100 if side else -100)
+    result = recorded_wording(find(group, boards, 100 if side else -100))
     advance = f"With {push}, {player} advances a passed pawn to {dest}"
     if can_recapture:
         assert result == (
@@ -215,7 +218,7 @@ def test_undisplayed_checking_capture_defeats_the_rooks_protection(group: int) -
     alternative = boards[1].copy()
     alternative.push_san("Bxd6+")
     assert not alternative.is_legal(chess.Move(chess.D1, chess.D6))
-    assert find(group, boards, -89) == (
+    assert recorded_wording(find(group, boards, -89)) == (
         2,
         "After 1. d6, White’s passed pawn is on d6, with the rook on d1 behind it.",
         "1...Kd7 puts Black’s king on d7, blocking the pawn’s straight push.",
@@ -226,7 +229,7 @@ def test_undisplayed_checking_capture_defeats_the_rooks_protection(group: int) -
 def test_truncated_line_cannot_name_a_defeated_guard(group: int) -> None:
     boards = snapshots("2k4r/8/8/3P4/8/8/7b/3R3K w - - 0 1", "d5d6")
     result = find(group, boards, 100)
-    assert result and result[2] == (
+    assert result and result.consequence == (
         "The square in front, d7, is empty and just one rank short of promotion."
     )
 
@@ -247,7 +250,7 @@ def test_named_guard_can_answer_both_captures_even_if_only_one_is_displayed(rook
     assert not other.is_legal(chess.Move(chess.C5, chess.D6))
     assert other.is_legal(chess.Move(chess.D1, chess.D6)) == rook
     result = find(19, boards, 100)
-    assert result and result[1] == (
+    assert result and result.observation == (
         "With 1. d6, White advances a passed pawn to d6 under the protection of the rook on d1."
         if rook
         else "After 1. d6, White’s passed pawn is on d6, with the pawn on c5 diagonally behind it."
@@ -274,7 +277,7 @@ def test_pinned_rook_behind_a_pawn_with_no_legal_captures(group: int) -> None:
     assert not list(boards[1].generate_legal_captures(to_mask=chess.BB_D6))
     assert boards[1].is_pinned(chess.WHITE, chess.D1)
     result = find(group, boards, 100)
-    assert result and result[1] == (
+    assert result and result.observation == (
         "After 1. d6, White’s passed pawn is on d6, with the rook on d1 behind it."
     )
 

@@ -10,8 +10,8 @@ import chess
 from chess import square_name as square
 
 from spot64.explanations.reviewed_guards import guards
+from spot64.explanations.reviewed_proof import IdeaMatch
 from spot64.explanations.reviewed_structure_moves import (
-    Evidence,
     Ply,
     bishop_against_knights,
     castle_in_centre,
@@ -33,7 +33,7 @@ def _passed(board: chess.Board, pawn: int, side: chess.Color) -> bool:
     )
 
 
-def _blockade(p: Ply, blockers: tuple[int, ...]) -> Evidence | None:
+def _blockade(p: Ply, blockers: tuple[int, ...]) -> IdeaMatch | None:
     dest = p.move.to_square
     side = p.before.turn
     piece = p.after.piece_type_at(dest)
@@ -54,13 +54,15 @@ def _blockade(p: Ply, blockers: tuple[int, ...]) -> Evidence | None:
     )
     reply = p.following()
     if reply and reply.move.from_square == pawn and reply.before.is_capture(reply.move):
-        return (
+        return IdeaMatch(
+            p.index,
             reply.index,
             observation,
             f"The {name} blocks the straight push to {square(dest)}, but the pawn advances "
             f"by capturing on {square(reply.move.to_square)} with {reply.san}.",
         )
-    return (
+    return IdeaMatch(
+        p.index,
         p.index,
         observation,
         f"The pawn cannot move straight to {square(dest)} while the {name} stands there.",
@@ -103,7 +105,7 @@ def _pawn_finish(p: Ply, favoured: chess.Color) -> tuple[int, str] | None:
     return None
 
 
-def _advance(p: Ply, *, require_support: bool, favoured: chess.Color) -> Evidence | None:
+def _advance(p: Ply, *, require_support: bool, favoured: chess.Color) -> IdeaMatch | None:
     side = p.before.turn
     dest = p.move.to_square
     rank = chess.square_rank(dest)
@@ -142,7 +144,8 @@ def _advance(p: Ply, *, require_support: bool, favoured: chess.Color) -> Evidenc
                 and reply.move.to_square == dest
                 and not any(reply.after.is_legal(chess.Move(s, dest)) for s in aligned)
             ):
-                return (
+                return IdeaMatch(
+                    p.index,
                     reply.index,
                     f"{advance}.",
                     f"{p.opponent} takes it with {reply.san}, and the {name} on "
@@ -156,12 +159,13 @@ def _advance(p: Ply, *, require_support: bool, favoured: chess.Color) -> Evidenc
             )
     finish = _pawn_finish(p, favoured)
     if finish:
-        return finish[0], obs, finish[1]
+        return IdeaMatch(p.index, finish[0], obs, finish[1])
     next_square = dest + (8 if side else -8)
     if reply and reply.move.to_square == next_square:
         blocker = reply.after.piece_at(next_square)
         assert blocker is not None
-        return (
+        return IdeaMatch(
+            p.index,
             reply.index,
             obs,
             f"{reply.san} puts {p.opponent}’s {chess.piece_name(blocker.piece_type)} "
@@ -176,7 +180,8 @@ def _advance(p: Ply, *, require_support: bool, favoured: chess.Color) -> Evidenc
             and chess.square_rank(rival) == (1 if side else 6)
             and _passed(reply.after, rival, not side)
         ):
-            return (
+            return IdeaMatch(
+                p.index,
                 reply.index,
                 obs,
                 f"{p.opponent} answers with {reply.san}, bringing its own passed pawn "
@@ -184,7 +189,8 @@ def _advance(p: Ply, *, require_support: bool, favoured: chess.Color) -> Evidenc
             )
     if guard is not None and not require_support:
         guard_name = "pawn" if guard in support_pawns else "rook"
-        return (
+        return IdeaMatch(
+            p.index,
             p.index,
             obs,
             f"Even this close to promotion, the pawn has support from {p.side}’s "
@@ -200,14 +206,10 @@ def _advance(p: Ply, *, require_support: bool, favoured: chess.Color) -> Evidenc
             f"The square in front, {square(next_square)}, is empty and just one rank "
             "short of promotion."
         )
-    return (
-        p.index,
-        obs,
-        consequence,
-    )
+    return IdeaMatch(p.index, p.index, obs, consequence)
 
 
-def _french_centre(p: Ply) -> Evidence | None:
+def _french_centre(p: Ply) -> IdeaMatch | None:
     b = p.before
     if not (
         {chess.D4, chess.E5} <= set(b.pieces(chess.PAWN, chess.WHITE))
@@ -218,7 +220,8 @@ def _french_centre(p: Ply) -> Evidence | None:
     central = (chess.D5, chess.E6) if b.turn else (chess.D4, chess.E5)
     dest = p.move.to_square
     if dest in central:
-        return (
+        return IdeaMatch(
+            p.index - 1,
             p.index,
             "The pawns on d4 and d5 block each other, as do the pawns on e5 and e6.",
             f"With {p.san}, {p.side}’s pawn from {square(p.move.from_square)} takes the pawn "
@@ -226,7 +229,8 @@ def _french_centre(p: Ply) -> Evidence | None:
         )
     reply = p.following()
     if reply and reply.move.from_square in central and reply.move.to_square == dest:
-        return (
+        return IdeaMatch(
+            p.index,
             reply.index,
             f"With the pawns locked on the d- and e-files, {p.san} puts {p.side}’s pawn "
             f"on {square(dest)} beside the centre.",
@@ -236,7 +240,7 @@ def _french_centre(p: Ply) -> Evidence | None:
     return None
 
 
-def _isolated_pair(p: Ply) -> Evidence | None:
+def _isolated_pair(p: Ply) -> IdeaMatch | None:
     dest = p.move.to_square
     b = p.before
     pawns = b.pieces(chess.PAWN, not b.turn)
@@ -251,7 +255,8 @@ def _isolated_pair(p: Ply) -> Evidence | None:
         return None
     piece = b.piece_at(p.move.from_square)
     assert piece is not None
-    return (
+    return IdeaMatch(
+        p.index - 1,
         p.index,
         f"{p.opponent}’s pawns on {square(dest)} and {square(next(iter(others)))} stand "
         "on the same file with no friendly pawn on either neighbouring file.",
@@ -260,7 +265,7 @@ def _isolated_pair(p: Ply) -> Evidence | None:
     )
 
 
-def find(group: int, boards: Sequence[chess.Board], cp_white: int) -> tuple[int, str, str] | None:
+def find(group: int, boards: Sequence[chess.Board], cp_white: int) -> IdeaMatch | None:
     """Return the last evidence ply and two sentences for a legal displayed PV."""
     if group not in GROUPS or abs(cp_white) < 50:
         return None

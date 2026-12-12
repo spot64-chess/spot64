@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import { ApiClient, ApiRequestError, EngineUnavailableError, ensurePlayerAuthorization, getOrCreatePlayerId } from '../api/client';
 import { DEFAULT_BOT_LEVEL } from '../api/opponent';
-import type { PlaySessionRead, PositionExplanationClaim, VariantName, Visualization } from '../api/types';
+import type { PlaySessionRead, PositionExplanationClaim, SentenceEvidence, VariantName, Visualization } from '../api/types';
 import { VARIANT_NAMES } from '../variants';
 import { VariantAnalysisBoard } from './VariantAnalysisBoard';
 import { OwnedGameReview } from './OwnedGameReview';
@@ -115,7 +115,10 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
   const [lineError, setLineError] = useState<ReactNode>(null);
   const [annotating, setAnnotating] = useState(readAnnotateOpen);
   const [fenInput, setFenInput] = useState(fen);
-  const [preview, setPreview] = useState<{ revision: number; moves: string[]; claim?: PositionExplanationClaim; marks?: Visualization[] } | null>(null);
+  const [preview, setPreview] = useState<{ revision: number; moves: string[]; claim?: PositionExplanationClaim; marks?: Visualization[]; sentence?: SentenceEvidence } | null>(null);
+  useEffect(() => {
+    if (hidden) setPreview(null);
+  }, [hidden]);
   const engine = useEngine(fen, study.revision);
   const { evaluation } = engine;
   // White's chances of every position seen so far, for the graph. Positions not seen yet stay open.
@@ -236,8 +239,8 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
         visualizations={shownLine ? preview?.marks : undefined}
         onMove={uci => handleMoves([uci])} disabled={loading} testId="free-analysis-board" frameRef={boardFrame} />}
       panes={<>
-        <EnginePane engine={engine} fen={fen} selectedClaim={preview?.claim} board={boardFrame}
-          onPreview={(moves, claim, marks) => setPreview(moves && { revision: study.revision, moves, claim, marks })}
+        <EnginePane engine={engine} fen={fen} selectedClaim={preview?.claim} pinnedSentence={preview?.sentence} board={boardFrame}
+          onPreview={(moves, claim, marks, sentence) => setPreview(moves && { revision: study.revision, moves, claim, marks, sentence })}
           onPlay={moves => {
             if (study.revision !== revision.current) return;
             try { handleMoves(moves); }
