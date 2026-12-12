@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
+import re
 
 import chess
 import pytest
@@ -13,7 +15,12 @@ from hypothesis.strategies import DataObject
 
 from spot64.explanations.assembly import grounding_context_for
 from spot64.explanations.citations import supports_lesson_replay
-from spot64.explanations.templates.provider import TemplateExplanationProvider, name_stored_moves
+from spot64.explanations.templates.provider import (
+    ACCEPTED_MOVES_FIELD,
+    TemplateExplanationProvider,
+    better_move_sentences,
+    name_stored_moves,
+)
 from spot64.explanations.validator import (
     REJECTION_REASONS,
     GroundedExplanationContext,
@@ -121,9 +128,48 @@ def check_lesson_totality(context: GroundedExplanationContext, claim: Explanatio
     assert outcome() == outcome()
 
 
-async def check_lesson_template(search: LessonSearch) -> None:
+# Saved-lesson replay checks a code-written lesson sentence against its saved
+# line and stated scores. The grammar reads model-written prose and rejects any
+# chess word no rule checks. Built-in lessons never take the grammar path, so the
+# two may differ; each built-in sentence's grammar verdict is pinned with why.
+_TEMPLATE_GRAMMAR: dict[str, RejectionReason | None] = {
+    "After ": None,
+    # No rule reads what a move threatens. The template names the first move of
+    # the saved mating line, and replay checks that line.
+    "The threat starts with ": "unrecognised_claim",
+    # No rule compares a move with the best move (#348). The template names the
+    # saved search's first move, and replay recognises exactly that sentence.
+    "A better move was ": "unrecognised_claim",
+    # Advice, not a fact: replay finds no score in it to check, while the
+    # grammar reads "safe" as a king-safety claim no rule checks.
+    "Look for a move that keeps your king safe.": "unrecognised_claim",
+}
+_SENTENCE_END = re.compile(r"(?<=\.)\s+")
+
+
+def check_template_grammar(context: GroundedExplanationContext, claim: ExplanationClaim) -> None:
+    grammar = dataclasses.replace(context, slots=None)
+    for sentence in _SENTENCE_END.split(claim.text):
+        form = next((form for form in _TEMPLATE_GRAMMAR if sentence.startswith(form)), None)
+        assert form is not None, f"Pin the grammar verdict of new template text: {sentence!r}"
+        single = GeneratedExplanation(claims=(claim.model_copy(update={"text": sentence}),))
+        try:
+            validate_generated_explanation(single, grammar)
+        except GroundedExplanationValidationError as error:
+            assert (sentence, error.reason) == (sentence, _TEMPLATE_GRAMMAR[form])
+        else:
+            assert (sentence, None) == (sentence, _TEMPLATE_GRAMMAR[form])
+
+
+async def check_lesson_template(search: LessonSearch, *, better: bool = False) -> None:
     evidence = compose(search)
     mate = next(item for item in evidence if item.payload.get("blunder_type") == "allowed_mate")
+    payload = dict(mate.payload)
+    if better and (candidates := better_move_sentences(payload)):
+        # The lesson builder records the retry's accepted moves before wording.
+        payload[ACCEPTED_MOVES_FIELD] = [candidates[0][0]]
+    mate = mate.model_copy(update={"payload": payload})
+    evidence = [mate if item.evidence_id == mate.evidence_id else item for item in evidence]
     diagnosis = Diagnosis(primary=_ALLOWED_MATE, confidence=1.0, evidence_refs=[mate.evidence_id])
     template = await TemplateExplanationProvider().explain(diagnosis, evidence)
     # Other built-in lesson templates supply prose only. The mate template has
@@ -142,6 +188,7 @@ async def check_lesson_template(search: LessonSearch) -> None:
             summary=template.text,
         )
         assert name_stored_moves(claim.text, (mate.payload,)) == claim.text
+        check_template_grammar(context, claim)
     assert name_stored_moves(template.text, (mate.payload,)) == template.text
 
 
@@ -215,9 +262,10 @@ def test_lesson_validator_is_total_and_deterministic(
     check_lesson_totality(context, claim)
 
 
-# max_examples: 100 in ci, 1,000 in explore. Vary move counters and side to move.
+# max_examples: 100 in ci, 1,000 in explore. Vary move counters, side to move
+# and whether the retry accepts a better move the template can name.
 @property_settings()
-@given(search=allowed_mate_search())
-def test_code_written_mate_lesson_claim_replays(search: LessonSearch) -> None:
-    note_case("lesson_template", search, expected="saved_replay_and_text")
-    asyncio.run(check_lesson_template(search))
+@given(search=allowed_mate_search(), better=st.booleans())
+def test_code_written_mate_lesson_claim_replays(search: LessonSearch, better: bool) -> None:
+    note_case("lesson_template", search, expected="saved_replay_and_text", better=better)
+    asyncio.run(check_lesson_template(search, better=better))

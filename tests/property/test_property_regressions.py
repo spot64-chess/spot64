@@ -14,7 +14,8 @@ engine lines, and `swing_cp`; `mate_source` and `depth` are optional. Lesson
 claim rows carry `claim`, whose reference is the `evidence-N` alias in composer
 order. A motif case names a `code`; a registry case supplies that code, extra
 evidence `rows`, the eval `before` and two `drops` in pawns, an input `order`
-by index, and `split`. The built-in template regenerates its own claims.
+by index, and `split`. The built-in template regenerates its own claims; an
+optional `better` (default false) lets the retry accept a better move it names.
 
 Concept rows use `fen` and `finder`, with a UCI `move`, a `square`, or a
 UCI `line` and White-relative `cp_white` as appropriate. A seed can also
@@ -94,7 +95,7 @@ def _check_lesson_regression(case: dict[str, Any]) -> None:
         )
     elif family == "lesson_template":
         assert expected == "saved_replay_and_text"
-        asyncio.run(check_lesson_template(search))
+        asyncio.run(check_lesson_template(search, better=case.get("better", False)))
     else:
         context = lesson_context(search)
         claim = ExplanationClaim.model_validate(case["claim"])
