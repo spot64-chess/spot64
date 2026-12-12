@@ -228,3 +228,24 @@ def recapture_corrected_reference_labels(
     if VALUES[captured] >= VALUES[moved]:
         labels.remove(hanging_piece)
     return labels
+
+
+def missed_check_corrected_reference_labels(
+    before: chess.Board,
+    after: chess.Board,
+    deep_before: list[dict[str, Any]],
+    deep_after: list[dict[str, Any]],
+    *,
+    played_move: str,
+    trust_holdout: bool = False,
+) -> set[str]:
+    """Require the winning check to have been omitted, preserving earlier references."""
+    labels = recapture_corrected_reference_labels(
+        before, after, deep_before, deep_after, played_move=played_move, trust_holdout=trust_holdout
+    )
+    missed_check = "threat_processing.missed_check"
+    if missed_check in labels and before.parse_san(played_move) == chess.Move.from_uci(
+        deep_before[0]["pv"][0]
+    ):
+        labels.remove(missed_check)
+    return labels

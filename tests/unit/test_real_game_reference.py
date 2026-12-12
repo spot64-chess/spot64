@@ -410,6 +410,28 @@ async def test_report_does_not_count_compensated_recapture_as_a_missed_hanging_p
 
 
 @pytest.mark.asyncio
+async def test_report_does_not_count_the_played_check_as_missed(tmp_path: Path) -> None:
+    from spot64.learning.evaluation.real_games import measure
+
+    corpus = json.loads(CORPUS.read_text())
+    game = next(game for game in corpus["games"] if game["id"] == "https://lichess.org/ui2g2idg")
+    code = "threat_processing.missed_check"
+    scores = []
+    for last_ply in (59, 60):
+        path = tmp_path / f"through-ply-{last_ply}.json"
+        path.write_text(
+            json.dumps(
+                {
+                    "provenance": {"game_count": 1},
+                    "games": [{**game, "moves": game["moves"][:last_ply]}],
+                }
+            )
+        )
+        scores.append((await measure(path))[code])
+    assert scores[0] == scores[1]
+
+
+@pytest.mark.asyncio
 async def test_report_detects_changed_detector_with_fixed_deep_labels(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -27,7 +27,7 @@ from spot64.learning.diagnosis.arbitration import arbitrate_diagnoses
 from spot64.learning.diagnosis.detectors.registration import register_seeded_detectors
 from spot64.learning.diagnosis.models import LearningOpportunity, PlayerContext
 from spot64.learning.diagnosis.taxonomy.seeds import SEED_CODES
-from spot64.learning.evaluation.deep_reference import recapture_corrected_reference_labels
+from spot64.learning.evaluation.deep_reference import missed_check_corrected_reference_labels
 from spot64.learning.evaluation.lichess_themes import wilson
 from spot64.learning.evaluation.motif_holdout_protocol import CODES as MOTIF_HOLDOUT_CODES
 from spot64.learning.evaluation.motif_holdout_protocol import (
@@ -250,7 +250,7 @@ async def measure(path: Path = CORPUS) -> dict[str, Score]:
                 played_move=played_move,
                 swing_cp=candidate.swing_cp,
             )
-            labels = recapture_corrected_reference_labels(
+            labels = missed_check_corrected_reference_labels(
                 before,
                 after,
                 deep_before,
