@@ -57,19 +57,31 @@ Four sentences are too few to give a meaningful in-rule false-rejection rate. Th
 | main before #311 (`3f0c0d8`) | 6,007 | 1,862 | 31.3% |
 | Claims checked at their own move (#312, `90ccc78`) | 5,992 | 1,851 | 31.7% |
 | Unrecognised chess sentences rejected, and the later checks of #311 (`b1b86c1`) | 5,227 | 1,476 | 45.5% |
-| Clauses about pieces must have a recognised predicate (#321) | 5,101 | 1,420 | 47.6% |
+| Clauses about pieces must have a recognised predicate (#321, `55604b5`) | 5,101 | 1,420 | 47.6% |
+| Each piece reference must be read by the predicate itself (#321) | 5,029 | 1,392 | 48.6% |
 
-Checking each claim at its own move costs 11 explanations. Rejecting chess sentences no rule can read costs another 375. The piece-clause check costs 56 more: an unchecked claim about a piece is not shown, even when it is phrased as advice ("Keep an eye on the queen").
+Checking each claim at its own move costs 11 explanations. Rejecting chess sentences no rule can read costs another 375. The piece-clause check costs 56 more: an unchecked claim about a piece is not shown, even when it is phrased as advice ("Keep an eye on the queen"). Checking individual references instead of whole clauses costs another 28 explanations. We replayed the recorded generations through the lesson's `resolve_explanation` with a stub local provider: none of the 28 added fallbacks had an unread predicate about a piece. The unread clauses were:
 
-Relative to the decisions stored at recording time, main before #311 rejects 5 claims the runs had accepted and accepts 46 they had rejected. After #311 it rejects 771 and accepts 32. After #321 it rejects 897 and still accepts the same 32. `tests/fixtures/narrator_replay_rejections.json` pins all 897: the unchanged 69 from a separate labelling pass that saw only the position, the slot values and the sentence one by one, and the 828 unlabelled `unrecognised_claim` rejections by count and digest. The 126 added rejections have no truth labels, so the replay cannot say how many of them are false rejections.
+| Unread wording (repeated wording grouped) | What the pronoun means | Archive rows (`time:line` in `runs_20261127_time.jsonl`) |
+|---|---|---|
+| "it led to", "it resulted in" or "making it a mistake", about `{mate_in}` | Move; `223247:251` also says "They could also {check:L3:1}" about the opponent; `223247:282` also says "after it, the result became {eval_after}" about the move | `213350:806,807,870,871`; `220133:120,152`; `221105:341`; `222432:219`; `223247:218,223,251,279,282,317` |
+| "it gave/gives a check" or "it provides a threat", written with the corresponding fact slots | Best move | `213350:467,1055`; `220133:194,323`; `221105:596,603` |
+| "it scores {eval_diff} more", "It led to an {eval_after} position", or "it slipped to {eval_after}" | Best move, played move, or score, respectively | `213350:1028`; `220133:130`; `223247:156` |
+| "it would have resulted in a {capture:best}" | Best move; the capture itself is in the checked slot | `221105:334` |
+| "it led to a {material_gain}" and "It also caused {factor:king_attack:played}" | Played move | `220133:179` |
+| "It seems …", "makes it hard …", or "made it harder …" | No piece referent | `213350:558,622`; `223247:379` |
+
+Recognising ordinary tone restores two claims compared with rejecting every unread pronoun, but does not restore any complete explanation. The eight earlier move or score pronoun fallbacks remain.
+
+Relative to the decisions stored at recording time, main before #311 rejects 5 claims the runs had accepted and accepts 46 they had rejected. After #311 it rejects 771 and accepts 32. The piece-clause check rejected 897; the piece-reference check rejects 969 and still accepts the same 32. `tests/fixtures/narrator_replay_rejections.json` pins all 969: the unchanged 69 from a separate labelling pass that saw only the position, the slot values and the sentence one by one, and the 900 unlabelled `unrecognised_claim` rejections by count and digest. The 72 added rejections have no independent truth labels.
 
 | Reason | Labelled false | Labelled true (false rejection) | Unverifiable | No truth label |
 |---|---|---|---|---|
 | `unsupported_claim` (checked and not supported) | 33 | 6 | 8 | |
-| `unrecognised_claim` (no rule can check it) | 4 | 13 | 2 | 828 |
+| `unrecognised_claim` (no rule can check it) | 4 | 13 | 2 | 900 |
 | `chess_token_outside_slot`, `negated_claim` | 2 | | 1 | |
 
-Of the 47 rejections the validator checked and found unsupported, the labels call 6 true. The 828 unlabelled rejections are rejected because no rule can check them, not because they were judged false. The 32 newly accepted claims all write the unit after a score slot ("{eval_diff} pawns"), which is now allowed.
+Of the 47 rejections the validator checked and found unsupported, the labels call 6 true. The 900 unlabelled rejections are rejected because no rule can check them, not because they were judged false. The 32 newly accepted claims all write the unit after a score slot ("{eval_diff} pawns"), which is now allowed.
 
 ## Limits
 
@@ -78,14 +90,15 @@ What the validator checks on the slot path:
 - **Moment.** A claim is checked at the position its clause names: "after {played}", "before {best}", the end of a named line, a sequence of moves, or the move a sentence is about. Parts of one clause that name different moves are checked separately.
 - **Roles and movers.** Whose move a slot is, whether it is the played or the best move, and which side a line move belongs to.
 - **Scores.** Signs and perspective (always the learner's view), comparisons between moves ("{best} was stronger"), and whether a score or a factor such as king safety rose or fell for the move the sentence names. "{played} instead of {best}" names the choice and ranks nothing.
-- **Closed claim world.** A sentence with a chess word that no rule reads ("this is a forcing idea", "you trapped the queen", "guarantees a draw") falls back to the template. On either validation path, a clause that names a piece or refers back to one needs its own recognised predicate. For example, even if "Bxg5 wins the queen" checks out, an attached "which now runs away" falls back to the template.
+- **Closed claim world.** A sentence with a chess word that no rule reads ("this is a forcing idea", "you trapped the queen", "guarantees a draw") falls back to the template. On either validation path, a piece reference must be part of a recognised predicate or be its subject or object. A checked claim that "Bxg5 wins the queen" does not cover a separate claim about that queen, whether it starts with "which", "when", or just a comma.
 
 The grammar path checks only the code-written Analysis Board template. It applies the same checks to plain-text claims: signed scores within 25 cp, who wins which piece, which side played a move, and pieces on squares, hanging or attacked at the named moment, including promotion pieces and castling sides.
 
 What it does not do:
 
 - **Future positions.** A claim about a position after the evidence lines end ("your opponent will eventually win the pawn", "later you can castle") cannot be checked and is rejected. #311 left open whether to search further to support such claims.
-- **Cross-sentence references.** On the slot path, an otherwise unread pronoun can refer to a piece even when the claim itself names no piece. The check does not resolve which piece the pronoun means or use a previous clause to prove the new statement. A pronoun in a clause that a recognised rule or fact slot already reads does not by itself cause fallback. "The best reply" is not read as the best move.
+- **Cross-sentence references.** On the slot path, even a claim that names no piece can refer to one in a previous claim. The check does not resolve what a pronoun means: an unread pronoun falls back even if it refers to a move or score. A pronoun used as the subject of a checked fact still passes, as in "it would {capture:best}". "The best reply" is not read as the best move.
+- **Ordinary tone.** The introductory "it looks/sounds like …", the standalone reassurance "it happens to everyone/us all/you", and the standalone remark "they are well/better prepared [than you/we think/expect]" do not refer to pieces. They do not excuse an unread piece reference elsewhere in the text.
 - **Counts and absences.** "Each side still has one pawn" and other counts of pieces have no rule. No fact records an absence ("you are not up a piece").
 - **Plain notation on the slot path.** True sentences that write squares or moves outside slots are rejected (70 of the 72 labelled false rejections).
 - **Engine accuracy.** Every check trusts the engine lines and scores in the evidence. A wrong engine line makes a matching sentence pass.

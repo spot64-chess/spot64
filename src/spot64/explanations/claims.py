@@ -866,7 +866,9 @@ def _slot_as_material(prose: str) -> str | None:
     return None
 
 
-def unsupported_claim(prose: str, facts: ClaimFacts) -> RejectedClaim | None:
+def unsupported_claim(
+    prose: str, facts: ClaimFacts, *, read_spans: list[tuple[int, int]] | None = None
+) -> RejectedClaim | None:
     """The first claim in ``prose`` that is negated or no fact supports, else ``None``.
 
     The validator runs it after the vocabulary rule, and it only adds
@@ -891,6 +893,8 @@ def unsupported_claim(prose: str, facts: ClaimFacts) -> RejectedClaim | None:
                 continue  # "the evaluation is down {eval} pawns": a score, not material
             if not supported(claim, facts, about_best=_about_best(prose, match)):
                 return RejectedClaim(match[0].strip(), negated=False)
+            if read_spans is not None:
+                read_spans.append(match.span())
         remaining = pattern.sub(lambda match: " " * len(match[0]), remaining)
     return None
 
@@ -950,23 +954,18 @@ CLAIM_PREDICATE = re.compile(
 )
 
 
-def unrecognised_predicate(
-    prose: str, names: Iterable[str] = (), *, require_match: bool = False
-) -> str | None:
+def unrecognised_predicate(prose: str, names: Iterable[str] = ()) -> str | None:
     """The first chess predicate in ``prose`` that no claim rule reads, else ``None``.
 
     ``prose`` has its recognised constructions blanked by the caller; this
     blanks the claim rules' matches, then the fact ``names`` code chose (a
     mistake class, a tactic, a factor name). It decides recognition only:
-    ``unsupported_claim`` checks the matched claims against the facts. With
-    ``require_match``, even prose without a known chess word needs a rule to
-    read its predicate. Naming a fact alone does not read a predicate.
+    ``unsupported_claim`` checks the matched claims against the facts.
+    Naming a fact alone does not read a predicate.
     """
     remaining = prose
-    matched = False
     for rule, _ in CLAIM_RULES:
-        remaining, count = rule.compiled().subn(lambda match: " " * len(match[0]), remaining)
-        matched |= count > 0
+        remaining = rule.compiled().sub(lambda match: " " * len(match[0]), remaining)
     for name in sorted(names, key=len, reverse=True):
         # "missed direct threat" also reads "missed a direct threat".
         words = r"\s+(?:(?:a|an|the)\s+)?".join(re.escape(word) for word in name.split())
@@ -975,7 +974,7 @@ def unrecognised_predicate(
         )
     if found := CLAIM_PREDICATE.search(remaining):
         return " ".join(found[0].split())
-    return "piece predicate" if require_match and not matched else None
+    return None
 
 
 __all__ = [

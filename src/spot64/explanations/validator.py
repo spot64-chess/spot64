@@ -924,21 +924,36 @@ def _evaluation_role(
     return spans
 
 
-def _claim_prose(text: str, learner_color: str | None = None) -> str:
+_CLAIM_PROSE_TOKEN = re.compile(
+    SLOT_TOKEN.pattern + r"|(?i:\b(?P<color>white|black)(?P<owner>'s)?\b)"
+)
+
+
+def _claim_prose(
+    text: str, learner_color: str | None = None, *, offsets: list[int] | None = None
+) -> str:
     # The claim rule recognizes the named best move for relative factor signs.
-    prose = SLOT_TOKEN.sub(
-        lambda match: " the best move " if match.group("name") == "best" else " ~ ",
-        text,
-    )
-    if learner_color is not None:
+    pos = 0
 
-        def relative(match: re.Match[str]) -> str:
-            learner = match[1].lower() == learner_color
-            if match[2]:
-                return "your" if learner else "your opponent's"
-            return "you" if learner else "your opponent"
+    def replace_token(match: re.Match[str]) -> str:
+        nonlocal pos
+        if name := match["name"]:
+            value = " the best move " if name == "best" else " ~ "
+        elif learner_color is None:
+            return match[0]
+        elif match["owner"]:
+            value = "your" if match["color"].lower() == learner_color else "your opponent's"
+        else:
+            value = "you" if match["color"].lower() == learner_color else "your opponent"
+        if offsets is not None:
+            offsets.extend(range(pos, match.start()))
+            offsets.extend([match.start()] * len(value))
+            pos = match.end()
+        return value
 
-        prose = re.sub(r"\b(white|black)('s)?\b", relative, prose, flags=re.I)
+    prose = _CLAIM_PROSE_TOKEN.sub(replace_token, text)
+    if offsets is not None:
+        offsets.extend(range(pos, len(text) + 1))
     return prose
 
 
@@ -960,11 +975,20 @@ def _validate_slot_clauses(
     """Ground relational predicates at a single board moment, never the union of a line."""
     if catalogue.moments is None:
         # Legacy hand-built catalogues may only provide the old relational facts.
-        _check_claim(_claim_prose(written), catalogue.claim_facts(evidence_id))
-        for _, clause in _clauses(written):
-            _check_recognised(clause, [], catalogue, evidence_id, slots)
+        read: list[_Span] = []
+        _check_slot_claim(written, None, catalogue.claim_facts(evidence_id), read)
+        for offset, clause in _clauses(written):
+            pieces, predicates = _check_recognised(clause, [], catalogue, evidence_id, slots)
+            predicates.extend(
+                (start - offset, end - offset)
+                for start, end in read
+                if offset <= start and end <= offset + len(clause)
+            )
+            if unread := _unread_piece_reference(clause, pieces, predicates):
+                raise _reject("unrecognised_claim", unread)
         return
     previous: tuple[str, ...] | None = None
+    references: list[tuple[str, list[_Span], list[_Span]]] = []
     played = slots.get("played")
     best = slots.get("best")
     for offset, clause in _clauses(written):
@@ -1037,7 +1061,10 @@ def _validate_slot_clauses(
         ):
             raise _reject("unsupported_claim", f"mixes past and later moments: {clause.strip()!r}")
 
-        _check_recognised(clause, consumed, catalogue, evidence_id, slots)
+        pieces, predicates = _check_recognised(clause, consumed, catalogue, evidence_id, slots)
+        read_spans = predicates if pieces or _PIECE_PRONOUN.search(clause) else None
+        if read_spans is not None:
+            references.append((clause, pieces, read_spans))
         if not events and scores:
             # A score alone ("the evaluation is {eval_after}") is its own moment.
             events = [(0, scores[0][1], "")]
@@ -1045,7 +1072,7 @@ def _validate_slot_clauses(
             if _VAGUE_TIME.search(clause) or _NEXT_TIME.search(clause):
                 # No verified next/future position has been bound by this clause.
                 # Reject relational predicates rather than guessing a later ply.
-                _check_claim(_claim_prose(clause, catalogue.learner_color), ClaimFacts())
+                _check_slot_claim(clause, catalogue.learner_color, ClaimFacts(), read_spans)
                 continue
             if _NOW.search(clause) and played is not None and played.anchor is not None:
                 anchor = played.anchor
@@ -1056,7 +1083,15 @@ def _validate_slot_clauses(
             else:
                 anchor = ()
             free = not _PAST.search(clause)
-            _check_segment(clause, anchor, catalogue, evidence_id, slots, free_factor=free)
+            _check_segment(
+                clause,
+                anchor,
+                catalogue,
+                evidence_id,
+                slots,
+                free_factor=free,
+                read_spans=read_spans,
+            )
             if anchors is not None and anchor and clause.strip():
                 anchors.append((offset, anchor))
             continue
@@ -1066,7 +1101,15 @@ def _validate_slot_clauses(
         # before the first anchored phrase belongs to that phrase.
         bounds = [0, *(offset for offset, _, _ in events[1:]), len(clause)]
         for (_, anchor, _), start, end in zip(events, bounds[:-1], bounds[1:], strict=True):
-            _check_segment(clause[start:end], anchor, catalogue, evidence_id, slots)
+            _check_segment(
+                clause[start:end],
+                anchor,
+                catalogue,
+                evidence_id,
+                slots,
+                read_spans=read_spans,
+                offset=start,
+            )
             for offset, score_anchor, value in scores:
                 if not start <= offset < end or score_anchor == anchor or transition:
                     continue
@@ -1091,6 +1134,11 @@ def _validate_slot_clauses(
             anchors.extend(
                 (offset + start, anchor) for start, anchor, _ in events + scores if anchor
             )
+    # Prefer a concrete contradiction (including from a later clause) to an
+    # unread reference when the same claim fails both checks.
+    for clause, pieces, predicates in references:
+        if unread := _unread_piece_reference(clause, pieces, predicates):
+            raise _reject("unrecognised_claim", unread)
 
 
 # "After {A}, ... {B}", "In {line}, ... {B}", "{A} leads to / allows / then {B}": B
@@ -1150,6 +1198,8 @@ def _check_segment(
     slots: Mapping[str, Slot],
     *,
     free_factor: bool = False,
+    read_spans: list[_Span] | None = None,
+    offset: int = 0,
 ) -> None:
     """Check the relational claims of ``text`` against the facts at ``anchor``."""
     facts = catalogue.moment_facts(evidence_id, anchor)
@@ -1168,7 +1218,7 @@ def _check_segment(
     if factor_role is not None and factor_role in factor_points:
         factor_facts = catalogue.moment_facts(evidence_id, factor_points[factor_role])
         facts = replace(facts, factors=factor_facts.factors)
-    _check_claim(_claim_prose(text, catalogue.learner_color), facts)
+    _check_slot_claim(text, catalogue.learner_color, facts, read_spans, offset=offset)
 
 
 _NAMED_REFERENT = re.compile(rf"\b(?:{_NAMED_BEST}|{_NAMED_PLAYED})\b", re.I)
@@ -1184,84 +1234,57 @@ _PIECE_MENTION = re.compile(rf"\b{_PIECE_WORD}\b", re.I)
 _PRONOUN_WORD = r"(?:it|he|she|they|him|her|them|its|his|their)"
 _PIECE_PRONOUN = re.compile(rf"\b{_PRONOUN_WORD}\b", re.I)
 _FACTOR_NAMES = frozenset((*GROUP_NAMES.values(), *TERM_NAMES.values()))
-# Do not split a numbered SAN move ("1...Qh4#"), a decimal score, or a
-# temporal phrase like "after it" or "after the queen move".
-_PIECE_CLAUSE = re.compile(
-    r"[!?;\n]+|(?<![\d.])\.|\.(?=\s|$)"
-    r"|(?P<link>(?:,\s*)?\b(?:and(?:\s+then)?|then|but|whereas|while|so|because|as)\b"
-    rf"|\bafter\s+(?=(?:{_PRONOUN_WORD}\b|(?:(?:the|a|an|your|their)\s+)?"
-    rf"(?:{_PIECE_WORD}\b|\{{\s*piece:[^}}]+\}}))\s+(?!move\b)\w))"
-    r"|(?P<relative>(?:,\s*|\s+)(?=(?:which|that)\b))",
+_PIECE_RELATIVE = re.compile(
+    rf"(?:\s+(?:on|from)\s+(?:{SQUARE_TOKEN}|\{{\s*square:[^}}]+\}}))?"
+    r"[^\w.!?;{}\n]+(which|that)\b",
     re.I,
 )
-_PIECE_LOCATION = re.compile(
-    rf"(?:\s+(?:on|from)\s+(?:{SQUARE_TOKEN}|\{{\s*square:[^}}]+\}}))?\s*",
+# Dummy "it" introducing a complement, or complete tone about human experience
+# or preparation. Recognise only the pronoun so the frame reads no chess claim.
+_TONE_PRONOUN = re.compile(
+    r"^\s*(?=(it|they)\b)(?:it\s+(?:looks|sounds)\s+like\b"
+    r"|(?:it\s+happens\s+to\s+(?:everyone|us\s+all|you)"
+    r"|they\s+are\s+(?:well|better)\s+prepared(?:\s+than\s+(?:you|we)\s+(?:think|expect))?)"
+    r"\s*[.!?]?\s*$)",
+    re.I,
+)
+_SUBJECT_PRONOUNS = frozenset({"it", "he", "she", "they", "which", "that"})
+_SUBJECT_GAP = re.compile(
+    r"\s+(?:(?:would|could|will|can|should|might|may|must|shall|"
+    r"do|does|did|have|has|had|am|is|are|was|were|be|been|being)\s+)*",
     re.I,
 )
 
 
-def _piece_clauses(
-    prose: str, pieces: list[_Span], predicates: list[_Span]
-) -> Iterable[tuple[int, int, bool]]:
-    start = 0
-    relative = False
-    for separator in _PIECE_CLAUSE.finditer(prose):
-        end = separator.start()
-        if separator["link"] and any(
-            left < end and separator.end() < right for left, right in predicates
-        ):
-            continue  # This conjunction is part of one recognised predicate.
-        next_relative = separator["relative"] is not None
-        if next_relative and not any(
-            start <= left and right <= end and _PIECE_LOCATION.fullmatch(prose, right, end)
-            for left, right in pieces
-        ):
-            continue  # "notice that" is a complement, not a reference to a piece.
-        yield start, end, relative
-        start, relative = separator.end(), next_relative
-    yield start, len(prose), relative
-
-
-def _check_piece_predicates(
+def _unread_piece_reference(
     prose: str,
-    residue: str,
-    *,
     pieces: list[_Span],
     predicates: list[_Span],
-    fact_slots: Iterable[_Span] = (),
-    names: Iterable[str] = (),
-    normalise: Callable[[str], str] | None = None,
-) -> None:
-    """The shared gate: a checked predicate cannot vouch for a different clause."""
-    if word := unrecognised_predicate(normalise(residue) if normalise else residue, names):
-        raise _reject(
-            "unrecognised_claim", f"states a chess claim no rule can check: {word!r} in {prose!r}"
-        )
-
-    # Each slot claim arrives independently: it might refer to a piece in a
-    # previous claim. The grammar path sees the whole text, including its tone.
-    piece_seen = False
-    if not pieces and (normalise is None or not _PIECE_PRONOUN.search(residue)):
-        return
-    for start, end, relative in _piece_clauses(prose, pieces, predicates):
-        named = any(start <= left < end for left, _ in pieces)
-        piece_seen |= named
-        fragment = residue[start:end]
-        pronoun = (normalise is not None or piece_seen) and _PIECE_PRONOUN.search(fragment)
-        if not (named or relative or pronoun):
-            continue
-        read = any(start <= left and right <= end for left, right in predicates)
-        if normalise and any(name.startswith("piece:") for name in slot_names(fragment)):
-            read = False  # A checked move judgement does not read a leftover piece slot.
-        elif not (named or relative):
-            read |= any(start <= left and right <= end for left, right in fact_slots)
-        if not read and unrecognised_predicate(
-            normalise(fragment) if normalise else fragment, names, require_match=True
+    *,
+    may_refer_to_piece: bool = True,
+) -> str | None:
+    """A recognised predicate reads only its text and its arguments."""
+    # A pronoun may refer to a piece even if no piece word appears in this claim.
+    tone = _TONE_PRONOUN.match(prose)
+    tone_start = tone.start(1) if tone else -1
+    references = [
+        match.span()
+        for match in _PIECE_PRONOUN.finditer(prose)
+        if match.start() != tone_start
+        and (may_refer_to_piece or match[0].lower() not in {"it", "its"})
+    ]
+    for _, end in pieces:
+        if relative := _PIECE_RELATIVE.match(prose, end):
+            references.append(relative.span(1))
+    for start, end in (*pieces, *references):
+        if any(left <= start and end <= right for left, right in predicates):
+            continue  # Recognised rules include the objects they check.
+        if prose[start:end].lower() in _SUBJECT_PRONOUNS and any(
+            end < left and _SUBJECT_GAP.fullmatch(prose, end, left) for left, _ in predicates
         ):
-            raise _reject(
-                "unrecognised_claim",
-                f"states a chess claim no rule can check: {prose[start:end].strip()!r}",
-            )
+            continue
+        return f"states a chess claim no rule reads at {prose[start:end]!r} in {prose!r}"
+    return None
 
 
 def _check_recognised(
@@ -1270,8 +1293,8 @@ def _check_recognised(
     catalogue: SlotCatalogue,
     evidence_id: str,
     slots: Mapping[str, Slot],
-) -> None:
-    """Closed world: no chess predicate may remain outside a recognised construction.
+) -> tuple[list[_Span], list[_Span]]:
+    """Check vocabulary and collect the local spans that read piece references.
 
     Recognised: the constructions above (move roles, comparisons, score direction
     and perspective), the claim rules (``claims.CLAIM_RULES``) and the item's own
@@ -1309,20 +1332,20 @@ def _check_recognised(
 
     residue = _TARGET_PREDICATE.sub(target, _CAPTURE_ADVICE.sub(capture_advice, residue))
     pieces: list[_Span] = []
-    fact_slots: list[_Span] = []
     for match in SLOT_TOKEN.finditer(clause):
         name = match["name"]
-        board_fact = name.partition(":")[0] in _BOARD_FACTS
-        if board_fact or name.startswith(("eval", "diff:")) or name in {"mate_in", "material_gain"}:
-            fact_slots.append(match.span())
+        if (
+            name.partition(":")[0] in _BOARD_FACTS
+            or name.startswith(("eval", "diff:"))
+            or name in {"mate_in", "material_gain"}
+        ):
+            predicates.append(match.span())
         if name in ("mistake", "tactic") or name.startswith(
             ("eval", "diff:", "factor:", "label:", "material_")
         ):
             continue  # A score unit, factor or diagnosis label is not a piece referent.
         if _PIECE_MENTION.search(slots[name].value):
             pieces.append(match.span())
-            if board_fact:
-                predicates.append(match.span())
     literal = _PAWN_UNIT_AFTER_SLOT.sub(
         lambda match: match[1] + " " * (match.end() - match.end(1)), clause
     )
@@ -1331,19 +1354,37 @@ def _check_recognised(
     if _PIECE_MENTION.search(literal):
         literal = blank_phrases(literal, (name for name in names if name in _FACTOR_NAMES))
         pieces.extend(match.span() for match in _PIECE_MENTION.finditer(literal))
-    _check_piece_predicates(
-        clause,
-        residue,
-        names=names,
-        pieces=pieces,
-        predicates=predicates,
-        fact_slots=fact_slots,
-        normalise=lambda text: _claim_prose(prose_outside_slots(text), catalogue.learner_color),
-    )
+    prose = _claim_prose(prose_outside_slots(residue), catalogue.learner_color)
+    _check_vocabulary(prose, clause, names)
+    return pieces, predicates
 
 
-def _check_claim(prose: str, facts: ClaimFacts) -> None:
-    claim = unsupported_claim(prose, facts)
+def _check_vocabulary(residue: str, prose: str, names: Iterable[str] = ()) -> None:
+    if word := unrecognised_predicate(residue, names):
+        raise _reject(
+            "unrecognised_claim", f"states a chess claim no rule can check: {word!r} in {prose!r}"
+        )
+
+
+def _check_slot_claim(
+    text: str,
+    color: str | None,
+    facts: ClaimFacts,
+    read_spans: list[_Span] | None,
+    *,
+    offset: int = 0,
+) -> None:
+    if read_spans is None:
+        _check_claim(_claim_prose(text, color), facts)
+        return
+    offsets: list[int] = []
+    checked: list[_Span] = []
+    _check_claim(_claim_prose(text, color, offsets=offsets), facts, checked)
+    read_spans.extend((offset + offsets[start], offset + offsets[end]) for start, end in checked)
+
+
+def _check_claim(prose: str, facts: ClaimFacts, read_spans: list[_Span] | None = None) -> None:
+    claim = unsupported_claim(prose, facts, read_spans=read_spans)
     if claim is not None:
         if claim.negated:
             raise _reject("negated_claim", f"states a negated chess claim: {claim.text!r}")
@@ -1561,6 +1602,7 @@ class _ClaimEvidence:
     played_move: chess.Move | None = None
     best_move: chess.Move | None = None
     text: str = ""
+    piece_arguments: list[_Span] = field(default_factory=list)
     hanging: tuple[chess.Square, chess.Piece] | None = None
     positions: dict[tuple[str, ...], chess.Board] = field(default_factory=dict)
 
@@ -2006,6 +2048,13 @@ def _mate_in(match: re.Match[str], facts: _ClaimEvidence) -> None:
         raise _reject("mate_not_supported", f"states an unproved mate: {match[0]!r}")
 
 
+_WORTH_SUBJECT = re.compile(
+    r"\b(?:queen|rook|bishop|knight|pawn)\b"
+    r"(?:\s*,?\s*(?:which|that)\b)?\s+(?:is\s+)?worth\s*$",
+    re.I,
+)
+
+
 def _evaluation(match: re.Match[str], facts: _ClaimEvidence) -> None:
     value = centipawns(match)
     before = _clause_prefix(match, facts)
@@ -2013,6 +2062,8 @@ def _evaluation(match: re.Match[str], facts: _ClaimEvidence) -> None:
         pieces = list(re.finditer(r"\b(queen|rook|bishop|knight|pawn)\b", before, re.I))
         if pieces:
             if value == PIECE_VALUES[_PIECE_TYPES[pieces[-1][0].lower()]] * 100:
+                if subject := _WORTH_SUBJECT.search(before):
+                    _read_prefix_argument(match, facts, before, subject)
                 return
             raise _reject(
                 "material_not_supported", f"states an incorrect piece value: {match[0]!r}"
@@ -2105,8 +2156,10 @@ def _material(match: re.Match[str], facts: _ClaimEvidence) -> None:
         )
     ):
         raise _reject("move_not_verified", f"names a capture on the wrong branch: {match[0]!r}")
-    actor = _PIECE_ACTOR.search(_clause_prefix(match, facts))
+    before = _clause_prefix(match, facts)
+    actor = _PIECE_ACTOR.search(before)
     if actor is not None and not loss:
+        _read_prefix_argument(match, facts, before, actor)
         actor_colour = _colour(actor, facts)
         actor_type = _PIECE_TYPES[actor["piece"].lower()]
         origin = chess.parse_square(actor["origin"]) if actor["origin"] else None
@@ -2297,7 +2350,10 @@ def _attack(match: re.Match[str], facts: _ClaimEvidence) -> None:
         if named
         else [(board, None) for board in _piece_moments(match, facts)[0]]
     )
-    actor = _PIECE_ACTOR.search(_clause_prefix(match, facts))
+    before = _clause_prefix(match, facts)
+    actor = _PIECE_ACTOR.search(before)
+    if actor is not None:
+        _read_prefix_argument(match, facts, before, actor)
     for board, mover in boards:
         for square, piece in board.piece_map().items():
             if (
@@ -2375,6 +2431,18 @@ def _piece(match: re.Match[str], facts: _ClaimEvidence) -> None:
         match[0],
         match,
     )
+
+
+def _mated_king(match: re.Match[str], facts: _ClaimEvidence) -> None:
+    square = chess.parse_square(match["square"])
+    piece_type = _PIECE_TYPES[match["mating_piece"].lower()]
+    if not any(
+        fact.gives_mate
+        and fact.board.king(not fact.piece.color) == square
+        and fact.piece.piece_type == piece_type
+        for fact in facts.moves
+    ):
+        raise _reject("mate_not_supported", f"states an unproved mate: {match[0]!r}")
 
 
 def _mate_word(match: re.Match[str], facts: _ClaimEvidence) -> None:
@@ -2482,6 +2550,13 @@ def _clause_prefix(match: re.Match[str], facts: _ClaimEvidence) -> str:
     before = facts.text[: match.start()]
     boundaries = list(_CLAUSE_END.finditer(before))
     return before[boundaries[-1].end() :] if boundaries else before
+
+
+def _read_prefix_argument(
+    predicate: re.Match[str], facts: _ClaimEvidence, prefix: str, argument: re.Match[str]
+) -> None:
+    offset = predicate.start() - len(prefix)
+    facts.piece_arguments.append((offset + argument.start(), offset + argument.end()))
 
 
 # "the queen takes on g2 and attacks ...": a narrated move advances the moment
@@ -2855,6 +2930,14 @@ _RULES: tuple[tuple[re.Pattern[str], _Handler], ...] = (
     ),
     (
         re.compile(
+            rf"\bking\s+on\s+(?P<square>{_SQ})\s+is\s+checkmated\s+after\s+the\s+"
+            r"(?P<mating_piece>queen|rook|bishop|knight|pawn|king)\s+move\b",
+            _I,
+        ),
+        _mated_king,
+    ),
+    (
+        re.compile(
             r"\b" + _COLOUR + _PIECE + rf"(?:\s+on\s+(?P<square>{_SQ}))?"
             r"\s+(?:is\s+|was\s+|is left\s+|was left\s+)?(?:hanging|hangs|hung|en\s+prise"
             r"|undefended)\b",
@@ -2933,7 +3016,6 @@ _NON_PIECE_RULES = {
     _san_move,
     _uci_move,
     _capture_kind,
-    _side_to_move,
     _side_move,
     _named_role,
     _board_score,
@@ -2951,12 +3033,16 @@ def _validate_claim_text(text: str, facts: _ClaimEvidence) -> None:
     """Check every chess fact in ``text`` against one evidence item and its boards."""
     remaining = text.replace("’", "'").replace("‘", "'")
     facts.text = remaining
-    predicates: list[_Span] = []
+    predicates = facts.piece_arguments
+    predicates.clear()
+    move_mentioned = False
     for pattern, handler in _RULES:
         binding_only = handler in _NON_PIECE_RULES
 
         def check(match: re.Match[str]) -> str:
+            nonlocal move_mentioned
             handler(match, facts)
+            move_mentioned |= handler is _san_move or handler is _uci_move
             if not binding_only or (handler is _piece and match.groupdict().get("owner")):
                 predicates.append(match.span())
             return " " * len(match[0])
@@ -2968,7 +3054,15 @@ def _validate_claim_text(text: str, facts: _ClaimEvidence) -> None:
             "unparsed_chess_token",
             f"contains a chess token outside the claim grammar: {residue[0]!r}",
         )
-    _check_claim(remaining, ClaimFacts())
+    _check_claim(remaining, ClaimFacts(), predicates)
     literal = EVALUATION.sub(lambda match: " " * len(match[0]), facts.text)
+    literal = blank_phrases(literal, _FACTOR_NAMES)
     pieces = [match.span() for match in _PIECE_MENTION.finditer(literal)]
-    _check_piece_predicates(facts.text, remaining, pieces=pieces, predicates=predicates)
+    _check_vocabulary(remaining, facts.text)
+    if unread := _unread_piece_reference(
+        facts.text,
+        pieces,
+        predicates,
+        may_refer_to_piece=bool(pieces) or move_mentioned,
+    ):
+        raise _reject("unrecognised_claim", unread)
