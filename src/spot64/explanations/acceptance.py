@@ -1,7 +1,9 @@
 """How often a model's wording passed the checks, counted from saved lessons.
 
 Each model has its own counts; models are never pooled. Lessons whose outcome
-was not recorded, and lessons where no model was tried, are left out.
+was not recorded, and lessons where no model was tried, are left out. A
+lesson whose request was over the model's prompt budget was not sent to it:
+it counts apart (``too_large``), not as tried.
 """
 
 from __future__ import annotations
@@ -10,7 +12,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
 from math import sqrt
-from typing import Literal
+from typing import Literal, TypeGuard, get_args
 
 from pydantic import TypeAdapter
 from sqlalchemy import func, select
@@ -28,6 +30,11 @@ _Z = 1.959963984540054
 FallbackKind = Literal["rejected", "timeout", "provider_error", "invalid_evidence"]
 
 _OUTCOME = TypeAdapter(ExplanationOutcome)
+_REJECTION_REASONS: frozenset[object] = frozenset(get_args(RejectionReason))
+
+
+def _is_rejection(reason: object) -> TypeGuard[RejectionReason]:
+    return reason in _REJECTION_REASONS
 
 
 def saved_outcome(
@@ -38,10 +45,13 @@ def saved_outcome(
         if model is not None or reason is not None:
             raise ValueError("Saved explanation metadata requires an outcome")
         return None
-    if (kind == "not_attempted" and model is not None) or (kind != "not_attempted" and not model):
-        raise ValueError("Only attempted explanations have a model")
-    if (kind == "rejected") != (reason is not None):
-        raise ValueError("Only rejected explanations have a rejection reason")
+    too_large = kind == "not_attempted" and reason == "request_too_large"
+    if (kind == "not_attempted" and (model is not None) != too_large) or (
+        kind != "not_attempted" and not model
+    ):
+        raise ValueError("Only attempted or too-large explanations have a model")
+    if (kind == "rejected" or too_large) != (reason is not None):
+        raise ValueError("Only rejected or too-large explanations have a reason")
     return _OUTCOME.validate_python({"kind": kind, "model": model, "reason": reason})
 
 
@@ -74,6 +84,8 @@ class ModelAcceptance:
     # Validator reasons of the ``rejected`` fallbacks.
     rejections: Counter[RejectionReason] = field(default_factory=Counter)
     last_saved_at: datetime | None = None
+    # Lessons not sent to the model: their request was over its prompt budget.
+    too_large: int = 0
 
     @property
     def tried(self) -> int:
@@ -92,6 +104,7 @@ class _Tally:
     last_saved_at: datetime | None = None
     fallbacks: Counter[FallbackKind] = field(default_factory=Counter)
     rejections: Counter[RejectionReason] = field(default_factory=Counter)
+    too_large: int = 0
 
 
 def lesson_acceptance(
@@ -128,15 +141,22 @@ def lesson_acceptance(
             tally.last_saved_at = last_saved_at
         if outcome.kind == "accepted":
             tally.passed += count
-        elif outcome.kind != "not_attempted":
+        elif outcome.kind == "not_attempted":
+            tally.too_large += count
+        else:
             tally.fallbacks[outcome.kind] += count
-            if outcome.reason is not None:
+            if _is_rejection(outcome.reason):
                 tally.rejections[outcome.reason] += count
     return {
         owner: ordered_models(
             [
                 ModelAcceptance(
-                    model, tally.passed, tally.fallbacks, tally.rejections, tally.last_saved_at
+                    model,
+                    tally.passed,
+                    tally.fallbacks,
+                    tally.rejections,
+                    tally.last_saved_at,
+                    tally.too_large,
                 )
                 for model, tally in models.items()
             ]

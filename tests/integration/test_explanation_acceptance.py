@@ -80,6 +80,8 @@ def _owner_history(session: Session) -> None:
             (1, "rejected", "ollama/local:b", "illegal_move"),
             (2, "timeout", "ollama/local:b", None),
             (1, "provider_error", "ollama/local:b", None),
+            # Not sent to the model, so not tried: counted apart.
+            (2, "not_attempted", "ollama/local:b", "request_too_large"),
             # Neither a model that was not tried nor an unrecorded lesson counts.
             (5, "not_attempted", None, None),
             (7, None, None, None),
@@ -120,6 +122,7 @@ def test_counts_each_model_of_the_owner_with_the_model_in_use_first(
         "high": pytest.approx(expected.high),
         "fallbacks": {"rejected": 4, "timeout": 2, "provider_error": 1},
         "rejections": {"unrecognised_claim": 3, "illegal_move": 1},
+        "too_large": 2,
     }
     assert remote["current"] is False
     assert (remote["tried"], remote["passed"], remote["rate"]) == (1, 1, None)
@@ -147,6 +150,7 @@ def test_lists_a_new_grant_before_it_has_tried_and_no_current_model_for_an_opera
             "high": None,
             "fallbacks": {},
             "rejections": {},
+            "too_large": 0,
         }
     ]
 
@@ -225,6 +229,7 @@ def test_cli_prints_each_player_and_model_without_writing(tmp_path: Path) -> Non
         "(72%, 95% between 52% and 86%)",
         "    built-in wording: provider_error 1, rejected 4 (illegal_move 1, "
         "unrecognised_claim 3), timeout 2",
+        "    not sent, over the prompt budget: 2",
         "  openai/remote: worded 1 of 1 lesson explanation it tried; "
         "too few to estimate a rate (needs 20)",
         "  ollama/local:a: worded 2 of 3 lesson explanations it tried; "
@@ -249,6 +254,7 @@ def test_cli_prints_each_player_and_model_without_writing(tmp_path: Path) -> Non
                     "high": None,
                     "fallbacks": {"rejected": 10},
                     "rejections": {"illegal_move": 10},
+                    "too_large": 0,
                 }
             ]
         },

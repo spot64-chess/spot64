@@ -71,6 +71,8 @@ class ModelAcceptanceRead(BaseModel):
     high: float | None
     fallbacks: dict[FallbackKind, int]
     rejections: dict[RejectionReason, int]
+    # Saved lessons not sent to this model: their request was over its prompt budget.
+    too_large: int
 
 
 class ExplanationAcceptanceRead(BaseModel):
@@ -90,6 +92,7 @@ def acceptance_read(entry: ModelAcceptance, current: str | None = None) -> Model
         high=rate.high if rate else None,
         fallbacks=dict(entry.fallbacks),
         rejections=dict(entry.rejections),
+        too_large=entry.too_large,
     )
 
 

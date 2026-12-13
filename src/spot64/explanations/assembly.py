@@ -21,6 +21,7 @@ import threading
 from collections import Counter
 from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import chain
 from pathlib import Path
 from typing import Literal
 
@@ -33,13 +34,19 @@ from spot64.explanations.citations import lesson_citations
 from spot64.explanations.fact_sheet import (
     LessonFactSheet,
     fact_sheet_from_lesson,
+    trimmed_sheets,
     verified_lines_by_evidence,
 )
 from spot64.explanations.facts import NarratorFactsError, build_narrator_facts
 from spot64.explanations.lesson_frames import (
     LessonFrameOffers,
-    build_lesson_frame_offers,
+    lesson_frame_menus,
     render_lesson_frame_choice,
+)
+from spot64.explanations.request_budget import (
+    check_prompt_budget,
+    fitted,
+    prompt_token_budget,
 )
 from spot64.explanations.settings import OPERATOR_LLM_CONFIG, LocalNarratorProvider
 from spot64.explanations.slots import lesson_slot_catalogue
@@ -57,6 +64,7 @@ from spot64.providers.llm.adapters import (
     ExplanationConsentWithdrawn,
     ExplanationDeadlineError,
     LLMExplanationProvider,
+    RequestTooLargeError,
     require_frame_choice_provider,
 )
 from spot64.providers.llm.client import DeadlineClient
@@ -66,7 +74,10 @@ from spot64.providers.llm.local_ollama import LocalOllamaExplanationProvider, Lo
 
 logger = logging.getLogger(__name__)
 
-TemplateFallbackReason = RejectionReason | Literal["provider_error", "timeout"]
+# Why a configured model was not asked: the request was over its prompt budget.
+NotAttemptedReason = Literal["request_too_large"]
+OutcomeReason = RejectionReason | NotAttemptedReason
+TemplateFallbackReason = OutcomeReason | Literal["provider_error", "timeout"]
 ExplanationOutcomeKind = Literal[
     "accepted", "not_attempted", "rejected", "timeout", "provider_error", "invalid_evidence"
 ]
@@ -81,11 +92,12 @@ class ExplanationOutcome:
 
     kind: ExplanationOutcomeKind
     model: str | None = None
-    reason: RejectionReason | None = None
+    # A rejection's reason, or ``request_too_large`` for a request a model was not sent.
+    reason: OutcomeReason | None = None
 
     @property
     def fallback_reason(self) -> TemplateFallbackReason | None:
-        if self.kind == "rejected":
+        if self.kind in ("rejected", "not_attempted"):
             return self.reason
         if self.kind in ("timeout", "provider_error", "invalid_evidence"):
             return self.kind
@@ -97,6 +109,9 @@ def outcome_for_failure(
 ) -> ExplanationOutcome:
     if isinstance(error, GroundedExplanationValidationError):
         return ExplanationOutcome("rejected", model, error.reason)
+    if isinstance(error, RequestTooLargeError):
+        # The model never saw it: not counted against the model's acceptance.
+        return ExplanationOutcome("not_attempted", model, "request_too_large")
     if isinstance(error, ExplanationConsentWithdrawn):
         return ExplanationOutcome("not_attempted")
     if isinstance(error, ExplanationDeadlineError):
@@ -110,6 +125,7 @@ class _PipelineTally:
     accepted: int = 0
     not_attempted: int = 0
     fallbacks: Counter[str] = field(default_factory=Counter)
+    not_attempted_reasons: Counter[str] = field(default_factory=Counter)
 
 
 @dataclass(frozen=True)
@@ -125,6 +141,8 @@ class NarratorCounts:
     accepted: int
     fallbacks: dict[str, int]
     not_attempted: int
+    # Non-attempts with a reason, such as a request over its prompt budget.
+    not_attempted_by_reason: dict[str, int] = field(default_factory=dict)
 
     @property
     def fallback_total(self) -> int:
@@ -157,6 +175,8 @@ def record_narrator_outcome(
         tally = _tallies[pipeline]
         if outcome.kind == "not_attempted":
             tally.not_attempted += 1
+            if outcome.reason is not None:
+                tally.not_attempted_reasons[outcome.reason] += 1
             if started:
                 tally.attempts -= 1
         elif outcome.kind == "accepted":
@@ -191,7 +211,11 @@ def narrator_counts() -> dict[NarratorPipeline, NarratorCounts]:
     with _tallies_lock:
         return {
             pipeline: NarratorCounts(
-                tally.attempts, tally.accepted, dict(tally.fallbacks), tally.not_attempted
+                tally.attempts,
+                tally.accepted,
+                dict(tally.fallbacks),
+                tally.not_attempted,
+                dict(tally.not_attempted_reasons),
             )
             for pipeline, tally in _tallies.items()
         }
@@ -229,20 +253,6 @@ def grounding_context_for(
     """
     sheet = fact_sheet_from_lesson(build_narrator_facts(diagnosis, evidence, fen))
     return _grounding_context(sheet, evidence, fen)
-
-
-# Prompt budget: the longest narrator prompt stays under this many
-# tokens. The estimate divides characters by PROMPT_CHARS_PER_TOKEN, set below
-# the lowest ratio measured with gemma4-12b, qwen3.5-9b and granite4.2-8b
-# (2.58, prompt_eval_count including the chat template).
-PROMPT_TOKEN_TARGET = 2000
-PROMPT_CHARS_PER_TOKEN = 2.4
-
-
-def estimated_prompt_tokens(request: ExplanationRequest) -> int:
-    """An upper estimate of a request's prompt tokens (characters / PROMPT_CHARS_PER_TOKEN)."""
-    characters = sum(len(message.content) for message in request.messages)
-    return -(-characters * 10 // int(PROMPT_CHARS_PER_TOKEN * 10))
 
 
 def slot_rules(names: str, example: str) -> str:
@@ -302,12 +312,17 @@ async def _attempt_grounded_generation(
 ) -> tuple[Explanation, ExplanationOutcome]:
     model = provider.model_identity
     try:
-        sheet = fact_sheet_from_lesson(build_narrator_facts(diagnosis, evidence, fen))
+        full = fact_sheet_from_lesson(build_narrator_facts(diagnosis, evidence, fen))
     except NarratorFactsError as error:
         logger.warning("Narrator facts unavailable: %s", error)
         return template_explanation, ExplanationOutcome("invalid_evidence", model)
+    # The request and the validator read the same, possibly trimmed, fact sheet.
+    sheet, request = fitted(
+        ((sheet, _explanation_request(sheet, voice)) for sheet in trimmed_sheets(full)),
+        lambda candidate: candidate[1],
+        prompt_token_budget(provider),
+    )
     context = _grounding_context(sheet, evidence, fen)
-    request = _explanation_request(sheet, voice)
     try:
         generated = await provider.generate(request)
         explanation = validate_generated_explanation(
@@ -369,11 +384,21 @@ async def _attempt_frame_choice(
 ) -> tuple[Explanation, ExplanationOutcome]:
     chooser = require_frame_choice_provider(provider)
     model = provider.model_identity
-    offers = build_lesson_frame_offers(diagnosis, evidence, fen)
-    if not offers.frames:
+    menus = lesson_frame_menus(diagnosis, evidence, fen)
+    full = next(menus)
+    if not full.frames:
         return template_explanation, ExplanationOutcome("invalid_evidence", model)
+    offers, request = fitted(
+        (
+            (menu, _lesson_frame_request(menu, voice))
+            for menu in chain((full,), menus)
+            if menu.frames
+        ),
+        lambda candidate: candidate[1],
+        prompt_token_budget(provider),
+    )
     try:
-        choice = await chooser.choose_frames(_lesson_frame_request(offers, voice))
+        choice = await chooser.choose_frames(request)
         rendered = render_lesson_frame_choice(choice, offers)
     except (GroundedExplanationValidationError, LLMProviderError) as error:
         return template_explanation, outcome_for_failure(error, model)
@@ -397,11 +422,17 @@ class _BudgetedProvider:
     def model_identity(self) -> str:
         return self.provider.model_identity
 
+    @property
+    def prompt_token_budget(self) -> int:
+        return prompt_token_budget(self.provider)
+
     async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
+        check_prompt_budget(request, self.prompt_token_budget)
         return await self._within_budget(lambda: self.provider.generate(request))
 
     async def choose_frames(self, request: FrameChoiceRequest) -> object:
         provider = require_frame_choice_provider(self.provider)
+        check_prompt_budget(request, self.prompt_token_budget)
         return await self._within_budget(lambda: provider.choose_frames(request))
 
     async def _within_budget[T](self, run: Callable[[], Awaitable[T]]) -> T:

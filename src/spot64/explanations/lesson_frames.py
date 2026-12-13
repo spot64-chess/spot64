@@ -23,6 +23,7 @@ from spot64.explanations.fact_sheet import (
     SheetMove,
     available,
     fact_sheet_from_lesson,
+    trimmed_sheets,
 )
 from spot64.explanations.factor_facts import MeasuredPoint
 from spot64.explanations.facts import (
@@ -744,16 +745,64 @@ def build_lesson_frame_offers(
     """Build a lesson menu. Use legacy wording only to verify an already saved claim."""
     if limit < 0:
         raise ValueError("Frame limit cannot be negative")
-    lead = _LEADS.get(diagnosis.primary)
-    if lead is None or limit == 0:
+    source = _frame_source(diagnosis, evidence, fen) if limit else None
+    if source is None:
         return LessonFrameOffers(fen)
+    return _menu(source, source.sheet, limit, legacy_factor_wording)
+
+
+def lesson_frame_menus(
+    diagnosis: Diagnosis, evidence: Sequence[Evidence], fen: str
+) -> Iterator[LessonFrameOffers]:
+    """The full menu, then smaller menus, most to least complete.
+
+    First the menus of the trimmed fact sheets (``trimmed_sheets``), then the
+    last of them without its lowest-ranked sentences. The detector lead and
+    the played and preferred moves come first, so they stay longest.
+    """
+    source = _frame_source(diagnosis, evidence, fen)
+    if source is None:
+        yield LessonFrameOffers(fen)
+        return
+    sheet, menu = source.sheet, LessonFrameOffers(fen)
+    for sheet in trimmed_sheets(source.sheet):
+        menu = _menu(source, sheet, DEFAULT_FRAME_LIMIT, False)
+        yield menu
+    for limit in range(len(menu.frames) - 1, 0, -1):
+        yield _menu(source, sheet, limit, False)
+
+
+@dataclass(frozen=True)
+class _FrameSource:
+    fen: str
+    lead: _Frame
+    sheet: LessonFactSheet
+    evidence: Evidence
+    measurements: tuple[MeasuredPoint, ...]
+
+
+def _frame_source(
+    diagnosis: Diagnosis, evidence: Sequence[Evidence], fen: str
+) -> _FrameSource | None:
+    lead = _LEADS.get(diagnosis.primary)
+    if lead is None:
+        return None
     measurements: list[MeasuredPoint] = []
     try:
         facts = build_narrator_facts(diagnosis, evidence, fen, factor_measurements=measurements)
     except ValueError as error:
         logger.warning("Lesson frame facts unavailable: %s", error)
-        return LessonFrameOffers(fen)
+        return None
     sheet = fact_sheet_from_lesson(facts)
+    item = sheet.evidence[0]
+    stored = next(e for e in evidence if e.evidence_id == item.evidence_id)
+    return _FrameSource(fen, lead, sheet, stored, tuple(measurements))
+
+
+def _menu(
+    source: _FrameSource, sheet: LessonFactSheet, limit: int, legacy_factor_wording: bool
+) -> LessonFrameOffers:
+    fen, lead, measurements = source.fen, source.lead, source.measurements
     position = sheet.position
     best, played = available(position.best_move), position.played_move
     item = sheet.evidence[0]
@@ -765,7 +814,7 @@ def build_lesson_frame_offers(
         best = None
     c = _Context(
         sheet,
-        next(e for e in evidence if e.evidence_id == item.evidence_id),
+        source.evidence,
         item,
         chess.Board(fen),
         played,

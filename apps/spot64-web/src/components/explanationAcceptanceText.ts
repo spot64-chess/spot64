@@ -23,3 +23,10 @@ export function fallbackText(entry: ModelAcceptance): string {
   const parts = FALLBACK_ORDER.flatMap(kind => entry.fallbacks[kind] ? [`${entry.fallbacks[kind]} ${FALLBACK_TEXT[kind]}`] : []);
   return parts.length ? `The rest used the built-in wording: ${parts.join(', ')}.` : '';
 }
+
+/** Lessons too long to send to that model, which are not counted as tried, or an empty string. */
+export function tooLargeText(entry: ModelAcceptance): string {
+  const count = entry.too_large;
+  if (count === 0) return '';
+  return `${count} ${count === 1 ? 'lesson was' : 'lessons were'} too long to send to it and used the built-in wording.`;
+}

@@ -8,7 +8,7 @@ configurable through the environment (documented in docs/narrator-pipeline.md):
 | ``SPOT64_LOCAL_LLM_TIMEOUT_SECONDS`` | 180 | model listing plus chat, one deadline |
 | ``SPOT64_LOCAL_LLM_MAX_REQUEST_BYTES`` | 262144 (256 KiB) | serialised chat request |
 | ``SPOT64_LOCAL_LLM_MAX_RESPONSE_BYTES`` | 262144 (256 KiB) | each response body |
-| ``SPOT64_LOCAL_LLM_CONTEXT_TOKENS`` | 4096 | ``num_ctx``; a prompt filling it is rejected |
+| ``SPOT64_LOCAL_LLM_CONTEXT_TOKENS`` | 4096 | ``num_ctx``; a request may use 2,048 tokens less |
 | ``SPOT64_LOCAL_LLM_MAX_CONCURRENT_CALLS`` | 2 | calls in flight, with the operator's Ollama |
 
 A call over the process-wide limit fails at once with ``LLMProviderError``, so the
@@ -39,6 +39,7 @@ from spot64.providers.llm.adapters import (
     ExplanationDeadlineError,
     LLMProviderError,
     OllamaExplanationAdapter,
+    ollama_prompt_budget,
 )
 from spot64.providers.llm.config import (
     DEFAULT_MAX_CONCURRENT_CALLS,
@@ -250,6 +251,10 @@ class LocalOllamaExplanationProvider:
     @property
     def limits(self) -> LocalOllamaLimits:
         return self._limits if self._limits is not None else LocalOllamaLimits.from_environment()
+
+    @property
+    def prompt_token_budget(self) -> int:
+        return ollama_prompt_budget(self.limits.context_tokens)
 
     async def _authorize_dispatch(self, _request: httpx.Request) -> None:
         # The catalog probe carries no evidence. Check committed consent at chat dispatch,

@@ -13,6 +13,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from sqlmodel import Field, Session, SQLModel, col, select
 
 from spot64.api.models import DeletionAudit, Player
+from spot64.explanations.request_budget import prompt_token_budget
 from spot64.explanations.voice import (
     DEFAULT_NARRATOR_VOICE,
     NarratorVoice,
@@ -59,6 +60,10 @@ class LocalNarratorProvider:
     @property
     def model_identity(self) -> str:
         return self.provider.model_identity
+
+    @property
+    def prompt_token_budget(self) -> int:
+        return prompt_token_budget(self.provider)
 
     async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
         return await self.provider.generate(request)

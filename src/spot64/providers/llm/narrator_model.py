@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from spot64.providers.llm.adapters import DEFAULT_OLLAMA_CONTEXT_TOKENS
+from spot64.providers.llm.adapters import DEFAULT_OLLAMA_CONTEXT_TOKENS, NARRATOR_NUM_PREDICT
 
 
 @dataclass(frozen=True)
@@ -48,7 +48,6 @@ DEFAULT_NARRATOR_MODEL = f"{DEFAULT_NARRATOR_MODEL_NAME}:latest"
 
 # GPU memory budget of the narrator.
 NARRATOR_GPU_MEMORY_BUDGET_MIB = 4096
-NARRATOR_NUM_PREDICT = 2048
 
 # benchmarks/narrator/modelfiles/gemma4-e4b-q3km.Modelfile, verbatim; a unit
 # test keeps the two identical.

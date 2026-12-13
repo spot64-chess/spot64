@@ -2,7 +2,7 @@
 
 Usage: ``uv run python tests/helpers/narrator/prompt_tokens.py [--ollama URL MODEL]``.
 Prints, per prompt set, the largest request in characters and in the offline
-token estimate (``assembly.estimated_prompt_tokens``); with ``--ollama``,
+token estimate (``request_budget.estimated_prompt_tokens``); with ``--ollama``,
 also the ``prompt_eval_count`` the model reports (think=false, one output token).
 """
 
@@ -17,7 +17,7 @@ import httpx
 from chess_lesson_spec import Diagnosis
 
 from spot64.chess.analysis.models import EngineAnalysis
-from spot64.explanations.assembly import _explanation_request, estimated_prompt_tokens
+from spot64.explanations.assembly import _explanation_request
 from spot64.explanations.board_lines import (
     board_lines_request,
     build_board_lines_facts,
@@ -25,6 +25,7 @@ from spot64.explanations.board_lines import (
 )
 from spot64.explanations.fact_sheet import fact_sheet_from_board, fact_sheet_from_lesson
 from spot64.explanations.facts import build_narrator_facts
+from spot64.explanations.request_budget import estimated_prompt_tokens
 from spot64.explanations.voice import NarratorVoice
 from spot64.learning.evidence.models import Evidence
 from spot64.providers.llm import ExplanationRequest

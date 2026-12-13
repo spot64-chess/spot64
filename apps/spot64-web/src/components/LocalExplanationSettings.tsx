@@ -3,7 +3,7 @@ import { Button, Panel, StatusLine } from './Primitives';
 import { Rules } from './Study';
 import { DEFAULT_NARRATOR_VOICE, NARRATOR_VOICES, initialModel, probeLocalExplanations, readExplanationAcceptance, readExplanationSettings, saveExplanationSettings, storedExplanationOwner } from '../api/explanationSettings';
 import type { ExplanationAcceptance, ExplanationSettings, LocalExplanationProbe, NarratorVoice } from '../api/types';
-import { acceptanceText, fallbackText } from './explanationAcceptanceText';
+import { acceptanceText, fallbackText, tooLargeText } from './explanationAcceptanceText';
 
 const VOICE_LABELS: Record<NarratorVoice, string> = {
   coach: 'Coach: calm and encouraging (default)',
@@ -47,8 +47,8 @@ function AcceptanceSummary({ acceptance }: { acceptance: ExplanationAcceptance }
     <p>How often each language model's wording of your saved lessons passed Spot64's checks. Each model is counted on its own.</p>
     <ul>
       {acceptance.models.map(entry => {
-        const fallbacks = fallbackText(entry);
-        return <li key={entry.model}>{acceptanceText(entry)}{fallbacks ? ` ${fallbacks}` : ''}</li>;
+        const notes = [fallbackText(entry), tooLargeText(entry)].filter(Boolean);
+        return <li key={entry.model}>{[acceptanceText(entry), ...notes].join(' ')}</li>;
       })}
     </ul>
   </>;

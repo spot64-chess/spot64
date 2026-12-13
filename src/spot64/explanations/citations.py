@@ -667,28 +667,34 @@ def _check_saved_lines(
                 # A catalogue sentence can identify an exact original search even
                 # when the same prefix occurs in other searches. Do not grant this
                 # exception to arbitrary prose or an edited saved claim.
-                from spot64.explanations.lesson_frames import build_lesson_frame_offers
+                from spot64.explanations.lesson_frames import (
+                    build_lesson_frame_offers,
+                    lesson_frame_menus,
+                )
 
                 proof = tuple(map(tuple, stored_proofs[index]))
                 # Try the original factor menu only if today's exact wording
                 # did not match. Neither path accepts arbitrary paraphrases.
                 for legacy_factor_wording in (False, True):
                     if legacy_factor_wording not in frame_menus:
-                        offered = build_lesson_frame_offers(
-                            spec.diagnosis,
-                            evidence,
-                            board.fen(),
-                            legacy_factor_wording=legacy_factor_wording,
-                        ).frames
-                        frame_menus[legacy_factor_wording] = (
-                            tuple(
+                        if legacy_factor_wording:
+                            offered = build_lesson_frame_offers(
+                                spec.diagnosis, evidence, board.fen(), legacy_factor_wording=True
+                            ).frames
+                            frame_menus[True] = tuple(
                                 frame
                                 for frame in offered
                                 if frame.role in {"factor_change", "factor_contribution"}
                             )
-                            if legacy_factor_wording
-                            else offered
-                        )
+                        else:
+                            # A request over its prompt budget offered a trimmed menu.
+                            frame_menus[False] = tuple(
+                                frame
+                                for menu in lesson_frame_menus(
+                                    spec.diagnosis, evidence, board.fen()
+                                )
+                                for frame in menu.frames
+                            )
                     if any(
                         frame.claim == claim
                         and proof == ((len(claim.text), frame.proof.through),)

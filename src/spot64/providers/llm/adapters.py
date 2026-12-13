@@ -15,10 +15,25 @@ from spot64.providers.llm.contracts import (
 )
 
 # Ollama ``num_ctx`` for narrator calls. The system prompt and slot list must
-# leave room for a 2,048-token answer.
+# leave room for a NARRATOR_NUM_PREDICT-token answer.
 DEFAULT_OLLAMA_CONTEXT_TOKENS = 4096
 MIN_OLLAMA_CONTEXT_TOKENS = 2048
 MAX_OLLAMA_CONTEXT_TOKENS = 131072
+# The narrator's answer reserve: the narrator model's ``num_predict``.
+NARRATOR_NUM_PREDICT = 2048
+
+
+def ollama_prompt_budget(context_tokens: int) -> int:
+    """Prompt tokens an Ollama request may use: ``num_ctx`` less the answer reserve."""
+    return context_tokens - NARRATOR_NUM_PREDICT
+
+
+@runtime_checkable
+class PromptBudgeted(Protocol):
+    """A provider that knows how many prompt tokens one request may use."""
+
+    @property
+    def prompt_token_budget(self) -> int: ...
 
 
 class LLMExplanationProvider(Protocol):
@@ -54,6 +69,10 @@ class ExplanationDeadlineError(LLMProviderError):
 
 class ExplanationConsentWithdrawn(LLMProviderError):
     """The provider no longer has consent to dispatch this explanation."""
+
+
+class RequestTooLargeError(LLMProviderError):
+    """The request is over its provider's prompt budget, so it was not sent."""
 
 
 def _schema(request: ExplanationRequest) -> dict[str, object]:
@@ -160,7 +179,7 @@ class OllamaExplanationAdapter:
         base_url: str,
         model: str,
         client: httpx.AsyncClient,
-        context_tokens: int | None = None,
+        context_tokens: int,
         max_concurrent_calls: int | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
@@ -173,6 +192,10 @@ class OllamaExplanationAdapter:
     @property
     def model_identity(self) -> str:
         return f"ollama/{self._model}"
+
+    @property
+    def prompt_token_budget(self) -> int:
+        return ollama_prompt_budget(self._context_tokens)
 
     async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
         return _parse_generated_explanation(
@@ -211,8 +234,7 @@ class OllamaExplanationAdapter:
             # The narrator only words engine evidence; it must not reason.
             "think": False,
         }
-        if self._context_tokens is not None:
-            payload["options"] = {"num_ctx": self._context_tokens}
+        payload["options"] = {"num_ctx": self._context_tokens}
         try:
             response = await self._client.post(f"{self._base_url}/api/chat", json=payload)
             response.raise_for_status()
@@ -223,11 +245,7 @@ class OllamaExplanationAdapter:
 
         body = _response_object(response, "Ollama")
         prompt_tokens = body.get("prompt_eval_count")
-        if (
-            self._context_tokens is not None
-            and isinstance(prompt_tokens, int)
-            and prompt_tokens >= self._context_tokens
-        ):
+        if isinstance(prompt_tokens, int) and prompt_tokens >= self._context_tokens:
             # Ollama silently drops the start of a prompt that fills num_ctx.
             raise LLMProviderError("Ollama truncated the prompt to its context length")
         message = _required_object(body.get("message"), "message", "Ollama")

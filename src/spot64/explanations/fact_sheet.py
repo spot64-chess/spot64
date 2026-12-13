@@ -37,6 +37,7 @@ line.
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Literal
@@ -105,15 +106,16 @@ class SheetLine(_Facts):
     uci: tuple[str, ...] = Field(min_length=1)
     moves: tuple[SheetMove, ...] = Field(min_length=1)
     evaluation_change: SheetEvaluationChange | Unavailable
+    full_plies: int | None = Field(
+        default=None,
+        description="Plies in the engine line when it was cut to the plies shown; null if uncut. "
+        "Facts about the whole line hold only for an uncut line.",
+    )
 
 
 class LessonLine(SheetLine):
     origins: tuple[str, ...] = Field(min_length=1, description="Evidence payload fields.")
     begins_with_played_move: bool = False
-    full_plies: int | None = Field(
-        default=None,
-        description="Plies in the engine line when it was cut to the plies shown; null if uncut.",
-    )
 
 
 class BoardLine(SheetLine):
@@ -343,6 +345,74 @@ def drop_line[S: (LessonFactSheet, BoardFactSheet)](sheet: S, line_id: str) -> S
         elif cited:
             evidence.append(item.model_copy(update={"line_ids": cited}))
     return sheet.model_validate({**dict(sheet), "lines": lines, "evidence": tuple(evidence)})
+
+
+def drop_line_tail[S: (LessonFactSheet, BoardFactSheet)](sheet: S, line_id: str) -> S:
+    """``sheet`` with line ``line_id`` cut to its first ``PROMPT_CLAUSE_PLIES`` plies.
+
+    The cut line keeps its ID and rank and records its full length in
+    ``full_plies``; a score change measured beyond the cut becomes unavailable.
+    The top line is core and is never cut.
+    """
+    line = next((line for line in sheet.lines if line.line_id == line_id), None)
+    if line is None:
+        raise ValueError(f"No line {line_id}")
+    if line.rank == 1:
+        raise ValueError("The top line is core and is never cut")
+    kept = PROMPT_CLAUSE_PLIES
+    if len(line.moves) <= kept:
+        return sheet
+    change = line.evaluation_change
+    cut = line.model_copy(
+        update={
+            "uci": line.uci[:kept],
+            "moves": line.moves[:kept],
+            "full_plies": line.full_plies or len(line.uci),
+            "evaluation_change": UNAVAILABLE
+            if isinstance(change, Unavailable) or change.end_ply > kept
+            else change,
+        }
+    )
+    lines = tuple(cut if other.line_id == line_id else other for other in sheet.lines)
+    return sheet.model_validate({**dict(sheet), "lines": lines})
+
+
+def _without_factors[S: (LessonFactSheet, BoardFactSheet)](sheet: S, line_id: str | None) -> S:
+    if isinstance(sheet, LessonFactSheet):
+        return sheet.model_validate({**dict(sheet), "factors": UNAVAILABLE})
+    lines = tuple(
+        line.model_copy(update={"factors": UNAVAILABLE}) if line.line_id == line_id else line
+        for line in sheet.lines
+    )
+    return sheet.model_validate({**dict(sheet), "lines": lines})
+
+
+def trimmed_sheets[S: (LessonFactSheet, BoardFactSheet)](sheet: S) -> Iterator[S]:
+    """``sheet``, then one more trim step at a time, in ``TRIM_ORDER``.
+
+    Within a level the highest line rank goes first: factor measurements, then
+    the plies after ``PROMPT_CLAUSE_PLIES`` of each line but the top one, then
+    each line but the top one with the evidence that cites only it. Core facts
+    stay. The steps depend only on the sheet, so trimming is deterministic.
+    """
+    yield sheet
+    lower = sorted((line for line in sheet.lines if line.rank > 1), key=lambda line: -line.rank)
+    if isinstance(sheet, LessonFactSheet):
+        if not isinstance(sheet.factors, Unavailable):
+            sheet = _without_factors(sheet, None)
+            yield sheet
+    else:
+        for line in sorted(sheet.lines, key=lambda line: -line.rank):
+            if not isinstance(line.factors, Unavailable):
+                sheet = _without_factors(sheet, line.line_id)
+                yield sheet
+    for line in lower:
+        if len(line.moves) > PROMPT_CLAUSE_PLIES:
+            sheet = drop_line_tail(sheet, line.line_id)
+            yield sheet
+    for line in lower:
+        sheet = drop_line(sheet, line.line_id)
+        yield sheet
 
 
 # --- Identity and trim priority -----------------------------------------------------
