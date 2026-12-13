@@ -69,6 +69,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - For contributors, the published API schema lists the explanation settings update body as a component schema, so a model it gains later still resolves, and a test checks that every schema reference resolves.
 - For contributors, a server whose API schema fails to build keeps failing on every request for it, instead of serving a half-built schema from the second request on.
 - For contributors, resolving the web client's dependencies no longer reports an unmet TypeScript peer for `openapi-typescript`; `pnpm-workspace.yaml` records why TypeScript 6 is accepted until upstream supports it.
+- For contributors, a pull request that changes only a file a Python test reads, such as the web client's API schema snapshot, a design suite or the Dockerfile, now runs the Python tests; a test finds every such file.
 - For contributors, the narrated replay claim tests replay recorded Stockfish 18 searches, so they pass with any local engine instead of failing when Stockfish 19 is installed.
 - The openings report API (`/v1/reports/openings`) no longer counts an old hanging-piece lesson on an even or winning trade, as **Patterns** already does. Such lessons stay in Train and in the daily practice count.
 - **Patterns** no longer counts an old hanging-piece lesson when your opponent simply took back the piece you traded for equal or greater material. The saved lesson and its evidence stay unchanged.

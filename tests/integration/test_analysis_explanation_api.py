@@ -675,8 +675,11 @@ def test_playwright_fixture_is_the_current_template_response(
     headers = register(db_session)
     monkeypatch.setattr(app.state.engine_pool_manager, "analyze_hint", recorded("start"))
     response = client.post(ENDPOINT, headers=headers, json=body("start"))
-    stored = Path(__file__).parents[2] / "apps/spot64-web/tests/e2e/fixtures"
-    expected = json.loads((stored / "analysis-explanation-start.json").read_text(encoding="utf-8"))
+    stored = (
+        Path(__file__).parents[2]
+        / "apps/spot64-web/tests/e2e/fixtures/analysis-explanation-start.json"
+    )
+    expected = json.loads(stored.read_text(encoding="utf-8"))
     assert response.json() == expected, (
         "regenerate: uv run python tests/fixtures/write_analysis_explanation_e2e.py"
     )
