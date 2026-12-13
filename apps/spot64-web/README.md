@@ -91,6 +91,17 @@ The root gate runs the frontend install, build, lint, unit tests and Playwright 
 scripts/check.sh
 ```
 
+## Server types
+
+`src/api/openapi.json` is a snapshot of the server's OpenAPI schema, including the desktop app's puzzle import routes, and `src/api/schema.gen.ts` is generated from it by `openapi-typescript`. After changing an API model or route, regenerate both from the repository root:
+
+```sh
+uv run python scripts/export_openapi.py
+pnpm --dir apps/spot64-web run gen:api
+```
+
+A Python test fails when the snapshot differs from the server, and a unit test here fails when `schema.gen.ts` differs from the snapshot. Commit both files with the change. In the published schema, every field of a response-only model is required, because the server always sends it.
+
 ## Browser-test contract
 
 Playwright tests use real pointer input for board moves and lessons. Do not replace board interaction coverage with test-only move hooks; pointer input protects against the layout-boundary regression class that previously left a visually rendered board unable to accept moves.
