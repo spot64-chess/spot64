@@ -51,7 +51,7 @@ from spot64.content.transfer_catalog import seed_transfer_positions
 from spot64.learning.plugins.host_registry import clear_host_registry, initialize_host_registry
 from spot64.lesson_packs.service import fail_interrupted_packs
 from spot64.persistence.database import create_db_and_tables, get_session
-from spot64.providers.llm.config import max_concurrent_calls
+from spot64.providers.llm.startup import check_llm_settings
 from spot64.providers.stockfish.adapter import StockfishConfig
 from spot64.providers.stockfish.pool import EnginePoolManager, engine_pool_enabled
 
@@ -72,8 +72,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     from spot64.learning.exercises.transfer import TransferPosition  # noqa: F401
     from spot64.learning.profiling.models import ProfileObservation, SkillState  # noqa: F401
 
-    # A mistyped limit stops the start, not each explanation.
-    max_concurrent_calls(os.environ)
+    # A mistyped language model setting stops the start, not each explanation.
+    check_llm_settings(os.environ)
     try:
         create_db_and_tables()
     except Exception:

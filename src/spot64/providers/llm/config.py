@@ -24,6 +24,9 @@ from spot64.providers.llm.adapters import (
     OllamaExplanationAdapter,
 )
 
+# The operator's configuration file, an absolute path to TOML with an [llm] table.
+LLM_CONFIG_ENV = "SPOT64_LLM_CONFIG"
+
 # One limit for both Ollama paths: the owner's local grant and the
 # operator configuration.
 MAX_CONCURRENT_CALLS_ENV = "SPOT64_LOCAL_LLM_MAX_CONCURRENT_CALLS"
@@ -222,7 +225,7 @@ def load_configured_llm_provider(
     an unclosed one.
     """
     environment_values = os.environ if environment is None else environment
-    raw_path = environment_values.get("SPOT64_LLM_CONFIG")
+    raw_path = environment_values.get(LLM_CONFIG_ENV)
     if raw_path is None:
         return None
     config = LLMProviderConfig.from_toml(Path(raw_path))

@@ -23,6 +23,7 @@ from spot64.providers.llm.adapters import (
     LLMExplanationProvider,
     require_frame_choice_provider,
 )
+from spot64.providers.llm.config import LLM_CONFIG_ENV
 from spot64.providers.llm.contracts import (
     ExplanationRequest,
     FrameChoiceRequest,
@@ -30,7 +31,7 @@ from spot64.providers.llm.contracts import (
 )
 from spot64.providers.llm.local_ollama import LocalOllamaExplanationProvider
 
-OPERATOR_LLM_CONFIG = "SPOT64_LLM_CONFIG"
+OPERATOR_LLM_CONFIG = LLM_CONFIG_ENV
 
 logger = logging.getLogger(__name__)
 
