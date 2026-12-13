@@ -44,6 +44,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- A hosted language model configured by a server operator (`provider = "openai"`) now words lessons the way local models do: it picks sentences Spot64 has checked against the engine and detectors, and writes none of its own. Lessons it worded before keep their text and evidence.
 - For contributors, the published schemas and API reference now say that on the Analysis Board a factor fact's `engine_swing_cp` is this line's score minus line 1's score, not the score change of a mistake.
 - For contributors, the start check and the model connection share one copy of the operator configuration checks (`_provider_settings` in `providers/llm/config.py`), so a check added later applies to both.
 - A language model context size (`SPOT64_LOCAL_LLM_CONTEXT_TOKENS` or `llm.context_tokens`) below 4096 is now a configuration error that names the setting. At 2048 every explanation used the built-in wording without saying why, and other values below 4096 cut or skipped lessons that fit the default.
