@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- Player data exports now record their archive format, and an import refuses an archive from a newer version of Spot64 with a message asking you to update, instead of reporting malformed records. An export imports into the same or a later version; 0.3.0 and earlier still report newer archives as malformed.
 - A request too long for the language model now leaves out its least important facts first (factor measurements, then the ends and then the whole of the lower-ranked engine lines), and if it still does not fit, it is not sent and the built-in wording is used. **Settings → Explanations** lists those lessons apart from the ones the model tried. With a local model, a request may use the context size (`SPOT64_LOCAL_LLM_CONTEXT_TOKENS`) less 2,048 tokens kept for the answer. A database with such a lesson can't be downgraded to an earlier version.
 - For contributors, lesson and Analysis Board facts now also convert to one fact sheet (`fact-sheet/1`, [schema](schemas/fact-sheet.schema.json)) with stable fact IDs, a trim priority for each fact and an explicit `unavailable` value for anything no engine search or measurement produced; requests don't use it yet. The published schemas now say Analysis Board scores, factor changes and material are from the side to move, not the learner.
 - Saved engine lines can be traced to their search, starting position and game rules. Lines without a verifiable source can still supply built-in wording.
