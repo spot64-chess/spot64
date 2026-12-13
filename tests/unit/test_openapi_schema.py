@@ -1,12 +1,17 @@
-"""The published OpenAPI schema (#385)."""
+"""The published OpenAPI schema and its committed client snapshot (#385)."""
 
 from __future__ import annotations
 
+import subprocess
+import sys
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, Field
 
 from spot64.api.openapi import PublishedSchemaAPI
+
+ROOT = Path(__file__).resolve().parents[2]
 
 
 class Sent(BaseModel):
@@ -58,3 +63,14 @@ def test_request_and_partial_response_schemas_keep_optional_fields() -> None:
     assert "required" not in schemas["Shared"]
     # A route that drops None values can leave the field out of a response.
     assert "required" not in schemas["Trimmed"]
+
+
+def test_committed_snapshot_matches_the_server() -> None:
+    result = subprocess.run(
+        [sys.executable, "scripts/export_openapi.py", "--check"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
