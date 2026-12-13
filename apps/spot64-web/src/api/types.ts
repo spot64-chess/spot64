@@ -268,3 +268,48 @@ export type PositionHealthRequest = Schemas['PositionHealthRequest'];
 export type HealthMeterRead = Schemas['MeterRead'];
 
 export type PositionHealthRead = Schemas['PositionHealthRead'];
+
+export type PackRead = Schemas['PackRead'];
+
+export type LessonRead = Schemas['LessonRead'];
+
+export type PackCheckRead = Schemas['MoveRead'];
+
+export type ExplanationSettings = Schemas['ExplanationSettingsRead'];
+
+export type LocalExplanationProbe = Schemas['ExplanationProbeRead'];
+
+/** One model's saved lesson explanations: how many it tried and how many it worded. */
+export type ModelAcceptance = Schemas['ModelAcceptanceRead'];
+
+export type ExplanationAcceptance = Schemas['ExplanationAcceptanceRead'];
+
+/** Why the built-in wording was used for an explanation a model tried. */
+export type ExplanationFallback = Exclude<Schemas['ExplanationOutcome']['kind'], 'accepted' | 'not_attempted'>;
+
+/** Narrator voices: tone of the plain words around the engine facts. */
+export type NarratorVoice = NonNullable<Schemas['ExplanationSettingsRead']['voice']>;
+
+export type RepertoireRead = Schemas['RepertoireRead'];
+
+export type RepertoireAttemptInput = Schemas['RepertoireAttemptCreate'];
+
+export type RepertoireAttemptRead = Schemas['RepertoireAttemptRead'];
+
+export type RepertoireDeviationReport = Schemas['RepertoireDeviationReport'];
+
+export type PuzzleImportState = Schemas['ImportJobState'];
+
+export type PuzzleMoveCreate = Schemas['PuzzleMoveCreate'];
+
+export type PuzzleHintCreate = Schemas['PuzzleHintCreate'];
+
+export type PuzzleExplanationCreate = Schemas['PuzzleExplanationCreate'];
+
+export type ExpectedPuzzleState = Schemas['ExpectedPuzzleState'];
+
+export type GoalEdit = Schemas['GoalEdit'];
+
+export type TargetStart = Schemas['TargetStart'];
+
+export type TargetRefresh = Schemas['TargetRefresh'];

@@ -15,6 +15,13 @@ import type {
   OpeningFamilyRead,
   MissionCheckRead,
   HabitSummaryRead,
+  GoalEdit,
+  TargetStart,
+  TargetRefresh,
+  ExpectedPuzzleState,
+  PuzzleMoveCreate,
+  PuzzleHintCreate,
+  PuzzleExplanationCreate,
   GameCreate,
   GameAnalysisStatusRead,
   GameRead,
@@ -219,8 +226,6 @@ export class PuzzleConflictError extends ApiRequestError {
   }
 }
 
-type PuzzleExpectedState = { expected_cursor: number; expected_revision: number };
-
 interface PlayerRegistration {
   player: PlayerRead;
   issuedToken: boolean;
@@ -378,15 +383,15 @@ export class ApiClient {
     return this.puzzleRequest(`/runs/${encodeURIComponent(runId)}`, 'GET', 'load the puzzle');
   }
 
-  static submitPuzzleMove(runId: string, body: PuzzleExpectedState & { move: string }): Promise<PuzzleRunRead> {
+  static submitPuzzleMove(runId: string, body: PuzzleMoveCreate): Promise<PuzzleRunRead> {
     return this.puzzleRequest(`/runs/${encodeURIComponent(runId)}/moves`, 'POST', 'check your puzzle move', body);
   }
 
-  static revealPuzzleHint(runId: string, body: PuzzleExpectedState & { step: 1 | 2 | 3 }): Promise<PuzzleRunRead> {
+  static revealPuzzleHint(runId: string, body: PuzzleHintCreate): Promise<PuzzleRunRead> {
     return this.puzzleRequest(`/runs/${encodeURIComponent(runId)}/hints`, 'POST', 'get a puzzle hint', body);
   }
 
-  static abandonPuzzleRun(runId: string, body: PuzzleExpectedState): Promise<PuzzleRunRead> {
+  static abandonPuzzleRun(runId: string, body: ExpectedPuzzleState): Promise<PuzzleRunRead> {
     return this.puzzleRequest(`/runs/${encodeURIComponent(runId)}/abandon`, 'POST', 'leave the puzzle', body);
   }
 
@@ -394,7 +399,7 @@ export class ApiClient {
     return this.puzzleRequest(`/runs/${encodeURIComponent(runId)}/review`, 'GET', 'load the puzzle solution');
   }
 
-  static explainPuzzleMove(runId: string, body: PuzzleExpectedState & { move: string; review_cursor?: number }): Promise<PuzzleMoveExplanationRead> {
+  static explainPuzzleMove(runId: string, body: PuzzleExplanationCreate): Promise<PuzzleMoveExplanationRead> {
     return this.puzzleRequest(`/runs/${encodeURIComponent(runId)}/explanations`, 'POST', 'explain the puzzle move', body);
   }
 
@@ -959,7 +964,7 @@ export class ApiClient {
     playerId: string,
     path: string,
     method: 'GET' | 'POST',
-    data?: { goal: number } | { code: string } | Record<string, never>,
+    data?: GoalEdit | TargetStart | TargetRefresh,
   ): Promise<HabitSummaryRead> {
     const response = await apiFetch(`${apiBase()}/players/${encodeURIComponent(playerId)}/habit${path}`, {
       method,

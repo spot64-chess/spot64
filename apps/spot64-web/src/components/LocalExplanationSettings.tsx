@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Button, Panel, StatusLine } from './Primitives';
 import { Rules } from './Study';
 import { DEFAULT_NARRATOR_VOICE, NARRATOR_VOICES, initialModel, probeLocalExplanations, readExplanationAcceptance, readExplanationSettings, saveExplanationSettings, storedExplanationOwner } from '../api/explanationSettings';
-import type { ExplanationAcceptance, ExplanationSettings, LocalExplanationProbe, NarratorVoice } from '../api/explanationSettings';
+import type { ExplanationAcceptance, ExplanationSettings, LocalExplanationProbe, NarratorVoice } from '../api/types';
 import { acceptanceText, fallbackText } from './explanationAcceptanceText';
 
 const VOICE_LABELS: Record<NarratorVoice, string> = {

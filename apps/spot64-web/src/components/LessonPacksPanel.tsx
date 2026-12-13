@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { errorNotice } from './ErrorNotice';
 import { useEffect, useId, useRef, useState } from 'react';
-import { LessonPacksApi, MAX_PACK_BYTES, type LessonRead, type PackRead } from '../api/lessonPacks';
+import { LessonPacksApi, MAX_PACK_BYTES } from '../api/lessonPacks';
+import type { LessonRead, PackRead } from '../api/types';
 import { Button, Panel } from './Primitives';
 import { Rules } from './Study';
 import { PackLessonPlayer } from './PackLessonPlayer';

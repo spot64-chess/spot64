@@ -1,45 +1,10 @@
 import { apiBase, apiFetch } from '../platform';
 import { getPlayerAuthorizationHeader, getStoredPlayerId } from './client';
+import type { ExplanationAcceptance, ExplanationSettings, LocalExplanationProbe, NarratorVoice } from './types';
 
-/** Narrator voices: tone of the plain words around the engine facts. */
-export const NARRATOR_VOICES = ['coach', 'terse', 'playful'] as const;
-export type NarratorVoice = typeof NARRATOR_VOICES[number];
+/** The narrator voices in the order Settings lists them; each must be a voice the server accepts. */
+export const NARRATOR_VOICES = ['coach', 'terse', 'playful'] as const satisfies readonly NarratorVoice[];
 export const DEFAULT_NARRATOR_VOICE: NarratorVoice = 'coach';
-
-export interface ExplanationSettings {
-  mode: 'disabled' | 'local' | 'operator';
-  model: string | null;
-  /** Saved with a local grant; null or absent otherwise. */
-  voice?: NarratorVoice | null;
-}
-
-export interface LocalExplanationProbe {
-  available: boolean;
-  models: string[];
-  /** The default narrator model, when available. */
-  recommended_model?: string;
-}
-
-export type ExplanationFallback = 'rejected' | 'timeout' | 'provider_error' | 'invalid_evidence';
-
-/** One model's saved lesson explanations: how many it tried and how many it worded. */
-export interface ModelAcceptance {
-  model: string;
-  /** The model of this player's grant; listed first. */
-  current: boolean;
-  tried: number;
-  passed: number;
-  /** Null below `minimum_tried`; `low` and `high` bound a 95% interval. */
-  rate: number | null;
-  low: number | null;
-  high: number | null;
-  fallbacks: Partial<Record<ExplanationFallback, number>>;
-}
-
-export interface ExplanationAcceptance {
-  minimum_tried: number;
-  models: ModelAcceptance[];
-}
 
 /** Choose the saved model, else the recommended one, else the first listed. */
 export function initialModel(probe: LocalExplanationProbe, saved: string | null | undefined): string {

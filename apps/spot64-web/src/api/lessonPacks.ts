@@ -1,20 +1,7 @@
 import { apiBase, apiFetch } from '../platform';
 import { ApiRequestError, ensurePlayerAuthorization, getOrCreatePlayerId, getPlayerAuthorizationHeader } from './client';
+import type { LessonRead, PackCheckRead, PackRead } from './types';
 
-export interface PackRead {
-  id: string; title: string; author: string; licence: string; version: string;
-  description: string | null; source: string | null; sha256: string; installed_at: string;
-  state: 'pending' | 'verifying' | 'verified' | 'failed' | 'unavailable'; reason: string | null;
-  lessons: { id: string; title: string; state: 'pending' | 'verified' | 'rejected'; failing_ply: number | null; reason: string | null }[];
-}
-export interface LessonRead {
-  id: string; title: string; pack_id: string; pack_title: string; author: string;
-  fen: string; objective: string; themes: string[];
-}
-export interface PackCheckRead {
-  accepted: boolean; fen: string; ply: number; reply: string | null; complete: boolean;
-  hints: string[]; explanation: string | null;
-}
 export const MAX_PACK_BYTES = 512 * 1024;
 async function request<T>(path: string, method = 'GET', body?: BodyInit): Promise<T> {
   const playerId = await ensurePlayerAuthorization(getOrCreatePlayerId());

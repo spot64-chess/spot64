@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { errorNotice } from './ErrorNotice';
 import { useEffect, useId, useRef, useState } from 'react';
-import { LessonPacksApi, type LessonRead, type PackCheckRead } from '../api/lessonPacks';
+import { LessonPacksApi } from '../api/lessonPacks';
+import type { LessonRead, PackCheckRead } from '../api/types';
 import { CoachBoard } from './CoachBoard';
 import { Button, Panel } from './Primitives';
 import './Study.css';

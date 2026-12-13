@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiRequestError } from '../api/client';
-import { RepertoireApi, type RepertoireRead } from '../api/repertoire';
+import { RepertoireApi } from '../api/repertoire';
+import type { RepertoireRead } from '../api/types';
 import { commitAnalysisMoves, createAnalysisTree } from './analysisTree';
 import { RepertoireStudy } from './RepertoireStudy';
 
