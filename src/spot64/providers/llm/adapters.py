@@ -14,13 +14,15 @@ from spot64.providers.llm.contracts import (
     GeneratedExplanation,
 )
 
-# Ollama ``num_ctx`` for narrator calls. The system prompt and slot list must
-# leave room for a NARRATOR_NUM_PREDICT-token answer.
-DEFAULT_OLLAMA_CONTEXT_TOKENS = 4096
-MIN_OLLAMA_CONTEXT_TOKENS = 2048
-MAX_OLLAMA_CONTEXT_TOKENS = 131072
 # The narrator's answer reserve: the narrator model's ``num_predict``.
 NARRATOR_NUM_PREDICT = 2048
+# Ollama ``num_ctx`` for narrator calls. A request may use what the answer
+# reserve leaves (``ollama_prompt_budget``). The smallest accepted context
+# leaves the prompt as many tokens as the answer; a smaller one would trim or
+# refuse requests that fit the default.
+DEFAULT_OLLAMA_CONTEXT_TOKENS = 4096
+MIN_OLLAMA_CONTEXT_TOKENS = 2 * NARRATOR_NUM_PREDICT
+MAX_OLLAMA_CONTEXT_TOKENS = 131072
 
 
 def ollama_prompt_budget(context_tokens: int) -> int:
