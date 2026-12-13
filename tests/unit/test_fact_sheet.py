@@ -26,6 +26,7 @@ from spot64.explanations.fact_sheet import (
     LessonFactSheet,
     TrimPriority,
     Unavailable,
+    drop_line,
     fact_ids,
     fact_sheet_from_board,
     fact_sheet_from_lesson,
@@ -162,11 +163,45 @@ def _lesson_with_lines(count: int) -> LessonFactSheet:
 def test_dropping_a_line_renumbers_nothing() -> None:
     sheet = fact_sheet_from_board(BOARDS[0])
     assert [line.line_id for line in sheet.lines][:3] == ["line-1", "line-2", "line-3"]
-    trimmed = _rebuilt(sheet, lines=(sheet.lines[0], sheet.lines[2]))
-    assert isinstance(trimmed, BoardFactSheet)
-    assert [(line.line_id, line.rank) for line in trimmed.lines] == [("line-1", 1), ("line-3", 3)]
+    trimmed = drop_line(sheet, "line-2")
+    assert [(line.line_id, line.rank) for line in trimmed.lines] == [
+        (line.line_id, line.rank) for line in sheet.lines if line.line_id != "line-2"
+    ]
+    assert trimmed.lines[1].rank == 3
     assert "line-3:1" in fact_ids(trimmed)
     assert not any(fact_id.startswith("line-2") for fact_id in fact_ids(trimmed))
+
+
+def test_dropping_lesson_lines_keeps_every_kept_reference_resolving() -> None:
+    lesson = _lesson_with_lines(3)
+    evidence = (
+        EvidenceFacts(evidence_id="top", kind="k", claim="c", line_ids=("L1", "L3")),
+        EvidenceFacts(evidence_id="lower", kind="k", claim="c", line_ids=("L2", "L3")),
+        EvidenceFacts(evidence_id="third", kind="k", claim="c", line_ids=("L3",)),
+    )
+    sheet = _rebuilt(lesson, evidence=evidence)
+    assert isinstance(sheet, LessonFactSheet)
+    without_third = drop_line(sheet, "L3")
+    assert [(item.evidence_id, item.line_ids) for item in without_third.evidence] == [
+        ("top", ("L1",)),
+        ("lower", ("L2",)),
+    ]
+    assert trim_priorities(without_third)["L2"] == TrimPriority("line", 2)
+    without_lower = drop_line(without_third, "L2")
+    assert [(item.evidence_id, item.line_ids) for item in without_lower.evidence] == [
+        ("top", ("L1",))
+    ]
+    with pytest.raises(ValueError, match="never dropped"):
+        drop_line(without_lower, "L1")
+
+    # Every benchmark lesson's evidence cites L1 with lower lines; dropping the
+    # lower lines, last first, leaves every sheet valid and L1 untouched.
+    for facts in LESSONS:
+        sheet = fact_sheet_from_lesson(facts)
+        for line in reversed(sheet.lines[1:]):
+            sheet = drop_line(sheet, line.line_id)
+        assert [line.line_id for line in sheet.lines] == [line.line_id for line in facts.lines[:1]]
+        assert all(set(item.line_ids) <= {"L1"} for item in sheet.evidence)
 
 
 def test_a_sheet_rejects_dangling_and_repeated_references() -> None:

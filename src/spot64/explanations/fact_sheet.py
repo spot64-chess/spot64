@@ -8,8 +8,8 @@ The JSON Schema is stored at ``schemas/fact-sheet.schema.json`` (regenerate
 with ``uv run python -m spot64.explanations.fact_sheet``).
 
 Missing values. A value an engine search or the factor module did not produce
-is ``{"status": "unavailable"}``, never absent and never a made-up number.
-An absent field states a fact instead: the move captured nothing, the line was
+is ``{"status": "unavailable"}``, never null and never a made-up number.
+A null field states a fact instead: the move captured nothing, the line was
 not cut, the evidence names no tactic.
 
 Identity. Every fact has an ID (``fact_ids``) taken from its source document:
@@ -17,7 +17,8 @@ Identity. Every fact has an ID (``fact_ids``) taken from its source document:
 (``L1``, ``line-1``), ``LINE:PLY`` for a move of a line, an evidence ID, and
 ``factors`` or ``LINE:factors`` for a factor measurement. Removing a fact
 never renumbers another: a sheet may hold ``L1`` and ``L3`` without ``L2``,
-and each line keeps its ``rank``.
+and each line keeps its ``rank``. ``drop_line`` removes a line: evidence that
+stays stops citing it, and evidence that cited only dropped lines goes too.
 
 Trimming. Every fact has a trim priority (``trim_priorities``). A request
 over its size budget drops facts level by level in ``TRIM_ORDER`` and, within
@@ -173,7 +174,7 @@ def _check_lines(lines: tuple[SheetLine, ...]) -> None:
 
 
 class LessonFactSheet(_Facts):
-    """Every fact a lesson request may state."""
+    """Every fact a lesson request may state; scores are from the learner's point of view."""
 
     schema_version: Literal["fact-sheet/1"]
     kind: Literal["lesson"]
@@ -194,7 +195,7 @@ class LessonFactSheet(_Facts):
 
 
 class BoardFactSheet(_Facts):
-    """Every fact an Analysis Board request may state."""
+    """Every fact an Analysis Board request may state; scores are from the side to move."""
 
     schema_version: Literal["fact-sheet/1"]
     kind: Literal["board"]
@@ -309,6 +310,30 @@ def fact_sheet_from_board(facts: BoardLinesFacts) -> BoardFactSheet:
         ),
         lines=tuple(_board_line(line) for line in facts.lines),
     )
+
+
+def drop_line[S: (LessonFactSheet, BoardFactSheet)](sheet: S, line_id: str) -> S:
+    """``sheet`` without line ``line_id``; no other fact is renumbered.
+
+    Evidence that stays stops citing the line; evidence that cited only dropped
+    lines is dropped with it. The top line is core and is never dropped.
+    """
+    line = next((line for line in sheet.lines if line.line_id == line_id), None)
+    if line is None:
+        raise ValueError(f"No line {line_id}")
+    if line.rank == 1:
+        raise ValueError("The top line is core and is never dropped")
+    lines = tuple(line for line in sheet.lines if line.line_id != line_id)
+    if isinstance(sheet, BoardFactSheet):
+        return sheet.model_validate({**dict(sheet), "lines": lines})
+    evidence = []
+    for item in sheet.evidence:
+        cited = tuple(cited for cited in item.line_ids if cited != line_id)
+        if cited == item.line_ids:
+            evidence.append(item)
+        elif cited:
+            evidence.append(item.model_copy(update={"line_ids": cited}))
+    return sheet.model_validate({**dict(sheet), "lines": lines, "evidence": tuple(evidence)})
 
 
 # --- Identity and trim priority -----------------------------------------------------

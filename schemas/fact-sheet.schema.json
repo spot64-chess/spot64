@@ -2,7 +2,7 @@
   "$defs": {
     "BoardFactSheet": {
       "additionalProperties": false,
-      "description": "Every fact an Analysis Board request may state.",
+      "description": "Every fact an Analysis Board request may state; scores are from the side to move.",
       "properties": {
         "schema_version": {
           "const": "fact-sheet/1",
@@ -266,7 +266,7 @@
           "type": "string"
         },
         "centipawns": {
-          "description": "Learner's point of view: positive favours the learner.",
+          "description": "From the document's point of view (the learner in a lesson, the side to move on the Analysis Board): positive favours that side.",
           "title": "Centipawns",
           "type": "integer"
         },
@@ -598,7 +598,7 @@
     },
     "LessonFactSheet": {
       "additionalProperties": false,
-      "description": "Every fact a lesson request may state.",
+      "description": "Every fact a lesson request may state; scores are from the learner's point of view.",
       "properties": {
         "schema_version": {
           "const": "fact-sheet/1",
@@ -933,7 +933,7 @@
           "type": "string"
         },
         "mate_in": {
-          "description": "Full moves to mate. Positive: the learner mates. Negative: the learner is mated.",
+          "description": "Full moves to mate, from the document's point of view. Positive: that side mates. Negative: that side is mated.",
           "title": "Mate In",
           "type": "integer"
         },

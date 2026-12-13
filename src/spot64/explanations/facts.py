@@ -80,15 +80,18 @@ class _Facts(BaseModel):
 
 class CentipawnEvaluation(_Facts):
     status: Literal["centipawns"]
-    centipawns: int = Field(description="Learner's point of view: positive favours the learner.")
+    centipawns: int = Field(
+        description="From the document's point of view (the learner in a lesson, the side to "
+        "move on the Analysis Board): positive favours that side."
+    )
     source: EvaluationSource
 
 
 class MateEvaluation(_Facts):
     status: Literal["mate"]
     mate_in: int = Field(
-        description="Full moves to mate. Positive: the learner mates. Negative: the learner is "
-        "mated."
+        description="Full moves to mate, from the document's point of view. Positive: that side "
+        "mates. Negative: that side is mated."
     )
     source: EvaluationSource
 

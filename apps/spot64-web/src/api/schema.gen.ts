@@ -1909,7 +1909,7 @@ export interface components {
         CentipawnEvaluation: {
             /**
              * Centipawns
-             * @description Learner's point of view: positive favours the learner.
+             * @description From the document's point of view (the learner in a lesson, the side to move on the Analysis Board): positive favours that side.
              */
             centipawns: number;
             /**
@@ -3245,7 +3245,7 @@ export interface components {
         MateEvaluation: {
             /**
              * Mate In
-             * @description Full moves to mate. Positive: the learner mates. Negative: the learner is mated.
+             * @description Full moves to mate, from the document's point of view. Positive: that side mates. Negative: that side is mated.
              */
             mate_in: number;
             /**
