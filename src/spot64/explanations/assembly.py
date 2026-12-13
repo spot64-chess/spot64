@@ -34,10 +34,9 @@ from spot64.explanations.citations import lesson_citations
 from spot64.explanations.fact_sheet import (
     LessonFactSheet,
     fact_sheet_from_lesson,
-    trimmed_sheets,
     verified_lines_by_evidence,
 )
-from spot64.explanations.facts import NarratorFactsError, build_narrator_facts
+from spot64.explanations.facts import build_narrator_facts
 from spot64.explanations.lesson_frames import (
     LessonFrameOffers,
     lesson_frame_menus,
@@ -55,9 +54,8 @@ from spot64.explanations.validator import (
     GroundedExplanationContext,
     GroundedExplanationValidationError,
     RejectionReason,
-    validate_generated_explanation,
 )
-from spot64.explanations.voice import DEFAULT_NARRATOR_VOICE, NarratorVoice, with_voice
+from spot64.explanations.voice import DEFAULT_NARRATOR_VOICE, NarratorVoice
 from spot64.learning.evidence.models import Evidence
 from spot64.providers.llm import ExplanationRequest, LLMMessage, LLMProviderError
 from spot64.providers.llm.adapters import (
@@ -255,84 +253,6 @@ def grounding_context_for(
     return _grounding_context(sheet, evidence, fen)
 
 
-def slot_rules(names: str, example: str) -> str:
-    """Instructions for wording a lesson from its verified slots."""
-    return (
-        f"Use exact listed slots for chess facts, e.g. {names}. Each expands to a complete "
-        "fact. Name one illustrative move per line. Use fact slots to explain later moves.\n"
-        "- Outside slots use plain words. Omit moves, squares, pieces, colours, numbers "
-        "and evaluations unless explicitly allowed as plain words.\n"
-        "- Name a cause only through a {factor:...} slot. With no factor slot, name no "
-        "cause.\n"
-        f"- Use only slot names the slot list holds. {example}"
-    )
-
-
-NARRATOR_SYSTEM_PROMPT = (
-    "You explain one chess mistake to the learner who made it. Code computed every fact "
-    "with the board library, the chess engine and the factor module; you only choose plain "
-    "words around them.\n"
-    "- "
-    + slot_rules(
-        "{played} or {line:L1}",
-        "The slot list ends with an example claim text.",
-    )
-    + "\n"
-    "Answer with claims. Each claim: text (one or two plain sentences with slots), "
-    "evidence_ref (the quoted evidence_ref of an evidence item, never a line id), line [], "
-    'certainty "observed", disclosure_level 1. Call the learner "you" and the other side '
-    '"your opponent".'
-)
-
-
-def narrator_system_prompt(voice: NarratorVoice = DEFAULT_NARRATOR_VOICE) -> str:
-    """NARRATOR_SYSTEM_PROMPT with the voice fragment as its last line."""
-    return with_voice(NARRATOR_SYSTEM_PROMPT, voice)
-
-
-def _explanation_request(
-    sheet: LessonFactSheet, voice: NarratorVoice = DEFAULT_NARRATOR_VOICE
-) -> ExplanationRequest:
-    return ExplanationRequest(
-        messages=(
-            LLMMessage(role="system", content=narrator_system_prompt(voice)),
-            LLMMessage(role="user", content=lesson_slot_catalogue(sheet).prompt()),
-        )
-    )
-
-
-async def _attempt_grounded_generation(
-    provider: LLMExplanationProvider,
-    diagnosis: Diagnosis,
-    evidence: Sequence[Evidence],
-    fen: str,
-    template_explanation: Explanation,
-    voice: NarratorVoice = DEFAULT_NARRATOR_VOICE,
-    sentence_proofs: StoredSentenceProofs | None = None,
-) -> tuple[Explanation, ExplanationOutcome]:
-    model = provider.model_identity
-    try:
-        full = fact_sheet_from_lesson(build_narrator_facts(diagnosis, evidence, fen))
-    except NarratorFactsError as error:
-        logger.warning("Narrator facts unavailable: %s", error)
-        return template_explanation, ExplanationOutcome("invalid_evidence", model)
-    # The request and the validator read the same, possibly trimmed, fact sheet.
-    sheet, request = fitted(
-        ((sheet, _explanation_request(sheet, voice)) for sheet in trimmed_sheets(full)),
-        lambda candidate: candidate[1],
-        prompt_token_budget(provider),
-    )
-    context = _grounding_context(sheet, evidence, fen)
-    try:
-        generated = await provider.generate(request)
-        explanation = validate_generated_explanation(
-            generated, context, sentence_proofs=sentence_proofs
-        )
-    except (GroundedExplanationValidationError, LLMProviderError) as error:
-        return template_explanation, outcome_for_failure(error, model)
-    return explanation, ExplanationOutcome("accepted", model)
-
-
 _FRAME_CHOICE_STYLE: Mapping[NarratorVoice, str] = {
     "coach": "Choose a short, helpful explanation. Use an opener only if it helps.",
     "terse": "Choose the fewest sentences needed. Skip the opener.",
@@ -456,8 +376,6 @@ async def run_with_explanation_provider[T](
     client: httpx.AsyncClient | None,
     voice: NarratorVoice | None = None,
     deadline: float | None = None,
-    attempt_local_frames: Callable[[LLMExplanationProvider, NarratorVoice], Awaitable[T]]
-    | None = None,
 ) -> T:
     """Run ``attempt`` with the configured provider and voice, else return ``template_result``.
 
@@ -484,7 +402,7 @@ async def run_with_explanation_provider[T](
             if isinstance(inner, LocalOllamaExplanationProvider)
             else LocalOllamaLimits.from_environment(environment_values)
         )
-        return await (attempt_local_frames or attempt)(
+        return await attempt(
             _BudgetedProvider(local_provider, limits.operation_seconds, deadline),
             voice or local_voice,
         )
@@ -493,8 +411,6 @@ async def run_with_explanation_provider[T](
     if config.provider == "template":
         return template_result
     operator_voice = voice or config.voice
-    if config.provider == "ollama" and attempt_local_frames is not None:
-        attempt = attempt_local_frames
 
     if client is not None:
         provider = create_llm_provider(config, client=client, environment=environment_values)
@@ -530,9 +446,9 @@ async def resolve_explanation(
 
     Always computes the deterministic template explanation first -- it is the
     floor every diagnosis falls back to. Explicit operator configuration takes
-    precedence over the owner's installation-local model. Both are subject to
-    separate grounding boundaries: local models select checked sentences, while
-    hosted models retain the checked slot wording path.
+    precedence over the owner's installation-local model. Every model, local,
+    operator Ollama or hosted, only selects checked sentences (``_attempt_frame_choice``);
+    no model writes lesson prose.
 
     ``client`` lets a caller (tests, or a host that already owns a shared
     client) supply one; when omitted, a client is opened and closed for the
@@ -550,16 +466,6 @@ async def resolve_explanation(
         nonlocal started
         record_narrator_attempt("lesson")
         started = True
-        return await _attempt_grounded_generation(
-            provider, diagnosis, evidence, fen, template_explanation, chosen, sentence_proofs
-        )
-
-    async def attempt_frames(
-        provider: LLMExplanationProvider, chosen: NarratorVoice
-    ) -> tuple[Explanation, ExplanationOutcome]:
-        nonlocal started
-        record_narrator_attempt("lesson")
-        started = True
         return await _attempt_frame_choice(
             provider, diagnosis, evidence, fen, template_explanation, chosen, sentence_proofs
         )
@@ -572,7 +478,6 @@ async def resolve_explanation(
         client=client,
         voice=voice,
         deadline=deadline,
-        attempt_local_frames=attempt_frames,
     )
     # LessonSpec 1.0 keeps the rule-built text beside a narrated one.
     explanation.deterministic_text = template_explanation.text

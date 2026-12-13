@@ -12,19 +12,12 @@ import pytest
 from spot64.explanations.request_budget import PROMPT_TOKEN_TARGET, estimated_prompt_tokens
 from spot64.explanations.voice import NARRATOR_VOICES, NarratorVoice
 from spot64.providers.llm import ExplanationRequest, LLMMessage
-from tests.helpers.narrator.prompt_tokens import board_requests, lesson_requests
+from tests.helpers.narrator.prompt_tokens import board_requests
 
 
 def test_the_estimate_rounds_up() -> None:
     request = ExplanationRequest(messages=(LLMMessage(role="user", content="x" * 25),))
     assert estimated_prompt_tokens(request) == 11
-
-
-@pytest.mark.parametrize("voice", NARRATOR_VOICES)
-def test_every_lesson_prompt_is_under_the_target(voice: NarratorVoice) -> None:
-    for position_id, request in lesson_requests(voice).items():
-        assert [m.role for m in request.messages] == ["system", "user"], position_id
-        assert estimated_prompt_tokens(request) < PROMPT_TOKEN_TARGET, position_id
 
 
 @pytest.mark.parametrize("voice", NARRATOR_VOICES)
@@ -36,5 +29,5 @@ def test_every_board_prompt_is_under_the_target(count: int, voice: NarratorVoice
 
 
 def test_no_facts_json_in_the_prompt() -> None:
-    for request in (*lesson_requests().values(), *board_requests().values()):
+    for request in board_requests().values():
         assert "schema_version" not in "".join(m.content for m in request.messages)

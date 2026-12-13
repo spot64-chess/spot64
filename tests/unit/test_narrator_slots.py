@@ -1,4 +1,4 @@
-"""Slot narration: the model writes prose, code writes every chess token.
+"""Slot-based claim validation: code renders every checked chess token.
 
 A claim on the slot path passes only if every slot names a fact listed for its
 evidence item and the prose outside the slots holds no chess content. The
@@ -18,7 +18,6 @@ from chess_lesson_spec import Diagnosis, ExplanationClaim
 
 from spot64.chess.analysis.models import EngineAnalysis, StoredSentenceProofs
 from spot64.explanations import assembly
-from spot64.explanations.assembly import resolve_explanation
 from spot64.explanations.board_lines import (
     board_slot_catalogue,
     board_slot_grounding,
@@ -42,7 +41,7 @@ from spot64.explanations.validator import (
     validate_generated_explanation,
 )
 from spot64.learning.evidence.models import Evidence
-from spot64.providers.llm import ExplanationRequest, GeneratedExplanation
+from spot64.providers.llm import GeneratedExplanation
 from tests.unit.test_board_lines import POSITIONS
 from tests.unit.test_board_lines import _facts as _board_facts
 from tests.unit.test_claim_text_grounding import ADVERSARIAL, CORRECT
@@ -469,19 +468,6 @@ def test_every_free_prose_grammar_text_is_rejected_on_the_slot_path(text: str, _
 # --- Fuzzed positions ----------------------------------------------------------------
 
 
-class _Provider:
-    model_identity = "ollama/fixture"
-
-    def __init__(self, claims: tuple[ExplanationClaim, ...]) -> None:
-        self.claims = claims
-        self.requests: list[ExplanationRequest] = []
-
-    async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
-        self.requests.append(request)
-        return GeneratedExplanation(claims=self.claims)
-
-
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "texts",
     [
@@ -492,24 +478,14 @@ class _Provider:
         ("{best} cuts off its escape.",),
     ],
 )
-async def test_unread_pronouns_in_separate_claims_use_the_template(
-    texts: tuple[str, ...],
-    hosted_lesson_options,
-) -> None:
-    diagnosis, evidence = _missed_capture()
-    evidence_id = diagnosis.evidence_refs[0]
-    provider = _Provider(tuple(_claim(text, evidence_id) for text in texts))
-
-    explanation, outcome = await resolve_explanation(
-        diagnosis, evidence, _FEN, **hosted_lesson_options(provider)
-    )
-
-    assert outcome.kind == "rejected"
-    assert outcome.reason == "unrecognised_claim"
-    assert explanation.text == explanation.deterministic_text
+def test_unread_pronouns_in_separate_claims_are_rejected(texts: tuple[str, ...]) -> None:
+    context, evidence_id = _context()
+    generated = GeneratedExplanation(claims=tuple(_claim(text, evidence_id) for text in texts))
+    with pytest.raises(GroundedExplanationValidationError) as raised:
+        validate_generated_explanation(generated, context)
+    assert raised.value.reason == "unrecognised_claim"
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("text", "reason"),
     [
@@ -520,36 +496,14 @@ async def test_unread_pronouns_in_separate_claims_use_the_template(
         ("{capture:best}\nwhich now runs away.", "unrecognised_claim"),
     ],
 )
-async def test_newlines_preserve_claim_context(
-    text: str,
-    reason: str,
-    hosted_lesson_options,
-) -> None:
-    diagnosis, evidence = _missed_capture()
-    provider = _Provider((_claim(text, diagnosis.evidence_refs[0]),))
+def test_newlines_preserve_claim_context(text: str, reason: str) -> None:
+    assert _reason(text) == reason
 
-    explanation, outcome = await resolve_explanation(
-        diagnosis, evidence, _FEN, **hosted_lesson_options(provider)
+
+def test_a_new_sentence_after_a_line_break_is_not_a_relative_clause() -> None:
+    assert _render("{capture:best}\nThat was a {mistake}.") == (
+        "Bxg5 captures the black queen on g5\nThat was a Missed capture."
     )
-
-    assert outcome.kind == "rejected"
-    assert outcome.reason == reason
-    assert explanation.text == explanation.deterministic_text
-
-
-@pytest.mark.asyncio
-async def test_a_new_sentence_after_a_line_break_is_not_a_relative_clause(
-    hosted_lesson_options,
-) -> None:
-    diagnosis, evidence = _missed_capture()
-    claim = _claim("{capture:best}\nThat was a {mistake}.", diagnosis.evidence_refs[0])
-
-    explanation, outcome = await resolve_explanation(
-        diagnosis, evidence, _FEN, **hosted_lesson_options(_Provider((claim,)))
-    )
-
-    assert outcome.kind == "accepted"
-    assert explanation.text != explanation.deterministic_text
 
 
 def _random_line(board: chess.Board, rng: random.Random, plies: int) -> list[str]:
@@ -634,10 +588,7 @@ def _render_each_slot(
     return " ".join(rendered)
 
 
-@pytest.mark.asyncio
-async def test_slots_render_and_the_template_floor_holds_on_3000_fuzzed_positions(
-    hosted_lesson_options,
-) -> None:
+def test_slots_render_and_raw_san_is_rejected_on_3000_fuzzed_positions() -> None:
     rng = random.Random(386)
     checked = 0
     while checked < 3000:
@@ -654,14 +605,9 @@ async def test_slots_render_and_the_template_floor_holds_on_3000_fuzzed_position
         for slot in slots.values():
             assert slot.value
             assert slot.value.lower() in rendered.lower()
-        if True:
-            template, _ = await resolve_explanation(diagnosis, [evidence], fen, environment={})
-            provider = _Provider((_claim(f"{slots['played'].value} was the mistake.", "ev_fuzz"),))
-            explanation, _ = await resolve_explanation(
-                diagnosis, [evidence], fen, **hosted_lesson_options(provider)
-            )
-            assert explanation == template
-            assert len(provider.requests) == 1
+        assert _reason(f"{slots['played'].value} was the mistake.", context) == (
+            "chess_token_outside_slot"
+        )
         checked += 1
 
 

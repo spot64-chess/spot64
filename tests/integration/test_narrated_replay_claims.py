@@ -1,4 +1,4 @@
-"""A new narrated claim keeps its replay through the real analysis path (#230).
+"""Saved legacy narration and new frame choices keep their replay (#230).
 
 Edited saved text loses the replay and keeps its words: the approved fallback.
 
@@ -15,32 +15,38 @@ import copy
 import json
 import os
 import re
-from collections.abc import Iterator
-from functools import partial
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
 import chess
 import pytest
+from chess_lesson_spec import Diagnosis, Explanation, ExplanationClaim
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
 import spot64.chess.analysis.jobs as jobs
-from spot64.chess.analysis.models import EngineAnalysis, PersistedLessonOpportunity
+from spot64.chess.analysis.models import (
+    EngineAnalysis,
+    PersistedLessonOpportunity,
+    StoredSentenceProofs,
+)
 from spot64.chess.games.models import Game
+from spot64.explanations.assembly import ExplanationOutcome, grounding_context_for
 from spot64.explanations.move_text import DisplayedLine
 from spot64.explanations.score_text import supports_stated_score
 from spot64.explanations.settings import OPERATOR_LLM_CONFIG, LocalNarratorProvider
+from spot64.explanations.validator import validate_generated_explanation
 from spot64.learning.diagnosis.detectors.registration import register_seeded_detectors
+from spot64.learning.evidence.models import Evidence
 from spot64.learning.plugins.registry import PluginRegistry
-from spot64.providers.llm import ExplanationRequest, GeneratedExplanation
+from spot64.providers.llm import GeneratedExplanation
 from spot64.providers.llm.contracts import FrameChoiceRequest
 from spot64.providers.stockfish.adapter import StockfishAdapter
 
 # 1. f3 e5 2. g4 Qh4#, the review's game, and its mirror 1. g4 e5 2. f3 Qh4#.
 FOOLS_MATE = ["f2f3", "e7e5", "g2g4", "d8h4"]
 MIRRORED = ["g2g4", "e7e5", "f2f3", "d8h4"]
-_LINE = re.compile(r"\{line:(L\d+)\} = .*\[moves for reference: (?P<moves>[^\]]*)\]")
 _SEARCHES = Path(__file__).parents[1] / "fixtures/narrated_replay_searches.json"
 _RECORD = "SPOT64_RECORD_NARRATED_SEARCHES"
 
@@ -118,51 +124,43 @@ def _stockfish_18(monkeypatch: pytest.MonkeyPatch, _recorded_searches: dict[str,
     monkeypatch.setattr(StockfishAdapter, "analysis_identity", identity)
 
 
-class _Narrator:
-    """Only the model's generate is a stub. Validation and saving are real."""
-
-    model_identity = "openai/replay-fixture"
-
-    def __init__(self, template: str) -> None:
-        self.template = template
-
-    async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
-        slots = request.messages[-1].content
-        found = re.search(r'evidence_ref "(ev_[^"]+)"', slots)
-        assert found is not None
-        text = self.template
-        if wanted := re.search(r"\{move:\?:(\w+)\}", text):
-            # Stockfish chooses the lines. Name the line that holds the move.
-            label, index = next(
-                (match[1], plies.index(wanted[1]) + 1)
-                for match in _LINE.finditer(slots)
-                if wanted[1]
-                in (plies := [re.sub(r"^\d+\.+", "", w) for w in match["moves"].split()])
-            )
-            text = text.replace(wanted[0], f"{{move:{label}:{index}}}")
-        return GeneratedExplanation.model_validate(
-            {
-                "claims": [
-                    {
-                        "text": text,
-                        "evidence_ref": found[1],
-                        "line": [],
-                        "certainty": "observed",
-                        "disclosure_level": 1,
-                    }
-                ]
-            }
-        )
-
-
 @pytest.fixture
-def hosted_job(monkeypatch: pytest.MonkeyPatch, hosted_lesson_options):
+def legacy_narrated_job(monkeypatch: pytest.MonkeyPatch) -> Callable[[str], None]:
+    """Have the real job persist the explanation and proofs a legacy lesson saved."""
+
     def install(template: str) -> None:
-        monkeypatch.setattr(
-            jobs,
-            "resolve_explanation",
-            partial(jobs.resolve_explanation, **hosted_lesson_options(_Narrator(template))),
-        )
+        async def legacy_explanation(
+            diagnosis: Diagnosis,
+            evidence: list[Evidence],
+            fen: str,
+            *,
+            sentence_proofs: StoredSentenceProofs,
+            **_: object,
+        ) -> tuple[Explanation, ExplanationOutcome]:
+            context = grounding_context_for(diagnosis, evidence, fen)
+            evidence_id = diagnosis.evidence_refs[0]
+            text = template
+            if wanted := re.search(r"\{move:\?:(\w+)\}", template):
+                assert context.slots is not None
+                # Prefer the earliest occurrence; the same SAN can recur deeper in a line.
+                slot = min(
+                    (
+                        slot
+                        for slot in context.slots.slots_for(evidence_id).values()
+                        if slot.name.startswith("move:") and slot.value == wanted[1]
+                    ),
+                    key=lambda slot: len(slot.citation),
+                )
+                text = text.replace(wanted[0], "{" + slot.name + "}")
+            claim = ExplanationClaim(
+                text=text, evidence_ref=evidence_id, certainty="observed", disclosure_level=1
+            )
+            explanation = validate_generated_explanation(
+                GeneratedExplanation(claims=(claim,)), context, sentence_proofs=sentence_proofs
+            )
+            return explanation, ExplanationOutcome("accepted", "openai/replay-fixture")
+
+        monkeypatch.setattr(jobs, "resolve_explanation", legacy_explanation)
 
     return install
 
@@ -205,16 +203,16 @@ def hosted_job(monkeypatch: pytest.MonkeyPatch, hosted_lesson_options):
         (MIRRORED, "{move:?:Nf3} develops calmly.", "Nf3 develops calmly.", "Nf3"),
     ],
 )
-async def test_new_narrated_claim_keeps_its_replay(
+async def test_saved_legacy_narrated_claim_keeps_its_replay(
     client: TestClient,
     db_session: Session,
-    hosted_job,
+    legacy_narrated_job: Callable[[str], None],
     moves: list[str],
     template: str,
     shown: str,
     line: str | None,
 ) -> None:
-    hosted_job(template)
+    legacy_narrated_job(template)
     game, token = await _analyse(client, db_session, moves)
     lessons = _lesson_response(client, game, token)["lessons"]
     assert len(lessons) == 1
@@ -235,9 +233,9 @@ async def test_new_narrated_claim_keeps_its_replay(
 async def test_edited_saved_text_falls_back_to_text_only(
     client: TestClient,
     db_session: Session,
-    hosted_job,
+    legacy_narrated_job: Callable[[str], None],
 ) -> None:
-    hosted_job("{move:?:e4} is the better move.")
+    legacy_narrated_job("{move:?:e4} is the better move.")
     game, token = await _analyse(client, db_session, FOOLS_MATE)
     opportunity = db_session.exec(
         select(PersistedLessonOpportunity).where(PersistedLessonOpportunity.game_id == game.id)

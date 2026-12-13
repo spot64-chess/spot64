@@ -18,8 +18,6 @@ from spot64.chess.analysis.models import EngineAnalysis
 from spot64.explanations import assembly
 from spot64.explanations.assembly import (
     ExplanationOutcome,
-    _BudgetedProvider,
-    _explanation_request,
     _grounding_context,
     _lesson_frame_request,
     narrator_counts,
@@ -190,8 +188,6 @@ def test_trimming_is_deterministic() -> None:
     def requests() -> list[str]:
         out = []
         for lesson in LESSONS[:10]:
-            for sheet in trimmed_sheets(lesson.sheet):
-                out.append(_explanation_request(sheet, "coach").model_dump_json())
             for menu in lesson_frame_menus(lesson.diagnosis, lesson.evidence, lesson.fen):
                 out.append(_lesson_frame_request(menu, "coach").model_dump_json())
         facts = _board("start")
@@ -201,31 +197,6 @@ def test_trimming_is_deterministic() -> None:
         return out
 
     assert requests() == requests()
-
-
-@pytest.mark.asyncio
-async def test_an_oversized_hosted_lesson_request_is_trimmed_to_its_budget() -> None:
-    lesson = _lesson_with_lines_and_factors()
-    requests = [_explanation_request(sheet, "coach") for sheet in trimmed_sheets(lesson.sheet)]
-    # Room for the request without factors and the last line's tail, not the full one.
-    budget = estimated_prompt_tokens(requests[2])
-    assert budget < estimated_prompt_tokens(requests[0])
-    model = _Model(budget)
-    explanation, outcome = await assembly._attempt_grounded_generation(
-        model,
-        lesson.diagnosis,
-        lesson.evidence,
-        lesson.fen,
-        Explanation(text="Built-in."),
-        "coach",
-    )
-    (sent,) = model.requests
-    assert isinstance(sent, ExplanationRequest)
-    assert estimated_prompt_tokens(sent) <= budget
-    # The most complete request within the budget.
-    assert sent == next(r for r in requests if estimated_prompt_tokens(r) <= budget)
-    assert "{factor:" not in sent.messages[1].content
-    assert (explanation.text, outcome.kind) == ("Built-in.", "provider_error")
 
 
 @pytest.mark.asyncio
@@ -287,13 +258,6 @@ async def test_a_request_still_over_its_budget_is_refused_before_dispatch() -> N
     assert after.not_attempted_by_reason["request_too_large"] == (
         before.not_attempted_by_reason.get("request_too_large", 0) + 1
     )
-
-    hosted = _BudgetedProvider(model, 30, None)
-    _, outcome = await assembly._attempt_grounded_generation(
-        hosted, lesson.diagnosis, lesson.evidence, lesson.fen, Explanation(text="Built-in.")
-    )
-    assert model.requests == []
-    assert outcome == ExplanationOutcome("not_attempted", MODEL, "request_too_large")
 
     facts = _board("start", 4)
     resolved = await resolve_board_lines_explanation(facts, local_provider=model, environment={})
