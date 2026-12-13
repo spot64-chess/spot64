@@ -11,7 +11,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from fastapi import FastAPI
-from fastapi.routing import APIRoute
+from fastapi.routing import APIRoute, iter_route_contexts
 
 
 def _references(node: object, schemas: dict[str, Any], found: set[str]) -> set[str]:
@@ -64,16 +64,22 @@ def require_response_fields(
 
 
 def _partial_operations(app: FastAPI) -> set[tuple[str, str]]:
+    """Operations whose responses can leave out fields the schema lists."""
+    # Included routers are wrapped in app.routes; FastAPI's own schema
+    # generation reads their routes through the same contexts.
     return {
-        (route.path_format, method.lower())
-        for route in app.routes
-        if isinstance(route, APIRoute)
+        (context.path_format, method.lower())
+        for context in iter_route_contexts(app.routes)
+        if isinstance(context.original_route, APIRoute)
+        and context.path_format is not None
         and (
-            route.response_model_exclude_none
-            or route.response_model_exclude_unset
-            or route.response_model_exclude_defaults
+            context.response_model_exclude_none
+            or context.response_model_exclude_unset
+            or context.response_model_exclude_defaults
+            or context.response_model_include is not None
+            or context.response_model_exclude is not None
         )
-        for method in route.methods or ()
+        for method in context.methods or ()
     }
 
 
