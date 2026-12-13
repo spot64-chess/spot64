@@ -7071,7 +7071,18 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Consent */
+                    consent: boolean;
+                    /** Model */
+                    model: string | null;
+                    /** Voice */
+                    voice?: ("coach" | "terse" | "playful") | null;
+                };
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
