@@ -2533,7 +2533,7 @@ export interface components {
             changes: components["schemas"]["FactorChange"][];
             /**
              * Engine Swing Cp
-             * @description Engine score after the mistake minus before it, learner's view (Analysis Board: the side to move); mates count as large scores. Absent: no factor fact (the engine gave no direction).
+             * @description Engine score after the mistake minus before it, learner's view (Analysis Board: this line's score minus line 1's score, side to move's view); mates count as large scores. Absent: no factor fact (the engine gave no direction).
              */
             engine_swing_cp: number | null;
             /** Points */
