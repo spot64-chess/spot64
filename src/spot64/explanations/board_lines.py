@@ -69,10 +69,10 @@ from spot64.explanations.facts import (
     ColourName,
     Evaluation,
     LineEvaluationChange,
+    LineOutcome,
     MateEvaluation,
     Material,
     MoveFacts,
-    PieceOnSquare,
     StoredEvaluations,
     _colour_name,
     _Facts,
@@ -265,23 +265,6 @@ def _scored_legal_lines(
 
 
 # --- Facts -----------------------------------------------------------------------
-
-
-class LineOutcome(_Facts):
-    """What the whole line wins, loses or threatens, from python-chess replay."""
-
-    material_change: int = Field(
-        description="Pawn units the side to move wins (positive) or loses (negative) over the "
-        "line: captures and promotions (pawn 1, knight 3, bishop 3, rook 5, queen 9)."
-    )
-    material_at_end: Material
-    checks_by_side_to_move: int = Field(ge=0)
-    checks_by_opponent: int = Field(ge=0)
-    ends_in_checkmate: bool = False
-    ends_in_stalemate: bool = False
-    first_move_threats: tuple[PieceOnSquare, ...] = Field(
-        default=(), description="new_threats of the line's first move."
-    )
 
 
 class BoardLineFacts(_Facts):

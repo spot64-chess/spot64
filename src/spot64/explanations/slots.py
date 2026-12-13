@@ -32,6 +32,7 @@ from dataclasses import dataclass, field, replace
 import chess
 
 from spot64.explanations.claims import ClaimFacts, Prefix, factor_group
+from spot64.explanations.fact_sheet import PROMPT_CLAUSE_PLIES
 from spot64.explanations.factor_facts import FactorChange, FactorFacts
 from spot64.explanations.facts import (
     CentipawnEvaluation,
@@ -146,10 +147,10 @@ def chess_words_outside_slots(
     return None
 
 
-# Prompt layout: plies of a line shown in the prompt, and plies whose
-# clause slots ({capture:L:N} ...) the prompt lists. Validation is not limited.
+# Prompt layout: plies of a line shown in the prompt; PROMPT_CLAUSE_PLIES
+# (the fact sheet's) are the plies whose clause slots the prompt lists.
+# Validation is not limited.
 PROMPT_LINE_PLIES = 6
-PROMPT_CLAUSE_PLIES = 2
 
 
 @dataclass(frozen=True)

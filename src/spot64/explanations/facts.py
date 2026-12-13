@@ -119,7 +119,9 @@ class Material(_Facts):
     learner_advantage: int = Field(description="Learner's material minus the opponent's.")
 
 
-class MoveFacts(_Facts):
+class MoveFields(_Facts):
+    """Every board fact of one move; :class:`MoveFacts` and the fact sheet add its score."""
+
     ply: int = Field(ge=1, description="1 is the first move from the position before the mistake.")
     side: ColourName
     mover: Literal["learner", "opponent"]
@@ -137,6 +139,9 @@ class MoveFacts(_Facts):
         description="Opponent-of-mover pieces (not kings) attacked by the mover and not "
         "defended after this move that were not attacked-and-undefended before it.",
     )
+
+
+class MoveFacts(MoveFields):
     evaluation_after: Evaluation
 
 
@@ -191,6 +196,23 @@ class VerifiedLineFacts(_Facts):
     moves: tuple[MoveFacts, ...] = Field(min_length=1)
     evaluation_change: LineEvaluationChange | None = Field(
         default=None, description="Absent: the start or every move is unscored."
+    )
+
+
+class LineOutcome(_Facts):
+    """What the whole line wins, loses or threatens, from python-chess replay."""
+
+    material_change: int = Field(
+        description="Pawn units the side to move wins (positive) or loses (negative) over the "
+        "line: captures and promotions (pawn 1, knight 3, bishop 3, rook 5, queen 9)."
+    )
+    material_at_end: Material
+    checks_by_side_to_move: int = Field(ge=0)
+    checks_by_opponent: int = Field(ge=0)
+    ends_in_checkmate: bool = False
+    ends_in_stalemate: bool = False
+    first_move_threats: tuple[PieceOnSquare, ...] = Field(
+        default=(), description="new_threats of the line's first move."
     )
 
 
