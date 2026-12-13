@@ -12,7 +12,7 @@ import chess
 from anyio import from_thread
 from chess_lesson_spec import LessonSpec
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictInt
 from sqlalchemy import update
 from sqlmodel import Session, SQLModel, col, delete, select
 
@@ -123,8 +123,9 @@ class ExportRequest(BaseModel):
 
 
 class ExportArchive(BaseModel):
-    # Archives from before versioning omit this and read as 0.
-    archive_version: int = Field(default=0, ge=0)
+    # Archives from before versioning omit this and read as 0. Strict: an imported
+    # `true` or `"2"` is rejected, not coerced (guardrail 19).
+    archive_version: StrictInt = Field(default=0, ge=0)
     player: dict[str, Any] | None = None
     profile: dict[str, Any] | None = None
     onboarding: dict[str, Any] | None = None

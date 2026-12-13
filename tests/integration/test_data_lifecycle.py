@@ -222,6 +222,20 @@ def test_import_refuses_an_archive_from_a_newer_format(
     assert db_session.get(Player, player_id) is None
 
 
+@pytest.mark.parametrize("version", [True, "2", 1.0, -1])
+def test_import_rejects_an_archive_format_that_is_not_a_whole_number(
+    client: TestClient, db_session: Session, version: object
+) -> None:
+    player_id = "archive-format-not-a-number"
+    archive, access_token = export_then_delete_player_data(client, db_session, player_id)
+    archive["archive_version"] = version
+
+    response = client.post("/v1/imports", json=archive, headers=authorization_header(access_token))
+
+    assert response.status_code == 422
+    assert db_session.get(Player, player_id) is None
+
+
 def test_import_checks_the_token_before_the_archive_format(
     client: TestClient, db_session: Session
 ) -> None:
