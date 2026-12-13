@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LessonPacksApi, type LessonRead, type PackRead } from '../api/lessonPacks';
+import { LessonPacksApi } from '../api/lessonPacks';
+import type { LessonRead, PackRead } from '../api/types';
 import { LessonPacksPanel } from './LessonPacksPanel';
 import { PackLessonPlayer } from './PackLessonPlayer';
 

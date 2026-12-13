@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocalExplanationSettings } from './LocalExplanationSettings';
 import { acceptanceText, fallbackText } from './explanationAcceptanceText';
-import type { ExplanationAcceptance, ModelAcceptance } from '../api/explanationSettings';
+import type { ExplanationAcceptance, ModelAcceptance } from '../api/types';
 import { apiFetch } from '../platform';
 
 vi.mock('../platform', () => ({ apiBase: () => '/v1', apiFetch: vi.fn() }));
@@ -22,7 +22,7 @@ function response(body: unknown) {
 }
 
 function entry(fields: Partial<ModelAcceptance> & Pick<ModelAcceptance, 'model'>): ModelAcceptance {
-  return { current: false, tried: 0, passed: 0, rate: null, low: null, high: null, fallbacks: {}, ...fields };
+  return { current: false, tried: 0, passed: 0, rate: null, low: null, high: null, fallbacks: {}, rejections: {}, ...fields };
 }
 
 beforeEach(() => {

@@ -15,6 +15,19 @@ import type {
   OpeningFamilyRead,
   MissionCheckRead,
   HabitSummaryRead,
+  GoalEdit,
+  TargetStart,
+  TargetRefresh,
+  ExpectedPuzzleState,
+  PuzzleMoveCreate,
+  PuzzleHintCreate,
+  PuzzleExplanationCreate,
+  ProgressResetCreate,
+  GameDeleteCreate,
+  HealthHintRequest,
+  OpponentMoveCreate,
+  BotChoice,
+  PlayerProfileUpdate,
   GameCreate,
   GameAnalysisStatusRead,
   GameRead,
@@ -219,8 +232,6 @@ export class PuzzleConflictError extends ApiRequestError {
   }
 }
 
-type PuzzleExpectedState = { expected_cursor: number; expected_revision: number };
-
 interface PlayerRegistration {
   player: PlayerRead;
   issuedToken: boolean;
@@ -331,7 +342,10 @@ function getActivePlayerAuthorizationHeader(): Record<string, string> {
 }
 
 export class ApiClient {
-  private static async puzzleRequest<T>(path: string, method: 'GET' | 'POST', action: string, data?: object): Promise<T> {
+  private static async puzzleRequest<T>(
+    path: string, method: 'GET' | 'POST', action: string,
+    data?: PuzzleRunCreate | PuzzleMoveCreate | PuzzleHintCreate | ExpectedPuzzleState | PuzzleExplanationCreate,
+  ): Promise<T> {
     const response = await apiFetch(`${apiBase()}/puzzles${path}`, {
       method,
       headers: { ...getActivePlayerAuthorizationHeader(), ...(data ? { 'Content-Type': 'application/json' } : {}) },
@@ -378,15 +392,15 @@ export class ApiClient {
     return this.puzzleRequest(`/runs/${encodeURIComponent(runId)}`, 'GET', 'load the puzzle');
   }
 
-  static submitPuzzleMove(runId: string, body: PuzzleExpectedState & { move: string }): Promise<PuzzleRunRead> {
+  static submitPuzzleMove(runId: string, body: PuzzleMoveCreate): Promise<PuzzleRunRead> {
     return this.puzzleRequest(`/runs/${encodeURIComponent(runId)}/moves`, 'POST', 'check your puzzle move', body);
   }
 
-  static revealPuzzleHint(runId: string, body: PuzzleExpectedState & { step: 1 | 2 | 3 }): Promise<PuzzleRunRead> {
+  static revealPuzzleHint(runId: string, body: PuzzleHintCreate): Promise<PuzzleRunRead> {
     return this.puzzleRequest(`/runs/${encodeURIComponent(runId)}/hints`, 'POST', 'get a puzzle hint', body);
   }
 
-  static abandonPuzzleRun(runId: string, body: PuzzleExpectedState): Promise<PuzzleRunRead> {
+  static abandonPuzzleRun(runId: string, body: ExpectedPuzzleState): Promise<PuzzleRunRead> {
     return this.puzzleRequest(`/runs/${encodeURIComponent(runId)}/abandon`, 'POST', 'leave the puzzle', body);
   }
 
@@ -394,16 +408,16 @@ export class ApiClient {
     return this.puzzleRequest(`/runs/${encodeURIComponent(runId)}/review`, 'GET', 'load the puzzle solution');
   }
 
-  static explainPuzzleMove(runId: string, body: PuzzleExpectedState & { move: string; review_cursor?: number }): Promise<PuzzleMoveExplanationRead> {
+  static explainPuzzleMove(runId: string, body: PuzzleExplanationCreate): Promise<PuzzleMoveExplanationRead> {
     return this.puzzleRequest(`/runs/${encodeURIComponent(runId)}/explanations`, 'POST', 'explain the puzzle move', body);
   }
 
-  static async resetProgress(confirmation: string, deleteAllGames = false): Promise<ProgressResetRead> {
+  static async resetProgress(confirmation: ProgressResetCreate['confirmation'], deleteAllGames = false): Promise<ProgressResetRead> {
     const playerId = getActivePlayerId();
     const response = await apiFetch(`${apiBase()}/players/${encodeURIComponent(playerId)}/progress/reset`, {
       method: 'POST',
       headers: { ...getPlayerAuthorizationHeader(playerId), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ confirmation, delete_all_games: deleteAllGames }),
+      body: JSON.stringify({ confirmation, delete_all_games: deleteAllGames } satisfies ProgressResetCreate),
     });
     if (!response.ok) {
       const body = await readErrorBody(response);
@@ -555,7 +569,7 @@ export class ApiClient {
     return this.deleteGameRequest('/games/delete', 'POST', { game_ids: gameIds });
   }
 
-  private static async deleteGameRequest(path: string, method: 'DELETE' | 'POST', data?: object): Promise<GameDeletionRead> {
+  private static async deleteGameRequest(path: string, method: 'DELETE' | 'POST', data?: GameDeleteCreate): Promise<GameDeletionRead> {
     const response = await apiFetch(`${apiBase()}${path}`, {
       method,
       headers: { ...getActivePlayerAuthorizationHeader(), ...(data ? { 'Content-Type': 'application/json' } : {}) },
@@ -765,7 +779,7 @@ export class ApiClient {
     const response = await apiFetch(`${apiBase()}/play-sessions/${sessionId}/health-hint`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...getPlayerAuthorizationHeader(playerId) },
-      body: JSON.stringify({ player_id: playerId, fen }),
+      body: JSON.stringify({ player_id: playerId, fen } satisfies HealthHintRequest),
     });
     if (!response.ok) throw await playRequestError(response, 'record the health reading as a hint', 'Could not record the health reading as a hint');
     return await response.json() as HealthHintRead;
@@ -778,7 +792,7 @@ export class ApiClient {
         'Content-Type': 'application/json',
         ...getPlayerAuthorizationHeader(getActivePlayerId()),
       },
-      body: JSON.stringify({ expected_clock_version: expectedClockVersion }),
+      body: JSON.stringify({ expected_clock_version: expectedClockVersion } satisfies OpponentMoveCreate),
     });
     if (!response.ok) {
       throw await playRequestError(response, 'resume the opponent move', 'Failed to resume opponent move');
@@ -939,7 +953,7 @@ export class ApiClient {
     const response = await apiFetch(`${apiBase()}/players/${encodeURIComponent(playerId)}/profile`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', ...getPlayerAuthorizationHeader(playerId) },
-      body: JSON.stringify({ display_name: displayName }),
+      body: JSON.stringify({ display_name: displayName } satisfies PlayerProfileUpdate),
     });
     if (!response.ok) {
       throw await requestFailure(response, 'save your display name', `Failed to save display name: ${response.statusText}`);
@@ -959,7 +973,7 @@ export class ApiClient {
     playerId: string,
     path: string,
     method: 'GET' | 'POST',
-    data?: { goal: number } | { code: string } | Record<string, never>,
+    data?: GoalEdit | TargetStart | TargetRefresh,
   ): Promise<HabitSummaryRead> {
     const response = await apiFetch(`${apiBase()}/players/${encodeURIComponent(playerId)}/habit${path}`, {
       method,
@@ -994,7 +1008,7 @@ export class ApiClient {
     playerId: string,
     resource: 'onboarding' | 'bot-choice',
     method: 'POST' | 'PUT',
-    data: OnboardingAction | { bot_level: number },
+    data: OnboardingAction | BotChoice,
   ): Promise<PlayerOnboardingRead> {
     const response = await apiFetch(`${apiBase()}/players/${encodeURIComponent(playerId)}/${resource}`, {
       method,

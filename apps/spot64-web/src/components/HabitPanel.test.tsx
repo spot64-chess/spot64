@@ -241,7 +241,11 @@ describe('HabitPanel', () => {
   it('keeps the award historical with separate bounded absence wording and current invalidity', async () => {
     vi.mocked(ApiClient.getPlayerHabit).mockResolvedValue({ ...summary, targets: [{ ...target, status: 'invalidated',
       practice_count: 3, practice_game_count: 2, eligible_window_count: 5,
-      invalidity_reason: 'Supporting lesson retired', award: { awarded_at: '2026-11-12T12:00:00Z', game_ids: ['g1', 'g2', 'g3', 'g4', 'g5'] },
+      invalidity_reason: 'Supporting lesson retired', award: {
+        id: 'award-1', player_id: 'owner', target_id: target.id, code: target.code, policy_version: 'habit-v1',
+        window_start: 'g1', game_ids: ['g1', 'g2', 'g3', 'g4', 'g5'], awarded_at: '2026-11-12T12:00:00Z',
+        barrier_game_id: null, barrier_analysis_job_id: null, evidence: [],
+      },
     }] });
     render(<HabitPanel playerId="owner" patterns={patterns} />);
     expect(await screen.findByText('Practice goal reached')).toBeInTheDocument();

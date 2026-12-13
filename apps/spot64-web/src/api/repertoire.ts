@@ -1,51 +1,8 @@
 import { apiBase, apiFetch } from '../platform';
 import { requestFailure, ensurePlayerAuthorization, getOrCreatePlayerId, getPlayerAuthorizationHeader } from './client';
-import type { AnalysisTree } from '../components/analysisTree';
+import type { RepertoireAttemptInput, RepertoireAttemptRead, RepertoireDeviationReport, RepertoireImport, RepertoireRead } from './types';
 
-export interface RepertoireDecision {
-  node_id: number;
-  reviewed: boolean;
-  due: boolean;
-  next_review_at: string | null;
-}
-
-export interface RepertoireRead {
-  id: string;
-  title: string;
-  tree: AnalysisTree;
-  decisions: RepertoireDecision[];
-  total_decisions: number;
-  reviewed_decisions: number;
-  due_decisions: number;
-}
-
-export interface RepertoireAttemptInput {
-  attempt_id: string;
-  node_id: number;
-  submitted_move: string;
-}
-
-export interface RepertoireAttemptRead {
-  attempt_id: string;
-  success: boolean;
-  rating: number;
-  next_review_at: string;
-  repertoire: RepertoireRead;
-}
-
-export interface RepertoireDeviationReport {
-  covered_games: number;
-  uncovered_games: number;
-  deviations: {
-    node_id: number;
-    uci: string;
-    san: string;
-    played_by: 'you' | 'opponent';
-    games: number;
-  }[];
-}
-
-async function request<T>(path: string, method: 'GET' | 'POST', action: string, body?: object): Promise<T> {
+async function request<T>(path: string, method: 'GET' | 'POST', action: string, body?: RepertoireImport | RepertoireAttemptInput): Promise<T> {
   const playerId = await ensurePlayerAuthorization(getOrCreatePlayerId());
   const response = await apiFetch(`${apiBase()}/repertoires${path}`, {
     method,

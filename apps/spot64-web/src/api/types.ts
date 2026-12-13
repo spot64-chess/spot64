@@ -221,47 +221,11 @@ export type SkillMoveRead = Schemas['SkillMoveRead'];
 
 export type PatternsReport = Schemas['PatternsReport'];
 
-export interface HabitDayRead {
-  utc_day: string;
-  goal: number;
-  qualifying_solves: number;
-  met: boolean;
-  withdrawn_sources: number;
-}
+export type HabitDayRead = Schemas['HabitDayRead'];
 
-export interface HabitTargetRead {
-  id: string;
-  code: string;
-  status: string;
-  practice_count: number;
-  practice_game_count: number;
-  eligible_window_count: number;
-  blocking_game: { game_id: string; session_id: string; reason: 'unfinished' | 'analysis' } | null;
-  invalidity_reason: string | null;
-  award: Record<string, unknown> | null;
-  pattern_snapshot: DiagnosisPatternRead;
-}
+export type HabitTargetRead = Schemas['HabitTargetRead'];
 
-export interface HabitSummaryRead {
-  utc_day: string;
-  goal: number;
-  qualifying_solves: number;
-  remaining: number;
-  pending_goal: number | null;
-  pending_effective_day: string | null;
-  current_streak: number;
-  best_streak: number;
-  reset_at: string;
-  day_status: 'in_progress';
-  days: HabitDayRead[];
-  supply: {
-    remaining_daily_slots: number;
-    eligible_lesson_retries: number;
-    extra_modes_available: boolean;
-  };
-  targets: HabitTargetRead[];
-  evidence_limits: string;
-}
+export type HabitSummaryRead = Schemas['HabitSummaryRead'];
 
 export type EvidenceItemRead = Schemas['EvidenceItemRead'];
 
@@ -304,3 +268,70 @@ export type PositionHealthRequest = Schemas['PositionHealthRequest'];
 export type HealthMeterRead = Schemas['MeterRead'];
 
 export type PositionHealthRead = Schemas['PositionHealthRead'];
+
+export type PackRead = Schemas['PackRead'];
+
+export type LessonRead = Schemas['LessonRead'];
+
+export type PackCheckRead = Schemas['MoveRead'];
+
+export type ExplanationSettings = Schemas['ExplanationSettingsRead'];
+
+export type LocalExplanationProbe = Schemas['ExplanationProbeRead'];
+
+/** One model's saved lesson explanations: how many it tried and how many it worded. */
+export type ModelAcceptance = Schemas['ModelAcceptanceRead'];
+
+export type ExplanationAcceptance = Schemas['ExplanationAcceptanceRead'];
+
+/** Why the built-in wording was used for an explanation a model tried. */
+export type ExplanationFallback = Exclude<Schemas['ExplanationOutcome']['kind'], 'accepted' | 'not_attempted'>;
+
+/** Narrator voices: tone of the plain words around the engine facts. */
+export type NarratorVoice = NonNullable<Schemas['ExplanationSettingsRead']['voice']>;
+
+export type RepertoireRead = Schemas['RepertoireRead'];
+
+export type RepertoireAttemptInput = Schemas['RepertoireAttemptCreate'];
+
+export type RepertoireAttemptRead = Schemas['RepertoireAttemptRead'];
+
+export type RepertoireDeviationReport = Schemas['RepertoireDeviationReport'];
+
+export type PuzzleImportState = Schemas['ImportJobState'];
+
+export type PuzzleMoveCreate = Schemas['PuzzleMoveCreate'];
+
+export type PuzzleHintCreate = Schemas['PuzzleHintCreate'];
+
+export type PuzzleExplanationCreate = Schemas['PuzzleExplanationCreate'];
+
+export type ExpectedPuzzleState = Schemas['ExpectedPuzzleState'];
+
+export type GoalEdit = Schemas['GoalEdit'];
+
+export type TargetStart = Schemas['TargetStart'];
+
+export type TargetRefresh = Schemas['TargetRefresh'];
+
+export type PackCheckCreate = Schemas['MoveCheck'];
+
+export type ExplanationSettingsUpdate = paths['/v1/players/{player_id}/explanation-settings']['put']['requestBody']['content']['application/json'];
+
+export type RepertoireImport = Schemas['RepertoireImport'];
+
+export type PuzzleImportStart = Schemas['StartImport'];
+
+export type ProgressResetCreate = Schemas['ProgressResetCreate'];
+
+export type GameDeleteCreate = Schemas['GameDeleteCreate'];
+
+export type HealthHintRequest = Schemas['HealthHintRequest'];
+
+export type OpponentMoveCreate = Schemas['OpponentMoveCreate'];
+
+export type BotChoice = Schemas['BotChoice'];
+
+export type PlayerProfileUpdate = Schemas['PlayerProfileUpdate'];
+
+export type PlayerCreateResponse = Schemas['PlayerCreateResponse'];

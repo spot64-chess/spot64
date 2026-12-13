@@ -2,7 +2,8 @@ import { errorNotice } from './ErrorNotice';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { getStoredPlayerId } from '../api/client';
-import { RepertoireApi, type RepertoireDeviationReport } from '../api/repertoire';
+import { RepertoireApi } from '../api/repertoire';
+import type { RepertoireDeviationReport } from '../api/types';
 import { Button } from './Primitives';
 
 type Result = { report: RepertoireDeviationReport } | { error: ReactNode };

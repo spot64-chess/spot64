@@ -3,21 +3,11 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import type { ReactNode } from 'react';
 import { apiBase, apiFetch, choosePuzzleFile, isDesktop } from '../platform';
 import { ApiClient, requestFailure } from '../api/client';
+import type { PuzzleImportStart, PuzzleImportState } from '../api/types';
 import { readProgress } from '../api/progress';
 import { Button, Panel, ProgressBar, StatusLine } from './Primitives';
 import { Rules } from './Study';
 
-export interface PuzzleImportState {
-  revision: number;
-  status: 'idle' | 'running' | 'cancelling' | 'cancelled' | 'succeeded' | 'failed';
-  phase: 'download' | 'read' | 'import' | 'save' | null;
-  done: number;
-  total: number | null;
-  unit: 'bytes' | 'puzzles';
-  bytes_per_second: number | null;
-  error: ReactNode | null;
-  summary: { accepted: number; inserted: number; existing: number; read: number } | null;
-}
 const idle: PuzzleImportState = { revision: 0, status: 'idle', phase: null, done: 0, total: null, unit: 'puzzles', bytes_per_second: null, error: null, summary: null };
 const activeJob = (state: PuzzleImportState) => state.status === 'running' || state.status === 'cancelling';
 interface Controller {
@@ -55,7 +45,7 @@ export function PuzzleImportProvider({ children, onStartPuzzles }: { children: R
     setError(null);
     setStreamError(null);
   }, []);
-  const request = useCallback(async (method: 'POST' | 'DELETE', body?: object) => {
+  const request = useCallback(async (method: 'POST' | 'DELETE', body?: PuzzleImportStart) => {
     const response = await apiFetch(`${apiBase()}/app/puzzle-import`, {
       method,
       ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),

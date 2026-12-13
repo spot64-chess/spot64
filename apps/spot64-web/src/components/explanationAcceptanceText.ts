@@ -1,4 +1,4 @@
-import type { ExplanationFallback, ModelAcceptance } from '../api/explanationSettings';
+import type { ExplanationFallback, ModelAcceptance } from '../api/types';
 
 const FALLBACK_TEXT: Record<ExplanationFallback, string> = {
   rejected: 'failed a check',

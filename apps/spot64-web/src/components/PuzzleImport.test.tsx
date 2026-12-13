@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import { apiFetch, choosePuzzleFile, isDesktop } from '../platform';
 import { PuzzleImportFoot, PuzzleImportProvider, PuzzleLibraryControls } from './PuzzleImport';
-import type { PuzzleImportState } from './PuzzleImport';
+import type { PuzzleImportState } from '../api/types';
 
 vi.mock('../platform', () => ({ apiBase: () => '/v1', apiFetch: vi.fn(), isDesktop: vi.fn(), choosePuzzleFile: vi.fn() }));
 const idle: PuzzleImportState = { revision: 0, status: 'idle', phase: null, done: 0, total: null, unit: 'puzzles', bytes_per_second: null, error: null, summary: null };

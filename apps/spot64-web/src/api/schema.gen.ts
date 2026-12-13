@@ -1758,6 +1758,21 @@ export interface components {
             /** Success */
             success: boolean;
         };
+        /**
+         * BlockingGameRead
+         * @description The earliest game that holds the observation window back.
+         */
+        BlockingGameRead: {
+            /** Game Id */
+            game_id: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "unfinished" | "analysis";
+            /** Session Id */
+            session_id: string;
+        };
         /** BoardLineFacts */
         BoardLineFacts: {
             /** Depth */
@@ -2767,6 +2782,87 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HabitDayRead */
+        HabitDayRead: {
+            /** Goal */
+            goal: number;
+            /** Met */
+            met: boolean;
+            /** Qualifying Solves */
+            qualifying_solves: number;
+            /** Utc Day */
+            utc_day: string;
+            /** Withdrawn Sources */
+            withdrawn_sources: number;
+        };
+        /**
+         * HabitSummaryRead
+         * @description The habit calendar and pattern targets; a key the projection adds fails validation.
+         */
+        HabitSummaryRead: {
+            /** Best Streak */
+            best_streak: number;
+            /** Current Streak */
+            current_streak: number;
+            /**
+             * Day Status
+             * @constant
+             */
+            day_status: "in_progress";
+            /** Days */
+            days: components["schemas"]["HabitDayRead"][];
+            /** Evidence Limits */
+            evidence_limits: string;
+            /** Goal */
+            goal: number;
+            /** Pending Effective Day */
+            pending_effective_day: string | null;
+            /** Pending Goal */
+            pending_goal: number | null;
+            /** Qualifying Solves */
+            qualifying_solves: number;
+            /** Remaining */
+            remaining: number;
+            /** Reset At */
+            reset_at: string;
+            supply: components["schemas"]["HabitSupplyRead"];
+            /** Targets */
+            targets: components["schemas"]["HabitTargetRead"][];
+            /** Utc Day */
+            utc_day: string;
+        };
+        /** HabitSupplyRead */
+        HabitSupplyRead: {
+            /** Eligible Lesson Retries */
+            eligible_lesson_retries: number;
+            /** Extra Modes Available */
+            extra_modes_available: boolean;
+            /** Remaining Daily Slots */
+            remaining_daily_slots: number;
+        };
+        /** HabitTargetRead */
+        HabitTargetRead: {
+            award: components["schemas"]["PatternAwardRead"] | null;
+            blocking_game: components["schemas"]["BlockingGameRead"] | null;
+            /** Code */
+            code: string;
+            /** Eligible Window Count */
+            eligible_window_count: number;
+            /** Id */
+            id: string;
+            /** Invalidity Reason */
+            invalidity_reason: string | null;
+            pattern_snapshot: components["schemas"]["DiagnosisPatternRead"];
+            /** Practice Count */
+            practice_count: number;
+            /** Practice Game Count */
+            practice_game_count: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "practicing" | "observing" | "met" | "invalidated";
+        };
         /** HealthHintRead */
         HealthHintRead: {
             /** Assistance Modes */
@@ -3539,6 +3635,65 @@ export interface components {
             items: components["schemas"]["PlayerGameRead"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /** PatternAwardEvidenceRead */
+        PatternAwardEvidenceRead: {
+            /**
+             * Analysis Job Id
+             * Format: uuid
+             */
+            analysis_job_id: string;
+            /** Award Id */
+            award_id: string;
+            /**
+             * Game Created At
+             * Format: date-time
+             */
+            game_created_at: string;
+            /**
+             * Game Id
+             * Format: uuid
+             */
+            game_id: string;
+            /** Id */
+            id: string;
+            /**
+             * Job Completed At
+             * Format: date-time
+             */
+            job_completed_at: string;
+            /** Ordinal */
+            ordinal: number;
+            /** Player Id */
+            player_id: string;
+        };
+        /** PatternAwardRead */
+        PatternAwardRead: {
+            /**
+             * Awarded At
+             * Format: date-time
+             */
+            awarded_at: string;
+            /** Barrier Analysis Job Id */
+            barrier_analysis_job_id: string | null;
+            /** Barrier Game Id */
+            barrier_game_id: string | null;
+            /** Code */
+            code: string;
+            /** Evidence */
+            evidence: components["schemas"]["PatternAwardEvidenceRead"][];
+            /** Game Ids */
+            game_ids: string[];
+            /** Id */
+            id: string;
+            /** Player Id */
+            player_id: string;
+            /** Policy Version */
+            policy_version: string;
+            /** Target Id */
+            target_id: string;
+            /** Window Start */
+            window_start: string;
         };
         /** PatternMoveRead */
         PatternMoveRead: {
@@ -6916,7 +7071,18 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Consent */
+                    consent: boolean;
+                    /** Model */
+                    model: string | null;
+                    /** Voice */
+                    voice?: ("coach" | "terse" | "playful") | null;
+                };
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -7051,9 +7217,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["HabitSummaryRead"];
                 };
             };
             /** @description Validation Error */
@@ -7088,9 +7252,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["HabitSummaryRead"];
                 };
             };
             /** @description Validation Error */
@@ -7125,9 +7287,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["HabitSummaryRead"];
                 };
             };
             /** @description Validation Error */
@@ -7163,9 +7323,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["HabitSummaryRead"];
                 };
             };
             /** @description Validation Error */
