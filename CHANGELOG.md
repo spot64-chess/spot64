@@ -42,6 +42,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- The README now links to spot64.com for the website, documentation and installation guide.
 - For contributors, the hosted lesson slot list, the local lesson sentence menu and the Analysis Board candidate menu are now built from the fact sheet, and every slot, sentence and candidate names the fact it states. Requests are unchanged: a test compares every request built from the recorded positions with its recording.
 - The [engine guide](docs/engines.md#what-every-stored-line-contains) explains how Spot64 checks saved lines when the position has no linked game.
 - Model-written coaching also falls back to the code-written explanation when it refers to a piece by another name ("the horse", "the Q") or as "who", "this one" or "the latter".
