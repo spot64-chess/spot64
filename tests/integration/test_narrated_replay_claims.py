@@ -53,10 +53,11 @@ def _search_key(
 
 @pytest.fixture(autouse=True, scope="module")
 def _recorded_searches() -> Iterator[dict[str, Any]]:
+    # A new recording replaces the old one whole, so no other engine's search survives.
     recorded: dict[str, Any] = (
-        json.loads(_SEARCHES.read_text(encoding="utf-8"))
-        if _SEARCHES.exists()
-        else {"identity": None, "searches": {}}
+        {"identity": None, "searches": {}}
+        if os.environ.get(_RECORD)
+        else json.loads(_SEARCHES.read_text(encoding="utf-8"))
     )
     yield recorded
     if os.environ.get(_RECORD):
