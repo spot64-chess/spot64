@@ -168,7 +168,7 @@ async def test_llm_config_ollama_sends_num_ctx_and_rejects_a_filled_context(
     assert sent == [{"num_ctx": context}, {"num_ctx": context}]
 
 
-@pytest.mark.parametrize("value", ["2047", "131073", "true", '"12288"', "8192.0"])
+@pytest.mark.parametrize("value", ["2048", "4095", "131073", "true", '"12288"', "8192.0"])
 def test_llm_config_rejects_an_invalid_context_tokens(tmp_path: Path, value: str) -> None:
     path = _ollama_toml(tmp_path, f"context_tokens = {value}\n")
     with pytest.raises(LLMConfigurationError, match="context_tokens"):

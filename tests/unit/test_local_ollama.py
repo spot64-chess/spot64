@@ -256,7 +256,8 @@ def test_limits_default_and_parse_from_the_environment() -> None:
         ("SPOT64_LOCAL_LLM_MAX_REQUEST_BYTES", "12"),
         ("SPOT64_LOCAL_LLM_MAX_RESPONSE_BYTES", "1.5"),
         ("SPOT64_LOCAL_LLM_MAX_RESPONSE_BYTES", str(17 * 1024 * 1024)),
-        ("SPOT64_LOCAL_LLM_CONTEXT_TOKENS", "1024"),
+        ("SPOT64_LOCAL_LLM_CONTEXT_TOKENS", "2048"),
+        ("SPOT64_LOCAL_LLM_CONTEXT_TOKENS", "4095"),
     ],
 )
 def test_invalid_limits_fail_loudly(name: str, value: str) -> None:
