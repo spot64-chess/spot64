@@ -279,7 +279,7 @@ Selection stays with the owner grant (section 7): nothing is enabled without con
 
 ### Local Ollama limits
 
-`LocalOllamaLimits.from_environment` (`local_ollama.py`) reads the bounds of one local explanation when `generate` runs. An invalid value raises `LLMConfigurationError`, which is not converted to a template fallback. The server also checks `SPOT64_LOCAL_LLM_MAX_CONCURRENT_CALLS` at start, for both Ollama paths, and does not start with an invalid value.
+`LocalOllamaLimits.from_environment` (`local_ollama.py`) reads the bounds of one local explanation when `generate` runs. An invalid value raises `LLMConfigurationError`, which is not converted to a template fallback. The server checks every language model setting once at start (`check_llm_settings`, `providers/llm/startup.py`): `SPOT64_LOCAL_LLM_MAX_CONCURRENT_CALLS`, every bound below and, when `SPOT64_LLM_CONFIG` is set, its file. It does not start with an invalid value, even when no model is in use, and the error names the setting.
 
 | Variable | Default | Accepted | Bounds |
 |---|---|---|---|

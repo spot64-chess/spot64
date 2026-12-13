@@ -45,7 +45,7 @@ Built-in explanations need no model. Local wording is turned on by the learner u
 
 | Variable | Default | Effect | Read in |
 | --- | --- | --- | --- |
-| `SPOT64_LLM_CONFIG` | unset | Absolute path of an `[llm]` TOML file (`template`, `ollama` or `openai` provider). When set, it overrides every player's local grant. | `explanations/settings.py`, `explanations/assembly.py`, `providers/llm/config.py` |
+| `SPOT64_LLM_CONFIG` | unset | Absolute path of an `[llm]` TOML file (`template`, `ollama` or `openai` provider). When set, it overrides every player's local grant. The server does not start if the file is missing or invalid, nor with an invalid `SPOT64_LOCAL_LLM_*` value. | `explanations/settings.py`, `explanations/assembly.py`, `providers/llm/config.py` |
 | `SPOT64_LOCAL_LLM_TIMEOUT_SECONDS` | `180` | Deadline for one local explanation, model listing included; at most 600. | `providers/llm/local_ollama.py` |
 | `SPOT64_LOCAL_LLM_MAX_REQUEST_BYTES` | `262144` | Largest chat request sent to the local model; 1 KiB to 16 MiB. | `providers/llm/local_ollama.py` |
 | `SPOT64_LOCAL_LLM_MAX_RESPONSE_BYTES` | `262144` | Largest response body accepted; 1 KiB to 16 MiB. | `providers/llm/local_ollama.py` |
