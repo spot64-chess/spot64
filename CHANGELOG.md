@@ -43,6 +43,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- For contributors, the start check and the model connection share one copy of the operator configuration checks (`_provider_settings` in `providers/llm/config.py`), so a check added later applies to both.
 - A language model context size (`SPOT64_LOCAL_LLM_CONTEXT_TOKENS` or `llm.context_tokens`) below 4096 is now a configuration error that names the setting. At 2048 every explanation used the built-in wording without saying why, and other values below 4096 cut or skipped lessons that fit the default.
 - The README now links to spot64.com for the website, documentation and installation guide.
 - For contributors, the hosted lesson slot list, the local lesson sentence menu and the Analysis Board candidate menu are now built from the fact sheet, and every slot, sentence and candidate names the fact it states. Requests are unchanged: a test compares every request built from the recorded positions with its recording.
