@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocalExplanationSettings } from './LocalExplanationSettings';
-import { acceptanceText, fallbackText } from './explanationAcceptanceText';
+import { acceptanceText, fallbackText, tooLargeText } from './explanationAcceptanceText';
 import type { ExplanationAcceptance, ModelAcceptance } from '../api/types';
 import { apiFetch } from '../platform';
 
@@ -22,7 +22,7 @@ function response(body: unknown) {
 }
 
 function entry(fields: Partial<ModelAcceptance> & Pick<ModelAcceptance, 'model'>): ModelAcceptance {
-  return { current: false, tried: 0, passed: 0, rate: null, low: null, high: null, fallbacks: {}, rejections: {}, ...fields };
+  return { current: false, tried: 0, passed: 0, rate: null, low: null, high: null, fallbacks: {}, rejections: {}, too_large: 0, ...fields };
 }
 
 beforeEach(() => {
@@ -403,14 +403,14 @@ describe('Local explanation settings', () => {
     acceptanceMock.mockImplementation(() => Promise.resolve(response({
       minimum_tried: 20,
       models: [
-        entry({ model: 'ollama/local:b', current: true, tried: 25, passed: 18, rate: 0.72, low: 0.524, high: 0.857, fallbacks: { rejected: 4, timeout: 2, provider_error: 1 } }),
+        entry({ model: 'ollama/local:b', current: true, tried: 25, passed: 18, rate: 0.72, low: 0.524, high: 0.857, fallbacks: { rejected: 4, timeout: 2, provider_error: 1 }, too_large: 2 }),
         entry({ model: 'ollama/local:a', tried: 3, passed: 3 }),
       ],
     })));
     render(<LocalExplanationSettings />);
     const items = await screen.findAllByRole('listitem');
     expect(items.map(item => item.textContent)).toEqual([
-      'ollama/local:b worded 18 of the 25 lesson explanations it tried (72%, likely between 52% and 86%). The rest used the built-in wording: 4 failed a check, 2 took too long, 1 could not reach the model.',
+      'ollama/local:b worded 18 of the 25 lesson explanations it tried (72%, likely between 52% and 86%). The rest used the built-in wording: 4 failed a check, 2 took too long, 1 could not reach the model. 2 lessons were too long to send to it and used the built-in wording.',
       'ollama/local:a worded 3 of the 3 lesson explanations it tried. Not enough explanations yet to estimate a rate.',
     ]);
     expect(acceptanceMock.mock.calls[0][0]).toBe('/v1/players/player%2Fone/explanation-settings/acceptance');
@@ -463,5 +463,11 @@ describe('Local explanation settings', () => {
     expect(acceptanceText(entry({ model: 'm', tried: 1, passed: 0, fallbacks: { timeout: 1 } }))).toBe('m worded 0 of the 1 lesson explanation it tried. Not enough explanations yet to estimate a rate.');
     expect(fallbackText(entry({ model: 'm', tried: 1, passed: 1 }))).toBe('');
     expect(acceptanceText(entry({ model: 'm', tried: 20, passed: 20, rate: 1, low: 0.839, high: 1 }))).toBe('m worded 20 of the 20 lesson explanations it tried (100%, likely between 84% and 100%).');
+  });
+
+  it('words lessons too long to send apart from the ones a model tried', () => {
+    expect(tooLargeText(entry({ model: 'm' }))).toBe('');
+    expect(tooLargeText(entry({ model: 'm', too_large: 1 }))).toBe('1 lesson was too long to send to it and used the built-in wording.');
+    expect(tooLargeText(entry({ model: 'm', tried: 3, passed: 3, too_large: 2 }))).toBe('2 lessons were too long to send to it and used the built-in wording.');
   });
 });

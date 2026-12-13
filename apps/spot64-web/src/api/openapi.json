@@ -242,6 +242,10 @@
                 "type": "string"
               },
               {
+                "const": "request_too_large",
+                "type": "string"
+              },
+              {
                 "enum": [
                   "provider_error",
                   "timeout"
@@ -1861,6 +1865,10 @@
                   "negated_claim",
                   "unrecognised_claim"
                 ],
+                "type": "string"
+              },
+              {
+                "const": "request_too_large",
                 "type": "string"
               },
               {
@@ -4768,6 +4776,10 @@
             "title": "Rejections",
             "type": "object"
           },
+          "too_large": {
+            "title": "Too Large",
+            "type": "integer"
+          },
           "tried": {
             "title": "Tried",
             "type": "integer"
@@ -4782,7 +4794,8 @@
           "low",
           "high",
           "fallbacks",
-          "rejections"
+          "rejections",
+          "too_large"
         ],
         "title": "ModelAcceptanceRead",
         "type": "object"
@@ -5091,6 +5104,13 @@
           "not_attempted": {
             "title": "Not Attempted",
             "type": "integer"
+          },
+          "not_attempted_by_reason": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Not Attempted By Reason",
+            "type": "object"
           }
         },
         "required": [
@@ -5099,7 +5119,8 @@
           "not_attempted",
           "fallbacks",
           "fallback_rate",
-          "fallbacks_by_reason"
+          "fallbacks_by_reason",
+          "not_attempted_by_reason"
         ],
         "title": "NarratorPipelineCounts",
         "type": "object"

@@ -31,7 +31,7 @@ from spot64.providers.llm import (
     create_llm_provider,
 )
 from spot64.providers.llm import config as llm_config
-from spot64.providers.llm.adapters import LLMProviderError
+from spot64.providers.llm.adapters import DEFAULT_OLLAMA_CONTEXT_TOKENS, LLMProviderError
 from spot64.providers.llm.client import DeadlineClient
 from tests.unit.test_board_lines import _facts
 from tests.unit.test_claim_text_grounding import MISSED_CAPTURE, _diagnosis
@@ -96,6 +96,7 @@ async def test_ollama_adapter_uses_json_schema_and_parses_response(
             base_url="http://localhost:11434",
             model="local-model",
             client=client,
+            context_tokens=DEFAULT_OLLAMA_CONTEXT_TOKENS,
         )
         explanation = await adapter.generate(
             _request().model_copy(update={"claim_text_choices": choices})

@@ -215,6 +215,14 @@ def test_endpoint_reports_counts_and_rate_per_pipeline(host: str) -> None:
     record_narrator_outcome(
         ExplanationOutcome("rejected", "ollama/fixture", "unknown_slot"), "lesson", started=True
     )
+    before = narrator_counts()["lesson"]
+    # A request over the prompt budget is refused before the model sees it.
+    record_narrator_attempt("lesson")
+    record_narrator_outcome(
+        ExplanationOutcome("not_attempted", "ollama/fixture", "request_too_large"),
+        "lesson",
+        started=True,
+    )
     response = _client(host).get("/v1/diagnostics/narrator")
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
@@ -230,8 +238,15 @@ def test_endpoint_reports_counts_and_rate_per_pipeline(host: str) -> None:
             "fallbacks": expected.fallback_total,
             "fallback_rate": expected.fallback_rate,
             "fallbacks_by_reason": expected.fallbacks,
+            "not_attempted_by_reason": expected.not_attempted_by_reason,
         }
     assert body["lesson"]["fallbacks_by_reason"]["unknown_slot"] >= 1
+    after = counts["lesson"]
+    assert after.attempts == before.attempts
+    assert after.fallbacks == before.fallbacks
+    assert after.not_attempted == before.not_attempted + 1
+    refused = after.not_attempted_by_reason["request_too_large"]
+    assert refused == before.not_attempted_by_reason.get("request_too_large", 0) + 1
     assert body["lesson"]["fallback_rate"] is not None
 
 

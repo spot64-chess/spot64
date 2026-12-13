@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from spot64.explanations.assembly import PROMPT_TOKEN_TARGET, estimated_prompt_tokens
+from spot64.explanations.request_budget import PROMPT_TOKEN_TARGET, estimated_prompt_tokens
 from spot64.explanations.voice import NARRATOR_VOICES, NarratorVoice
 from spot64.providers.llm import ExplanationRequest, LLMMessage
 from tests.helpers.narrator.prompt_tokens import board_requests, lesson_requests

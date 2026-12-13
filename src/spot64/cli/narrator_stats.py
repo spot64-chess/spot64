@@ -90,6 +90,8 @@ def stats_command(
             out(f"  {_summary(entry)}")
             if entry.fallbacks:
                 out(f"    built-in wording: {_fallbacks(entry)}")
+            if entry.too_large:
+                out(f"    not sent, over the prompt budget: {entry.too_large}")
     return 0
 
 

@@ -25,6 +25,8 @@ class NarratorPipelineCounts(BaseModel):
     # Fallbacks per attempt; null before the first attempt.
     fallback_rate: float | None
     fallbacks_by_reason: dict[str, int]
+    # Non-attempts with a reason, such as request_too_large (over the prompt budget).
+    not_attempted_by_reason: dict[str, int]
 
 
 class NarratorDiagnosticsRead(BaseModel):
@@ -41,6 +43,7 @@ def _pipeline(counts: NarratorCounts) -> NarratorPipelineCounts:
         fallbacks=counts.fallback_total,
         fallback_rate=counts.fallback_rate,
         fallbacks_by_reason=dict(sorted(counts.fallbacks.items())),
+        not_attempted_by_reason=dict(sorted(counts.not_attempted_by_reason.items())),
     )
 
 

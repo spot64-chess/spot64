@@ -76,6 +76,19 @@
           ],
           "title": "Evaluation Change"
         },
+        "full_plies": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Plies in the engine line when it was cut to the plies shown; null if uncut. Facts about the whole line hold only for an uncut line.",
+          "title": "Full Plies"
+        },
         "evaluation": {
           "description": "Engine score of the line, side to move.",
           "discriminator": {
@@ -692,6 +705,19 @@
           ],
           "title": "Evaluation Change"
         },
+        "full_plies": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Plies in the engine line when it was cut to the plies shown; null if uncut. Facts about the whole line hold only for an uncut line.",
+          "title": "Full Plies"
+        },
         "origins": {
           "description": "Evidence payload fields.",
           "items": {
@@ -705,19 +731,6 @@
           "default": false,
           "title": "Begins With Played Move",
           "type": "boolean"
-        },
-        "full_plies": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Plies in the engine line when it was cut to the plies shown; null if uncut.",
-          "title": "Full Plies"
         }
       },
       "required": [

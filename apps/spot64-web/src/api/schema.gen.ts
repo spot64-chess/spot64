@@ -1651,7 +1651,7 @@ export interface components {
             claims: components["schemas"]["AnalysisExplanationClaim"][];
             facts: components["schemas"]["BoardLinesFacts"];
             /** Fallback Reason */
-            fallback_reason: ("invalid_hint_level" | "invalid_fen" | "invalid_evidence" | "duplicate_evidence" | "empty_evidence_ref" | "unknown_evidence" | "certainty_exceeded" | "disclosure_exceeded" | "malformed_line_move" | "illegal_line_move" | "unverified_line" | "illegal_move" | "move_not_verified" | "piece_not_on_square" | "piece_not_present" | "square_not_in_evidence" | "evaluation_not_supported" | "mate_not_supported" | "check_not_supported" | "material_not_supported" | "move_type_not_supported" | "tactic_not_supported" | "threat_not_supported" | "wrong_side_to_move" | "unparsed_chess_token" | "missing_line" | "unknown_slot" | "slot_not_in_evidence" | "chess_token_outside_slot" | "unsupported_claim" | "negated_claim" | "unrecognised_claim") | ("provider_error" | "timeout") | null;
+            fallback_reason: ("invalid_hint_level" | "invalid_fen" | "invalid_evidence" | "duplicate_evidence" | "empty_evidence_ref" | "unknown_evidence" | "certainty_exceeded" | "disclosure_exceeded" | "malformed_line_move" | "illegal_line_move" | "unverified_line" | "illegal_move" | "move_not_verified" | "piece_not_on_square" | "piece_not_present" | "square_not_in_evidence" | "evaluation_not_supported" | "mate_not_supported" | "check_not_supported" | "material_not_supported" | "move_type_not_supported" | "tactic_not_supported" | "threat_not_supported" | "wrong_side_to_move" | "unparsed_chess_token" | "missing_line" | "unknown_slot" | "slot_not_in_evidence" | "chess_token_outside_slot" | "unsupported_claim" | "negated_claim" | "unrecognised_claim") | "request_too_large" | ("provider_error" | "timeout") | null;
             /** Fen */
             fen: string;
             /** Lines */
@@ -2262,7 +2262,7 @@ export interface components {
             /** Model */
             model: string | null;
             /** Reason */
-            reason: ("invalid_hint_level" | "invalid_fen" | "invalid_evidence" | "duplicate_evidence" | "empty_evidence_ref" | "unknown_evidence" | "certainty_exceeded" | "disclosure_exceeded" | "malformed_line_move" | "illegal_line_move" | "unverified_line" | "illegal_move" | "move_not_verified" | "piece_not_on_square" | "piece_not_present" | "square_not_in_evidence" | "evaluation_not_supported" | "mate_not_supported" | "check_not_supported" | "material_not_supported" | "move_type_not_supported" | "tactic_not_supported" | "threat_not_supported" | "wrong_side_to_move" | "unparsed_chess_token" | "missing_line" | "unknown_slot" | "slot_not_in_evidence" | "chess_token_outside_slot" | "unsupported_claim" | "negated_claim" | "unrecognised_claim") | null;
+            reason: ("invalid_hint_level" | "invalid_fen" | "invalid_evidence" | "duplicate_evidence" | "empty_evidence_ref" | "unknown_evidence" | "certainty_exceeded" | "disclosure_exceeded" | "malformed_line_move" | "illegal_line_move" | "unverified_line" | "illegal_move" | "move_not_verified" | "piece_not_on_square" | "piece_not_present" | "square_not_in_evidence" | "evaluation_not_supported" | "mate_not_supported" | "check_not_supported" | "material_not_supported" | "move_type_not_supported" | "tactic_not_supported" | "threat_not_supported" | "wrong_side_to_move" | "unparsed_chess_token" | "missing_line" | "unknown_slot" | "slot_not_in_evidence" | "chess_token_outside_slot" | "unsupported_claim" | "negated_claim" | "unrecognised_claim") | "request_too_large" | null;
         };
         /** ExplanationProbeRead */
         ExplanationProbeRead: {
@@ -3326,6 +3326,8 @@ export interface components {
             rejections: {
                 [key: string]: number;
             };
+            /** Too Large */
+            too_large: number;
             /** Tried */
             tried: number;
         };
@@ -3432,6 +3434,10 @@ export interface components {
             };
             /** Not Attempted */
             not_attempted: number;
+            /** Not Attempted By Reason */
+            not_attempted_by_reason: {
+                [key: string]: number;
+            };
         };
         /** NudgeInsight */
         NudgeInsight: {

@@ -269,7 +269,13 @@ def test_tone_and_personality_words_stay_allowed(text: str) -> None:
 def test_a_threats_factor_name_admits_its_words_only_with_its_head_noun() -> None:
     """ "rook threats" no longer admits a bare "rook"; "piece placement" no "piece"."""
     catalogue = SlotCatalogue(
-        by_evidence={"ev": {"factor:rook_threats:best": Slot("factor:rook_threats:best", "", "")}},
+        by_evidence={
+            "ev": {
+                "factor:rook_threats:best": Slot(
+                    "factor:rook_threats:best", "", "", fact_id="factors"
+                )
+            }
+        },
         phrases={"ev": ("rook threats", "safe pawn threats", "slider on the queen")},
     )
     words = catalogue.vocabulary("ev")

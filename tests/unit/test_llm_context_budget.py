@@ -5,7 +5,7 @@ default window must hold the largest prompt of either kind plus the output
 budget: the lesson prompt for every fixture diagnosis, and the Analysis Board
 prompt for every recorded position at the largest MultiPV the endpoint allows
 (the hint MultiPV). The test needs no tokenizer: it bounds tokens from
-characters with ``assembly.estimated_prompt_tokens`` (2.4 characters per
+characters with ``request_budget.estimated_prompt_tokens`` (2.4 characters per
 token). The prompt is the system prompt and slot list, not the facts JSON.
 """
 
@@ -18,7 +18,7 @@ import chess
 import pytest
 
 from spot64.chess.analysis.models import EngineAnalysis
-from spot64.explanations import assembly
+from spot64.explanations import assembly, request_budget
 from spot64.explanations.board_lines import (
     board_lines_request,
     build_board_lines_facts,
@@ -27,13 +27,12 @@ from spot64.explanations.board_lines import (
 from spot64.explanations.fact_sheet import fact_sheet_from_board, fact_sheet_from_lesson
 from spot64.explanations.facts import build_narrator_facts
 from spot64.providers.llm import local_ollama
-from spot64.providers.llm.adapters import DEFAULT_OLLAMA_CONTEXT_TOKENS
+from spot64.providers.llm.adapters import DEFAULT_OLLAMA_CONTEXT_TOKENS, NARRATOR_NUM_PREDICT
 from spot64.providers.llm.config import LLMProviderConfig
 from spot64.providers.llm.contracts import ExplanationRequest, LLMMessage
 from spot64.providers.stockfish.pool import HINT_MULTIPV
 from tests.unit.test_narrator_facts import _CASES, _diagnoses
 
-OUTPUT_TOKEN_BUDGET = 2048
 BOARD_RECORDING = json.loads(
     (Path(__file__).parents[1] / "fixtures/analysis_board_lines.json").read_text(encoding="utf-8")
 )
@@ -45,7 +44,7 @@ def _characters(request: ExplanationRequest) -> int:
 
 def _estimated_tokens(characters: int) -> int:
     message = LLMMessage(role="user", content="x" * characters)
-    return assembly.estimated_prompt_tokens(ExplanationRequest(messages=(message,)))
+    return request_budget.estimated_prompt_tokens(ExplanationRequest(messages=(message,)))
 
 
 async def _longest_lesson_prompt() -> tuple[int, str]:
@@ -81,7 +80,7 @@ async def test_default_context_fits_the_longest_prompt_and_the_output_budget(kin
     else:
         characters, case_id = _longest_board_prompt()
     assert characters > len(assembly.NARRATOR_SYSTEM_PROMPT), "no fixture prompt was built"
-    needed = _estimated_tokens(characters) + OUTPUT_TOKEN_BUDGET
+    needed = _estimated_tokens(characters) + NARRATOR_NUM_PREDICT
     for window in (
         DEFAULT_OLLAMA_CONTEXT_TOKENS,
         local_ollama.LocalOllamaLimits.from_environment({}).context_tokens,
@@ -89,10 +88,11 @@ async def test_default_context_fits_the_longest_prompt_and_the_output_budget(kin
     ):
         assert needed <= window, (
             f"{case_id}: {characters} chars is about {_estimated_tokens(characters)} tokens; "
-            f"plus {OUTPUT_TOKEN_BUDGET} output tokens exceeds num_ctx {window}"
+            f"plus {NARRATOR_NUM_PREDICT} output tokens exceeds num_ctx {window}"
         )
 
 
 def test_the_prompt_size_target_plus_the_answer_fits_the_default_context() -> None:
     """test_narrator_prompt_size keeps every prompt, in every voice, under the target."""
-    assert assembly.PROMPT_TOKEN_TARGET + OUTPUT_TOKEN_BUDGET <= DEFAULT_OLLAMA_CONTEXT_TOKENS
+    target = request_budget.PROMPT_TOKEN_TARGET
+    assert target + NARRATOR_NUM_PREDICT <= DEFAULT_OLLAMA_CONTEXT_TOKENS

@@ -133,7 +133,10 @@ async def generate_reviewed_claim(
     # The model cites one prompt-local item. The caller owns the actual
     # evidence ID and replay moves, including the plies before the entry.
     ref = "idea"
-    slot_values = {name: Slot(name, value, "") for name, value in values.items()}
+    # The reviewed idea is a fact of the candidate line it leads.
+    slot_values = {
+        name: Slot(name, value, "", fact_id=evidence_ref) for name, value in values.items()
+    }
     slots = SlotCatalogue({ref: slot_values})
     prompt = (
         'Return one claim with evidence_ref "idea", line [], certainty "observed", '

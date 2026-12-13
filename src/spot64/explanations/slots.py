@@ -188,7 +188,11 @@ class Slot:
     cite: tuple[str, ...] | None = None
     fact_prefix: Prefix | None = None
     factor_change: FactorChange | None = None
-    fact_id: str = ""
+    fact_id: str = field(kw_only=True)
+
+    def __post_init__(self) -> None:
+        if not self.fact_id:
+            raise ValueError(f"Slot {self.name} names no fact")
 
     @property
     def citation(self) -> tuple[str, ...]:

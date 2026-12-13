@@ -23,7 +23,7 @@ the small per-position searches the endpoint ran within its deadline
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
@@ -61,6 +61,7 @@ from spot64.explanations.fact_sheet import (
     BoardLine,
     available,
     fact_sheet_from_board,
+    trimmed_sheets,
 )
 from spot64.explanations.factor_facts import (
     FactorFacts,
@@ -88,6 +89,7 @@ from spot64.explanations.facts import (
     line_evaluation_change,
     material,
 )
+from spot64.explanations.request_budget import fitted, prompt_token_budget
 from spot64.explanations.reviewed_theme import reviewed_idea_for_line
 from spot64.explanations.reviewed_voice import (
     choice_is_offered,
@@ -618,22 +620,25 @@ def _board_line_slots(
     board: chess.Board, line: BoardLine, factor_points: Mapping[str, Prefix]
 ) -> list[Slot]:
     lid, k = line.line_id, line.rank
+    # A fact of the whole line depends on its last ply; trimming the tail drops it.
+    end = f"{lid}:{len(line.uci)}"
 
     def outcome_slot(kind: str, value: str) -> Slot:
-        return Slot(f"{kind}:{lid}", value, "", phrase=True, cite=line.uci)
+        return Slot(f"{kind}:{lid}", value, "", phrase=True, cite=line.uci, fact_id=end)
 
     slots = [
-        Slot(f"label:{lid}", f"line {k}", "", phrase=True),
+        Slot(f"label:{lid}", f"line {k}", "", phrase=True, fact_id=lid),
         Slot(
             f"first:{lid}",
             numbered_san(board, line.uci[:1]),
             "",
             line.uci[:1],
+            fact_id=lid,
         ),
     ]
     evaluation = evaluation_value(line.evaluation, side=SIDE_TO_MOVE, other=_BOARD_OPPONENT)
     if evaluation is not None:
-        slots.append(Slot(f"eval:{lid}", evaluation, "", fact_prefix=line.uci[:1]))
+        slots.append(Slot(f"eval:{lid}", evaluation, "", fact_prefix=line.uci[:1], fact_id=lid))
     difference = available(line.difference_from_best_cp)
     if difference is not None and difference != 0:
         relation = "less" if difference > 0 else "more"
@@ -643,8 +648,30 @@ def _board_line_slots(
                 f"{pawn_units(difference, signed=False)} {relation} than line 1",
                 "",
                 fact_prefix=line.uci[:1],
+                fact_id=lid,
             )
         )
+    if line.full_plies is None:
+        slots += _outcome_slots(line, outcome_slot)
+    slots += factor_slots(
+        available(line.factors),
+        fact_id=f"{lid}:factors",
+        side=SIDE_TO_MOVE,
+        references={"best": "in line 1"},
+        suffix=lid,
+        lead=f"in line {k}, ",
+        fact_prefix=factor_points.get("line"),
+    )
+    # Every slot of the line is listed under the line and links a claim to it.
+    slots = [replace(slot, group=lid, cite=slot.citation or line.uci[:1]) for slot in slots]
+    slots += line_slots(lid, board, line.uci, line.moves, mover_words=_BOARD_MOVERS)
+    return slots
+
+
+def _outcome_slots(line: BoardLine, outcome_slot: Callable[[str, str], Slot]) -> list[Slot]:
+    """What the whole line wins or ends in: only for a line that was not cut."""
+    k = line.rank
+    slots = []
     outcome = line.outcome
     if outcome.material_change > 0:
         change = f"over line {k} the side to move wins {_points(outcome.material_change)}"
@@ -670,20 +697,6 @@ def _board_line_slots(
         slots.append(outcome_slot("end", f"line {k} ends in checkmate"))
     elif outcome.ends_in_stalemate:
         slots.append(outcome_slot("end", f"line {k} ends in stalemate"))
-    # Each slot above states a fact of the whole line.
-    slots = [replace(slot, fact_id=lid) for slot in slots]
-    slots += factor_slots(
-        available(line.factors),
-        fact_id=f"{lid}:factors",
-        side=SIDE_TO_MOVE,
-        references={"best": "in line 1"},
-        suffix=lid,
-        lead=f"in line {k}, ",
-        fact_prefix=factor_points.get("line"),
-    )
-    # Every slot of the line is listed under the line and links a claim to it.
-    slots = [replace(slot, group=lid, cite=slot.citation or line.uci[:1]) for slot in slots]
-    slots += line_slots(lid, board, line.uci, line.moves, mover_words=_BOARD_MOVERS)
     return slots
 
 
@@ -928,7 +941,10 @@ def _candidate_options(
         claim = original.claim
         (proof,) = original.proofs
         ref = claim.evidence_ref
-        line = by_id[ref]
+        line = by_id.get(ref)
+        if line is None or len(claim.line) > len(line.uci):
+            # The wording states a fact the trimmed sheet no longer holds.
+            continue
         fact = "{fact:" + ref + "}"
         slots = catalogue.slots_for(ref)
         wordings = {fact: original}
@@ -944,7 +960,7 @@ def _candidate_options(
             wordings[f"{lead} {fact}"] = wording(SentenceProof(lead, "advice"), proof)
 
         # An additional grounded wording can name the final mating ply explicitly.
-        if line.outcome.ends_in_checkmate:
+        if line.outcome.ends_in_checkmate and line.full_plies is None:
             ply = len(line.uci)
             mate = slots[f"mate:{ref}:{ply}"]
             event = f"{{{mate.name}}}."
@@ -973,6 +989,26 @@ def _candidate_options(
             )
         options[ref] = wordings
     return options
+
+
+def _candidate_menus(
+    sheet: BoardFactSheet, originals: Sequence[SentenceClaim], voice: NarratorVoice
+) -> Iterator[CandidateOptions]:
+    """Every candidate's wordings, then smaller menus, most to least complete.
+
+    First the trimmed fact sheets (``trimmed_sheets``): a candidate whose wording
+    states a trimmed fact is left out and keeps its built-in wording. Then the
+    lowest-ranked wordings, last candidate first; each candidate keeps its
+    ``{fact:ID}`` wording.
+    """
+    options: CandidateOptions = {}
+    for trimmed in trimmed_sheets(sheet):
+        options = _candidate_options(trimmed, originals, voice)
+        yield options
+    for ref in reversed(list(options)):
+        while len(options[ref]) > 1:
+            options = {**options, ref: dict(list(options[ref].items())[:-1])}
+            yield options
 
 
 def _candidate_request(options: CandidateOptions, voice: NarratorVoice) -> ExplanationRequest:
@@ -1067,29 +1103,50 @@ async def resolve_board_lines_explanation(
             except (GroundedExplanationValidationError, LLMProviderError) as error:
                 failure = outcome_for_failure(error, model)
 
+        # Candidates the model was asked to word.
+        asked: set[str] = set() if idea is None else {best.line_id}
         remaining = originals if idea is None else originals[1:]
+        # Candidates left out to fit the prompt budget keep their built-in wording.
+        withheld = False
         if remaining and (failure is None or failure.kind != "not_attempted"):
+            options, request = fitted(
+                (
+                    (menu, _candidate_request(menu, chosen))
+                    for menu in _candidate_menus(sheet, remaining, chosen)
+                ),
+                lambda candidate: candidate[1],
+                prompt_token_budget(provider),
+            )
+            withheld = len(options) < len(remaining)
             try:
-                options = _candidate_options(sheet, remaining, chosen)
-                generated = await provider.generate(_candidate_request(options, chosen))
-                selected.update(_selected_candidates(generated, options))
+                if options:
+                    asked |= set(options)
+                    generated = await provider.generate(request)
+                    selected.update(_selected_candidates(generated, options))
             except LLMProviderError as error:
-                detail_failure = outcome_for_failure(error, model)
+                detail_failure: ExplanationOutcome | None = outcome_for_failure(error, model)
                 # A lead already used the model; blocked details cannot turn
                 # that attempt into a non-attempt or discard checked wording.
-                if idea is not None and detail_failure.kind == "not_attempted":
-                    detail_failure = ExplanationOutcome("provider_error", model)
-                if failure is None or failure.kind != "timeout":
+                if idea is not None and detail_failure is not None:
+                    if detail_failure.reason == "request_too_large":
+                        asked -= set(options)
+                        withheld, detail_failure = True, None
+                    elif detail_failure.kind == "not_attempted":
+                        detail_failure = ExplanationOutcome("provider_error", model)
+                if detail_failure is not None and (failure is None or failure.kind != "timeout"):
                     failure = detail_failure
 
         if failure is not None and failure.kind == "not_attempted":
-            return replace(template, fallback_reason="provider_error", outcome=failure)
+            reason = failure.fallback_reason or "provider_error"
+            return replace(template, fallback_reason=reason, outcome=failure)
 
         source: ExplanationSource
         fallback_reason: TemplateFallbackReason | None = None
-        if len(selected) == len(originals):
+        if failure is None and asked <= selected.keys():
+            # Every candidate the model was asked about passed the checks.
             outcome = ExplanationOutcome("accepted", model)
-            source = "narrator"
+            source = "narrator" if len(selected) == len(originals) else "mixed"
+            fallback_reason = "request_too_large" if withheld else None
         else:
             outcome = failure or ExplanationOutcome("rejected", model, "unsupported_claim")
             fallback_reason = outcome.reason if outcome.kind == "rejected" else "provider_error"

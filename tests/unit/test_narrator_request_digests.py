@@ -72,22 +72,29 @@ def test_every_lesson_slot_and_sentence_names_a_fact_it_may_state() -> None:
         ids = set(fact_ids(sheet))
         catalogue = lesson_slot_catalogue(sheet)
         lines = {line.line_id: line for line in sheet.lines}
+        allowed: dict[str, set[str]] = {}
         for evidence_item in sheet.evidence:
             # A claim citing this item may state the shared facts, its own facts and
             # the facts of the lines it cites, nothing else.
-            allowed = {"position", "played", "best", "factors", evidence_item.evidence_id}
+            facts = {"position", "played", "best", "factors", evidence_item.evidence_id}
             for line_id in evidence_item.line_ids:
-                allowed |= {line_id, *(f"{line_id}:{m.ply}" for m in lines[line_id].moves)}
+                facts |= {line_id, *(f"{line_id}:{m.ply}" for m in lines[line_id].moves)}
+            allowed[evidence_item.evidence_id] = ids & facts
             for slot in catalogue.slots_for(evidence_item.evidence_id).values():
-                assert slot.fact_id in ids & allowed, (item["position_id"], slot.name)
+                assert slot.fact_id in allowed[evidence_item.evidence_id], (
+                    item["position_id"],
+                    slot.name,
+                )
 
         offers = build_lesson_frame_offers(diagnosis, evidence, item["fen"])
         for offer in (*offers.frames, *offers.openers):
             if offer.role == "advice":
                 assert offer.fact_ids == (), offer.text
             else:
+                # The same rule holds for a sentence and the evidence item it cites.
                 assert offer.fact_ids, offer.text
-                assert set(offer.fact_ids) <= ids, (item["position_id"], offer.text)
+                cited = allowed[offer.claim.evidence_ref]
+                assert set(offer.fact_ids) <= cited, (item["position_id"], offer.text)
 
 
 def test_every_board_slot_and_candidate_names_its_own_line() -> None:
