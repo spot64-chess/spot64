@@ -60,7 +60,7 @@ def _recorded_searches() -> Iterator[dict[str, Any]]:
         else json.loads(_SEARCHES.read_text(encoding="utf-8"))
     )
     yield recorded
-    if os.environ.get(_RECORD):
+    if os.environ.get(_RECORD) and recorded["identity"] is not None:
         recorded["searches"] = dict(sorted(recorded["searches"].items()))
         _SEARCHES.write_text(json.dumps(recorded, indent=1) + "\n", encoding="utf-8")
 
@@ -80,9 +80,13 @@ def _stockfish_18(monkeypatch: pytest.MonkeyPatch, _recorded_searches: dict[str,
             time_ms: int | None = None,
             multipv: int = 1,
         ) -> EngineAnalysis:
+            identity = await identify(adapter)
+            # The cases name lines that Stockfish 18 chooses; another engine's
+            # recording would break them.
+            assert identity["engine_name"] == "Stockfish 18", identity["engine_name"]
             analysis = await search(adapter, fen, nodes, depth, time_ms, multipv)
             searches[_search_key(fen, nodes, depth, time_ms, multipv)] = analysis.raw_result
-            _recorded_searches["identity"] = await identify(adapter)
+            _recorded_searches["identity"] = identity
             return analysis
 
         monkeypatch.setattr(StockfishAdapter, "analyze_position", record)
