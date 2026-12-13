@@ -71,6 +71,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- A server with an invalid language model setting, such as a context size below 4096 or a missing `SPOT64_LLM_CONFIG` file, now stops at start with an error that names the setting, instead of failing every game analysis.
 - For contributors, the published API schema lists the explanation settings update body as a component schema, so a model it gains later still resolves, and a test checks that every schema reference resolves.
 - For contributors, a server whose API schema fails to build keeps failing on every request for it, instead of serving a half-built schema from the second request on.
 - For contributors, resolving the web client's dependencies no longer reports an unmet TypeScript peer for `openapi-typescript`; `pnpm-workspace.yaml` records why TypeScript 6 is accepted until upstream supports it.
