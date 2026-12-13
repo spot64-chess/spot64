@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
+from spot64.api.data_lifecycle import ARCHIVE_VERSION
 from spot64.api.models import DeletionAudit, Player, PlayerCredential, PlayerProfile
 from spot64.chess.analysis.models import AnalysisJob, EngineAnalysis, PersistedLessonOpportunity
 from spot64.chess.games.models import Game, PlaySession
@@ -201,6 +202,69 @@ def test_import_rejects_malformed_explanation_outcomes(
     assert response.status_code == 400
     assert response.json()["detail"] == "Invalid archive: malformed records"
     assert db_session.get(Player, player_id) is None
+
+
+def test_import_refuses_an_archive_from_a_newer_format(
+    client: TestClient, db_session: Session
+) -> None:
+    player_id = "newer-archive-format"
+    archive, access_token = export_then_delete_player_data(client, db_session, player_id)
+    assert archive["archive_version"] == ARCHIVE_VERSION
+    archive["archive_version"] = ARCHIVE_VERSION + 1
+
+    response = client.post("/v1/imports", json=archive, headers=authorization_header(access_token))
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == (
+        "Invalid archive: made by a newer version of Spot64 "
+        f"(archive format {ARCHIVE_VERSION + 1}); update Spot64 to import it"
+    )
+    assert db_session.get(Player, player_id) is None
+
+
+@pytest.mark.parametrize("version", [True, "2", 1.0, -1])
+def test_import_rejects_an_archive_format_that_is_not_a_whole_number(
+    client: TestClient, db_session: Session, version: object
+) -> None:
+    player_id = "archive-format-not-a-number"
+    archive, access_token = export_then_delete_player_data(client, db_session, player_id)
+    archive["archive_version"] = version
+
+    response = client.post("/v1/imports", json=archive, headers=authorization_header(access_token))
+
+    assert response.status_code == 422
+    assert db_session.get(Player, player_id) is None
+
+
+def test_import_checks_the_token_before_the_archive_format(
+    client: TestClient, db_session: Session
+) -> None:
+    player_id = "newer-archive-format-unauthenticated"
+    archive, _ = export_then_delete_player_data(client, db_session, player_id)
+    archive["archive_version"] = ARCHIVE_VERSION + 1
+
+    response = client.post("/v1/imports", json=archive)
+
+    assert response.status_code == 401
+    assert db_session.get(Player, player_id) is None
+
+
+@pytest.mark.parametrize("version", [None, 0, ARCHIVE_VERSION])
+def test_import_accepts_an_archive_up_to_its_own_format(
+    client: TestClient, db_session: Session, version: int | None
+) -> None:
+    player_id = f"archive-format-{version}"
+    archive, access_token = export_then_delete_player_data(client, db_session, player_id)
+    # An archive from before versioning has no archive_version at all.
+    if version is None:
+        archive.pop("archive_version")
+    else:
+        archive["archive_version"] = version
+
+    response = client.post("/v1/imports", json=archive, headers=authorization_header(access_token))
+
+    assert response.status_code == 200, response.text
+    assert db_session.get(Player, player_id) is not None
 
 
 def test_import_rejects_missing_diagnosis_source_position(

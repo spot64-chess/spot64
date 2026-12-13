@@ -12,7 +12,7 @@ import chess
 from anyio import from_thread
 from chess_lesson_spec import LessonSpec
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictInt
 from sqlalchemy import update
 from sqlmodel import Session, SQLModel, col, delete, select
 
@@ -111,12 +111,21 @@ from spot64.persistence.database import get_session
 
 router = APIRouter(tags=["data_lifecycle"])
 
+# The archive format this version writes and the newest it imports. Raise it when
+# an archive gains a value an earlier version cannot read, so that version
+# refuses the archive by name instead of as malformed records.
+# 1: lessons may record a request too large for their model (`request_too_large`).
+ARCHIVE_VERSION = 1
+
 
 class ExportRequest(BaseModel):
     player_id: str
 
 
 class ExportArchive(BaseModel):
+    # Archives from before versioning omit this and read as 0. Strict: an imported
+    # `true` or `"2"` is rejected, not coerced (guardrail 19).
+    archive_version: StrictInt = Field(default=0, ge=0)
     player: dict[str, Any] | None = None
     profile: dict[str, Any] | None = None
     onboarding: dict[str, Any] | None = None
@@ -2278,6 +2287,7 @@ def export_player_data(
     ).all()
 
     return ExportArchive(
+        archive_version=ARCHIVE_VERSION,
         player=player.model_dump(mode="json"),
         profile=profile.model_dump(mode="json") if profile else None,
         onboarding=onboarding_data,
@@ -2583,6 +2593,14 @@ def import_player_data(
         session,
         expected_token_hash=archive.credential_hash,
     )
+    if archive.archive_version > ARCHIVE_VERSION:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Invalid archive: made by a newer version of Spot64 "
+                f"(archive format {archive.archive_version}); update Spot64 to import it"
+            ),
+        )
     existing = session.get(Player, player_id)
     if existing:
         raise HTTPException(status_code=409, detail="Player already exists")

@@ -2303,6 +2303,11 @@ export interface components {
             analysis_jobs?: {
                 [key: string]: unknown;
             }[];
+            /**
+             * Archive Version
+             * @default 0
+             */
+            archive_version?: number;
             /** Coach Student Links */
             coach_student_links?: {
                 [key: string]: unknown;

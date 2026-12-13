@@ -2014,6 +2014,12 @@
             "title": "Analysis Jobs",
             "type": "array"
           },
+          "archive_version": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Archive Version",
+            "type": "integer"
+          },
           "coach_student_links": {
             "items": {
               "additionalProperties": true,
