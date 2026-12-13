@@ -194,10 +194,7 @@ def create_llm_provider(
             max_concurrent_calls=max_concurrent_calls(environment_values),
         )
     if config.provider == "openai":
-        api_key_name = _required_value(config.api_key_environment, "llm.api_key_environment")
-        api_key = environment_values.get(api_key_name)
-        if not api_key:
-            raise LLMConfigurationError(f"Environment variable {api_key_name} is required")
+        api_key = _hosted_api_key(config, environment_values)
         return HostedExplanationAdapter(
             base_url=_validated_base_url(config.base_url, allow_loopback_http=False),
             model=_required_value(config.model, "llm.model"),
@@ -205,6 +202,21 @@ def create_llm_provider(
             client=client,
         )
     raise LLMConfigurationError("Unsupported LLM provider")
+
+
+def check_llm_config(config: LLMProviderConfig, environment: Mapping[str, str]) -> None:
+    """Raise ``LLMConfigurationError`` where ``create_llm_provider`` would, without a client."""
+    if config.provider == "template":
+        return
+    if config.provider == "ollama":
+        _validated_base_url(config.base_url, allow_loopback_http=True)
+        max_concurrent_calls(environment)
+    elif config.provider == "openai":
+        _hosted_api_key(config, environment)
+        _validated_base_url(config.base_url, allow_loopback_http=False)
+    else:
+        raise LLMConfigurationError("Unsupported LLM provider")
+    _required_value(config.model, "llm.model")
 
 
 def load_configured_llm_provider(
@@ -230,6 +242,14 @@ def load_configured_llm_provider(
         return None
     config = LLMProviderConfig.from_toml(Path(raw_path))
     return create_llm_provider(config, client=client, environment=environment)
+
+
+def _hosted_api_key(config: LLMProviderConfig, environment: Mapping[str, str]) -> str:
+    name = _required_value(config.api_key_environment, "llm.api_key_environment")
+    api_key = environment.get(name)
+    if not api_key:
+        raise LLMConfigurationError(f"Environment variable {name} is required")
+    return api_key
 
 
 def _required_value(value: str | None, field: str) -> str:

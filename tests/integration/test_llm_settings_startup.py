@@ -48,42 +48,55 @@ def test_app_does_not_start_with_an_invalid_local_context_size(
             pass
 
 
-def _llm_config(tmp_path: Path, extra: str) -> Path:
+OLLAMA = 'provider = "ollama"\nmodel = "local"\nbase_url = "http://127.0.0.1:11434"\n'
+HOSTED = (
+    'provider = "openai"\nmodel = "m"\nbase_url = "https://api.example.com"\n'
+    'api_key_environment = "SPOT64_TEST_LLM_KEY"\n'
+)
+
+
+def _llm_config(tmp_path: Path, body: str) -> Path:
     path = tmp_path / "llm.toml"
-    path.write_text(
-        '[llm]\nprovider = "ollama"\nmodel = "local"\n'
-        f'base_url = "http://127.0.0.1:11434"\n{extra}',
-        encoding="utf-8",
-    )
+    path.write_text(f"[llm]\n{body}", encoding="utf-8")
     return path
 
 
 @pytest.mark.parametrize(
-    ("extra", "message"),
-    [("context_tokens = 2048\n", "llm.context_tokens"), ("timeout_seconds = 0\n", "timeout")],
+    ("body", "message"),
+    [
+        (OLLAMA + "context_tokens = 2048\n", "llm.context_tokens"),
+        (OLLAMA + "timeout_seconds = 0\n", "timeout"),
+        (OLLAMA.replace("127.0.0.1", "example.com"), "llm.base_url"),
+        (OLLAMA.replace('model = "local"\n', ""), "llm.model"),
+        (HOSTED, "SPOT64_TEST_LLM_KEY is required"),
+    ],
 )
 def test_app_does_not_start_with_an_invalid_operator_config(
-    db_session: Session, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, extra: str, message: str
+    db_session: Session, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, body: str, message: str
 ) -> None:
-    monkeypatch.setenv(LLM_CONFIG_ENV, str(_llm_config(tmp_path, extra)))
-    with pytest.raises(LLMConfigurationError, match=message):
+    monkeypatch.delenv("SPOT64_TEST_LLM_KEY", raising=False)
+    monkeypatch.setenv(LLM_CONFIG_ENV, str(_llm_config(tmp_path, body)))
+    with pytest.raises(LLMConfigurationError, match=f"^{LLM_CONFIG_ENV}: .*{message}"):
         with TestClient(app):
             pass
 
 
-def test_app_does_not_start_with_a_missing_operator_config(
-    db_session: Session, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+@pytest.mark.parametrize("name", ["missing.toml", None])
+def test_app_does_not_start_without_the_operator_config_file(
+    db_session: Session, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, name: str | None
 ) -> None:
-    monkeypatch.setenv(LLM_CONFIG_ENV, str(tmp_path / "missing.toml"))
-    with pytest.raises(LLMConfigurationError, match="does not exist"):
+    monkeypatch.setenv(LLM_CONFIG_ENV, str(tmp_path / name) if name else "llm.toml")
+    with pytest.raises(LLMConfigurationError, match=f"^{LLM_CONFIG_ENV}: "):
         with TestClient(app):
             pass
 
 
+@pytest.mark.parametrize("body", [OLLAMA + "context_tokens = 4096\n", HOSTED])
 def test_app_starts_with_a_valid_operator_config(
-    db_session: Session, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    db_session: Session, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, body: str
 ) -> None:
-    monkeypatch.setenv(LLM_CONFIG_ENV, str(_llm_config(tmp_path, "context_tokens = 4096\n")))
+    monkeypatch.setenv("SPOT64_TEST_LLM_KEY", "test-key")
+    monkeypatch.setenv(LLM_CONFIG_ENV, str(_llm_config(tmp_path, body)))
     with TestClient(app) as client:
         assert client.get("/health").status_code == 200
 
