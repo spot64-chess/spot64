@@ -33,6 +33,7 @@ from spot64.explanations.board_lines import (
     template_board_claims,
     template_board_explanation,
 )
+from spot64.explanations.fact_sheet import fact_sheet_from_board
 from spot64.explanations.validator import (
     GroundedExplanationValidationError,
     validate_generated_explanation,
@@ -619,7 +620,7 @@ def test_unfinished_exchange_does_not_turn_into_a_material_loss_lesson() -> None
 def test_template_claims_cite_prefixes_of_their_lines() -> None:
     facts = _facts("king_pawn", 3)
     by_id = {line.line_id: line.uci for line in facts.lines}
-    for claim in template_board_claims(facts).claims:
+    for claim in template_board_claims(fact_sheet_from_board(facts)).claims:
         linked = by_id[claim_line_id(claim, facts)]
         assert claim.line and linked[: len(claim.line)] == claim.line
 
@@ -635,9 +636,9 @@ def test_a_line_may_state_how_far_it_trails_line_one() -> None:
 @pytest.mark.parametrize("name", sorted(POSITIONS))
 def test_prompt_is_the_slot_list_but_a_claim_may_cite_the_full_line(name: str) -> None:
     facts = _facts(name, 4)
-    system, slots = board_lines_request(facts).messages
+    system, slots = board_lines_request(fact_sheet_from_board(facts)).messages
     assert system.content == board_narrator_system_prompt()
-    catalogue = board_slot_catalogue(facts)
+    catalogue = board_slot_catalogue(fact_sheet_from_board(facts))
     assert "comparison" not in slots.content
     for line in facts.lines:
         assert f'evidence_ref "{line.line_id}"' in slots.content

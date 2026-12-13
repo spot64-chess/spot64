@@ -25,6 +25,7 @@ from spot64.explanations.board_lines import (
     build_board_lines_facts,
     scored_legal_lines,
 )
+from spot64.explanations.fact_sheet import fact_sheet_from_board, fact_sheet_from_lesson
 from spot64.explanations.facts import build_narrator_facts
 from spot64.explanations.slots import (
     CHESS_PROSE,
@@ -51,7 +52,8 @@ from tests.unit.test_narrator_facts import _FEN, _missed_capture
 def _context() -> tuple[GroundedExplanationContext, str]:
     diagnosis, evidence = _missed_capture()
     facts = build_narrator_facts(diagnosis, evidence, _FEN)
-    return assembly._grounding_context(facts, evidence, _FEN), facts.evidence[0].evidence_id
+    context = assembly._grounding_context(fact_sheet_from_lesson(facts), evidence, _FEN)
+    return context, facts.evidence[0].evidence_id
 
 
 def _claim(text: str, evidence_ref: str, line: tuple[str, ...] = ()) -> ExplanationClaim:
@@ -644,9 +646,9 @@ async def test_slots_render_and_the_template_floor_holds_on_3000_fuzzed_position
             continue
         diagnosis, evidence, fen = fuzzed
         facts = build_narrator_facts(diagnosis, [evidence], fen)
-        catalogue = lesson_slot_catalogue(facts)
+        catalogue = lesson_slot_catalogue(fact_sheet_from_lesson(facts))
         slots = catalogue.slots_for("ev_fuzz")
-        context = assembly._grounding_context(facts, [evidence], fen)
+        context = assembly._grounding_context(fact_sheet_from_lesson(facts), [evidence], fen)
         rendered = _render_each_slot(context, "ev_fuzz", slots)
         assert "{" not in rendered and "}" not in rendered
         for slot in slots.values():
@@ -687,7 +689,7 @@ def test_every_board_slot_renders_on_every_recorded_position(position: str) -> N
 @pytest.mark.parametrize("count", [1, 2, 4])
 def test_each_candidate_can_use_only_its_own_slots(count: int) -> None:
     facts = _board_facts("king_pawn", count)
-    catalogue = board_slot_catalogue(facts)
+    catalogue = board_slot_catalogue(fact_sheet_from_board(facts))
     assert list(catalogue.by_evidence) == [line.line_id for line in facts.lines]
     for line in facts.lines:
         assert all(

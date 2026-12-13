@@ -30,12 +30,12 @@ from chess_lesson_spec import Diagnosis, Explanation
 
 from spot64.chess.analysis.models import StoredSentenceProofs
 from spot64.explanations.citations import lesson_citations
-from spot64.explanations.facts import (
-    NarratorFacts,
-    NarratorFactsError,
-    build_narrator_facts,
+from spot64.explanations.fact_sheet import (
+    LessonFactSheet,
+    fact_sheet_from_lesson,
     verified_lines_by_evidence,
 )
+from spot64.explanations.facts import NarratorFactsError, build_narrator_facts
 from spot64.explanations.lesson_frames import (
     LessonFrameOffers,
     build_lesson_frame_offers,
@@ -203,18 +203,18 @@ _FULL_DISCLOSURE_HINT_LEVEL = 3
 
 
 def _grounding_context(
-    facts: NarratorFacts, evidence: Sequence[Evidence], fen: str
+    sheet: LessonFactSheet, evidence: Sequence[Evidence], fen: str
 ) -> GroundedExplanationContext:
-    referenced_ids = {item.evidence_id for item in facts.evidence}
+    referenced_ids = {item.evidence_id for item in sheet.evidence}
     referenced = tuple(item for item in evidence if item.evidence_id in referenced_ids)
     before = chess.Board(fen)
     return GroundedExplanationContext(
         fen=fen,
         evidence=referenced,
         citations={item.evidence_id: lesson_citations(item, before) for item in referenced},
-        verified_lines=verified_lines_by_evidence(facts),
+        verified_lines=verified_lines_by_evidence(sheet),
         requested_hint_level=_FULL_DISCLOSURE_HINT_LEVEL,
-        slots=lesson_slot_catalogue(facts),
+        slots=lesson_slot_catalogue(sheet),
     )
 
 
@@ -227,7 +227,8 @@ def grounding_context_for(
     narrator benchmark. Raises ``NarratorFactsError`` like the pipeline's own
     facts step.
     """
-    return _grounding_context(build_narrator_facts(diagnosis, evidence, fen), evidence, fen)
+    sheet = fact_sheet_from_lesson(build_narrator_facts(diagnosis, evidence, fen))
+    return _grounding_context(sheet, evidence, fen)
 
 
 # Prompt budget: the longest narrator prompt stays under this many
@@ -280,12 +281,12 @@ def narrator_system_prompt(voice: NarratorVoice = DEFAULT_NARRATOR_VOICE) -> str
 
 
 def _explanation_request(
-    facts: NarratorFacts, voice: NarratorVoice = DEFAULT_NARRATOR_VOICE
+    sheet: LessonFactSheet, voice: NarratorVoice = DEFAULT_NARRATOR_VOICE
 ) -> ExplanationRequest:
     return ExplanationRequest(
         messages=(
             LLMMessage(role="system", content=narrator_system_prompt(voice)),
-            LLMMessage(role="user", content=lesson_slot_catalogue(facts).prompt()),
+            LLMMessage(role="user", content=lesson_slot_catalogue(sheet).prompt()),
         )
     )
 
@@ -301,12 +302,12 @@ async def _attempt_grounded_generation(
 ) -> tuple[Explanation, ExplanationOutcome]:
     model = provider.model_identity
     try:
-        facts = build_narrator_facts(diagnosis, evidence, fen)
+        sheet = fact_sheet_from_lesson(build_narrator_facts(diagnosis, evidence, fen))
     except NarratorFactsError as error:
         logger.warning("Narrator facts unavailable: %s", error)
         return template_explanation, ExplanationOutcome("invalid_evidence", model)
-    context = _grounding_context(facts, evidence, fen)
-    request = _explanation_request(facts, voice)
+    context = _grounding_context(sheet, evidence, fen)
+    request = _explanation_request(sheet, voice)
     try:
         generated = await provider.generate(request)
         explanation = validate_generated_explanation(

@@ -17,6 +17,7 @@ from spot64.explanations.board_lines import (
     board_slot_grounding,
     template_board_claims,
 )
+from spot64.explanations.fact_sheet import fact_sheet_from_board
 from spot64.explanations.validator import (
     REJECTION_REASONS,
     GroundedExplanationContext,
@@ -48,7 +49,9 @@ def _with_claim(claim: ExplanationClaim) -> GeneratedExplanation:
 
 
 def check_template_claims(facts: BoardLinesFacts) -> None:
-    validate_generated_explanation(template_board_claims(facts), board_lines_grounding(facts))
+    validate_generated_explanation(
+        template_board_claims(fact_sheet_from_board(facts)), board_lines_grounding(facts)
+    )
 
 
 def check_accepted_lines(
@@ -147,7 +150,7 @@ def test_template_claims_validate(search: BoardSearch) -> None:
     try:
         check_template_claims(facts)
     except GroundedExplanationValidationError:
-        note(template_board_claims(facts).model_dump_json())
+        note(template_board_claims(fact_sheet_from_board(facts)).model_dump_json())
         raise
 
 

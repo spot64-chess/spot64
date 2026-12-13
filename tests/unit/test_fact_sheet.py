@@ -20,12 +20,10 @@ from spot64.explanations.board_lines import (
 from spot64.explanations.fact_sheet import (
     SCHEMA_PATH,
     TRIM_ORDER,
-    UNAVAILABLE,
     BoardFactSheet,
     FactSheet,
     LessonFactSheet,
     TrimPriority,
-    Unavailable,
     drop_line,
     fact_ids,
     fact_sheet_from_board,
@@ -34,10 +32,12 @@ from spot64.explanations.fact_sheet import (
     trim_priorities,
 )
 from spot64.explanations.facts import (
+    UNAVAILABLE,
     UNKNOWN,
     Evaluation,
     EvidenceFacts,
     NarratorFacts,
+    Unavailable,
     UnknownEvaluation,
     build_narrator_facts,
 )

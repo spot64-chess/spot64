@@ -31,6 +31,7 @@ from spot64.explanations.board_lines import (
     scored_legal_lines,
     template_board_claims,
 )
+from spot64.explanations.fact_sheet import fact_sheet_from_board
 from spot64.explanations.facts import (
     LINE_EVALUATIONS_FIELD,
     LINE_NODES,
@@ -323,7 +324,9 @@ def test_every_ply_of_every_board_line_is_scored(name: str, multipv: int) -> Non
         assert change.end_ply == max(
             m.ply for m in line.moves if not isinstance(m.evaluation_after, UnknownEvaluation)
         )
-    validate_generated_explanation(template_board_claims(facts), board_lines_grounding(facts))
+    validate_generated_explanation(
+        template_board_claims(fact_sheet_from_board(facts)), board_lines_grounding(facts)
+    )
 
 
 def test_board_positions_are_ordered_by_ply_and_skip_multipv_scores() -> None:
@@ -349,7 +352,9 @@ def test_unscored_board_plies_stay_unknown() -> None:
     }
     assert {ply for _, ply in scored} == {1, 2}
     assert len([key for key in scored if key[1] == 2]) == 3
-    validate_generated_explanation(template_board_claims(facts), board_lines_grounding(facts))
+    validate_generated_explanation(
+        template_board_claims(fact_sheet_from_board(facts)), board_lines_grounding(facts)
+    )
 
 
 def test_board_factor_rule_uses_the_scores_at_the_measured_points() -> None:

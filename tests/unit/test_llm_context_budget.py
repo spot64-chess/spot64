@@ -24,6 +24,7 @@ from spot64.explanations.board_lines import (
     build_board_lines_facts,
     scored_legal_lines,
 )
+from spot64.explanations.fact_sheet import fact_sheet_from_board, fact_sheet_from_lesson
 from spot64.explanations.facts import build_narrator_facts
 from spot64.providers.llm import local_ollama
 from spot64.providers.llm.adapters import DEFAULT_OLLAMA_CONTEXT_TOKENS
@@ -52,7 +53,7 @@ async def _longest_lesson_prompt() -> tuple[int, str]:
     for case_id, board, evidence, played, swing in _CASES:
         for diagnosis in await _diagnoses(evidence, played, swing):
             facts = build_narrator_facts(diagnosis, evidence, board.fen())
-            request = assembly._explanation_request(facts)
+            request = assembly._explanation_request(fact_sheet_from_lesson(facts))
             longest = max(longest, (_characters(request), case_id))
     return longest
 
@@ -67,7 +68,7 @@ def _longest_board_prompt() -> tuple[int, str]:
             board, config=entry["config"], raw_result=entry["raw_result"]
         )
         lines = scored_legal_lines(board, analysis)[:HINT_MULTIPV]
-        request = board_lines_request(build_board_lines_facts(board, lines))
+        request = board_lines_request(fact_sheet_from_board(build_board_lines_facts(board, lines)))
         longest = max(longest, (_characters(request), f"board {name} MultiPV {len(lines)}"))
     return longest
 

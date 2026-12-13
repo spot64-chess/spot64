@@ -17,14 +17,18 @@ import chess
 from chess_lesson_spec import Diagnosis, Explanation, ExplanationClaim
 
 from spot64.explanations.citations import LineCitation, lesson_citations
+from spot64.explanations.fact_sheet import (
+    LessonFactSheet,
+    LessonLine,
+    SheetMove,
+    available,
+    fact_sheet_from_lesson,
+)
 from spot64.explanations.factor_facts import MeasuredPoint
 from spot64.explanations.facts import (
     MAX_LINE_PLIES,
     EvidenceFacts,
-    MoveFacts,
-    NarratorFacts,
-    UnknownEvaluation,
-    VerifiedLineFacts,
+    Unavailable,
     build_narrator_facts,
 )
 from spot64.explanations.lesson_frame_proofs import LessonFrameProof, SentencePremise
@@ -65,13 +69,13 @@ _DIAGNOSIS_LABELS = {
 
 @dataclass(frozen=True)
 class _Context:
-    facts: NarratorFacts
+    sheet: LessonFactSheet
     evidence: Evidence
     item: EvidenceFacts
     board: chess.Board
-    played: MoveFacts
-    best: MoveFacts | None
-    lines: tuple[VerifiedLineFacts, ...]
+    played: SheetMove
+    best: SheetMove | None
+    lines: tuple[LessonLine, ...]
     legacy_factor_wording: bool
 
     def pv(self, field: str, *, reply: bool = False) -> tuple[str, ...]:
@@ -81,7 +85,7 @@ class _Context:
             return ()
         return (self.played.uci, *raw) if reply else tuple(raw)
 
-    def captured(self, role: str, move: MoveFacts) -> bool:
+    def captured(self, role: str, move: SheetMove) -> bool:
         victim = move.captures
         return victim is not None and any(
             piece.role == role
@@ -90,7 +94,7 @@ class _Context:
             for piece in self.item.pieces
         )
 
-    def move_at(self, prefix: tuple[str, ...]) -> MoveFacts | None:
+    def move_at(self, prefix: tuple[str, ...]) -> SheetMove | None:
         return next(
             (
                 line.moves[len(prefix) - 1]
@@ -127,6 +131,8 @@ class LessonFrameOffer:
     role: str
     claim: ExplanationClaim
     proof: LessonFrameProof
+    # The fact-sheet IDs the sentence states (``fact_sheet.fact_ids``); none for advice.
+    fact_ids: tuple[str, ...] = ()
 
     @property
     def text(self) -> str:
@@ -198,7 +204,7 @@ def _played(c: _Context) -> SentencePremise:
     return _premise("played_move", "played", (c.played.uci,))
 
 
-def _best(best: MoveFacts) -> SentencePremise:
+def _best(best: SheetMove) -> SentencePremise:
     return _premise("fast_line", "best", (best.uci,))
 
 
@@ -225,7 +231,7 @@ def _root_events(c: _Context, *, best: bool, only: str | None = None) -> Iterato
 class _Line:
     source: str
     uci: tuple[str, ...]
-    moves: tuple[MoveFacts, ...]
+    moves: tuple[SheetMove, ...]
 
 
 def _engine_lines(c: _Context) -> Iterator[_Line]:
@@ -285,7 +291,7 @@ _ScoreMoment = Literal["before", "after", "best"]
 
 
 def _score(c: _Context, moment: _ScoreMoment) -> tuple[str, SentencePremise] | None:
-    position = c.facts.position
+    position = c.sheet.position
     prefix: tuple[str, ...]
     if moment == "best":
         if c.best is None:
@@ -295,7 +301,7 @@ def _score(c: _Context, moment: _ScoreMoment) -> tuple[str, SentencePremise] | N
         score, prefix = position.evaluation_after, (c.played.uci,)
     else:
         score, prefix = position.evaluation_before, ()
-    if isinstance(score, UnknownEvaluation):
+    if isinstance(score, Unavailable):
         return None
     value = evaluation_value(score, side="you", other="your opponent")
     if value is None or moment == "best" and score.source != "fast_pass":
@@ -319,7 +325,7 @@ def _score_change(c: _Context) -> Iterator[_Binding]:
 
 
 def _factor(c: _Context) -> Iterator[_Binding]:
-    factors = c.facts.factors
+    factors = available(c.sheet.factors)
     if factors is None:
         return
     points = factor_point_prefixes(factors)
@@ -356,7 +362,7 @@ type _FactorSentence = tuple[str, SentencePremise]
 def _factor_pairs(
     c: _Context, measurements: Sequence[MeasuredPoint]
 ) -> Iterator[tuple[_FactorSentence, _FactorSentence]]:
-    factors = c.facts.factors
+    factors = available(c.sheet.factors)
     if factors is None or c.best is None:
         return
     played = next((m for m in measurements if m.point.point == "played"), None)
@@ -403,13 +409,13 @@ def _factor_pairs(
 
 def _label(c: _Context) -> Iterator[_Binding]:
     yield _Binding(
-        (_DIAGNOSIS_LABELS[c.facts.position.mistake_class.code],),
+        (_DIAGNOSIS_LABELS[c.sheet.position.mistake_class.code],),
         (_premise("diagnosis", "lesson"),),
     )
 
 
 def _material(c: _Context) -> Iterator[_Binding]:
-    code = c.facts.position.mistake_class.code
+    code = c.sheet.position.mistake_class.code
     if code == _CAPTURE and c.item.tactic == "capture" and c.best is not None:
         field, reply = "fast_line", False
     elif (code, c.item.tactic) in {
@@ -424,7 +430,7 @@ def _material(c: _Context) -> Iterator[_Binding]:
     end = c.move_at(pv) if pv else None
     if end is None:
         return
-    start = c.facts.position.material.learner_advantage
+    start = c.sheet.position.material.learner_advantage
     finish = end.material_after.learner_advantage
     gain = finish - start
     # The detector prices a reply from the opponent's turn, after the played
@@ -532,7 +538,7 @@ def _fork(c: _Context) -> Iterator[_Binding]:
 
 
 def _tactic(c: _Context) -> Iterator[_Binding]:
-    if c.facts.position.mistake_class.code == _FORK:
+    if c.sheet.position.mistake_class.code == _FORK:
         for binding in _fork(c):
             yield _Binding(("knight fork",), binding.premises)
 
@@ -667,6 +673,25 @@ _OPENERS = (
 )
 
 
+def _premise_fact(c: _Context, premise: SentencePremise) -> str:
+    """The fact-sheet ID of the fact a premise states."""
+    if premise.moment == "played":
+        return "played"
+    if premise.moment == "best" and premise.source == "fast_line":
+        return "best"
+    if premise.moment in {"before", "after", "best", "lesson"}:
+        # A score of the position, or the mistake class.
+        return "position"
+    if premise.moment.endswith("_quiet"):
+        return "factors"
+    # A line premise depends on its line through its last ply; prefer the top line.
+    for line in c.lines:
+        if line.uci[: len(premise.moves)] == premise.moves:
+            return f"{line.line_id}:{len(premise.moves)}"
+    # A stored evidence line that no verified line holds.
+    return c.item.evidence_id
+
+
 def _offer(
     c: _Context,
     id_: int,
@@ -677,12 +702,17 @@ def _offer(
 ) -> LessonFrameOffer:
     primary = premises[0].moves if premises else ()
     line = max((p.moves for p in premises), key=len, default=())
+    facts = [_premise_fact(c, premise) for premise in premises]
+    if role in {"detector_lead", "tactic"}:
+        # The detector's own evidence item gates and words these sentences.
+        facts.append(c.item.evidence_id)
     return LessonFrameOffer(
         id_,
         code,
         role,
         ExplanationClaim(text=text, evidence_ref=c.item.evidence_id, line=line, disclosure_level=1),
         LessonFrameProof(text, "advice" if role == "advice" else len(primary), premises=premises),
+        tuple(dict.fromkeys(facts)),
     )
 
 
@@ -723,17 +753,18 @@ def build_lesson_frame_offers(
     except ValueError as error:
         logger.warning("Lesson frame facts unavailable: %s", error)
         return LessonFrameOffers(fen)
-    position = facts.position
-    best, played = position.best_move, position.played_move
-    item = facts.evidence[0]
-    lines = tuple(line for line in facts.lines if line.line_id in item.line_ids)
+    sheet = fact_sheet_from_lesson(facts)
+    position = sheet.position
+    best, played = available(position.best_move), position.played_move
+    item = sheet.evidence[0]
+    lines = tuple(line for line in sheet.lines if line.line_id in item.line_ids)
     if best is not None and (
         best.uci == played.uci
         or not any("fast_line" in line.origins and line.uci[0] == best.uci for line in lines)
     ):
         best = None
     c = _Context(
-        facts,
+        sheet,
         next(e for e in evidence if e.evidence_id == item.evidence_id),
         item,
         chess.Board(fen),
