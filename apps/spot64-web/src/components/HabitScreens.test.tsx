@@ -18,9 +18,10 @@ vi.mock('./HabitPanel', () => ({
 vi.mock('../api/client', () => {
   const patterns: PatternsReport = {
     player_id: 'habit-owner', minimum_occurrences: 3, eligible_game_count: 5,
-    status: 'recurring_diagnosis', recurring_diagnoses: [{
+    status: 'recurring_diagnosis', skill_moves: {}, recurring_diagnoses: [{
       diagnosis: 'board_awareness.hanging_piece', name: 'Hanging piece', template: 'A piece is undefended.',
       occurrence_count: 3, game_ids: [], evidence_references: [], total_occurrences: 4, scored_occurrences: 3, observed_loss: 0.6,
+      practice_themes: [], supporting_moves: [],
     }],
   };
   return {

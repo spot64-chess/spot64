@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import { ApiClient, ensurePlayerAuthorization, getOrCreatePlayerId } from '../api/client';
 import { DEFAULT_BOT_LEVEL } from '../api/opponent';
-import type { AttemptCreate, AttemptRead, FamousGameRead, PlaySessionRead } from '../api/types';
+import type { AttemptRead, FamousGameRead, PlaySessionRead } from '../api/types';
 import { CoachBoard } from './CoachBoard';
 import { BoardWithPanel } from './Layout';
 import { Button, Panel } from './Primitives';
@@ -78,7 +78,8 @@ export function FamousGameStudyScreen({ onPlayFromHere }: FamousGameStudyScreenP
     resetQuestion();
   };
 
-  const submitAnswer = async (response_payload: AttemptCreate['response_payload']) => {
+  // The server stores the answer as an open object; these are the two answers this screen sends.
+  const submitAnswer = async (response_payload: { move: string } | { revealed: true }) => {
     if (!selectedGame || !currentDecision || !playerId || busy.current || answer) return;
     busy.current = true;
     setSubmitting(true);
@@ -87,10 +88,10 @@ export function FamousGameStudyScreen({ onPlayFromHere }: FamousGameStudyScreenP
       const result = await ApiClient.recordFamousGameAttempt(selectedGame.id, {
         player_id: playerId,
         decision_id: currentDecision.id,
-        hint_assisted: hintsUsed > 0 || response_payload.revealed === true,
+        hint_assisted: hintsUsed > 0 || 'revealed' in response_payload,
         response_payload,
       });
-      setAnswer({ move: response_payload.move, result });
+      setAnswer({ move: 'move' in response_payload ? response_payload.move : undefined, result });
     } catch (caughtError: unknown) {
       setError(errorNotice(caughtError, 'record your answer'));
     } finally {

@@ -15,7 +15,7 @@ function signed(value: number): string {
   return value > 0 ? `+${value}` : value < 0 ? `−${-value}` : '±0';
 }
 
-function clockText(initial: number, increment: number): string {
+function clockText(initial: number, increment = 0): string {
   const start = initial % 60 === 0 ? `${initial / 60} min` : `${initial} s`;
   return `${start} + ${increment} s`;
 }

@@ -2,10 +2,16 @@ import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import App from './App';
 import { ApiClient } from './api/client';
-import type { LessonSpec, TrainingSessionRead } from './api/types';
+import type { LessonSpec, PlaySessionRead, TrainingSessionRead } from './api/types';
 import { makeGameReview } from './components/review.test-fixtures';
 import { onboardingFixture, strengthFixture } from './components/strength.test-fixtures';
 import { insightsFixture } from './components/profile.test-fixtures';
+
+const studyPlaySession = (gameId: string): PlaySessionRead => ({
+  id: 'session-52', player_id: 'player-1', game_id: gameId, status: 'active',
+  coach_mode: false, assistance_modes: [], opponent_config: {}, player_color: 'white',
+  clock: null, clock_config: null, opponent_move: null, pgn: '', result: null, sparring: null,
+});
 
 vi.mock('./api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api/client')>();
@@ -72,7 +78,8 @@ beforeEach(() => {
   localStorage.setItem('spot64_player_id', 'player-1');
   vi.mocked(ApiClient.getPlayerOnboarding).mockResolvedValue({ ...onboardingFixture, status: 'not_offered' });
   vi.mocked(ApiClient.getPlayerStrength).mockResolvedValue(strengthFixture);
-  vi.mocked(ApiClient.getTrainingSession).mockResolvedValue({ session_id: 'study-1', lessons: [], contexts: {}, move_choices: {}, attempts_used: {} });
+  vi.mocked(ApiClient.getTrainingSession).mockResolvedValue({ session_id: 'study-1', lessons: [], contexts: {}, move_choices: {}, attempts_used: {},
+    explanation_outcomes: {}, explanation_sentences: {} });
   vi.mocked(ApiClient.getGameReview).mockImplementation(async gameId => makeGameReview({
     game_id: gameId, key_moments: [], session_id: null,
   }));
@@ -84,7 +91,7 @@ beforeEach(() => {
     player_id: 'player-1', games_played: 0, active_concepts_observed: 0, active_mastery: [], top_recurring_diagnosis: null,
   });
   vi.mocked(ApiClient.getPlayerPatterns).mockResolvedValue({
-    player_id: 'player-1', minimum_occurrences: 3, eligible_game_count: 3, status: 'insufficient_data', recurring_diagnoses: [],
+    player_id: 'player-1', minimum_occurrences: 3, eligible_game_count: 3, status: 'insufficient_data', recurring_diagnoses: [], skill_moves: {},
   });
 });
 
@@ -223,13 +230,12 @@ describe('App', () => {
 
   it('does not revive a completed play-from-here session after review and browser Back', async () => {
     const gameId = '00000000-0000-4000-8000-000000000052';
-    const playSession = { id: 'session-52', player_id: 'player-1', game_id: gameId,
-      status: 'active', coach_mode: false, assistance_modes: [], opponent_config: {} };
+    const playSession = studyPlaySession(gameId);
     vi.mocked(ApiClient.createGame).mockResolvedValue({ variant: 'chess',
       id: gameId, pgn: '', white: 'player-1', black: 'Stockfish', result: '*',
     });
     vi.mocked(ApiClient.createPlaySession).mockResolvedValue(playSession);
-    vi.mocked(ApiClient.resignPlaySession).mockResolvedValue({ ...playSession, status: 'completed' });
+    vi.mocked(ApiClient.resignPlaySession).mockResolvedValue({ ...playSession, status: 'completed', result: '0-1' });
     window.history.replaceState({}, '', `/games/${gameId}/analysis`);
     render(<App />);
     await waitFor(() => expect(screen.getByTestId('play-from-here')).toBeEnabled());
@@ -255,13 +261,12 @@ describe('App', () => {
     ['browser Back', '/games/00000000-0000-4000-8000-000000000052/analysis'],
   ])('drops a completed play-from-here cache when leaving through %s', async (destination, path) => {
     const gameId = '00000000-0000-4000-8000-000000000052';
-    const playSession = { id: 'session-52', player_id: 'player-1', game_id: gameId,
-      status: 'active', coach_mode: false, assistance_modes: [], opponent_config: {} };
+    const playSession = studyPlaySession(gameId);
     vi.mocked(ApiClient.createGame).mockResolvedValue({ variant: 'chess',
       id: gameId, pgn: '', white: 'player-1', black: 'Stockfish', result: '*',
     });
     vi.mocked(ApiClient.createPlaySession).mockResolvedValue(playSession);
-    vi.mocked(ApiClient.resignPlaySession).mockResolvedValue({ ...playSession, status: 'completed' });
+    vi.mocked(ApiClient.resignPlaySession).mockResolvedValue({ ...playSession, status: 'completed', result: '0-1' });
     window.history.replaceState({}, '', `/games/${gameId}/analysis`);
     render(<App />);
     await waitFor(() => expect(screen.getByTestId('play-from-here')).toBeEnabled());
@@ -400,6 +405,7 @@ describe('App', () => {
         session_id: 'session-1',
         contexts: {}, move_choices: {},
         attempts_used: { 'lesson-1': 0 },
+        explanation_outcomes: {}, explanation_sentences: {},
         lessons: [mockLesson],
       });
     });
@@ -422,6 +428,7 @@ it('navigates to profile screen', async () => {
     minimum_occurrences: 3, eligible_game_count: 3,
     status: 'insufficient_data',
     recurring_diagnoses: [],
+    skill_moves: {},
   });
 
   render(<App />);

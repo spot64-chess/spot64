@@ -45,6 +45,7 @@ describe('syncQueuedMoves', () => {
     vi.mocked(ApiClient.getPlaySession).mockResolvedValue({
       id: 'sess-123', player_id: 'player', game_id: 'game-123', status: 'active',
       opponent_config: { assistance_generation: '7' }, coach_mode: false, assistance_modes: [],
+      player_color: 'white', clock: null, clock_config: null, opponent_move: null, pgn: '', result: null, sparring: null,
     });
     vi.mocked(ApiClient.getGame).mockResolvedValue({ variant: 'chess',
       id: 'game-123', pgn: '', white: 'player', black: 'Stockfish', result: '*',
@@ -63,7 +64,7 @@ describe('syncQueuedMoves', () => {
       expect(ApiClient.makePlaySessionMove).toHaveBeenCalledTimes(1);
     });
 
-    moveRequest.resolve({ opponent_move: 'e7e5', status: 'active' });
+    moveRequest.resolve({ opponent_move: 'e7e5', status: 'active', clock: null, critical_interruption: null });
     await firstDrain;
 
     expect(ApiClient.makePlaySessionMove).toHaveBeenCalledWith('sess-123', {
@@ -162,7 +163,7 @@ describe('syncQueuedMoves', () => {
     const independent = { sessionId: 'sess-123', move: 'e2e4', timestamp: 3, sourcePgn: '' };
     storage.queue = [legacy, later, independent];
     vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue({
-      opponent_move: 'e7e5', status: 'active',
+      opponent_move: 'e7e5', status: 'active', clock: null, critical_interruption: null,
     });
     await syncQueuedMoves();
     expect(ApiClient.getPlaySession).toHaveBeenCalledExactlyOnceWith('sess-123');

@@ -65,7 +65,7 @@ describe('Learning progress reset', () => {
     expect(screen.queryByText(/reset successfully/)).not.toBeInTheDocument();
     expect(reload).not.toHaveBeenCalled();
     expect(sessionStorage.getItem('spot64-analysis-board')).not.toBeNull();
-    await act(async () => { resolve({ player_id: 'fixture-player', reset_at: '2026-11-16T00:00:00Z', cleared: { lesson_attempts: 3 } }); });
+    await act(async () => { resolve({ player_id: 'fixture-player', reset_at: '2026-11-16T00:00:00Z', cleared: { lesson_attempts: 3 }, deleted_session_ids: [] }); });
     expect(screen.getByRole('status')).toHaveTextContent('Learning progress reset successfully');
     // The Analysis Board's moves in this tab go with the reset.
     expect(sessionStorage.getItem('spot64-analysis-board')).toBeNull();

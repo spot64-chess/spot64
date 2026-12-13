@@ -21,6 +21,9 @@ interface HeldMove { move: string; san: string; after: string }
 /** How a lesson ended this session: the move played (and the engine's reply to a correct one). */
 interface Ending { correct: boolean; fen: string; lastMove: string; san: string; replySan: string | null }
 
+/** Explanation wording before a session loads. */
+const NO_WORDING = { explanation_outcomes: {}, explanation_sentences: {} };
+
 /** The move in the player's game, in move-number notation: "14. b5" or "14... b5". */
 function gameMove(context: LessonContext): string {
   const number = Math.ceil(context.ply / 2);
@@ -61,7 +64,7 @@ export const DailyTrainingScreen: React.FC = () => {
   const [round, setRound] = useState(0);
   const [moveChoices, setMoveChoices] = useState<Record<string, SafeOrBlunderChoice[]>>({});
   const [contexts, setContexts] = useState<Record<string, LessonContext>>({});
-  const [wording, setWording] = useState<Pick<TrainingSessionRead, 'explanation_outcomes' | 'explanation_sentences'>>({});
+  const [wording, setWording] = useState<Pick<TrainingSessionRead, 'explanation_outcomes' | 'explanation_sentences'>>(NO_WORDING);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<React.ReactNode>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -141,7 +144,7 @@ export const DailyTrainingScreen: React.FC = () => {
     setSessionLessons([]);
     setMoveChoices({});
     setContexts({});
-    setWording({});
+    setWording(NO_WORDING);
     setCurrentIndex(0);
     setAttemptsUsed({});
     setOutcomes({});
@@ -313,8 +316,8 @@ export const DailyTrainingScreen: React.FC = () => {
     </Button>}
     {finished && <section data-testid="lesson-explanation"><h3>Explanation</h3>
       <LessonExplanationText lesson={lesson} evidence={{
-        explanation_outcome: wording.explanation_outcomes?.[lesson.lesson_id],
-        explanation_sentences: wording.explanation_sentences?.[lesson.lesson_id],
+        explanation_outcome: wording.explanation_outcomes[lesson.lesson_id],
+        explanation_sentences: wording.explanation_sentences[lesson.lesson_id],
       }} board={playback.board} selected={example?.sentence} onPreview={playback.onPreview} />
       {ending ? <Button onClick={() => { playback.clear(); setShowIdea(value => !value); }}>
         {showIdea ? 'Show your move' : 'Show the engine’s idea'}</Button> : null}

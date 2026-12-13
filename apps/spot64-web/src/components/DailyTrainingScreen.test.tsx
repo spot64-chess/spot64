@@ -46,6 +46,22 @@ vi.mock('./CoachBoard', () => ({
   ),
 }));
 
+const emptyExplanationEvidence: Pick<TrainingSessionRead, 'explanation_sentences' | 'explanation_outcomes'> = {
+  explanation_sentences: {},
+  explanation_outcomes: {},
+};
+
+const explanation = (
+  text: string,
+  overrides: Partial<NonNullable<LessonSpec['explanation']>> = {},
+): NonNullable<LessonSpec['explanation']> => ({
+  text, deterministic_text: null, claims: [], visualizations: [], ...overrides,
+});
+
+const lessonHint = (level: number, kind: string, text: string): LessonSpec['hints'][number] => ({
+  level, kind, text, squares: [], visualizations: [],
+});
+
 const mockLesson: LessonSpec = {
   schema_version: '0.2.0',
   lesson_id: 'lesson-1',
@@ -63,11 +79,13 @@ const mockLesson: LessonSpec = {
     type: 'find_best_move',
     instruction: 'Find the winning tactic.'
   },
-  interaction: { input: 'move', maximum_attempts: 3, accepted_moves: [] },
+  interaction: { input: 'move', maximum_attempts: 3, solution: [], accepted_moves: [] },
   hints: [],
-  explanation: {} as unknown as LessonSpec['explanation'],
-  verification: {} as unknown as LessonSpec['verification'],
-  mastery: {} as unknown as LessonSpec['mastery']
+  explanation: null,
+  verification: {
+    status: 'unverified', engine: null, engine_binary_digest: null, multipv: null, nodes: null, verified_at: null,
+  },
+  mastery: null,
 };
 
 describe('DailyTrainingScreen', () => {
@@ -81,6 +99,7 @@ describe('DailyTrainingScreen', () => {
       }
     ];
     vi.spyOn(ApiClient, 'getTrainingSession').mockResolvedValue({
+      ...emptyExplanationEvidence,
       session_id: 'session-1',
       contexts: {}, move_choices: {},
       attempts_used: { 'lesson-1': 0, 'lesson-2': 0 },
@@ -102,15 +121,16 @@ describe('DailyTrainingScreen', () => {
     const text = 'd4 claims the centre.';
     vi.mocked(ApiClient.getTrainingSession).mockResolvedValueOnce({
       session_id: 'session-1', contexts: {}, move_choices: {}, attempts_used: { 'lesson-1': 0, 'lesson-2': 0 },
-      lessons: [{ ...mockLesson, explanation: { text } }, { ...mockLesson, lesson_id: 'lesson-2' }],
+      lessons: [{ ...mockLesson, explanation: explanation(text) }, { ...mockLesson, lesson_id: 'lesson-2' }],
       explanation_sentences: { 'lesson-1': [{
         text, kind: 'line', detail: 'd4', origin_fen: mockLesson.source.fen, moves: ['d2d4'],
       }] },
       explanation_outcomes: { 'lesson-1': { kind: 'not_attempted', model: null, reason: null } },
     });
     vi.mocked(ApiClient.recordLessonAttempt).mockResolvedValueOnce({
-      success: true, attempts_used: 1,
-    } as LessonAttemptRead);
+      id: 'evidence-attempt', success: true, attempts_used: 1,
+      grading_status: 'verified', profile_update_result: 'applied', reply_uci: null,
+    });
     render(<DailyTrainingScreen />);
     const board = await screen.findByTestId('submit-daily-move');
     expect(screen.queryByRole('button', { name: 'Show evidence' })).not.toBeInTheDocument();
@@ -171,6 +191,7 @@ describe('DailyTrainingScreen', () => {
 
   it('orients each lesson to its solver, including Black', async () => {
     vi.spyOn(ApiClient, 'getTrainingSession').mockResolvedValueOnce({
+      ...emptyExplanationEvidence,
       session_id: 'orientation-session',
       contexts: {}, move_choices: {},
       attempts_used: { 'lesson-1': 0, 'white-lesson': 0 },
@@ -187,6 +208,7 @@ describe('DailyTrainingScreen', () => {
 
   it('shows an explicit no-eligible-lessons state', async () => {
     vi.spyOn(ApiClient, 'getTrainingSession').mockResolvedValueOnce({
+      ...emptyExplanationEvidence,
       session_id: 'session-empty',
       contexts: {}, move_choices: {},
       attempts_used: {},
@@ -202,6 +224,7 @@ describe('DailyTrainingScreen', () => {
 
   it('records a catalog transfer lesson as a transfer measurement', async () => {
     vi.mocked(ApiClient.getTrainingSession).mockResolvedValueOnce({
+      ...emptyExplanationEvidence,
       session_id: 'transfer-session',
       contexts: {}, move_choices: {},
       attempts_used: { 'aab0f1be-b070-4c0c-bfe2-49d8cdb68bef': 0 },
@@ -219,7 +242,7 @@ describe('DailyTrainingScreen', () => {
       attempts_used: 1,
       success: true,
       grading_status: 'verified',
-      profile_update_result: 'not_applicable',
+      profile_update_result: 'not_applicable', reply_uci: null,
     });
 
     render(<DailyTrainingScreen />);
@@ -234,6 +257,7 @@ describe('DailyTrainingScreen', () => {
   });
   it('says a catalog transfer lesson is not checked by an engine', async () => {
     vi.mocked(ApiClient.getTrainingSession).mockResolvedValueOnce({
+      ...emptyExplanationEvidence,
       session_id: 'transfer-trust-session',
       contexts: {}, move_choices: {},
       attempts_used: { 'transfer-lesson': 0 },
@@ -241,7 +265,7 @@ describe('DailyTrainingScreen', () => {
         ...mockLesson,
         lesson_id: 'transfer-lesson',
         // The server sends catalog transfer lessons like this: no engine checked them.
-        verification: { status: 'unverified', engine: 'transfer_catalog' },
+        verification: { ...mockLesson.verification, status: 'unverified', engine: 'transfer_catalog' },
       }],
     });
 
@@ -259,11 +283,12 @@ describe('DailyTrainingScreen', () => {
       interaction: {
         input: 'click',
         maximum_attempts: 3,
-        accepted_moves: [],
+        solution: [], accepted_moves: [],
       },
-      hints: [{ level: 1, kind: 'prompt', text: 'Control the centre.' }],
+      hints: [lessonHint(1, 'prompt', 'Control the centre.')],
     };
     vi.mocked(ApiClient.getTrainingSession).mockResolvedValueOnce({
+      ...emptyExplanationEvidence,
       session_id: 'session-hinted',
       contexts: {}, move_choices: {},
       attempts_used: { 'lesson-1': 0 },
@@ -275,14 +300,14 @@ describe('DailyTrainingScreen', () => {
         attempts_used: 1,
         success: false,
         grading_status: 'verified',
-        profile_update_result: 'applied',
+        profile_update_result: 'applied', reply_uci: null,
       })
       .mockResolvedValueOnce({
         id: 'attempt-2',
         attempts_used: 2,
         success: false,
         grading_status: 'verified',
-        profile_update_result: 'applied',
+        profile_update_result: 'applied', reply_uci: null,
       });
 
     render(<DailyTrainingScreen />);
@@ -311,10 +336,11 @@ describe('DailyTrainingScreen', () => {
       interaction: {
         input: 'click',
         maximum_attempts: 1,
-        accepted_moves: [],
+        solution: [], accepted_moves: [],
       },
     };
     vi.mocked(ApiClient.getTrainingSession).mockResolvedValueOnce({
+      ...emptyExplanationEvidence,
       session_id: 'session-limited',
       contexts: {}, move_choices: {},
       attempts_used: { 'lesson-1': 0 },
@@ -325,7 +351,7 @@ describe('DailyTrainingScreen', () => {
       attempts_used: 1,
       success: false,
       grading_status: 'verified',
-      profile_update_result: 'applied',
+      profile_update_result: 'applied', reply_uci: null,
     });
     render(<DailyTrainingScreen />);
 
@@ -345,6 +371,7 @@ describe('DailyTrainingScreen', () => {
 
   it('shows Correct for a non-best accepted move and sends it for server grading', async () => {
     vi.mocked(ApiClient.getTrainingSession).mockResolvedValueOnce({
+      ...emptyExplanationEvidence,
       session_id: 'session-sound',
       contexts: {}, move_choices: {},
       attempts_used: { 'lesson-1': 0 },
@@ -353,7 +380,7 @@ describe('DailyTrainingScreen', () => {
         interaction: {
           input: 'move',
           maximum_attempts: 3,
-          accepted_moves: [
+          solution: [], accepted_moves: [
             { san: 'd4', lan: 'd2d4', reason: 'Best engine evaluation' },
             { san: 'e4', lan: 'e2e4', reason: 'Within soundness tolerance' },
           ],
@@ -365,7 +392,7 @@ describe('DailyTrainingScreen', () => {
       attempts_used: 1,
       success: true,
       grading_status: 'verified',
-      profile_update_result: 'applied',
+      profile_update_result: 'applied', reply_uci: null,
     });
 
     render(<DailyTrainingScreen />);
@@ -382,24 +409,26 @@ describe('DailyTrainingScreen', () => {
   });
 
   it.each([true, false])('draws all three hints and the final explanation (last success: %s)', async (success) => {
-    const visualizations = [1, 2, 3].map(level => [{
-      command: level === 3 ? 'draw_arrow' : 'highlight_square',
-      description: `Step ${level}`, square: 'e2', origin: 'e2', target: 'e4',
-    }]);
+    const visualizations: LessonSpec['hints'][number]['visualizations'][] = [
+      [{ command: 'highlight_square', description: 'Step 1', square: 'e2' }],
+      [{ command: 'highlight_square', description: 'Step 2', square: 'e2' }],
+      [{ command: 'draw_arrow', description: 'Step 3', origin: 'e2', target: 'e4' }],
+    ];
     const lesson: LessonSpec = {
       ...mockLesson,
-      interaction: { input: 'move', maximum_attempts: 3, accepted_moves: [] },
+      interaction: { input: 'move', maximum_attempts: 3, solution: [], accepted_moves: [] },
       hints: visualizations.map((drawings, index) => ({
-        level: index + 1, kind: 'hint', text: `Hint ${index + 1}`, visualizations: drawings,
+        ...lessonHint(index + 1, 'hint', `Hint ${index + 1}`), visualizations: drawings,
       })),
-      explanation: { text: 'Final explanation', visualizations: visualizations[2] },
+      explanation: explanation('Final explanation', { visualizations: visualizations[2] }),
     };
     vi.mocked(ApiClient.getTrainingSession).mockResolvedValueOnce({
+      ...emptyExplanationEvidence,
       session_id: 'ladder-session', lessons: [lesson],
       contexts: {}, move_choices: {},
       attempts_used: { 'lesson-1': 0 },
     });
-    const result = { id: 'attempt', attempts_used: 1, success: false, grading_status: 'verified', profile_update_result: 'applied' };
+    const result = { id: 'attempt', attempts_used: 1, success: false, grading_status: 'verified', profile_update_result: 'applied', reply_uci: null };
     vi.mocked(ApiClient.recordLessonAttempt)
       .mockResolvedValueOnce(result).mockResolvedValueOnce({ ...result, attempts_used: 2 })
       .mockResolvedValueOnce({ ...result, attempts_used: 3, success });
@@ -434,12 +463,13 @@ describe('DailyTrainingScreen', () => {
 
   it('shows each lesson\'s trust label and its hints by level', async () => {
     vi.mocked(ApiClient.getTrainingSession).mockResolvedValueOnce({
+      ...emptyExplanationEvidence,
       contexts: {}, move_choices: {},
       attempts_used: { 'lesson-1': 0, 'imported': 0 },
       session_id: 'levels', lessons: [{
-        ...mockLesson, verification: { status: 'verified', engine: 'stockfish' },
-        hints: [{ level: 3, kind: 'moves', text: 'Play e4.' }, { level: 1, kind: 'nudge', text: 'Look at the centre.' }],
-      }, { ...mockLesson, lesson_id: 'imported', verification: { status: 'source_verified' } }],
+        ...mockLesson, verification: { ...mockLesson.verification, status: 'verified', engine: 'stockfish' },
+        hints: [lessonHint(3, 'moves', 'Play e4.'), lessonHint(1, 'nudge', 'Look at the centre.')],
+      }, { ...mockLesson, lesson_id: 'imported', verification: { ...mockLesson.verification, status: 'source_verified' } }],
     });
     render(<DailyTrainingScreen />);
     const hint = await screen.findByTestId('request-hint-button');
@@ -454,12 +484,13 @@ describe('DailyTrainingScreen', () => {
 
   it('lets a player request the entire ladder before attempting a move', async () => {
     vi.mocked(ApiClient.getTrainingSession).mockResolvedValueOnce({
+      ...emptyExplanationEvidence,
       contexts: {}, move_choices: {},
       attempts_used: { 'lesson-1': 0 },
       session_id: 'manual-ladder', lessons: [{
         ...mockLesson,
-        interaction: { input: 'move', maximum_attempts: 3, accepted_moves: [] },
-        hints: [1, 2, 3].map(level => ({ level, kind: 'hint', text: `Manual ${level}` })),
+        interaction: { input: 'move', maximum_attempts: 3, solution: [], accepted_moves: [] },
+        hints: [1, 2, 3].map(level => lessonHint(level, 'hint', `Manual ${level}`)),
       }],
     });
     render(<DailyTrainingScreen />);
@@ -473,9 +504,10 @@ describe('DailyTrainingScreen', () => {
   it('keeps the game move hidden until a drill is answered, and a wrong answer ends the drill with labels', async () => {
     const lesson: LessonSpec = {
       ...mockLesson,
-      interaction: { input: 'move', maximum_attempts: 3, accepted_moves: [{ san: 'e4' }] },
+      interaction: { input: 'move', maximum_attempts: 3, solution: [], accepted_moves: [{ san: 'e4', lan: null, reason: null }] },
     };
     vi.mocked(ApiClient.getTrainingSession).mockResolvedValue({
+      ...emptyExplanationEvidence,
       session_id: 'choice-session',
       lessons: [lesson],
       attempts_used: { [lesson.lesson_id]: 0 },
@@ -486,7 +518,7 @@ describe('DailyTrainingScreen', () => {
     });
     vi.mocked(ApiClient.recordLessonAttempt).mockResolvedValueOnce({
       id: 'wrong-choice', attempts_used: 1, success: false,
-      grading_status: 'verified', profile_update_result: 'applied',
+      grading_status: 'verified', profile_update_result: 'applied', reply_uci: null,
     });
     render(<DailyTrainingScreen />);
     await screen.findByRole('heading', { name: 'Train' });
@@ -512,12 +544,12 @@ describe('DailyTrainingScreen', () => {
     const first = Promise.withResolvers<TrainingSessionRead>();
     vi.mocked(ApiClient.getTrainingSession)
       .mockReturnValueOnce(first.promise)
-      .mockResolvedValueOnce({ session_id: 'empty-drill', lessons: [], contexts: {}, move_choices: {}, attempts_used: {} });
+      .mockResolvedValueOnce({ ...emptyExplanationEvidence, session_id: 'empty-drill', lessons: [], contexts: {}, move_choices: {}, attempts_used: {} });
     render(<DailyTrainingScreen />);
     fireEvent.click(screen.getByRole('button', { name: 'Safe or blunder' }));
     await screen.findByRole('heading', { name: 'No safe-or-blunder drills yet' });
     await act(async () => {
-      first.resolve({ session_id: 'late-review', lessons: [mockLesson], contexts: {}, move_choices: {}, attempts_used: { 'lesson-1': 0 } });
+      first.resolve({ ...emptyExplanationEvidence, session_id: 'late-review', lessons: [mockLesson], contexts: {}, move_choices: {}, attempts_used: { 'lesson-1': 0 } });
     });
     expect(screen.getByRole('heading', { name: 'No safe-or-blunder drills yet' })).toBeInTheDocument();
     expect(screen.queryByTestId('lesson-board')).not.toBeInTheDocument();
@@ -525,6 +557,7 @@ describe('DailyTrainingScreen', () => {
 
   it('does not make a lesson playable when the server omits its usage count', async () => {
     vi.mocked(ApiClient.getTrainingSession).mockResolvedValueOnce({
+      ...emptyExplanationEvidence,
       session_id: 'missing-usage', lessons: [mockLesson], contexts: {}, move_choices: {}, attempts_used: {},
     });
     render(<DailyTrainingScreen />);
@@ -539,10 +572,12 @@ describe('DailyTrainingScreen', () => {
     async mode => {
       const lesson: LessonSpec = {
         ...mockLesson,
-        explanation: { text: 'The central pawn move is sound.', visualizations: [],
-          claims: [{ text: 'The central pawn move is sound.', evidence_ref: 'line-1', disclosure_level: 1, line: ['e2e4', 'e7e5', 'g1f3'] }] },
+        explanation: explanation('The central pawn move is sound.', {
+          claims: [{ text: 'The central pawn move is sound.', evidence_ref: 'line-1', disclosure_level: 1, certainty: 'observed', line: ['e2e4', 'e7e5', 'g1f3'] }],
+        }),
       };
       const session: TrainingSessionRead = {
+        ...emptyExplanationEvidence,
         session_id: 'last-attempt-session',
         lessons: [lesson],
         attempts_used: { [lesson.lesson_id]: 2 },
@@ -553,7 +588,7 @@ describe('DailyTrainingScreen', () => {
       vi.mocked(ApiClient.getTrainingSession).mockResolvedValue(session);
       vi.mocked(ApiClient.recordLessonAttempt).mockResolvedValueOnce({
         id: 'last-wrong-attempt', attempts_used: 3, success: false,
-        grading_status: 'verified', profile_update_result: 'applied',
+        grading_status: 'verified', profile_update_result: 'applied', reply_uci: null,
       });
       render(<DailyTrainingScreen />);
       await screen.findByRole('heading', { name: 'Train' });
@@ -596,13 +631,14 @@ describe('DailyTrainingScreen', () => {
 
   it('preserves the next lesson’s existing exhausted budget when advancing', async () => {
     vi.mocked(ApiClient.getTrainingSession).mockResolvedValueOnce({
+      ...emptyExplanationEvidence,
       session_id: 'per-lesson-usage',
       lessons: [
         mockLesson,
         {
           ...mockLesson, lesson_id: 'already-used',
           objective: { type: 'find_best_move', instruction: 'Review the already-used lesson.' },
-          explanation: { text: 'This lesson already used its three attempts.', visualizations: [] },
+          explanation: explanation('This lesson already used its three attempts.'),
         },
       ],
       attempts_used: { [mockLesson.lesson_id]: 0, 'already-used': 3 },
@@ -620,12 +656,13 @@ describe('DailyTrainingScreen', () => {
 
   it('uses the successful POST count when other attempts consumed the remaining budget', async () => {
     vi.mocked(ApiClient.getTrainingSession).mockResolvedValueOnce({
+      ...emptyExplanationEvidence,
       session_id: 'concurrent-usage', lessons: [mockLesson],
       attempts_used: { [mockLesson.lesson_id]: 0 }, contexts: {}, move_choices: {},
     });
     vi.mocked(ApiClient.recordLessonAttempt).mockResolvedValueOnce({
       id: 'third-server-attempt', attempts_used: 3, success: false,
-      grading_status: 'verified', profile_update_result: 'applied',
+      grading_status: 'verified', profile_update_result: 'applied', reply_uci: null,
     });
     render(<DailyTrainingScreen />);
     fireEvent.click(await screen.findByTestId('submit-daily-move'));
@@ -642,9 +679,10 @@ describe('DailyTrainingScreen', () => {
     async mode => {
       const lesson: LessonSpec = {
         ...mockLesson,
-        explanation: { text: 'The server has exhausted this lesson.', visualizations: [] },
+        explanation: explanation('The server has exhausted this lesson.'),
       };
       vi.mocked(ApiClient.getTrainingSession).mockResolvedValue({
+        ...emptyExplanationEvidence,
         session_id: 'limit-conflict-session', lessons: [lesson],
         attempts_used: { [lesson.lesson_id]: 2 },
         contexts: {}, move_choices: {
@@ -691,14 +729,15 @@ describe('DailyTrainingScreen', () => {
       const pending = Promise.withResolvers<LessonAttemptRead>();
       const firstLesson: LessonSpec = {
         ...mockLesson,
-        hints: [{ level: 1, kind: 'hint', text: 'Only the first lesson hint.' }],
-        explanation: { text: 'Only the first lesson explanation.', visualizations: [] },
+        hints: [lessonHint(1, 'hint', 'Only the first lesson hint.')],
+        explanation: explanation('Only the first lesson explanation.'),
       };
       const secondLesson: LessonSpec = {
         ...mockLesson, lesson_id: 'second-lesson',
         objective: { type: 'find_best_move', instruction: 'Second lesson remains independent.' },
       };
       vi.mocked(ApiClient.getTrainingSession).mockResolvedValue({
+        ...emptyExplanationEvidence,
         session_id: 'pending-session', lessons: [firstLesson, secondLesson],
         attempts_used: { [firstLesson.lesson_id]: 0, [secondLesson.lesson_id]: 2 },
         contexts: {}, move_choices: {
@@ -733,7 +772,7 @@ describe('DailyTrainingScreen', () => {
         if (outcome === 'error') pending.reject(new Error('Attempt transport failed'));
         else pending.resolve({
           id: 'first-lesson-attempt', attempts_used: 3, success: outcome === 'success',
-          grading_status: 'verified', profile_update_result: 'applied',
+          grading_status: 'verified', profile_update_result: 'applied', reply_uci: null,
         });
       });
       expect(screen.getByTestId('lesson-feedback')).toHaveTextContent(
@@ -762,6 +801,7 @@ describe('DailyTrainingScreen', () => {
 
   it('says which game and move a lesson comes from, with a link to that move', async () => {
     vi.mocked(ApiClient.getTrainingSession).mockResolvedValueOnce({
+      ...emptyExplanationEvidence,
       session_id: 'context-session', lessons: [mockLesson], move_choices: {},
       attempts_used: { 'lesson-1': 0 },
       contexts: { 'lesson-1': { game_id: 'game-7', ply: 27, played_san: 'b5', opponent: 'Sparring Bot' } },
@@ -776,10 +816,11 @@ describe('DailyTrainingScreen', () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
     vi.mocked(ApiClient.getTrainingSession).mockResolvedValueOnce({
+      ...emptyExplanationEvidence,
       session_id: 'held-session', lessons: [mockLesson], move_choices: {}, contexts: {}, attempts_used: { 'lesson-1': 0 },
     });
     vi.mocked(ApiClient.recordLessonAttempt).mockResolvedValueOnce({
-      id: 'wrong', attempts_used: 1, success: false, grading_status: 'verified', profile_update_result: 'applied',
+      id: 'wrong', attempts_used: 1, success: false, grading_status: 'verified', profile_update_result: 'applied', reply_uci: null,
     });
     render(<DailyTrainingScreen />);
     const board = await screen.findByTestId('submit-daily-move');
@@ -799,6 +840,7 @@ describe('DailyTrainingScreen', () => {
 
   it('plays an accepted move and the engine reply on the board', async () => {
     vi.mocked(ApiClient.getTrainingSession).mockResolvedValueOnce({
+      ...emptyExplanationEvidence,
       session_id: 'reply-session', lessons: [mockLesson], move_choices: {}, contexts: {}, attempts_used: { 'lesson-1': 0 },
     });
     vi.mocked(ApiClient.recordLessonAttempt).mockResolvedValueOnce({
@@ -818,10 +860,11 @@ describe('DailyTrainingScreen', () => {
 
   it('keeps the last wrong move one click away after the explanation opens', async () => {
     vi.mocked(ApiClient.getTrainingSession).mockResolvedValueOnce({
+      ...emptyExplanationEvidence,
       session_id: 'last-try', lessons: [mockLesson], move_choices: {}, contexts: {}, attempts_used: { 'lesson-1': 2 },
     });
     vi.mocked(ApiClient.recordLessonAttempt).mockResolvedValueOnce({
-      id: 'last', attempts_used: 3, success: false, grading_status: 'verified', profile_update_result: 'applied',
+      id: 'last', attempts_used: 3, success: false, grading_status: 'verified', profile_update_result: 'applied', reply_uci: null,
     });
     render(<DailyTrainingScreen />);
     const board = await screen.findByTestId('submit-daily-move');
@@ -837,6 +880,7 @@ describe('DailyTrainingScreen', () => {
 
   it('does not count a lesson that arrived with no tries left as missed', async () => {
     vi.mocked(ApiClient.getTrainingSession).mockResolvedValueOnce({
+      ...emptyExplanationEvidence,
       session_id: 'spent', lessons: [mockLesson], move_choices: {}, contexts: {}, attempts_used: { 'lesson-1': 3 },
     });
     render(<DailyTrainingScreen />);
@@ -847,6 +891,7 @@ describe('DailyTrainingScreen', () => {
 
   it('gives a replayed game move a plain task when its game cannot be named', async () => {
     vi.mocked(ApiClient.getTrainingSession).mockResolvedValueOnce({
+      ...emptyExplanationEvidence,
       session_id: 'legacy', move_choices: {}, contexts: {}, attempts_used: { 'lesson-1': 0 },
       lessons: [{ ...mockLesson, objective: { type: 'exact_replay', instruction: 'Find a sound move.' } }],
     });
@@ -857,12 +902,13 @@ describe('DailyTrainingScreen', () => {
   it('counts solved, missed and skipped lessons at the end and offers another session', async () => {
     const lessons = ['solved', 'missed', 'skipped'].map(lesson_id => ({ ...mockLesson, lesson_id }));
     vi.mocked(ApiClient.getTrainingSession).mockResolvedValue({
+      ...emptyExplanationEvidence,
       session_id: 'summary-session', lessons, move_choices: {}, contexts: {},
       attempts_used: { solved: 0, missed: 2, skipped: 0 },
     });
     vi.mocked(ApiClient.recordLessonAttempt)
-      .mockResolvedValueOnce({ id: 'a', attempts_used: 1, success: true, grading_status: 'verified', profile_update_result: 'applied' })
-      .mockResolvedValueOnce({ id: 'b', attempts_used: 3, success: false, grading_status: 'verified', profile_update_result: 'applied' });
+      .mockResolvedValueOnce({ id: 'a', attempts_used: 1, success: true, grading_status: 'verified', profile_update_result: 'applied', reply_uci: null })
+      .mockResolvedValueOnce({ id: 'b', attempts_used: 3, success: false, grading_status: 'verified', profile_update_result: 'applied', reply_uci: null });
     render(<DailyTrainingScreen />);
     fireEvent.click(await screen.findByTestId('submit-daily-move'));
     fireEvent.click(await screen.findByRole('button', { name: 'Next lesson' }));
@@ -879,12 +925,13 @@ describe('DailyTrainingScreen', () => {
 
   it('names your game move and the good move after a drill is answered', async () => {
     vi.mocked(ApiClient.getTrainingSession).mockResolvedValue({
+      ...emptyExplanationEvidence,
       session_id: 'drill-labels', lessons: [mockLesson], attempts_used: { 'lesson-1': 0 },
       move_choices: { 'lesson-1': [{ uci: 'd2d4', san: 'd4' }, { uci: 'e2e4', san: 'e4' }] },
       contexts: { 'lesson-1': { game_id: 'game-1', ply: 1, played_san: 'd4', opponent: 'Sparring Bot' } },
     });
     vi.mocked(ApiClient.recordLessonAttempt).mockResolvedValueOnce({
-      id: 'drill', attempts_used: 1, success: true, grading_status: 'verified', profile_update_result: 'applied',
+      id: 'drill', attempts_used: 1, success: true, grading_status: 'verified', profile_update_result: 'applied', reply_uci: null,
     });
     render(<DailyTrainingScreen />);
     await screen.findByTestId('lesson-instruction');

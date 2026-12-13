@@ -44,7 +44,7 @@ import type {
   PlaySessionCreate,
   PlaySessionRead,
   PositionRead,
-  PositionInsight,
+  InsightStep,
   PositionInsightRequest,
   PositionExplanationRead,
   PositionExplanationRequest,
@@ -415,7 +415,7 @@ export class ApiClient {
     return result;
   }
 
-  static async getPositionInsight(data: PositionInsightRequest): Promise<PositionInsight> {
+  static async getPositionInsight(data: PositionInsightRequest): Promise<InsightStep> {
     const response = await apiFetch(`${apiBase()}/insights/position`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...getPlayerAuthorizationHeader(data.player_id) },
@@ -426,7 +426,7 @@ export class ApiClient {
       const detail = errorDetailText(body, response.statusText);
       throw await requestFailure(response, 'get a hint', `Failed to get hint: ${detail}`, body);
     }
-    return await response.json() as PositionInsight;
+    return await response.json() as InsightStep;
   }
 
   static async variantPosition(playerId: string, data: VariantPositionRequest): Promise<VariantPositionRead> {
@@ -460,7 +460,8 @@ export class ApiClient {
     return await response.json() as PositionAnalysisRead;
   }
 
-  static async positionHealth(data: PositionHealthRequest, signal?: AbortSignal): Promise<PositionHealthRead> {
+  /** `player_id` authorises the request; the server reads the player from the token, not the body. */
+  static async positionHealth(data: PositionHealthRequest & { player_id: string }, signal?: AbortSignal): Promise<PositionHealthRead> {
     const { player_id, ...body } = data;
     const response = await apiFetch(`${apiBase()}/analysis/position/health`, {
       method: 'POST',

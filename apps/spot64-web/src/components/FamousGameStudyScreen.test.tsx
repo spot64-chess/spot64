@@ -50,6 +50,7 @@ const game: FamousGameRead = {
     strategic_context: 'Open lines decide the attack.',
     moves,
     decisions: [question],
+    assets: [],
   },
   skill_mapping: { 'tactics.development': 1 },
 };
@@ -88,7 +89,8 @@ describe('FamousGameStudyScreen', () => {
     vi.mocked(ApiClient.getFamousGames).mockResolvedValue([game, anotherGame]);
     vi.mocked(ApiClient.recordFamousGameAttempt).mockResolvedValue({ id: 'attempt-1', success: true, hint_assisted: false, scored: true });
     vi.mocked(ApiClient.createPlaySession).mockResolvedValue({ id: 'session-1', player_id: 'player-1', game_id: 'game-1',
-      opponent_config: { provider: 'stockfish', bot_level: '1' }, status: 'active', coach_mode: false, assistance_modes: [] });
+      opponent_config: { provider: 'stockfish', bot_level: '1' }, status: 'active', coach_mode: false, assistance_modes: [],
+      player_color: 'white', clock: null, clock_config: null, opponent_move: null, pgn: '', result: null, sparring: null });
   });
 
   it('keeps a page heading on the list during loading and after a load error', async () => {

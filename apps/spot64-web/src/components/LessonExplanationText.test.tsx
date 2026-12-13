@@ -14,8 +14,8 @@ describe('player-facing lesson explanations', () => {
     "The engine's mating line is: Qh4+ g3 Qxg3#.",
     'Consider 1.e4 e5 2.Nf3 before committing.',
   ])('keeps historical wording without inferring proof or source: %s', text => {
-    render(<LessonExplanationText lesson={{ ...reviewLesson, explanation: { text, claims: [
-      { text, evidence_ref: 'old', disclosure_level: 3, line: ['e2e4', 'e7e5'] },
+    render(<LessonExplanationText lesson={{ ...reviewLesson, explanation: { ...reviewLesson.explanation, text, claims: [
+      { text, evidence_ref: 'old', disclosure_level: 3, line: ['e2e4', 'e7e5'], certainty: 'observed' },
     ] } }} onPreview={vi.fn()} />);
     expect(screen.getByText(text)).toBeVisible();
     expect(screen.getByText('Evidence unavailable')).toBeVisible();
@@ -31,6 +31,7 @@ describe('player-facing lesson explanations', () => {
     const unknown: SentenceEvidence = { ...advice, text: 'Then Nf3.', kind: 'unavailable' };
     const onPreview = vi.fn();
     render(<LessonExplanationText lesson={{ ...reviewLesson, explanation: {
+      ...reviewLesson.explanation,
       text: `${line.text} ${advice.text} ${unknown.text}`,
     } }} evidence={{
       explanation_sentences: [line, advice, unknown], explanation_outcome: { kind, model: 'fixture', reason: null },
@@ -48,7 +49,7 @@ describe('player-facing lesson explanations', () => {
     const text = 'Use e4 to take space.';
     render(<LessonExplanationText lesson={{ ...reviewLesson, source: {
       ...reviewLesson.source, kind: 'external',
-    }, explanation: { text } }} onPreview={vi.fn()} />);
+    }, explanation: { ...reviewLesson.explanation, text } }} onPreview={vi.fn()} />);
     expect(screen.getByText(text)).toBeVisible();
     expect(screen.queryByText('Evidence unavailable')).not.toBeInTheDocument();
   });

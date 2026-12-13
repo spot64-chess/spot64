@@ -45,7 +45,9 @@ describe('PgnImportScreen', () => {
     events = analysisStream();
     vi.mocked(ApiClient.createGame).mockResolvedValue({ variant: 'chess', id: 'game-1', pgn: '...', white: 'w', black: 'b', result: '*' });
     vi.mocked(ApiClient.createAnalysisJob).mockResolvedValue({ id: 'job-1', game_id: 'game-1', status: 'pending' });
-    vi.mocked(ApiClient.getLearningOpportunities).mockResolvedValue({ session_id: 'study-1', lessons: [], next_cursor: null, skill_names: {} });
+    vi.mocked(ApiClient.getLearningOpportunities).mockResolvedValue({
+      session_id: 'study-1', lessons: [], next_cursor: null, skill_names: {}, explanation_outcomes: {}, explanation_sentences: {},
+    });
     vi.mocked(ApiClient.watchAnalysisJob).mockImplementation((_jobId, onUpdate, signal) => readProgress<AnalysisJobRead>(
       events.response, signal, onUpdate, job => job.status === 'completed' || job.status === 'failed',
     ));
@@ -279,13 +281,15 @@ describe('PgnImportScreen', () => {
           source: { kind: 'player_game', fen: 'fen' },
           diagnosis: { primary, secondary: [], confidence: 0.9, evidence_refs: [] },
           objective: { type: 'play', instruction: 'win' },
-          interaction: { input: 'move', maximum_attempts: 1, accepted_moves: [] },
-          hints: [], explanation: { text: 'exp' },
+          interaction: { input: 'move', maximum_attempts: 1, accepted_moves: [], solution: [] },
+          hints: [], explanation: { text: 'exp', claims: [], deterministic_text: null, visualizations: [] },
           verification: { status: 'verified', engine: 'e', engine_binary_digest: 'd', nodes: 1, multipv: 1, verified_at: 'now' },
           mastery: { skill_key: 'key', delta: 0.1 },
         },
       ],
       skill_names: { [primary]: label },
+      explanation_outcomes: {},
+      explanation_sentences: {},
       next_cursor: null,
     });
 

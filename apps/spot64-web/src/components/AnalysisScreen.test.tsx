@@ -41,7 +41,7 @@ describe('AnalysisScreen', () => {
     vi.mocked(ApiClient.analyzePosition).mockReset();
     vi.mocked(ApiClient.analyzePosition).mockImplementation(async ({ fen }) => {
       const move = new Chess(fen).moves({ verbose: true })[0];
-      return { fen, variant: 'chess' as const, lines: move ? [{ score_cp: 20, mate: null, moves: [{ uci: `${move.from}${move.to}${move.promotion ?? ''}`, san: move.san }] }] : [] };
+      return { fen, variant: 'chess' as const, lines: move ? [{ depth: 12, score_cp: 20, mate: null, moves: [{ uci: `${move.from}${move.to}${move.promotion ?? ''}`, san: move.san }] }] : [] };
     });
   });
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -125,7 +125,7 @@ describe('AnalysisScreen', () => {
     const position = new Chess(); position.move('e4');
     await waitFor(() => expect(screen.getByLabelText('FEN')).toHaveValue(position.fen()));
     await act(async () => pending.resolve({ variant: 'chess', fen: candidate, lines: [{
-      score_cp: 950, mate: null, moves: [{ uci: 'e7e8q', san: 'e8=Q+' }],
+      depth: 12, score_cp: 950, mate: null, moves: [{ uci: 'e7e8q', san: 'e8=Q+' }],
     }] }));
     expect(screen.getByLabelText('FEN')).toHaveValue(position.fen());
     expect(screen.getByText('e4: White pawn')).toBeInTheDocument();
@@ -174,9 +174,9 @@ describe('AnalysisScreen', () => {
   it('plays the entire legal prefix through a clicked PV move and refreshes the selected position', async () => {
     const initial = new Chess().fen();
     vi.mocked(ApiClient.analyzePosition).mockResolvedValueOnce({ variant: 'chess', fen: initial, lines: [{
-      score_cp: 34, mate: null,
+      depth: 12, score_cp: 34, mate: null,
       moves: [{ uci: 'e2e4', san: 'e4' }, { uci: 'e7e5', san: 'e5' }, { uci: 'g1f3', san: 'Nf3' }],
-    }, { score_cp: null, mate: -4, moves: [{ uci: 'd2d4', san: 'd4' }] }] });
+    }, { depth: 12, score_cp: null, mate: -4, moves: [{ uci: 'd2d4', san: 'd4' }] }] });
     render(<AnalysisScreen />);
     expect(await screen.findByLabelText('Line 1 evaluation +0.34')).toBeInTheDocument();
     expect(screen.getByLabelText('Line 2 evaluation −M4')).toBeInTheDocument();
@@ -237,15 +237,15 @@ describe('AnalysisScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'First' }));
     await waitFor(() => expect(ApiClient.analyzePosition).toHaveBeenCalledTimes(3));
     await act(async () => secondA.resolve({ variant: 'chess', fen: new Chess().fen(), lines: [{
-      score_cp: 55, mate: null, moves: [{ uci: 'e2e4', san: 'e4' }],
+      depth: 12, score_cp: 55, mate: null, moves: [{ uci: 'e2e4', san: 'e4' }],
     }] }));
     expect(screen.getByLabelText('Line 1 evaluation +0.55')).toBeInTheDocument();
     await act(async () => {
       firstA.resolve({ variant: 'chess', fen: new Chess().fen(), lines: [{
-        score_cp: 111, mate: null, moves: [{ uci: 'd2d4', san: 'd4' }],
+        depth: 12, score_cp: 111, mate: null, moves: [{ uci: 'd2d4', san: 'd4' }],
       }] });
       positionB.resolve({ variant: 'chess', fen: blackFen, lines: [{
-        score_cp: null, mate: -5, moves: [{ uci: 'e7e5', san: 'e5' }],
+        depth: 12, score_cp: null, mate: -5, moves: [{ uci: 'e7e5', san: 'e5' }],
       }] });
     });
     expect(screen.getByLabelText('Line 1 evaluation +0.55')).toBeInTheDocument();
@@ -405,7 +405,8 @@ describe('AnalysisScreen', () => {
   it('starts a play session from the analysed position', async () => {
     const onPlayFromHere = vi.fn();
     const playSession = { id: 'session-1', player_id: 'player-1', game_id: 'game-1',
-    opponent_config: { provider: 'stockfish', bot_level: '1' }, status: 'active', coach_mode: false, assistance_modes: [] };
+    opponent_config: { provider: 'stockfish', bot_level: '1' }, status: 'active', coach_mode: false, assistance_modes: [],
+    player_color: 'white' as const, clock: null, clock_config: null, opponent_move: null, pgn: '', result: null, sparring: null };
     vi.mocked(ApiClient.createGame).mockResolvedValue({ variant: 'chess',
       id: 'game-1',
       pgn: '',
@@ -479,7 +480,7 @@ describe('AnalysisScreen', () => {
 
   it('plays a line out on hover and returns to the position', async () => {
     vi.mocked(ApiClient.analyzePosition).mockResolvedValueOnce({ variant: 'chess', fen: new Chess().fen(), lines: [{
-      score_cp: 34, mate: null, moves: [{ uci: 'e2e4', san: 'e4' }, { uci: 'e7e5', san: 'e5' }],
+      depth: 12, score_cp: 34, mate: null, moves: [{ uci: 'e2e4', san: 'e4' }, { uci: 'e7e5', san: 'e5' }],
     }] });
     render(<AnalysisScreen />);
     const move = await screen.findByRole('button', { name: 'Play line 1 through 2: e5' });
@@ -514,7 +515,7 @@ describe('AnalysisScreen', () => {
 
   it('says under the board where the analysis is and who is better, in plain words', async () => {
     vi.mocked(ApiClient.analyzePosition).mockImplementation(async ({ fen }) => ({ fen, variant: 'chess', lines: [{
-      score_cp: new Chess(fen).turn() === 'b' ? 180 : 20, mate: null, moves: [{ uci: 'a7a6', san: 'a6' }],
+      depth: 12, score_cp: new Chess(fen).turn() === 'b' ? 180 : 20, mate: null, moves: [{ uci: 'a7a6', san: 'a6' }],
     }] }));
     render(<AnalysisScreen />);
     const status = within(screen.getByTestId('standard-analysis')).getAllByRole('status').find(item => item.textContent?.includes('to move'))!;
@@ -549,7 +550,7 @@ describe('AnalysisScreen', () => {
 
   it('makes each engine line one Tab stop that the arrow keys move along', async () => {
     vi.mocked(ApiClient.analyzePosition).mockResolvedValueOnce({ variant: 'chess', fen: new Chess().fen(), lines: [{
-      score_cp: 34, mate: null, moves: [{ uci: 'e2e4', san: 'e4' }, { uci: 'e7e5', san: 'e5' }, { uci: 'g1f3', san: 'Nf3' }],
+      depth: 12, score_cp: 34, mate: null, moves: [{ uci: 'e2e4', san: 'e4' }, { uci: 'e7e5', san: 'e5' }, { uci: 'g1f3', san: 'Nf3' }],
     }] });
     render(<AnalysisScreen />);
     const first = await screen.findByRole('button', { name: 'Play line 1 through 1: e4' });
@@ -587,24 +588,46 @@ describe('AnalysisScreen', () => {
 
   describe('Explain lines', () => {
     const startFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+    const lines: PositionExplanationRead['lines'] = [
+      { line_id: 'line-1', rank: 1, score_cp: 41, mate: null, depth: 14, seldepth: 24,
+        moves: [{ uci: 'e2e4', san: 'e4' }, { uci: 'e7e5', san: 'e5' }] },
+      { line_id: 'line-2', rank: 2, score_cp: 30, mate: null, depth: 13, seldepth: 20,
+        moves: [{ uci: 'd2d4', san: 'd4' }, { uci: 'g8f6', san: 'Nf6' }] },
+    ];
+    const material = { white: 39, black: 39, learner_advantage: 0 };
+    const evaluation = (centipawns: number) => ({ status: 'centipawns', source: 'analysis_board_pass', centipawns } as const);
     const explained: PositionExplanationRead = {
       fen: startFen,
       source: 'template',
       fallback_reason: null,
       text: '1.e4 places the pawn in the centre. After 1.d4, Nf6 develops the knight.',
-      lines: [
-        { line_id: 'line-1', rank: 1, score_cp: 41, mate: null, depth: 14, seldepth: 24,
-          moves: [{ uci: 'e2e4', san: 'e4' }, { uci: 'e7e5', san: 'e5' }] },
-        { line_id: 'line-2', rank: 2, score_cp: 30, mate: null, depth: 13, seldepth: 20,
-          moves: [{ uci: 'd2d4', san: 'd4' }, { uci: 'g8f6', san: 'Nf6' }] },
-      ],
+      lines,
+      outcome: { kind: 'not_attempted', model: null, reason: null },
       claims: [
         { text: '1.e4 places the pawn in the centre.', evidence_ref: 'line-1', line_id: 'line-1', moves: ['e2e4'],
           sentences: [{ text: '1.e4 places the pawn in the centre.', kind: 'line', detail: 'e4', origin_fen: startFen, moves: ['e2e4'] }] },
         { text: 'After 1.d4, Nf6 develops the knight.', evidence_ref: 'line-2', line_id: 'line-2', moves: ['d2d4', 'g8f6'],
           sentences: [{ text: 'After 1.d4, Nf6 develops the knight.', kind: 'line', detail: 'd4 Nf6', origin_fen: startFen, moves: ['d2d4', 'g8f6'] }] },
       ],
-      facts: {},
+      facts: {
+        schema_version: 'board-lines-facts/1',
+        position: { fen: startFen, side_to_move: 'white', material, evaluation: evaluation(41) },
+        lines: lines.map(({ line_id, rank, depth, seldepth, score_cp, moves }) => ({
+          line_id, rank, depth, seldepth, wdl: null,
+          evaluation: score_cp === null ? { status: 'unknown' } : evaluation(score_cp),
+          difference_from_best_cp: rank === 1 || score_cp === null ? null : 41 - score_cp,
+          evaluation_change: null, factors: null,
+          uci: moves.map(({ uci }) => uci),
+          moves: moves.map((move, index) => ({
+            ...move, ply: index + 1, mover: index === 0 ? 'learner' : 'opponent',
+            side: index === 0 ? 'white' : 'black', piece: move.san === 'Nf6' ? 'knight' : 'pawn',
+            check: false, checkmate: false, captures: null, castling: null, promotion: null,
+            new_threats: [], evaluation_after: { status: 'unknown' }, material_after: material,
+          })),
+          outcome: { checks_by_opponent: 0, checks_by_side_to_move: 0, ends_in_checkmate: false,
+            ends_in_stalemate: false, first_move_threats: [], material_at_end: material, material_change: 0 },
+        })),
+      },
     };
     const cited = () => Array.from(document.querySelectorAll('[data-cited="true"]')).map(node => node.textContent);
 

@@ -14,6 +14,8 @@ interface PgnImportScreenProps {
   onOpenGame?: (gameId: string) => void;
 }
 
+/** Explanation wording before a session loads. */
+const NO_WORDING = { explanation_outcomes: {}, explanation_sentences: {} };
 
 export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScreenProps) {
   const [source, setSource] = useState<OnlineGameSource>('lichess');
@@ -89,7 +91,7 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
   }, []);
 
   const [lessons, setLessons] = useState<LessonSpec[]>([]);
-  const [wording, setWording] = useState<Pick<GameLearningSessionRead, 'explanation_outcomes' | 'explanation_sentences'>>({});
+  const [wording, setWording] = useState<Pick<GameLearningSessionRead, 'explanation_outcomes' | 'explanation_sentences'>>(NO_WORDING);
   const [skillNames, setSkillNames] = useState<Record<string, string>>({});
   const [selectedLesson, setSelectedLesson] = useState<LessonSpec | null>(null);
   const [lessonSessionId, setLessonSessionId] = useState<string | null>(null);
@@ -117,7 +119,7 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
     setNotice(null);
     setStatusText('Creating game...');
     setLessons([]);
-    setWording({});
+    setWording(NO_WORDING);
     
     try {
       let playerId = getOrCreatePlayerId();
@@ -179,8 +181,8 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
           lesson={selectedLesson}
           opportunityId={selectedLesson.lesson_id}
           evidence={{
-            explanation_outcome: wording.explanation_outcomes?.[selectedLesson.lesson_id],
-            explanation_sentences: wording.explanation_sentences?.[selectedLesson.lesson_id],
+            explanation_outcome: wording.explanation_outcomes[selectedLesson.lesson_id],
+            explanation_sentences: wording.explanation_sentences[selectedLesson.lesson_id],
           }}
           sessionId={lessonSessionId}
           onComplete={() => setSelectedLesson(null)}

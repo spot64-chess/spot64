@@ -15,6 +15,9 @@ export function PatternCard({ report, owner = true, onNavigate, children }: {
   children?: ReactNode;
 }) {
   const pattern = report.recurring_diagnoses[0];
+  // A coach's view of a student's pattern has no supporting moves or practice themes.
+  const practiceThemes = pattern && 'practice_themes' in pattern ? pattern.practice_themes : [];
+  const supportingMoves = pattern && 'supporting_moves' in pattern ? pattern.supporting_moves : [];
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<ReactNode>('');
   const [dailyFallback, setDailyFallback] = useState(false);
@@ -27,7 +30,7 @@ export function PatternCard({ report, owner = true, onNavigate, children }: {
         const item = page.items.find(item => item.diagnosis === pattern?.diagnosis && item.attempts_remaining > 0);
         if (item) {
           const query = new URLSearchParams({ lesson: item.lesson_id, game: item.game_id });
-          for (const theme of pattern?.practice_themes ?? []) query.append('fallbackTheme', theme);
+          for (const theme of practiceThemes) query.append('fallbackTheme', theme);
           const path = `/puzzles?${query}`;
           if (onNavigate) onNavigate(path); else window.location.assign(path);
           return;
@@ -36,7 +39,7 @@ export function PatternCard({ report, owner = true, onNavigate, children }: {
         offset = page.offset + page.limit;
       }
       const modes = await ApiClient.getPuzzleModes();
-      const theme = pattern?.practice_themes?.find(value => modes.themes.includes(value));
+      const theme = practiceThemes.find(value => modes.themes.includes(value));
       if (theme) {
         const path = `/puzzles?theme=${encodeURIComponent(theme)}`;
         if (onNavigate) onNavigate(path); else window.location.assign(path);
@@ -60,7 +63,7 @@ export function PatternCard({ report, owner = true, onNavigate, children }: {
           <p>{pattern.template}</p>
           <p>Found in {pattern.occurrence_count} games ({pattern.total_occurrences} moves).</p>
           {owner ? <>
-            <LongList items={pattern.supporting_moves ?? []} limit={3} noun="moves">{shown =>
+            <LongList items={supportingMoves} limit={3} noun="moves">{shown =>
               <ul className="support-list">{shown.map((move, index) => {
                 const skillMove = 'skill_moves' in report ? report.skill_moves?.[pattern.diagnosis]?.find(item => item.game_id === move.game_id && item.ply === move.ply) : undefined;
                 const loss = lossText(move.loss);

@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { LinePlayback } from './LinePlayback';
 import type { PlaybackFrame } from './playbackFrames';
 import { ApiClient } from '../api/client';
-import type { MoveInsight, PositionInsight, Visualization } from '../api/types';
+import type { InsightStep, PositionInsight, Visualization } from '../api/types';
 import { Panel } from './Primitives';
 
 export interface HintPreview { sourceFen: string; fen: string; visualizations: Visualization[] }
@@ -17,7 +17,7 @@ export function HintPanel({ playerId, sessionId, fen, disabled = false, onPrevie
   /** The server has recorded a hint for this session, also when its text is no longer shown. */
   onRecorded?: (sessionId: string) => void;
 }) {
-  const [result, setResult] = useState<PositionInsight | null>(null);
+  const [result, setResult] = useState<InsightStep | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ReactNode>(null);
   const [selection, setSelection] = useState<{ candidate: number; step: number } | null>(null);
@@ -53,8 +53,8 @@ export function HintPanel({ playerId, sessionId, fen, disabled = false, onPrevie
     setResult(null); setSelection(null); setError(null); setBusy(false); onPreview(null);
     return () => { generation.current += 1; };
   }, [fen, sessionId, playerId, disabled, onPreview]);
-  const arrows = (insight: MoveInsight): Visualization[] => {
-    const visuals = insight.visualizations.filter(v => v.command !== 'draw_arrow');
+  const arrows = (insight: PositionInsight): Visualization[] => {
+    const visuals: Visualization[] = insight.visualizations.filter(v => v.command !== 'draw_arrow');
     insight.candidates.slice(0, 3).forEach(candidate => {
       visuals.push({ command: 'draw_arrow', description: candidate.san,
         origin: candidate.move.slice(0, 2), target: candidate.move.slice(2, 4) });

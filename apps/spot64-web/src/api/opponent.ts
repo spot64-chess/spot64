@@ -2,8 +2,7 @@ import type { PlaySessionRead } from './types';
 
 export const DEFAULT_BOT_LEVEL = '1';
 
-/** Older servers did not persist a human color; retain their unrestricted-turn behavior. */
+/** The human's colour in a play session; the server resolves it for every session. */
 export function sessionPlayerColor(session: PlaySessionRead | null): 'white' | 'black' | undefined {
-  const color = session?.player_color ?? session?.opponent_config?.player_color;
-  return color === 'white' || color === 'black' ? color : undefined;
+  return session?.player_color;
 }
