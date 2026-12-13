@@ -52,7 +52,7 @@ def test_fixture_url_is_only_used_by_shell_import_lifespan(
 
 
 @pytest.mark.parametrize("desktop", [False, True])
-@pytest.mark.parametrize("failure_stage", ["create_db_and_tables", "max_concurrent_calls"])
+@pytest.mark.parametrize("failure_stage", ["create_db_and_tables", "check_llm_settings"])
 def test_lifespan_marks_only_desktop_database_migration_failures(
     desktop: bool,
     failure_stage: str,

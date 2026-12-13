@@ -16,7 +16,8 @@ from spot64.providers.engine.config import (
     ladder_engine_profile,
 )
 from spot64.providers.engine.install_defaults import apply_install_engines
-from spot64.providers.llm.config import LLMConfigurationError, max_concurrent_calls
+from spot64.providers.llm.config import LLMConfigurationError
+from spot64.providers.llm.startup import check_llm_settings
 
 
 async def _run_server(server: uvicorn.Server, url: str, open_browser: bool) -> None:
@@ -72,10 +73,10 @@ def _select_install_engines() -> None:
         raise SystemExit(f"Engine configuration is invalid: {error}") from error
 
 
-def _require_llm_call_limit() -> None:
-    """Exit on an invalid call limit; the local and operator Ollama paths share it."""
+def _require_llm_settings() -> None:
+    """Exit on an invalid language model setting (``check_llm_settings``)."""
     try:
-        max_concurrent_calls(os.environ)
+        check_llm_settings(os.environ)
     except LLMConfigurationError as error:
         raise SystemExit(f"LLM configuration is invalid: {error}") from error
 
@@ -83,7 +84,7 @@ def _require_llm_call_limit() -> None:
 def serve_command(host: str, port: int, *, open_browser: bool) -> None:
     _select_install_engines()
     _require_engine_binary()
-    _require_llm_call_limit()
+    _require_llm_settings()
     if not (web_dist_directory() / "index.html").is_file():
         raise SystemExit(
             "Built web client not found. Run pnpm --dir apps/spot64-web install --frozen-lockfile "
