@@ -7,6 +7,7 @@ from spot64.chess.boards import board_from
 from spot64.chess.games.ingestion import ingest_fen
 from spot64.chess.games.models import Game
 from spot64.chess.positions.models import Position
+from spot64.chess.variants import variant_of
 from spot64.learning.tolerance import review_probability
 
 REVIEW_NODES = 10_000
@@ -22,8 +23,10 @@ def stage_position_analysis(
     position = positions_by_fen.get(fen)
     if position is None:
         position = ingest_fen(fen, game.id)
-        positions_by_fen[fen] = position
-    analysis.position_id = position.id
+    if position.game_id != game.id or position.fen != fen:
+        raise ValueError("The position does not match this game and FEN")
+    analysis.link_position(position, variant_of(game.headers))
+    positions_by_fen[fen] = position
     analyses[analysis.id] = analysis
     return position
 

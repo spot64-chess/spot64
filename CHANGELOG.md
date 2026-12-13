@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- Saved engine lines can be traced to their search, starting position and game rules. Lines without a verifiable source can still supply built-in wording.
 - For contributors, the web client has generated TypeScript types for the server's API, from a committed snapshot of its OpenAPI schema; tests fail when either is out of date. The published schema (`/openapi.json`) now marks every field the server always sends in a response as required.
 - For contributors, the web client's API types are now the generated server types, and the published schema describes Famous Games payloads, progress and coach skill lists, declared levels and the review's player colour instead of open objects or strings.
 - For contributors, the four habit routes publish their response in the API schema, so the web client's habit types are generated too.

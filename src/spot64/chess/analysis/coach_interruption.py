@@ -20,6 +20,7 @@ from spot64.chess.analysis.models import (
 from spot64.chess.games.ingestion import resolve_position
 from spot64.chess.games.models import Game
 from spot64.chess.positions.models import Position
+from spot64.chess.variants import variant_of
 from spot64.content.models import StudySession
 from spot64.content.puzzle_practice import lock_puzzle_player
 from spot64.explanations.assembly import (
@@ -269,14 +270,15 @@ async def _prepare_coach_interruption(
     if existing_opportunity is not None:
         return None
     result_position = resolve_position(session, after_board.fen(), game.id)
-    before_analysis.position_id = source_position.id
-    after_analysis.position_id = result_position.id
+    variant = variant_of(game.headers)
+    before_analysis.link_position(source_position, variant)
+    after_analysis.link_position(result_position, variant)
     mate_source_analysis = None
     if needs_mate_source(after_analysis):
         mate_source_analysis = await pool_manager.analyze_interactive(
             before_board.fen(), nodes=1_000_000, multipv=4
         )
-        mate_source_analysis.position_id = source_position.id
+        mate_source_analysis.link_position(source_position, variant)
     evidence = compose_candidate_evidence(
         before_board=before_board,
         after_board=after_board,

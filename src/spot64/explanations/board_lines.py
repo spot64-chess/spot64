@@ -27,14 +27,25 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
+from uuid import UUID
 
 import chess
 import httpx
 from chess_lesson_spec import Explanation, ExplanationClaim
 from pydantic import Field, PrivateAttr
+from sqlmodel import Session
 
 from spot64.chess.analysis.models import EngineAnalysis
-from spot64.chess.variants import STANDARD, VariantName, board_class, board_variant
+from spot64.chess.games.models import Game
+from spot64.chess.positions.models import Position
+from spot64.chess.variants import (
+    STANDARD,
+    UnsupportedVariantError,
+    VariantName,
+    board_class,
+    board_variant,
+    variant_of,
+)
 from spot64.explanations.assembly import (
     ExplanationOutcome,
     TemplateFallbackReason,
@@ -134,6 +145,10 @@ class ScoredLine:
     citation: LineCitation | None
 
     @property
+    def provenance(self) -> Literal["available", "unavailable"]:
+        return "available" if self.citation is not None else "unavailable"
+
+    @property
     def uci(self) -> tuple[str, ...]:
         return tuple(move.uci() for move in self.moves)
 
@@ -148,24 +163,59 @@ def _wdl(value: object) -> tuple[int, int, int] | None:
     return None
 
 
-def scored_legal_lines(
+def stored_legal_lines(session: Session, board: chess.Board, analysis_id: UUID) -> list[ScoredLine]:
+    """Resolve the search root through the stored links, never from the display board."""
+    analysis = session.get(EngineAnalysis, analysis_id)
+    if analysis is None:
+        return []
+    position = session.get(Position, analysis.position_id)
+    root = None
+    if position is not None:
+        if position.fen != board.fen():
+            return []
+        game = session.get(Game, position.game_id) if position.game_id is not None else None
+        if game is not None:
+            try:
+                root = (position.fen, variant_of(game.headers))
+            except UnsupportedVariantError:
+                return []
+    if analysis.search_root is not None and analysis.search_root != (
+        board.fen(),
+        board_variant(board),
+    ):
+        return []
+    return _scored_legal_lines(board, analysis, root, stored=True)
+
+
+def scored_legal_lines(board: chess.Board, analysis: EngineAnalysis) -> list[ScoredLine]:
+    """Only a live search can supply its root without looking up saved links."""
+    return _scored_legal_lines(board, analysis, analysis.search_root, stored=False)
+
+
+def _scored_legal_lines(
     board: chess.Board,
     analysis: EngineAnalysis,
+    root: tuple[str, VariantName] | None,
     *,
-    stored_root: tuple[str, VariantName] | None = None,
+    stored: bool,
 ) -> list[ScoredLine]:
     """Engine-ranked lines with exactly one score kind and a fully legal PV.
 
     A line with any malformed, null or illegal move is dropped whole: a cut
     line would no longer be the line the engine scored.
     """
-    root = analysis.search_root or stored_root
     if root is not None and root != (board.fen(), board_variant(board)):
         return []
     lines: list[ScoredLine] = []
-    if not isinstance(analysis.raw_result, list):
+    entries: object = analysis.raw_result
+    if stored and isinstance(entries, dict):
+        # Old single-object results have no recorded rank. They can supply
+        # built-in wording but cannot authenticate a claim.
+        entries = [entries]
+        root = None
+    if not isinstance(entries, list):
         return lines
-    for rank, result in enumerate(analysis.raw_result):
+    for rank, result in enumerate(entries):
         if not isinstance(result, dict):
             continue
         cp = result.get("score_cp")
@@ -279,10 +329,11 @@ class BoardLinesFacts(_Facts):
     lines: tuple[BoardLineFacts, ...] = Field(min_length=1)
     # The V1 fact sheet is display data. Only its producer has the search rows.
     _citations: tuple[LineCitation, ...] = PrivateAttr(default=())
+    _variant: VariantName = PrivateAttr(default=STANDARD)
 
     @property
     def variant(self) -> VariantName:
-        return self._citations[0].variant if self._citations else STANDARD
+        return self._variant
 
     def to_prompt_json(self) -> str:
         """Compact JSON; fields equal to their schema default are omitted."""
@@ -492,6 +543,7 @@ def build_board_lines_facts(
         ),
     )
     facts._citations = citations
+    facts._variant = board_variant(root)
     return facts
 
 

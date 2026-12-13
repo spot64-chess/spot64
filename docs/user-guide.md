@@ -881,6 +881,10 @@ A confirmed move allowing mate is never relabelled as a hanging piece, missed di
 
 #### Watch an example
 
+Spot64 checks the starting position and game rules before replaying a saved
+engine line as evidence. Older explanations can still show built-in wording
+when Spot64 cannot trace a line to its original search.
+
 Hints, **Explain my move**, **Explain lines** and lessons with a line show the line as an example beside its words. **Play example** plays it on the board from the position the words describe, one move at a time; **Pause**, **Previous move** and **Next move** stop and step it, and **Replay** starts it again from the beginning. When a move does what the words name, the example stops there: for "Qd4 defends the knight on e5", the queen moves to d4, the example pauses, and rings pulse around the queen and the knight. The line under the controls says it in words ("The queen on d4 now defends the knight on e5."), so the point never depends on colour. Select **Continue** to see the rest. With reduced motion turned on in your system, the rings stay still and the pieces do not glide. On a phone, starting an example brings the board into view and keeps the example's words and controls at the bottom of the screen. An example never changes your game: the board goes back to your position when you return to it.
 
 ### Delete games

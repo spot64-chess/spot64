@@ -166,6 +166,21 @@ async def test_only_full_exact_keys_hit(db_session: Session, change: str) -> Non
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("variant", ["Atomic", "unknown rules"])
+async def test_same_fen_under_other_rules_cannot_seed_standard_reuse(
+    db_session: Session, variant: str
+) -> None:
+    source, position, _ = await saved_analysis(db_session, "reuse-owner")
+    source.headers = {"Variant": variant}
+    db_session.commit()
+    target = Game(pgn="", owner_player_id="reuse-owner")
+    adapter = IdentifiedAdapter()
+    batch = BatchAnalysisAdapter(adapter, target, db_session)
+    await batch.analyze_position(position.fen, nodes=10_000)
+    assert adapter.calls == 1
+
+
+@pytest.mark.asyncio
 async def test_foreign_archive_cannot_seed_same_owner_reuse(
     client: TestClient, db_session: Session
 ) -> None:
