@@ -222,6 +222,19 @@ def test_import_refuses_an_archive_from_a_newer_format(
     assert db_session.get(Player, player_id) is None
 
 
+def test_import_checks_the_token_before_the_archive_format(
+    client: TestClient, db_session: Session
+) -> None:
+    player_id = "newer-archive-format-unauthenticated"
+    archive, _ = export_then_delete_player_data(client, db_session, player_id)
+    archive["archive_version"] = ARCHIVE_VERSION + 1
+
+    response = client.post("/v1/imports", json=archive)
+
+    assert response.status_code == 401
+    assert db_session.get(Player, player_id) is None
+
+
 @pytest.mark.parametrize("version", [None, 0, ARCHIVE_VERSION])
 def test_import_accepts_an_archive_up_to_its_own_format(
     client: TestClient, db_session: Session, version: int | None

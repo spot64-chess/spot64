@@ -2577,14 +2577,6 @@ def _validate_schedule_review_archive(
 def import_player_data(
     request: Request, archive: ExportArchive, session: Session = Depends(get_session)
 ) -> dict[str, str]:
-    if archive.archive_version > ARCHIVE_VERSION:
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "Invalid archive: made by a newer version of Spot64 "
-                f"(archive format {archive.archive_version}); update Spot64 to import it"
-            ),
-        )
     if not archive.player:
         raise HTTPException(status_code=400, detail="Invalid archive: missing player data")
 
@@ -2600,6 +2592,14 @@ def import_player_data(
         session,
         expected_token_hash=archive.credential_hash,
     )
+    if archive.archive_version > ARCHIVE_VERSION:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Invalid archive: made by a newer version of Spot64 "
+                f"(archive format {archive.archive_version}); update Spot64 to import it"
+            ),
+        )
     existing = session.get(Player, player_id)
     if existing:
         raise HTTPException(status_code=409, detail="Player already exists")
