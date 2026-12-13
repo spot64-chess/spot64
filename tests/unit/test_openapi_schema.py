@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
+from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
@@ -11,9 +13,10 @@ from fastapi import APIRouter
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, Field
 
-from spot64.api.openapi import PublishedSchemaAPI
+from spot64.api.openapi import PublishedSchemaAPI, hand_read_body
 
 ROOT = Path(__file__).resolve().parents[2]
+SNAPSHOT = ROOT / "apps/spot64-web/src/api/openapi.json"
 
 
 class Sent(BaseModel):
@@ -40,6 +43,20 @@ class Picked(BaseModel):
     dropped: int = 0
 
 
+class Kind(StrEnum):
+    A = "a"
+    B = "b"
+
+
+class Inner(BaseModel):
+    kind: Kind
+
+
+class HandRead(BaseModel):
+    inner: Inner
+    note: str | None = None
+
+
 def _app() -> PublishedSchemaAPI:
     # Routes come from an included router, as every route of the real app does.
     router = APIRouter(prefix="/v1")
@@ -59,6 +76,10 @@ def _app() -> PublishedSchemaAPI:
     @router.get("/picked", response_model=Picked, response_model_exclude={"dropped"})
     def picked() -> Picked:
         return Picked()
+
+    @router.put("/hand-read", openapi_extra=hand_read_body(HandRead))
+    def hand_read() -> Shared:
+        return Shared()
 
     app = PublishedSchemaAPI()
     app.include_router(router)
@@ -91,6 +112,47 @@ def test_every_required_response_field_is_sent() -> None:
     for path, name in (("/v1/sent", "Sent"), ("/v1/trimmed", "Trimmed"), ("/v1/picked", "Picked")):
         sent = client.get(path).json()
         assert set(schemas[name].get("required", [])) <= set(sent), path
+
+
+def _references(node: object) -> list[str]:
+    if isinstance(node, dict):
+        own = [node["$ref"]] if "$ref" in node else []
+        return own + [ref for value in node.values() for ref in _references(value)]
+    if isinstance(node, list):
+        return [ref for value in node for ref in _references(value)]
+    return []
+
+
+def _keys(node: object) -> set[str]:
+    if isinstance(node, dict):
+        return set(node) | {key for value in node.values() for key in _keys(value)}
+    if isinstance(node, list):
+        return {key for value in node for key in _keys(value)}
+    return set()
+
+
+def _assert_self_contained(schema: dict[str, Any]) -> None:
+    names = set(schema["components"]["schemas"])
+    for ref in _references(schema):
+        assert ref.removeprefix("#/components/schemas/") in names, ref
+    assert not {"$defs", "x-spot64-body-schemas"} & _keys(schema)
+
+
+def test_a_hand_read_body_is_published_through_components() -> None:
+    schema = _app().openapi()
+    body = schema["paths"]["/v1/hand-read"]["put"]["requestBody"]
+    assert body["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/HandRead"
+    }
+    schemas = schema["components"]["schemas"]
+    assert schemas["HandRead"]["required"] == ["inner"]
+    assert schemas["Inner"]["properties"]["kind"] == {"$ref": "#/components/schemas/Kind"}
+    assert schemas["Kind"]["enum"] == ["a", "b"]
+    _assert_self_contained(schema)
+
+
+def test_every_reference_in_the_published_schema_resolves() -> None:
+    _assert_self_contained(json.loads(SNAPSHOT.read_text(encoding="utf-8")))
 
 
 def test_committed_snapshot_matches_the_server() -> None:
