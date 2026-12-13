@@ -2,14 +2,17 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import uuid4
 
 import chess
 import pytest
 from chess_lesson_spec import LessonSpec
+from fastapi.encoders import jsonable_encoder
 from sqlalchemy import event
 from sqlmodel import Session, SQLModel, create_engine, select
 
+from spot64.api.habit import HabitSummaryRead
 from spot64.api.models import Player
 from spot64.chess.analysis.models import AnalysisJob, EngineAnalysis, PersistedLessonOpportunity
 from spot64.chess.analysis.review import stage_game_review
@@ -44,6 +47,15 @@ from spot64.persistence.models import load_models
 
 PLAYER = "habit-player"
 CODE = "threat_processing.missed_check"
+
+
+def _sent_summary(player_id: str, session: Session) -> dict[str, Any]:
+    """The projection, after checking the routes' response model sends it unchanged."""
+    summary = habit_summary(player_id, session)
+    # Before the routes had a response model, FastAPI sent jsonable_encoder(summary).
+    sent = HabitSummaryRead.model_validate(summary).model_dump(mode="json")
+    assert sent == jsonable_encoder(summary)
+    return summary
 
 
 @pytest.fixture
@@ -293,7 +305,7 @@ def test_summary_is_read_only_even_without_a_policy(session: Session) -> None:
     session.add(player)
     session.commit()
     before = session.connection().connection.total_changes
-    summary = habit_summary(player.id, session)
+    summary = _sent_summary(player.id, session)
     assert summary["goal"] == 3
     assert summary["day_status"] == "in_progress"
     assert summary["supply"]["remaining_daily_slots"] == 0
@@ -318,7 +330,7 @@ def test_next_day_goal_does_not_change_an_existing_day(session: Session) -> None
     assert day is not None and day.goal == 3
     edit_goal(PLAYER, 7, session)
     session.flush()
-    summary = habit_summary(PLAYER, session)
+    summary = _sent_summary(PLAYER, session)
     assert summary["goal"] == 3
     assert summary["pending_goal"] == 7
     assert (
@@ -372,7 +384,7 @@ def test_completed_utc_day_controls_credit_and_closed_calendar_streak(session: S
     session.add(HabitGoal(player_id=PLAYER, effective_day=yesterday_day, goal=1))
     _puzzle(session, completed_at=yesterday)
     _puzzle(session, completed_at=now)
-    summary = habit_summary(PLAYER, session)
+    summary = _sent_summary(PLAYER, session)
     assert summary["current_streak"] == 1
     assert summary["best_streak"] == 1  # Today remains unclosed, even when already met.
     assert summary["qualifying_solves"] == 1
@@ -390,7 +402,7 @@ def test_withdrawal_annotates_but_does_not_remove_met_days(session: Session) -> 
     schedule.retired_at = datetime.now(UTC)
     session.add(schedule)
     session.flush()
-    summary = habit_summary(PLAYER, session)
+    summary = _sent_summary(PLAYER, session)
     row = next(day for day in summary["days"] if day["utc_day"] == yesterday.date().isoformat())
     assert row["met"] is True and row["withdrawn_sources"] == 1
     assert summary["current_streak"] == 1
@@ -412,7 +424,7 @@ def test_target_practice_survives_day_deduplication_and_freezes(session: Session
     assert target.practice_completed_at is not None
     _attempt(session, _lesson(session, ("c2c4", "e7e5")))
     assert len(target.practice) == 3
-    assert habit_summary(PLAYER, session)["targets"][0]["status"] == "observing"
+    assert _sent_summary(PLAYER, session)["targets"][0]["status"] == "observing"
 
 
 def test_unqualified_code_cannot_start_a_target(session: Session) -> None:
@@ -573,7 +585,7 @@ def test_current_invalidity_is_read_only_and_history_is_preserved(session: Sessi
     session.flush()
     before = len(session.exec(select(HabitCredit)).all())
     assert target_invalidity(target, session) is not None
-    assert habit_summary(PLAYER, session)["targets"][0]["status"] == "invalidated"
+    assert _sent_summary(PLAYER, session)["targets"][0]["status"] == "invalidated"
     assert target.invalidated_at is None
     assert len(session.exec(select(HabitCredit)).all()) == before
     # A subsequent target write persists the same reason, not the GET above.
@@ -639,7 +651,7 @@ def test_active_earlier_session_blocks_and_is_projected_until_finished(session: 
     for job in jobs[1:]:
         _complete(job, session)
     assert session.exec(select(PatternAward)).all() == []
-    projected = habit_summary(PLAYER, session)["targets"][0]["blocking_game"]
+    projected = _sent_summary(PLAYER, session)["targets"][0]["blocking_game"]
     assert projected == {
         "game_id": str(game.id),
         "session_id": str(play.id),
@@ -663,7 +675,7 @@ def test_short_finished_game_still_blocks_until_analysis_completes(session: Sess
     later = _scored_game(session, target.practice_completed_at + timedelta(seconds=2))
     _complete(later, session)
     assert target.window_game_ids == []
-    blocker = habit_summary(PLAYER, session)["targets"][0]["blocking_game"]
+    blocker = _sent_summary(PLAYER, session)["targets"][0]["blocking_game"]
     assert blocker["game_id"] == str(game.id) and blocker["reason"] == "analysis"
     _complete(earlier, session)
     assert target.window_game_ids == [str(later.game_id)]
@@ -764,7 +776,7 @@ def test_summary_reads_persisted_award_evidence_without_rebuilding_sources(
     for job in jobs:
         _complete(job, session)
     session.commit()
-    original = habit_summary(PLAYER, session)["targets"][0]["award"]
+    original = _sent_summary(PLAYER, session)["targets"][0]["award"]
     assert len(original["evidence"]) == 5
     game = session.get(Game, jobs[0].game_id)
     assert game is not None
@@ -775,6 +787,6 @@ def test_summary_reads_persisted_award_evidence_without_rebuilding_sources(
     session.add_all([game, jobs[0], target])
     session.commit()
     before = session.connection().connection.total_changes
-    summary = habit_summary(PLAYER, session)
+    summary = _sent_summary(PLAYER, session)
     assert summary["targets"][0]["award"] == original
     assert session.connection().connection.total_changes == before

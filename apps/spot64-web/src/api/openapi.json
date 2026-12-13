@@ -513,6 +513,35 @@
         "title": "AttemptRead",
         "type": "object"
       },
+      "BlockingGameRead": {
+        "additionalProperties": false,
+        "description": "The earliest game that holds the observation window back.",
+        "properties": {
+          "game_id": {
+            "title": "Game Id",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "unfinished",
+              "analysis"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "game_id",
+          "session_id",
+          "reason"
+        ],
+        "title": "BlockingGameRead",
+        "type": "object"
+      },
       "BoardLineFacts": {
         "additionalProperties": false,
         "properties": {
@@ -3062,6 +3091,247 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HabitDayRead": {
+        "additionalProperties": false,
+        "properties": {
+          "goal": {
+            "title": "Goal",
+            "type": "integer"
+          },
+          "met": {
+            "title": "Met",
+            "type": "boolean"
+          },
+          "qualifying_solves": {
+            "title": "Qualifying Solves",
+            "type": "integer"
+          },
+          "utc_day": {
+            "title": "Utc Day",
+            "type": "string"
+          },
+          "withdrawn_sources": {
+            "title": "Withdrawn Sources",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "utc_day",
+          "goal",
+          "qualifying_solves",
+          "met",
+          "withdrawn_sources"
+        ],
+        "title": "HabitDayRead",
+        "type": "object"
+      },
+      "HabitSummaryRead": {
+        "additionalProperties": false,
+        "description": "The habit calendar and pattern targets; a key the projection adds fails validation.",
+        "properties": {
+          "best_streak": {
+            "title": "Best Streak",
+            "type": "integer"
+          },
+          "current_streak": {
+            "title": "Current Streak",
+            "type": "integer"
+          },
+          "day_status": {
+            "const": "in_progress",
+            "title": "Day Status",
+            "type": "string"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/HabitDayRead"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "evidence_limits": {
+            "title": "Evidence Limits",
+            "type": "string"
+          },
+          "goal": {
+            "title": "Goal",
+            "type": "integer"
+          },
+          "pending_effective_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Effective Day"
+          },
+          "pending_goal": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Goal"
+          },
+          "qualifying_solves": {
+            "title": "Qualifying Solves",
+            "type": "integer"
+          },
+          "remaining": {
+            "title": "Remaining",
+            "type": "integer"
+          },
+          "reset_at": {
+            "title": "Reset At",
+            "type": "string"
+          },
+          "supply": {
+            "$ref": "#/components/schemas/HabitSupplyRead"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/HabitTargetRead"
+            },
+            "title": "Targets",
+            "type": "array"
+          },
+          "utc_day": {
+            "title": "Utc Day",
+            "type": "string"
+          }
+        },
+        "required": [
+          "utc_day",
+          "goal",
+          "qualifying_solves",
+          "remaining",
+          "pending_goal",
+          "pending_effective_day",
+          "current_streak",
+          "best_streak",
+          "reset_at",
+          "day_status",
+          "days",
+          "supply",
+          "targets",
+          "evidence_limits"
+        ],
+        "title": "HabitSummaryRead",
+        "type": "object"
+      },
+      "HabitSupplyRead": {
+        "additionalProperties": false,
+        "properties": {
+          "eligible_lesson_retries": {
+            "title": "Eligible Lesson Retries",
+            "type": "integer"
+          },
+          "extra_modes_available": {
+            "title": "Extra Modes Available",
+            "type": "boolean"
+          },
+          "remaining_daily_slots": {
+            "title": "Remaining Daily Slots",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "remaining_daily_slots",
+          "eligible_lesson_retries",
+          "extra_modes_available"
+        ],
+        "title": "HabitSupplyRead",
+        "type": "object"
+      },
+      "HabitTargetRead": {
+        "additionalProperties": false,
+        "properties": {
+          "award": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PatternAwardRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "blocking_game": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockingGameRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "eligible_window_count": {
+            "title": "Eligible Window Count",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "invalidity_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invalidity Reason"
+          },
+          "pattern_snapshot": {
+            "$ref": "#/components/schemas/DiagnosisPatternRead"
+          },
+          "practice_count": {
+            "title": "Practice Count",
+            "type": "integer"
+          },
+          "practice_game_count": {
+            "title": "Practice Game Count",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "practicing",
+              "observing",
+              "met",
+              "invalidated"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "status",
+          "practice_count",
+          "practice_game_count",
+          "eligible_window_count",
+          "blocking_game",
+          "invalidity_reason",
+          "award",
+          "pattern_snapshot"
+        ],
+        "title": "HabitTargetRead",
+        "type": "object"
+      },
       "HealthHintRead": {
         "properties": {
           "assistance_modes": {
@@ -5417,6 +5687,146 @@
           "next_cursor"
         ],
         "title": "PaginatedResponse[PlayerGameRead]",
+        "type": "object"
+      },
+      "PatternAwardEvidenceRead": {
+        "additionalProperties": false,
+        "properties": {
+          "analysis_job_id": {
+            "format": "uuid",
+            "title": "Analysis Job Id",
+            "type": "string"
+          },
+          "award_id": {
+            "title": "Award Id",
+            "type": "string"
+          },
+          "game_created_at": {
+            "format": "date-time",
+            "title": "Game Created At",
+            "type": "string"
+          },
+          "game_id": {
+            "format": "uuid",
+            "title": "Game Id",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "job_completed_at": {
+            "format": "date-time",
+            "title": "Job Completed At",
+            "type": "string"
+          },
+          "ordinal": {
+            "title": "Ordinal",
+            "type": "integer"
+          },
+          "player_id": {
+            "title": "Player Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "player_id",
+          "award_id",
+          "ordinal",
+          "game_id",
+          "analysis_job_id",
+          "game_created_at",
+          "job_completed_at"
+        ],
+        "title": "PatternAwardEvidenceRead",
+        "type": "object"
+      },
+      "PatternAwardRead": {
+        "additionalProperties": false,
+        "properties": {
+          "awarded_at": {
+            "format": "date-time",
+            "title": "Awarded At",
+            "type": "string"
+          },
+          "barrier_analysis_job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Barrier Analysis Job Id"
+          },
+          "barrier_game_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Barrier Game Id"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/PatternAwardEvidenceRead"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "game_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Game Ids",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "player_id": {
+            "title": "Player Id",
+            "type": "string"
+          },
+          "policy_version": {
+            "title": "Policy Version",
+            "type": "string"
+          },
+          "target_id": {
+            "title": "Target Id",
+            "type": "string"
+          },
+          "window_start": {
+            "title": "Window Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "player_id",
+          "target_id",
+          "code",
+          "policy_version",
+          "window_start",
+          "game_ids",
+          "awarded_at",
+          "barrier_game_id",
+          "barrier_analysis_job_id",
+          "evidence"
+        ],
+        "title": "PatternAwardRead",
         "type": "object"
       },
       "PatternMoveRead": {
@@ -12452,9 +12862,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Habit V1 Players  Player Id  Habit Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/HabitSummaryRead"
                 }
               }
             },
@@ -12506,9 +12914,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Set Goal V1 Players  Player Id  Habit Goal Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/HabitSummaryRead"
                 }
               }
             },
@@ -12560,9 +12966,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Create Target V1 Players  Player Id  Habit Targets Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/HabitSummaryRead"
                 }
               }
             },
@@ -12623,9 +13027,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Refresh Target V1 Players  Player Id  Habit Targets  Target Id  Refresh Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/HabitSummaryRead"
                 }
               }
             },
