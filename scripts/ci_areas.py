@@ -16,6 +16,9 @@ Python change runs on Linux and meets macOS on the next push to ``main``.
 run for the files a screen shows or the design suites read: the web client, the
 server code, the schemas, the dependency files and the fixtures the suites load.
 Scripts, Python tests, benchmarks and engine profiles change no screen.
+
+A file a Python test reads also selects ``python``, wherever it lives, so a change
+to that file alone still runs the test that checks it.
 """
 
 from __future__ import annotations
@@ -47,6 +50,15 @@ RULES: tuple[tuple[str, frozenset[str]], ...] = (
     # Workflows that run on their own triggers, and repository metadata.
     (".github/workflows/desktop.yml", DESKTOP),
     (".github/*", NONE),
+    # Files outside the Python tree that Python tests read
+    # (tests/unit/test_ci_areas.py finds them).
+    ("Dockerfile", PYTHON_DESKTOP),
+    ("apps/spot64-desktop/src-tauri/src/control.rs", PYTHON_DESKTOP),
+    ("apps/spot64-desktop/src-tauri/src/main.rs", PYTHON_DESKTOP),
+    ("apps/spot64-web/src/api/openapi.json", PYTHON_WEB_UI),
+    ("apps/spot64-web/public/textures/*", PYTHON_WEB_UI),
+    ("apps/spot64-web/tests/design/*", PYTHON_WEB_UI),
+    ("apps/spot64-web/tests/e2e/fixtures/analysis-explanation-start.json", PYTHON_WEB_UI),
     # Desktop shell, frozen server and the files bundled into installers.
     ("apps/spot64-desktop/*", DESKTOP),
     ("src/spot64/desktop_*", PYTHON_MACOS_UI_DESKTOP),
@@ -54,7 +66,6 @@ RULES: tuple[tuple[str, frozenset[str]], ...] = (
     ("scripts/build-server.py", PYTHON_MACOS_DESKTOP),
     ("scripts/desktop-*", PYTHON_MACOS_DESKTOP),
     ("spot64-server.spec", DESKTOP),
-    ("Dockerfile", DESKTOP),
     ("LICENSE", PYTHON_DESKTOP),
     ("THIRD_PARTY_NOTICES.md", PYTHON_DESKTOP),
     # Dependency locks shared with the desktop build.

@@ -38,7 +38,12 @@ EVERY_AREA = {"python", "macos", "web", "ui", "desktop"}
         (["tests/fixtures/lichess_themes/README.md"], {"python"}),
         (["apps/spot64-web/src/App.tsx"], {"web", "ui"}),
         (["apps/spot64-web/README.md"], {"web", "ui"}),
-        (["apps/spot64-web/tests/design/screens.ts"], {"web", "ui"}),
+        # Python tests read these files, so a change to one alone still runs them.
+        (["apps/spot64-web/tests/design/screens.ts"], {"python", "web", "ui"}),
+        (["apps/spot64-web/src/api/openapi.json"], {"python", "web", "ui"}),
+        (["apps/spot64-desktop/src-tauri/src/control.rs"], {"python", "desktop"}),
+        (["Dockerfile"], {"python", "desktop"}),
+        (["apps/spot64-desktop/src-tauri/src/feedback.rs"], {"desktop"}),
         (["schemas/board-lines-facts.schema.json"], {"python", "web", "ui"}),
         (["src/spot64/desktop_server.py"], {"python", "macos", "ui", "desktop"}),
         (["uv.lock"], {"python", "macos", "ui", "desktop"}),
@@ -92,6 +97,37 @@ def test_every_file_the_design_suites_read_runs_the_ui_suites() -> None:
     assert [path for path in sorted(read) if "ui" not in ci_areas.areas_for(path)] == []
 
 
+REPOSITORY = SCRIPT.parents[1]
+# A path a Python test opens from the repository root or a file's parents:
+# ROOT / "a/b", REPO / "a" / "b", Path(__file__).parents[2] / "a/b".
+TEST_PATH = re.compile(r'(?:\b(?:ROOT|REPO|REPO_ROOT)\b|parents\[(\d)\])((?:\s*/\s*"[^"]+")+)')
+SEGMENT = re.compile(r'"([^"]+)"')
+
+
+def _files_python_tests_read() -> set[str]:
+    read: set[Path] = set()
+    for test in sorted((REPOSITORY / "tests").rglob("*.py")):
+        for parent, segments in TEST_PATH.findall(test.read_text(encoding="utf-8")):
+            relative = Path(*SEGMENT.findall(segments))
+            # The base is the repository or, for Path(__file__).parents[n], the test's parent.
+            bases = [REPOSITORY, *([test.parents[int(parent)]] if parent else [])]
+            read |= {base / relative for base in bases if (base / relative).exists()}
+    files = {
+        file
+        for path in read
+        for file in ([path] if path.is_file() else path.rglob("*"))
+        if file.is_file() and REPOSITORY in file.parents
+    }
+    return {file.relative_to(REPOSITORY).as_posix() for file in files}
+
+
+def test_every_file_a_python_test_reads_runs_the_python_tests() -> None:
+    read = _files_python_tests_read()
+    assert "apps/spot64-web/src/api/openapi.json" in read
+    assert "apps/spot64-desktop/src-tauri/src/control.rs" in read
+    assert [path for path in sorted(read) if "python" not in ci_areas.areas_for(path)] == []
+
+
 # Evaluation tools that run only from a developer's shell, not in the app.
 DEVELOPER_TOOLS = {
     "src/spot64/learning/evaluation/motif_holdout_protocol.py",
@@ -142,7 +178,7 @@ def test_every_run_outside_a_pull_request_selects_every_area(
         (["src/spot64/api/reports.py"], "python-tests python-static ui ui-access"),
         (["apps/spot64-web/src/App.tsx"], "web ui ui-access"),
         (["scripts/release/preview.py"], "python-tests python-static"),
-        (["apps/spot64-desktop/src-tauri/src/main.rs"], "desktop"),
+        (["apps/spot64-desktop/src-tauri/src/feedback.rs"], "desktop"),
         (["src/spot64/desktop_server.py"], "python-tests python-static ui ui-access desktop"),
         (["scripts/check.sh"], "python-tests python-static web ui ui-access desktop"),
         (["docs/engines.md"], ""),

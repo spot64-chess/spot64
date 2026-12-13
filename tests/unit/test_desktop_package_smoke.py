@@ -32,8 +32,9 @@ def test_ambiguous_installed_resource_trees_are_rejected(tmp_path: Path) -> None
 
 
 def test_a_release_build_with_control_code_is_refused(tmp_path: Path) -> None:
-    source = SCRIPT.parents[1] / "apps/spot64-desktop/src-tauri/src"
-    control = (source / "control.rs").read_text(encoding="utf-8")
+    control = (SCRIPT.parents[1] / "apps/spot64-desktop/src-tauri/src/control.rs").read_text(
+        encoding="utf-8"
+    )
     mark = control.split('pub const MARK: &str = "')[1].split('"')[0]
     binary = tmp_path / "spot64-desktop"
     binary.write_bytes(b"\0player build\0")
