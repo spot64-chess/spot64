@@ -56,6 +56,12 @@ from spot64.explanations.assembly import (
 )
 from spot64.explanations.citations import LineCitation
 from spot64.explanations.claims import ClaimFacts, Prefix
+from spot64.explanations.fact_sheet import (
+    BoardFactSheet,
+    BoardLine,
+    available,
+    fact_sheet_from_board,
+)
 from spot64.explanations.factor_facts import (
     FactorFacts,
     PointScore,
@@ -609,7 +615,7 @@ def _points(value: int) -> str:
 
 
 def _board_line_slots(
-    board: chess.Board, line: BoardLineFacts, factor_points: Mapping[str, Prefix]
+    board: chess.Board, line: BoardLine, factor_points: Mapping[str, Prefix]
 ) -> list[Slot]:
     lid, k = line.line_id, line.rank
 
@@ -628,12 +634,13 @@ def _board_line_slots(
     evaluation = evaluation_value(line.evaluation, side=SIDE_TO_MOVE, other=_BOARD_OPPONENT)
     if evaluation is not None:
         slots.append(Slot(f"eval:{lid}", evaluation, "", fact_prefix=line.uci[:1]))
-    if line.difference_from_best_cp is not None and line.difference_from_best_cp != 0:
-        relation = "less" if line.difference_from_best_cp > 0 else "more"
+    difference = available(line.difference_from_best_cp)
+    if difference is not None and difference != 0:
+        relation = "less" if difference > 0 else "more"
         slots.append(
             Slot(
                 f"diff:{lid}",
-                f"{pawn_units(line.difference_from_best_cp, signed=False)} {relation} than line 1",
+                f"{pawn_units(difference, signed=False)} {relation} than line 1",
                 "",
                 fact_prefix=line.uci[:1],
             )
@@ -663,8 +670,11 @@ def _board_line_slots(
         slots.append(outcome_slot("end", f"line {k} ends in checkmate"))
     elif outcome.ends_in_stalemate:
         slots.append(outcome_slot("end", f"line {k} ends in stalemate"))
+    # Each slot above states a fact of the whole line.
+    slots = [replace(slot, fact_id=lid) for slot in slots]
     slots += factor_slots(
-        line.factors,
+        available(line.factors),
+        fact_id=f"{lid}:factors",
         side=SIDE_TO_MOVE,
         references={"best": "in line 1"},
         suffix=lid,
@@ -677,9 +687,10 @@ def _board_line_slots(
     return slots
 
 
-def board_slot_catalogue(facts: BoardLinesFacts) -> SlotCatalogue:
+def board_slot_catalogue(sheet: BoardFactSheet) -> SlotCatalogue:
     """The facts, scores and moves of each candidate."""
-    board = board_class(facts.variant)(facts.position.fen)
+    position = sheet.position
+    board = board_class(position.variant)(position.fen)
     by_evidence: dict[str, dict[str, Slot]] = {}
     terms: dict[str, tuple[str, ...]] = {}
     phrases: dict[str, tuple[str, ...]] = {}
@@ -687,24 +698,25 @@ def board_slot_catalogue(facts: BoardLinesFacts) -> SlotCatalogue:
     moments: dict[str, dict[Prefix, ClaimFacts]] = {}
     movers: dict[str, dict[Prefix, int]] = {}
     factor_points: dict[str, dict[str, Prefix]] = {}
-    for line in facts.lines:
+    for line in sheet.lines:
         evidence_id = line.line_id
-        changes = line.factors.changes if line.factors else ()
-        points = factor_point_prefixes(line.factors)
+        factors = available(line.factors)
+        changes = factors.changes if factors else ()
+        points = factor_point_prefixes(factors)
         factor_points[evidence_id] = points
         by_evidence[evidence_id] = {
             slot.name: slot for slot in _board_line_slots(board, line, points)
         }
         terms[evidence_id], phrases[evidence_id] = factor_names(changes)
         claims[evidence_id] = ClaimFacts.collect(
-            facts.position.material,
+            position.material,
             (line.evaluation,),
             [line.moves],
             changes,
         )
         moments[evidence_id], movers[evidence_id] = ClaimFacts.collect_moments(
-            facts.position.material,
-            facts.position.evaluation,
+            position.material,
+            position.evaluation,
             [line.moves],
             scores={line.uci[:1]: line.evaluation},
             factors=changes,
@@ -723,14 +735,16 @@ def board_slot_catalogue(facts: BoardLinesFacts) -> SlotCatalogue:
         example=example,
         moments=moments,
         movers=movers,
-        learner_color=facts.position.side_to_move,
+        learner_color=position.side_to_move,
         factor_points=factor_points,
     )
 
 
 def board_slot_grounding(facts: BoardLinesFacts) -> GroundedExplanationContext:
     """Scoped context for checking individual engine slots against their evidence."""
-    return replace(board_lines_grounding(facts), slots=board_slot_catalogue(facts))
+    return replace(
+        board_lines_grounding(facts), slots=board_slot_catalogue(fact_sheet_from_board(facts))
+    )
 
 
 def claim_line_id(claim: ExplanationClaim, facts: BoardLinesFacts) -> str:
@@ -756,7 +770,7 @@ def _claim(text: str, evidence_ref: str, line: Sequence[str]) -> ExplanationClai
     )
 
 
-def _line_claim(board: chess.Board, line: BoardLineFacts) -> ExplanationClaim:
+def _line_claim(board: chess.Board, line: BoardLine) -> ExplanationClaim:
     """Describe a consequence of the candidate. The clickable citation carries the moves."""
     first = numbered_san(board, line.uci[:1])
     move = line.moves[0]
@@ -815,11 +829,11 @@ def _line_claim(board: chess.Board, line: BoardLineFacts) -> ExplanationClaim:
     return _claim(text, line.line_id, witness)
 
 
-def _score_change_text(first: str, line: BoardLineFacts) -> str | None:
+def _score_change_text(first: str, line: BoardLine) -> str | None:
     """What a quiet move costs against line 1, when no board fact explains it (#43)."""
     if line.rank == 1:
         return f"{first} is the engine's first choice."
-    difference = line.difference_from_best_cp
+    difference = available(line.difference_from_best_cp)
     if difference is None:
         # Line 1 is a mate score: give this line's own score, side to move's view.
         if not isinstance(line.evaluation, CentipawnEvaluation):
@@ -836,14 +850,14 @@ def _score_change_text(first: str, line: BoardLineFacts) -> str | None:
     return f"{first} scores {pawn_units(difference, signed=False)} {relation} than line 1."
 
 
-def template_board_claims(facts: BoardLinesFacts) -> GeneratedExplanation:
-    board = board_class(facts.variant)(facts.position.fen)
-    return GeneratedExplanation(claims=tuple(_line_claim(board, line) for line in facts.lines))
+def template_board_claims(sheet: BoardFactSheet) -> GeneratedExplanation:
+    board = board_class(sheet.position.variant)(sheet.position.fen)
+    return GeneratedExplanation(claims=tuple(_line_claim(board, line) for line in sheet.lines))
 
 
 def template_board_explanation(facts: BoardLinesFacts) -> Explanation:
     """The template, validated like provider output; a rejection is a template bug."""
-    generated = template_board_claims(facts)
+    generated = template_board_claims(fact_sheet_from_board(facts))
     if not facts._citations:
         return Explanation(text=" ".join(claim.text for claim in generated.claims))
     return validate_generated_explanation(generated, board_lines_grounding(facts))
@@ -870,11 +884,11 @@ def board_narrator_system_prompt(voice: NarratorVoice = DEFAULT_NARRATOR_VOICE) 
 
 
 def board_lines_request(
-    facts: BoardLinesFacts, voice: NarratorVoice = DEFAULT_NARRATOR_VOICE
+    sheet: BoardFactSheet, voice: NarratorVoice = DEFAULT_NARRATOR_VOICE
 ) -> ExplanationRequest:
     options = _candidate_options(
-        facts,
-        [_template_sentence_claim(claim) for claim in template_board_claims(facts).claims],
+        sheet,
+        [_template_sentence_claim(claim) for claim in template_board_claims(sheet).claims],
         voice,
     )
     return _candidate_request(options, voice)
@@ -894,7 +908,8 @@ class BoardLinesExplanation:
     sentence_claims: tuple[SentenceClaim, ...]
 
 
-# Outer keys are the displayed candidate IDs. Every selectable text owns a verified replay.
+# Outer keys are the displayed candidate IDs, which are the candidates' line fact IDs
+# (``fact_sheet.fact_ids``). Every selectable text owns a verified replay.
 CandidateOptions = dict[str, dict[str, SentenceClaim]]
 
 
@@ -904,11 +919,11 @@ def _template_sentence_claim(claim: ExplanationClaim) -> SentenceClaim:
 
 
 def _candidate_options(
-    facts: BoardLinesFacts, originals: Sequence[SentenceClaim], voice: NarratorVoice
+    sheet: BoardFactSheet, originals: Sequence[SentenceClaim], voice: NarratorVoice
 ) -> CandidateOptions:
     options: CandidateOptions = {}
-    by_id = {line.line_id: line for line in facts.lines}
-    catalogue = board_slot_catalogue(facts)
+    by_id = {line.line_id: line for line in sheet.lines}
+    catalogue = board_slot_catalogue(sheet)
     for original in originals:
         claim = original.claim
         (proof,) = original.proofs
@@ -945,7 +960,7 @@ def _candidate_options(
         elif (evaluation := slots.get(f"eval:{ref}")) is not None:
             value = evaluation.value
             if isinstance(line.evaluation, CentipawnEvaluation):
-                sign = 1 if facts.position.side_to_move == "white" else -1
+                sign = 1 if sheet.position.side_to_move == "white" else -1
                 score = pawn_units(sign * line.evaluation.centipawns, signed=True)
                 value = f"{score} for White"
             frame = f"{fact} The engine scores this candidate at {{{evaluation.name}}}."
@@ -1019,6 +1034,7 @@ async def resolve_board_lines_explanation(
     ``voice`` overrides the configured narrator voice (``run_with_explanation_provider``).
     """
     detail = template_board_explanation(facts)
+    sheet = fact_sheet_from_board(facts)
     not_attempted = ExplanationOutcome("not_attempted")
     if not detail.claims:
         record_narrator_outcome(not_attempted, "board")
@@ -1054,7 +1070,7 @@ async def resolve_board_lines_explanation(
         remaining = originals if idea is None else originals[1:]
         if remaining and (failure is None or failure.kind != "not_attempted"):
             try:
-                options = _candidate_options(facts, remaining, chosen)
+                options = _candidate_options(sheet, remaining, chosen)
                 generated = await provider.generate(_candidate_request(options, chosen))
                 selected.update(_selected_candidates(generated, options))
             except LLMProviderError as error:

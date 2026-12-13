@@ -1250,6 +1250,7 @@
     },
     "Unavailable": {
       "additionalProperties": false,
+      "description": "The fact sheet's missing value (``fact_sheet``); source documents use ``unknown``.",
       "properties": {
         "status": {
           "const": "unavailable",

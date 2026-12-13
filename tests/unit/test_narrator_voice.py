@@ -20,6 +20,7 @@ from spot64.explanations.board_lines import (
     resolve_board_lines_explanation,
     template_board_explanation,
 )
+from spot64.explanations.fact_sheet import fact_sheet_from_board, fact_sheet_from_lesson
 from spot64.explanations.facts import build_narrator_facts
 from spot64.explanations.settings import OPERATOR_LLM_CONFIG, LocalNarratorProvider
 from spot64.explanations.slots import CHESS_PROSE, lesson_slot_catalogue
@@ -99,15 +100,15 @@ def test_a_voice_fragment_adds_no_chess_fact_and_asks_for_no_reasoning(
 def test_each_voice_builds_a_valid_lesson_and_board_prompt(voice: NarratorVoice) -> None:
     diagnosis, evidence = _missed_capture()
     facts = build_narrator_facts(diagnosis, evidence, _FEN)
-    system, slots = assembly._explanation_request(facts, voice).messages
+    system, slots = assembly._explanation_request(fact_sheet_from_lesson(facts), voice).messages
     assert system.role == "system"
     assert system.content == f"{NARRATOR_SYSTEM_PROMPT}\n{voice_rules(voice)}"
     assert system.content == narrator_system_prompt(voice)
     # The slot list does not depend on the voice.
-    assert slots.content == lesson_slot_catalogue(facts).prompt()
+    assert slots.content == lesson_slot_catalogue(fact_sheet_from_lesson(facts)).prompt()
 
     board = _board_facts("start", 3)
-    system, slots = board_lines_request(board, voice).messages
+    system, slots = board_lines_request(fact_sheet_from_board(board), voice).messages
     assert system.content == f"{BOARD_NARRATOR_SYSTEM_PROMPT}\n{voice_rules(voice)}"
     assert system.content == board_narrator_system_prompt(voice)
     assert 'evidence_ref "line-1"' in slots.content

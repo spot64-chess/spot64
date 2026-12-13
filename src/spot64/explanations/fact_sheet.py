@@ -46,6 +46,7 @@ from pydantic import Field, TypeAdapter, model_validator
 from spot64.chess.variants import VariantName
 from spot64.explanations.factor_facts import FactorFacts
 from spot64.explanations.facts import (
+    UNAVAILABLE,
     CentipawnEvaluation,
     ColourName,
     Evaluation,
@@ -57,6 +58,7 @@ from spot64.explanations.facts import (
     MistakeClass,
     MoveFacts,
     MoveFields,
+    Unavailable,
     UnknownEvaluation,
     _Facts,
 )
@@ -76,14 +78,6 @@ TrimLevel = Literal["factors", "line_tail", "line", "core"]
 # Levels a request may drop, first to last. ``core`` is never dropped.
 TRIM_ORDER: tuple[TrimLevel, ...] = ("factors", "line_tail", "line")
 
-
-class Unavailable(_Facts):
-    status: Literal["unavailable"] = Field(
-        description="No engine search or measurement produced this value. State nothing about it."
-    )
-
-
-UNAVAILABLE = Unavailable(status="unavailable")
 
 SheetEvaluation = Annotated[
     CentipawnEvaluation | MateEvaluation | Unavailable, Field(discriminator="status")
@@ -210,6 +204,21 @@ class BoardFactSheet(_Facts):
 
 
 FactSheet = Annotated[LessonFactSheet | BoardFactSheet, Field(discriminator="kind")]
+
+
+def available[T](value: T | Unavailable) -> T | None:
+    """``value``, or ``None`` when it is unavailable."""
+    return None if isinstance(value, Unavailable) else value
+
+
+def verified_lines_by_evidence(sheet: LessonFactSheet) -> dict[str, tuple[tuple[str, ...], ...]]:
+    """The lines a claim citing each evidence item may cite (prefixes allowed)."""
+    by_id = {line.line_id: line.uci for line in sheet.lines}
+    return {
+        item.evidence_id: tuple(by_id[line_id] for line_id in item.line_ids)
+        for item in sheet.evidence
+        if item.line_ids
+    }
 
 
 # --- Building -------------------------------------------------------------------

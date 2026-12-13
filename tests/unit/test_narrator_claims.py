@@ -25,6 +25,7 @@ from spot64.explanations.board_lines import (
     scored_legal_lines,
 )
 from spot64.explanations.claims import ClaimFacts, unsupported_claim
+from spot64.explanations.fact_sheet import fact_sheet_from_lesson
 from spot64.explanations.factor_facts import FactorChange
 from spot64.explanations.facts import build_narrator_facts
 from spot64.explanations.slots import (
@@ -327,7 +328,8 @@ def test_renamed_factor_is_not_a_piece_mention_and_keeps_its_direction() -> None
         update={"factors": facts.factors.model_copy(update={"changes": (change,)})}
     )
     context = dataclasses.replace(
-        grounding_context_for(diagnosis, evidence, _FEN), slots=lesson_slot_catalogue(with_change)
+        grounding_context_for(diagnosis, evidence, _FEN),
+        slots=lesson_slot_catalogue(fact_sheet_from_lesson(with_change)),
     )
     evidence_id = diagnosis.evidence_refs[0]
     assert _rejects(
@@ -571,7 +573,9 @@ def moment_catalogue() -> SlotCatalogue:
     diagnosis = Diagnosis(
         primary="threat_processing.missed_capture", confidence=1.0, evidence_refs=["moment"]
     )
-    catalogue = lesson_slot_catalogue(build_narrator_facts(diagnosis, [evidence], board.fen()))
+    catalogue = lesson_slot_catalogue(
+        fact_sheet_from_lesson(build_narrator_facts(diagnosis, [evidence], board.fen()))
+    )
     # Isolate the relationship check: a vocabulary entry is not proof of a win.
     return dataclasses.replace(catalogue, terms={"moment": ("wins",)})
 

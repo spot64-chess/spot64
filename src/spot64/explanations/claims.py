@@ -39,16 +39,10 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import cache
 
+from spot64.explanations.fact_sheet import SheetEvaluation, SheetMove
 from spot64.explanations.factor_facts import FactorChange
 from spot64.explanations.factors import PARTS
-from spot64.explanations.facts import (
-    CentipawnEvaluation,
-    MateEvaluation,
-    Material,
-    MoveFacts,
-    UnknownEvaluation,
-    evaluation_as_cp,
-)
+from spot64.explanations.facts import Material, evaluation_as_cp
 
 # A slot as a material count ("you are {eval_diff} pawns up in material"):
 # the slot states an evaluation, not material, so no material fact has that size.
@@ -102,8 +96,8 @@ class ClaimFacts:
     def collect(
         cls,
         root: Material,
-        evaluations: Iterable[CentipawnEvaluation | MateEvaluation | UnknownEvaluation],
-        lines: Iterable[Sequence[MoveFacts]],
+        evaluations: Iterable[SheetEvaluation],
+        lines: Iterable[Sequence[SheetMove]],
         factors: Iterable[FactorChange] = (),
     ) -> ClaimFacts:
         """Evidence-wide facts for standalone prose checks and historical comparisons."""
@@ -125,10 +119,10 @@ class ClaimFacts:
     def collect_moments(
         cls,
         root: Material,
-        evaluation: CentipawnEvaluation | MateEvaluation | UnknownEvaluation,
-        lines: Iterable[Sequence[MoveFacts]],
+        evaluation: SheetEvaluation,
+        lines: Iterable[Sequence[SheetMove]],
         *,
-        scores: Mapping[Prefix, CentipawnEvaluation | MateEvaluation | UnknownEvaluation],
+        scores: Mapping[Prefix, SheetEvaluation],
         factors: Iterable[FactorChange] = (),
         factor_points: Mapping[str, Prefix],
         measured: str,

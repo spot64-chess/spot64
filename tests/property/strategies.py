@@ -20,6 +20,7 @@ from spot64.explanations.board_lines import (
     scored_legal_lines,
     template_board_claims,
 )
+from spot64.explanations.fact_sheet import fact_sheet_from_board
 from spot64.explanations.slots import SlotCatalogue, slot_names
 from spot64.explanations.validator import RejectionReason
 from spot64.learning.exercises.transfer import mirror_move
@@ -252,7 +253,7 @@ def allowed_mate_search(draw: DrawFn) -> LessonSearch:
 
 
 def template_claims(facts: BoardLinesFacts) -> st.SearchStrategy[ExplanationClaim]:
-    return st.sampled_from(template_board_claims(facts).claims)
+    return st.sampled_from(template_board_claims(fact_sheet_from_board(facts)).claims)
 
 
 def _first_move_claim(ref: str) -> ExplanationClaim:

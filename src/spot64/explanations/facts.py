@@ -108,6 +108,17 @@ Evaluation = Annotated[
 UNKNOWN = UnknownEvaluation(status="unknown")
 
 
+class Unavailable(_Facts):
+    """The fact sheet's missing value (``fact_sheet``); source documents use ``unknown``."""
+
+    status: Literal["unavailable"] = Field(
+        description="No engine search or measurement produced this value. State nothing about it."
+    )
+
+
+UNAVAILABLE = Unavailable(status="unavailable")
+
+
 class PieceOnSquare(_Facts):
     square: str = Field(pattern=_SQUARE_PATTERN)
     piece: PieceName
@@ -849,7 +860,7 @@ def _engine_swing_cp(
 
 
 def evaluation_as_cp(
-    evaluation: CentipawnEvaluation | MateEvaluation | UnknownEvaluation,
+    evaluation: CentipawnEvaluation | MateEvaluation | UnknownEvaluation | Unavailable,
 ) -> int | None:
     """Centipawns, a mate as +-(100 000 - distance), or ``None`` when unknown."""
     if isinstance(evaluation, CentipawnEvaluation):
@@ -987,16 +998,6 @@ def build_narrator_facts(
             measurements=factor_measurements,
         ),
     )
-
-
-def verified_lines_by_evidence(facts: NarratorFacts) -> dict[str, tuple[tuple[str, ...], ...]]:
-    """The lines a claim citing each evidence item may cite (prefixes allowed)."""
-    by_id = {line.line_id: line.uci for line in facts.lines}
-    return {
-        item.evidence_id: tuple(by_id[line_id] for line_id in item.line_ids)
-        for item in facts.evidence
-        if item.line_ids
-    }
 
 
 if __name__ == "__main__":

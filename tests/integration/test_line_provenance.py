@@ -20,6 +20,7 @@ from spot64.explanations.board_lines import (
     template_board_claims,
     template_board_explanation,
 )
+from spot64.explanations.fact_sheet import fact_sheet_from_board
 from spot64.explanations.validator import (
     GroundedExplanationContext,
     GroundedExplanationValidationError,
@@ -67,7 +68,7 @@ def test_same_legal_move_keeps_separate_roots_searches_and_original_ranks(
         facts = build_board_lines_facts(board, lines)
         context = board_lines_grounding(facts)
         contexts.append(context)
-        claims = template_board_claims(facts)
+        claims = template_board_claims(fact_sheet_from_board(facts))
         assert validate_generated_explanation(claims, context).claims[0].line == ("e2e4",)
     assert stored_legal_lines(db_session, later, keys[0]) == []
     assert stored_legal_lines(db_session, chess.variant.AtomicBoard(), keys[0]) == []
@@ -158,6 +159,6 @@ def test_unavailable_provenance_keeps_only_builtin_wording_across_reads(
         assert "e4" in explanation.text and not explanation.claims
         with pytest.raises(GroundedExplanationValidationError, match="position and search"):
             validate_generated_explanation(
-                template_board_claims(facts), board_lines_grounding(facts)
+                template_board_claims(fact_sheet_from_board(facts)), board_lines_grounding(facts)
             )
         db_session.expunge_all()

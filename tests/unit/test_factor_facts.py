@@ -11,6 +11,7 @@ import chess
 import pytest
 from chess_lesson_spec import Diagnosis
 
+from spot64.explanations.fact_sheet import fact_sheet_from_board, fact_sheet_from_lesson
 from spot64.explanations.factor_facts import (
     FACTOR_CONFIG,
     FACTOR_SOURCE,
@@ -213,7 +214,9 @@ def test_lesson_factor_slots_are_code_rendered_and_labelled() -> None:
     from spot64.explanations.slots import lesson_slot_catalogue
 
     facts = _facts(CLEAR_CAUSE)
-    slots = lesson_slot_catalogue(facts).slots_for(facts.evidence[0].evidence_id)
+    slots = lesson_slot_catalogue(fact_sheet_from_lesson(facts)).slots_for(
+        facts.evidence[0].evidence_id
+    )
     factor = {name: slot for name, slot in slots.items() if name.startswith("factor:")}
     assert factor
     assert len(factor) == len(facts.factors.changes)  # type: ignore[union-attr]
@@ -239,7 +242,7 @@ def test_lesson_factor_slots_are_code_rendered_and_labelled() -> None:
 def test_no_factor_slot_without_a_passed_change() -> None:
     from spot64.explanations.slots import lesson_slot_catalogue
 
-    catalogue = lesson_slot_catalogue(_no_cause_facts())
+    catalogue = lesson_slot_catalogue(fact_sheet_from_lesson(_no_cause_facts()))
     assert not any(name.startswith("factor:") for name in catalogue.names())
 
 
@@ -261,7 +264,7 @@ def test_analysis_board_factor_slots_name_their_line() -> None:
     )
     facts = build_board_lines_facts(board, scored_legal_lines(board, analysis)[:3])
     assert facts.lines[0].factors is None
-    catalogue = board_slot_catalogue(facts)
+    catalogue = board_slot_catalogue(fact_sheet_from_board(facts))
     for line in facts.lines[1:]:
         assert line.factors is not None and line.factors.source == FACTOR_SOURCE
         slots = catalogue.slots_for(line.line_id)
@@ -283,7 +286,7 @@ def test_the_prompt_lists_the_factor_slots_and_names_causes_only_through_them() 
     from spot64.explanations.slots import FACTOR_SLOT_SUFFIX
 
     facts = _facts(CLEAR_CAUSE)
-    system, slots = _explanation_request(facts).messages
+    system, slots = _explanation_request(fact_sheet_from_lesson(facts)).messages
     assert "Name a cause only through a {factor:...} slot" in system.content
     assert "With no factor slot, name no cause." in system.content
     for change in facts.factors.changes:  # type: ignore[union-attr]
@@ -294,7 +297,7 @@ def test_the_prompt_lists_the_factor_slots_and_names_causes_only_through_them() 
         )
     assert f"come from {FACTOR_SOURCE}." in slots.content
     assert "king" in slots.content.split("Allowed plain words: ")[1]
-    none = _explanation_request(_no_cause_facts()).messages[1].content
+    none = _explanation_request(fact_sheet_from_lesson(_no_cause_facts())).messages[1].content
     assert "{factor:" not in none and FACTOR_SOURCE not in none
     assert "No factor slot: no cause was measured, so name no cause." in none
 

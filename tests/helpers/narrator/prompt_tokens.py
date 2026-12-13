@@ -23,6 +23,7 @@ from spot64.explanations.board_lines import (
     build_board_lines_facts,
     scored_legal_lines,
 )
+from spot64.explanations.fact_sheet import fact_sheet_from_board, fact_sheet_from_lesson
 from spot64.explanations.facts import build_narrator_facts
 from spot64.explanations.voice import NarratorVoice
 from spot64.learning.evidence.models import Evidence
@@ -40,7 +41,7 @@ def lesson_requests(voice: NarratorVoice = "coach") -> dict[str, ExplanationRequ
             [Evidence(**e) for e in item["evidence"]],
             item["fen"],
         )
-        out[item["position_id"]] = _explanation_request(facts, voice)
+        out[item["position_id"]] = _explanation_request(fact_sheet_from_lesson(facts), voice)
     return out
 
 
@@ -55,7 +56,9 @@ def board_requests(count: int = 3, voice: NarratorVoice = "coach") -> dict[str, 
             board, config=entry["config"], raw_result=entry["raw_result"]
         )
         lines = scored_legal_lines(board, analysis)[:count]
-        out[name] = board_lines_request(build_board_lines_facts(board, lines), voice)
+        out[name] = board_lines_request(
+            fact_sheet_from_board(build_board_lines_facts(board, lines)), voice
+        )
     return out
 
 

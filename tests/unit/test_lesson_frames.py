@@ -23,6 +23,7 @@ from spot64.explanations import citations, lesson_frames
 from spot64.explanations.assembly import resolve_explanation
 from spot64.explanations.board_lines import SIDE_TO_MOVE
 from spot64.explanations.citations import LineCitation, SavedLessonSources
+from spot64.explanations.fact_sheet import fact_sheet_from_lesson
 from spot64.explanations.factor_facts import (
     GROUP_NAMES,
     TERM_NAMES,
@@ -375,7 +376,9 @@ def test_every_factor_label_in_lesson_frames_and_slots(
             f"your score for {label} is {values['best']:+.2f} pawns.",
         ], guide_name
 
-        slots = lesson_slot_catalogue(with_changes).slots_for(diagnosis.evidence_refs[0])
+        slots = lesson_slot_catalogue(fact_sheet_from_lesson(with_changes)).slots_for(
+            diagnosis.evidence_refs[0]
+        )
         assert slots[f"factor:{key}:played"].value == (
             f"after your move, your score for {label} {direction} by 0.16 pawns"
         )
@@ -386,6 +389,7 @@ def test_every_factor_label_in_lesson_frames_and_slots(
         board_factors = factors.model_copy(update={"changes": (versus,)})
         (board_slot,) = factor_slots(
             board_factors,
+            fact_id="line-2:factors",
             side=SIDE_TO_MOVE,
             references={"best": "in line 1"},
             suffix="line-2",

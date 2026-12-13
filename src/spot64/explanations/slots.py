@@ -32,17 +32,19 @@ from dataclasses import dataclass, field, replace
 import chess
 
 from spot64.explanations.claims import ClaimFacts, Prefix, factor_group
-from spot64.explanations.fact_sheet import PROMPT_CLAUSE_PLIES
+from spot64.explanations.fact_sheet import (
+    PROMPT_CLAUSE_PLIES,
+    LessonFactSheet,
+    SheetEvaluation,
+    available,
+)
 from spot64.explanations.factor_facts import FactorChange, FactorFacts
 from spot64.explanations.facts import (
     CentipawnEvaluation,
-    Evaluation,
     EvidenceFacts,
     MateEvaluation,
-    MoveFacts,
-    NarratorFacts,
+    MoveFields,
     PieceOnSquare,
-    UnknownEvaluation,
 )
 
 # One slot occurrence: ``{name}``, ``{kind:arg}`` or ``{kind:arg:arg}``.
@@ -170,6 +172,7 @@ class Slot:
     the replay needs a different prefix from the moves the value states.
     ``fact_prefix`` overrides the semantic position the slot states, independently
     of replay provenance (for example a score after the played move).
+    ``fact_id`` is the fact-sheet ID of the fact the value states (``fact_ids``).
     """
 
     name: str
@@ -185,6 +188,7 @@ class Slot:
     cite: tuple[str, ...] | None = None
     fact_prefix: Prefix | None = None
     factor_change: FactorChange | None = None
+    fact_id: str = ""
 
     @property
     def citation(self) -> tuple[str, ...]:
@@ -350,12 +354,12 @@ def pawn_units(centipawns: int, *, signed: bool) -> str:
 
 
 def evaluation_value(
-    evaluation: CentipawnEvaluation | MateEvaluation | UnknownEvaluation,
+    evaluation: SheetEvaluation,
     *,
     side: str,
     other: str,
 ) -> str | None:
-    """A known evaluation from ``side``'s view, or ``None`` for an unknown one."""
+    """A known evaluation from ``side``'s view, or ``None`` for an unavailable one."""
     if isinstance(evaluation, CentipawnEvaluation):
         return pawn_units(evaluation.centipawns, signed=True)
     if isinstance(evaluation, MateEvaluation) and evaluation.mate_in != 0:
@@ -388,16 +392,16 @@ def _joined(phrases: Iterable[str]) -> str:
     return ", ".join(items[:-1]) + " and " + items[-1]
 
 
-def move_event_slots(key: str, move: MoveFacts, moves: tuple[str, ...]) -> list[Slot]:
+def move_event_slots(key: str, move: MoveFields, moves: tuple[str, ...]) -> list[Slot]:
     """Clause slots for one move: capture, check or mate, threats, promotion, castling.
 
-    ``key`` is ``played``, ``best`` or ``LINE:N``; ``moves`` are the UCI moves
-    from the line start up to and including this move.
+    ``key`` is ``played``, ``best`` or ``LINE:N``, the move's fact ID; ``moves``
+    are the UCI moves from the line start up to and including this move.
     """
     san = move.san
 
     def event(kind: str, value: str) -> Slot:
-        return Slot(f"{kind}:{key}", value, "", moves[-1:], cite=moves)
+        return Slot(f"{kind}:{key}", value, "", moves[-1:], cite=moves, fact_id=key)
 
     slots = []
     if move.captures is not None:
@@ -422,7 +426,7 @@ def line_slots(
     line_id: str,
     board: chess.Board,
     uci: Sequence[str],
-    moves: Sequence[MoveFacts],
+    moves: Sequence[MoveFields],
     *,
     mover_words: Mapping[str, str] | None = None,
 ) -> list[Slot]:
@@ -447,6 +451,7 @@ def line_slots(
             preview=preview,
             cite=full,
             fact_prefix=full[:1],
+            fact_id=line_id,
         )
     ]
     for move in moves:
@@ -460,6 +465,7 @@ def line_slots(
                 group=line_id,
                 listed=False,
                 cite=prefix,
+                fact_id=f"{line_id}:{move.ply}",
             )
         )
         who = (mover_words or {}).get(move.mover, "")
@@ -497,6 +503,7 @@ def factor_point_prefixes(factors: FactorFacts | None) -> dict[str, Prefix]:
 def factor_slots(
     factors: FactorFacts | None,
     *,
+    fact_id: str,
     side: str,
     references: Mapping[str, str],
     suffix: str | None = None,
@@ -504,7 +511,9 @@ def factor_slots(
     fact_prefix: Prefix | None = None,
     anchored: Iterable[str] = ("before", "best"),
 ) -> list[Slot]:
-    """``{factor:KEY:REF}`` per passed change; ``suffix`` replaces ``REF`` (Analysis Board).
+    """``{factor:KEY:REF}`` per passed change, each stating fact ``fact_id``.
+
+    ``suffix`` replaces ``REF`` (Analysis Board).
 
     ``fact_prefix`` anchors the slots of the reference points in ``anchored``. A
     lesson's change against the best move compares two positions, so it states
@@ -522,12 +531,13 @@ def factor_slots(
             source=factors.source,
             fact_prefix=fact_prefix if change.compared_with in kept else None,
             factor_change=change,
+            fact_id=fact_id,
         )
         for change in factors.changes
     ]
 
 
-# --- Lesson catalogue (NarratorFacts) ----------------------------------------------
+# --- Lesson catalogue (LessonFactSheet) --------------------------------------------
 
 LEARNER = "the learner"
 OPPONENT = "the opponent"
@@ -545,14 +555,17 @@ TACTIC_NAMES = {
 
 
 def _evidence_slots(item: EvidenceFacts) -> list[Slot]:
+    fact = item.evidence_id
     slots = []
     if item.tactic is not None and item.tactic in TACTIC_NAMES:
+        tactic = TACTIC_NAMES[item.tactic]
         slots.append(
-            Slot("tactic", TACTIC_NAMES[item.tactic], "the tactic in this evidence", phrase=True)
+            Slot("tactic", tactic, "the tactic in this evidence", phrase=True, fact_id=fact)
         )
     if item.mate_in is not None and item.mate_in > 0:
+        mate = f"mate in {item.mate_in}"
         slots.append(
-            Slot("mate_in", f"mate in {item.mate_in}", "the mate this evidence proves", phrase=True)
+            Slot("mate_in", mate, "the mate this evidence proves", phrase=True, fact_id=fact)
         )
     if item.material_gain is not None and item.material_gain != 0:
         points = abs(item.material_gain)
@@ -562,29 +575,42 @@ def _evidence_slots(item: EvidenceFacts) -> list[Slot]:
                 f"a material swing of {points} point{'s' if points != 1 else ''}",
                 "material the evidence line wins, in points",
                 phrase=True,
+                fact_id=fact,
             )
         )
     for index, piece in enumerate(item.pieces, start=1):
         role = piece.role.replace("_", " ")
-        slots.append(Slot(f"piece:{index}", piece_phrase(piece), role, phrase=True))
+        slots.append(Slot(f"piece:{index}", piece_phrase(piece), role, phrase=True, fact_id=fact))
     for index, square in enumerate(item.squares, start=1):
-        slots.append(Slot(f"square:{index}", square, "a square in this evidence"))
+        slots.append(Slot(f"square:{index}", square, "a square in this evidence", fact_id=fact))
     return slots
 
 
-def lesson_slot_catalogue(facts: NarratorFacts) -> SlotCatalogue:
+def lesson_slot_catalogue(sheet: LessonFactSheet) -> SlotCatalogue:
     """Every slot a lesson narration may use, per evidence item."""
-    position = facts.position
+    position = sheet.position
     board = chess.Board(position.fen)
     shared: list[Slot] = []
     played = position.played_move
-    shared.append(Slot("played", played.san, "your move, the mistake", (played.uci,)))
+    shared.append(
+        Slot("played", played.san, "your move, the mistake", (played.uci,), fact_id="played")
+    )
     shared += move_event_slots("played", played, (played.uci,))
-    best = position.best_move
+    best = available(position.best_move)
     if best is not None:
-        shared.append(Slot("best", best.san, "the move you should have played", (best.uci,)))
+        shared.append(
+            Slot("best", best.san, "the move you should have played", (best.uci,), fact_id="best")
+        )
         shared += move_event_slots("best", best, (best.uci,))
-    shared.append(Slot("mistake", position.mistake_class.name, "the mistake class", phrase=True))
+    shared.append(
+        Slot(
+            "mistake",
+            position.mistake_class.name,
+            "the mistake class",
+            phrase=True,
+            fact_id="position",
+        )
+    )
     for name, evaluation, meaning, prefix in (
         ("eval_before", position.evaluation_before, "evaluation before your move, your view", ()),
         (
@@ -597,18 +623,27 @@ def lesson_slot_catalogue(facts: NarratorFacts) -> SlotCatalogue:
         value = evaluation_value(evaluation, side=LEARNER, other=OPPONENT)
         if value is not None:
             shared.append(
-                Slot(name, value, meaning, phrase=value.startswith("mate"), fact_prefix=prefix)
+                Slot(
+                    name,
+                    value,
+                    meaning,
+                    phrase=value.startswith("mate"),
+                    fact_prefix=prefix,
+                    fact_id="position",
+                )
             )
-    factor_points = factor_point_prefixes(facts.factors)
+    factors = available(sheet.factors)
+    factor_points = factor_point_prefixes(factors)
     shared += factor_slots(
-        facts.factors,
+        factors,
+        fact_id="factors",
         side="you",
         references=FACTOR_REFERENCES,
         lead="after your move, ",
         fact_prefix=factor_points.get("played"),
         anchored=("before",),
     )
-    difference = position.evaluation_difference_cp
+    difference = available(position.evaluation_difference_cp)
     if difference is not None and difference > 0:
         shared.append(
             Slot(
@@ -616,26 +651,27 @@ def lesson_slot_catalogue(facts: NarratorFacts) -> SlotCatalogue:
                 pawn_units(difference, signed=False),
                 "how much better the best move scores than your move",
                 fact_prefix=(played.uci,),
+                fact_id="position",
             )
         )
     by_line = {
         line.line_id: line_slots(
             line.line_id, board, line.uci, line.moves, mover_words=_LESSON_MOVERS
         )
-        for line in facts.lines
+        for line in sheet.lines
     }
     by_evidence: dict[str, dict[str, Slot]] = {}
     terms: dict[str, tuple[str, ...]] = {}
-    changes = facts.factors.changes if facts.factors else ()
+    changes = factors.changes if factors else ()
     factor_terms, factor_phrases = factor_names(changes)
-    lines = {line.line_id: line.moves for line in facts.lines}
+    lines = {line.line_id: line.moves for line in sheet.lines}
     claims: dict[str, ClaimFacts] = {}
     moments: dict[str, dict[Prefix, ClaimFacts]] = {}
     movers: dict[str, dict[Prefix, int]] = {}
-    scores: dict[Prefix, Evaluation] = {(played.uci,): position.evaluation_after}
+    scores: dict[Prefix, SheetEvaluation] = {(played.uci,): position.evaluation_after}
     if best is not None and best.uci != played.uci:
         scores[(best.uci,)] = position.best_move_evaluation
-    for item in facts.evidence:
+    for item in sheet.evidence:
         slots = {slot.name: slot for slot in shared}
         for line_id in item.line_ids:
             slots.update((slot.name, slot) for slot in by_line[line_id])
@@ -664,13 +700,13 @@ def lesson_slot_catalogue(facts: NarratorFacts) -> SlotCatalogue:
         by_evidence=by_evidence,
         shared=frozenset(slot.name for slot in shared),
         terms=terms,
-        phrases={item.evidence_id: factor_phrases for item in facts.evidence},
+        phrases={item.evidence_id: factor_phrases for item in sheet.evidence},
         claims=claims,
         example=_lesson_example({slot.name for slot in shared}),
         moments=moments,
         movers=movers,
         learner_color=position.side_to_move,
-        factor_points={item.evidence_id: factor_points for item in facts.evidence},
+        factor_points={item.evidence_id: factor_points for item in sheet.evidence},
     )
 
 

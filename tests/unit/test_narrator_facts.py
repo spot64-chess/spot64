@@ -27,6 +27,7 @@ from spot64.explanations.assembly import (
     resolve_explanation,
     template_fallback_counts,
 )
+from spot64.explanations.fact_sheet import fact_sheet_from_lesson, verified_lines_by_evidence
 from spot64.explanations.facts import (
     MAX_LINE_PLIES,
     SCHEMA_PATH,
@@ -37,7 +38,6 @@ from spot64.explanations.facts import (
     UnknownEvaluation,
     build_narrator_facts,
     narrator_facts_schema,
-    verified_lines_by_evidence,
 )
 from spot64.explanations.slots import lesson_slot_catalogue
 from spot64.explanations.validator import (
@@ -213,13 +213,13 @@ async def test_facts_are_schema_valid_json_and_the_prompt_is_the_slot_list() -> 
         diagnoses = await _diagnoses(evidence, played, swing)
         for diagnosis in diagnoses:
             facts = build_narrator_facts(diagnosis, evidence, board.fen())
-            request = assembly._explanation_request(facts)
+            request = assembly._explanation_request(fact_sheet_from_lesson(facts))
             # The model gets the system prompt and the slot list only.
             system, slots = request.messages
             # The default voice is the last line of the system prompt.
             assert system.content.startswith(NARRATOR_SYSTEM_PROMPT + "\n")
             assert system.content == narrator_system_prompt()
-            assert slots.content == lesson_slot_catalogue(facts).prompt()
+            assert slots.content == lesson_slot_catalogue(fact_sheet_from_lesson(facts)).prompt()
             # The facts JSON is kept for validation and storage.
             stored = facts.to_prompt_json()
             parsed = NarratorFacts.model_validate_json(stored, strict=True)
@@ -377,7 +377,9 @@ def test_long_lines_are_cut_and_marked() -> None:
     facts = build_narrator_facts(diagnosis, [evidence], board.fen())
     assert facts.lines[0].uci == tuple(shuffle[:MAX_LINE_PLIES])
     assert facts.lines[0].full_plies == len(shuffle)
-    assert verified_lines_by_evidence(facts) == {"ev_long": (tuple(shuffle[:MAX_LINE_PLIES]),)}
+    assert verified_lines_by_evidence(fact_sheet_from_lesson(facts)) == {
+        "ev_long": (tuple(shuffle[:MAX_LINE_PLIES]),)
+    }
 
 
 def test_illegal_stored_line_raises() -> None:
@@ -480,7 +482,9 @@ def _context() -> tuple[GroundedExplanationContext, str]:
     """The pipeline's context on the grammar path: slots cleared."""
     diagnosis, evidence = _missed_capture()
     facts = build_narrator_facts(diagnosis, evidence, _FEN)
-    context = dataclasses.replace(assembly._grounding_context(facts, evidence, _FEN), slots=None)
+    context = dataclasses.replace(
+        assembly._grounding_context(fact_sheet_from_lesson(facts), evidence, _FEN), slots=None
+    )
     return context, facts.evidence[0].evidence_id
 
 
