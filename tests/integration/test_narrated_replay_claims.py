@@ -1,13 +1,23 @@
 """A new narrated claim keeps its replay through the real analysis path (#230).
 
 Edited saved text loses the replay and keeps its words: the approved fallback.
+
+The analysis path is real, but its engine searches are Stockfish 18's, recorded
+in ``tests/fixtures/narrated_replay_searches.json``. Another engine version picks
+other lines: with Stockfish 19 the mating line gets another label and the e4
+sentences keep no replay (#338). To re-record, put Stockfish 18 first on
+``PATH`` and set ``SPOT64_RECORD_NARRATED_SEARCHES=1`` for this module.
 """
 
 from __future__ import annotations
 
 import copy
+import json
+import os
 import re
+from collections.abc import Iterator
 from functools import partial
+from pathlib import Path
 from typing import Any
 
 import chess
@@ -16,7 +26,7 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
 import spot64.chess.analysis.jobs as jobs
-from spot64.chess.analysis.models import PersistedLessonOpportunity
+from spot64.chess.analysis.models import EngineAnalysis, PersistedLessonOpportunity
 from spot64.chess.games.models import Game
 from spot64.explanations.move_text import DisplayedLine
 from spot64.explanations.score_text import supports_stated_score
@@ -25,11 +35,87 @@ from spot64.learning.diagnosis.detectors.registration import register_seeded_det
 from spot64.learning.plugins.registry import PluginRegistry
 from spot64.providers.llm import ExplanationRequest, GeneratedExplanation
 from spot64.providers.llm.contracts import FrameChoiceRequest
+from spot64.providers.stockfish.adapter import StockfishAdapter
 
 # 1. f3 e5 2. g4 Qh4#, the review's game, and its mirror 1. g4 e5 2. f3 Qh4#.
 FOOLS_MATE = ["f2f3", "e7e5", "g2g4", "d8h4"]
 MIRRORED = ["g2g4", "e7e5", "f2f3", "d8h4"]
 _LINE = re.compile(r"\{line:(L\d+)\} = .*\[moves for reference: (?P<moves>[^\]]*)\]")
+_SEARCHES = Path(__file__).parents[1] / "fixtures/narrated_replay_searches.json"
+_RECORD = "SPOT64_RECORD_NARRATED_SEARCHES"
+
+
+def _search_key(
+    fen: str, nodes: int | None, depth: int | None, time_ms: int | None, multipv: int
+) -> str:
+    return json.dumps([fen, nodes, depth, time_ms, multipv])
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _recorded_searches() -> Iterator[dict[str, Any]]:
+    # A new recording replaces the old one whole, so no other engine's search survives.
+    recorded: dict[str, Any] = (
+        {"identity": None, "searches": {}}
+        if os.environ.get(_RECORD)
+        else json.loads(_SEARCHES.read_text(encoding="utf-8"))
+    )
+    yield recorded
+    if os.environ.get(_RECORD) and recorded["identity"] is not None:
+        recorded["searches"] = dict(sorted(recorded["searches"].items()))
+        _SEARCHES.write_text(json.dumps(recorded, indent=1) + "\n", encoding="utf-8")
+
+
+@pytest.fixture(autouse=True)
+def _stockfish_18(monkeypatch: pytest.MonkeyPatch, _recorded_searches: dict[str, Any]) -> None:
+    """Replay the recorded searches, or record them from the engine on PATH."""
+    searches: dict[str, Any] = _recorded_searches["searches"]
+    if os.environ.get(_RECORD):
+        search, identify = StockfishAdapter.analyze_position, StockfishAdapter.analysis_identity
+
+        async def record(
+            adapter: StockfishAdapter,
+            fen: str,
+            nodes: int | None = None,
+            depth: int | None = None,
+            time_ms: int | None = None,
+            multipv: int = 1,
+        ) -> EngineAnalysis:
+            identity = await identify(adapter)
+            # The cases name lines that Stockfish 18 chooses; another engine's
+            # recording would break them.
+            assert identity["engine_name"] == "Stockfish 18", identity["engine_name"]
+            analysis = await search(adapter, fen, nodes, depth, time_ms, multipv)
+            searches[_search_key(fen, nodes, depth, time_ms, multipv)] = analysis.raw_result
+            _recorded_searches["identity"] = identity
+            return analysis
+
+        monkeypatch.setattr(StockfishAdapter, "analyze_position", record)
+        return
+
+    async def identity(_adapter: StockfishAdapter) -> dict[str, Any]:
+        return dict(_recorded_searches["identity"])
+
+    async def replay(
+        _adapter: StockfishAdapter,
+        fen: str,
+        nodes: int | None = None,
+        depth: int | None = None,
+        time_ms: int | None = None,
+        multipv: int = 1,
+    ) -> EngineAnalysis:
+        raw_result = searches.get(_search_key(fen, nodes, depth, time_ms, multipv))
+        assert raw_result is not None, f"No recorded search for {fen}; re-record (#338)"
+        config = dict(
+            _recorded_searches["identity"],
+            nodes=nodes,
+            depth=depth,
+            time_ms=time_ms,
+            multipv=multipv,
+        )
+        return EngineAnalysis.from_search(chess.Board(fen), config=config, raw_result=raw_result)
+
+    monkeypatch.setattr(StockfishAdapter, "analyze_position", replay)
+    monkeypatch.setattr(StockfishAdapter, "analysis_identity", identity)
 
 
 class _Narrator:
@@ -46,7 +132,7 @@ class _Narrator:
         assert found is not None
         text = self.template
         if wanted := re.search(r"\{move:\?:(\w+)\}", text):
-            # Real Stockfish chooses the lines. Name the line that holds the move.
+            # Stockfish chooses the lines. Name the line that holds the move.
             label, index = next(
                 (match[1], plies.index(wanted[1]) + 1)
                 for match in _LINE.finditer(slots)
