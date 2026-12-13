@@ -540,7 +540,8 @@ describe('PuzzlesScreen server-authoritative practice', () => {
       offset: 0, limit: 20, has_more: false, skill_names: { 'threat_processing.missed_capture': 'Missed capture' },
     });
     vi.mocked(ApiClient.startPuzzleMistake).mockResolvedValue({
-      moment: { lesson_id: reviewLesson.lesson_id, lesson: reviewLesson, ply: 3, attempts_used: 1, attempts_remaining: 2 },
+      moment: { lesson_id: reviewLesson.lesson_id, lesson: reviewLesson, ply: 3, attempts_used: 1, attempts_remaining: 2,
+        explanation_outcome: null, explanation_sentences: [] },
       session_id: 'owned-study',
     });
     await mount(run({ state: 'solved' }));
@@ -567,7 +568,8 @@ describe('pattern practice routes', () => {
     window.history.replaceState(null, '', `/puzzles?lesson=${reviewLesson.lesson_id}&game=game-1`);
     vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'ready', run: null, message: '', daily, streak });
     vi.mocked(ApiClient.startPuzzleMistake).mockResolvedValue({
-      moment: { lesson_id: reviewLesson.lesson_id, lesson: reviewLesson, ply: 3, attempts_used: 0, attempts_remaining: 3 },
+      moment: { lesson_id: reviewLesson.lesson_id, lesson: reviewLesson, ply: 3, attempts_used: 0, attempts_remaining: 3,
+        explanation_outcome: null, explanation_sentences: [] },
       session_id: 'owned-study',
     });
     render(<PuzzlesScreen />);
@@ -656,11 +658,12 @@ describe('interactive puzzle review', () => {
     await move('a7a6');
     const attempted = afterMove(SETUP, 'a7a6');
     expect(screen.getByText('Explaining the move counts as using a hint.')).toBeVisible();
+    const visualizations: Visualization[] = [{ command: 'draw_arrow', origin: 'g1', target: 'f3', description: 'Opponent reply: Nf3.' }];
     vi.mocked(ApiClient.explainPuzzleMove).mockResolvedValue({
       run: run({ wrong_attempts: 1, revision: 2, hint_step: 3 }), move: 'a7a6',
       fen_before: SETUP, fen_after: attempted, verdict: 'alternative',
       summary: 'The search does not establish a mistake.', reply_line: ['g1f3'],
-      visualizations: [{ command: 'draw_arrow', origin: 'g1', target: 'f3', description: 'Opponent reply: Nf3.' }],
+      visualizations,
     });
     fireEvent.click(screen.getByRole('button', { name: 'Explain this move' }));
     expect(await screen.findByRole('heading', { name: 'This move also works' })).toBeVisible();

@@ -6,13 +6,13 @@ export const reviewLesson = {
   source: { kind: 'player_game', fen: new Chess().fen() },
   diagnosis: { primary: 'board_awareness.hanging_piece', secondary: [], confidence: 0.9, evidence_refs: [] },
   objective: { type: 'find_move', instruction: 'Find a sound continuation.' },
-  interaction: { input: 'move', maximum_attempts: 3, accepted_moves: [{ san: 'Nf3', lan: 'g1f3', reason: 'A sound continuation.' }] },
+  interaction: { input: 'move', maximum_attempts: 3, accepted_moves: [{ san: 'Nf3', lan: 'g1f3', reason: 'A sound continuation.' }], solution: [] },
   hints: [
-    { level: 1, kind: 'nudge', text: 'Which piece needs attention?', visualizations: [] },
-    { level: 2, kind: 'idea', text: 'Consider your knight.', visualizations: [] },
-    { level: 3, kind: 'moves', text: 'Try Nf3.', visualizations: [] },
+    { level: 1, kind: 'nudge', text: 'Which piece needs attention?', squares: [], visualizations: [] },
+    { level: 2, kind: 'idea', text: 'Consider your knight.', squares: [], visualizations: [] },
+    { level: 3, kind: 'moves', text: 'Try Nf3.', squares: [], visualizations: [] },
   ],
-  explanation: { text: 'A loose piece can be captured without sufficient compensation.', visualizations: [] },
+  explanation: { text: 'A loose piece can be captured without sufficient compensation.', claims: [], deterministic_text: null, visualizations: [] },
   verification: { status: 'verified', engine: 'stockfish', engine_binary_digest: 'digest', nodes: 10000, multipv: 8, verified_at: '2026-11-12' },
   mastery: { skill_key: 'board_awareness.hanging_piece', delta: 0.1 },
 } satisfies LessonSpec;
@@ -31,16 +31,18 @@ export function makeGameReview(overrides: Partial<GameReviewRead> = {}): GameRev
       before_probability: index === 4 ? null : 0.55,
       after_probability: index === 4 ? null : 0.5,
       white_probability: probabilities[index], loss: losses[index], band: bands[index], is_owner_move: played.color === 'w',
+      best_gap: null, credit: null, credit_exclusion: null, only_move: null, sparring: null, sparring_eligible: false,
     };
   });
   return {
     game_id: 'game-1', owner_color: 'white', initial_fen: initialFen, initial_white_probability: 0.5,
+    initial_sparring: null, initial_sparring_eligible: false,
     moves, accuracy: 95.6667, scored_moves: 3, total_owner_moves: 4,
     band_counts: { sound: 2, inaccuracy: 1, mistake: 0, blunder: 0, unscored: 1 },
     good_moments: [],
     key_moments: [{ ply: 3, lesson_id: reviewLesson.lesson_id,
       lesson: { ...reviewLesson, source: { ...reviewLesson.source, fen: moves[2].source_fen } },
-      attempts_used: 0, attempts_remaining: 3 }],
+      attempts_used: 0, attempts_remaining: 3, explanation_outcome: null, explanation_sentences: [] }],
     session_id: 'study-1', backfill_required: false, nodes: 10000,
     skill_names: { 'board_awareness.hanging_piece': 'Hanging piece', 'threat_processing.missed_capture': 'Missed capture' },
     ...overrides,
@@ -53,6 +55,7 @@ export function reviewComparison(source_fen: string): ReviewComparisonRead {
     review_id: 'review-1', source_fen,
     played: {
       analysis_id: 'after',
+      outcome: { kind: 'not_attempted', model: null, reason: null },
       explanation: 'The bishop aims at f7. Look at what Black can do next.',
       moves: [{ uci: 'f1c4', san: 'Bc4' }, { uci: 'b8c6', san: 'Nc6' }],
       sentences: [
@@ -62,6 +65,7 @@ export function reviewComparison(source_fen: string): ReviewComparisonRead {
     },
     preferred: {
       analysis_id: 'before',
+      outcome: { kind: 'not_attempted', model: null, reason: null },
       explanation: 'The knight attacks e5.',
       moves: [{ uci: 'g1f3', san: 'Nf3' }, { uci: 'b8c6', san: 'Nc6' }],
       sentences: [

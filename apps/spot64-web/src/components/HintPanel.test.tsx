@@ -4,10 +4,16 @@ import { Chess } from 'chess.js';
 import { ApiClient } from '../api/client';
 import { HintPanel } from './HintPanel';
 import { linePosition } from './linePosition';
-import type { PositionInsight } from '../api/types';
+import type { InsightStep, LessonSpec } from '../api/types';
+
+type SquareHighlight = Extract<LessonSpec['hints'][number]['visualizations'][number], { command: 'highlight_square' | 'highlight_piece' }>;
+
+function squareHighlight(command: SquareHighlight['command'], description: string, square: string) {
+  return { command, description, square } satisfies SquareHighlight;
+}
 
 const fen = new Chess().fen();
-const insight: PositionInsight = { step: 3, fen, visualizations: [], candidates: [{ number: 1, move: 'e2e4', san: 'e4', line: ['e2e4', 'e7e5'], reasons: [], fallback: true, visualizations: [] }] };
+const insight: InsightStep = { step: 3, fen, visualizations: [], candidates: [{ number: 1, move: 'e2e4', san: 'e4', line: ['e2e4', 'e7e5'], reasons: [], fallback: true, visualizations: [] }] };
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 describe('HintPanel', () => {
   it('announces hint steps and restores the Hint control on Escape or Close', async () => {
@@ -30,7 +36,7 @@ describe('HintPanel', () => {
     expect(hint).toHaveFocus();
   });
   it('restores keyboard focus after a pending hint disabled its trigger', async () => {
-    const { promise, resolve } = Promise.withResolvers<PositionInsight>();
+    const { promise, resolve } = Promise.withResolvers<InsightStep>();
     vi.spyOn(ApiClient, 'getPositionInsight').mockReturnValue(promise);
     render(<HintPanel playerId="p" fen={fen} onPreview={vi.fn()} />);
     const hint = screen.getByRole('button', { name: 'Hint' });
@@ -52,7 +58,7 @@ describe('HintPanel', () => {
   });
 
   it('discards a delayed response when the session changes at the same FEN', async () => {
-    const { promise, resolve } = Promise.withResolvers<PositionInsight>();
+    const { promise, resolve } = Promise.withResolvers<InsightStep>();
     vi.spyOn(ApiClient, 'getPositionInsight').mockReturnValue(promise);
     const onPreview = vi.fn();
     const view = render(<HintPanel playerId="p" sessionId="first" fen={fen} onPreview={onPreview} />);
@@ -66,8 +72,8 @@ describe('HintPanel', () => {
 
   it('requests the active session and previews without submitting a game move', async () => {
     const request = vi.spyOn(ApiClient, 'getPositionInsight')
-      .mockResolvedValueOnce({ step: 1, text: 'What do you notice?', visualizations: [{ command: 'highlight_square', description: 'Inspect', square: 'e2' }] })
-      .mockResolvedValueOnce({ step: 2, text: 'Consider your pawn.', motif: 'engine preference', piece: 'pawn', square: 'e2', targets: [], visualizations: [{ command: 'highlight_piece', description: 'Pawn', square: 'e2' }] })
+      .mockResolvedValueOnce({ step: 1, text: 'What do you notice?', visualizations: [squareHighlight('highlight_square', 'Inspect', 'e2')] })
+      .mockResolvedValueOnce({ step: 2, text: 'Consider your pawn.', motif: 'engine preference', piece: 'pawn', square: 'e2', targets: [], visualizations: [squareHighlight('highlight_piece', 'Pawn', 'e2')] })
       .mockResolvedValueOnce(insight);
     const submit = vi.spyOn(ApiClient, 'makePlaySessionMove');
     const onPreview = vi.fn();
@@ -109,7 +115,7 @@ describe('HintPanel', () => {
     expect(screen.getByText('Occupies a centre square.')).toBeVisible();
   });
   it('discards a delayed response after the actual position changes', async () => {
-    const { promise, resolve } = Promise.withResolvers<PositionInsight>();
+    const { promise, resolve } = Promise.withResolvers<InsightStep>();
     vi.spyOn(ApiClient, 'getPositionInsight').mockReturnValue(promise);
     const onPreview = vi.fn();
     const view = render(<HintPanel playerId="p" fen={fen} onPreview={onPreview} />);
@@ -130,7 +136,7 @@ describe('HintPanel', () => {
   it('shows an early hint without an example, then plays a candidate from the game position', async () => {
     const start = '1b2k3/8/8/4N3/8/8/8/3QK3 w - - 0 1';
     vi.spyOn(ApiClient, 'getPositionInsight')
-      .mockResolvedValueOnce({ step: 1, text: 'What can you notice around the highlighted square?', visualizations: [{ command: 'highlight_square', description: 'Inspect e5.', square: 'e5' }] })
+      .mockResolvedValueOnce({ step: 1, text: 'What can you notice around the highlighted square?', visualizations: [squareHighlight('highlight_square', 'Inspect e5.', 'e5')] })
       .mockResolvedValueOnce({ step: 3, fen: start, visualizations: [], candidates: [{ number: 1, move: 'd1d4', san: 'Qd4', line: ['d1d4', 'e8e7'],
         reasons: [{ kind: 'defence', tier: 'tactical', description: 'Qd4 defends the knight on e5.', line: ['d1d4'], squares: ['e5'] }], fallback: false, visualizations: [] }] });
     const onPreview = vi.fn();

@@ -3,22 +3,18 @@ import { DEFAULT_BOT_LEVEL, sessionPlayerColor } from './opponent';
 import type { PlaySessionRead } from './types';
 
 const session: PlaySessionRead = {
-  id: 'session', player_id: 'player', opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [],
+  id: 'session', player_id: 'player', game_id: null, opponent_config: {}, clock_config: null, status: 'active', coach_mode: false,
+  player_color: 'white', opponent_move: null, sparring: null, assistance_modes: [], clock: null, pgn: null, result: null,
 };
 
 describe('bot session configuration', () => {
   it('defaults all creators to level one', () => {
     expect(DEFAULT_BOT_LEVEL).toBe('1');
   });
-  it('prefers explicit resolved color over stored config', () => {
+  it('uses the colour the server resolved over the stored config', () => {
     expect(sessionPlayerColor({ ...session, player_color: 'black', opponent_config: { player_color: 'white' } })).toBe('black');
   });
-  it('uses persisted color after reload', () => {
-    expect(sessionPlayerColor({ ...session, opponent_config: { player_color: 'black' } })).toBe('black');
-  });
-  it('retains legacy behavior without inferring color from the current turn', () => {
-    expect(sessionPlayerColor(session)).toBeUndefined();
+  it('has no colour without a session', () => {
     expect(sessionPlayerColor(null)).toBeUndefined();
-    expect(sessionPlayerColor({ ...session, opponent_config: { player_color: 'random' } })).toBeUndefined();
   });
 });

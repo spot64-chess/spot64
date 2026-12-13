@@ -15,6 +15,15 @@ vi.mock('chessground', () => ({ Chessground: (element: Element,
   return board;
 } }));
 
+function playSession(overrides: Partial<PlaySessionRead> = {}): PlaySessionRead {
+  return {
+    id: 'play-1', player_id: 'player-1', game_id: 'new-game', player_color: 'white',
+    opponent_config: { provider: 'stockfish', bot_level: '1' }, status: 'active', coach_mode: false,
+    assistance_modes: [], clock: null, clock_config: null, opponent_move: null, pgn: '', result: '*', sparring: null,
+    ...overrides,
+  };
+}
+
 function conversionAttempt(overrides: Partial<SparringAttemptRead> = {}): SparringAttemptRead {
   return {
     id: 'attempt-1', play_session_id: 'conversion-1', source_game_id: 'game-1',
@@ -87,22 +96,41 @@ describe('owned move-by-move review', () => {
       moves: [{ san: recapture.san, uci: recapture.lan }] };
     vi.spyOn(ApiClient, 'analyzePosition').mockResolvedValue({ variant: 'chess', fen: capture.after, lines: [line] });
     vi.spyOn(ApiClient, 'explainPosition').mockResolvedValue({
-      fen: capture.after, source: 'template', fallback_reason: null, text: 'White takes back.', facts: {}, lines: [line],
+      fen: capture.after, source: 'template', fallback_reason: null, text: 'White takes back.', lines: [line],
+      facts: {
+        schema_version: 'board-lines-facts/1',
+        position: { fen: capture.after, side_to_move: 'white', material: { white: 25, black: 34, learner_advantage: -9 },
+          evaluation: { status: 'centipawns', source: 'analysis_board_pass', centipawns: 10 } },
+        lines: [{
+          line_id: line.line_id, rank: line.rank, depth: line.depth, seldepth: line.seldepth, uci: [recapture.lan],
+          evaluation: { status: 'centipawns', source: 'analysis_board_pass', centipawns: 10 },
+          difference_from_best_cp: 0, evaluation_change: null, factors: null, wdl: null,
+          moves: [{ uci: recapture.lan, san: recapture.san, ply: 1, piece: 'king', mover: 'learner', side: 'white',
+            captures: { piece: 'queen', colour: 'black', square: 'f2' }, castling: null, promotion: null,
+            check: false, checkmate: false, new_threats: [], evaluation_after: { status: 'unknown' },
+            material_after: { white: 25, black: 25, learner_advantage: 0 } }],
+          outcome: { checks_by_opponent: 0, checks_by_side_to_move: 0, ends_in_checkmate: false, ends_in_stalemate: false,
+            first_move_threats: [], material_at_end: { white: 25, black: 25, learner_advantage: 0 }, material_change: 9 },
+        }],
+      },
       claims: [{ line_id: line.line_id, evidence_ref: line.line_id, moves: [recapture.lan], text: 'White takes back.',
         sentences: [{ kind: 'line', text: 'White takes back.', detail: recapture.san, origin_fen: capture.after, moves: [recapture.lan] }] }],
+      outcome: { kind: 'not_attempted', model: null, reason: null },
     });
     const explain = vi.spyOn(ApiClient, 'explainReviewMove').mockResolvedValue({
       review_id: 'review-1', source_fen: fen,
       played: { analysis_id: 'after', explanation: 'White takes back.', moves: [
         { uci: capture.lan, san: capture.san }, { uci: recapture.lan, san: recapture.san },
-      ], sentences: [{ kind: 'line', text: 'White takes back.', detail: recapture.san, origin_fen: fen, moves: [capture.lan, recapture.lan] }] },
+      ], outcome: { kind: 'not_attempted', model: null, reason: null },
+        sentences: [{ kind: 'line', text: 'White takes back.', detail: recapture.san, origin_fen: fen, moves: [capture.lan, recapture.lan] }] },
       preferred: { analysis_id: 'before', explanation: 'Black gives check.', moves: [{ uci: 'h4e4', san: 'Qe4+' }],
+        outcome: { kind: 'not_attempted', model: null, reason: null },
         sentences: [{ kind: 'line', text: 'Black gives check.', detail: 'Qe4+', origin_fen: fen, moves: ['h4e4'] }] },
     });
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
     const createGame = vi.spyOn(ApiClient, 'createGame').mockResolvedValue({ id: 'new-game', variant: 'chess', pgn: '', result: '*', white: 'White', black: 'Black' });
-    const session = { id: 'play-1', player_id: 'player-1', game_id: 'new-game', opponent_config: { provider: 'stockfish', bot_level: '1' }, status: 'active', coach_mode: false, assistance_modes: [] };
+    const session = playSession();
     vi.spyOn(ApiClient, 'createPlaySession').mockResolvedValue(session);
     const onPlay = vi.fn();
     render(<AnalysisScreen gameId="game-1" onPlayFromHere={onPlay} />);
@@ -222,9 +250,8 @@ describe('owned move-by-move review', () => {
     review.moves[2].sparring_eligible = true;
     review.moves[2].is_owner_move = false;
     const attempt = conversionAttempt({ source_ply: ply, source_fen: ply === 0 ? review.initial_fen : review.moves[2].fen });
-    const session: PlaySessionRead = { id: attempt.play_session_id, player_id: 'player-1', game_id: 'custom-game',
-      player_color: 'black', opponent_config: { provider: 'stockfish', bot_level: '8' }, status: 'active',
-      coach_mode: false, assistance_modes: [], sparring: attempt };
+    const session = playSession({ id: attempt.play_session_id, game_id: 'custom-game', player_color: 'black',
+      opponent_config: { provider: 'stockfish', bot_level: '8' }, sparring: attempt });
     vi.mocked(ApiClient.getGameReview).mockResolvedValue(review);
     vi.spyOn(ApiClient, 'getBots').mockResolvedValue([
       { level: 1, name: 'Beginner', description: 'Friendly' }, { level: 8, name: 'Expert', description: 'Strong' },
@@ -271,8 +298,8 @@ describe('owned move-by-move review', () => {
     const review = makeGameReview();
     review.moves[2].sparring = conversionAttempt();
     const attempt = review.moves[2].sparring;
-    const session: PlaySessionRead = { id: attempt.play_session_id, player_id: 'player-1', game_id: 'custom-game',
-      player_color: 'black', opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [], sparring: attempt };
+    const session = playSession({ id: attempt.play_session_id, game_id: 'custom-game', player_color: 'black',
+      opponent_config: {}, sparring: attempt });
     vi.mocked(ApiClient.getGameReview).mockResolvedValue(review);
     vi.spyOn(ApiClient, 'getPlaySession').mockResolvedValue(session);
     const create = vi.spyOn(ApiClient, 'createPlaySession');
@@ -473,7 +500,7 @@ describe('owned move-by-move review', () => {
     review.key_moments[0].attempts_used = 2;
     review.key_moments[0].attempts_remaining = 1;
     vi.mocked(ApiClient.getGameReview).mockResolvedValue(review);
-    const record = vi.spyOn(ApiClient, 'recordLessonAttempt').mockResolvedValue({ id: 'attempt', success: false, grading_status: 'verified', profile_update_result: 'applied', attempts_used: 3 });
+    const record = vi.spyOn(ApiClient, 'recordLessonAttempt').mockResolvedValue({ id: 'attempt', success: false, grading_status: 'verified', profile_update_result: 'applied', attempts_used: 3, reply_uci: null });
     render(<AnalysisScreen gameId="game-1" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Retry this moment' }));
     const retry = screen.getByTestId('critical-moment-review');
@@ -501,6 +528,7 @@ describe('owned move-by-move review', () => {
     const record = vi.spyOn(ApiClient, 'recordLessonAttempt').mockResolvedValue({
       id: 'last-attempt', success: true, grading_status: 'verified', profile_update_result: 'applied',
       attempts_used: 3,
+      reply_uci: null,
     });
     render(<AnalysisScreen gameId="game-1" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Retry this moment' }));
@@ -536,7 +564,7 @@ describe('owned move-by-move review', () => {
 
   it('preserves play-from-here at the selected replay position', async () => {
     const review = makeGameReview();
-    const session = { id: 'play-1', player_id: 'player-1', game_id: 'new-game', opponent_config: { provider: 'stockfish', bot_level: '1' }, status: 'active', coach_mode: false, assistance_modes: [] };
+    const session = playSession();
     vi.spyOn(ApiClient, 'createGame').mockResolvedValue({ variant: 'chess', id: 'new-game', pgn: '', white: 'White', black: 'Black', result: '*' });
     vi.spyOn(ApiClient, 'createPlaySession').mockResolvedValue(session);
     const onPlay = vi.fn();
@@ -601,7 +629,7 @@ describe('owned move-by-move review', () => {
   it('keeps the engine off until asked, then plays a line into the sheet as a variation', async () => {
     const review = makeGameReview();
     const analyse = vi.spyOn(ApiClient, 'analyzePosition').mockImplementation(async ({ fen }) => ({ fen, variant: 'chess',
-      lines: fen === review.moves[0].fen ? [{ score_cp: 30, mate: null, moves: [{ uci: 'c7c5', san: 'c5' }, { uci: 'g1f3', san: 'Nf3' }] }] : [] }));
+      lines: fen === review.moves[0].fen ? [{ score_cp: 30, mate: null, depth: 12, moves: [{ uci: 'c7c5', san: 'c5' }, { uci: 'g1f3', san: 'Nf3' }] }] : [] }));
     render(<AnalysisScreen gameId="game-1" initialPly={1} />);
     const engine = await screen.findByRole('switch', { name: 'Engine' });
     expect(engine).not.toBeChecked();

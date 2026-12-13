@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Added
 
 - For contributors, the web client has generated TypeScript types for the server's API, from a committed snapshot of its OpenAPI schema; tests fail when either is out of date. The published schema (`/openapi.json`) now marks every field the server always sends in a response as required.
+- For contributors, the web client's API types are now the generated server types, and the published schema describes Famous Games payloads, progress and coach skill lists, declared levels and the review's player colour instead of open objects or strings.
 - For contributors, the mate-lesson property check records why the grammar validator rejects some built-in lesson sentences that saved-lesson replay accepts, and fails when a new built-in sentence or a changed verdict appears ([property tests](docs/property-testing.md)).
 - For contributors, a checked sentence catalogue and replay proofs lay the groundwork for local-model lesson wording; the app still uses its existing narrator.
 - For contributors, generated positions also check that board concept finders (forks, skewers, weak squares, open files and more) describe facts the board supports and agree on a colour-mirrored board ([how to run and replay the checks](docs/property-testing.md)).

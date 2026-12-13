@@ -26,7 +26,8 @@ test('records an accepted daily-training move from real board pointer input', as
     await route.fulfill({ json: { id: 'player-1', preferences: {}, access_token: 'test-token' } });
   });
   await page.route('**/v1/learning/session?*', async route => {
-    await route.fulfill({ json: { session_id: 'study-1', lessons: [lesson], move_choices: {}, contexts: {}, attempts_used: { [lesson.lesson_id]: 0 } } });
+    await route.fulfill({ json: { session_id: 'study-1', lessons: [lesson], move_choices: {}, contexts: {}, attempts_used: { [lesson.lesson_id]: 0 },
+      explanation_outcomes: {}, explanation_sentences: {} } });
   });
   await page.route('**/v1/learning/lesson-attempts', async route => {
     attempt = route.request().postDataJSON() as Record<string, unknown>;
@@ -71,7 +72,7 @@ test('phone: after a move the feedback and the next step are on screen together'
   await page.route('**/v1/learning/session?*', route => route.fulfill({ json: {
     session_id: 'study-1', lessons: [lesson, { ...lesson, lesson_id: '00000000-0000-0000-0000-000000000002' }], move_choices: {},
     contexts: { [lesson.lesson_id]: { game_id: 'game-1', ply: 1, played_san: 'd4', opponent: 'Sparring Bot' } },
-    attempts_used: { [lesson.lesson_id]: 0, '00000000-0000-0000-0000-000000000002': 0 },
+    attempts_used: { [lesson.lesson_id]: 0, '00000000-0000-0000-0000-000000000002': 0 }, explanation_outcomes: {}, explanation_sentences: {},
   } }));
   await page.route('**/v1/learning/lesson-attempts', route => route.fulfill({ json: {
     ...results.shift(), grading_status: 'verified', profile_update_result: 'applied',

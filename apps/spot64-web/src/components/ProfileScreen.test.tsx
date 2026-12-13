@@ -45,6 +45,7 @@ const recurring: PatternsReport = {
     diagnosis: 'tactics.fork.knight', name: 'Knight fork', occurrence_count: 3,
     game_ids: ['game-1', 'game-2', 'game-3'], evidence_references: ['evidence-1'],
     template: 'A knight forks two pieces.', total_occurrences: 4, scored_occurrences: 3, observed_loss: 0.6,
+    practice_themes: [], supporting_moves: [],
   }],
 };
 

@@ -100,7 +100,9 @@ uv run python scripts/export_openapi.py
 pnpm --dir apps/spot64-web run gen:api
 ```
 
-A Python test fails when the snapshot differs from the server, and a unit test here fails when `schema.gen.ts` differs from the snapshot. Commit both files with the change. In the published schema, every field of a response-only model is required, because the server always sends it.
+A Python test fails when the snapshot differs from the server, and a unit test here fails when `schema.gen.ts` differs from the snapshot. Commit both files with the change. In the published schema, every field of a response-only model is required, because the server always sends it. A request field with a default stays optional in the generated types.
+
+`src/api/types.ts` gives the generated types the names the client uses: each transport type is an alias such as `export type GameRead = Schemas['GameRead']`, and a client name for a server type under another name points at the server's type. Don't declare a transport type by hand; when the server's model is incomplete, for example a `dict` field, give it a model on the server and regenerate. Only types the server doesn't describe stay hand-written, such as board marks the client draws itself.
 
 ## Browser-test contract
 

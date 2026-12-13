@@ -99,9 +99,9 @@ const serverLesson: LessonSpec = {
   source: { kind: 'player_game', fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' },
   diagnosis: { primary: 'test', secondary: [], confidence: 1, evidence_refs: [] },
   objective: { type: 'test', instruction: 'Find the best move' },
-  interaction: { input: 'move', maximum_attempts: 1, accepted_moves: [] },
+  interaction: { input: 'move', maximum_attempts: 1, accepted_moves: [], solution: [] },
   hints: [],
-  explanation: { text: 'Server-generated lesson' },
+  explanation: { text: 'Server-generated lesson', claims: [], deterministic_text: null, visualizations: [] },
   verification: {
     status: 'verified',
     engine: 'stockfish',
@@ -112,6 +112,46 @@ const serverLesson: LessonSpec = {
   },
   mastery: { skill_key: 'board_awareness.hanging_piece', delta: 0.1 },
 };
+
+function playSessionFixture(overrides: Pick<PlaySessionRead, 'id' | 'player_id'> & Partial<PlaySessionRead>): PlaySessionRead {
+  return {
+    assistance_modes: [],
+    clock: null,
+    clock_config: null,
+    coach_mode: false,
+    game_id: null,
+    opponent_config: {},
+    opponent_move: null,
+    pgn: overrides.game_id ? '' : null,
+    player_color: 'white',
+    result: overrides.game_id ? '*' : null,
+    sparring: null,
+    status: 'active',
+    ...overrides,
+  };
+}
+
+function playMove(overrides: Pick<PlayMoveResponse, 'opponent_move' | 'status'> & Partial<PlayMoveResponse>): PlayMoveResponse {
+  return { clock: null, critical_interruption: null, ...overrides };
+}
+
+type CriticalInterruption = NonNullable<PlayMoveResponse['critical_interruption']>;
+
+function criticalInterruption(
+  overrides: Omit<CriticalInterruption, 'explanation_outcome' | 'explanation_sentences'>,
+): CriticalInterruption {
+  return { explanation_outcome: null, explanation_sentences: [], ...overrides };
+}
+
+const emptyTrainingSession = vi.hoisted(() => ({
+  session_id: 'study-1',
+  lessons: [],
+  contexts: {},
+  move_choices: {},
+  attempts_used: {},
+  explanation_outcomes: {},
+  explanation_sentences: {},
+}));
 
 // Mock the API client
 vi.mock('../api/client', () => ({
@@ -151,7 +191,7 @@ vi.mock('../api/client', () => ({
     getGame: vi.fn(),
     getPlaySession: vi.fn(),
     getGameAnalysisStatus: vi.fn(),
-    getTrainingSession: vi.fn().mockResolvedValue({ session_id: 'study-1', lessons: [], contexts: {}, move_choices: {}, attempts_used: {} }),
+    getTrainingSession: vi.fn().mockResolvedValue(emptyTrainingSession),
     recordLessonAttempt: vi.fn(),
   },
   setActivePlayerId: vi.fn(),
@@ -166,11 +206,12 @@ const timedClock: PlayClockRead = {
   active_color: 'white', deadline_at: '2026-11-19T12:03:00Z', server_now: '2026-11-19T12:00:00Z',
   version: 4, terminal_reason: null, flagged_color: null,
 };
-const timedSession: PlaySessionRead = {
+const timedSession: PlaySessionRead = playSessionFixture({
+  clock_config: { initial_seconds: '180', increment_seconds: '2' },
   id: 'timed-session', player_id: 'test-player', game_id: 'timed-game', player_color: 'white',
   opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [], clock: timedClock,
   pgn: '', result: '*',
-};
+});
 const timedGame = { variant: 'chess', id: 'timed-game', pgn: '', white: 'test-player', black: 'Stockfish', result: '*' };
 
 afterEach(() => {
@@ -178,10 +219,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const assistanceSession: PlaySessionRead = {
+const assistanceSession: PlaySessionRead = playSessionFixture({
   id: 'assisted-game', player_id: 'test-player', game_id: 'game-123',
   opponent_config: {}, player_color: 'white', status: 'active', coach_mode: false, assistance_modes: [],
-};
+});
 const startingFen = new Chess().fen();
 const blunderVerdict: PlayAssistanceRead = {
   fen: startingFen, generation: 7, mode: 'guard', assistance_modes: ['guard'],
@@ -216,7 +257,7 @@ describe('PlayScreen', () => {
     chessgroundMock.set.mockReset();
     chessgroundMock.redrawAll.mockReset();
     chessgroundMock.destroy.mockReset();
-    vi.mocked(ApiClient.getTrainingSession).mockResolvedValue({ session_id: 'study-1', lessons: [], contexts: {}, move_choices: {}, attempts_used: {} });
+    vi.mocked(ApiClient.getTrainingSession).mockResolvedValue(emptyTrainingSession);
     vi.mocked(getQueuedMoves).mockResolvedValue([]);
   });
 
@@ -383,7 +424,7 @@ describe('PlayScreen', () => {
     }
     vi.mocked(ApiClient.getPlaySession).mockResolvedValue(after);
     vi.mocked(ApiClient.getGame).mockResolvedValue({ ...timedGame, pgn: '1. e4 *' });
-    await act(async () => { opponent.resolve({ opponent_move: 'e2e4', status: after.status, clock: after.clock }); });
+    await act(async () => { opponent.resolve(playMove({ opponent_move: 'e2e4', status: after.status, clock: after.clock })); });
     await waitFor(() => expect(screen.getByTestId('black-clock')).toHaveAccessibleName('Black clock, active'));
     expect(chessgroundMock.set).toHaveBeenCalledWith(expect.objectContaining({
       fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
@@ -398,7 +439,7 @@ describe('PlayScreen', () => {
     const after = { ...timedSession, pgn: '1. e4 e5 *', clock: { ...timedClock, version: 6, white_remaining_ms: 181000, black_remaining_ms: 179000 } };
     vi.mocked(ApiClient.getPlaySession).mockResolvedValueOnce(timedSession).mockResolvedValue(after);
     vi.mocked(ApiClient.getGame).mockResolvedValueOnce(timedGame).mockResolvedValue({ ...timedGame, pgn: '1. e4 e5 *' });
-    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue({ opponent_move: 'e7e5', status: 'active', clock: after.clock });
+    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue(playMove({ opponent_move: 'e7e5', status: 'active', clock: after.clock }));
     render(<PlayScreen initialSession={timedSession} />);
     await waitFor(() => expect(screen.getByTestId('chessground-board')).toHaveAttribute('aria-busy', 'false'));
     await act(async () => { await getRegisteredMoveHandler()('e2', 'e4'); });
@@ -430,7 +471,7 @@ describe('PlayScreen', () => {
     expect(screen.getByTestId('black-clock')).toHaveAccessibleName('Black clock, active');
     expect(ApiClient.makePlaySessionMove).toHaveBeenCalledTimes(1);
     expect(queueMove).not.toHaveBeenCalled();
-    await act(async () => { opponent.resolve({ opponent_move: 'e7e5', status: after.status, clock: after.clock }); });
+    await act(async () => { opponent.resolve(playMove({ opponent_move: 'e7e5', status: after.status, clock: after.clock })); });
     await waitFor(() => expect(screen.getByTestId('white-clock')).toHaveAccessibleName('White clock, active'));
     expect(ApiClient.resumePlaySessionOpponentMove).toHaveBeenCalledTimes(1);
     expect(chessgroundMock.set).toHaveBeenCalledWith(expect.objectContaining({
@@ -478,7 +519,7 @@ describe('PlayScreen', () => {
     vi.mocked(ApiClient.getPlaySession).mockResolvedValue(pending);
     vi.mocked(ApiClient.getGame).mockResolvedValue({ ...timedGame, pgn: '1. e4 *' });
     vi.mocked(ApiClient.resumePlaySessionOpponentMove).mockRejectedValueOnce(new Error('Engine unavailable'))
-      .mockResolvedValue({ opponent_move: 'e7e5', status: after.status, clock: after.clock });
+      .mockResolvedValue(playMove({ opponent_move: 'e7e5', status: after.status, clock: after.clock }));
     render(<PlayScreen />);
     const retry = await screen.findByRole('button', { name: 'Retry opponent move' });
     expect(screen.getByRole('alert')).toHaveTextContent('Engine unavailable');
@@ -713,13 +754,13 @@ describe('PlayScreen', () => {
 
   it('keeps a premove pending until the canonical reply and then uses its new clock version', async () => {
     localStorage.setItem('spot64_player_id', 'test-player');
-    const response = Promise.withResolvers<{ opponent_move: string; status: string; clock: PlayClockRead }>();
+    const response = Promise.withResolvers<PlayMoveResponse>();
     const canonical = Promise.withResolvers<PlaySessionRead>();
     const after = { ...timedSession, pgn: '1. e4 e5 *', clock: { ...timedClock, version: 6 } };
     const next = { ...timedSession, pgn: '1. e4 e5 2. Nf3 Nc6 *', clock: { ...timedClock, version: 8 } };
     vi.mocked(ApiClient.getPlaySession).mockResolvedValueOnce(timedSession).mockReturnValueOnce(canonical.promise).mockResolvedValue(next);
     vi.mocked(ApiClient.makePlaySessionMove).mockReturnValueOnce(response.promise)
-      .mockResolvedValue({ opponent_move: 'b8c6', status: 'active', clock: next.clock });
+      .mockResolvedValue(playMove({ opponent_move: 'b8c6', status: 'active', clock: next.clock }));
     render(<PlayScreen initialSession={timedSession} />);
     await waitFor(() => expect(screen.getByTestId('chessground-board')).toHaveAttribute('aria-busy', 'false'));
     let firstMove: void | Promise<void>;
@@ -729,7 +770,7 @@ describe('PlayScreen', () => {
       chessgroundMock.premoveSet?.('g1', 'f3');
     });
     expect(screen.getByRole('button', { name: 'Cancel premove' })).toBeInTheDocument();
-    await act(async () => { response.resolve({ opponent_move: 'e7e5', status: 'active', clock: after.clock }); });
+    await act(async () => { response.resolve(playMove({ opponent_move: 'e7e5', status: 'active', clock: after.clock })); });
     expect(ApiClient.makePlaySessionMove).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('chessground-board')).toHaveAttribute('aria-busy', 'true');
     await act(async () => { canonical.resolve(after); await firstMove; });
@@ -873,7 +914,7 @@ describe('PlayScreen', () => {
       vi.mocked(ApiClient.recordHealthHint).mockResolvedValue({ ...hint, assistance_modes: ['hint', 'candidates'] });
       vi.mocked(ApiClient.gradePlayMoves).mockResolvedValue({ ...blunderVerdict, generation: 1, mode: 'candidates',
         assistance_modes: ['candidates'], grades: [{ ...blunderVerdict.grades[0], band: 'sound' }] });
-      vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue({ opponent_move: 'e7e5', status: 'active' });
+      vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue(playMove({ opponent_move: 'e7e5', status: 'active' }));
       render(<PlayScreen initialSession={assistanceSession} />);
       fireEvent.change(screen.getByRole('combobox', { name: 'Add candidate move' }), { target: { value: 'e2e4' } });
       fireEvent.click(screen.getByRole('button', { name: 'Grade candidates' }));
@@ -934,7 +975,7 @@ describe('PlayScreen', () => {
     it('lets the learner move when the position cannot be counted', async () => {
       countMeters();
       vi.mocked(ApiClient.recordHealthHint).mockRejectedValue(new ApiRequestError('PlaySession position changed', 409));
-      vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue({ opponent_move: 'e7e5', status: 'active' });
+      vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue(playMove({ opponent_move: 'e7e5', status: 'active' }));
       render(<PlayScreen initialSession={assistanceSession} />);
       const failure = await screen.findByTestId('position-health-error');
       expect(failure).toHaveTextContent('The meters stay hidden because this position could not be counted as a hint. Refresh to get the latest information before trying again.');
@@ -954,7 +995,7 @@ describe('PlayScreen', () => {
     vi.mocked(ApiClient.getPlaySession).mockResolvedValueOnce(timedSession).mockResolvedValue(after);
     vi.mocked(ApiClient.gradePlayMoves).mockResolvedValue({ ...blunderVerdict, mode: 'candidates',
       assistance_modes: ['candidates'], grades: [{ ...blunderVerdict.grades[0], band: 'sound' }] });
-    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue({ opponent_move: 'e7e5', status: 'active', clock: after.clock });
+    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue(playMove({ opponent_move: 'e7e5', status: 'active', clock: after.clock }));
     render(<PlayScreen initialSession={timedSession} />);
     await waitFor(() => expect(screen.getByTestId('chessground-board')).toHaveAttribute('aria-busy', 'false'));
     fireEvent.change(screen.getByRole('combobox', { name: 'Add candidate move' }), { target: { value: 'e2e4' } });
@@ -995,7 +1036,7 @@ describe('PlayScreen', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(2); });
     expect(screen.getByTestId('chessground-board-san-move-list')).toHaveTextContent('e4');
     expect(screen.getByTestId('black-clock')).toHaveAccessibleName('Black clock, active');
-    await act(async () => { committed.resolve({ opponent_move: 'e7e5', status: 'active', clock: after.clock }); });
+    await act(async () => { committed.resolve(playMove({ opponent_move: 'e7e5', status: 'active', clock: after.clock })); });
     expect(screen.getByTestId('chessground-board-san-move-list')).toHaveTextContent('e5');
     expect(screen.getByTestId('white-clock')).toHaveAccessibleName('White clock, active');
     expect(screen.getByTestId('chessground-board')).toHaveAttribute('aria-busy', 'false');
@@ -1036,7 +1077,7 @@ describe('PlayScreen', () => {
     await act(async () => {
       committed.resolve({
         opponent_move: 'e7e5', status: 'active', clock: { ...timedClock, version: 6 },
-        critical_interruption: { lesson: serverLesson, opportunity_id: 'timed-opportunity', study_session_id: 'timed-study' },
+        critical_interruption: criticalInterruption({ lesson: serverLesson, opportunity_id: 'timed-opportunity', study_session_id: 'timed-study' }),
       });
     });
     expect(ApiClient.getPlaySession).toHaveBeenCalledTimes(2);
@@ -1083,7 +1124,7 @@ describe('PlayScreen', () => {
     await act(async () => {
       committed.resolve({
         opponent_move: 'e7e5', status: 'active', clock: after.clock,
-        critical_interruption: { lesson: serverLesson, opportunity_id: 'owner-fenced', study_session_id: 'owner-study' },
+        critical_interruption: criticalInterruption({ lesson: serverLesson, opportunity_id: 'owner-fenced', study_session_id: 'owner-study' }),
       });
     });
     localStorage.setItem('spot64_player_id', 'other-player');
@@ -1126,7 +1167,7 @@ describe('PlayScreen', () => {
     await act(async () => {
       committed.resolve({
         opponent_move: 'e7e5', status: 'active', clock: { ...timedClock, version: 6 },
-        critical_interruption: { lesson: serverLesson, opportunity_id: 'post-owner-fenced', study_session_id: 'post-owner-study' },
+        critical_interruption: criticalInterruption({ lesson: serverLesson, opportunity_id: 'post-owner-fenced', study_session_id: 'post-owner-study' }),
       });
     });
     expect(ApiClient.getPlaySession).toHaveBeenCalledTimes(1);
@@ -1163,7 +1204,7 @@ describe('PlayScreen', () => {
     vi.mocked(ApiClient.getPlaySession).mockResolvedValueOnce(coach).mockReturnValueOnce(canonical.promise).mockResolvedValue(after);
     vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue({
       opponent_move: 'e7e5', status: 'active', clock: after.clock,
-      critical_interruption: { lesson: serverLesson, opportunity_id: 'matched-snapshot', study_session_id: 'matched-study' },
+      critical_interruption: criticalInterruption({ lesson: serverLesson, opportunity_id: 'matched-snapshot', study_session_id: 'matched-study' }),
     });
     render(<PlayScreen initialSession={coach} />);
     await waitFor(() => expect(screen.getByTestId('chessground-board')).toHaveAttribute('aria-busy', 'false'));
@@ -1209,9 +1250,9 @@ describe('PlayScreen', () => {
       source_ply: 12, source_fen: sourceFen, player_color: 'black' as const, seed: 'server-seed-1',
       completed_at: null, result: null, outcome: null, verification_status: 'verified' as const, next_review_at: null,
     };
-    const active: PlaySessionRead = { id: 'convert-1', player_id: 'test-player', game_id: 'custom-1',
+    const active: PlaySessionRead = playSessionFixture({ id: 'convert-1', player_id: 'test-player', game_id: 'custom-1',
       opponent_config: { provider: 'stockfish', bot_level: '1', initial_ply: '1' }, player_color: 'black',
-      status: 'active', coach_mode: false, assistance_modes: [], opponent_move: 'g2f2', sparring: attempt };
+      status: 'active', coach_mode: false, assistance_modes: [], opponent_move: 'g2f2', sparring: attempt });
     const ended: PlaySessionRead = { ...active, status: 'completed', sparring: { ...attempt,
       result: '1/2-1/2', outcome: 'draw', completed_at: '2026-11-19T10:00:00Z', next_review_at: '2026-11-20T10:00:00Z' } };
     const fresh: PlaySessionRead = { ...active, id: 'convert-2', game_id: 'custom-2',
@@ -1222,7 +1263,7 @@ describe('PlayScreen', () => {
     vi.mocked(ApiClient.getPlaySession).mockReturnValueOnce(terminal.promise);
     vi.mocked(ApiClient.getGame).mockResolvedValue({ variant: 'chess', id: 'custom-1',
       pgn: `[SetUp "1"]\n[FEN "${sourceFen}"]\n\n1. Kf2 *`, white: 'bot', black: 'human', result: '*' });
-    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue({ opponent_move: null, status: 'completed' });
+    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue(playMove({ opponent_move: null, status: 'completed' }));
     vi.mocked(ApiClient.createPlaySession).mockRejectedValueOnce(new ApiRequestError('Conversion start unavailable', 503)).mockResolvedValue(fresh);
     render(<PlayScreen initialSession={active} />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('conversion practice');
@@ -1269,12 +1310,12 @@ describe('PlayScreen', () => {
 
   it('refreshes a resigned conversion and keeps imported outcomes historical', async () => {
     localStorage.setItem('spot64_player_id', 'test-player');
-    const active: PlaySessionRead = { id: 'conversion-resign', player_id: 'test-player', game_id: 'custom-game',
+    const active: PlaySessionRead = playSessionFixture({ id: 'conversion-resign', player_id: 'test-player', game_id: 'custom-game',
       opponent_config: { bot_level: '1' }, player_color: 'white', status: 'active', coach_mode: false, assistance_modes: [],
       sparring: { id: 'attempt-1', play_session_id: 'conversion-resign', source_game_id: 'original-game',
         source_review_id: 'review-1', source_position_id: 'position-1', source_analysis_id: 'analysis-1',
         source_ply: 2, source_fen: '7k/8/5KQ1/8/8/8/8/8 w - - 0 1', player_color: 'white', seed: 'seed',
-        completed_at: null, result: null, outcome: null, verification_status: 'verified', next_review_at: null } };
+        completed_at: null, result: null, outcome: null, verification_status: 'verified', next_review_at: null } });
     vi.mocked(ApiClient.getPlaySession).mockResolvedValueOnce(active);
     vi.mocked(ApiClient.getGame).mockResolvedValue({ variant: 'chess', id: 'custom-game',
       pgn: `[SetUp "1"]\n[FEN "${active.sparring!.source_fen}"]\n\n*`, white: 'human', black: 'bot', result: '*' });
@@ -1298,14 +1339,14 @@ describe('PlayScreen', () => {
   it('reconstructs an active conversion after restart from its custom game, not the original source', async () => {
     localStorage.setItem('spot64_active_play_session_id', 'conversion-resume');
     const sourceFen = '7k/8/8/8/8/r7/6K1/8 b - - 0 1';
-    vi.mocked(ApiClient.getPlaySession).mockResolvedValue({
+    vi.mocked(ApiClient.getPlaySession).mockResolvedValue(playSessionFixture({
       id: 'conversion-resume', player_id: 'test-player', game_id: 'custom-resume',
       opponent_config: { bot_level: '8' }, player_color: 'black', status: 'active', coach_mode: false, assistance_modes: [],
       sparring: { id: 'attempt-1', play_session_id: 'conversion-resume', source_game_id: 'original-game',
         source_review_id: 'review-1', source_position_id: 'position-1', source_analysis_id: 'analysis-1',
         source_ply: 12, source_fen: sourceFen, player_color: 'black', seed: 'seed',
         completed_at: null, result: null, outcome: null, verification_status: 'verified', next_review_at: null },
-    });
+    }));
     vi.mocked(ApiClient.getGame).mockResolvedValue({ variant: 'chess', id: 'custom-resume',
       pgn: `[SetUp "1"]\n[FEN "${sourceFen}"]\n\n1... Ra1 2. Kf2 *`, white: 'bot', black: 'human', result: '*' });
     render(<PlayScreen />);
@@ -1321,7 +1362,7 @@ describe('PlayScreen', () => {
     'restores a completed conversion through %s from its final custom PGN without replaying queued moves',
     async entry => {
       const sourceFen = '7k/8/5KQ1/8/8/8/8/8 w - - 0 1';
-      const completed: PlaySessionRead = {
+      const completed: PlaySessionRead = playSessionFixture({
         id: 'conversion-terminal', player_id: 'test-player', game_id: 'custom-terminal',
         opponent_config: { bot_level: '8', player_color: 'white' }, player_color: 'white',
         status: 'completed', coach_mode: false, assistance_modes: [],
@@ -1330,7 +1371,7 @@ describe('PlayScreen', () => {
           source_ply: 12, source_fen: sourceFen, player_color: 'white', seed: 'terminal-seed',
           completed_at: '2026-11-19T10:00:00Z', result: '1-0', outcome: 'win',
           verification_status: 'verified', next_review_at: '2026-11-22T10:00:00Z' },
-      };
+      });
       if (entry === 'query') {
         window.history.replaceState(null, '', '/play?session=conversion-terminal&mode=study#board');
         localStorage.setItem('spot64_active_play_session_id', 'another-active');
@@ -1377,14 +1418,14 @@ describe('PlayScreen', () => {
   it('keeps an initially linked conversion locked until its queued move is drained and reloaded', async () => {
     localStorage.setItem('spot64_player_id', 'test-player');
     const sourceFen = '7k/8/8/8/8/r7/6K1/8 b - - 0 1';
-    const active: PlaySessionRead = {
+    const active: PlaySessionRead = playSessionFixture({
       id: 'conversion-queued', player_id: 'test-player', game_id: 'custom-queued',
       opponent_config: { bot_level: '1' }, player_color: 'black', status: 'active', coach_mode: false, assistance_modes: [],
       sparring: { id: 'attempt-queued', play_session_id: 'conversion-queued', source_game_id: 'original-game',
         source_review_id: 'review-1', source_position_id: 'position-1', source_analysis_id: 'analysis-1',
         source_ply: 12, source_fen: sourceFen, player_color: 'black', seed: 'seed',
         completed_at: null, result: null, outcome: null, verification_status: 'verified', next_review_at: null },
-    };
+    });
     vi.mocked(getQueuedMoves).mockResolvedValue([
       { sessionId: active.id, move: 'a3a1', timestamp: 1 },
     ]);
@@ -1421,7 +1462,7 @@ describe('PlayScreen', () => {
   it('grades three unique legal candidates without moving, then commits only the chosen generation-bound move', async () => {
     localStorage.setItem('spot64_player_id', 'test-player');
     const grading = Promise.withResolvers<PlayAssistanceRead>();
-    const commit = Promise.withResolvers<{ opponent_move: string; status: string }>();
+    const commit = Promise.withResolvers<PlayMoveResponse>();
     vi.mocked(ApiClient.gradePlayMoves).mockReturnValueOnce(grading.promise);
     vi.mocked(ApiClient.makePlaySessionMove).mockReturnValueOnce(commit.promise);
     render(<PlayScreen initialSession={assistanceSession} />);
@@ -1463,7 +1504,7 @@ describe('PlayScreen', () => {
       subtree: true, childList: true, characterData: true, characterDataOldValue: true,
     });
     try {
-      await act(async () => commit.resolve({ opponent_move: 'd7d5', status: 'active' }));
+      await act(async () => commit.resolve(playMove({ opponent_move: 'd7d5', status: 'active' })));
       await waitFor(() => expect(announcements.some(text => /\bd4\b/.test(text))).toBe(true));
     } finally {
       observer.disconnect();
@@ -1477,7 +1518,7 @@ describe('PlayScreen', () => {
   it('holds a guarded blunder at the original board, preserves assistance on Cancel, and requires Play anyway', async () => {
     localStorage.setItem('spot64_player_id', 'test-player');
     vi.mocked(ApiClient.gradePlayMoves).mockResolvedValue(blunderVerdict);
-    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue({ opponent_move: 'e7e5', status: 'active' });
+    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue(playMove({ opponent_move: 'e7e5', status: 'active' }));
     render(<PlayScreen initialSession={assistanceSession} />);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Blunder guard' }));
     await act(async () => getRegisteredMoveHandler()('e2', 'e4'));
@@ -1499,7 +1540,7 @@ describe('PlayScreen', () => {
 
   it('commits a non-blunder guard verdict with its exact generation, without an optimistic board change', async () => {
     localStorage.setItem('spot64_player_id', 'test-player');
-    const commit = Promise.withResolvers<{ opponent_move: string; status: string }>();
+    const commit = Promise.withResolvers<PlayMoveResponse>();
     vi.mocked(ApiClient.gradePlayMoves).mockResolvedValue({
       ...blunderVerdict, generation: 9,
       grades: [{ move: 'e2e4', san: 'e4', band: 'mistake', win_probability_loss: 0.12 }],
@@ -1512,7 +1553,7 @@ describe('PlayScreen', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(screen.getByTestId('chessground-board-san-move-list')).toBeEmptyDOMElement();
     expect(chessgroundMock.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen: startingFen }));
-    await act(async () => commit.resolve({ opponent_move: 'e7e5', status: 'active' }));
+    await act(async () => commit.resolve(playMove({ opponent_move: 'e7e5', status: 'active' })));
     expect(screen.getByTestId('chessground-board-san-move-list')).toHaveTextContent('e5');
   });
 
@@ -1555,7 +1596,7 @@ describe('PlayScreen', () => {
 
   it('requires canonical refresh after a protected completion is discarded across an actor change', async () => {
     localStorage.setItem('spot64_player_id', 'test-player');
-    const commit = Promise.withResolvers<{ opponent_move: string; status: string }>();
+    const commit = Promise.withResolvers<PlayMoveResponse>();
     const refreshed = Promise.withResolvers<PlaySessionRead>();
     vi.mocked(ApiClient.gradePlayMoves).mockResolvedValue(blunderVerdict);
     vi.mocked(ApiClient.makePlaySessionMove).mockReturnValueOnce(commit.promise);
@@ -1568,7 +1609,7 @@ describe('PlayScreen', () => {
     await act(async () => getRegisteredMoveHandler()('e2', 'e4'));
     fireEvent.click(screen.getByRole('button', { name: 'Play anyway' }));
     localStorage.setItem('spot64_player_id', 'other-player');
-    await act(async () => commit.resolve({ opponent_move: 'e7e5', status: 'active' }));
+    await act(async () => commit.resolve(playMove({ opponent_move: 'e7e5', status: 'active' })));
     expect(screen.getByTestId('retry-game-refresh')).toBeInTheDocument();
     expect(screen.getByTestId('chessground-board-san-move-list')).toBeEmptyDOMElement();
     localStorage.setItem('spot64_player_id', 'test-player');
@@ -1586,7 +1627,7 @@ describe('PlayScreen', () => {
     localStorage.setItem('spot64_player_id', 'test-player');
     const grading = Promise.withResolvers<PlayAssistanceRead>();
     vi.mocked(ApiClient.gradePlayMoves).mockReturnValueOnce(grading.promise);
-    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue({ opponent_move: 'e7e5', status: 'active' });
+    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue(playMove({ opponent_move: 'e7e5', status: 'active' }));
     render(<PlayScreen initialSession={assistanceSession} />);
     fireEvent.change(screen.getByRole('combobox', { name: 'Add candidate move' }), { target: { value: 'e2e4' } });
     fireEvent.click(screen.getByRole('button', { name: 'Grade candidates' }));
@@ -1610,7 +1651,7 @@ describe('PlayScreen', () => {
     vi.mocked(ApiClient.getGame).mockResolvedValue({ variant: 'chess',
       id: 'game-123', pgn: '1. e4 *', white: 'human', black: 'bot', result: '*',
     });
-    const reply = Promise.withResolvers<{ opponent_move: string; status: string }>();
+    const reply = Promise.withResolvers<PlayMoveResponse>();
     vi.mocked(ApiClient.resumePlaySession).mockReturnValueOnce(reply.promise);
     render(<PlayScreen initialSession={assistanceSession} />);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Blunder guard' }));
@@ -1623,7 +1664,7 @@ describe('PlayScreen', () => {
     fireEvent.click(resume);
     await act(async () => getRegisteredMoveHandler()('d2', 'd4'));
     expect(ApiClient.makePlaySessionMove).toHaveBeenCalledTimes(1);
-    await act(async () => reply.resolve({ opponent_move: 'e7e5', status: 'active' }));
+    await act(async () => reply.resolve(playMove({ opponent_move: 'e7e5', status: 'active' })));
     expect(ApiClient.resumePlaySession).toHaveBeenCalledExactlyOnceWith('assisted-game', 'test-player');
     expect(screen.getByTestId('chessground-board-san-move-list')).toHaveTextContent('e4');
     expect(screen.getByTestId('chessground-board-san-move-list')).toHaveTextContent('e5');
@@ -1650,7 +1691,7 @@ describe('PlayScreen', () => {
   it('never queues a generation-bound confirmation when connectivity is lost during submission', async () => {
     localStorage.setItem('spot64_player_id', 'test-player');
     const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
-    const commit = Promise.withResolvers<{ opponent_move: string; status: string }>();
+    const commit = Promise.withResolvers<PlayMoveResponse>();
     vi.mocked(ApiClient.gradePlayMoves).mockResolvedValue(blunderVerdict);
     vi.mocked(ApiClient.makePlaySessionMove).mockReturnValueOnce(commit.promise);
     try {
@@ -1701,7 +1742,7 @@ describe('PlayScreen', () => {
     localStorage.setItem('spot64_player_id', 'test-player');
     const oldGrades = Promise.withResolvers<PlayAssistanceRead>();
     vi.mocked(ApiClient.gradePlayMoves).mockReturnValueOnce(oldGrades.promise);
-    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue({ opponent_move: 'e7e5', status: 'active' });
+    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue(playMove({ opponent_move: 'e7e5', status: 'active' }));
     vi.mocked(ApiClient.takebackPlaySession).mockResolvedValue(assistanceSession);
     vi.mocked(ApiClient.getGame).mockResolvedValue({ variant: 'chess', id: 'game-123', pgn: '*', white: 'human', black: 'bot', result: '*' });
     render(<PlayScreen initialSession={assistanceSession} />);
@@ -1786,10 +1827,10 @@ describe('PlayScreen', () => {
     window.history.replaceState(null, '', '/play?session=blocked-session');
     localStorage.setItem('spot64_player_id', 'test-player');
     localStorage.setItem('spot64_active_play_session_id', 'different-session');
-    vi.mocked(ApiClient.getPlaySession).mockResolvedValue({
+    vi.mocked(ApiClient.getPlaySession).mockResolvedValue(playSessionFixture({
       id: 'blocked-session', player_id: 'test-player', game_id: 'blocked-game',
       opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [],
-    });
+    }));
     vi.mocked(ApiClient.getGame).mockResolvedValue({ variant: 'chess',
       id: 'blocked-game', pgn: '1. e4 e5 *', white: 'test-player', black: 'Stockfish', result: '*',
     });
@@ -1808,7 +1849,7 @@ describe('PlayScreen', () => {
     window.history.replaceState(null, '', '/play?session=stale&mode=study#board');
     localStorage.setItem('spot64_player_id', 'test-player');
     localStorage.setItem('spot64_active_play_session_id', 'stored-a');
-    const active: PlaySessionRead = { id: 'stored-a', player_id: 'test-player', opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] };
+    const active: PlaySessionRead = playSessionFixture({ id: 'stored-a', player_id: 'test-player', opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] });
     if (reason === 'ended') vi.mocked(ApiClient.getPlaySession).mockResolvedValueOnce({ ...active, id: 'stale', status: 'completed' });
     else vi.mocked(ApiClient.getPlaySession).mockRejectedValueOnce(new ApiRequestError('Unavailable', Number(reason)));
     vi.mocked(ApiClient.getPlaySession).mockResolvedValue(active);
@@ -1908,7 +1949,7 @@ describe('PlayScreen', () => {
     window.history.replaceState(null, '', '/play?session=missing&mode=study');
     localStorage.setItem('spot64_player_id', 'test-player');
     vi.mocked(ApiClient.getPlaySession).mockRejectedValueOnce(new ApiRequestError('Missing', 404));
-    const active: PlaySessionRead = { id: 'new-game', player_id: 'test-player', opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] };
+    const active: PlaySessionRead = playSessionFixture({ id: 'new-game', player_id: 'test-player', opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] });
     vi.mocked(ApiClient.createPlaySession).mockResolvedValue(active);
     const view = render(<PlayScreen />);
     await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
@@ -1926,7 +1967,7 @@ describe('PlayScreen', () => {
     window.history.replaceState(null, '', '/play?session=explicit-b&mode=study');
     localStorage.setItem('spot64_player_id', 'test-player');
     localStorage.setItem('spot64_active_play_session_id', 'stored-a');
-    const b: PlaySessionRead = { id: 'explicit-b', player_id: 'test-player', opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] };
+    const b: PlaySessionRead = playSessionFixture({ id: 'explicit-b', player_id: 'test-player', opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] });
     vi.mocked(ApiClient.getPlaySession).mockResolvedValueOnce(b);
     vi.mocked(ApiClient.resignPlaySession).mockResolvedValue({ ...b, status: 'completed' });
     const view = render(<PlayScreen />);
@@ -1996,8 +2037,8 @@ describe('PlayScreen', () => {
     expect(screen.getByTestId('bot-level-select')).toHaveValue('1');
   });
   it('resigns after a confirmation and links to the completed game review', async () => {
-    const session: PlaySessionRead = { id: 'sess-123', player_id: 'test-player',
-      game_id: 'game-123', opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] };
+    const session: PlaySessionRead = playSessionFixture({ id: 'sess-123', player_id: 'test-player',
+      game_id: 'game-123', opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] });
     vi.mocked(ApiClient.resignPlaySession).mockResolvedValue({ ...session, status: 'completed' });
     const onNavigate = vi.fn();
     render(<PlayScreen initialSession={session} onNavigate={onNavigate} />);
@@ -2088,8 +2129,8 @@ describe('PlayScreen', () => {
   });
 
   describe('keyboard and game controls', () => {
-    const session: PlaySessionRead = { id: 'keys', player_id: 'test-player', game_id: 'game-keys',
-      opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] };
+    const session: PlaySessionRead = playSessionFixture({ id: 'keys', player_id: 'test-player', game_id: 'game-keys',
+      opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] });
     const open = async () => {
       localStorage.setItem('spot64_active_play_session_id', 'keys');
       vi.mocked(ApiClient.getPlaySession).mockResolvedValue(session);
@@ -2246,8 +2287,8 @@ describe('PlayScreen', () => {
   });
 
   it('resigns before the first move without creating or linking an empty game', async () => {
-    const session: PlaySessionRead = { id: 'sess-123', player_id: 'test-player',
-      opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] };
+    const session: PlaySessionRead = playSessionFixture({ id: 'sess-123', player_id: 'test-player',
+      opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] });
     vi.mocked(ApiClient.resignPlaySession).mockResolvedValue({ ...session, status: 'completed' });
     render(<PlayScreen initialSession={session} />);
     fireEvent.click(screen.getByRole('button', { name: 'Resign' }));
@@ -2260,11 +2301,11 @@ describe('PlayScreen', () => {
   });
 
   it('shows a terminal result immediately and fetches the lazily created game review id', async () => {
-    const session: PlaySessionRead = { id: 'sess-123', player_id: 'test-player',
-      opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] };
+    const session: PlaySessionRead = playSessionFixture({ id: 'sess-123', player_id: 'test-player',
+      opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] });
     const persistedSession = Promise.withResolvers<PlaySessionRead>();
     vi.mocked(ApiClient.getPlaySession).mockReturnValueOnce(persistedSession.promise);
-    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue({ opponent_move: null, status: 'completed' });
+    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue(playMove({ opponent_move: null, status: 'completed' }));
     render(<PlayScreen initialFen="7k/8/5KQ1/8/8/8/8/8 w - - 0 1" initialSession={session} />);
     await act(async () => { await getRegisteredMoveHandler()('g6', 'g7'); });
     expect(screen.getByTestId('game-result')).toHaveTextContent('Checkmate. White wins.');
@@ -2280,20 +2321,20 @@ describe('PlayScreen', () => {
     ['g7', 'Checkmate. White wins.'],
     ['f7', 'Draw by stalemate.'],
   ])('shows the terminal result after Q%s without reloading', async (destination, result) => {
-    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue({ opponent_move: null, status: 'completed' });
+    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue(playMove({ opponent_move: null, status: 'completed' }));
     render(<PlayScreen initialFen="7k/8/5KQ1/8/8/8/8/8 w - - 0 1"
-      initialSession={{ id: 'sess-123', player_id: 'test-player', game_id: 'game-123',
-        opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] }} />);
+      initialSession={playSessionFixture({ id: 'sess-123', player_id: 'test-player', game_id: 'game-123',
+        opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] })} />);
     await act(async () => { await getRegisteredMoveHandler()('g6', destination); });
     expect(await screen.findByTestId('game-result')).toHaveTextContent(result);
     expect(screen.getByRole('link', { name: 'Review game' })).toHaveAttribute('href', '/games/game-123/analysis');
   });
 
   it('sends the selected under-promotion to the server', async () => {
-    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue({ opponent_move: 'a1b1', status: 'active' });
+    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue(playMove({ opponent_move: 'a1b1', status: 'active' }));
     render(<PlayScreen initialFen="8/P7/8/8/8/8/8/k6K w - - 0 1"
-      initialSession={{ id: 'sess-123', player_id: 'test-player', game_id: 'game-123',
-        opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] }} />);
+      initialSession={playSessionFixture({ id: 'sess-123', player_id: 'test-player', game_id: 'game-123',
+        opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] })} />);
     await act(async () => { await getRegisteredMoveHandler()('a7', 'a8'); });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Promote to rook' })); });
     expect(ApiClient.makePlaySessionMove).toHaveBeenCalledWith('sess-123', { move: 'a7a8r' });
@@ -2302,10 +2343,10 @@ describe('PlayScreen', () => {
   });
 
   it('shows an insufficient-material draw after bishop promotion', async () => {
-    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue({ opponent_move: null, status: 'completed' });
+    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue(playMove({ opponent_move: null, status: 'completed' }));
     render(<PlayScreen initialFen="8/P7/8/8/8/8/8/k6K w - - 0 1"
-      initialSession={{ id: 'sess-123', player_id: 'test-player', game_id: 'game-123',
-        opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] }} />);
+      initialSession={playSessionFixture({ id: 'sess-123', player_id: 'test-player', game_id: 'game-123',
+        opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] })} />);
     await act(async () => { await getRegisteredMoveHandler()('a7', 'a8'); });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Promote to bishop' })); });
     expect(await screen.findByTestId('game-result')).toHaveTextContent('Draw.');
@@ -2314,14 +2355,14 @@ describe('PlayScreen', () => {
 
 
   it('starts a game and updates session info', async () => {
-    vi.mocked(ApiClient.createPlaySession).mockResolvedValueOnce({
+    vi.mocked(ApiClient.createPlaySession).mockResolvedValueOnce(playSessionFixture({
       id: 'sess-123',
       player_id: 'test-player',
       status: 'active',
       coach_mode: false,
       assistance_modes: [],
       opponent_config: {},
-    });
+    }));
 
     render(<PlayScreen />);
     fireEvent.change(screen.getByTestId('player-id-input'), { target: { value: 'test-player' } });
@@ -2360,7 +2401,7 @@ describe('PlayScreen', () => {
     expect(screen.queryByTestId('start-btn')).not.toBeInTheDocument();
 
     await act(async () => {
-      sessionRequest.resolve({ id: 'sess-123', player_id: 'test-player', opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] });
+      sessionRequest.resolve(playSessionFixture({ id: 'sess-123', player_id: 'test-player', opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] }));
     });
 
     await waitFor(() => {
@@ -2370,8 +2411,8 @@ describe('PlayScreen', () => {
 
   it('restores an active session at its persisted game position', async () => {
     localStorage.setItem('spot64_active_play_session_id', 'sess-123');
-    vi.mocked(ApiClient.getPlaySession).mockResolvedValue({ id: 'sess-123', player_id: 'test-player', game_id: 'game-123',
-    opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] });
+    vi.mocked(ApiClient.getPlaySession).mockResolvedValue(playSessionFixture({ id: 'sess-123', player_id: 'test-player', game_id: 'game-123',
+    opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] }));
     vi.mocked(ApiClient.getGame).mockResolvedValue({ variant: 'chess',
       id: 'game-123',
       pgn: '1. e4 e5 *',
@@ -2408,18 +2449,18 @@ describe('PlayScreen', () => {
 
   it('refreshes a reconciled offline human move and exposes only explicit bot recovery', async () => {
     localStorage.setItem('spot64_player_id', 'test-player');
-    const playSession: PlaySessionRead = { id: 'sess-123', player_id: 'test-player',
+    const playSession: PlaySessionRead = playSessionFixture({ id: 'sess-123', player_id: 'test-player',
       player_color: 'white', game_id: 'game-123', opponent_config: {},
-      status: 'active', coach_mode: false, assistance_modes: [] };
+      status: 'active', coach_mode: false, assistance_modes: [] });
     const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     vi.mocked(ApiClient.makePlaySessionMove).mockRejectedValueOnce(new Error('response lost'));
     vi.mocked(ApiClient.getPlaySession).mockResolvedValue(playSession);
     vi.mocked(ApiClient.getGame).mockResolvedValue({ variant: 'chess',
       id: 'game-123', pgn: '1. e4 *', white: 'test-player', black: 'Stockfish', result: '*',
     });
-    vi.mocked(ApiClient.resumePlaySession).mockResolvedValue({
+    vi.mocked(ApiClient.resumePlaySession).mockResolvedValue(playMove({
       opponent_move: 'e7e5', status: 'active',
-    });
+    }));
     vi.mocked(syncQueuedMoves).mockImplementation(async () => {
       window.dispatchEvent(new CustomEvent(QUEUED_MOVE_SYNC_SUCCEEDED, { detail: {
         queuedMove: { sessionId: 'sess-123', move: 'e2e4', timestamp: 1, sourcePgn: '' },
@@ -2444,9 +2485,9 @@ describe('PlayScreen', () => {
 
   it('keeps the bot-play-unavailable notice through the refresh and on bot recovery', async () => {
     localStorage.setItem('spot64_player_id', 'test-player');
-    const playSession: PlaySessionRead = { id: 'sess-123', player_id: 'test-player',
+    const playSession: PlaySessionRead = playSessionFixture({ id: 'sess-123', player_id: 'test-player',
       player_color: 'white', game_id: 'game-123', opponent_config: {},
-      status: 'active', coach_mode: false, assistance_modes: [] };
+      status: 'active', coach_mode: false, assistance_modes: [] });
     const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     vi.mocked(ApiClient.getPlaySession).mockResolvedValue(playSession);
     vi.mocked(ApiClient.getGame).mockResolvedValue({ variant: 'chess',
@@ -2478,21 +2519,21 @@ describe('PlayScreen', () => {
 
   it('locks moves and resign through queued acknowledgment, failed refresh and canonical retry', async () => {
     localStorage.setItem('spot64_player_id', 'test-player');
-    const playSession: PlaySessionRead = { id: 'sess-123', player_id: 'test-player',
-      game_id: 'game-123', opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] };
+    const playSession: PlaySessionRead = playSessionFixture({ id: 'sess-123', player_id: 'test-player',
+      game_id: 'game-123', opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] });
     const canonicalGame = { variant: 'chess', id: 'game-123', pgn: '1. e4 e5 *',
       white: 'test-player', black: 'Stockfish', result: '*' };
     const refresh = Promise.withResolvers<typeof canonicalGame>();
     const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     vi.mocked(ApiClient.makePlaySessionMove)
       .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValueOnce({ opponent_move: 'b8c6', status: 'active' });
+      .mockResolvedValueOnce(playMove({ opponent_move: 'b8c6', status: 'active' }));
     vi.mocked(ApiClient.getPlaySession).mockResolvedValue(playSession);
     vi.mocked(ApiClient.getGame).mockReturnValueOnce(refresh.promise).mockResolvedValueOnce(canonicalGame);
     vi.mocked(syncQueuedMoves).mockImplementation(async () => {
       window.dispatchEvent(new CustomEvent(QUEUED_MOVE_SYNC_SUCCEEDED, { detail: {
         queuedMove: { sessionId: 'sess-123', move: 'e2e4', timestamp: 1 },
-        response: { opponent_move: 'e7e5', status: 'active' },
+        response: playMove({ opponent_move: 'e7e5', status: 'active' }),
       } }));
     });
     render(<PlayScreen initialSession={playSession} />);
@@ -2534,13 +2575,13 @@ describe('PlayScreen', () => {
 
   it('ignores an older synchronization finishing after a newer refresh and live move', async () => {
     localStorage.setItem('spot64_player_id', 'test-player');
-    const playSession: PlaySessionRead = { id: 'sess-123', player_id: 'test-player',
-      game_id: 'game-123', opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] };
+    const playSession: PlaySessionRead = playSessionFixture({ id: 'sess-123', player_id: 'test-player',
+      game_id: 'game-123', opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] });
     const olderQueueRead = Promise.withResolvers<QueuedMove[]>();
     const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     vi.mocked(ApiClient.makePlaySessionMove)
       .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValueOnce({ opponent_move: 'a7a6', status: 'active' });
+      .mockResolvedValueOnce(playMove({ opponent_move: 'a7a6', status: 'active' }));
     vi.mocked(getQueuedMoves).mockReturnValueOnce(olderQueueRead.promise).mockResolvedValue([]);
     vi.mocked(ApiClient.getPlaySession).mockResolvedValue(playSession);
     vi.mocked(ApiClient.getGame)
@@ -2551,7 +2592,7 @@ describe('PlayScreen', () => {
     vi.mocked(syncQueuedMoves).mockImplementationOnce(async () => {
       window.dispatchEvent(new CustomEvent(QUEUED_MOVE_SYNC_SUCCEEDED, { detail: {
         queuedMove: { sessionId: 'sess-123', move: 'e2e4', timestamp: 1 },
-        response: { opponent_move: 'e7e5', status: 'active' },
+        response: playMove({ opponent_move: 'e7e5', status: 'active' }),
       } }));
     }).mockResolvedValue(undefined);
     render(<PlayScreen initialSession={playSession} />);
@@ -2579,8 +2620,8 @@ describe('PlayScreen', () => {
     vi.mocked(getQueuedMoves)
       .mockResolvedValueOnce([{ sessionId: 'sess-123', move: 'e2e4', timestamp: 1 }])
       .mockResolvedValueOnce([]);
-    vi.mocked(ApiClient.getPlaySession).mockResolvedValue({ id: 'sess-123', player_id: 'test-player', game_id: 'game-123',
-    opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] });
+    vi.mocked(ApiClient.getPlaySession).mockResolvedValue(playSessionFixture({ id: 'sess-123', player_id: 'test-player', game_id: 'game-123',
+    opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] }));
     vi.mocked(ApiClient.getGame)
       .mockResolvedValueOnce({ variant: 'chess',
         id: 'game-123',
@@ -2619,8 +2660,8 @@ describe('PlayScreen', () => {
     vi.mocked(getQueuedMoves).mockResolvedValue([
       { sessionId: 'sess-123', move: 'e2e4', timestamp: 1 },
     ]);
-    vi.mocked(ApiClient.getPlaySession).mockResolvedValue({ id: 'sess-123', player_id: 'test-player', game_id: 'game-123',
-    opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] });
+    vi.mocked(ApiClient.getPlaySession).mockResolvedValue(playSessionFixture({ id: 'sess-123', player_id: 'test-player', game_id: 'game-123',
+    opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] }));
     vi.mocked(ApiClient.getGame).mockResolvedValue({ variant: 'chess',
       id: 'game-123',
       pgn: '1. e4 e5 *',
@@ -2778,8 +2819,8 @@ describe('PlayScreen', () => {
     vi.mocked(getQueuedMoves)
       .mockResolvedValueOnce([{ sessionId: 'sess-123', move: 'e2e4', timestamp: 1 }])
       .mockResolvedValueOnce([]);
-    const resumedSession = { id: 'sess-123', player_id: 'test-player', game_id: 'game-123',
-    opponent_config: {}, status: 'active' as const, coach_mode: false, assistance_modes: [] };
+    const resumedSession = playSessionFixture({ id: 'sess-123', player_id: 'test-player', game_id: 'game-123',
+    opponent_config: {}, status: 'active' as const, coach_mode: false, assistance_modes: [] });
     vi.mocked(ApiClient.getPlaySession)
       .mockResolvedValueOnce(resumedSession)
       .mockRejectedValueOnce(new Error('temporary failure'))
@@ -2825,8 +2866,8 @@ describe('PlayScreen', () => {
 
   it('clears an ordinary terminal saved session without loading its game or result', async () => {
     localStorage.setItem('spot64_active_play_session_id', 'sess-123');
-    vi.mocked(ApiClient.getPlaySession).mockResolvedValue({ id: 'sess-123', player_id: 'test-player', game_id: 'ordinary-ended-game',
-      opponent_config: {}, status: 'completed', coach_mode: false, assistance_modes: [] });
+    vi.mocked(ApiClient.getPlaySession).mockResolvedValue(playSessionFixture({ id: 'sess-123', player_id: 'test-player', game_id: 'ordinary-ended-game',
+      opponent_config: {}, pgn: '1. e4 0-1', result: '0-1', status: 'completed', coach_mode: false, assistance_modes: [] }));
 
     render(<PlayScreen />);
 
@@ -2870,8 +2911,8 @@ describe('PlayScreen', () => {
 
   it('retains a saved session when its game lookup fails', async () => {
     localStorage.setItem('spot64_active_play_session_id', 'sess-123');
-    vi.mocked(ApiClient.getPlaySession).mockResolvedValue({ id: 'sess-123', player_id: 'test-player', game_id: 'game-123',
-    opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] });
+    vi.mocked(ApiClient.getPlaySession).mockResolvedValue(playSessionFixture({ id: 'sess-123', player_id: 'test-player', game_id: 'game-123',
+    opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] }));
     vi.mocked(ApiClient.getGame).mockRejectedValue(
       new ApiRequestError('Not Found', 404),
     );
@@ -2885,15 +2926,15 @@ describe('PlayScreen', () => {
   });
 
   it('submits a board move from an initial play session', async () => {
-    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValueOnce({
+    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValueOnce(playMove({
       opponent_move: null,
       status: 'active',
-    });
+    }));
 
     render(
       <PlayScreen
-        initialSession={{ id: 'sess-123', player_id: 'test-player', game_id: 'game-123',
-        opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] }}
+        initialSession={playSessionFixture({ id: 'sess-123', player_id: 'test-player', game_id: 'game-123',
+        opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] })}
       />
     );
 
@@ -2919,17 +2960,17 @@ describe('PlayScreen', () => {
     vi.mocked(ApiClient.makePlaySessionMove).mockRejectedValueOnce(new Error('offline'));
     vi.mocked(queueMove).mockResolvedValue();
     const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    vi.mocked(ApiClient.getPlaySession).mockResolvedValue({
+    vi.mocked(ApiClient.getPlaySession).mockResolvedValue(playSessionFixture({
       id: 'sess-123', player_id: 'test-player', game_id: 'game-123',
       opponent_config: {}, status: 'active', coach_mode: true, assistance_modes: [],
-    });
+    }));
     vi.mocked(ApiClient.getGame).mockResolvedValue({ variant: 'chess',
       id: 'game-123', pgn: '1. e4 e5 *', white: 'test-player', black: 'Stockfish', result: '*',
     });
 
     render(
       <PlayScreen
-        initialSession={{
+        initialSession={playSessionFixture({
           id: 'sess-123',
           player_id: 'test-player',
           game_id: 'game-123',
@@ -2937,7 +2978,7 @@ describe('PlayScreen', () => {
           status: 'active',
           coach_mode: true,
           assistance_modes: [],
-        }}
+        })}
       />,
     );
     await act(async () => {
@@ -2952,15 +2993,15 @@ describe('PlayScreen', () => {
         new CustomEvent(QUEUED_MOVE_SYNC_SUCCEEDED, {
           detail: {
             queuedMove: { sessionId: 'sess-123', move: 'e2e4', timestamp: 1 },
-            response: {
+            response: playMove({
               opponent_move: 'e7e5',
               status: 'active',
-              critical_interruption: {
+              critical_interruption: criticalInterruption({
                 lesson: serverLesson,
                 opportunity_id: 'opportunity-123',
                 study_session_id: 'study-123',
-              },
-            },
+              }),
+            }),
           },
         }),
       );
@@ -2978,7 +3019,7 @@ describe('PlayScreen', () => {
         new CustomEvent(QUEUED_MOVE_SYNC_SUCCEEDED, {
           detail: {
             queuedMove: { sessionId: 'sess-123', move: 'e2e4', timestamp: 2 },
-            response: { opponent_move: null, status: 'active', critical_interruption: null },
+            response: playMove({ opponent_move: null, status: 'active', critical_interruption: null }),
           },
         }),
       );
@@ -3004,7 +3045,7 @@ describe('PlayScreen', () => {
   it('retains a queued interruption when the canonical board needs refresh', async () => {
     localStorage.setItem('spot64_active_play_session_id', 'sess-123');
     const queuedMove = { sessionId: 'sess-123', move: 'e2e4', timestamp: 1 };
-    const resumedSession = {
+    const resumedSession = playSessionFixture({
       id: 'sess-123',
       player_id: 'test-player',
       game_id: 'game-123',
@@ -3012,7 +3053,7 @@ describe('PlayScreen', () => {
       status: 'active' as const,
       coach_mode: true,
       assistance_modes: [],
-    };
+    });
     vi.mocked(getQueuedMoves).mockResolvedValueOnce([queuedMove]).mockResolvedValueOnce([]);
     vi.mocked(ApiClient.getPlaySession).mockResolvedValue(resumedSession);
     vi.mocked(ApiClient.getGame)
@@ -3029,15 +3070,15 @@ describe('PlayScreen', () => {
         new CustomEvent(QUEUED_MOVE_SYNC_SUCCEEDED, {
           detail: {
             queuedMove,
-            response: {
+            response: playMove({
               opponent_move: 'e7e5',
               status: 'active',
-              critical_interruption: {
+              critical_interruption: criticalInterruption({
                 lesson: serverLesson,
                 opportunity_id: 'opportunity-123',
                 study_session_id: 'study-123',
-              },
-            },
+              }),
+            }),
           },
         }),
       );
@@ -3062,19 +3103,19 @@ describe('PlayScreen', () => {
   });
 
   it('keeps a coach interruption locked while an online canonical refresh is pending', async () => {
-    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValueOnce({
+    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValueOnce(playMove({
       opponent_move: 'e2e4',
       status: 'active',
-      critical_interruption: {
+      critical_interruption: criticalInterruption({
         lesson: serverLesson,
         opportunity_id: 'opportunity-123',
         study_session_id: 'study-123',
-      },
-    });
+      }),
+    }));
 
     render(
       <PlayScreen
-        initialSession={{
+        initialSession={playSessionFixture({
           id: 'sess-123',
           player_id: 'test-player',
           game_id: 'game-123',
@@ -3082,7 +3123,7 @@ describe('PlayScreen', () => {
           status: 'active',
           coach_mode: true,
           assistance_modes: [],
-        }}
+        })}
       />,
     );
     await waitFor(() => {
@@ -3104,17 +3145,17 @@ describe('PlayScreen', () => {
   });
 
   it('marks the session completed after an opponent checkmate', async () => {
-    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValueOnce({
+    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValueOnce(playMove({
       opponent_move: 'd8h4',
       status: 'completed',
-    });
+    }));
     localStorage.setItem('spot64_active_play_session_id', 'sess-123');
 
     render(
       <PlayScreen
         initialFen="rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2"
-        initialSession={{ id: 'sess-123', player_id: 'test-player', game_id: 'game-123',
-        opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] }}
+        initialSession={playSessionFixture({ id: 'sess-123', player_id: 'test-player', game_id: 'game-123',
+        opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] })}
       />,
     );
 
@@ -3139,13 +3180,13 @@ describe('PlayScreen', () => {
 
   it('restores Chessground to the player turn after an opponent response', async () => {
     vi.mocked(ApiClient.makePlaySessionMove)
-      .mockResolvedValueOnce({ opponent_move: 'e7e5', status: 'active' })
-      .mockResolvedValueOnce({ opponent_move: 'b8c6', status: 'active' });
+      .mockResolvedValueOnce(playMove({ opponent_move: 'e7e5', status: 'active' }))
+      .mockResolvedValueOnce(playMove({ opponent_move: 'b8c6', status: 'active' }));
 
     render(
       <PlayScreen
-        initialSession={{ id: 'sess-123', player_id: 'test-player', game_id: 'game-123',
-        opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] }}
+        initialSession={playSessionFixture({ id: 'sess-123', player_id: 'test-player', game_id: 'game-123',
+        opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] })}
       />,
     );
 
@@ -3175,15 +3216,15 @@ describe('PlayScreen', () => {
   });
 
   it('preserves the confirmed board after an invalid local move', async () => {
-    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValueOnce({
+    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValueOnce(playMove({
       opponent_move: 'e7e5',
       status: 'active',
-    });
+    }));
 
     render(
       <PlayScreen
-        initialSession={{ id: 'sess-123', player_id: 'test-player', game_id: 'game-123',
-        opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] }}
+        initialSession={playSessionFixture({ id: 'sess-123', player_id: 'test-player', game_id: 'game-123',
+        opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] })}
       />,
     );
 
@@ -3212,23 +3253,23 @@ describe('PlayScreen', () => {
   });
 
   it('renders only a server-created interruption in coach mode', async () => {
-    vi.mocked(ApiClient.createPlaySession).mockResolvedValue({
+    vi.mocked(ApiClient.createPlaySession).mockResolvedValue(playSessionFixture({
       id: 'sess-123',
       player_id: 'test-player',
       status: 'active',
       opponent_config: {},
       coach_mode: true,
       assistance_modes: [],
-    });
-    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue({
-      opponent_move: null,
+    }));
+    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue(playMove({
+      opponent_move: 'e7e5',
       status: 'active',
-      critical_interruption: {
+      critical_interruption: criticalInterruption({
         lesson: serverLesson,
         opportunity_id: 'opportunity-123',
         study_session_id: 'study-123',
-      },
-    });
+      }),
+    }));
 
     render(<PlayScreen />);
     fireEvent.click(screen.getByTestId('coach-mode-toggle'));
@@ -3266,25 +3307,25 @@ describe('PlayScreen', () => {
     fireEvent.click(screen.getByTestId('complete-critical-review'));
     expect(chessgroundMock.set).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        movable: expect.objectContaining({ color: 'black', dests: expect.any(Map) }),
+        movable: expect.objectContaining({ color: 'white', dests: expect.any(Map) }),
       }),
     );
   });
 
   it('does not render an interruption when coach mode receives no server context', async () => {
-    vi.mocked(ApiClient.createPlaySession).mockResolvedValue({
+    vi.mocked(ApiClient.createPlaySession).mockResolvedValue(playSessionFixture({
       id: 'sess-123',
       player_id: 'test-player',
       status: 'active',
       coach_mode: true,
       assistance_modes: [],
       opponent_config: {},
-    });
-    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue({
+    }));
+    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue(playMove({
       opponent_move: null,
       status: 'active',
       critical_interruption: null,
-    });
+    }));
 
     render(<PlayScreen />);
     fireEvent.click(screen.getByTestId('coach-mode-toggle'));
@@ -3298,23 +3339,23 @@ describe('PlayScreen', () => {
   });
 
   it('ignores interruption context on a non-coach session', async () => {
-    vi.mocked(ApiClient.createPlaySession).mockResolvedValue({
+    vi.mocked(ApiClient.createPlaySession).mockResolvedValue(playSessionFixture({
       id: 'sess-123',
       player_id: 'test-player',
       status: 'active',
       coach_mode: false,
       assistance_modes: [],
       opponent_config: {},
-    });
-    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue({
-      opponent_move: null,
+    }));
+    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue(playMove({
+      opponent_move: 'e7e5',
       status: 'active',
-      critical_interruption: {
+      critical_interruption: criticalInterruption({
         lesson: serverLesson,
         opportunity_id: 'unexpected-opportunity',
         study_session_id: 'unexpected-study-session',
-      },
-    });
+      }),
+    }));
 
     render(<PlayScreen />);
     fireEvent.click(screen.getByTestId('start-btn'));
@@ -3327,7 +3368,7 @@ describe('PlayScreen', () => {
     expect(screen.queryByTestId('critical-moment-review')).toBeNull();
     expect(chessgroundMock.set).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        movable: expect.objectContaining({ color: 'black', dests: expect.any(Map) }),
+        movable: expect.objectContaining({ color: 'white', dests: expect.any(Map) }),
       }),
     );
   });
@@ -3336,8 +3377,8 @@ describe('PlayScreen', () => {
     render(
       <PlayScreen
         initialFen="rnbqkbnr/pppppppp/8/8/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
-        initialSession={{ id: 'sess-123', player_id: 'test-player', game_id: 'game-123',
-        opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] }}
+        initialSession={playSessionFixture({ id: 'sess-123', player_id: 'test-player', game_id: 'game-123',
+        player_color: 'black', opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] })}
       />
     );
 
@@ -3359,9 +3400,9 @@ describe('PlayScreen', () => {
     });
   });
   it('uses server bot names and sends selected level and color, applying Black opening move', async () => {
-    vi.mocked(ApiClient.createPlaySession).mockResolvedValue({ id: 'black-start', player_id: 'test-player',
+    vi.mocked(ApiClient.createPlaySession).mockResolvedValue(playSessionFixture({ id: 'black-start', player_id: 'test-player',
       opponent_config: { player_color: 'black' }, player_color: 'black', opponent_move: 'e2e4',
-      status: 'active', coach_mode: false, assistance_modes: [] });
+      status: 'active', coach_mode: false, assistance_modes: [] }));
     render(<PlayScreen />);
     await screen.findByRole('option', { name: '8. Server expert' });
     fireEvent.change(screen.getByTestId('player-id-input'), { target: { value: 'test-player' } });
@@ -3381,8 +3422,8 @@ describe('PlayScreen', () => {
   });
 
   it('offers random color without guessing the server chosen color', async () => {
-    vi.mocked(ApiClient.createPlaySession).mockResolvedValue({ id: 'random-start', player_id: 'test-player',
-      opponent_config: {}, player_color: 'black', opponent_move: 'd2d4', status: 'active', coach_mode: false, assistance_modes: [] });
+    vi.mocked(ApiClient.createPlaySession).mockResolvedValue(playSessionFixture({ id: 'random-start', player_id: 'test-player',
+      opponent_config: {}, player_color: 'black', opponent_move: 'd2d4', status: 'active', coach_mode: false, assistance_modes: [] }));
     render(<PlayScreen />);
     fireEvent.change(screen.getByTestId('player-id-input'), { target: { value: 'test-player' } });
     fireEvent.change(screen.getByTestId('player-color-select'), { target: { value: 'random' } });
@@ -3395,11 +3436,11 @@ describe('PlayScreen', () => {
 
   it('reloads persisted Black orientation and permits only human moves and resignation', async () => {
     localStorage.setItem('spot64_active_play_session_id', 'reload-black');
-    const session: PlaySessionRead = { id: 'reload-black', player_id: 'test-player', game_id: 'black-game',
-      opponent_config: { player_color: 'black' }, status: 'active', coach_mode: false, assistance_modes: [] };
+    const session: PlaySessionRead = playSessionFixture({ id: 'reload-black', player_id: 'test-player', game_id: 'black-game', player_color: 'black', pgn: '1. e4',
+      opponent_config: { player_color: 'black' }, status: 'active', coach_mode: false, assistance_modes: [] });
     vi.mocked(ApiClient.getPlaySession).mockResolvedValue(session);
     vi.mocked(ApiClient.getGame).mockResolvedValue({ variant: 'chess', id: 'black-game', pgn: '1. e4', white: 'bot', black: 'human', result: '*' });
-    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue({ opponent_move: 'g1f3', status: 'active' });
+    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue(playMove({ opponent_move: 'g1f3', status: 'active' }));
     vi.mocked(ApiClient.resignPlaySession).mockResolvedValue({ ...session, status: 'completed' });
     render(<PlayScreen />);
     await screen.findByTestId('session-info');
@@ -3414,8 +3455,8 @@ describe('PlayScreen', () => {
   });
 
   it('allows only Black premoves, not bot moves, while an explicit Black session awaits the bot', async () => {
-    render(<PlayScreen initialSession={{ id: 'black-wait', player_id: 'test-player', opponent_config: {},
-      player_color: 'black', status: 'active', coach_mode: false, assistance_modes: [] }} />);
+    render(<PlayScreen initialSession={playSessionFixture({ id: 'black-wait', player_id: 'test-player', opponent_config: {},
+      player_color: 'black', status: 'active', coach_mode: false, assistance_modes: [] })} />);
     expect(chessgroundMock.set).toHaveBeenLastCalledWith(expect.objectContaining({ orientation: 'black',
       movable: expect.objectContaining({ color: 'black', dests: undefined }), premovable: { enabled: true } }));
     await act(async () => { await getRegisteredMoveHandler()('e2', 'e4'); });
@@ -3424,9 +3465,9 @@ describe('PlayScreen', () => {
   });
 
   it('takes back a pair and reloads the authoritative game', async () => {
-    const session: PlaySessionRead = { id: 'undo', player_id: 'test-player', game_id: 'undo-game',
-      player_color: 'white', opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] };
-    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue({ opponent_move: 'e7e5', status: 'active' });
+    const session: PlaySessionRead = playSessionFixture({ id: 'undo', player_id: 'test-player', game_id: 'undo-game',
+      player_color: 'white', opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] });
+    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue(playMove({ opponent_move: 'e7e5', status: 'active' }));
     vi.mocked(ApiClient.takebackPlaySession).mockResolvedValue(session);
     vi.mocked(ApiClient.getGame).mockResolvedValue({ variant: 'chess', id: 'undo-game', pgn: '', white: 'human', black: 'bot', result: '*' });
     render(<PlayScreen initialSession={session} />);
@@ -3441,9 +3482,9 @@ describe('PlayScreen', () => {
   });
 
   it('refuses takeback when an offline move is queued, in both UI and handler', async () => {
-    const session: PlaySessionRead = { id: 'queued-undo', player_id: 'test-player', game_id: 'queued-game',
-      opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] };
-    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue({ opponent_move: 'e7e5', status: 'active' });
+    const session: PlaySessionRead = playSessionFixture({ id: 'queued-undo', player_id: 'test-player', game_id: 'queued-game',
+      opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] });
+    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue(playMove({ opponent_move: 'e7e5', status: 'active' }));
     render(<PlayScreen initialSession={session} />);
     await act(async () => { await getRegisteredMoveHandler()('e2', 'e4'); });
     await waitFor(() => expect(screen.getByTestId('takeback-btn')).toBeEnabled());
@@ -3461,15 +3502,15 @@ describe('PlayScreen', () => {
   });
 
   it('does not offer takeback in coach mode', () => {
-    render(<PlayScreen initialSession={{ id: 'coach-undo', player_id: 'test-player', opponent_config: {},
-      status: 'active', coach_mode: true, assistance_modes: [] }} />);
+    render(<PlayScreen initialSession={playSessionFixture({ id: 'coach-undo', player_id: 'test-player', opponent_config: {},
+      status: 'active', coach_mode: true, assistance_modes: [] })} />);
     expect(screen.queryByTestId('takeback-btn')).not.toBeInTheDocument();
   });
 
   it('disables takeback after a live offline move is queued', async () => {
-    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValueOnce({ opponent_move: 'e7e5', status: 'active' });
-    render(<PlayScreen initialSession={{ id: 'live-offline', player_id: 'test-player',
-      opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] }} />);
+    vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValueOnce(playMove({ opponent_move: 'e7e5', status: 'active' }));
+    render(<PlayScreen initialSession={playSessionFixture({ id: 'live-offline', player_id: 'test-player',
+      opponent_config: {}, status: 'active', coach_mode: false, assistance_modes: [] })} />);
     await act(async () => { await getRegisteredMoveHandler()('e2', 'e4'); });
     await waitFor(() => expect(screen.getByTestId('takeback-btn')).toBeEnabled());
     const offline = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);

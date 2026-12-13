@@ -8,11 +8,12 @@ const pattern: DiagnosisPatternRead = {
   diagnosis: 'board_awareness.hanging_piece', name: 'Hanging piece', template: 'A piece is left undefended.',
   occurrence_count: 3, game_ids: ['one', 'two', 'three'], evidence_references: ['evidence'],
   total_occurrences: 4, scored_occurrences: 3, observed_loss: 0.6,
+  practice_themes: [],
   supporting_moves: [{ game_id: 'one', ply: 7, lesson_id: 'lesson-one', loss: 0.2 }],
 };
 const patterns: PatternsReport = {
   player_id: 'owner', minimum_occurrences: 3, eligible_game_count: 5,
-  status: 'recurring_diagnosis', recurring_diagnoses: [pattern],
+  status: 'recurring_diagnosis', recurring_diagnoses: [pattern], skill_moves: {},
 };
 const target: HabitTargetRead = {
   id: 'target-one', code: pattern.diagnosis, status: 'practicing', practice_count: 1,

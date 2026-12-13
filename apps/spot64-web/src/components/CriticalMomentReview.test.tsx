@@ -34,12 +34,12 @@ const mockLesson: LessonSpec = {
   source: { kind: 'player_game', fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' },
   diagnosis: { primary: 'test', secondary: [], confidence: 1, evidence_refs: [] },
   objective: { type: 'test', instruction: 'Find the best move' },
-  interaction: { input: 'move', maximum_attempts: 1, accepted_moves: [] },
+  interaction: { input: 'move', maximum_attempts: 1, accepted_moves: [], solution: [] },
   hints: [
-    { level: 1, kind: 'prompt', text: 'Hint 1' },
-    { level: 2, kind: 'prompt', text: 'Hint 2', visualizations: [{ command: 'highlight', description: 'square' }] }
+    { level: 1, kind: 'prompt', text: 'Hint 1', squares: [], visualizations: [] },
+    { level: 2, kind: 'prompt', text: 'Hint 2', squares: [], visualizations: [{ command: 'highlight_square', description: 'square', square: 'e4' }] }
   ],
-  explanation: { text: "Protect your king. The engine's mating line is: Kc2 Ka2 Qa7#." },
+  explanation: { text: "Protect your king. The engine's mating line is: Kc2 Ka2 Qa7#.", claims: [], deterministic_text: null, visualizations: [] },
   verification: { status: 'verified', engine: 'e', engine_binary_digest: 'd', nodes: 1, multipv: 1, verified_at: 'now' },
   mastery: { skill_key: 'key', delta: 0.1 }
 };
@@ -164,6 +164,7 @@ describe('CriticalMomentReview', () => {
       grading_status: 'verified',
       profile_update_result: 'applied',
       attempts_used: 1,
+      reply_uci: null,
     });
     render(
       <CriticalMomentReview
@@ -196,19 +197,20 @@ describe('CriticalMomentReview', () => {
   });
 
   it.each([true, false])('keeps the ladder inside three attempts (final success: %s)', async (success) => {
-    const drawings = [1, 2, 3].map(level => [{
-      command: level === 3 ? 'draw_arrow' : 'highlight_square',
-      description: `Drawing ${level}`, square: 'd5', origin: 'd5', target: 'c7',
-    }]);
-    const lesson = {
+    const drawings: LessonSpec['hints'][number]['visualizations'][] = [
+      [{ command: 'highlight_square', description: 'Drawing 1', square: 'd5' }],
+      [{ command: 'highlight_square', description: 'Drawing 2', square: 'd5' }],
+      [{ command: 'draw_arrow', description: 'Drawing 3', origin: 'd5', target: 'c7' }],
+    ];
+    const lesson: LessonSpec = {
       ...mockLesson,
       interaction: { ...mockLesson.interaction, maximum_attempts: 3 },
       hints: [1, 2, 3].map((level, index) => ({
-        level, kind: 'hint', text: `Ladder ${level}`, visualizations: drawings[index],
+        level, kind: 'hint', text: `Ladder ${level}`, squares: [], visualizations: drawings[index],
       })),
-      explanation: { text: 'Final explanation', visualizations: drawings[2] },
+      explanation: { text: 'Final explanation', claims: [], deterministic_text: null, visualizations: drawings[2] },
     };
-    const result = { id: 'attempt', success: false, grading_status: 'verified', profile_update_result: 'applied', attempts_used: 1 };
+    const result = { id: 'attempt', success: false, grading_status: 'verified', profile_update_result: 'applied', attempts_used: 1, reply_uci: null };
     const record = vi.spyOn(ApiClient, 'recordLessonAttempt')
       .mockResolvedValueOnce(result).mockResolvedValueOnce({ ...result, attempts_used: 2 })
       .mockResolvedValueOnce({ ...result, success, attempts_used: 3 });

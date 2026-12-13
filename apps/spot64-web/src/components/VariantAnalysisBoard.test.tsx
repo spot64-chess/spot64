@@ -13,7 +13,7 @@ const fixtures = positions as unknown as Record<string, Record<string, VariantPo
 describe('VariantAnalysisBoard', () => {
   beforeEach(() => {
     vi.spyOn(client, 'ensurePlayerAuthorization').mockResolvedValue('player-1');
-    vi.spyOn(ApiClient, 'variantPosition').mockImplementation(async (_player, { variant, moves }) => {
+    vi.spyOn(ApiClient, 'variantPosition').mockImplementation(async (_player, { variant, moves = [] }) => {
       const read = fixtures[variant][moves.join(' ')];
       if (!read) throw new ApiRequestError(`No fixture for ${moves.join(' ')}`, 422);
       return read;
