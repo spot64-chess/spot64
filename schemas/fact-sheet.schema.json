@@ -1,0 +1,1284 @@
+{
+  "$defs": {
+    "BoardFactSheet": {
+      "additionalProperties": false,
+      "description": "Every fact an Analysis Board request may state; scores are from the side to move.",
+      "properties": {
+        "schema_version": {
+          "const": "fact-sheet/1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "kind": {
+          "const": "board",
+          "title": "Kind",
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/BoardPosition"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/BoardLine"
+          },
+          "minItems": 1,
+          "title": "Lines",
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "kind",
+        "position",
+        "lines"
+      ],
+      "title": "BoardFactSheet",
+      "type": "object"
+    },
+    "BoardLine": {
+      "additionalProperties": false,
+      "properties": {
+        "line_id": {
+          "description": "Stable fact ID; never renumbered.",
+          "title": "Line Id",
+          "type": "string"
+        },
+        "rank": {
+          "description": "1 is the top line, which is never trimmed.",
+          "minimum": 1,
+          "title": "Rank",
+          "type": "integer"
+        },
+        "uci": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Uci",
+          "type": "array"
+        },
+        "moves": {
+          "items": {
+            "$ref": "#/$defs/SheetMove"
+          },
+          "minItems": 1,
+          "title": "Moves",
+          "type": "array"
+        },
+        "evaluation_change": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SheetEvaluationChange"
+            },
+            {
+              "$ref": "#/$defs/Unavailable"
+            }
+          ],
+          "title": "Evaluation Change"
+        },
+        "evaluation": {
+          "description": "Engine score of the line, side to move.",
+          "discriminator": {
+            "mapping": {
+              "centipawns": "#/$defs/CentipawnEvaluation",
+              "mate": "#/$defs/MateEvaluation",
+              "unavailable": "#/$defs/Unavailable"
+            },
+            "propertyName": "status"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/CentipawnEvaluation"
+            },
+            {
+              "$ref": "#/$defs/MateEvaluation"
+            },
+            {
+              "$ref": "#/$defs/Unavailable"
+            }
+          ],
+          "title": "Evaluation"
+        },
+        "difference_from_best_cp": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Unavailable"
+            }
+          ],
+          "description": "Top line's score minus this line's; unavailable unless both are centipawns.",
+          "title": "Difference From Best Cp"
+        },
+        "depth": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Unavailable"
+            }
+          ],
+          "title": "Depth"
+        },
+        "seldepth": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Unavailable"
+            }
+          ],
+          "title": "Seldepth"
+        },
+        "wdl": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "$ref": "#/$defs/Unavailable"
+            }
+          ],
+          "description": "Win, draw, loss per mille for the side to move.",
+          "title": "Wdl"
+        },
+        "outcome": {
+          "$ref": "#/$defs/LineOutcome"
+        },
+        "factors": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FactorFacts"
+            },
+            {
+              "$ref": "#/$defs/Unavailable"
+            }
+          ],
+          "description": "Factor changes of this line against the top line.",
+          "title": "Factors"
+        }
+      },
+      "required": [
+        "line_id",
+        "rank",
+        "uci",
+        "moves",
+        "evaluation_change",
+        "evaluation",
+        "difference_from_best_cp",
+        "depth",
+        "seldepth",
+        "wdl",
+        "outcome",
+        "factors"
+      ],
+      "title": "BoardLine",
+      "type": "object"
+    },
+    "BoardPosition": {
+      "additionalProperties": false,
+      "properties": {
+        "fen": {
+          "title": "Fen",
+          "type": "string"
+        },
+        "variant": {
+          "enum": [
+            "chess",
+            "crazyhouse",
+            "3check",
+            "atomic",
+            "antichess",
+            "kingofthehill",
+            "horde",
+            "racingkings"
+          ],
+          "title": "Variant",
+          "type": "string"
+        },
+        "side_to_move": {
+          "enum": [
+            "white",
+            "black"
+          ],
+          "title": "Side To Move",
+          "type": "string"
+        },
+        "material": {
+          "$ref": "#/$defs/Material"
+        },
+        "evaluation": {
+          "description": "Top line's engine score, side to move.",
+          "discriminator": {
+            "mapping": {
+              "centipawns": "#/$defs/CentipawnEvaluation",
+              "mate": "#/$defs/MateEvaluation",
+              "unavailable": "#/$defs/Unavailable"
+            },
+            "propertyName": "status"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/CentipawnEvaluation"
+            },
+            {
+              "$ref": "#/$defs/MateEvaluation"
+            },
+            {
+              "$ref": "#/$defs/Unavailable"
+            }
+          ],
+          "title": "Evaluation"
+        }
+      },
+      "required": [
+        "fen",
+        "variant",
+        "side_to_move",
+        "material",
+        "evaluation"
+      ],
+      "title": "BoardPosition",
+      "type": "object"
+    },
+    "CentipawnEvaluation": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "const": "centipawns",
+          "title": "Status",
+          "type": "string"
+        },
+        "centipawns": {
+          "description": "From the document's point of view (the learner in a lesson, the side to move on the Analysis Board): positive favours that side.",
+          "title": "Centipawns",
+          "type": "integer"
+        },
+        "source": {
+          "enum": [
+            "fast_pass",
+            "reply_pass",
+            "focused_pass",
+            "mate_source_pass",
+            "analysis_board_pass",
+            "line_pass"
+          ],
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "centipawns",
+        "source"
+      ],
+      "title": "CentipawnEvaluation",
+      "type": "object"
+    },
+    "EvidenceFacts": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence_id": {
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "claim": {
+          "title": "Claim",
+          "type": "string"
+        },
+        "line_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Line Ids",
+          "type": "array"
+        },
+        "pieces": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EvidencePiece"
+          },
+          "title": "Pieces",
+          "type": "array"
+        },
+        "squares": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Squares",
+          "type": "array"
+        },
+        "tactic": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tactic"
+        },
+        "mate_in": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mate In"
+        },
+        "material_gain": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Pawn units won by the line.",
+          "title": "Material Gain"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "kind",
+        "claim"
+      ],
+      "title": "EvidenceFacts",
+      "type": "object"
+    },
+    "EvidencePiece": {
+      "additionalProperties": false,
+      "properties": {
+        "square": {
+          "pattern": "^[a-h][1-8]$",
+          "title": "Square",
+          "type": "string"
+        },
+        "piece": {
+          "enum": [
+            "pawn",
+            "knight",
+            "bishop",
+            "rook",
+            "queen",
+            "king"
+          ],
+          "title": "Piece",
+          "type": "string"
+        },
+        "colour": {
+          "enum": [
+            "white",
+            "black"
+          ],
+          "title": "Colour",
+          "type": "string"
+        },
+        "role": {
+          "description": "Evidence payload field naming this piece.",
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "square",
+        "piece",
+        "colour",
+        "role"
+      ],
+      "title": "EvidencePiece",
+      "type": "object"
+    },
+    "FactorChange": {
+      "additionalProperties": false,
+      "description": "A factor change that passed its threshold and agrees with the engine.",
+      "properties": {
+        "key": {
+          "description": "Slot key, for example king_safety.",
+          "title": "Key",
+          "type": "string"
+        },
+        "name": {
+          "description": "Plain name, for example king safety.",
+          "title": "Name",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "group",
+            "term"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "guide_name": {
+          "description": "Group or part name in the Stockfish Evaluation Guide.",
+          "title": "Guide Name",
+          "type": "string"
+        },
+        "compared_with": {
+          "description": "before: the position before the mistake; best: after the best move's line (Analysis Board: after line 1).",
+          "enum": [
+            "before",
+            "best"
+          ],
+          "title": "Compared With",
+          "type": "string"
+        },
+        "change_pawns": {
+          "description": "Played point minus the reference point, learner's view (Analysis Board: the side to move), pawns.",
+          "title": "Change Pawns",
+          "type": "number"
+        }
+      },
+      "required": [
+        "key",
+        "name",
+        "kind",
+        "guide_name",
+        "compared_with",
+        "change_pawns"
+      ],
+      "title": "FactorChange",
+      "type": "object"
+    },
+    "FactorFacts": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "description": "Factor module version.",
+          "title": "Source",
+          "type": "string"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/FactorPoint"
+          },
+          "title": "Points",
+          "type": "array"
+        },
+        "engine_swing_cp": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Engine score after the mistake minus before it, learner's view (Analysis Board: the side to move); mates count as large scores. Absent: no factor fact (the engine gave no direction).",
+          "title": "Engine Swing Cp"
+        },
+        "swings": {
+          "default": [],
+          "description": "The swing each comparison used; absent when not recorded.",
+          "items": {
+            "$ref": "#/$defs/FactorSwing"
+          },
+          "title": "Swings",
+          "type": "array"
+        },
+        "changes": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/FactorChange"
+          },
+          "title": "Changes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "source",
+        "points"
+      ],
+      "title": "FactorFacts",
+      "type": "object"
+    },
+    "FactorPoint": {
+      "additionalProperties": false,
+      "description": "One measured position, reached by ``uci`` from the position before the mistake.\n\nAnalysis Board: ``best`` is line 1 and ``line`` the explained line, both from\nthe board position.",
+      "properties": {
+        "point": {
+          "enum": [
+            "before",
+            "played",
+            "best",
+            "line"
+          ],
+          "title": "Point",
+          "type": "string"
+        },
+        "uci": {
+          "default": [],
+          "description": "Moves from the position before the mistake to this position.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Uci",
+          "type": "array"
+        },
+        "quiet": {
+          "default": true,
+          "description": "False: no quiet position within the ply limit (not measured).",
+          "title": "Quiet",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "point"
+      ],
+      "title": "FactorPoint",
+      "type": "object"
+    },
+    "FactorSwing": {
+      "additionalProperties": false,
+      "description": "The engine swing a comparison's sign rule used.",
+      "properties": {
+        "compared_with": {
+          "enum": [
+            "before",
+            "best"
+          ],
+          "title": "Compared With",
+          "type": "string"
+        },
+        "swing_cp": {
+          "description": "Engine score at the played (board: line) point minus the score at the reference point, learner's view (Analysis Board: the side to move); mates count as large scores.",
+          "title": "Swing Cp",
+          "type": "integer"
+        },
+        "source": {
+          "description": "points: per-move evaluations at both measured positions; mistake: the position scores were unknown, so engine_swing_cp.",
+          "enum": [
+            "points",
+            "mistake"
+          ],
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "compared_with",
+        "swing_cp",
+        "source"
+      ],
+      "title": "FactorSwing",
+      "type": "object"
+    },
+    "LessonFactSheet": {
+      "additionalProperties": false,
+      "description": "Every fact a lesson request may state; scores are from the learner's point of view.",
+      "properties": {
+        "schema_version": {
+          "const": "fact-sheet/1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "kind": {
+          "const": "lesson",
+          "title": "Kind",
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/LessonPosition"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceFacts"
+          },
+          "minItems": 1,
+          "title": "Evidence",
+          "type": "array"
+        },
+        "lines": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/LessonLine"
+          },
+          "title": "Lines",
+          "type": "array"
+        },
+        "factors": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FactorFacts"
+            },
+            {
+              "$ref": "#/$defs/Unavailable"
+            }
+          ],
+          "title": "Factors"
+        }
+      },
+      "required": [
+        "schema_version",
+        "kind",
+        "position",
+        "evidence",
+        "factors"
+      ],
+      "title": "LessonFactSheet",
+      "type": "object"
+    },
+    "LessonLine": {
+      "additionalProperties": false,
+      "properties": {
+        "line_id": {
+          "description": "Stable fact ID; never renumbered.",
+          "title": "Line Id",
+          "type": "string"
+        },
+        "rank": {
+          "description": "1 is the top line, which is never trimmed.",
+          "minimum": 1,
+          "title": "Rank",
+          "type": "integer"
+        },
+        "uci": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Uci",
+          "type": "array"
+        },
+        "moves": {
+          "items": {
+            "$ref": "#/$defs/SheetMove"
+          },
+          "minItems": 1,
+          "title": "Moves",
+          "type": "array"
+        },
+        "evaluation_change": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SheetEvaluationChange"
+            },
+            {
+              "$ref": "#/$defs/Unavailable"
+            }
+          ],
+          "title": "Evaluation Change"
+        },
+        "origins": {
+          "description": "Evidence payload fields.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Origins",
+          "type": "array"
+        },
+        "begins_with_played_move": {
+          "default": false,
+          "title": "Begins With Played Move",
+          "type": "boolean"
+        },
+        "full_plies": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Plies in the engine line when it was cut to the plies shown; null if uncut.",
+          "title": "Full Plies"
+        }
+      },
+      "required": [
+        "line_id",
+        "rank",
+        "uci",
+        "moves",
+        "evaluation_change",
+        "origins"
+      ],
+      "title": "LessonLine",
+      "type": "object"
+    },
+    "LessonPosition": {
+      "additionalProperties": false,
+      "properties": {
+        "fen": {
+          "title": "Fen",
+          "type": "string"
+        },
+        "side_to_move": {
+          "description": "The learner, who made the mistake.",
+          "enum": [
+            "white",
+            "black"
+          ],
+          "title": "Side To Move",
+          "type": "string"
+        },
+        "material": {
+          "$ref": "#/$defs/Material"
+        },
+        "played_move": {
+          "$ref": "#/$defs/SheetMove"
+        },
+        "best_move": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SheetMove"
+            },
+            {
+              "$ref": "#/$defs/Unavailable"
+            }
+          ],
+          "title": "Best Move"
+        },
+        "evaluation_before": {
+          "discriminator": {
+            "mapping": {
+              "centipawns": "#/$defs/CentipawnEvaluation",
+              "mate": "#/$defs/MateEvaluation",
+              "unavailable": "#/$defs/Unavailable"
+            },
+            "propertyName": "status"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/CentipawnEvaluation"
+            },
+            {
+              "$ref": "#/$defs/MateEvaluation"
+            },
+            {
+              "$ref": "#/$defs/Unavailable"
+            }
+          ],
+          "title": "Evaluation Before"
+        },
+        "evaluation_after": {
+          "discriminator": {
+            "mapping": {
+              "centipawns": "#/$defs/CentipawnEvaluation",
+              "mate": "#/$defs/MateEvaluation",
+              "unavailable": "#/$defs/Unavailable"
+            },
+            "propertyName": "status"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/CentipawnEvaluation"
+            },
+            {
+              "$ref": "#/$defs/MateEvaluation"
+            },
+            {
+              "$ref": "#/$defs/Unavailable"
+            }
+          ],
+          "title": "Evaluation After"
+        },
+        "best_move_evaluation": {
+          "discriminator": {
+            "mapping": {
+              "centipawns": "#/$defs/CentipawnEvaluation",
+              "mate": "#/$defs/MateEvaluation",
+              "unavailable": "#/$defs/Unavailable"
+            },
+            "propertyName": "status"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/CentipawnEvaluation"
+            },
+            {
+              "$ref": "#/$defs/MateEvaluation"
+            },
+            {
+              "$ref": "#/$defs/Unavailable"
+            }
+          ],
+          "title": "Best Move Evaluation"
+        },
+        "evaluation_difference_cp": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Unavailable"
+            }
+          ],
+          "description": "Best-move evaluation minus played-move evaluation, learner's view.",
+          "title": "Evaluation Difference Cp"
+        },
+        "swing_cp": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Unavailable"
+            }
+          ],
+          "title": "Swing Cp"
+        },
+        "mistake_class": {
+          "$ref": "#/$defs/MistakeClass"
+        }
+      },
+      "required": [
+        "fen",
+        "side_to_move",
+        "material",
+        "played_move",
+        "best_move",
+        "evaluation_before",
+        "evaluation_after",
+        "best_move_evaluation",
+        "evaluation_difference_cp",
+        "swing_cp",
+        "mistake_class"
+      ],
+      "title": "LessonPosition",
+      "type": "object"
+    },
+    "LineOutcome": {
+      "additionalProperties": false,
+      "description": "What the whole line wins, loses or threatens, from python-chess replay.",
+      "properties": {
+        "material_change": {
+          "description": "Pawn units the side to move wins (positive) or loses (negative) over the line: captures and promotions (pawn 1, knight 3, bishop 3, rook 5, queen 9).",
+          "title": "Material Change",
+          "type": "integer"
+        },
+        "material_at_end": {
+          "$ref": "#/$defs/Material"
+        },
+        "checks_by_side_to_move": {
+          "minimum": 0,
+          "title": "Checks By Side To Move",
+          "type": "integer"
+        },
+        "checks_by_opponent": {
+          "minimum": 0,
+          "title": "Checks By Opponent",
+          "type": "integer"
+        },
+        "ends_in_checkmate": {
+          "default": false,
+          "title": "Ends In Checkmate",
+          "type": "boolean"
+        },
+        "ends_in_stalemate": {
+          "default": false,
+          "title": "Ends In Stalemate",
+          "type": "boolean"
+        },
+        "first_move_threats": {
+          "default": [],
+          "description": "new_threats of the line's first move.",
+          "items": {
+            "$ref": "#/$defs/PieceOnSquare"
+          },
+          "title": "First Move Threats",
+          "type": "array"
+        }
+      },
+      "required": [
+        "material_change",
+        "material_at_end",
+        "checks_by_side_to_move",
+        "checks_by_opponent"
+      ],
+      "title": "LineOutcome",
+      "type": "object"
+    },
+    "MateEvaluation": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "const": "mate",
+          "title": "Status",
+          "type": "string"
+        },
+        "mate_in": {
+          "description": "Full moves to mate, from the document's point of view. Positive: that side mates. Negative: that side is mated.",
+          "title": "Mate In",
+          "type": "integer"
+        },
+        "source": {
+          "enum": [
+            "fast_pass",
+            "reply_pass",
+            "focused_pass",
+            "mate_source_pass",
+            "analysis_board_pass",
+            "line_pass"
+          ],
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "mate_in",
+        "source"
+      ],
+      "title": "MateEvaluation",
+      "type": "object"
+    },
+    "Material": {
+      "additionalProperties": false,
+      "description": "Piece values pawn 1, knight 3, bishop 3, rook 5, queen 9; kings excluded.",
+      "properties": {
+        "white": {
+          "minimum": 0,
+          "title": "White",
+          "type": "integer"
+        },
+        "black": {
+          "minimum": 0,
+          "title": "Black",
+          "type": "integer"
+        },
+        "learner_advantage": {
+          "description": "Learner's material minus the opponent's (Analysis Board: the side to move's).",
+          "title": "Learner Advantage",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "white",
+        "black",
+        "learner_advantage"
+      ],
+      "title": "Material",
+      "type": "object"
+    },
+    "MistakeClass": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "name"
+      ],
+      "title": "MistakeClass",
+      "type": "object"
+    },
+    "PieceOnSquare": {
+      "additionalProperties": false,
+      "properties": {
+        "square": {
+          "pattern": "^[a-h][1-8]$",
+          "title": "Square",
+          "type": "string"
+        },
+        "piece": {
+          "enum": [
+            "pawn",
+            "knight",
+            "bishop",
+            "rook",
+            "queen",
+            "king"
+          ],
+          "title": "Piece",
+          "type": "string"
+        },
+        "colour": {
+          "enum": [
+            "white",
+            "black"
+          ],
+          "title": "Colour",
+          "type": "string"
+        }
+      },
+      "required": [
+        "square",
+        "piece",
+        "colour"
+      ],
+      "title": "PieceOnSquare",
+      "type": "object"
+    },
+    "SheetEvaluationChange": {
+      "additionalProperties": false,
+      "description": "What the line wins or loses by engine evaluation, from the stated point of view.",
+      "properties": {
+        "start": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CentipawnEvaluation"
+            },
+            {
+              "$ref": "#/$defs/MateEvaluation"
+            }
+          ],
+          "title": "Start"
+        },
+        "end": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CentipawnEvaluation"
+            },
+            {
+              "$ref": "#/$defs/MateEvaluation"
+            }
+          ],
+          "title": "End"
+        },
+        "end_ply": {
+          "description": "The line's last scored move.",
+          "minimum": 1,
+          "title": "End Ply",
+          "type": "integer"
+        },
+        "change_cp": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Unavailable"
+            }
+          ],
+          "description": "end minus start; unavailable unless both are centipawn scores.",
+          "title": "Change Cp"
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "end_ply",
+        "change_cp"
+      ],
+      "title": "SheetEvaluationChange",
+      "type": "object"
+    },
+    "SheetMove": {
+      "additionalProperties": false,
+      "properties": {
+        "ply": {
+          "description": "1 is the first move from the position before the mistake.",
+          "minimum": 1,
+          "title": "Ply",
+          "type": "integer"
+        },
+        "side": {
+          "enum": [
+            "white",
+            "black"
+          ],
+          "title": "Side",
+          "type": "string"
+        },
+        "mover": {
+          "enum": [
+            "learner",
+            "opponent"
+          ],
+          "title": "Mover",
+          "type": "string"
+        },
+        "san": {
+          "title": "San",
+          "type": "string"
+        },
+        "uci": {
+          "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+          "title": "Uci",
+          "type": "string"
+        },
+        "piece": {
+          "enum": [
+            "pawn",
+            "knight",
+            "bishop",
+            "rook",
+            "queen",
+            "king"
+          ],
+          "title": "Piece",
+          "type": "string"
+        },
+        "captures": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PieceOnSquare"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Absent: no capture."
+        },
+        "check": {
+          "default": false,
+          "title": "Check",
+          "type": "boolean"
+        },
+        "checkmate": {
+          "default": false,
+          "title": "Checkmate",
+          "type": "boolean"
+        },
+        "promotion": {
+          "anyOf": [
+            {
+              "enum": [
+                "pawn",
+                "knight",
+                "bishop",
+                "rook",
+                "queen",
+                "king"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Promotion"
+        },
+        "castling": {
+          "anyOf": [
+            {
+              "enum": [
+                "kingside",
+                "queenside"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Castling"
+        },
+        "material_after": {
+          "$ref": "#/$defs/Material"
+        },
+        "new_threats": {
+          "default": [],
+          "description": "Opponent-of-mover pieces (not kings) attacked by the mover and not defended after this move that were not attacked-and-undefended before it.",
+          "items": {
+            "$ref": "#/$defs/PieceOnSquare"
+          },
+          "title": "New Threats",
+          "type": "array"
+        },
+        "evaluation_after": {
+          "discriminator": {
+            "mapping": {
+              "centipawns": "#/$defs/CentipawnEvaluation",
+              "mate": "#/$defs/MateEvaluation",
+              "unavailable": "#/$defs/Unavailable"
+            },
+            "propertyName": "status"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/CentipawnEvaluation"
+            },
+            {
+              "$ref": "#/$defs/MateEvaluation"
+            },
+            {
+              "$ref": "#/$defs/Unavailable"
+            }
+          ],
+          "title": "Evaluation After"
+        }
+      },
+      "required": [
+        "ply",
+        "side",
+        "mover",
+        "san",
+        "uci",
+        "piece",
+        "material_after",
+        "evaluation_after"
+      ],
+      "title": "SheetMove",
+      "type": "object"
+    },
+    "Unavailable": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "const": "unavailable",
+          "description": "No engine search or measurement produced this value. State nothing about it.",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "Unavailable",
+      "type": "object"
+    }
+  },
+  "discriminator": {
+    "mapping": {
+      "board": "#/$defs/BoardFactSheet",
+      "lesson": "#/$defs/LessonFactSheet"
+    },
+    "propertyName": "kind"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/LessonFactSheet"
+    },
+    {
+      "$ref": "#/$defs/BoardFactSheet"
+    }
+  ],
+  "$id": "https://github.com/spot64-chess/spot64/schemas/fact-sheet.schema.json"
+}

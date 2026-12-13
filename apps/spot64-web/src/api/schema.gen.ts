@@ -1909,7 +1909,7 @@ export interface components {
         CentipawnEvaluation: {
             /**
              * Centipawns
-             * @description Learner's point of view: positive favours the learner.
+             * @description From the document's point of view (the learner in a lesson, the side to move on the Analysis Board): positive favours that side.
              */
             centipawns: number;
             /**
@@ -2489,7 +2489,7 @@ export interface components {
         FactorChange: {
             /**
              * Change Pawns
-             * @description Played point minus the reference point, learner's view, pawns.
+             * @description Played point minus the reference point, learner's view (Analysis Board: the side to move), pawns.
              */
             change_pawns: number;
             /**
@@ -2528,7 +2528,7 @@ export interface components {
             changes: components["schemas"]["FactorChange"][];
             /**
              * Engine Swing Cp
-             * @description Engine score after the mistake minus before it, learner's view; mates count as large scores. Absent: no factor fact (the engine gave no direction).
+             * @description Engine score after the mistake minus before it, learner's view (Analysis Board: the side to move); mates count as large scores. Absent: no factor fact (the engine gave no direction).
              */
             engine_swing_cp: number | null;
             /** Points */
@@ -2589,7 +2589,7 @@ export interface components {
             source: "points" | "mistake";
             /**
              * Swing Cp
-             * @description Engine score at the played (board: line) point minus the score at the reference point, learner's view; mates count as large scores.
+             * @description Engine score at the played (board: line) point minus the score at the reference point, learner's view (Analysis Board: the side to move); mates count as large scores.
              */
             swing_cp: number;
         };
@@ -3172,12 +3172,12 @@ export interface components {
         };
         /**
          * LineEvaluationChange
-         * @description What the line wins or loses by engine evaluation, learner's view.
+         * @description What the line wins or loses by engine evaluation, from the document's point of view.
          */
         LineEvaluationChange: {
             /**
              * Change Cp
-             * @description end minus start, learner's view; positive: the line gains for the learner. Absent unless both are centipawn scores.
+             * @description end minus start; positive: the line gains for the side whose view the document states. Absent unless both are centipawn scores.
              */
             change_cp: number | null;
             /**
@@ -3245,7 +3245,7 @@ export interface components {
         MateEvaluation: {
             /**
              * Mate In
-             * @description Full moves to mate. Positive: the learner mates. Negative: the learner is mated.
+             * @description Full moves to mate, from the document's point of view. Positive: that side mates. Negative: that side is mated.
              */
             mate_in: number;
             /**
@@ -3268,7 +3268,7 @@ export interface components {
             black: number;
             /**
              * Learner Advantage
-             * @description Learner's material minus the opponent's.
+             * @description Learner's material minus the opponent's (Analysis Board: the side to move's).
              */
             learner_advantage: number;
             /** White */

@@ -80,15 +80,18 @@ class _Facts(BaseModel):
 
 class CentipawnEvaluation(_Facts):
     status: Literal["centipawns"]
-    centipawns: int = Field(description="Learner's point of view: positive favours the learner.")
+    centipawns: int = Field(
+        description="From the document's point of view (the learner in a lesson, the side to "
+        "move on the Analysis Board): positive favours that side."
+    )
     source: EvaluationSource
 
 
 class MateEvaluation(_Facts):
     status: Literal["mate"]
     mate_in: int = Field(
-        description="Full moves to mate. Positive: the learner mates. Negative: the learner is "
-        "mated."
+        description="Full moves to mate, from the document's point of view. Positive: that side "
+        "mates. Negative: that side is mated."
     )
     source: EvaluationSource
 
@@ -116,10 +119,14 @@ class Material(_Facts):
 
     white: int = Field(ge=0)
     black: int = Field(ge=0)
-    learner_advantage: int = Field(description="Learner's material minus the opponent's.")
+    learner_advantage: int = Field(
+        description="Learner's material minus the opponent's (Analysis Board: the side to move's)."
+    )
 
 
-class MoveFacts(_Facts):
+class MoveFields(_Facts):
+    """Every board fact of one move; :class:`MoveFacts` and the fact sheet add its score."""
+
     ply: int = Field(ge=1, description="1 is the first move from the position before the mistake.")
     side: ColourName
     mover: Literal["learner", "opponent"]
@@ -137,11 +144,14 @@ class MoveFacts(_Facts):
         description="Opponent-of-mover pieces (not kings) attacked by the mover and not "
         "defended after this move that were not attacked-and-undefended before it.",
     )
+
+
+class MoveFacts(MoveFields):
     evaluation_after: Evaluation
 
 
 class LineEvaluationChange(_Facts):
-    """What the line wins or loses by engine evaluation, learner's view."""
+    """What the line wins or loses by engine evaluation, from the document's point of view."""
 
     start: CentipawnEvaluation | MateEvaluation = Field(
         description="Evaluation of the position before the line's first move."
@@ -152,7 +162,8 @@ class LineEvaluationChange(_Facts):
     end_ply: int = Field(ge=1)
     change_cp: int | None = Field(
         default=None,
-        description="end minus start, learner's view; positive: the line gains for the learner. "
+        description="end minus start; positive: the line gains for the side whose view the "
+        "document states. "
         "Absent unless both are centipawn scores.",
     )
 
@@ -191,6 +202,23 @@ class VerifiedLineFacts(_Facts):
     moves: tuple[MoveFacts, ...] = Field(min_length=1)
     evaluation_change: LineEvaluationChange | None = Field(
         default=None, description="Absent: the start or every move is unscored."
+    )
+
+
+class LineOutcome(_Facts):
+    """What the whole line wins, loses or threatens, from python-chess replay."""
+
+    material_change: int = Field(
+        description="Pawn units the side to move wins (positive) or loses (negative) over the "
+        "line: captures and promotions (pawn 1, knight 3, bishop 3, rook 5, queen 9)."
+    )
+    material_at_end: Material
+    checks_by_side_to_move: int = Field(ge=0)
+    checks_by_opponent: int = Field(ge=0)
+    ends_in_checkmate: bool = False
+    ends_in_stalemate: bool = False
+    first_move_threats: tuple[PieceOnSquare, ...] = Field(
+        default=(), description="new_threats of the line's first move."
     )
 
 

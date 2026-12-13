@@ -286,7 +286,8 @@ class FactorChange(_Facts):
         "line (Analysis Board: after line 1)."
     )
     change_pawns: float = Field(
-        description="Played point minus the reference point, learner's view, pawns."
+        description="Played point minus the reference point, learner's view (Analysis Board: "
+        "the side to move), pawns."
     )
 
     @property
@@ -300,7 +301,8 @@ class FactorSwing(_Facts):
     compared_with: Comparison
     swing_cp: int = Field(
         description="Engine score at the played (board: line) point minus the score at the "
-        "reference point, learner's view; mates count as large scores."
+        "reference point, learner's view (Analysis Board: the side to move); mates count as "
+        "large scores."
     )
     source: Literal["points", "mistake"] = Field(
         description="points: per-move evaluations at both measured positions; mistake: the "
@@ -313,8 +315,9 @@ class FactorFacts(_Facts):
     points: tuple[FactorPoint, ...]
     engine_swing_cp: int | None = Field(
         default=None,
-        description="Engine score after the mistake minus before it, learner's view; mates "
-        "count as large scores. Absent: no factor fact (the engine gave no direction).",
+        description="Engine score after the mistake minus before it, learner's view (Analysis "
+        "Board: the side to move); mates count as large scores. Absent: no factor fact (the "
+        "engine gave no direction).",
     )
     swings: tuple[FactorSwing, ...] = Field(
         default=(), description="The swing each comparison used; absent when not recorded."
