@@ -28,6 +28,7 @@ from spot64.api.lesson_pack_body import LessonPackBodyLimitMiddleware
 from spot64.api.lesson_packs import router as lesson_packs_router
 from spot64.api.middleware import IdempotencyMiddleware
 from spot64.api.onboarding import router as onboarding_router
+from spot64.api.openapi import PublishedSchemaAPI
 from spot64.api.openings import router as openings_router
 from spot64.api.play import router as play_router
 from spot64.api.play_assistance import router as play_assistance_router
@@ -130,7 +131,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             del app.state.engine_pool_manager
 
 
-app = FastAPI(
+app = PublishedSchemaAPI(
     title="Spot64 API",
     version="v1",
     lifespan=lifespan,
