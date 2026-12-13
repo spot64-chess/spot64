@@ -213,14 +213,18 @@ Rules (all enforced at load or engine start, failing with the file and key):
 To identify a variation, use the search UUID (`EngineAnalysis.id`) and its
 zero-based index in the original result list. Skipping a malformed line does
 not renumber the others. The search's `position_id` identifies the full FEN,
-including clocks. The position links to the game whose PGN headers supply
-the variant. The optional engine-reported `multipv` number below is separate.
+including clocks. When a position links to a game, the game's PGN headers
+supply the variant. The optional engine-reported `multipv` number below is separate.
 
 Use `stored_legal_lines(session, board, analysis_id)` in
-`explanations/board_lines.py` to read a saved search. A different FEN or
-ruleset yields no lines. A legal line from an unranked legacy object or a
-position without a game has `provenance == "unavailable"` and no citation.
-Built-in wording can use those moves, but they cannot verify a claim.
+`explanations/board_lines.py` to read a saved search. The reader returns no
+lines if the board differs from the saved FEN or uses different rules from
+the linked game.
+
+Without a linked game, the reader has no saved rules to compare. It checks
+the moves under the supplied board's rules. Legal lines from these positions
+and from unranked legacy results have `provenance == "unavailable"` and no
+citation. They can supply built-in wording but cannot verify a claim.
 
 `EngineAnalysis.raw_result` is one dict per MultiPV line, best first. Keys appear
 only when the engine reported them (never `null`):
