@@ -124,6 +124,9 @@ class PublishedSchemaAPI(FastAPI):
         if self.openapi_schema is not None:
             return self.openapi_schema
         schema = super().openapi()
+        # FastAPI caches the schema before this processing; a failure must not leave it cached.
+        self.openapi_schema = None
         _publish_body_schemas(schema)
         require_response_fields(schema, _partial_operations(self))
+        self.openapi_schema = schema
         return schema

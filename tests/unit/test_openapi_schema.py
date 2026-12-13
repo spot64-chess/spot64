@@ -9,9 +9,10 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
+import pytest
 from fastapi import APIRouter
 from fastapi.testclient import TestClient
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, create_model
 
 from spot64.api.openapi import PublishedSchemaAPI, hand_read_body
 
@@ -149,6 +150,28 @@ def test_a_hand_read_body_is_published_through_components() -> None:
     assert schemas["Inner"]["properties"]["kind"] == {"$ref": "#/components/schemas/Kind"}
     assert schemas["Kind"]["enum"] == ["a", "b"]
     _assert_self_contained(schema)
+
+
+def test_a_failed_schema_is_never_cached() -> None:
+    # Two different models with one name, as two modules might each declare one.
+    left = create_model("LeftBody", clash=(create_model("Clash", left=(int, ...)), ...))
+    right = create_model("RightBody", clash=(create_model("Clash", right=(int, ...)), ...))
+    router = APIRouter()
+
+    @router.put("/left", openapi_extra=hand_read_body(left))
+    def left_route() -> None:
+        return None
+
+    @router.put("/right", openapi_extra=hand_read_body(right))
+    def right_route() -> None:
+        return None
+
+    app = PublishedSchemaAPI()
+    app.include_router(router)
+    for _ in range(2):
+        with pytest.raises(ValueError, match="both named Clash"):
+            app.openapi()
+    assert app.openapi_schema is None
 
 
 def test_every_reference_in_the_published_schema_resolves() -> None:
