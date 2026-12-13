@@ -1,6 +1,6 @@
 import { apiBase, apiFetch } from '../platform';
 import { ApiRequestError, ensurePlayerAuthorization, getOrCreatePlayerId, getPlayerAuthorizationHeader } from './client';
-import type { LessonRead, PackCheckRead, PackRead } from './types';
+import type { LessonRead, PackCheckCreate, PackCheckRead, PackRead } from './types';
 
 export const MAX_PACK_BYTES = 512 * 1024;
 async function request<T>(path: string, method = 'GET', body?: BodyInit): Promise<T> {
@@ -28,6 +28,6 @@ export const LessonPacksApi = {
   retry: (id: string) => request<PackRead>(`${packPath(id)}/retry`, 'POST'),
   uninstall: (id: string) => request<void>(packPath(id), 'DELETE'),
   lesson: (id: string, lessonId: string) => request<LessonRead>(`${packPath(id)}/lessons/${encodeURIComponent(lessonId)}`),
-  check: (id: string, lessonId: string, input: { ply: number; move?: string; hint?: boolean }) =>
+  check: (id: string, lessonId: string, input: PackCheckCreate) =>
     request<PackCheckRead>(`${packPath(id)}/lessons/${encodeURIComponent(lessonId)}/check`, 'POST', JSON.stringify(input)),
 };

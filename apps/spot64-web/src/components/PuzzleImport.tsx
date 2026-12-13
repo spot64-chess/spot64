@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import type { ReactNode } from 'react';
 import { apiBase, apiFetch, choosePuzzleFile, isDesktop } from '../platform';
 import { ApiClient, requestFailure } from '../api/client';
-import type { PuzzleImportState } from '../api/types';
+import type { PuzzleImportStart, PuzzleImportState } from '../api/types';
 import { readProgress } from '../api/progress';
 import { Button, Panel, ProgressBar, StatusLine } from './Primitives';
 import { Rules } from './Study';
@@ -45,7 +45,7 @@ export function PuzzleImportProvider({ children, onStartPuzzles }: { children: R
     setError(null);
     setStreamError(null);
   }, []);
-  const request = useCallback(async (method: 'POST' | 'DELETE', body?: object) => {
+  const request = useCallback(async (method: 'POST' | 'DELETE', body?: PuzzleImportStart) => {
     const response = await apiFetch(`${apiBase()}/app/puzzle-import`, {
       method,
       ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),

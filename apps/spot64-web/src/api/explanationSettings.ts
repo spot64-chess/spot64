@@ -1,6 +1,6 @@
 import { apiBase, apiFetch } from '../platform';
 import { getPlayerAuthorizationHeader, getStoredPlayerId } from './client';
-import type { ExplanationAcceptance, ExplanationSettings, LocalExplanationProbe, NarratorVoice } from './types';
+import type { ExplanationAcceptance, ExplanationSettings, ExplanationSettingsUpdate, LocalExplanationProbe, NarratorVoice } from './types';
 
 /** The narrator voices in the order Settings lists them; each must be a voice the server accepts. */
 export const NARRATOR_VOICES = ['coach', 'terse', 'playful'] as const satisfies readonly NarratorVoice[];
@@ -23,7 +23,7 @@ export function storedExplanationOwner(): string | null {
   }
 }
 
-async function request<T>(playerId: string, method: 'GET' | 'POST' | 'PUT', signal: AbortSignal, data?: { model: string | null; consent: boolean; voice?: NarratorVoice }, path = method === 'POST' ? '/probe' : ''): Promise<T> {
+async function request<T>(playerId: string, method: 'GET' | 'POST' | 'PUT', signal: AbortSignal, data?: ExplanationSettingsUpdate, path = method === 'POST' ? '/probe' : ''): Promise<T> {
   if (storedExplanationOwner() !== playerId) throw new Error('Open Settings with your active player identity.');
   const response = await apiFetch(`${apiBase()}/players/${encodeURIComponent(playerId)}/explanation-settings${path}`, {
     method,

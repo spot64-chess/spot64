@@ -1,8 +1,8 @@
 import { apiBase, apiFetch } from '../platform';
 import { requestFailure, ensurePlayerAuthorization, getOrCreatePlayerId, getPlayerAuthorizationHeader } from './client';
-import type { RepertoireAttemptInput, RepertoireAttemptRead, RepertoireDeviationReport, RepertoireRead } from './types';
+import type { RepertoireAttemptInput, RepertoireAttemptRead, RepertoireDeviationReport, RepertoireImport, RepertoireRead } from './types';
 
-async function request<T>(path: string, method: 'GET' | 'POST', action: string, body?: object): Promise<T> {
+async function request<T>(path: string, method: 'GET' | 'POST', action: string, body?: RepertoireImport | RepertoireAttemptInput): Promise<T> {
   const playerId = await ensurePlayerAuthorization(getOrCreatePlayerId());
   const response = await apiFetch(`${apiBase()}/repertoires${path}`, {
     method,

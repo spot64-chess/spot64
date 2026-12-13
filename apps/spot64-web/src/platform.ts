@@ -2,6 +2,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { createActivePlayer } from './api/client';
 import { fetchResponse } from './api/networkError';
+import type { PlayerCreate, PlayerCreateResponse, PlaySessionCreate, PlaySessionRead } from './api/types';
 
 interface DesktopConnection {
   port: number;
@@ -73,11 +74,11 @@ export async function initializeDesktop(mount: () => void = () => {}): Promise<v
     const response = await apiFetch(`${apiBase()}/players`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: crypto.randomUUID(), display_name: 'Desktop smoke' }),
+      body: JSON.stringify({ id: crypto.randomUUID(), display_name: 'Desktop smoke' } satisfies PlayerCreate),
       signal: AbortSignal.timeout(15_000),
     });
     if (!response.ok) throw new Error(`Desktop smoke request failed: HTTP ${response.status}`);
-    const player = await response.json() as { id: string; access_token: string };
+    const player = await response.json() as PlayerCreateResponse;
     if (connection.smoke_engine) {
       // Engines are lazy: play a real move before proving that killing the shell
       // tears down its live engine children, rather than checking an empty tree.
@@ -90,11 +91,11 @@ export async function initializeDesktop(mount: () => void = () => {}): Promise<v
         body: JSON.stringify({
           player_id: player.id, player_color: 'black',
           opponent_config: { provider: 'stockfish', bot_level: '1' },
-        }),
+        } satisfies PlaySessionCreate),
         signal: AbortSignal.timeout(60_000),
       });
       if (!session.ok) throw new Error(`Desktop engine smoke failed: HTTP ${session.status}`);
-      const move = (await session.json() as { opponent_move: unknown }).opponent_move;
+      const move = (await session.json() as PlaySessionRead).opponent_move;
       if (typeof move !== 'string' || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(move)) {
         throw new Error('Desktop engine smoke did not receive a legal-shaped bot move');
       }

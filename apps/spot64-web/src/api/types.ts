@@ -313,3 +313,25 @@ export type GoalEdit = Schemas['GoalEdit'];
 export type TargetStart = Schemas['TargetStart'];
 
 export type TargetRefresh = Schemas['TargetRefresh'];
+
+export type PackCheckCreate = Schemas['MoveCheck'];
+
+export type ExplanationSettingsUpdate = paths['/v1/players/{player_id}/explanation-settings']['put']['requestBody']['content']['application/json'];
+
+export type RepertoireImport = Schemas['RepertoireImport'];
+
+export type PuzzleImportStart = Schemas['StartImport'];
+
+export type ProgressResetCreate = Schemas['ProgressResetCreate'];
+
+export type GameDeleteCreate = Schemas['GameDeleteCreate'];
+
+export type HealthHintRequest = Schemas['HealthHintRequest'];
+
+export type OpponentMoveCreate = Schemas['OpponentMoveCreate'];
+
+export type BotChoice = Schemas['BotChoice'];
+
+export type PlayerProfileUpdate = Schemas['PlayerProfileUpdate'];
+
+export type PlayerCreateResponse = Schemas['PlayerCreateResponse'];

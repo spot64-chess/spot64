@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { errorNotice } from './ErrorNotice';
 import { useEffect, useId, useRef, useState } from 'react';
 import { LessonPacksApi } from '../api/lessonPacks';
-import type { LessonRead, PackCheckRead } from '../api/types';
+import type { LessonRead, PackCheckCreate, PackCheckRead } from '../api/types';
 import { CoachBoard } from './CoachBoard';
 import { Button, Panel } from './Primitives';
 import './Study.css';
@@ -15,7 +15,7 @@ export function PackLessonPlayer({ lesson, onClose }: { lesson: LessonRead; onCl
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, []);
-  async function check(input: { move?: string; hint?: boolean }) {
+  async function check(input: Omit<PackCheckCreate, 'ply'>) {
     if (locked.current || position.complete) return;
     locked.current = true;
     setBusy(true);
