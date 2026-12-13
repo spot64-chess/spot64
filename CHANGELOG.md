@@ -41,6 +41,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- The [engine guide](docs/engines.md#what-every-stored-line-contains) explains how Spot64 checks saved lines when the position has no linked game.
 - Model-written coaching also falls back to the code-written explanation when it refers to a piece by another name ("the horse", "the Q") or as "who", "this one" or "the latter".
 - If a local model picks the same lesson sentence more than once, Spot64 shows it only at its first occurrence instead of switching to built-in wording.
 - Local models now choose and order checked sentences for lessons instead of writing their own prose. The wording is less varied; each sentence makes only a claim Spot64 can check.
