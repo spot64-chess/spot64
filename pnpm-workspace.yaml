@@ -1,2 +1,9 @@
 packages:
   - "apps/*"
+
+peerDependencyRules:
+  allowedVersions:
+    # openapi-typescript 7.13 declares TypeScript ^5 and the web client uses 6. Upstream
+    # support is openapi-ts/openapi-typescript#2723 (PR #2774); drop this rule once a release
+    # declares ^6. Until then src/api/schema.gen.test.ts fails if generation output changes.
+    openapi-typescript>typescript: "6"
