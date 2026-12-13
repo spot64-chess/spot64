@@ -3,6 +3,9 @@
 Pydantic lists a response field that has a default (including ``None`` or a
 default factory) as optional, although the server always sends it. Generated
 client types would then make it optional too.
+
+Routes that read their JSON body themselves publish it with ``hand_read_body``,
+so it appears in the components like a declared body.
 """
 
 from __future__ import annotations
@@ -12,6 +15,37 @@ from typing import Any
 
 from fastapi import FastAPI
 from fastapi.routing import APIRoute, iter_route_contexts
+from pydantic import BaseModel
+from pydantic.json_schema import models_json_schema
+
+_COMPONENT = "#/components/schemas/{model}"
+# Carries a hand-read body's schemas from its operation to the components.
+_BODY_SCHEMAS = "x-spot64-body-schemas"
+
+
+def hand_read_body(model: type[BaseModel]) -> dict[str, Any]:
+    """``openapi_extra`` for a route that reads and validates its JSON body itself.
+
+    The body is published as a declared one would be: a reference to a component
+    schema, with every model it uses added to the components.
+    """
+    references, definitions = models_json_schema([(model, "validation")], ref_template=_COMPONENT)
+    return {
+        "requestBody": {
+            "required": True,
+            "content": {"application/json": {"schema": references[(model, "validation")]}},
+        },
+        _BODY_SCHEMAS: definitions["$defs"],
+    }
+
+
+def _publish_body_schemas(schema: dict[str, Any]) -> None:
+    components: dict[str, Any] = schema.setdefault("components", {}).setdefault("schemas", {})
+    for path_item in schema.get("paths", {}).values():
+        for operation in path_item.values():
+            for name, definition in operation.pop(_BODY_SCHEMAS, {}).items():
+                if components.setdefault(name, definition) != definition:
+                    raise ValueError(f"Two different schemas are both named {name}")
 
 
 def _references(node: object, schemas: dict[str, Any], found: set[str]) -> set[str]:
@@ -90,5 +124,6 @@ class PublishedSchemaAPI(FastAPI):
         if self.openapi_schema is not None:
             return self.openapi_schema
         schema = super().openapi()
+        _publish_body_schemas(schema)
         require_response_fields(schema, _partial_operations(self))
         return schema

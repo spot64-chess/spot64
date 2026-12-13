@@ -1952,6 +1952,50 @@
         "title": "ExplanationSettingsRead",
         "type": "object"
       },
+      "ExplanationSettingsUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "consent": {
+            "title": "Consent",
+            "type": "boolean"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "voice": {
+            "anyOf": [
+              {
+                "enum": [
+                  "coach",
+                  "terse",
+                  "playful"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice"
+          }
+        },
+        "required": [
+          "model",
+          "consent"
+        ],
+        "title": "ExplanationSettingsUpdate",
+        "type": "object"
+      },
       "ExportArchive": {
         "properties": {
           "analysis_jobs": {
@@ -12663,48 +12707,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": false,
-                "properties": {
-                  "consent": {
-                    "title": "Consent",
-                    "type": "boolean"
-                  },
-                  "model": {
-                    "anyOf": [
-                      {
-                        "maxLength": 128,
-                        "minLength": 1,
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "title": "Model"
-                  },
-                  "voice": {
-                    "anyOf": [
-                      {
-                        "enum": [
-                          "coach",
-                          "terse",
-                          "playful"
-                        ],
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "title": "Voice"
-                  }
-                },
-                "required": [
-                  "model",
-                  "consent"
-                ],
-                "title": "ExplanationSettingsUpdate",
-                "type": "object"
+                "$ref": "#/components/schemas/ExplanationSettingsUpdate"
               }
             }
           },

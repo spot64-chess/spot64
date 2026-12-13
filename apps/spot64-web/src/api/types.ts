@@ -316,7 +316,7 @@ export type TargetRefresh = Schemas['TargetRefresh'];
 
 export type PackCheckCreate = Schemas['MoveCheck'];
 
-export type ExplanationSettingsUpdate = paths['/v1/players/{player_id}/explanation-settings']['put']['requestBody']['content']['application/json'];
+export type ExplanationSettingsUpdate = Schemas['ExplanationSettingsUpdate'];
 
 export type RepertoireImport = Schemas['RepertoireImport'];
 

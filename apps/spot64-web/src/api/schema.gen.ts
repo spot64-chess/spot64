@@ -2288,6 +2288,15 @@ export interface components {
             /** Voice */
             voice: ("coach" | "terse" | "playful") | null;
         };
+        /** ExplanationSettingsUpdate */
+        ExplanationSettingsUpdate: {
+            /** Consent */
+            consent: boolean;
+            /** Model */
+            model: string | null;
+            /** Voice */
+            voice?: ("coach" | "terse" | "playful") | null;
+        };
         /** ExportArchive */
         ExportArchive: {
             /** Analysis Jobs */
@@ -7073,14 +7082,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    /** Consent */
-                    consent: boolean;
-                    /** Model */
-                    model: string | null;
-                    /** Voice */
-                    voice?: ("coach" | "terse" | "playful") | null;
-                };
+                "application/json": components["schemas"]["ExplanationSettingsUpdate"];
             };
         };
         responses: {

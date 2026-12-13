@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlmodel import Session
 
 from spot64.api.auth import require_player_token
+from spot64.api.openapi import hand_read_body
 from spot64.content.puzzle_practice import lock_puzzle_player
 from spot64.explanations.acceptance import (
     MINIMUM_TRIED_FOR_RATE,
@@ -143,15 +144,8 @@ async def probe_explanation_settings(
 @router.put(
     "",
     response_model=ExplanationSettingsRead,
-    # The handler reads the body itself to cap its size; publish the shape it validates.
-    openapi_extra={
-        "requestBody": {
-            "required": True,
-            "content": {
-                "application/json": {"schema": ExplanationSettingsUpdate.model_json_schema()}
-            },
-        }
-    },
+    # The handler reads the body itself to cap its size.
+    openapi_extra=hand_read_body(ExplanationSettingsUpdate),
 )
 async def set_explanation_settings(
     player_id: str, request: Request, response: Response, session: Session = Depends(get_session)
