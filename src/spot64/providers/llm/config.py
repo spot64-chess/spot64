@@ -184,39 +184,61 @@ def create_llm_provider(
         return None
     if client is None:
         raise LLMConfigurationError("An HTTP client is required for an LLM provider")
-    environment_values = os.environ if environment is None else environment
-    if config.provider == "ollama":
+    settings = _provider_settings(config, os.environ if environment is None else environment)
+    if isinstance(settings, _OllamaSettings):
         return OllamaExplanationAdapter(
-            base_url=_validated_base_url(config.base_url, allow_loopback_http=True),
-            model=_required_value(config.model, "llm.model"),
+            base_url=settings.base_url,
+            model=settings.model,
             client=client,
             context_tokens=config.context_tokens,
-            max_concurrent_calls=max_concurrent_calls(environment_values),
+            max_concurrent_calls=settings.max_concurrent_calls,
         )
-    if config.provider == "openai":
-        api_key = _hosted_api_key(config, environment_values)
-        return HostedExplanationAdapter(
-            base_url=_validated_base_url(config.base_url, allow_loopback_http=False),
-            model=_required_value(config.model, "llm.model"),
-            api_key=api_key,
-            client=client,
-        )
-    raise LLMConfigurationError("Unsupported LLM provider")
+    return HostedExplanationAdapter(
+        base_url=settings.base_url,
+        model=settings.model,
+        api_key=settings.api_key,
+        client=client,
+    )
 
 
 def check_llm_config(config: LLMProviderConfig, environment: Mapping[str, str]) -> None:
     """Raise ``LLMConfigurationError`` where ``create_llm_provider`` would, without a client."""
-    if config.provider == "template":
-        return
+    if config.provider != "template":
+        _provider_settings(config, environment)
+
+
+@dataclass(frozen=True)
+class _OllamaSettings:
+    base_url: str
+    model: str
+    max_concurrent_calls: int
+
+
+@dataclass(frozen=True)
+class _HostedSettings:
+    base_url: str
+    model: str
+    api_key: str
+
+
+def _provider_settings(
+    config: LLMProviderConfig, environment: Mapping[str, str]
+) -> _OllamaSettings | _HostedSettings:
+    """The one place a model provider's settings are checked; both callers use it."""
     if config.provider == "ollama":
-        _validated_base_url(config.base_url, allow_loopback_http=True)
-        max_concurrent_calls(environment)
-    elif config.provider == "openai":
-        _hosted_api_key(config, environment)
-        _validated_base_url(config.base_url, allow_loopback_http=False)
-    else:
-        raise LLMConfigurationError("Unsupported LLM provider")
-    _required_value(config.model, "llm.model")
+        return _OllamaSettings(
+            base_url=_validated_base_url(config.base_url, allow_loopback_http=True),
+            model=_required_value(config.model, "llm.model"),
+            max_concurrent_calls=max_concurrent_calls(environment),
+        )
+    if config.provider == "openai":
+        api_key = _hosted_api_key(config, environment)
+        return _HostedSettings(
+            base_url=_validated_base_url(config.base_url, allow_loopback_http=False),
+            model=_required_value(config.model, "llm.model"),
+            api_key=api_key,
+        )
+    raise LLMConfigurationError("Unsupported LLM provider")
 
 
 def load_configured_llm_provider(
