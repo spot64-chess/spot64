@@ -1,6 +1,6 @@
 """Engine-free review projection; policy is computed from immutable fast inputs."""
 
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 import chess
@@ -85,7 +85,7 @@ class ReviewGoodMomentRead(BaseModel):
 
 class GameReviewRead(BaseModel):
     game_id: UUID
-    owner_color: str | None
+    owner_color: Literal["white", "black"] | None
     initial_fen: str
     initial_white_probability: float | None
     moves: list[ReviewMoveRead]

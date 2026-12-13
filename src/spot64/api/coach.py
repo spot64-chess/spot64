@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime
-from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
@@ -13,6 +12,7 @@ from spot64.api.players import PlayerProfileRead, read_player_profile
 from spot64.api.reports import (
     EvidenceReport,
     PatternsSummaryReport,
+    SkillProgressRead,
     read_player_evidence,
     read_player_patterns,
     read_player_progress,
@@ -29,7 +29,7 @@ class CoachStudentSummary(BaseModel):
     student_id: str
     profile: PlayerProfileRead
     linked_at: datetime
-    skills: list[dict[str, Any]]
+    skills: list[SkillProgressRead]
     patterns: PatternsSummaryReport
     strength: StrengthRead
 

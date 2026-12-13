@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from sqlmodel import Session, col, select
 
 from spot64.api.models import PlayerOnboarding
-from spot64.api.onboarding import owned_player
+from spot64.api.onboarding import STORED_LEVEL, DeclaredLevel, owned_player
 from spot64.chess.games.assistance import SessionHintReveal
 from spot64.chess.games.clock_models import PlayClock, TimeControl
 from spot64.chess.games.clocks import clock_control
@@ -63,7 +63,7 @@ class PuzzleEventRead(BaseModel):
 
 
 class StrengthRead(BaseModel):
-    declared_level: str | None
+    declared_level: DeclaredLevel | None
     suggested_bot_level: int | None
     puzzle_rating: float
     puzzle_rated_count: int
@@ -175,7 +175,9 @@ def read_strength(player_id: str, session: Session) -> StrengthRead:
         )
     count = rating.rated_count if rating is not None else 0
     return StrengthRead(
-        declared_level=onboarding.declared_level if onboarding is not None else None,
+        declared_level=STORED_LEVEL.validate_python(
+            onboarding.declared_level if onboarding is not None else None
+        ),
         suggested_bot_level=onboarding.suggested_bot_level if onboarding is not None else None,
         puzzle_rating=rating.rating if rating is not None else INITIAL_RATING,
         puzzle_rated_count=count,

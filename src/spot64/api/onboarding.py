@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, field_validator
 from sqlmodel import Session, col, select
 
 from spot64.api.auth import require_authenticated_player
@@ -19,6 +19,8 @@ from spot64.persistence.database import get_session
 
 router = APIRouter(tags=["onboarding"])
 DeclaredLevel = Literal["beginner", "developing", "club", "advanced", "not_sure"]
+# The column is a string; every write checks it against LEVEL_MAPPING.
+STORED_LEVEL: TypeAdapter[DeclaredLevel | None] = TypeAdapter(DeclaredLevel | None)
 MAPPING_VERSION = "declared-level-v1"
 LEVEL_MAPPING = {"beginner": 2, "developing": 3, "club": 5, "advanced": 6, "not_sure": 1}
 INTRO_TARGET = 5
@@ -68,7 +70,7 @@ def onboarding_for(player_id: str, session: Session) -> PlayerOnboarding:
 class OnboardingRead(BaseModel):
     player_id: str
     status: str
-    declared_level: str | None
+    declared_level: DeclaredLevel | None
     suggested_bot_level: int | None
     mapping_version: str | None
     intro_started_at: datetime | None

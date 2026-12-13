@@ -1688,7 +1688,7 @@ export interface components {
              * @default chess
              * @enum {string}
              */
-            variant: "chess" | "crazyhouse" | "3check" | "atomic" | "antichess" | "kingofthehill" | "horde" | "racingkings";
+            variant?: "chess" | "crazyhouse" | "3check" | "atomic" | "antichess" | "kingofthehill" | "horde" | "racingkings";
         };
         /** AnalysisJobRead */
         AnalysisJobRead: {
@@ -1719,6 +1719,20 @@ export interface components {
             description: string;
             /** Moves */
             moves: string[];
+        };
+        /** AssetItem */
+        AssetItem: {
+            /**
+             * Asset Type
+             * @enum {string}
+             */
+            asset_type: "game_score" | "study_material";
+            /** Content Identifier */
+            content_identifier: string;
+            /** Licence */
+            licence: string;
+            /** Source Url */
+            source_url: string;
         };
         /** AttemptCreate */
         AttemptCreate: {
@@ -1913,9 +1927,7 @@ export interface components {
             profile: components["schemas"]["PlayerProfileRead"];
             recurrence: components["schemas"]["PatternRecurrenceReport"];
             /** Skills */
-            skills: {
-                [key: string]: unknown;
-            }[];
+            skills: components["schemas"]["SkillProgressRead"][];
             strength: components["schemas"]["StrengthRead"];
             /** Student Id */
             student_id: string;
@@ -1942,9 +1954,7 @@ export interface components {
             patterns: components["schemas"]["PatternsSummaryReport"];
             profile: components["schemas"]["PlayerProfileRead"];
             /** Skills */
-            skills: {
-                [key: string]: unknown;
-            }[];
+            skills: components["schemas"]["SkillProgressRead"][];
             strength: components["schemas"]["StrengthRead"];
             /** Student Id */
             student_id: string;
@@ -1999,7 +2009,7 @@ export interface components {
              * Dry Run
              * @default true
              */
-            dry_run: boolean;
+            dry_run?: boolean;
         };
         /** DeletionResponse */
         DeletionResponse: {
@@ -2319,7 +2329,7 @@ export interface components {
              * Lesson Pack Notice
              * @default Lesson packs are not included. Keep the original pack files and reinstall them to verify them locally again.
              */
-            lesson_pack_notice: string;
+            lesson_pack_notice?: string;
             /** Onboarding */
             onboarding?: {
                 [key: string]: unknown;
@@ -2559,14 +2569,50 @@ export interface components {
              */
             swing_cp: number;
         };
+        /** FamousGameDecision */
+        FamousGameDecision: {
+            /** Accepted Moves */
+            accepted_moves: string[];
+            /** Comparison */
+            comparison: string;
+            /** Fen */
+            fen: string;
+            /** Hints */
+            hints: string[];
+            /** Id */
+            id: string;
+            /** Played Move */
+            played_move: string;
+            /** Ply */
+            ply: number;
+            /** Prompt */
+            prompt: string;
+            /** Verified Alternatives */
+            verified_alternatives: components["schemas"]["VerifiedAlternative"][];
+        };
+        /**
+         * FamousGamePayloadRead
+         * @description A stored game payload: the curated game plus the assets it cites.
+         */
+        FamousGamePayloadRead: {
+            /** Assets */
+            assets: components["schemas"]["AssetItem"][];
+            /** Decisions */
+            decisions: components["schemas"]["FamousGameDecision"][];
+            /** Historical Context */
+            historical_context: string;
+            /** Moves */
+            moves: string[];
+            /** Strategic Context */
+            strategic_context: string;
+            /** Title */
+            title: string;
+        };
         /** FamousGameRead */
         FamousGameRead: {
             /** Id */
             id: string;
-            /** Payload */
-            payload: {
-                [key: string]: unknown;
-            };
+            payload: components["schemas"]["FamousGamePayloadRead"];
             /** Skill Mapping */
             skill_mapping: {
                 [key: string]: number;
@@ -2690,7 +2736,7 @@ export interface components {
              */
             nodes: number;
             /** Owner Color */
-            owner_color: string | null;
+            owner_color: ("white" | "black") | null;
             /** Scored Moves */
             scored_moves: number;
             /** Session Id */
@@ -3184,7 +3230,7 @@ export interface components {
              * Hint
              * @default false
              */
-            hint: boolean;
+            hint?: boolean;
             /** Move */
             move?: string | null;
             /** Ply */
@@ -3307,7 +3353,7 @@ export interface components {
             /** Completed At */
             completed_at: string | null;
             /** Declared Level */
-            declared_level: string | null;
+            declared_level: ("beginner" | "developing" | "club" | "advanced" | "not_sure") | null;
             /** Intro Closed */
             intro_closed: number;
             /** Intro Started */
@@ -3350,7 +3396,7 @@ export interface components {
              * Max Games
              * @default 10
              */
-            max_games: number;
+            max_games?: number;
             /**
              * Source
              * @enum {string}
@@ -3709,7 +3755,7 @@ export interface components {
              * Coach Mode
              * @default false
              */
-            coach_mode: boolean;
+            coach_mode?: boolean;
             /** Game Id */
             game_id?: string | null;
             /** Initial Fen */
@@ -3773,7 +3819,7 @@ export interface components {
              * Preferences
              * @default {}
              */
-            preferences: {
+            preferences?: {
                 [key: string]: unknown;
             };
         };
@@ -3879,7 +3925,7 @@ export interface components {
              * @default chess
              * @enum {string}
              */
-            variant: "chess" | "crazyhouse" | "3check" | "atomic" | "antichess" | "kingofthehill" | "horde" | "racingkings";
+            variant?: "chess" | "crazyhouse" | "3check" | "atomic" | "antichess" | "kingofthehill" | "horde" | "racingkings";
         };
         /** PositionHealthRead */
         PositionHealthRead: {
@@ -3977,9 +4023,7 @@ export interface components {
             /** Player Id */
             player_id: string;
             /** Skills */
-            skills: {
-                [key: string]: unknown;
-            }[];
+            skills: components["schemas"]["SkillProgressRead"][];
         };
         /** ProgressResetCreate */
         ProgressResetCreate: {
@@ -3992,7 +4036,7 @@ export interface components {
              * Delete All Games
              * @default false
              */
-            delete_all_games: boolean;
+            delete_all_games?: boolean;
         };
         /** ProgressResetRead */
         ProgressResetRead: {
@@ -4230,7 +4274,7 @@ export interface components {
              * @default daily
              * @enum {string}
              */
-            mode: "daily" | "theme" | "streak";
+            mode?: "daily" | "theme" | "streak";
             /** Theme */
             theme?: string | null;
         };
@@ -4599,6 +4643,17 @@ export interface components {
             /** San */
             san: string;
         };
+        /** SkillProgressRead */
+        SkillProgressRead: {
+            /** Concept */
+            concept: string;
+            /** Mastery */
+            mastery: number;
+            /** Name */
+            name: string;
+            /** Uncertainty */
+            uncertainty: number;
+        };
         /** Source */
         Source: {
             /** Fen */
@@ -4691,7 +4746,7 @@ export interface components {
             /** Bot Cohorts */
             bot_cohorts: components["schemas"]["BotCohort"][];
             /** Declared Level */
-            declared_level: string | null;
+            declared_level: ("beginner" | "developing" | "club" | "advanced" | "not_sure") | null;
             /**
              * Disclosure
              * @default Puzzle Elo is separate from playing strength (initial 1200, K32, provisional below 20 results). Bot levels are relative error budgets, not human Elo. Results include only owned, completed, tracked, standard-start, non-coach Stockfish games without recorded hints; resignations count. Takebacks and external help are not certified. Trends compare the latest five with the previous five games within one level and policy version and exact time control; unstamped tracked sessions are v1 (unstamped). No automatic level changes. New-skill priors remain provisional (3,2); internal 1500 is not a measured chess rating.
@@ -4743,7 +4798,7 @@ export interface components {
              * Increment Seconds
              * @default 0
              */
-            increment_seconds: number;
+            increment_seconds?: number;
             /** Initial Seconds */
             initial_seconds: number;
         };
@@ -4896,6 +4951,13 @@ export interface components {
             status: "verified" | "unverified" | "source_verified";
             /** Verified At */
             verified_at: string | null;
+        };
+        /** VerifiedAlternative */
+        VerifiedAlternative: {
+            /** Explanation */
+            explanation: string;
+            /** San */
+            san: string;
         };
         /**
          * VisualizationCommand

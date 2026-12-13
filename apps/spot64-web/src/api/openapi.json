@@ -423,6 +423,38 @@
         "title": "AnimateLineCommand",
         "type": "object"
       },
+      "AssetItem": {
+        "properties": {
+          "asset_type": {
+            "enum": [
+              "game_score",
+              "study_material"
+            ],
+            "title": "Asset Type",
+            "type": "string"
+          },
+          "content_identifier": {
+            "title": "Content Identifier",
+            "type": "string"
+          },
+          "licence": {
+            "title": "Licence",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_type",
+          "source_url",
+          "licence",
+          "content_identifier"
+        ],
+        "title": "AssetItem",
+        "type": "object"
+      },
       "AttemptCreate": {
         "additionalProperties": false,
         "properties": {
@@ -915,8 +947,7 @@
           },
           "skills": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/SkillProgressRead"
             },
             "title": "Skills",
             "type": "array"
@@ -981,8 +1012,7 @@
           },
           "skills": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/SkillProgressRead"
             },
             "title": "Skills",
             "type": "array"
@@ -2473,6 +2503,122 @@
         "title": "FactorSwing",
         "type": "object"
       },
+      "FamousGameDecision": {
+        "properties": {
+          "accepted_moves": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Accepted Moves",
+            "type": "array"
+          },
+          "comparison": {
+            "title": "Comparison",
+            "type": "string"
+          },
+          "fen": {
+            "title": "Fen",
+            "type": "string"
+          },
+          "hints": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Hints",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "played_move": {
+            "title": "Played Move",
+            "type": "string"
+          },
+          "ply": {
+            "minimum": 0.0,
+            "title": "Ply",
+            "type": "integer"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "verified_alternatives": {
+            "items": {
+              "$ref": "#/components/schemas/VerifiedAlternative"
+            },
+            "minItems": 1,
+            "title": "Verified Alternatives",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "ply",
+          "fen",
+          "prompt",
+          "played_move",
+          "accepted_moves",
+          "verified_alternatives",
+          "hints",
+          "comparison"
+        ],
+        "title": "FamousGameDecision",
+        "type": "object"
+      },
+      "FamousGamePayloadRead": {
+        "description": "A stored game payload: the curated game plus the assets it cites.",
+        "properties": {
+          "assets": {
+            "items": {
+              "$ref": "#/components/schemas/AssetItem"
+            },
+            "title": "Assets",
+            "type": "array"
+          },
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/FamousGameDecision"
+            },
+            "minItems": 1,
+            "title": "Decisions",
+            "type": "array"
+          },
+          "historical_context": {
+            "title": "Historical Context",
+            "type": "string"
+          },
+          "moves": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 24,
+            "title": "Moves",
+            "type": "array"
+          },
+          "strategic_context": {
+            "title": "Strategic Context",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "historical_context",
+          "strategic_context",
+          "moves",
+          "decisions",
+          "assets"
+        ],
+        "title": "FamousGamePayloadRead",
+        "type": "object"
+      },
       "FamousGameRead": {
         "properties": {
           "id": {
@@ -2480,9 +2626,7 @@
             "type": "string"
           },
           "payload": {
-            "additionalProperties": true,
-            "title": "Payload",
-            "type": "object"
+            "$ref": "#/components/schemas/FamousGamePayloadRead"
           },
           "skill_mapping": {
             "additionalProperties": {
@@ -2802,6 +2946,10 @@
           "owner_color": {
             "anyOf": [
               {
+                "enum": [
+                  "white",
+                  "black"
+                ],
                 "type": "string"
               },
               {
@@ -4706,6 +4854,13 @@
           "declared_level": {
             "anyOf": [
               {
+                "enum": [
+                  "beginner",
+                  "developing",
+                  "club",
+                  "advanced",
+                  "not_sure"
+                ],
                 "type": "string"
               },
               {
@@ -6695,8 +6850,7 @@
           },
           "skills": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/SkillProgressRead"
             },
             "title": "Skills",
             "type": "array"
@@ -8397,6 +8551,34 @@
         "title": "SkillMoveRead",
         "type": "object"
       },
+      "SkillProgressRead": {
+        "properties": {
+          "concept": {
+            "title": "Concept",
+            "type": "string"
+          },
+          "mastery": {
+            "title": "Mastery",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "uncertainty": {
+            "title": "Uncertainty",
+            "type": "number"
+          }
+        },
+        "required": [
+          "concept",
+          "name",
+          "mastery",
+          "uncertainty"
+        ],
+        "title": "SkillProgressRead",
+        "type": "object"
+      },
       "Source": {
         "additionalProperties": false,
         "properties": {
@@ -8614,6 +8796,13 @@
           "declared_level": {
             "anyOf": [
               {
+                "enum": [
+                  "beginner",
+                  "developing",
+                  "club",
+                  "advanced",
+                  "not_sure"
+                ],
                 "type": "string"
               },
               {
@@ -9259,6 +9448,24 @@
           }
         },
         "title": "Verification",
+        "type": "object"
+      },
+      "VerifiedAlternative": {
+        "properties": {
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "san": {
+            "title": "San",
+            "type": "string"
+          }
+        },
+        "required": [
+          "san",
+          "explanation"
+        ],
+        "title": "VerifiedAlternative",
         "type": "object"
       },
       "VisualizationCommand": {

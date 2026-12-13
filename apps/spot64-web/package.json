@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "gen:api": "openapi-typescript src/api/openapi.json -o src/api/schema.gen.ts",
+    "gen:api": "openapi-typescript src/api/openapi.json -o src/api/schema.gen.ts --default-non-nullable false",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "measure:pieces": "node scripts/measure-piece-centring.mjs",

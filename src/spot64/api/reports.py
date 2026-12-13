@@ -44,9 +44,16 @@ from spot64.persistence.database import get_session
 router = APIRouter(tags=["reports"])
 
 
+class SkillProgressRead(BaseModel):
+    concept: str
+    name: str
+    mastery: float
+    uncertainty: float
+
+
 class ProgressReport(BaseModel):
     player_id: str
-    skills: list[dict[str, Any]]
+    skills: list[SkillProgressRead]
 
 
 class EvidenceItemRead(BaseModel):
@@ -128,12 +135,12 @@ def read_player_progress(player_id: str, session: Session) -> ProgressReport:
     return ProgressReport(
         player_id=player_id,
         skills=[
-            {
-                "concept": skill.concept_code,
-                "name": skill_name(skill.concept_code),
-                "mastery": skill.expected_mastery,
-                "uncertainty": skill.uncertainty,
-            }
+            SkillProgressRead(
+                concept=skill.concept_code,
+                name=skill_name(skill.concept_code),
+                mastery=skill.expected_mastery,
+                uncertainty=skill.uncertainty,
+            )
             for skill in skills
         ],
     )

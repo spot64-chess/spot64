@@ -11,7 +11,7 @@ from sqlmodel import Session, col, select
 from spot64.api.auth import require_authenticated_player
 from spot64.api.models import PlayerProfile
 from spot64.content.famous_games.curated import FAMOUS_GAMES
-from spot64.content.famous_games.models import FamousGamePayload
+from spot64.content.famous_games.models import AssetItem, FamousGamePayload
 from spot64.content.models import ContentAttempt, ContentItem, UncountedContentAttempt
 from spot64.learning.profiling.models import SkillState
 from spot64.learning.profiling.profile_update import apply_content_attempt
@@ -20,16 +20,22 @@ from spot64.persistence.database import get_session
 router = APIRouter(prefix="/v1/content", tags=["content"])
 
 
+class FamousGamePayloadRead(FamousGamePayload):
+    """A stored game payload: the curated game plus the assets it cites."""
+
+    assets: list[AssetItem]
+
+
 class FamousGameRead(BaseModel):
     id: str
-    payload: dict[str, object]
+    payload: FamousGamePayloadRead
     skill_mapping: dict[str, float]
 
     @classmethod
     def from_content_item(cls, item: ContentItem) -> FamousGameRead:
         return cls(
             id=item.id,
-            payload=item.payload,
+            payload=FamousGamePayloadRead.model_validate(item.payload),
             skill_mapping=item.skill_mapping,
         )
 
