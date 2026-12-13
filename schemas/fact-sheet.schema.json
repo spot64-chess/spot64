@@ -456,7 +456,7 @@
           "type": "string"
         },
         "change_pawns": {
-          "description": "Played point minus the reference point, learner's view, pawns.",
+          "description": "Played point minus the reference point, learner's view (Analysis Board: the side to move), pawns.",
           "title": "Change Pawns",
           "type": "number"
         }
@@ -497,7 +497,7 @@
             }
           ],
           "default": null,
-          "description": "Engine score after the mistake minus before it, learner's view; mates count as large scores. Absent: no factor fact (the engine gave no direction).",
+          "description": "Engine score after the mistake minus before it, learner's view (Analysis Board: the side to move); mates count as large scores. Absent: no factor fact (the engine gave no direction).",
           "title": "Engine Swing Cp"
         },
         "swings": {
@@ -574,7 +574,7 @@
           "type": "string"
         },
         "swing_cp": {
-          "description": "Engine score at the played (board: line) point minus the score at the reference point, learner's view; mates count as large scores.",
+          "description": "Engine score at the played (board: line) point minus the score at the reference point, learner's view (Analysis Board: the side to move); mates count as large scores.",
           "title": "Swing Cp",
           "type": "integer"
         },
@@ -716,7 +716,7 @@
             }
           ],
           "default": null,
-          "description": "Plies in the engine line when it was cut to the plies shown; absent if uncut.",
+          "description": "Plies in the engine line when it was cut to the plies shown; null if uncut.",
           "title": "Full Plies"
         }
       },
@@ -973,7 +973,7 @@
           "type": "integer"
         },
         "learner_advantage": {
-          "description": "Learner's material minus the opponent's.",
+          "description": "Learner's material minus the opponent's (Analysis Board: the side to move's).",
           "title": "Learner Advantage",
           "type": "integer"
         }

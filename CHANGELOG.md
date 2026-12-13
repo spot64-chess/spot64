@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
-- For contributors, lesson and Analysis Board facts now also convert to one fact sheet (`fact-sheet/1`, [schema](schemas/fact-sheet.schema.json)) with stable fact IDs, a trim priority for each fact and an explicit `unavailable` value for anything no engine search or measurement produced; requests don't use it yet. The published schemas now say Analysis Board scores are from the side to move, not the learner.
+- For contributors, lesson and Analysis Board facts now also convert to one fact sheet (`fact-sheet/1`, [schema](schemas/fact-sheet.schema.json)) with stable fact IDs, a trim priority for each fact and an explicit `unavailable` value for anything no engine search or measurement produced; requests don't use it yet. The published schemas now say Analysis Board scores, factor changes and material are from the side to move, not the learner.
 - Saved engine lines can be traced to their search, starting position and game rules. Lines without a verifiable source can still supply built-in wording.
 - For contributors, the web client has generated TypeScript types for the server's API, from a committed snapshot of its OpenAPI schema; tests fail when either is out of date. The published schema (`/openapi.json`) now marks every field the server always sends in a response as required.
 - For contributors, the web client's API types are now the generated server types, and the published schema describes Famous Games payloads, progress and coach skill lists, declared levels and the review's player colour instead of open objects or strings.

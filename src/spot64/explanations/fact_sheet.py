@@ -118,7 +118,7 @@ class LessonLine(SheetLine):
     begins_with_played_move: bool = False
     full_plies: int | None = Field(
         default=None,
-        description="Plies in the engine line when it was cut to the plies shown; absent if uncut.",
+        description="Plies in the engine line when it was cut to the plies shown; null if uncut.",
     )
 
 

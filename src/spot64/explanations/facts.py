@@ -119,7 +119,9 @@ class Material(_Facts):
 
     white: int = Field(ge=0)
     black: int = Field(ge=0)
-    learner_advantage: int = Field(description="Learner's material minus the opponent's.")
+    learner_advantage: int = Field(
+        description="Learner's material minus the opponent's (Analysis Board: the side to move's)."
+    )
 
 
 class MoveFields(_Facts):
@@ -149,7 +151,7 @@ class MoveFacts(MoveFields):
 
 
 class LineEvaluationChange(_Facts):
-    """What the line wins or loses by engine evaluation, learner's view."""
+    """What the line wins or loses by engine evaluation, from the document's point of view."""
 
     start: CentipawnEvaluation | MateEvaluation = Field(
         description="Evaluation of the position before the line's first move."
@@ -160,7 +162,8 @@ class LineEvaluationChange(_Facts):
     end_ply: int = Field(ge=1)
     change_cp: int | None = Field(
         default=None,
-        description="end minus start, learner's view; positive: the line gains for the learner. "
+        description="end minus start; positive: the line gains for the side whose view the "
+        "document states. "
         "Absent unless both are centipawn scores.",
     )
 
