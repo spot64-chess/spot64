@@ -7,10 +7,11 @@ from uuid import UUID, uuid4
 import chess
 from chess_lesson_spec import Explanation
 from pydantic import BaseModel, ConfigDict, PrivateAttr
-from sqlalchemy import Column, UniqueConstraint
+from sqlalchemy import Column, UniqueConstraint, inspect
 from sqlmodel import JSON, Field, SQLModel
 
-from spot64.chess.variants import VariantName, board_variant
+from spot64.chess.positions.models import Position
+from spot64.chess.variants import STANDARD, VariantName, board_variant
 
 
 class EngineAnalysisConfig(BaseModel):
@@ -85,6 +86,15 @@ class EngineAnalysis(SQLModel, table=True):
     def search_root(self) -> tuple[str, VariantName] | None:
         # SQLAlchemy loads saved rows without initializing Pydantic private attributes.
         return self._search_root if self.__pydantic_private__ else None
+
+    def link_position(self, position: Position, variant: VariantName = STANDARD) -> None:
+        """Check the live search before its durable Position link takes over."""
+        state = inspect(self)
+        if state is not None and state.has_identity and self.position_id != position.id:
+            raise ValueError("Cannot move a saved search to another position")
+        if self.search_root is not None and self.search_root != (position.fen, variant):
+            raise ValueError("The analysis was searched from a different position or variant")
+        self.position_id = position.id
 
     def lines(self) -> list[EngineLine]:
         return [EngineLine.model_validate(line) for line in self.raw_result]

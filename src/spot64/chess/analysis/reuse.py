@@ -12,6 +12,7 @@ from spot64.chess.analysis.models import EngineAnalysis
 from spot64.chess.boards import board_from
 from spot64.chess.games.models import Game
 from spot64.chess.positions.models import Position
+from spot64.chess.variants import STANDARD, UnsupportedVariantError, variant_of
 from spot64.providers.stockfish.adapter import EngineAdapter, IdentifiedEngineAdapter
 
 
@@ -66,7 +67,9 @@ class BatchAnalysisAdapter:
         with session.no_autoflush:
             for offset in range(0, len(unique_fens), 400):
                 rows = session.exec(
-                    select(Position.fen, EngineAnalysis.config, EngineAnalysis.raw_result)
+                    select(
+                        Position.fen, Game.headers, EngineAnalysis.config, EngineAnalysis.raw_result
+                    )
                     .join(EngineAnalysis, col(EngineAnalysis.position_id) == col(Position.id))
                     .join(Game, col(Position.game_id) == col(Game.id))
                     .where(
@@ -75,7 +78,14 @@ class BatchAnalysisAdapter:
                     )
                     .order_by(col(EngineAnalysis.created_at), col(EngineAnalysis.id))
                 ).all()
-                for fen, saved_config, raw_result in rows:
+                for fen, headers, saved_config, raw_result in rows:
+                    # Standard batch analysis must not re-label another variant's
+                    # moves as standard, even when the full FEN is identical.
+                    try:
+                        if variant_of(headers) != STANDARD:
+                            continue
+                    except UnsupportedVariantError:
+                        continue
                     config = dict(saved_config)
                     key = _key(fen, config)
                     if key is not None and isinstance(raw_result, list):

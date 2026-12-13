@@ -166,7 +166,7 @@ def _objective_analysis_for_lesson(
         ) from error
     except ValueError as error:
         raise InvalidFallbackAnalysis(str(error)) from error
-    analysis.position_id = opportunity.source_position_id
+    analysis.link_position(source_position)
     db.add(analysis)
     db.flush()
     opportunity.verification_analysis_id = analysis.id

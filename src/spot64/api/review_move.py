@@ -12,7 +12,6 @@ from spot64.chess.analysis.models import EngineAnalysis, GameMoveReview
 from spot64.chess.boards import board_from
 from spot64.chess.games.models import Game
 from spot64.chess.positions.models import Position
-from spot64.chess.variants import variant_of
 from spot64.explanations.assembly import (
     ExplanationOutcome,
     outcome_for_failure,
@@ -20,7 +19,7 @@ from spot64.explanations.assembly import (
     record_narrator_outcome,
     run_with_explanation_provider,
 )
-from spot64.explanations.board_lines import ScoredLine, scored_legal_lines
+from spot64.explanations.board_lines import ScoredLine, stored_legal_lines
 from spot64.explanations.group_lines import MoveIdea
 from spot64.explanations.reviewed_theme import assess_reviewed_position, idea_for_assessed_line
 from spot64.explanations.reviewed_voice import generate_reviewed_claim, reviewed_claim
@@ -110,8 +109,8 @@ def review_comparison(session: Session, game: Game, ply: int) -> ReviewCompariso
         or before.position_id != source.id
     ):
         return None
-    lines = scored_legal_lines(board, before, stored_root=(source.fen, variant_of(game.headers)))
-    if not lines:
+    lines = stored_legal_lines(session, board, before.id)
+    if not lines or lines[0].citation is None:
         return None
     best = lines[0]
     preferred = _review_line(board, best)
@@ -134,10 +133,8 @@ def review_comparison(session: Session, game: Game, ply: int) -> ReviewCompariso
         return None
     played = Branch(after.id, (row.move_uci,), None)
     if not board.is_game_over():
-        replies = scored_legal_lines(
-            board, after, stored_root=(reached.fen, variant_of(game.headers))
-        )
-        if not replies:
+        replies = stored_legal_lines(session, board, after.id)
+        if not replies or replies[0].citation is None:
             return None
         reply = _review_line(board, replies[0])
         played = Branch(
