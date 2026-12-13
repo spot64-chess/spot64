@@ -8,7 +8,7 @@
 
 **A free, open-source chess coach that runs on your own computer.** Play, import your online games, review the moments that mattered, and practise engine-checked lessons and puzzles.
 
-**[Download the desktop app](https://github.com/spot64-chess/spot64/releases/latest)** for macOS (Apple silicon), Windows or Linux. Read [Get started](https://spot64-chess.github.io/website/docs/getting-started.html) first: the installers are not operating-system signed, and it shows how to check yours.
+**[Download the desktop app](https://github.com/spot64-chess/spot64/releases/latest)** for macOS (Apple silicon), Windows or Linux. Read [Get started](https://spot64.com/docs/getting-started) first: the installers are not operating-system signed, and it shows how to check yours.
 
 ## See Spot64 in action
 
@@ -28,8 +28,8 @@
 
 ## Learn more
 
-- [Documentation](https://spot64-chess.github.io/website/docs/): what Spot64 does and does not claim, installation, the user guide, engines and design.
-- [Spot64 website](https://spot64-chess.github.io/website/).
+- [Documentation](https://spot64.com/docs/): what Spot64 does and does not claim, installation, the user guide, engines and design.
+- [Spot64 website](https://spot64.com/).
 - [Contributing](CONTRIBUTING.md), [Governance](https://github.com/spot64-chess/.github/blob/main/GOVERNANCE.md), [Security Policy](SECURITY.md) and [Change Log](CHANGELOG.md).
 
 Spot64 is licensed under the [GNU General Public License v3.0](LICENSE). It builds on [Stockfish](https://stockfishchess.org/), [python-chess](https://github.com/niklasf/python-chess) and [Chessground](https://github.com/lichess-org/chessground), and imports the [Lichess puzzle database](https://database.lichess.org/#puzzles) (CC0); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
