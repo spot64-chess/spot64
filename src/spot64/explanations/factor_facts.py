@@ -316,8 +316,8 @@ class FactorFacts(_Facts):
     engine_swing_cp: int | None = Field(
         default=None,
         description="Engine score after the mistake minus before it, learner's view (Analysis "
-        "Board: the side to move); mates count as large scores. Absent: no factor fact (the "
-        "engine gave no direction).",
+        "Board: this line's score minus line 1's score, side to move's view); mates count as "
+        "large scores. Absent: no factor fact (the engine gave no direction).",
     )
     swings: tuple[FactorSwing, ...] = Field(
         default=(), description="The swing each comparison used; absent when not recorded."
