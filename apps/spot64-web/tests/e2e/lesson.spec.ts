@@ -50,7 +50,8 @@ test.describe('Lesson Review Flow', () => {
     await page.route('**/v1/games/test-game-id/learning-opportunities?*', async route => {
       const verifiedSpec = { ...lessonSpec, verification: { status: 'verified' } };
       await route.fulfill({
-        json: { session_id: 'study-1', lessons: [verifiedSpec], next_cursor: null, skill_names: { [lessonSpec.diagnosis.primary]: 'Reply to 1.e4' } },
+        json: { session_id: 'study-1', lessons: [verifiedSpec], next_cursor: null, skill_names: { [lessonSpec.diagnosis.primary]: 'Reply to 1.e4' },
+          explanation_outcomes: {}, explanation_sentences: {} },
       });
     });
 

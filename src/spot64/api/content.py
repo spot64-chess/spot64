@@ -35,6 +35,7 @@ class FamousGameRead(BaseModel):
     def from_content_item(cls, item: ContentItem) -> FamousGameRead:
         return cls(
             id=item.id,
+            # Both routes reseed every stored payload from the curated games before reading it.
             payload=FamousGamePayloadRead.model_validate(item.payload),
             skill_mapping=item.skill_mapping,
         )

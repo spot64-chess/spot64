@@ -50,7 +50,8 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 640, height: 320 }
       await page.route('**/v1/coaches/*/dashboard', route => route.fulfill({ json: { coach_id: 'player-1', students: [student] } }));
       await page.route('**/v1/coaches/*/students/*', route => route.fulfill({ json: { ...student, evidence, recurrence: { player_id: long,
         minimum_games_per_period: 3, minimum_owner_moves_per_game: 20, coverage: {}, caveat: long, patterns: [] } } }));
-      await page.route('**/v1/learning/session?*', route => route.fulfill({ json: { session_id: 'study-1', lessons: [lesson], move_choices: {}, contexts: {}, attempts_used: { [lesson.lesson_id]: 0 } } }));
+      await page.route('**/v1/learning/session?*', route => route.fulfill({ json: { session_id: 'study-1', lessons: [lesson], move_choices: {}, contexts: {}, attempts_used: { [lesson.lesson_id]: 0 },
+        explanation_outcomes: {}, explanation_sentences: {} } }));
       await page.route('**/v1/learning/lesson-attempts', route => route.fulfill({ json: { id: 'attempt-1', success: true, grading_status: 'verified', profile_update_result: 'applied', attempts_used: 1 } }));
       await page.route('**/v1/content/famous-games', route => route.fulfill({ json: [{ id: 'opera', skill_mapping: {}, payload: { title: 'Opera Game', historical_context: long, strategic_context: long, moves: ['e4'], decisions: [{ id: 'opening', ply: 0, fen, prompt: long, played_move: 'e4', accepted_moves: ['e4'], verified_alternatives: [], hints: [long], comparison: long }] } }] }));
       await page.route('**/v1/content/opening-families', route => route.fulfill({ json: [{
@@ -65,7 +66,8 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 640, height: 320 }
       await page.route('**/v1/games/import-game/analysis-jobs', route => route.fulfill({ json: { id: 'analysis-1', game_id: 'import-game', status: 'completed' } }));
       await page.route('**/v1/analysis-jobs/analysis-1', route => route.fulfill({ json: { id: 'analysis-1', game_id: 'import-game', status: 'completed' } }));
       await page.route('**/v1/games/import-game/learning-opportunities?*', route => route.fulfill({ json: {
-        session_id: 'study-1', lessons: [lesson], next_cursor: null, skill_names: { [lesson.diagnosis.primary]: 'Fork' } } }));
+        session_id: 'study-1', lessons: [lesson], next_cursor: null, skill_names: { [lesson.diagnosis.primary]: 'Fork' },
+        explanation_outcomes: {}, explanation_sentences: {} } }));
 
       await page.goto('/profile');
       await expect(page.getByTestId('profile-screen')).toBeVisible();
