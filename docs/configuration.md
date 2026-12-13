@@ -49,7 +49,7 @@ Built-in explanations need no model. Local wording is turned on by the learner u
 | `SPOT64_LOCAL_LLM_TIMEOUT_SECONDS` | `180` | Deadline for one local explanation, model listing included; at most 600. | `providers/llm/local_ollama.py` |
 | `SPOT64_LOCAL_LLM_MAX_REQUEST_BYTES` | `262144` | Largest chat request sent to the local model; 1 KiB to 16 MiB. | `providers/llm/local_ollama.py` |
 | `SPOT64_LOCAL_LLM_MAX_RESPONSE_BYTES` | `262144` | Largest response body accepted; 1 KiB to 16 MiB. | `providers/llm/local_ollama.py` |
-| `SPOT64_LOCAL_LLM_CONTEXT_TOKENS` | `4096` | Context size sent as `num_ctx`; 2048 to 131072, at least 4096 recommended. A request may use 2,048 tokens less than this; a longer one uses the built-in wording. | `providers/llm/local_ollama.py` |
+| `SPOT64_LOCAL_LLM_CONTEXT_TOKENS` | `4096` | Context size sent as `num_ctx`; 4096 to 131072. A request may use 2,048 tokens less than this; a longer one uses the built-in wording. | `providers/llm/local_ollama.py` |
 
 The `[llm]` format, the default narrator model and context limits are in the [narrator pipeline](narrator-pipeline.md#local-ollama-limits).
 

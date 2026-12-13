@@ -256,7 +256,7 @@ context_tokens = 4096  # optional; sent as options.num_ctx
 timeout_seconds = 180  # optional; total seconds per request
 ```
 
-`llm.context_tokens` defaults to 4096 and accepts integers in [2048, 131072]. Use at least 4096: a request may use `context_tokens` less 2,048 prompt tokens, so at 2048 every request is refused and the built-in wording is used. This value overrides a Modelfile `PARAMETER num_ctx` and is rejected for `openai`. `llm.timeout_seconds` sets the time limit of each request, for `ollama` and `openai`. It defaults to 180 s, the same as the local provider (`SPOT64_LOCAL_LLM_TIMEOUT_SECONDS`), and accepts numbers in (0, 600]; other values raise `LLMConfigurationError`.
+`llm.context_tokens` defaults to 4096 and accepts integers in [4096, 131072]; other values raise `LLMConfigurationError`. A request may use `context_tokens` less 2,048 prompt tokens, so the smallest accepted value leaves the prompt as many tokens as the answer (`MIN_OLLAMA_CONTEXT_TOKENS`). This value overrides a Modelfile `PARAMETER num_ctx` and is rejected for `openai`. `llm.timeout_seconds` sets the time limit of each request, for `ollama` and `openai`. It defaults to 180 s, the same as the local provider (`SPOT64_LOCAL_LLM_TIMEOUT_SECONDS`), and accepts numbers in (0, 600]; other values raise `LLMConfigurationError`.
 
 The Analysis Board waits for the narration before it returns its response. The wait does not block other requests. A new explanation request from the same player cancels the earlier model call; closing the browser request does not. The analysis job also waits for the narration of each lesson. A server that accepts the request and does not answer holds each of them until the limit (180 s by default), then the template is shown. `llm.timeout_seconds` is one deadline for the whole request: the connection, the headers and the body. A server that sends its answer in slow pieces cannot exceed it.
 
@@ -286,7 +286,7 @@ Selection stays with the owner grant (section 7): nothing is enabled without con
 | `SPOT64_LOCAL_LLM_TIMEOUT_SECONDS` | `180` | (0, 600] | model listing plus chat, one `asyncio.timeout` and the httpx timeout |
 | `SPOT64_LOCAL_LLM_MAX_REQUEST_BYTES` | `262144` (256 KiB) | [1024, 16 MiB] | serialised chat request, checked before any network I/O |
 | `SPOT64_LOCAL_LLM_MAX_RESPONSE_BYTES` | `262144` (256 KiB) | [1024, 16 MiB] | each response body, checked while streaming |
-| `SPOT64_LOCAL_LLM_CONTEXT_TOKENS` | `4096` | [2048, 131072]; use at least 4096 | `options.num_ctx`; a request may use 2,048 tokens less, and a prompt that fills it is rejected |
+| `SPOT64_LOCAL_LLM_CONTEXT_TOKENS` | `4096` | [4096, 131072] | `options.num_ctx`; a request may use 2,048 tokens less, and a prompt that fills it is rejected |
 | `SPOT64_LOCAL_LLM_MAX_CONCURRENT_CALLS` | `2` | [1, 2] | explanations in flight across the process, local and operator Ollama together; a call over the limit raises `LLMProviderError` before any network I/O. `create_llm_provider` reads it for the operator adapter |
 
 Ollama allocates the KV cache for the whole `num_ctx` when it loads the model, so increasing the context window increases memory use even when a prompt does not use all of it.

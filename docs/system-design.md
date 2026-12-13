@@ -200,7 +200,7 @@ Runtime controls:
 | `SPOT64_LOCAL_LLM_TIMEOUT_SECONDS` | `180` | Deadline for one local Ollama explanation (model listing plus chat), (0, 600]. |
 | `SPOT64_LOCAL_LLM_MAX_REQUEST_BYTES` | `262144` | Largest serialised local explanation request, [1024, 16 MiB]. |
 | `SPOT64_LOCAL_LLM_MAX_RESPONSE_BYTES` | `262144` | Largest local Ollama response body, [1024, 16 MiB]. |
-| `SPOT64_LOCAL_LLM_CONTEXT_TOKENS` | `4096` | `num_ctx` sent to local Ollama; a prompt that fills it is rejected, [2048, 131072]. |
+| `SPOT64_LOCAL_LLM_CONTEXT_TOKENS` | `4096` | `num_ctx` sent to local Ollama; a prompt that fills it is rejected, [4096, 131072]. |
 | `SPOT64_LOCAL_LLM_MAX_CONCURRENT_CALLS` | `2` | Ollama explanations in flight across the whole server, local and `SPOT64_LLM_CONFIG` together, [1, 2]. A request over the limit gets the template at once; it does not wait. The server does not start with an invalid value, even when no Ollama model is in use; the error names the variable. |
 
 ## Optional providers
