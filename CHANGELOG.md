@@ -75,6 +75,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- Game analysis no longer flags a mating move as a mistake when the engine reports no score for the finished position: a finished position is scored from its result (checkmate as lost, a draw as even), and a move next to an unfinished position with no score is skipped instead of being measured against an even score.
 - For contributors, the Preview gate tests no longer fail when a test run crosses 00:00 UTC: inside the tests, the gate reads one pinned date instead of the clock. The release workflow is unchanged.
 - A server with an invalid language model setting, such as a context size below 4096 or a missing `SPOT64_LLM_CONFIG` file, now stops at start with an error that names the setting, instead of failing every game analysis.
 - For contributors, the published API schema lists the explanation settings update body as a component schema, so a model it gains later still resolves, and a test checks that every schema reference resolves.
