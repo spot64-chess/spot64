@@ -33,6 +33,7 @@ from spot64.providers.llm import (
 from spot64.providers.llm import config as llm_config
 from spot64.providers.llm.adapters import DEFAULT_OLLAMA_CONTEXT_TOKENS, LLMProviderError
 from spot64.providers.llm.client import DeadlineClient
+from spot64.providers.llm.contracts import FrameChoiceRequest
 from tests.unit.test_board_lines import _facts
 from tests.unit.test_claim_text_grounding import MISSED_CAPTURE, _diagnosis
 
@@ -171,6 +172,103 @@ async def test_hosted_adapter_uses_strict_function_calling_and_parses_response()
         "function": {"name": "submit_grounded_explanation"},
     }
     assert explanation.claims[0].line == ("e2e4",)
+
+
+def _tool_call_response(name: str, arguments: str) -> httpx.Response:
+    function = {"name": name, "arguments": arguments}
+    return httpx.Response(
+        200, json={"choices": [{"message": {"tool_calls": [{"function": function}]}}]}
+    )
+
+
+def _frame_request() -> FrameChoiceRequest:
+    return FrameChoiceRequest(
+        messages=(LLMMessage(role="user", content="Choose sentences."),),
+        frame_ids=(1, 2, 3),
+        opener_ids=(7,),
+    )
+
+
+@pytest.mark.asyncio
+async def test_hosted_adapter_chooses_lesson_sentences_through_a_strict_function() -> None:
+    observed: dict[str, object] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        observed.update(json.loads(request.content))
+        return _tool_call_response("submit_lesson_sentences", '{"frames": [2, 1], "opener": null}')
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        adapter = HostedExplanationAdapter(
+            base_url="https://llm.example.test", model="m", api_key="test-only-key", client=client
+        )
+        choice = await adapter.choose_frames(_frame_request())
+
+    assert choice == {"frames": [2, 1], "opener": None}
+    tools = observed["tools"]
+    assert isinstance(tools, list)
+    function = tools[0]["function"]
+    assert function["name"] == "submit_lesson_sentences" and function["strict"] is True
+    parameters = function["parameters"]
+    _assert_strict_schema(parameters)
+    frames = parameters["properties"]["frames"]
+    assert frames["items"] == {"type": "integer", "enum": [1, 2, 3]}
+    assert "uniqueItems" not in frames
+    assert parameters["properties"]["opener"] == {"type": ["integer", "null"], "enum": [None, 7]}
+    assert observed["tool_choice"] == {
+        "type": "function",
+        "function": {"name": "submit_lesson_sentences"},
+    }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("name", "arguments"),
+    [
+        ("submit_grounded_explanation", '{"frames": [1], "opener": null}'),
+        ("submit_lesson_sentences", '{"frames": [1], "opener": null'),
+        ("submit_lesson_sentences", '{"frames": [1], "frames": [2], "opener": null}'),
+        ("submit_lesson_sentences", '{"frames": [NaN], "opener": null}'),
+    ],
+)
+async def test_hosted_adapter_rejects_a_malformed_sentence_choice(
+    name: str, arguments: str
+) -> None:
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return _tool_call_response(name, arguments)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        adapter = HostedExplanationAdapter(
+            base_url="https://llm.example.test", model="m", api_key="test-only-key", client=client
+        )
+        with pytest.raises(LLMProviderError):
+            await adapter.choose_frames(_frame_request())
+
+
+@pytest.mark.asyncio
+async def test_a_hosted_lesson_is_worded_from_checked_sentences(tmp_path: Path) -> None:
+    case = MISSED_CAPTURE
+    path = _operator_toml(tmp_path, "openai", "https://llm.example.test")
+    tools: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        function = json.loads(request.content)["tools"][0]["function"]
+        tools.append(function["name"])
+        lead = function["parameters"]["properties"]["frames"]["items"]["enum"][0]
+        return _tool_call_response(function["name"], json.dumps({"frames": [lead], "opener": None}))
+
+    template, _ = await resolve_explanation(_diagnosis(), [case.evidence], case.fen, environment={})
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        explanation, outcome = await resolve_explanation(
+            _diagnosis(),
+            [case.evidence],
+            case.fen,
+            environment={"SPOT64_LLM_CONFIG": str(path), "KEY": "secret"},
+            client=client,
+        )
+
+    assert tools == ["submit_lesson_sentences"]
+    assert (outcome.kind, outcome.model) == ("accepted", "openai/m")
+    assert explanation.text and explanation.text != template.text
 
 
 def test_template_configuration_requires_no_http_client() -> None:

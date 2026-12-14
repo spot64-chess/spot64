@@ -1,4 +1,4 @@
-"""Narrator prompt: precomputed, schema-stated chess facts per move.
+"""Narrator facts: precomputed, schema-stated chess facts per move.
 
 Evidence here comes from the real composer (``compose_candidate_evidence``)
 and the seeded detectors, fed the recorded corpus positions, so every
@@ -10,20 +10,18 @@ from __future__ import annotations
 import dataclasses
 import json
 import logging
-import re
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 import chess
 import pytest
-from chess_lesson_spec import Diagnosis, ExplanationClaim
+from chess_lesson_spec import Diagnosis, Explanation, ExplanationClaim
 
 from spot64.chess.analysis.models import EngineAnalysis
 from spot64.explanations import assembly
 from spot64.explanations.assembly import (
-    NARRATOR_SYSTEM_PROMPT,
-    narrator_system_prompt,
+    grounding_context_for,
     resolve_explanation,
     template_fallback_counts,
 )
@@ -39,7 +37,6 @@ from spot64.explanations.facts import (
     build_narrator_facts,
     narrator_facts_schema,
 )
-from spot64.explanations.slots import lesson_slot_catalogue
 from spot64.explanations.validator import (
     GroundedExplanationContext,
     GroundedExplanationValidationError,
@@ -53,6 +50,7 @@ from spot64.learning.evidence.models import Evidence
 from spot64.learning.plugins.interfaces import PatternDetector
 from spot64.learning.plugins.registry import PluginKind, PluginRegistry
 from spot64.providers.llm import ExplanationRequest, GeneratedExplanation
+from spot64.providers.llm.contracts import FrameChoiceRequest
 
 _FIXTURES = Path(__file__).parents[1] / "fixtures"
 
@@ -207,20 +205,12 @@ def test_stored_schema_matches_the_model() -> None:
 
 
 @pytest.mark.asyncio
-async def test_facts_are_schema_valid_json_and_the_prompt_is_the_slot_list() -> None:
+async def test_facts_are_schema_valid_json() -> None:
     seen: set[str] = set()
     for case_id, board, evidence, played, swing in _CASES:
         diagnoses = await _diagnoses(evidence, played, swing)
         for diagnosis in diagnoses:
             facts = build_narrator_facts(diagnosis, evidence, board.fen())
-            request = assembly._explanation_request(fact_sheet_from_lesson(facts))
-            # The model gets the system prompt and the slot list only.
-            system, slots = request.messages
-            # The default voice is the last line of the system prompt.
-            assert system.content.startswith(NARRATOR_SYSTEM_PROMPT + "\n")
-            assert system.content == narrator_system_prompt()
-            assert slots.content == lesson_slot_catalogue(fact_sheet_from_lesson(facts)).prompt()
-            # The facts JSON is kept for validation and storage.
             stored = facts.to_prompt_json()
             parsed = NarratorFacts.model_validate_json(stored, strict=True)
             assert parsed == facts, case_id
@@ -398,63 +388,42 @@ def test_illegal_stored_line_raises() -> None:
         build_narrator_facts(diagnosis, [evidence], chess.STARTING_FEN)
 
 
+def _validate_slots(text: str, line: tuple[str, ...]) -> Explanation:
+    diagnosis, evidence = _missed_capture()
+    claim = ExplanationClaim(
+        text=text, evidence_ref=diagnosis.evidence_refs[0], line=line, disclosure_level=1
+    )
+    return validate_generated_explanation(
+        GeneratedExplanation(claims=(claim,)), grounding_context_for(diagnosis, evidence, _FEN)
+    )
+
+
+def test_slot_claim_accepts_a_continuation_line() -> None:
+    line = ("g1f3", "g5g2", "h1g1")
+    explanation = _validate_slots("After {played}, {capture:L2:2}.", line)
+    assert explanation.claims[0].line == line
+    assert explanation.text == "After Nf3, Qxg2 captures the white pawn on g2."
+
+
+def test_played_slot_cannot_identify_a_reply_shared_by_two_searches() -> None:
+    with pytest.raises(GroundedExplanationValidationError) as raised:
+        _validate_slots("You played {played}.", ("g1f3", "g5g2"))
+    assert raised.value.reason == "unverified_line"
+
+
 class _Provider:
     model_identity = "ollama/fixture"
 
-    def __init__(self, text: str, line: tuple[str, ...] = ()) -> None:
-        self.text = text
-        self.line = line
-        self.requests: list[ExplanationRequest] = []
-
     async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
-        self.requests.append(request)
-        match = re.search(r'^evidence_ref "([^"]+)"', request.messages[-1].content, re.MULTILINE)
-        assert match is not None
-        return GeneratedExplanation(
-            claims=(
-                ExplanationClaim(
-                    text=self.text,
-                    evidence_ref=match.group(1),
-                    line=self.line,
-                    disclosure_level=1,
-                ),
-            )
-        )
+        pytest.fail("lesson requests must choose frames, not generate prose")
 
-
-@pytest.mark.asyncio
-async def test_resolve_sends_the_slot_list_and_accepts_a_continuation_line(
-    hosted_lesson_options,
-) -> None:
-    diagnosis, evidence = _missed_capture()
-    line = ("g1f3", "g5g2", "h1g1")
-    provider = _Provider("After {played}, {capture:L2:2}.", line=line)
-    explanation, _ = await resolve_explanation(
-        diagnosis, evidence, _FEN, **hosted_lesson_options(provider)
-    )
-    assert explanation.claims[0].line == line
-    assert explanation.text == "After Nf3, Qxg2 captures the white pawn on g2."
-    assert provider.requests[0].messages[1].content.startswith("Slot list")
-
-
-@pytest.mark.asyncio
-async def test_played_slot_cannot_identify_a_reply_shared_by_two_searches(
-    hosted_lesson_options,
-) -> None:
-    diagnosis, evidence = _missed_capture()
-    shared = ("g1f3", "g5g2")
-    provider = _Provider("After {played}, your opponent has a strong reply.", line=shared)
-    explanation, _ = await resolve_explanation(
-        diagnosis, evidence, _FEN, **hosted_lesson_options(provider)
-    )
-    assert provider.requests
-    assert all(claim.line != shared for claim in explanation.claims)
+    async def choose_frames(self, request: FrameChoiceRequest) -> object:
+        pytest.fail("a lesson with invalid evidence must not dispatch a frame menu")
 
 
 @pytest.mark.asyncio
 async def test_illegal_evidence_falls_back_to_the_template_with_a_reason(
     caplog: pytest.LogCaptureFixture,
-    hosted_lesson_options,
 ) -> None:
     diagnosis, evidence = _missed_capture()
     broken = [
@@ -463,10 +432,10 @@ async def test_illegal_evidence_falls_back_to_the_template_with_a_reason(
     ]
     template, _ = await resolve_explanation(diagnosis, broken, _FEN, environment={})
     before = template_fallback_counts().get("invalid_evidence", 0)
-    provider = _Provider("Bxg5 wins the queen.")
+    provider = _Provider()
     with caplog.at_level(logging.INFO, logger=assembly.__name__):
         explanation, outcome = await resolve_explanation(
-            diagnosis, broken, _FEN, **hosted_lesson_options(provider)
+            diagnosis, broken, _FEN, local_provider=provider, environment={}
         )
     assert (outcome.kind, outcome.model, outcome.reason) == (
         "invalid_evidence",
@@ -474,7 +443,6 @@ async def test_illegal_evidence_falls_back_to_the_template_with_a_reason(
         None,
     )
     assert explanation == template
-    assert provider.requests == []
     assert template_fallback_counts()["invalid_evidence"] == before + 1
 
 

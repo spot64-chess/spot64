@@ -1,4 +1,4 @@
-"""Measure narrator prompt sizes on the benchmark positions and the Analysis Board fixture.
+"""Measure narrator prompt sizes on the Analysis Board fixture.
 
 Usage: ``uv run python tests/helpers/narrator/prompt_tokens.py [--ollama URL MODEL]``.
 Prints, per prompt set, the largest request in characters and in the offline
@@ -14,36 +14,19 @@ from pathlib import Path
 
 import chess
 import httpx
-from chess_lesson_spec import Diagnosis
 
 from spot64.chess.analysis.models import EngineAnalysis
-from spot64.explanations.assembly import _explanation_request
 from spot64.explanations.board_lines import (
     board_lines_request,
     build_board_lines_facts,
     scored_legal_lines,
 )
-from spot64.explanations.fact_sheet import fact_sheet_from_board, fact_sheet_from_lesson
-from spot64.explanations.facts import build_narrator_facts
+from spot64.explanations.fact_sheet import fact_sheet_from_board
 from spot64.explanations.request_budget import estimated_prompt_tokens
 from spot64.explanations.voice import NarratorVoice
-from spot64.learning.evidence.models import Evidence
 from spot64.providers.llm import ExplanationRequest
 
 ROOT = Path(__file__).resolve().parents[3]
-
-
-def lesson_requests(voice: NarratorVoice = "coach") -> dict[str, ExplanationRequest]:
-    raw = json.loads((ROOT / "benchmarks/narrator/positions.json").read_text(encoding="utf-8"))
-    out = {}
-    for item in raw["positions"]:
-        facts = build_narrator_facts(
-            Diagnosis(**item["diagnosis"]),
-            [Evidence(**e) for e in item["evidence"]],
-            item["fen"],
-        )
-        out[item["position_id"]] = _explanation_request(fact_sheet_from_lesson(facts), voice)
-    return out
 
 
 def board_requests(count: int = 3, voice: NarratorVoice = "coach") -> dict[str, ExplanationRequest]:
@@ -81,10 +64,12 @@ def ollama_tokens(url: str, model: str, request: ExplanationRequest) -> int:
 
 
 def main() -> None:
-    ollama = sys.argv[2:4] if len(sys.argv) >= 4 and sys.argv[1] == "--ollama" else None
-    sets = [("lessons", lesson_requests())]
-    sets += [(f"board MultiPV {count}", board_requests(count)) for count in (3, 4)]
-    for label, requests in sets:
+    ollama = None
+    if len(sys.argv) >= 4 and sys.argv[1] == "--ollama":
+        ollama = sys.argv[2], sys.argv[3]
+    for count in (3, 4):
+        label = f"board MultiPV {count}"
+        requests = board_requests(count)
         rows = []
         for name, request in requests.items():
             real = ollama_tokens(*ollama, request) if ollama else None
@@ -93,8 +78,8 @@ def main() -> None:
         chars, est, real, name = rows[-1]
         print(f"{label}: {len(rows)} prompts; largest {name}: {chars} chars, estimate {est}")
         if ollama:
-            reals = [r[2] for r in rows]
-            ratio = min(r[0] / r[2] for r in rows)
+            reals = [r[2] for r in rows if r[2] is not None]
+            ratio = min(r[0] / r[2] for r in rows if r[2] is not None)
             print(f"  ollama prompt_eval_count max {max(reals)}, min chars/token {ratio:.2f}")
             print("  " + json.dumps({r[3]: [r[0], r[1], r[2]] for r in rows}))
 

@@ -49,7 +49,7 @@ class LLMExplanationProvider(Protocol):
 
 @runtime_checkable
 class LLMFrameChoiceProvider(Protocol):
-    """Provider capability used only by the local lesson route."""
+    """Provider capability used by the lesson route for every provider."""
 
     async def choose_frames(self, request: FrameChoiceRequest) -> object: ...
 
@@ -57,7 +57,7 @@ class LLMFrameChoiceProvider(Protocol):
 def require_frame_choice_provider(provider: object) -> LLMFrameChoiceProvider:
     """A missing capability is a wiring error, not a failed model response."""
     if not isinstance(provider, LLMFrameChoiceProvider):
-        raise TypeError(f"{type(provider).__name__} must implement choose_frames for local lessons")
+        raise TypeError(f"{type(provider).__name__} must implement choose_frames for lessons")
     return provider
 
 
@@ -139,6 +139,28 @@ def _parse_generated_explanation(raw: str, provider: str) -> GeneratedExplanatio
         raise LLMProviderError(f"{provider} returned an invalid explanation schema") from error
 
 
+def _parse_frame_choice(raw: str, provider: str) -> object:
+    """The choice as JSON; ``render_lesson_frame_choice`` checks its IDs and shape."""
+    try:
+        return json.loads(
+            raw, object_pairs_hook=_strict_json_object, parse_constant=_reject_json_constant
+        )
+    except (ValueError, RecursionError) as error:
+        raise LLMProviderError(f"{provider} returned invalid frame choice JSON") from error
+
+
+def _strict_frame_schema(request: FrameChoiceRequest) -> dict[str, object]:
+    """``response_schema`` within strict function calling: every property typed, no uniqueItems.
+
+    A repeated ID is still accepted and shown once (``render_lesson_frame_choice``).
+    """
+    schema = request.response_schema()
+    properties = cast(dict[str, dict[str, object]], schema["properties"])
+    properties["frames"].pop("uniqueItems")
+    properties["opener"]["type"] = ["integer", "null"]
+    return schema
+
+
 def _strict_json_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     obj = dict(pairs)
     if len(obj) != len(pairs):
@@ -205,13 +227,9 @@ class OllamaExplanationAdapter:
         )
 
     async def choose_frames(self, request: FrameChoiceRequest) -> object:
-        content = await self._content(request, request.response_schema())
-        try:
-            return json.loads(
-                content, object_pairs_hook=_strict_json_object, parse_constant=_reject_json_constant
-            )
-        except (ValueError, RecursionError) as error:
-            raise LLMProviderError("Ollama returned invalid frame choice JSON") from error
+        return _parse_frame_choice(
+            await self._content(request, request.response_schema()), "Ollama"
+        )
 
     async def _content(
         self, request: ExplanationRequest | FrameChoiceRequest, schema: dict[str, object]
@@ -261,6 +279,7 @@ class HostedExplanationAdapter:
     """OpenAI-compatible adapter using strict function-calling output."""
 
     _TOOL_NAME = "submit_grounded_explanation"
+    _FRAME_TOOL_NAME = "submit_lesson_sentences"
 
     def __init__(
         self,
@@ -280,6 +299,31 @@ class HostedExplanationAdapter:
         return f"openai/{self._model}"
 
     async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
+        arguments = await self._function_arguments(
+            request,
+            self._TOOL_NAME,
+            "Return the grounded explanation claim objects.",
+            _strict_schema(request),
+        )
+        return _parse_generated_explanation(arguments, "Hosted provider")
+
+    async def choose_frames(self, request: FrameChoiceRequest) -> object:
+        arguments = await self._function_arguments(
+            request,
+            self._FRAME_TOOL_NAME,
+            "Return the chosen lesson sentence IDs in order and an optional opener ID.",
+            _strict_frame_schema(request),
+        )
+        return _parse_frame_choice(arguments, "Hosted provider")
+
+    async def _function_arguments(
+        self,
+        request: ExplanationRequest | FrameChoiceRequest,
+        tool_name: str,
+        description: str,
+        parameters: dict[str, object],
+    ) -> str:
+        """The JSON arguments of the one forced function call, as the provider sent them."""
         try:
             response = await self._client.post(
                 f"{self._base_url}/v1/chat/completions",
@@ -291,17 +335,14 @@ class HostedExplanationAdapter:
                         {
                             "type": "function",
                             "function": {
-                                "name": self._TOOL_NAME,
-                                "description": "Return the grounded explanation claim objects.",
+                                "name": tool_name,
+                                "description": description,
                                 "strict": True,
-                                "parameters": _strict_schema(request),
+                                "parameters": parameters,
                             },
                         }
                     ],
-                    "tool_choice": {
-                        "type": "function",
-                        "function": {"name": self._TOOL_NAME},
-                    },
+                    "tool_choice": {"type": "function", "function": {"name": tool_name}},
                 },
             )
             response.raise_for_status()
@@ -323,6 +364,6 @@ class HostedExplanationAdapter:
         function = _required_object(tool_call.get("function"), "function", "Hosted provider")
         name = function.get("name")
         arguments = function.get("arguments")
-        if name != self._TOOL_NAME or not isinstance(arguments, str):
+        if name != tool_name or not isinstance(arguments, str):
             raise LLMProviderError("Hosted provider returned an unexpected function call")
-        return _parse_generated_explanation(arguments, "Hosted provider")
+        return arguments

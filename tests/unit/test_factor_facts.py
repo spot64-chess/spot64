@@ -281,25 +281,26 @@ def test_analysis_board_factor_slots_name_their_line() -> None:
 # --- Prompt -----------------------------------------------------------------------------
 
 
-def test_the_prompt_lists_the_factor_slots_and_names_causes_only_through_them() -> None:
-    from spot64.explanations.assembly import _explanation_request
-    from spot64.explanations.slots import FACTOR_SLOT_SUFFIX
+def test_lesson_factor_slots_are_only_available_for_measured_causes() -> None:
+    from spot64.explanations.slots import FACTOR_SLOT_SUFFIX, lesson_slot_catalogue
 
     facts = _facts(CLEAR_CAUSE)
-    system, slots = _explanation_request(fact_sheet_from_lesson(facts)).messages
-    assert "Name a cause only through a {factor:...} slot" in system.content
-    assert "With no factor slot, name no cause." in system.content
-    for change in facts.factors.changes:  # type: ignore[union-attr]
-        suffix = FACTOR_SLOT_SUFFIX[change.compared_with]
-        assert (
-            f"{{factor:{change.key}:{suffix}}} = after your move, "
-            f"your score for {change.display_name} " in slots.content
-        )
-    assert f"come from {FACTOR_SOURCE}." in slots.content
-    assert "king" in slots.content.split("Allowed plain words: ")[1]
-    none = _explanation_request(fact_sheet_from_lesson(_no_cause_facts())).messages[1].content
-    assert "{factor:" not in none and FACTOR_SOURCE not in none
-    assert "No factor slot: no cause was measured, so name no cause." in none
+    catalogue = lesson_slot_catalogue(fact_sheet_from_lesson(facts))
+    assert facts.factors is not None
+    for evidence in facts.evidence:
+        slots = catalogue.slots_for(evidence.evidence_id)
+        for change in facts.factors.changes:
+            suffix = FACTOR_SLOT_SUFFIX[change.compared_with]
+            assert slots[f"factor:{change.key}:{suffix}"].value.startswith(
+                f"after your move, your score for {change.display_name} "
+            )
+        assert "king safety" in catalogue.terms[evidence.evidence_id]
+
+    facts = _no_cause_facts()
+    catalogue = lesson_slot_catalogue(fact_sheet_from_lesson(facts))
+    for evidence in facts.evidence:
+        slots = catalogue.slots_for(evidence.evidence_id)
+        assert not any(name.startswith("factor:") for name in slots)
 
 
 def test_a_slot_claim_without_a_line_cites_the_line_of_its_slots() -> None:

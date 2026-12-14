@@ -1886,8 +1886,8 @@ _NUMBER_WORDS = {
 # unparsed-token rejection, not chess.parse_square (which raises ValueError).
 _SQ = SQUARE_TOKEN
 _PIECE = r"(?P<piece>king|queen|rook|bishop|knight|pawn)s?"
-# "the learner" and "the side to move" are the names NARRATOR_SYSTEM_PROMPT and
-# BOARD_NARRATOR_SYSTEM_PROMPT ask for; both mean the side to move in ``fen``.
+# "the learner" and "the side to move" are the names BOARD_NARRATOR_SYSTEM_PROMPT
+# asks for and saved lesson prose used; both mean the side to move in ``fen``.
 _COLOUR = (
     r"(?:(?P<colour>your\s+opponent's|the\s+opponent's|opponent's|white's|black's"
     r"|the\s+learner's|learner's|the\s+side\s+to\s+move's"

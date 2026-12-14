@@ -35,7 +35,7 @@ class ExplanationRequest(BaseModel):
 
 
 class FrameChoiceRequest(BaseModel):
-    """A local lesson menu whose response may contain only offered IDs."""
+    """A lesson menu whose response may contain only offered IDs."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 

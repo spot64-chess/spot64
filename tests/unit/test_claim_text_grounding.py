@@ -33,6 +33,7 @@ from spot64.explanations.validator import (
 )
 from spot64.learning.evidence.models import Evidence
 from spot64.providers.llm import ExplanationRequest, GeneratedExplanation, LLMProviderError
+from spot64.providers.llm.contracts import FrameChoiceRequest
 
 
 @dataclass(frozen=True)
@@ -499,24 +500,21 @@ def test_claim_text_is_checked_against_its_own_evidence_only() -> None:
     assert raised.value.reason == "move_not_verified"
 
 
-class _FixedProvider:
+class _FrameProvider:
     model_identity = "ollama/fixture"
 
-    def __init__(self, text: str | None) -> None:
-        self._text = text
+    def __init__(self, frames: list[int] | None = None, *, unavailable: bool = False) -> None:
+        self._frames = frames
+        self._unavailable = unavailable
 
     async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
-        if self._text is None:
+        pytest.fail("lesson requests must choose frames, not generate prose")
+
+    async def choose_frames(self, request: FrameChoiceRequest) -> object:
+        if self._unavailable:
             raise LLMProviderError("fixture unavailable")
-        return GeneratedExplanation(
-            claims=(
-                ExplanationClaim(
-                    text=self._text,
-                    evidence_ref=MISSED_CAPTURE.evidence.evidence_id,
-                    disclosure_level=1,
-                ),
-            )
-        )
+        frames = [request.frame_ids[0]] if self._frames is None else self._frames
+        return {"frames": frames, "opener": None}
 
 
 def _diagnosis() -> Diagnosis:
@@ -529,19 +527,17 @@ def _diagnosis() -> Diagnosis:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("text", "reason"),
-    # The pipeline checks claim text on the slot path.
+    ("provider", "reason"),
     [
-        ("Qh5 was the best move.", "chess_token_outside_slot"),
-        ("{nonsense} was the best move.", "unknown_slot"),
-        (None, "provider_error"),
+        (_FrameProvider([]), "unrecognised_claim"),
+        (_FrameProvider([-1]), "unsupported_claim"),
+        (_FrameProvider(unavailable=True), "provider_error"),
     ],
 )
 async def test_template_fallback_is_logged_and_counted_by_reason(
-    text: str | None,
+    provider: _FrameProvider,
     reason: str,
     caplog: pytest.LogCaptureFixture,
-    hosted_lesson_options,
 ) -> None:
     before = template_fallback_counts().get(reason, 0)
     template, _ = await resolve_explanation(
@@ -552,7 +548,8 @@ async def test_template_fallback_is_logged_and_counted_by_reason(
             _diagnosis(),
             [MISSED_CAPTURE.evidence],
             MISSED_CAPTURE.fen,
-            **hosted_lesson_options(_FixedProvider(text)),
+            local_provider=provider,
+            environment={},
         )
     assert explanation == template
     assert template_fallback_counts()[reason] == before + 1
@@ -566,15 +563,17 @@ async def test_template_fallback_is_logged_and_counted_by_reason(
 
 
 @pytest.mark.asyncio
-async def test_grounded_generation_is_not_counted_as_fallback(hosted_lesson_options) -> None:
+async def test_accepted_frame_choice_is_not_counted_as_fallback() -> None:
     before = template_fallback_counts()
-    explanation, _ = await resolve_explanation(
+    explanation, outcome = await resolve_explanation(
         _diagnosis(),
         [MISSED_CAPTURE.evidence],
         MISSED_CAPTURE.fen,
-        **hosted_lesson_options(_FixedProvider("You played {played}, but {capture:best}.")),
+        local_provider=_FrameProvider(),
+        environment={},
     )
-    assert explanation.text == "You played Nf3, but Bxg5 captures the black queen on g5."
+    assert outcome.kind == "accepted"
+    assert "Bxg5" in explanation.text and "queen on g5" in explanation.text
     assert template_fallback_counts() == before
 
 

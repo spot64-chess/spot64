@@ -1,6 +1,6 @@
 # Grounded wording: measured false acceptances and false rejections
 
-For lessons, Ollama now chooses complete sentences that Spot64 checks against the cited evidence or the board. A reply containing prose, or any invalid sentence choice, falls back to the built-in explanation. The unchecked forms reported in [#352](https://github.com/spot64-chess/spot64/issues/352) can no longer reach local-model lessons: the reply carries IDs, not any of the model's wording. Hosted explanations and the Analysis Board template's grammar path still use the prose validator, so #352 remains open for those paths.
+For lessons, every model, local Ollama, operator Ollama or a hosted model, chooses complete sentences that Spot64 checks against the cited evidence or the board. A reply containing prose, or any invalid sentence choice, falls back to the built-in explanation. The unchecked forms reported in [#352](https://github.com/spot64-chess/spot64/issues/352) can no longer reach any lesson: the reply carries IDs, not any of the model's wording. The Analysis Board template's grammar path still uses the prose validator, but code writes that text, and a hosted model on the Analysis Board picks from offered wordings.
 
 If a sentence's built-in wording changes, an older lesson keeps its saved wording, but **Show evidence** can report evidence as unavailable when more than one search line begins with the saved moves and the reader can no longer identify the original line.
 
