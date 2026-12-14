@@ -227,12 +227,14 @@ and from unranked legacy results have `provenance == "unavailable"` and no
 citation. They can supply built-in wording but cannot verify a claim.
 
 `EngineAnalysis.raw_result` is one dict per MultiPV line, best first. Keys appear
-only when the engine reported them (never `null`):
+only when the engine reported them (never `null`). [Engine evidence
+rules](engine-evidence.md) lists what every search must satisfy and how to
+check an engine against them.
 
 | Key | Meaning |
 | --- | --- |
 | `pv` | Full principal variation, UCI moves. |
-| `score_cp` / `score_mate` | Score from the side to move (exactly one). |
+| `score_cp` / `score_mate` | Score from the side to move (at most one; some engines send none in a finished position). |
 | `wdl` | `[wins, draws, losses]` per mille from the side to move. |
 | `depth`, `seldepth` | Nominal and selective search depth. |
 | `nodes`, `nps` | Nodes searched and speed. `nps` depends on wall-clock time; never compare or key on it. |
