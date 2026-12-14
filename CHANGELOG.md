@@ -80,6 +80,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- Model-written coaching keeps its wording when it names a plan ("Plan B"), says "who" about people ("players who rush", "ask who benefits"), compares a move with "that one" ("{best} is better than that one"), or ends a sentence about the score with "That one stings." The piece gate still falls back when such words refer to a piece.
 - For contributors, `tests/integration/test_narrated_replay_claims.py` passes `mypy --strict`: its sentence-choosing model stub is a full explanation provider and fails the test if a lesson asks the model to write text.
 - For contributors, built-in board wording states its scope: it refuses a Crazyhouse board with `BoardLinesError` instead of failing on a drop with "No piece on c3", whether or not the search links to a game ([engine guide](docs/engines.md#what-every-stored-line-contains)).
 - Coach interruptions, sparring's "winning position" check, pattern recurrence and the mistake diagnoses compare their centipawn thresholds on Stockfish's scale for an engine profile that sets `engine.score_scale`, like game analysis's 150 cp threshold. No bundled profile sets it, so nothing changes today.
