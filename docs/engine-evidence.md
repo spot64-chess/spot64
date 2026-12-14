@@ -8,7 +8,7 @@ The rules apply to engine output at search time. Spot64 does not refuse a search
 
 | ID | Rule | Applies |
 | --- | --- | --- |
-| E1 | The search is tied to the position and variant it searched, and its config records the engine name and the executable's digest. | every engine |
+| E1 | The result is tied to the position and variant that was asked for, and its config records the engine name, the digest (`sha256:` and 64 hex digits) of the executable that ran, and the number of lines asked for. | every engine |
 | E2 | When the position has a legal move, at least one line is returned, and every line's PV is a non-empty list of moves, each legal when replayed from the searched position. A null move (`0000`) breaks the rule. In a finished position, no line has a move. | every engine |
 | E3 | A line has at most one score kind, `score_cp` or `score_mate`, and it is an integer. | every engine |
 | E4 | Scores are from the side to move. Where the side to move is far ahead (a queen and a rook up, with no tactic against it, or a mate in 1), a reported centipawn score is positive; where every move it has allows mate, negative. Both hold with White and with Black to move. | when a score is reported |
@@ -17,11 +17,11 @@ The rules apply to engine output at search time. Spot64 does not refuse a search
 | E7 | `wdl` is three non-negative integers. | when WDL is reported |
 | E8 | `depth`, `seldepth` and `nodes` are non-negative integers. | when reported |
 | E9 | A field the engine did not send is left out of the stored line, never stored as `null`, and readers treat it as unknown, never as 0 or another default. | every engine and reader |
-| E10 | Every line with a score and a fully legal PV reaches the Analysis Board, and its citation replays from the searched position. | every engine |
+| E10 | Every line with a score and a fully legal PV reaches the Analysis Board as itself, in order, with its moves and score, and its citation names this search, the line's rank, moves and score, and replays from the searched position. | every engine |
 
-python-chess leaves out a PV that contains an illegal or unreadable move, so an engine that sends an illegal move breaks E2 as a line with no PV. A null move reaches the stored line and breaks E2 as written.
+The stored lines are what python-chess kept, not what the engine sent. python-chess drops a PV that contains an illegal or unreadable move from that `info` update and logs it, so the line has no PV, or keeps an earlier PV beside the update's new score. The checks read python-chess's log during the search (`unreadable_pvs`) and count each dropped PV against E2. A null move reaches the stored line and breaks E2 as written. Over XBoard, python-chess parses PVs differently and logs no such report, so there a dropped PV shows only when a line is left with none.
 
-`spot64.chess.analysis.conformance` checks E1–E3 and E5–E9 on any fresh search (`check_analysis`) or on stored lines with their root (`check_lines`). E4, the decided-position part of E5, and E10 need knowledge of the position or the explanation layer, so the conformance suite checks them.
+`spot64.chess.analysis.conformance` checks E1–E3 and E5–E9 on any fresh search (`check_analysis`, given the searched position when the caller knows it) or on stored lines with their root (`check_lines`). Without the searched position, E1 can only check that the result names a root. The engine's digest, the lines asked for, E4, the decided-position part of E5, and E10 need the engine profile, the position or the explanation layer, so the conformance suite checks them.
 
 ### What every engine must support
 
