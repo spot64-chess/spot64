@@ -3,19 +3,25 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Awaitable, Callable
 from pathlib import Path
+from typing import Any, cast
 
+import chess
 import pytest
 
 from benchmarks.engines.compat import (
     FEATURES,
     CompatConfig,
     EngineEntry,
+    EngineRun,
     file_sha256,
     load_config,
     run_engine,
+    run_feature,
     summarise,
 )
+from spot64.chess.analysis.models import EngineAnalysis
 from spot64.providers.engine.config import ENGINE_CONFIG_ENV
 from tests.support.engines import fake_faulty_uci_launcher, fake_xboard_launcher
 
@@ -92,6 +98,58 @@ async def test_a_feature_whose_searches_break_a_rule_is_a_violation(
     # the record keeps that failure but blames the engine's output.
     assert records["analysis_board"]["error"].startswith("ValueError")
     assert "| violation |" in summarise(results, config)
+
+
+@pytest.mark.asyncio
+async def test_hint_searches_are_checked_too(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    launcher = fake_faulty_uci_launcher(tmp_path, monkeypatch, "negative_depth")
+    profile = tmp_path / "faulty.toml"
+    profile.write_text(
+        f'[engine]\nname = "faulty"\nbinary_path = "{launcher.as_posix()}"\n', encoding="utf-8"
+    )
+    monkeypatch.setenv(ENGINE_CONFIG_ENV, "")
+    entry = EngineEntry("Faulty", profile, "test", "fixture", "negative depth")
+    base = load_config(COMPAT_TOML)
+    config = CompatConfig(**{**base.__dict__, "results_dir": tmp_path, "engines": (entry,)})
+    results = tmp_path / "compat.jsonl"
+    await run_engine(entry, config, results, set())
+    records = {
+        record["feature"]: record
+        for record in map(json.loads, results.read_text(encoding="utf-8").splitlines())
+    }
+    # Before every search was recorded, hints reported "works" here.
+    assert records["hints"]["status"] == "violation", records["hints"]
+    assert all(": E8 (line " in item for item in records["hints"]["violations"])
+
+
+@pytest.mark.asyncio
+async def test_a_search_before_a_failure_still_counts() -> None:
+    start = chess.Board()
+    config = {"engine_name": "fixture", "engine_version": "sha256:" + "0" * 64}
+
+    class Run:
+        fast_pass_evaluations = None
+
+        def feature(self, name: str) -> Callable[[], Awaitable[dict[str, Any]]]:
+            async def searches() -> dict[str, Any]:
+                EngineAnalysis.from_search(
+                    start, config=config, raw_result=[{"pv": ["e2e4"], "depth": -1}]
+                )
+                EngineAnalysis.from_search(start, config=config, raw_result=[{"pv": ["d2d4"]}])
+                raise RuntimeError("the engine exited")
+
+            return searches
+
+    original = EngineAnalysis.__dict__["from_search"]
+    record = await run_feature(cast(EngineRun, Run()), "game_analysis")
+    assert record["status"] == "violation"
+    assert record["violations"] == [
+        "search 1: E8 (line 1): depth is not a non-negative integer: -1"
+    ]
+    assert record["error"] == "RuntimeError: the engine exited"
+    assert EngineAnalysis.__dict__["from_search"] is original
 
 
 def test_results_written_under_benchmarks_do_not_make_the_tree_dirty(
