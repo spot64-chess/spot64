@@ -17,6 +17,7 @@ from benchmarks.engines.compat import (
     EngineRun,
     file_sha256,
     load_config,
+    recorded_searches,
     run_engine,
     run_feature,
     summarise,
@@ -131,6 +132,7 @@ async def test_a_search_before_a_failure_still_counts() -> None:
 
     class Run:
         fast_pass_evaluations = None
+        returned: list[EngineAnalysis] = []
 
         def feature(self, name: str) -> Callable[[], Awaitable[dict[str, Any]]]:
             async def searches() -> dict[str, Any]:
@@ -150,6 +152,45 @@ async def test_a_search_before_a_failure_still_counts() -> None:
     ]
     assert record["error"] == "RuntimeError: the engine exited"
     assert EngineAnalysis.__dict__["from_search"] is original
+
+
+@pytest.mark.asyncio
+async def test_a_cached_analysis_a_feature_returns_is_checked() -> None:
+    # Searched before the feature runs, as a cached hint is.
+    cached = EngineAnalysis.from_search(
+        chess.Board(),
+        config={"engine_name": "fixture", "engine_version": "sha256:" + "0" * 64},
+        raw_result=[{"pv": ["e2e4"], "nodes": -5}],
+    )
+
+    class Run:
+        fast_pass_evaluations = None
+        returned: list[EngineAnalysis] = []
+
+        def feature(self, name: str) -> Callable[[], Awaitable[dict[str, Any]]]:
+            async def from_cache() -> dict[str, Any]:
+                self.returned.append(cached)
+                return {}
+
+            return from_cache
+
+    record = await run_feature(cast(EngineRun, Run()), "analysis_board")
+    assert record["status"] == "violation"
+    assert record["violations"] == [
+        "search 1: E8 (line 1): nodes is not a non-negative integer: -5"
+    ]
+
+
+@pytest.mark.asyncio
+async def test_overlapping_recordings_are_refused() -> None:
+    original = EngineAnalysis.__dict__["from_search"]
+    with recorded_searches(), pytest.raises(RuntimeError, match="do not overlap"):
+        with recorded_searches():
+            pass
+    assert EngineAnalysis.__dict__["from_search"] is original
+    with recorded_searches() as searched:
+        EngineAnalysis.from_search(chess.Board(), raw_result=[])
+    assert len(searched) == 1
 
 
 def test_results_written_under_benchmarks_do_not_make_the_tree_dirty(
