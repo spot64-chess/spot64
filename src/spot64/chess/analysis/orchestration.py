@@ -37,24 +37,26 @@ async def _analyze_positions(
     return [results[index] for index in range(len(fens))]
 
 
-def white_cp(analysis: EngineAnalysis, white_to_move: bool) -> float | None:
+def white_cp(analysis: EngineAnalysis, board: chess.Board) -> float | None:
     """The best line's score from White's view, a mate as ±(10000 − 10·n).
 
-    Stored scores are from the side to move. ``None`` when the search returned
-    no line or its best line has no score, as some engines do in a finished
-    position: an unknown score is never read as an equal position.
+    Stored scores are from the side to move. Some engines send no score once
+    the game is over; a finished position then scores from its result, as
+    the engine's ``mate 0`` or ``cp 0`` would: checkmate as mated, a draw as 0.
+    ``None`` when an unfinished position has no score: an unknown score is
+    never read as an equal position.
     """
-    if not analysis.raw_result:
-        return None
-    best = analysis.raw_result[0]
+    best = analysis.raw_result[0] if analysis.raw_result else {}
     if best.get("score_mate") is not None:
         mate = int(best["score_mate"])
         cp = 10000 - abs(mate) * 10 if mate > 0 else -10000 + abs(mate) * 10
     elif best.get("score_cp") is not None:
         cp = int(best["score_cp"])
+    elif (outcome := board.outcome()) is not None:
+        cp = 0 if outcome.winner is None else 10000 if outcome.winner == board.turn else -10000
     else:
         return None
-    return float(cp if white_to_move else -cp)
+    return float(cp if board.turn == chess.WHITE else -cp)
 
 
 @dataclass
@@ -108,11 +110,11 @@ class FastPassOrchestrator:
             after_eval = evaluations[i + 1]
 
             is_white_before = board.turn == chess.WHITE
-            cp_before = white_cp(before_eval, is_white_before)
+            cp_before = white_cp(before_eval, board)
 
             board.push_san(move_str)
 
-            cp_after = white_cp(after_eval, board.turn == chess.WHITE)
+            cp_after = white_cp(after_eval, board)
             if cp_before is None or cp_after is None:
                 # No swing can be measured against an unknown score.
                 continue

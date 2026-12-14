@@ -6,41 +6,27 @@ import chess
 import pytest
 
 from spot64.chess.analysis.models import EngineAnalysis
-from spot64.chess.analysis.orchestration import FastPassConfig, FastPassOrchestrator
+from spot64.chess.analysis.orchestration import (
+    CandidatePosition,
+    FastPassConfig,
+    FastPassOrchestrator,
+)
 
-# Fool's mate: 3.g4 is the blunder, 3...Qh4# the mating move.
-MOVES = ["f3", "e5", "g4", "Qh4#"]
+# Some engines send no score once the game is over: a line without a score,
+# or no line at all.
+UNSCORED = pytest.mark.parametrize("final", [[{}], []], ids=["line-without-score", "no-line"])
 
 
-def _fens() -> list[str]:
-    board = chess.Board()
+async def _candidates(
+    moves: list[str], scores: list[list[dict[str, Any]]], initial_fen: str | None = None
+) -> list[CandidatePosition]:
+    """Fast-pass candidates with ``scores`` (from the side to move) for each position."""
+    board = chess.Board(initial_fen) if initial_fen else chess.Board()
     fens = [board.fen()]
-    for move in MOVES:
+    for move in moves:
         board.push_san(move)
         fens.append(board.fen())
-    return fens
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("final", [[{}], []], ids=["line-without-score", "no-line"])
-async def test_mating_move_is_not_a_swing_from_an_unknown_score(
-    final: list[dict[str, Any]],
-) -> None:
-    # Scores from the side to move. Some engines send no score once the game
-    # is over; that position's score is unknown, not 0.
-    results = dict(
-        zip(
-            _fens(),
-            [
-                [{"score_cp": 0}],
-                [{"score_cp": 50}],
-                [{"score_cp": -60}],
-                [{"score_mate": 1}],
-                final,
-            ],
-            strict=True,
-        )
-    )
+    results = dict(zip(fens, scores, strict=True))
 
     class Adapter:
         async def analyze_position(
@@ -53,7 +39,36 @@ async def test_mating_move_is_not_a_swing_from_an_unknown_score(
         ) -> EngineAnalysis:
             return EngineAnalysis(position_id=None, raw_result=results[fen])
 
-    result = await FastPassOrchestrator(Adapter(), FastPassConfig(nodes=1000)).run_fast_pass(MOVES)
+    orchestrator = FastPassOrchestrator(Adapter(), FastPassConfig(nodes=1000))
+    return (await orchestrator.run_fast_pass(moves, initial_fen)).candidates
 
-    assert [candidate.move_index for candidate in result.candidates] == [2]
-    assert result.candidates[0].swing_cp == 9930
+
+@pytest.mark.asyncio
+@UNSCORED
+async def test_a_mating_move_is_not_a_mistake(final: list[dict[str, Any]]) -> None:
+    # Fool's mate: 3.g4 is the blunder, 3...Qh4# the mating move.
+    scores = [[{"score_cp": 0}], [{"score_cp": 50}], [{"score_cp": -60}], [{"score_mate": 1}]]
+    candidates = await _candidates(["f3", "e5", "g4", "Qh4#"], [*scores, final])
+    assert [(candidate.move_index, candidate.swing_cp) for candidate in candidates] == [(2, 9930)]
+
+
+@pytest.mark.asyncio
+@UNSCORED
+async def test_a_stalemating_move_from_a_won_position_is_a_mistake(
+    final: list[dict[str, Any]],
+) -> None:
+    # A queen up, White stalemates with Qf7: the finished position is a draw.
+    candidates = await _candidates(
+        ["Qf7"], [[{"score_cp": 1500}], final], initial_fen="7k/8/4Q1K1/8/8/8/8/8 w - - 0 1"
+    )
+    assert [(candidate.move_index, candidate.swing_cp) for candidate in candidates] == [(0, 1500)]
+
+
+@pytest.mark.asyncio
+@UNSCORED
+async def test_an_unfinished_position_without_a_score_is_skipped(
+    final: list[dict[str, Any]],
+) -> None:
+    # Unknown is not even: the drop to an unscored position is never measured.
+    candidates = await _candidates(["e4"], [[{"score_cp": 900}], final])
+    assert candidates == []
