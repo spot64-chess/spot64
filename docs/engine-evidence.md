@@ -65,6 +65,19 @@ A probe ends in one of four states:
 
 Any other exception fails the test as an error. Optional fields a line left out (score, WDL, depth, seldepth, nodes) are listed with each result, never counted as violations.
 
+### Check an engine
+
+`tests/conformance/test_configured_engine.py` runs every probe against one engine, selected by its profile as a user selects it. `SPOT64_CONFORMANCE_ENGINE_CONFIG` takes the profile's absolute path; without it, the built-in Stockfish profile runs the Stockfish on PATH. A probe that is unsupported or not reported is skipped with its reason (`-rs` prints them); a violation fails with each rule, line and reason. With no engine the tests skip, except in CI, where they fail. CI runs them against Stockfish 18 on Linux, and on macOS when the macOS job runs.
+
+```sh
+SPOT64_CONFORMANCE_ENGINE_CONFIG=$PWD/config/engines/compat/linux/lc0.toml \
+  uv run pytest -q -rs tests/conformance/test_configured_engine.py
+```
+
+The [engine compatibility set](engines.md#engine-compatibility-set) checks every search each Spot64 feature makes against E1–E3 and E5–E9, for every engine in one run, and records a feature that breaks one as `violation`.
+
+### The rule checks and scripted engines
+
 `tests/conformance/test_engine_evidence_contract.py` runs the rule checks on hand-written lines, then the probes against a scripted UCI engine (`tests/fixtures/engines/fake_faulty_uci.py`): once well behaved, where every probe passes, and once per fault, where each fault breaks exactly its rule. It needs no engine:
 
 ```sh
