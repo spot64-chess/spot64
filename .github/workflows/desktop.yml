@@ -78,6 +78,10 @@ jobs:
           pnpm install --frozen-lockfile
       - name: Verify token boundary and uncooperative engine-child teardown
         run: uv run pytest tests/unit/test_desktop_server.py tests/unit/test_desktop_security.py tests/integration/test_desktop_server.py -q
+      # The only Python engine check CI runs on Windows; it needs no engine
+      # (docs/engine-evidence.md).
+      - name: Check the engine evidence rules with scripted engines
+        run: uv run pytest tests/conformance/test_engine_evidence_contract.py -q
       - name: Build bundled-origin debug shell (no installer)
         run: pnpm --dir apps/spot64-desktop tauri build --debug --no-bundle
       - name: Prove tokened request and process lifetime
