@@ -151,6 +151,8 @@ _TEMPLATE_GRAMMAR: dict[str, RejectionReason | None] = {
     # No rule reads what a move threatens. The template names the first move of
     # the saved mating line, and replay checks that line.
     rf"The threat starts with {_MOVE}\.": "unrecognised_claim",
+    # Evidence saved without before_fen names the whole mating line instead.
+    rf"The engine's mating line is: {_MOVE}(?: {_MOVE})*\.": None,
     # Allowed mate, hanging piece and missed direct threat. No rule compares a
     # move with the best move (#348). The template names the saved search's
     # first move, and replay recognises exactly that sentence.
@@ -199,13 +201,21 @@ def check_template_grammar(context: GroundedExplanationContext, claim: Explanati
             assert (sentence, None) == (sentence, _TEMPLATE_GRAMMAR[forms[0]])
 
 
-async def check_bare_template(search: LessonSearch, code: str, *, better: bool) -> None:
-    """A trusted template other than allowed mate: prose only, replayed sentence by sentence."""
+async def check_bare_template(
+    search: LessonSearch, code: str, *, better: bool, legacy: bool = False
+) -> None:
+    """A template with prose only, replayed sentence by sentence.
+
+    That is every trusted template except allowed mate, and allowed mate too
+    for ``legacy`` evidence, saved before the composer recorded ``before_fen``.
+    """
     evidence = compose(search)
     opportunity = opportunity_for(search, 0.0, -search.swing_cp / 100)
     (candidate, *_) = await detector_for(code).detect(opportunity, evidence, PLAYER)
     matched = next(item for item in evidence if item.evidence_id == candidate.evidence_ids[0])
     payload = dict(matched.payload)
+    if legacy:
+        del payload["before_fen"]
     if better and (candidates := better_move_sentences(payload)):
         payload[ACCEPTED_MOVES_FIELD] = [candidates[0][0]]
     matched = matched.model_copy(update={"payload": payload})
@@ -338,3 +348,12 @@ def test_built_in_lesson_sentences_have_pinned_grammar_verdicts(
     search = data.draw(template_search(code))
     note_case("template_grammar", search, expected="pinned_verdicts", code=code, better=better)
     asyncio.run(check_bare_template(search, code, better=better))
+
+
+# max_examples: 20 in ci, 200 in explore. Older saved mate evidence has no
+# before_fen, so the template names the whole mating line and has no claims.
+@property_settings(max_examples_percent=20)
+@given(search=allowed_mate_search())
+def test_legacy_mate_lesson_sentences_have_pinned_grammar_verdicts(search: LessonSearch) -> None:
+    note_case("template_grammar", search, expected="pinned_verdicts", code=_ALLOWED_MATE)
+    asyncio.run(check_bare_template(search, _ALLOWED_MATE, better=False, legacy=True))
