@@ -19,7 +19,8 @@ optional `better` (default false) lets the retry accept a better move it names.
 
 Concept rows use `fen` and `finder`, with a UCI `move`, a `square`, or a
 UCI `line` and White-relative `cp_white` as appropriate. A seed can also
-require a specific emitted `concept`, weak-square `entry`, or helper `value`.
+require a specific emitted `concept`, weak-square `entry`, or helper `value`,
+or with `"empty": true` that the finder finds nothing (no weak square, no fact).
 """
 
 from __future__ import annotations
@@ -130,6 +131,8 @@ def _check_concept_regression(case: dict[str, Any]) -> None:
         assert result.square == case["entry"]
     if "value" in case:
         assert type(result) is type(case["value"]) and result == case["value"]
+    if case.get("empty"):
+        assert result is None or (isinstance(result, tuple) and not any(result)), result
 
 
 @pytest.mark.parametrize(

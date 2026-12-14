@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- For contributors, a concept replay seed can require that its finder finds nothing (`"empty": true`). The weak-square fourth-rank seed does, so a weak-square zone that lets both colours enter on their fourth rank now fails a test ([property tests](docs/property-testing.md)).
 - For contributors, `tests/conformance/test_configured_engine.py` checks any engine profile against the engine evidence rules (`SPOT64_CONFORMANCE_ENGINE_CONFIG`; Stockfish on PATH by default, which CI uses), and the engine compatibility run records a feature whose searches break a rule as `violation` ([how to check an engine](docs/engine-evidence.md#check-an-engine)).
 - For contributors, the rules every engine search must follow are written down ([engine evidence rules](docs/engine-evidence.md)): legal lines, at most one score kind, from the side to move, that agrees with the board, at most the requested lines, and fields an engine did not send left out. A conformance suite checks them on probe positions against scripted engines, once well behaved and once per fault; it needs no engine.
 - Player data exports now record their archive format, and an import refuses an archive from a newer version of Spot64 with a message asking you to update, instead of reporting malformed records. An export imports into the same or a later version; 0.3.0 and earlier still report newer archives as malformed.
