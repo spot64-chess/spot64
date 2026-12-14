@@ -14,6 +14,7 @@ from spot64.chess.games.models import Game
 from spot64.chess.positions.models import Position
 from spot64.chess.variants import board_variant
 from spot64.explanations.board_lines import (
+    BoardLinesError,
     board_lines_grounding,
     build_board_lines_facts,
     stored_legal_lines,
@@ -102,6 +103,23 @@ def test_wrong_root_cannot_be_staged() -> None:
             Game(pgn="", headers={"Variant": "Atomic"}), chess.STARTING_FEN, search, {}, {}
         )
     assert search.position_id is None
+
+
+@pytest.mark.parametrize("linked", [True, False])
+def test_built_in_board_wording_refuses_a_saved_crazyhouse_drop(
+    db_session: Session, linked: bool
+) -> None:
+    # The line replays under Crazyhouse rules either way; only a linked game
+    # gives it a citation. Built-in wording does not cover drops or pockets, so
+    # the facts builder refuses the board instead of misreading the drop (#399).
+    board = chess.variant.CrazyhouseBoard("4k3/8/8/8/8/8/8/4K3[N] w - - 0 1")
+    key = _store(db_session, board, "N@c3", linked=linked)
+    (line,) = stored_legal_lines(db_session, board, key)
+    assert line.uci == ("N@c3",)
+    assert line.provenance == ("available" if linked else "unavailable")
+    assert (line.citation is not None) is linked
+    with pytest.raises(BoardLinesError, match="does not cover Crazyhouse"):
+        build_board_lines_facts(board, [line])
 
 
 def test_saved_drop_is_validated_with_the_game_rules(db_session: Session) -> None:
