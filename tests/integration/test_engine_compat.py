@@ -17,7 +17,7 @@ from benchmarks.engines.compat import (
     summarise,
 )
 from spot64.providers.engine.config import ENGINE_CONFIG_ENV
-from tests.support.engines import fake_xboard_launcher
+from tests.support.engines import fake_faulty_uci_launcher, fake_xboard_launcher
 
 COMPAT_TOML = Path(__file__).resolve().parents[2] / "benchmarks" / "engines" / "compat.toml"
 
@@ -61,6 +61,37 @@ async def test_xboard_engine_run_records_capability_reasons(
     table = summarise(results, config)
     assert "| works | unavailable |" in table
     assert "error" not in table
+
+
+@pytest.mark.asyncio
+async def test_a_feature_whose_searches_break_a_rule_is_a_violation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Every PV the engine sends has a null move as its second move.
+    launcher = fake_faulty_uci_launcher(tmp_path, monkeypatch, "null_move")
+    profile = tmp_path / "faulty.toml"
+    profile.write_text(
+        f'[engine]\nname = "faulty"\nbinary_path = "{launcher.as_posix()}"\n', encoding="utf-8"
+    )
+    monkeypatch.setenv(ENGINE_CONFIG_ENV, "")
+    entry = EngineEntry("Faulty", profile, "test", "fixture", "null moves in every PV")
+    base = load_config(COMPAT_TOML)
+    config = CompatConfig(**{**base.__dict__, "results_dir": tmp_path, "engines": (entry,)})
+    results = tmp_path / "compat.jsonl"
+    await run_engine(entry, config, results, set())
+    records = {
+        record["feature"]: record
+        for record in map(json.loads, results.read_text(encoding="utf-8").splitlines())
+    }
+    for name in ("game_analysis", "focused_pass", "lesson_verification", "analysis_board"):
+        record = records[name]
+        assert record["status"] == "violation", record
+        assert record["violations"][0].startswith("search 1: E2 (line 1): move "), record
+        assert record["violations"][0].endswith(" is a null move"), record
+    # The Analysis Board drops every line with a null move, so it then fails;
+    # the record keeps that failure but blames the engine's output.
+    assert records["analysis_board"]["error"].startswith("ValueError")
+    assert "| violation |" in summarise(results, config)
 
 
 def test_results_written_under_benchmarks_do_not_make_the_tree_dirty(

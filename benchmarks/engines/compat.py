@@ -21,8 +21,13 @@ the started engine (resolved network digests, every UCI option). Every record
 carries its ``run_id``. ``--resume`` recomputes the identity and refuses any
 difference before it writes output.
 
-A feature ends in one of four states:
-- ``works``: the production call returned a result Spot64 accepts.
+A feature ends in one of five states:
+- ``works``: the production call returned a result Spot64 accepts, and every
+  search it made follows the engine evidence rules (docs/engine-evidence.md).
+- ``violation``: a search the feature made breaks one of those rules;
+  ``violations`` lists each rule, search and line. A feature that then failed
+  is still a violation, with its exception in ``error``: the engine's output
+  is the cause.
 - ``unavailable``: ``EngineCapabilityError``; the API answers 503
   ``engine_capability_unavailable`` with this exact reason.
 - ``blocked``: a feature it depends on (the fast pass) did not work.
@@ -53,6 +58,7 @@ import chess.engine
 
 from benchmarks.engines.run_identity import check_records, manifest_path, write_or_check_manifest
 from benchmarks.stored import refuse_stored
+from spot64.chess.analysis.conformance import check_analysis
 from spot64.chess.analysis.models import EngineAnalysis
 from spot64.chess.analysis.orchestration import (
     CandidatePosition,
@@ -274,6 +280,8 @@ class EngineRun:
             engine_config, interactive_concurrency=INTERACTIVE_ENGINES, batch_concurrency=1
         )
         self.fast_pass_evaluations: list[EngineAnalysis] | None = None
+        # The searches the running feature made, checked against the evidence rules.
+        self.searched: list[EngineAnalysis] = []
 
     async def game_analysis(self) -> dict[str, Any]:
         orchestrator = FastPassOrchestrator(
@@ -281,6 +289,7 @@ class EngineRun:
             FastPassConfig(nodes=REVIEW_NODES, swing_threshold_cp=REVIEW_SWING_THRESHOLD_CP),
         )
         result = await orchestrator.run_fast_pass(_san_moves(self.config.game))
+        self.searched = result.evaluations
         self.fast_pass_evaluations = result.evaluations
         return {
             "positions": len(result.evaluations),
@@ -311,6 +320,7 @@ class EngineRun:
             FocusedPassConfig(nodes=FOCUSED_NODES, multipv=FOCUSED_MULTIPV),
         )
         analyses = await orchestrator.run_focused_pass(candidates)
+        self.searched = analyses
         return {"lines": _line_counts(analyses), "multipv_requested": FOCUSED_MULTIPV}
 
     async def hints(self) -> dict[str, Any]:
@@ -323,11 +333,14 @@ class EngineRun:
         analysis = await analyze_lesson_source(
             self.manager.batch_adapter, self.config.lesson_position
         )
+        self.searched = [analysis]
         return {"lines": len(analysis.raw_result), "multipv": analysis.config["multipv"]}
 
     async def analysis_board(self) -> dict[str, Any]:
         board = chess.Board(self.config.position)
-        lines = scored_legal_lines(board, await self.manager.analyze_hint(board))
+        analysis = await self.manager.analyze_hint(board)
+        self.searched = [analysis]
+        lines = scored_legal_lines(board, analysis)
         if not lines:
             raise ValueError("The engine returned no scored legal line")
         return {"lines": len(lines), "pv_lengths": [len(line.moves) for line in lines]}
@@ -363,18 +376,39 @@ class EngineRun:
         }[name]
 
 
+def violations(searched: list[EngineAnalysis]) -> list[str]:
+    """Each broken evidence rule, as ``search N: <finding>`` (1-based, in search order)."""
+    return [
+        f"search {number}: {finding}"
+        for number, analysis in enumerate(searched, start=1)
+        for finding in check_analysis(analysis)
+    ]
+
+
 async def run_feature(run: EngineRun, name: str) -> dict[str, Any]:
     if name == "focused_pass" and run.fast_pass_evaluations is None:
         return {"status": "blocked", "reason": "game_analysis did not work"}
+    run.searched = []
     started = time.monotonic()
     try:
         detail = await run.feature(name)()
     except EngineCapabilityError as error:
         return {"status": "unavailable", "reason": str(error)}
     except Exception as error:  # noqa: BLE001 - every other failure is recorded as a bug
+        broken = violations(run.searched)
+        if broken:
+            return _violation(broken, error=f"{type(error).__name__}: {error}")
         LOG.exception("%s: unexpected failure", name)
         return {"status": "error", "reason": f"{type(error).__name__}: {error}"}
+    broken = violations(run.searched)
+    if broken:
+        return _violation(broken)
     return {"status": "works", "seconds": round(time.monotonic() - started, 3), **detail}
+
+
+def _violation(broken: list[str], **extra: str) -> dict[str, Any]:
+    more = f" (and {len(broken) - 1} more)" if len(broken) > 1 else ""
+    return {"status": "violation", "reason": broken[0] + more, "violations": broken, **extra}
 
 
 async def run_engine(
