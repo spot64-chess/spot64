@@ -195,6 +195,7 @@ async def _game_positions(
                 before_analysis=before,
                 after_analysis=after,
                 swing_cp=candidate.swing_cp,
+                stockfish_swing_cp=candidate.stockfish_swing_cp,
             ),
             focused_analysis=focused,
             mate_source_analysis=deep if needs_mate_source(after) else None,

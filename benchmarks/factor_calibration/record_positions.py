@@ -195,6 +195,8 @@ async def _position(
         mate_source_analysis=before_analysis if needs_mate_source(after_analysis) else None,
         played_move=played,
         swing_cp=swing_cp,
+        # Both searches are Stockfish's, so its centipawns are already the scale.
+        stockfish_swing_cp=swing_cp,
     )
     opportunity = LearningOpportunity(
         opportunity_id=position_id,
