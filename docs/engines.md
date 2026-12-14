@@ -234,6 +234,13 @@ the moves under the supplied board's rules. Legal lines from these positions
 and from unranked legacy results have `provenance == "unavailable"` and no
 citation. They can supply built-in wording but cannot verify a claim.
 
+Built-in board wording (`build_board_lines_facts`) covers standard chess and
+every supported variant except Crazyhouse. A drop places a piece from a
+pocket, and pockets hold material; the facts describe a moved piece, its
+square and the material on the board, so they cannot describe either. A
+Crazyhouse board raises `BoardLinesError`, whether or not its search links to
+a game. The explanation endpoint accepts standard chess only.
+
 `EngineAnalysis.raw_result` is one dict per MultiPV line, best first. Keys appear
 only when the engine reported them (never `null`). [Engine evidence
 rules](engine-evidence.md) lists what every search must satisfy and how to
