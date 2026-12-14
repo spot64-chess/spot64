@@ -1,5 +1,7 @@
 import asyncio
+from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
 import chess
 
@@ -37,6 +39,17 @@ async def _analyze_positions(
     return [results[index] for index in range(len(fens))]
 
 
+def stockfish_cp(score_cp: float, line: Mapping[str, Any]) -> float:
+    """``score_cp`` from ``line`` in Stockfish's centipawns.
+
+    ``score_scale`` is the engine's centipawns per Stockfish centipawn, stored
+    on a line only when it is not 1. Win probability and every centipawn
+    threshold are fitted to Stockfish, so they compare this value; stored and
+    recorded scores stay the engine's own. Mate scores are never scaled.
+    """
+    return score_cp / float(line.get("score_scale", 1.0))
+
+
 def white_cp(
     analysis: EngineAnalysis, board: chess.Board, *, stockfish_scale: bool = False
 ) -> float | None:
@@ -60,7 +73,7 @@ def white_cp(
     elif best.get("score_cp") is not None:
         cp = int(best["score_cp"])
         if stockfish_scale:
-            cp /= float(best.get("score_scale", 1.0))
+            cp = stockfish_cp(cp, best)
     elif (outcome := board.outcome()) is not None:
         cp = 0 if outcome.winner is None else 10000 if outcome.winner == board.turn else -10000
     else:
@@ -81,7 +94,10 @@ class CandidatePosition:
     move_index: int
     before_analysis: EngineAnalysis
     after_analysis: EngineAnalysis
+    # The mover's loss in the engine's own centipawns, like its stored scores.
     swing_cp: int
+    # The same loss in Stockfish's centipawns, which every threshold compares.
+    stockfish_swing_cp: int
 
 
 @dataclass
@@ -142,8 +158,9 @@ class FastPassOrchestrator:
             # stored scores; the threshold is in Stockfish's, which the
             # Lichess-fitted policy uses (#426).
             player_swing = sign * (cp_after - cp_before)
+            stockfish_swing = sign * (stockfish_after - stockfish_before)
 
-            if sign * (stockfish_after - stockfish_before) < -self.config.swing_threshold_cp:
+            if stockfish_swing < -self.config.swing_threshold_cp:
                 candidates.append(
                     CandidatePosition(
                         fen=board.fen(),  # Position after the mistake
@@ -151,6 +168,9 @@ class FastPassOrchestrator:
                         before_analysis=before_eval,
                         after_analysis=after_eval,
                         swing_cp=int(-player_swing),
+                        # Truncated like swing_cp: a loss of at least N whole
+                        # centipawns stays at least N.
+                        stockfish_swing_cp=int(-stockfish_swing),
                     )
                 )
 

@@ -6,7 +6,7 @@ from typing import Any
 from spot64.learning.diagnosis.models import DiagnosisCandidate
 from spot64.learning.diagnosis.taxonomy.seeds import SEED_CODES
 from spot64.learning.diagnosis.trust import TRUSTED_CODES
-from spot64.learning.evidence.composer import allowed_mate_line
+from spot64.learning.evidence.composer import allowed_mate_line, threshold_swing_cp
 from spot64.learning.evidence.models import Evidence
 
 
@@ -33,7 +33,8 @@ def _has_focused_provenance(payload: dict[str, Any]) -> bool:
 
 
 def _maximum_swing(payloads: list[dict[str, Any]]) -> int:
-    swings = [payload.get("swing_cp") for payload in payloads]
+    """Largest swing in Stockfish's centipawns, which the requirements are fitted to."""
+    swings = [threshold_swing_cp(payload) for payload in payloads]
     return max((swing for swing in swings if isinstance(swing, int)), default=0)
 
 

@@ -241,6 +241,7 @@ async def test_the_better_move_is_one_the_retry_accepts() -> None:
         mate_source_analysis=None,
         played_move="Qd2",
         swing_cp=300,
+        stockfish_swing_cp=300,
     )
     proof = next(e for e in evidence if e.payload.get("blunder_type") == "missed_direct_threat")
     assert proof.payload["fast_line"][0] == before.parse_san("Ng5").uci()

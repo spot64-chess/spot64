@@ -57,6 +57,16 @@ def _legal_pv_move(board: Board, analysis: EngineAnalysis) -> Move | None:
     return move if move in board.legal_moves else None
 
 
+def threshold_swing_cp(payload: Mapping[str, Any]) -> Any:
+    """The swing a payload's centipawn thresholds compare, in Stockfish's centipawns.
+
+    ``swing_cp`` is in the engine's own centipawns, like its stored scores.
+    ``stockfish_swing_cp`` is recorded only when it differs from it (a profile
+    with ``engine.score_scale`` other than 1), so absent means the same (#430).
+    """
+    return payload.get("stockfish_swing_cp", payload.get("swing_cp"))
+
+
 def _top_score(analysis: EngineAnalysis, key: Literal["score_cp", "score_mate"]) -> int | None:
     """Best line's score from the searched position's side to move, if reported."""
     if not analysis.raw_result:
@@ -369,9 +379,15 @@ def compose_candidate_evidence(
     mate_source_analysis: EngineAnalysis | None,
     played_move: str,
     swing_cp: int,
+    stockfish_swing_cp: int,
     analysis_depth: Literal["deep", "interactive"] = "deep",
 ) -> list[Evidence]:
-    """Use fast local signals; confirm newly allowed mates with a deep source search."""
+    """Use fast local signals; confirm newly allowed mates with a deep source search.
+
+    ``swing_cp`` is the mover's loss in the engine's own centipawns and is
+    recorded; ``stockfish_swing_cp`` is the same loss in Stockfish's, which the
+    centipawn thresholds compare.
+    """
     analysis_label = "deep MultiPV" if analysis_depth == "deep" else "bounded interactive"
     focused_line = _pv_line(focused_analysis)
     reply_line = _pv_line(reply_analysis)
@@ -403,6 +419,8 @@ def compose_candidate_evidence(
         "swing_cp": swing_cp,
         "analysis_depth": analysis_depth,
     }
+    if stockfish_swing_cp != swing_cp:
+        provenance["stockfish_swing_cp"] = stockfish_swing_cp
     engine_analysis_id = str(focused_analysis.id)
     engine_record = provenance.copy()
     if mate_source_analysis is not None:
@@ -462,7 +480,7 @@ def compose_candidate_evidence(
         played: Move | None = before_board.parse_san(played_move)
     except ValueError:
         played = None
-    if swing_cp >= 200 and played is not None:
+    if stockfish_swing_cp >= 200 and played is not None:
         hanging_piece = hanging_piece_proof(after_board, mover, reply_line)
         if hanging_piece is not None and not is_compensated_recapture(
             before_board, played, hanging_piece["hanging_square"]
@@ -487,7 +505,7 @@ def compose_candidate_evidence(
         played_best = best_move == played
         if (
             before_board.gives_check(best_move)
-            and swing_cp >= 300
+            and stockfish_swing_cp >= 300
             and winning_check
             and not played_best
         ):
@@ -506,7 +524,7 @@ def compose_candidate_evidence(
             )
         if (
             before_board.is_capture(best_move)
-            and swing_cp >= 200
+            and stockfish_swing_cp >= 200
             and not played_best
             and fast_gain is not None
             and fast_gain >= 1
@@ -532,7 +550,7 @@ def compose_candidate_evidence(
                     },
                 )
             )
-        if swing_cp >= 200 and not played_best:
+        if stockfish_swing_cp >= 200 and not played_best:
             for payload in (
                 _knight_fork_payload(before_board, best_move, fast_gain),
                 _pin_payload(before_board.copy(), best_move, fast_gain),
@@ -559,7 +577,7 @@ def compose_candidate_evidence(
         after_reply.push(reply_move)
         if (
             after_board.is_capture(reply_move)
-            and swing_cp >= 200
+            and stockfish_swing_cp >= 200
             and reply_gain is not None
             and reply_gain >= 1
             and reply_exchange_gain is not None
@@ -585,7 +603,7 @@ def compose_candidate_evidence(
                     },
                 )
             )
-        if after_reply.is_check() and swing_cp >= 100:
+        if after_reply.is_check() and stockfish_swing_cp >= 100:
             evidence.append(
                 _evidence(
                     kind="positional_analysis",
@@ -601,7 +619,7 @@ def compose_candidate_evidence(
             )
     # A multi-ply line and position-level swing are only a hypothesis about
     # calculation, never evidence of where the human stopped thinking.
-    if len(reply_line) >= 3 and swing_cp >= 200:
+    if len(reply_line) >= 3 and stockfish_swing_cp >= 200:
         evidence.append(
             _evidence(
                 kind="calculation_error",
@@ -612,7 +630,7 @@ def compose_candidate_evidence(
                     **provenance,
                     "error_type": "stopped_early",
                     "sequence_plies": len(reply_line),
-                    "sharp_eval_swing": swing_cp >= 200,
+                    "sharp_eval_swing": stockfish_swing_cp >= 200,
                     "hypothesis_only": True,
                 },
             )
@@ -630,7 +648,7 @@ def compose_candidate_evidence(
             )
         )
     if (
-        swing_cp >= 200
+        stockfish_swing_cp >= 200
         and fast_line
         and played
         and played in before_board.legal_moves

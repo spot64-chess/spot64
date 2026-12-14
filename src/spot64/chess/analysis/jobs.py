@@ -228,6 +228,7 @@ async def run_analysis_for_game(
             mate_source_analysis=mate_source_analysis,
             played_move=san_moves[candidate.move_index],
             swing_cp=candidate.swing_cp,
+            stockfish_swing_cp=candidate.stockfish_swing_cp,
         )
         all_evidence.extend(evidence)
 
@@ -241,7 +242,7 @@ async def run_analysis_for_game(
             game_id=str(game.id),
             played_move=san_moves[candidate.move_index],
             engine_eval_before=0.0,
-            engine_eval_after=-(candidate.swing_cp / 100.0),
+            engine_eval_after=-(candidate.stockfish_swing_cp / 100.0),
         )
 
         diagnosis_candidates = []

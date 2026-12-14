@@ -63,6 +63,7 @@ def _composed_archive(
         mate_source_analysis=None,
         played_move="Nc6",
         swing_cp=900,
+        stockfish_swing_cp=900,
     )
     proof = next(row for row in proofs if row.payload.get("missed_type") == "check")
     spec = deepcopy(opportunity.lesson_spec)

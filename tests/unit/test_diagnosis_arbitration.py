@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from spot64.learning.diagnosis.arbitration import arbitrate_diagnoses
 from spot64.learning.diagnosis.models import DiagnosisCandidate
 from spot64.learning.evidence.models import Evidence
@@ -46,6 +48,32 @@ def test_arbitration_retains_exactly_one_primary_and_no_secondaries() -> None:
     primary, secondary = result
     assert secondary == ()
     assert primary.skill_id == "board_awareness.hanging_piece"
+
+
+@pytest.mark.parametrize(
+    ("payload", "kept"),
+    [
+        ({"swing_cp": 199}, False),
+        ({"swing_cp": 200}, True),
+        ({"swing_cp": 398, "stockfish_swing_cp": 199}, False),
+        ({"swing_cp": 400, "stockfish_swing_cp": 200}, True),
+    ],
+)
+def test_arbitration_compares_the_swing_on_stockfish_s_scale(
+    payload: dict[str, int], kept: bool
+) -> None:
+    # "Eval drop >= 2.0" is in Stockfish's centipawns: an engine whose
+    # centipawns are twice Stockfish's (score_scale 2) meets it at 400 (#430).
+    evidence = [_evidence("e-hanging", **payload)]
+    candidates = [
+        DiagnosisCandidate(
+            skill_id="board_awareness.hanging_piece",
+            confidence=0.9,
+            evidence_ids=["e-hanging"],
+        )
+    ]
+
+    assert (arbitrate_diagnoses(candidates, evidence) is not None) is kept
 
 
 def test_arbitration_rejects_candidates_without_focused_provenance() -> None:

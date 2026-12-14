@@ -14,6 +14,7 @@ from sqlalchemy import CheckConstraint, String, UniqueConstraint
 from sqlmodel import Field, Session, SQLModel, col, select
 
 from spot64.chess.analysis.models import EngineAnalysis, GameMoveReview
+from spot64.chess.analysis.orchestration import stockfish_cp
 from spot64.chess.boards import board_from
 from spot64.chess.games.models import Game, PlaySession
 from spot64.chess.positions.models import Position
@@ -136,7 +137,8 @@ def winning_position(
             isinstance(score, (int, float))
             and not isinstance(score, bool)
             and (isinstance(score, int) or math.isfinite(score))
-            and direction * score >= WINNING_CENTIPAWNS
+            # The threshold is in Stockfish's centipawns (#430).
+            and direction * stockfish_cp(score, line) >= WINNING_CENTIPAWNS
         )
     if not winning or not board.is_valid() or board.is_game_over(claim_draw=False):
         return False

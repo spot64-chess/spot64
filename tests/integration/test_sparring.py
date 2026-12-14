@@ -113,6 +113,29 @@ def test_winning_eligibility_uses_owner_score_and_legal_pv(
     assert winning_position(game, board, position, analysis) is expected
 
 
+@pytest.mark.parametrize(
+    ("owner", "score", "expected"),
+    [
+        ("white", {"score_cp": 599}, False),
+        ("white", {"score_cp": 600}, True),
+        ("black", {"score_cp": -599}, False),
+        ("black", {"score_cp": -600}, True),
+        ("white", {"score_mate": 1}, True),
+    ],
+)
+def test_winning_eligibility_compares_stockfish_s_scale(
+    owner: Literal["white", "black"], score: dict[str, Any], expected: bool
+) -> None:
+    # An engine whose centipawns are twice Stockfish's (score_scale 2) needs 600
+    # of them for the 300 cp winning threshold; mates are not scaled (#430).
+    board = chess.Board()
+    game = Game(pgn="*", owner_player_id="owner", owner_color=owner)
+    position = Position(game_id=game.id, fen=board.fen(), side_to_move="w", canonical_id="starting")
+    line = {"pv": ["e2e4"], **score, "score_scale": 2.0}
+    analysis = EngineAnalysis(position_id=position.id, raw_result=[line])
+    assert winning_position(game, board, position, analysis) is expected
+
+
 def test_automatic_draw_with_legal_moves_cannot_become_a_sparring_source() -> None:
     board = chess.Board("4k3/8/8/8/8/8/8/R3K3 w - - 150 80")
     game = Game(pgn="*", owner_player_id="owner", owner_color="white")

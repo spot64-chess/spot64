@@ -102,6 +102,7 @@ class _FixtureFastPassOrchestrator:
                     raw_result=[{"pv": candidate["fast_after_pv"], "score_cp": -300}],
                 ),
                 swing_cp=candidate["swing_cp"],
+                stockfish_swing_cp=candidate["swing_cp"],
             )
         ]
         evaluations = [EngineAnalysis(raw_result=[]) for _ in range(len(moves) + 1)]

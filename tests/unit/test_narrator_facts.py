@@ -94,6 +94,7 @@ def _compose(
         mate_source_analysis=None if mate_source is None else _analysis(mate_source, 1_000_000, 4),
         played_move=played_san,
         swing_cp=swing_cp,
+        stockfish_swing_cp=swing_cp,
     )
     return evidence, played_san
 

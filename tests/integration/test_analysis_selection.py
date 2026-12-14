@@ -59,6 +59,7 @@ def _install_candidates(
                     fen=board.fen(),
                     move_index=index,
                     swing_cp=300,
+                    stockfish_swing_cp=300,
                     before_analysis=EngineAnalysis(
                         position_id=uuid4(),
                         raw_result=[{"pv": [alternative.uci()], "score_cp": 100}],
@@ -229,11 +230,11 @@ async def test_probability_loss_ranks_real_blunder_above_decided_and_mating_swin
     for fen in sources[3:7]:
         _visible_existing_lesson(db_session, game, fen)
     db_session.commit()
-    candidates[0].swing_cp = 500
+    candidates[0].swing_cp = candidates[0].stockfish_swing_cp = 500
     candidates[0].before_analysis.raw_result[0]["score_cp"] = 1000
     candidates[0].after_analysis.raw_result[0]["score_cp"] = -500
-    candidates[1].swing_cp = 200
-    candidates[2].swing_cp = 1200
+    candidates[1].swing_cp = candidates[1].stockfish_swing_cp = 200
+    candidates[2].swing_cp = candidates[2].stockfish_swing_cp = 1200
     candidates[2].before_analysis.raw_result[0].pop("score_cp")
     candidates[2].before_analysis.raw_result[0]["score_mate"] = 3
     candidates[2].after_analysis.raw_result[0].pop("score_cp")

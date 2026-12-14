@@ -61,6 +61,7 @@ def evidence_for(case: dict[str, Any]) -> tuple[chess.Board, list[Evidence]]:
         ),
         played_move=san,
         swing_cp=1000,
+        stockfish_swing_cp=1000,
     )
     return before, evidence
 

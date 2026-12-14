@@ -66,6 +66,7 @@ def _evidence(
         mate_source_analysis=None,
         played_move=played,
         swing_cp=swing,
+        stockfish_swing_cp=swing,
     )
 
 

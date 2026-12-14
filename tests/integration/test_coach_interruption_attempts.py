@@ -152,6 +152,45 @@ def test_coach_diagnostic_persists_attempt_context_before_move_response(
     assert engine_evidence.payload["analysis_depth"] == "interactive"
 
 
+@pytest.mark.parametrize(
+    ("score_scale", "loss", "interrupts"),
+    [(1.0, 199, False), (1.0, 200, True), (2.0, 399, False), (2.0, 400, True)],
+)
+def test_the_coach_interrupts_at_200_stockfish_centipawns(
+    client: TestClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    score_scale: float,
+    loss: int,
+    interrupts: bool,
+) -> None:
+    # An engine whose centipawns are twice Stockfish's (score_scale 2) must lose
+    # twice as many of them before the coach interrupts (#430). Stored lines
+    # carry score_scale only when it is not 1.
+    auth = _register(db_session)
+    play_session = _coach_session(db_session, coach_mode=True)
+    _install_deterministic_diagnostic(monkeypatch)
+    scale = {} if score_scale == 1 else {"score_scale": score_scale}
+
+    async def analyze_interactive(_: EnginePoolManager, fen: str, **__: object) -> EngineAnalysis:
+        before = fen == COACH_FEN
+        line = {"pv": ["e1d1"] if before else ["c5e3"], "score_cp": 0 if before else loss}
+        return EngineAnalysis(
+            id=uuid4(), position_id=uuid4(), config={}, raw_result=[{**line, **scale}]
+        )
+
+    monkeypatch.setattr(EnginePoolManager, "analyze_interactive", analyze_interactive)
+
+    response = client.post(
+        f"/v1/play-sessions/{play_session.id}/moves",
+        json={"move": "e2e3"},
+        headers=auth,
+    )
+
+    assert response.status_code == 200, response.text
+    assert (response.json()["critical_interruption"] is not None) is interrupts
+
+
 def test_coach_lesson_records_the_pool_engine_after_the_profile_changes(
     client: TestClient,
     db_session: Session,

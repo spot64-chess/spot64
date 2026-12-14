@@ -39,11 +39,11 @@ async def test_rejected_candidate_does_not_abort_later_cli_lessons(
     before_white = _analysis("d2d4")
     board.push_uci("e2e4")
     after_white = _analysis("e7e5")
-    first = CandidatePosition(board.fen(), 0, before_white, after_white, 300)
+    first = CandidatePosition(board.fen(), 0, before_white, after_white, 300, 300)
     before_black_fen = board.fen()
     board.push_uci("e7e5")
     after_black = _analysis("g1f3")
-    second = CandidatePosition(board.fen(), 1, after_white, after_black, 300)
+    second = CandidatePosition(board.fen(), 1, after_white, after_black, 300, 300)
     monkeypatch.setattr(
         analyse.FastPassOrchestrator,
         "run_fast_pass",

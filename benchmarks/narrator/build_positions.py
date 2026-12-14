@@ -108,6 +108,7 @@ async def diagnose_candidate(
         mate_source_analysis=mate_source_analysis,
         played_move=game["moves"][index],
         swing_cp=candidate.swing_cp,
+        stockfish_swing_cp=candidate.stockfish_swing_cp,
     )
     opportunity = LearningOpportunity(
         opportunity_id="recorded",
@@ -115,7 +116,7 @@ async def diagnose_candidate(
         player_id="recorded",
         played_move=game["moves"][index],
         engine_eval_before=0.0,
-        engine_eval_after=-(candidate.swing_cp / 100.0),
+        engine_eval_after=-(candidate.stockfish_swing_cp / 100.0),
     )
     detected = []
     for detector in detectors:

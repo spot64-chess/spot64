@@ -128,6 +128,7 @@ async def _lesson_inputs(case: LabelledCase) -> tuple[Diagnosis, list[Evidence]]
         mate_source_analysis=None,
         played_move=played,
         swing_cp=swing,
+        stockfish_swing_cp=swing,
     )
     registry = PluginRegistry()
     register_seeded_detectors(registry)

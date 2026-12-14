@@ -163,11 +163,14 @@ Rules (all enforced at load or engine start, failing with the file and key):
   first; stored `score_cp` stays the engine's own number. Each stored line and
   the row's identity record `score_scale` when it is not 1, so rows at
   different scales never reuse each other and rows at 1 keep their
-  pre-existing reuse key. The 150 cp fast-pass swing is also compared on
-  Stockfish's scale, while the swing it records stays in the engine's own
-  centipawns. Other centipawn thresholds (narrator facts, the coach
-  interruption, sparring and pattern recurrence; see #430) still read raw
-  `score_cp`.
+  pre-existing reuse key. The move-swing thresholds also compare Stockfish's
+  centipawns: the 150 cp fast pass and pattern recurrence, the 200 cp coach
+  interruption, the evidence and diagnosis rules (100, 200 and 300 cp), and
+  the 300 cp sparring "winning" check. A mate score is never scaled. The
+  swing a game records (`swing_cp`) stays in the engine's own centipawns, like
+  its stored scores; evidence also records `stockfish_swing_cp` when the two
+  differ. The narrator facts' centipawn thresholds and the numbers they quote
+  still read raw `score_cp`.
 - `engine.protocol = "xboard"` runs an XBoard (protover 2) engine. The engine
   must declare `ping` and `setboard`; one that sends `setboard=0` (Fairy-Max
   5.0b) fails at start with `EngineCapabilityError`, since every Spot64 search
@@ -411,8 +414,8 @@ is now `EngineConfig` and reads the active profile.
 | `chess/opponents/stockfish_opponent.py` | Legacy path clamps strength to 0–20 `Skill Level`; non-pool path calls `popen_uci` and sets Stockfish options directly | Stockfish-only. |
 | `api/play.py:51,69–74,248–262`, `chess/games/play_session_service.py:100–162`, `chess/games/participants.py:28–39`, `api/data_lifecycle.py:1989`, `api/strength.py:29–122` | Opponent provider name `"stockfish"`, display names "Stockfish (level …)", strength cohorts | Opponent labels; unchanged (Stockfish-only opponents). |
 | `chess/games/clocks.py:266–285` | Clocked opponent uses `StockfishOpponentProvider(StockfishConfig())` | Same as opponents. |
-| `learning/tolerance.py:11` | `win_probability` uses a logistic curve on `score_cp` | Assumes Stockfish-scale centipawns. Ethereal and Berserk declare a `Normalize` option (default on); other engines' scales can differ. Not engine-adjusted. |
-| `chess/analysis/orchestration.py:91–102`, `jobs.py` (swing 150 cp), `learning/diagnosis/arbitration.py` ("Eval drop >= 2.0") | Centipawn thresholds and mate-to-score mapping | Same score-scale assumption. |
+| `learning/tolerance.py:11` | `win_probability` uses a logistic curve on `score_cp` | Fitted to Stockfish; divides `score_cp` by the profile's `engine.score_scale` first (`stockfish_cp`). Ethereal and Berserk declare a `Normalize` option (default on); other engines' scales can differ. |
+| `chess/analysis/orchestration.py` (`white_cp`, fast-pass swing 150 cp), `learning/evidence/composer.py`, `learning/diagnosis/arbitration.py` ("Eval drop >= 2.0"), `coach_interruption.py` (200 cp), `learning/sparring.py` (300 cp), `learning/pattern_recurrence.py` (150 cp) | Centipawn thresholds and mate-to-score mapping | Compared on Stockfish's scale through `engine.score_scale` (see its entry above); mate scores are not scaled. |
 | `chess/analysis/review.py:12` (`REVIEW_NODES = 10_000`), hint 200k nodes / 1.5 s, focused-pass nodes, `learning/evidence/composer.py` (mate source `nodes == 1_000_000`) | Node budgets sized for Stockfish's nodes/second | Hint budget overridable per profile; every budget scales by `engine.node_scale` for engines with slow nodes (Lc0, Maia-3). |
 | `learning/exercises/exact_replay.py:42` | `Verification(engine="stockfish")` label | Label only; does not record the actual engine. Follow-up. |
 | `learning/evaluation/tactics_holdout_protocol.py:18`, `motif_holdout_protocol.py:30`, `lichess_themes.py:718` | Measurement protocols pinned to "Stockfish 19" | Intentional: frozen evaluation protocols. |
