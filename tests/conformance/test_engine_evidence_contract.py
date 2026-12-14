@@ -8,6 +8,8 @@ fault. No real engine is needed.
 from __future__ import annotations
 
 import dataclasses
+import logging
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -215,6 +217,39 @@ async def test_overlapping_pv_report_captures_are_refused(
         await run_probe(config, PROBES[0], chess.WHITE)
     # The refused capture left nothing behind: a probe runs normally again.
     assert (await run_probe(config, PROBES[0], chess.WHITE)).state == "pass"
+
+
+def test_a_capture_racing_from_another_thread_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The first capture stops after its overlap check, before its handler is
+    # in place; a second capture from this thread then must be refused.
+    checked, release = threading.Event(), threading.Event()
+    real = logging.getLogger
+
+    def paused(name: str | None = None) -> logging.Logger:
+        if threading.current_thread().name == "first":
+            checked.set()
+            release.wait(5)
+        return real(name)
+
+    monkeypatch.setattr(logging, "getLogger", paused)
+
+    def first() -> None:
+        with unreadable_pvs():
+            pass
+
+    thread = threading.Thread(target=first, name="first")
+    thread.start()
+    assert checked.wait(5)
+    try:
+        with pytest.raises(RuntimeError, match="do not overlap"), unreadable_pvs():
+            pass
+    finally:
+        release.set()
+        thread.join(5)
+    with unreadable_pvs():
+        pass
 
 
 @pytest.mark.asyncio

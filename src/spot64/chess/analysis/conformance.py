@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -229,7 +230,8 @@ def _check_score(
     return []
 
 
-_capturing = False
+# Held while a capture is open, in any thread or event loop of the process.
+_capture = threading.Lock()
 
 
 @contextmanager
@@ -237,13 +239,12 @@ def unreadable_pvs() -> Iterator[list[str]]:
     """python-chess's reports of a PV it dropped while the block runs (E2).
 
     Each entry is the logged message, which names the ``info`` line and the
-    root FEN. A report names no engine process, so every search made while
-    the block runs is counted. Captures therefore must not overlap: a second
-    one while another is open raises ``RuntimeError``, and callers search one
-    at a time inside it.
+    root FEN. A report names no engine process, so the capture counts every
+    search the process makes while it is open: the caller makes only the
+    searches it checks, one at a time. A second capture while one is open, in
+    any thread, raises ``RuntimeError``.
     """
-    global _capturing
-    if _capturing:
+    if not _capture.acquire(blocking=False):
         raise RuntimeError(
             "PV report captures do not overlap: python-chess's reports name no search"
         )
@@ -257,13 +258,12 @@ def unreadable_pvs() -> Iterator[list[str]]:
 
     logger = logging.getLogger("chess.engine")
     handler = Collect(logging.ERROR)
-    logger.addHandler(handler)
-    _capturing = True
     try:
+        logger.addHandler(handler)
         yield reports
     finally:
         logger.removeHandler(handler)
-        _capturing = False
+        _capture.release()
 
 
 def unreported(lines: Sequence[Mapping[str, Any]]) -> tuple[str, ...]:
