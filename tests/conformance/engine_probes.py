@@ -12,6 +12,8 @@ probe ends in one of four states:
 - ``not reported``: the probe checks the score's sign, and the engine sent no score.
 
 Any other exception is an error in the engine or in Spot64 and is raised.
+Run probes one at a time: each collects python-chess's reports of dropped PVs,
+which name no search, and a second probe started while one runs raises.
 """
 
 from __future__ import annotations
@@ -187,11 +189,9 @@ async def run_probe(
         *check_analysis(analysis, searched=board),
         *identity_findings(config, analysis, probe.multipv),
         *grounding_findings(board, analysis),
-        # Probes run side by side; python-chess names the root of each report.
         *(
             Finding("E2", None, f"python-chess dropped an unreadable PV: {report}")
             for report in dropped
-            if report.endswith(f"position at root: {board.fen()}")
         ),
     ]
     if probe.outlook is not None:

@@ -7,7 +7,6 @@ fault. No real engine is needed.
 
 from __future__ import annotations
 
-import asyncio
 import dataclasses
 from pathlib import Path
 from typing import Any
@@ -15,7 +14,12 @@ from typing import Any
 import chess
 import pytest
 
-from spot64.chess.analysis.conformance import check_analysis, check_lines, unreported
+from spot64.chess.analysis.conformance import (
+    check_analysis,
+    check_lines,
+    unreadable_pvs,
+    unreported,
+)
 from spot64.chess.analysis.models import EngineAnalysis
 from spot64.explanations import board_lines
 from spot64.providers.engine.config import EngineConfig
@@ -197,11 +201,20 @@ async def _probe_all(
 ) -> list[ProbeResult]:
     launcher = fake_faulty_uci_launcher(tmp_path, monkeypatch, fault)
     config = EngineConfig(binary_path=str(launcher))
-    return list(
-        await asyncio.gather(
-            *(run_probe(config, probe, colour) for probe in PROBES for colour in COLOURS)
-        )
-    )
+    # One at a time: python-chess's PV reports carry no search identity.
+    return [await run_probe(config, probe, colour) for probe in PROBES for colour in COLOURS]
+
+
+@pytest.mark.asyncio
+async def test_overlapping_pv_report_captures_are_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    launcher = fake_faulty_uci_launcher(tmp_path, monkeypatch, "none")
+    config = EngineConfig(binary_path=str(launcher))
+    with unreadable_pvs(), pytest.raises(RuntimeError, match="do not overlap"):
+        await run_probe(config, PROBES[0], chess.WHITE)
+    # The refused capture left nothing behind: a probe runs normally again.
+    assert (await run_probe(config, PROBES[0], chess.WHITE)).state == "pass"
 
 
 @pytest.mark.asyncio

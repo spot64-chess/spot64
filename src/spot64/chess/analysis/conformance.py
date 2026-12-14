@@ -229,14 +229,24 @@ def _check_score(
     return []
 
 
+_capturing = False
+
+
 @contextmanager
 def unreadable_pvs() -> Iterator[list[str]]:
     """python-chess's reports of a PV it dropped while the block runs (E2).
 
     Each entry is the logged message, which names the ``info`` line and the
-    root FEN. The reports are process-wide: callers running searches side by
-    side tell them apart by the root.
+    root FEN. A report names no engine process, so every search made while
+    the block runs is counted. Captures therefore must not overlap: a second
+    one while another is open raises ``RuntimeError``, and callers search one
+    at a time inside it.
     """
+    global _capturing
+    if _capturing:
+        raise RuntimeError(
+            "PV report captures do not overlap: python-chess's reports name no search"
+        )
     reports: list[str] = []
 
     class Collect(logging.Handler):
@@ -248,10 +258,12 @@ def unreadable_pvs() -> Iterator[list[str]]:
     logger = logging.getLogger("chess.engine")
     handler = Collect(logging.ERROR)
     logger.addHandler(handler)
+    _capturing = True
     try:
         yield reports
     finally:
         logger.removeHandler(handler)
+        _capturing = False
 
 
 def unreported(lines: Sequence[Mapping[str, Any]]) -> tuple[str, ...]:
