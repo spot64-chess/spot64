@@ -83,3 +83,5 @@ The [engine compatibility set](engines.md#engine-compatibility-set) checks every
 ```sh
 uv run pytest -q tests/conformance/test_engine_evidence_contract.py
 ```
+
+CI runs it with the Python tests on Linux and macOS, and in the Desktop workflow's smoke job on macOS, Windows and Linux, the only Python engine check CI runs on Windows.
