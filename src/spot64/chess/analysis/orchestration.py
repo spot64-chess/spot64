@@ -37,6 +37,28 @@ async def _analyze_positions(
     return [results[index] for index in range(len(fens))]
 
 
+def white_cp(analysis: EngineAnalysis, board: chess.Board) -> float | None:
+    """The best line's score from White's view, a mate as ±(10000 − 10·n).
+
+    Stored scores are from the side to move. Some engines send no score once
+    the game is over; a finished position then scores from its result, as
+    the engine's ``mate 0`` or ``cp 0`` would: checkmate as mated, a draw as 0.
+    ``None`` when an unfinished position has no score: an unknown score is
+    never read as an equal position.
+    """
+    best = analysis.raw_result[0] if analysis.raw_result else {}
+    if best.get("score_mate") is not None:
+        mate = int(best["score_mate"])
+        cp = 10000 - abs(mate) * 10 if mate > 0 else -10000 + abs(mate) * 10
+    elif best.get("score_cp") is not None:
+        cp = int(best["score_cp"])
+    elif (outcome := board.outcome()) is not None:
+        cp = 0 if outcome.winner is None else 10000 if outcome.winner == board.turn else -10000
+    else:
+        return None
+    return float(cp if board.turn == chess.WHITE else -cp)
+
+
 @dataclass
 class FastPassConfig:
     nodes: int = 100000
@@ -87,29 +109,15 @@ class FastPassOrchestrator:
             before_eval = evaluations[i]
             after_eval = evaluations[i + 1]
 
-            # Extract scores. pov to white to compare absolute swings
-            # Actually, score_cp in EngineAnalysis is from the perspective of the side to move.
-            # We need to normalize to absolute advantage (e.g. from White's perspective)
-
-            def get_white_cp(analysis: EngineAnalysis, is_white_to_move: bool) -> float:
-                raw = analysis.raw_result[0]
-                if "score_mate" in raw:
-                    mate_val = int(raw["score_mate"])
-                    # If mate in N, treat as a very large CP
-                    cp = 10000 - abs(mate_val) * 10 if mate_val > 0 else -10000 + abs(mate_val) * 10
-                    return float(cp if is_white_to_move else -cp)
-                elif "score_cp" in raw:
-                    cp = int(raw["score_cp"])
-                    return float(cp if is_white_to_move else -cp)
-                return 0.0
-
             is_white_before = board.turn == chess.WHITE
-            cp_before = get_white_cp(before_eval, is_white_before)
+            cp_before = white_cp(before_eval, board)
 
             board.push_san(move_str)
 
-            is_white_after = board.turn == chess.WHITE
-            cp_after = get_white_cp(after_eval, is_white_after)
+            cp_after = white_cp(after_eval, board)
+            if cp_before is None or cp_after is None:
+                # No swing can be measured against an unknown score.
+                continue
 
             # If the evaluation dropped significantly for the player who just moved
             swing = cp_after - cp_before
