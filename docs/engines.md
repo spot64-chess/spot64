@@ -510,12 +510,13 @@ append to a tracked file.
 [`benchmarks/engines/compat.py`](../benchmarks/engines/compat.py) runs every
 engine in [`compat.toml`](../benchmarks/engines/compat.toml) through Spot64's
 own features, each at its production entry point and budget, and records one
-of: `works`; `violation` (a search the feature made breaks an [engine evidence
-rule](engine-evidence.md), listed in `violations`, even if the feature then
-failed); `unavailable` (an `EngineCapabilityError`, with its exact reason,
-which the API returns as 503 `engine_capability_unavailable`); `blocked` (the
-focused pass, when game analysis did not work); `error` (any other exception:
-a bug). Each engine is selected through its profile in
+of: `works`; `violation` (any search the feature made, hints included, breaks
+an [engine evidence rule](engine-evidence.md), or python-chess dropped a PV
+it could not read; listed in `violations`, even if the feature then failed or
+met a missing capability); `unavailable` (an `EngineCapabilityError`, with its
+exact reason, which the API returns as 503 `engine_capability_unavailable`);
+`blocked` (the focused pass, when game analysis did not work); `error` (any
+other exception: a bug). Each engine is selected through its profile in
 [`config/engines/compat/`](../config/engines/compat/), as a user selects it.
 
 ```

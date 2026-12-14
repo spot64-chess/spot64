@@ -74,7 +74,7 @@ SPOT64_CONFORMANCE_ENGINE_CONFIG=$PWD/config/engines/compat/linux/lc0.toml \
   uv run pytest -q -rs tests/conformance/test_configured_engine.py
 ```
 
-The [engine compatibility set](engines.md#engine-compatibility-set) checks every search each Spot64 feature makes against E1–E3 and E5–E9, for every engine in one run, and records a feature that breaks one as `violation`.
+The [engine compatibility set](engines.md#engine-compatibility-set) checks every search each Spot64 feature makes, as it is made, against E1–E3 and E5–E9 and python-chess's reports of dropped PVs, for every engine in one run. A feature with a broken rule is recorded as `violation`, even when a later search failed.
 
 ### The rule checks and scripted engines
 
