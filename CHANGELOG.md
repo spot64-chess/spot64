@@ -75,7 +75,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
-- For contributors, the Preview gate tests no longer fail when a test run crosses 00:00 UTC: they and the gate read one pinned date instead of the clock.
+- For contributors, the Preview gate tests no longer fail when a test run crosses 00:00 UTC: inside the tests, the gate reads one pinned date instead of the clock. The release workflow is unchanged.
 - A server with an invalid language model setting, such as a context size below 4096 or a missing `SPOT64_LLM_CONFIG` file, now stops at start with an error that names the setting, instead of failing every game analysis.
 - For contributors, the published API schema lists the explanation settings update body as a component schema, so a model it gains later still resolves, and a test checks that every schema reference resolves.
 - For contributors, a server whose API schema fails to build keeps failing on every request for it, instead of serving a half-built schema from the second request on.
