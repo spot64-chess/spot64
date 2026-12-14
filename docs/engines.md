@@ -163,10 +163,13 @@ Rules (all enforced at load or engine start, failing with the file and key):
   first; stored `score_cp` stays the engine's own number. Each stored line and
   the row's identity record `score_scale` when it is not 1, so rows at
   different scales never reuse each other and rows at 1 keep their
-  pre-existing reuse key. The move-swing thresholds also compare Stockfish's
+  pre-existing reuse key. The centipawn thresholds also compare Stockfish's
   centipawns: the 150 cp fast pass and pattern recurrence, the 200 cp coach
-  interruption, the evidence and diagnosis rules (100, 200 and 300 cp), and
-  the 300 cp sparring "winning" check. A mate score is never scaled. The
+  interruption, the evidence and diagnosis rules (100, 200 and 300 cp), the
+  300 cp best line a missed check needs, and the 300 cp sparring "winning"
+  check. A mate score is never scaled. The real-game reference labels
+  (`learning/evaluation/deep_reference.py`) repeat the missed-check cutoff on
+  recorded Stockfish searches, so they read raw `score_cp`. The
   swing a game records (`swing_cp`) stays in the engine's own centipawns, like
   its stored scores; evidence also records `stockfish_swing_cp` when the two
   differ. The narrator facts' centipawn thresholds and the numbers they quote

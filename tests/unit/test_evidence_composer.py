@@ -83,6 +83,43 @@ def test_only_an_unplayed_recommended_tactic_is_missed(
 
 
 @pytest.mark.parametrize(
+    ("line", "reported"),
+    [
+        ({"score_cp": 299}, False),
+        ({"score_cp": 300}, True),
+        ({"score_cp": 599, "score_scale": 2.0}, False),
+        ({"score_cp": 600, "score_scale": 2.0}, True),
+    ],
+)
+def test_a_missed_check_needs_a_300_cp_best_line_on_stockfish_s_scale(
+    line: dict[str, float], reported: bool
+) -> None:
+    # 1.e4 d5: Bb5+ checks. An engine whose centipawns are twice Stockfish's
+    # (score_scale 2) needs 600 of them for the 300 cp "winning" check (#435).
+    fen = "rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 2"
+    before = chess.Board(fen)
+    after = before.copy()
+    after.push_san("Nf3")
+    evidence = compose_candidate_evidence(
+        before_board=before,
+        after_board=after,
+        history_san=["Nf3"],
+        initial_fen=fen,
+        position_id="regression",
+        fast_analysis=EngineAnalysis(raw_result=[{"pv": ["f1b5"], **line}]),
+        reply_analysis=EngineAnalysis(raw_result=[]),
+        focused_analysis=EngineAnalysis(raw_result=[]),
+        mate_source_analysis=None,
+        played_move="Nf3",
+        swing_cp=800,
+        stockfish_swing_cp=400,
+    )
+
+    checks = [item for item in evidence if item.payload.get("missed_type") == "check"]
+    assert bool(checks) is reported
+
+
+@pytest.mark.parametrize(
     ("swing_cp", "stockfish_swing_cp", "missed"),
     [(199, 199, False), (200, 200, True), (398, 199, False), (400, 200, True)],
 )
