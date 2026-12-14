@@ -137,7 +137,12 @@ NO_PIECES_LEFT = chess.variant.AntichessBoard("8/8/8/8/8/8/8/1r6 w - - 0 1")
     [
         (KING_ON_THE_HILL, [{"score_mate": 0}, {"score_cp": -5000}], [{"score_cp": 0}]),
         (KING_ON_THE_EIGHTH, [{"score_mate": -1}, {"score_cp": -5000}], [{"score_mate": 1}]),
-        (NO_PIECES_LEFT, [{"score_mate": 1}, {"score_cp": 5000}], [{"score_cp": 0}]),
+        (
+            NO_PIECES_LEFT,
+            # Fairy-Stockfish sends mate 0 for this won position.
+            [{"score_mate": 0}, {"score_mate": 1}, {"score_cp": 5000}],
+            [{"score_cp": 0}, {"score_mate": -1}],
+        ),
     ],
     ids=["king-of-the-hill-lost", "racing-kings-lost", "antichess-won"],
 )

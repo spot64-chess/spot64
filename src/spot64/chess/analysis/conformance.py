@@ -226,7 +226,9 @@ def _check_score(
             if mate is not None or cp != 0:
                 return [Finding("E5", index, f"the game is drawn ({ending}), but it scores not 0")]
         elif outcome.winner == root.turn:
-            if (mate is not None and mate <= 0) or (cp is not None and cp <= 0):
+            # ``mate 0`` carries no sign: UCI has no "-0", and Fairy-Stockfish
+            # sends it for a finished game the side to move has won too.
+            if (mate is not None and mate < 0) or (cp is not None and cp <= 0):
                 detail = f"the side to move has won ({ending}), but its score says otherwise"
                 return [Finding("E5", index, detail)]
         elif (mate is not None and mate > 0) or (cp is not None and cp >= 0):
