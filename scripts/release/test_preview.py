@@ -5,9 +5,9 @@ from __future__ import annotations
 import json
 import subprocess
 import time
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone, tzinfo
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 from unittest.mock import Mock
 
 import preview
@@ -44,6 +44,21 @@ def test_patch_preview_version_and_reserved_numbers() -> None:
 
 # The upload job's download steps, as the Actions jobs API names them.
 DOWNLOAD = "Run actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"
+
+# The one instant every test and the gate read as now. With the real clock, a run that crosses
+# 00:00 UTC builds yesterday's tags at collection and gates them against today's date.
+NOW = datetime(2026, 12, 6, 12, tzinfo=UTC)
+
+
+class PinnedClock(datetime):
+    @classmethod
+    def now(cls, tz: tzinfo | None = None) -> Self:
+        return cls.fromtimestamp(NOW.timestamp(), tz)
+
+
+@pytest.fixture(autouse=True)
+def pinned_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(preview, "datetime", PinnedClock)
 
 
 class Actions:
@@ -178,7 +193,7 @@ def stable(*tags: str) -> list[dict[str, Any]]:
 
 
 def today_preview(number: int = 1) -> str:
-    return f"v0.8.0-preview.{datetime.now(UTC):%Y%m%d}.{number}"
+    return f"v0.8.0-preview.{NOW:%Y%m%d}.{number}"
 
 
 def results(tmp_path: Path) -> dict[str, str] | None:
@@ -226,14 +241,14 @@ def test_gate_waits_for_a_run_in_progress_and_starts_a_missing_desktop_run(
     assert results(tmp_path) == {
         "sha": "head",
         "ready": "true",
-        "day": f"{datetime.now(UTC):%Y%m%d}",
+        "day": f"{NOW:%Y%m%d}",
     }
     assert actions.dispatches == ["desktop.yml"]
     assert actions.reruns == []
     summary = (tmp_path / "summary").read_text()
     assert f"CI https://runs/{started}, Desktop https://runs/4" in summary
     # Only runs of main created since 00:00 UTC that day count.
-    day = f"{datetime.now(UTC):%Y-%m-%d}"
+    day = f"{NOW:%Y-%m-%d}"
     assert all(f"branch=main&head_sha=head&created=%3E%3D{day}&" in q for q in actions.queries)
 
 
@@ -308,7 +323,7 @@ def test_gate_re_runs_a_failed_run_until_its_third_attempt(
         assert results(tmp_path) == {
             "sha": "head",
             "ready": "true",
-            "day": f"{datetime.now(UTC):%Y%m%d}",
+            "day": f"{NOW:%Y%m%d}",
         }
         assert reports == []
     else:
@@ -332,7 +347,7 @@ def test_gate_replaces_a_failed_push_run_instead_of_re_running_it(
     assert results(tmp_path) == {
         "sha": "head",
         "ready": "true",
-        "day": f"{datetime.now(UTC):%Y%m%d}",
+        "day": f"{NOW:%Y%m%d}",
     }
     assert actions.dispatches == ["ci.yml"]
     # The dispatched run's failure is its second attempt in all; it is re-run once.
@@ -352,7 +367,7 @@ def test_gate_follows_main_when_a_dispatched_run_tests_a_newer_commit(
     assert results(tmp_path) == {
         "sha": "newer",
         "ready": "true",
-        "day": f"{datetime.now(UTC):%Y%m%d}",
+        "day": f"{NOW:%Y%m%d}",
     }
     # The run started for the older head tested the newer one, and counts for it.
     assert actions.dispatches == ["desktop.yml"]
@@ -373,7 +388,7 @@ def test_gate_counts_a_re_run_that_the_ci_follow_up_started_first(
     assert results(tmp_path) == {
         "sha": "head",
         "ready": "true",
-        "day": f"{datetime.now(UTC):%Y%m%d}",
+        "day": f"{NOW:%Y%m%d}",
     }
     assert actions.reruns == [run]
 
@@ -423,7 +438,7 @@ def test_gate_skips_without_starting_or_waiting_for_runs(
 def test_gate_builds_when_the_last_preview_build_is_from_an_earlier_day(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    yesterday = f"v0.8.0-preview.{datetime.now(UTC) - timedelta(days=1):%Y%m%d}.1"
+    yesterday = f"v0.8.0-preview.{NOW - timedelta(days=1):%Y%m%d}.1"
     actions = Actions("head", {yesterday: "older"}, stable(yesterday))
     for workflow in ("ci.yml", "desktop.yml"):
         actions.add(workflow, "workflow_dispatch", ["success"], done=True)
@@ -431,7 +446,7 @@ def test_gate_builds_when_the_last_preview_build_is_from_an_earlier_day(
     assert results(tmp_path) == {
         "sha": "head",
         "ready": "true",
-        "day": f"{datetime.now(UTC):%Y%m%d}",
+        "day": f"{NOW:%Y%m%d}",
     }
 
 
