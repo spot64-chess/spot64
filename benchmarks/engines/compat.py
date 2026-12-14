@@ -52,10 +52,11 @@ import logging
 import os
 import subprocess
 import sys
+import threading
 import time
 import tomllib
 from collections.abc import Awaitable, Callable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -106,6 +107,9 @@ FOCUSED_MULTIPV = 4
 # Play assistance refuses a pool with fewer interactive engines (hints keep
 # one free for opponent moves).
 INTERACTIVE_ENGINES = 2
+# These search only to choose a move, never stored as an analysis: the evidence
+# rules do not cover them, so their searches are not recorded or checked.
+MOVE_ONLY_FEATURES = frozenset({"bot_ladder", "skill_level_opponent"})
 
 
 @dataclass(frozen=True)
@@ -385,7 +389,8 @@ class EngineRun:
         }[name]
 
 
-_recording = False
+# Held while a recording is open, in any thread of the process.
+_recording = threading.Lock()
 
 
 @contextmanager
@@ -398,8 +403,7 @@ def recorded_searches() -> Iterator[list[EngineAnalysis]]:
     cannot overlap: a second one while another is open raises ``RuntimeError``,
     and the runner runs one feature at a time.
     """
-    global _recording
-    if _recording:
+    if not _recording.acquire(blocking=False):
         raise RuntimeError("search recordings do not overlap: the wrapper is process-wide")
     original = EngineAnalysis.__dict__["from_search"]
     searched: list[EngineAnalysis] = []
@@ -409,13 +413,12 @@ def recorded_searches() -> Iterator[list[EngineAnalysis]]:
         searched.append(analysis)
         return analysis
 
-    EngineAnalysis.from_search = classmethod(record)
-    _recording = True
     try:
+        EngineAnalysis.from_search = classmethod(record)
         yield searched
     finally:
         EngineAnalysis.from_search = original
-        _recording = False
+        _recording.release()
 
 
 def _checked(
@@ -444,7 +447,11 @@ async def run_feature(run: EngineRun, name: str) -> dict[str, Any]:
         return {"status": "blocked", "reason": "game_analysis did not work"}
     run.returned = []
     started = time.monotonic()
-    with recorded_searches() as searched, unreadable_pvs() as dropped:
+    checked = name not in MOVE_ONLY_FEATURES
+    with (
+        recorded_searches() if checked else nullcontext([]) as searched,
+        unreadable_pvs() if checked else nullcontext([]) as dropped,
+    ):
         try:
             detail = await run.feature(name)()
         except EngineCapabilityError as error:

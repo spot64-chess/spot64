@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any, cast
@@ -179,6 +180,27 @@ async def test_a_cached_analysis_a_feature_returns_is_checked() -> None:
     assert record["violations"] == [
         "search 1: E8 (line 1): nodes is not a non-negative integer: -5"
     ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", ["bot_ladder", "skill_level_opponent"])
+async def test_move_only_features_are_not_checked(name: str) -> None:
+    class Run:
+        fast_pass_evaluations = None
+        returned: list[EngineAnalysis] = []
+
+        def feature(self, name: str) -> Callable[[], Awaitable[dict[str, Any]]]:
+            async def choose() -> dict[str, Any]:
+                # What python-chess logs when an engine's PV is illegal.
+                logging.getLogger("chess.engine").error(
+                    "Exception parsing pv from info: 'pv e2e5', position at root: start"
+                )
+                return {"move": "e2e4"}
+
+            return choose
+
+    record = await run_feature(cast(EngineRun, Run()), name)
+    assert record["status"] == "works", record
 
 
 @pytest.mark.asyncio
