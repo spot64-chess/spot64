@@ -65,6 +65,19 @@ async def test_a_stalemating_move_from_a_won_position_is_a_mistake(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(("loss", "flagged"), [(200, False), (400, True)])
+async def test_a_swing_is_measured_on_stockfish_s_scale(loss: int, flagged: bool) -> None:
+    # An engine whose centipawns are twice Stockfish's (score_scale 2): losing
+    # 200 of them is 100 on Stockfish's scale, under the 150 cp threshold (#426).
+    # The recorded swing stays in the engine's own centipawns.
+    scores = [[{"score_cp": 0, "score_scale": 2.0}], [{"score_cp": loss, "score_scale": 2.0}]]
+    candidates = await _candidates(["e4"], scores)
+    assert [(candidate.move_index, candidate.swing_cp) for candidate in candidates] == (
+        [(0, loss)] if flagged else []
+    )
+
+
+@pytest.mark.asyncio
 @UNSCORED
 async def test_an_unfinished_position_without_a_score_is_skipped(
     final: list[dict[str, Any]],
