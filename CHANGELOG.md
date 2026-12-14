@@ -78,6 +78,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- With the bundled Caissa engine, the Analysis Board and other multi-line searches no longer show two lines that start with the same move. A search stopped part-way through an iteration used to mix lines from two depths; it now keeps lines from one point in the search. Stockfish results are unchanged.
 - For contributors, the engine evidence rules accept `mate 0` for a finished game the side to move has won, as Fairy-Stockfish reports it, instead of calling the score wrong.
 - Game analysis no longer flags a mating move as a mistake when the engine reports no score for the finished position: a finished position is scored from its result (checkmate as lost, a draw as even), and a move next to an unfinished position with no score is skipped instead of being measured against an even score.
 - For contributors, the Preview gate tests no longer fail when a test run crosses 00:00 UTC: inside the tests, the gate reads one pinned date instead of the clock. The release workflow is unchanged.

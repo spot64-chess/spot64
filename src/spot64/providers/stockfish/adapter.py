@@ -90,6 +90,9 @@ async def search(
     A search without a time limit must finish within ``deadline_s`` seconds;
     otherwise it is stopped and the engine is reported as not honouring its
     node or depth limit.
+
+    A multi-line search keeps lines from one point in the search; see
+    ``consistent_lines``.
     """
     require_variant(engine, board)
     if is_xboard(engine):
@@ -110,10 +113,70 @@ async def search(
         option = engine.options["MultiPV"]
         if option is not None and option.max is not None and multipv > option.max:
             raise AnalysisLineLimitError(name, multipv, option.max)
-    result = await bounded(
-        engine, engine.analyse(board, limit, multipv=multipv, game=game), limit, deadline_s
+    if multipv == 1:
+        result = await bounded(
+            engine, engine.analyse(board, limit, multipv=multipv, game=game), limit, deadline_s
+        )
+        return lines_from_result(result, board.turn, score_scale=score_scale)
+    infos = await bounded(
+        engine, consistent_lines(engine, board, limit, multipv, game), limit, deadline_s
     )
-    return lines_from_result(result, board.turn, score_scale=score_scale)
+    return lines_from_result(infos, board.turn, score_scale=score_scale)
+
+
+def _first_move_repeats(lines: list[chess.engine.InfoDict]) -> bool:
+    firsts = [line["pv"][0] for line in lines if line.get("pv")]
+    return len(firsts) != len(set(firsts))
+
+
+async def consistent_lines(
+    engine: Engine,
+    board: chess.Board,
+    limit: chess.engine.Limit,
+    multipv: int,
+    game: object | None,
+) -> list[chess.engine.InfoDict]:
+    """MultiPV lines from one point in the search, with no first move repeated.
+
+    python-chess keeps the latest ``info`` for each line. An engine that reports
+    each line as it finishes (Caissa does) can be stopped part-way through an
+    iteration, leaving lines from two depths that may start with the same move
+    (#420). The lines are merged here exactly as python-chess merges them, and
+    a copy is kept whenever no two lines start with the same move. The final
+    lines are returned unchanged when they repeat no first move, which is always
+    so for an engine that reports every line together, such as Stockfish.
+    Otherwise the latest copy with as many lines is returned; failing that, the
+    final lines without the ones that repeat an earlier line's first move, ranked
+    again.
+    """
+    # As AnalysisResult: one empty line until the engine reports.
+    lines: list[chess.engine.InfoDict] = [{}]
+    kept: dict[int, list[chess.engine.InfoDict]] = {}
+    with await engine.analysis(board, limit, multipv=multipv, game=game) as analysis:
+        async for info in analysis:
+            # As AnalysisResult.post: an info without ``multipv`` belongs to line 1.
+            index = info.get("multipv", 1)
+            while len(lines) < index:
+                lines.append({})
+            lines[index - 1].update(info)
+            if "pv" in info and not _first_move_repeats(lines):
+                kept[len(lines)] = [line.copy() for line in lines]
+    if not _first_move_repeats(lines):
+        return lines
+    if len(lines) in kept:
+        return kept[len(lines)]
+    distinct: list[chess.engine.InfoDict] = []
+    seen: set[chess.Move] = set()
+    for line in lines:
+        if line.get("pv"):
+            if line["pv"][0] in seen:
+                continue
+            seen.add(line["pv"][0])
+        if "multipv" in line:
+            line = line.copy()
+            line["multipv"] = len(distinct) + 1
+        distinct.append(line)
+    return distinct
 
 
 async def bounded[T](

@@ -182,7 +182,9 @@ Rules (all enforced at load or engine start, failing with the file and key):
   counts. The response also supplies `kind: "line_limit"`, `requested` and
   `maximum` for the board's message. An engine that does not play the selected
   variant returns `kind: "unsupported_variant"`. A supported search can still
-  return fewer lines when the position has fewer legal moves. A background analysis job
+  return fewer lines when the position has fewer legal moves, or when the engine
+  only ever reported its lines with one first move repeated (see
+  [rule E6](engine-evidence.md#the-rules)). A background analysis job
   that hits it ends `failed` with that reason as its `error`.
 - The profile file is re-read when its modification time or size changes; a
   running pool keeps the processes it started with.
