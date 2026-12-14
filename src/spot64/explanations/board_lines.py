@@ -44,6 +44,7 @@ from spot64.chess.variants import (
     VariantName,
     board_class,
     board_variant,
+    display_name,
     variant_of,
 )
 from spot64.explanations.assembly import (
@@ -132,6 +133,13 @@ _FULL_DISCLOSURE_HINT_LEVEL = 3
 
 class BoardLinesError(ValueError):
     """The engine lines cannot be turned into board-checked facts."""
+
+
+# Built-in board wording covers every supported variant except these. A
+# Crazyhouse drop places a piece from a pocket, and pockets hold material:
+# the facts (the moved piece and its square, material on the board) describe
+# neither (#399).
+_UNWORDED_VARIANTS: frozenset[VariantName] = frozenset({"crazyhouse"})
 
 
 # --- Engine lines --------------------------------------------------------------
@@ -503,16 +511,21 @@ def build_board_lines_facts(
     """Facts for ``lines`` (engine order, best first) searched from ``board``.
 
     ``scores`` (``line_scores``) holds the per-position searches along the lines.
+    Raises :class:`BoardLinesError` for a Crazyhouse board, linked or not:
+    built-in wording does not cover drops or pockets.
     """
     if not lines:
         raise BoardLinesError("No engine line to explain")
     root = board.copy(stack=False)
+    variant = board_variant(root)
+    if variant in _UNWORDED_VARIANTS:
+        raise BoardLinesError(f"Built-in board wording does not cover {display_name(variant)}")
     citations = tuple(line.citation for line in lines if line.citation is not None)
     if citations and (
         len(citations) != len(lines)
         or any(
             c.root_fen != root.fen()
-            or c.variant != board_variant(root)
+            or c.variant != variant
             or c.analysis_id != citations[0].analysis_id
             for c in citations
         )
@@ -534,7 +547,7 @@ def build_board_lines_facts(
         ),
     )
     facts._citations = citations
-    facts._variant = board_variant(root)
+    facts._variant = variant
     return facts
 
 
