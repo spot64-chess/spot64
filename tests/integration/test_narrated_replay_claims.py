@@ -41,7 +41,7 @@ from spot64.learning.diagnosis.detectors.registration import register_seeded_det
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.plugins.registry import PluginRegistry
 from spot64.providers.llm import GeneratedExplanation
-from spot64.providers.llm.contracts import FrameChoiceRequest
+from spot64.providers.llm.contracts import ExplanationRequest, FrameChoiceRequest
 from spot64.providers.stockfish.adapter import StockfishAdapter
 
 # 1. f3 e5 2. g4 Qh4#, the review's game, and its mirror 1. g4 e5 2. f3 Qh4#.
@@ -268,6 +268,10 @@ async def test_local_frame_job_saves_and_replays_each_chosen_sentence(
 
     class Chooser:
         model_identity = "ollama/frame-fixture"
+
+        async def generate(self, request: ExplanationRequest) -> GeneratedExplanation:
+            # Lessons choose checked sentences; a local model never writes one.
+            raise AssertionError("The lesson job asked the model to write text")
 
         async def choose_frames(self, request: FrameChoiceRequest) -> object:
             offered = {
