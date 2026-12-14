@@ -30,7 +30,7 @@ from typing import Any
 import chess
 
 from spot64.chess.analysis.models import EngineAnalysis
-from spot64.chess.variants import board_class, board_variant
+from spot64.chess.variants import UnsupportedVariantError, board_class, board_variant
 
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 # python-chess logs this, at ERROR, when it drops a PV from an ``info`` update.
@@ -79,10 +79,18 @@ def check_analysis(
     if root is None:
         findings.append(Finding("E1", None, "the result is not tied to the position it searched"))
         return findings
-    if searched is not None and root != (searched.fen(), board_variant(searched)):
-        detail = f"{searched.fen()} was searched, but the result is tied to {root[0]}"
-        findings.append(Finding("E1", None, detail))
-        return findings
+    if searched is not None:
+        try:
+            asked = searched.fen(), board_variant(searched)
+        except UnsupportedVariantError as error:
+            findings.append(
+                Finding("E1", None, f"the searched position cannot be checked: {error}")
+            )
+            return findings
+        if root != asked:
+            detail = f"{searched.fen()} was searched, but the result is tied to {root[0]}"
+            findings.append(Finding("E1", None, detail))
+            return findings
     fen, variant = root
     multipv = analysis.config.get("multipv", 1)
     if not _is_int(multipv) or multipv < 1:
@@ -201,19 +209,32 @@ def _replay(
 def _check_score(
     root: chess.Board, line: Mapping[str, Any], index: int, moves: list[chess.Move]
 ) -> list[Finding]:
-    """E5: a reported score agrees with a finished root and with a PV that ends in mate."""
+    """E5: a reported score agrees with a finished root and with a PV that ends in mate.
+
+    A root with no legal move is finished: checkmate, stalemate or a variant's
+    own end (a king on the hill, a king on the eighth rank, no pieces left).
+    python-chess's ``outcome`` gives its result, which the score must agree with.
+    """
     mate = line.get("score_mate")
     cp = line.get("score_cp")
-    if root.is_checkmate():
-        if (mate is not None and mate > 0) or (cp is not None and cp >= 0):
-            return [Finding("E5", index, "the side to move is checkmated, but it does not lose")]
-        return []
     if not root.legal_moves.count():
-        if cp != 0:
-            return [Finding("E5", index, "the position is stalemate, but its score is not 0")]
+        outcome = root.outcome()
+        if outcome is None:
+            return []
+        ending = outcome.termination.name.lower().replace("_", " ")
+        if outcome.winner is None:
+            if mate is not None or cp != 0:
+                return [Finding("E5", index, f"the game is drawn ({ending}), but it scores not 0")]
+        elif outcome.winner == root.turn:
+            if (mate is not None and mate <= 0) or (cp is not None and cp <= 0):
+                detail = f"the side to move has won ({ending}), but its score says otherwise"
+                return [Finding("E5", index, detail)]
+        elif (mate is not None and mate > 0) or (cp is not None and cp >= 0):
+            detail = f"the side to move has lost ({ending}), but its score says otherwise"
+            return [Finding("E5", index, detail)]
         return []
     if mate == 0:
-        return [Finding("E5", index, "mate 0 says the side to move is mated, but it is not")]
+        return [Finding("E5", index, "mate 0 says the game is over, but it is not")]
     if mate is None or not moves:
         return []
     board = root.copy(stack=False)

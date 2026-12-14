@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import chess
+import chess.variant
 import pytest
 
 from spot64.chess.analysis.conformance import (
@@ -123,6 +124,38 @@ def test_each_broken_rule_is_named(
     board: chess.Board, lines: list[dict[str, Any]], rule: str
 ) -> None:
     assert _rules(board, lines) == {rule}
+
+
+# Finished by a variant's own rule; White to move in each.
+KING_ON_THE_HILL = chess.variant.KingOfTheHillBoard("8/8/8/3k4/8/8/8/K7 w - - 0 1")
+KING_ON_THE_EIGHTH = chess.variant.RacingKingsBoard("3k4/8/8/8/8/8/8/K7 w - - 0 1")
+NO_PIECES_LEFT = chess.variant.AntichessBoard("8/8/8/8/8/8/8/1r6 w - - 0 1")
+
+
+@pytest.mark.parametrize(
+    ("board", "right", "wrong"),
+    [
+        (KING_ON_THE_HILL, [{"score_mate": 0}, {"score_cp": -5000}], [{"score_cp": 0}]),
+        (KING_ON_THE_EIGHTH, [{"score_mate": -1}, {"score_cp": -5000}], [{"score_mate": 1}]),
+        (NO_PIECES_LEFT, [{"score_mate": 1}, {"score_cp": 5000}], [{"score_cp": 0}]),
+    ],
+    ids=["king-of-the-hill-lost", "racing-kings-lost", "antichess-won"],
+)
+def test_a_variant_end_is_scored_by_its_result(
+    board: chess.Board, right: list[dict[str, Any]], wrong: list[dict[str, Any]]
+) -> None:
+    for line in right:
+        assert check_lines(board, [line], multipv=1) == [], line
+    for line in wrong:
+        assert _rules(board, [line], multipv=1) == {"E5"}, line
+
+
+def test_a_chess960_search_is_an_e1_finding_not_a_crash() -> None:
+    fresh = EngineAnalysis.from_search(START, config=CONFIG, raw_result=GOOD)
+    chess960 = chess.Board(chess.STARTING_FEN, chess960=True)
+    [finding] = check_analysis(fresh, searched=chess960)
+    assert finding.rule == "E1"
+    assert "cannot be checked" in finding.detail
 
 
 def test_more_lines_with_moves_than_legal_moves_breaks_e6() -> None:
