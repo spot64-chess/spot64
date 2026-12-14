@@ -84,6 +84,7 @@ def compose(search: LessonSearch) -> list[Evidence]:
         ),
         played_move=san,
         swing_cp=search.swing_cp,
+        stockfish_swing_cp=search.swing_cp,
         analysis_depth=search.depth,
     )
 

@@ -17,6 +17,7 @@ from spot64.chess.analysis.models import (
     StoredSentenceProofs,
     explanation_digest,
 )
+from spot64.chess.analysis.orchestration import stockfish_cp
 from spot64.chess.games.ingestion import resolve_position
 from spot64.chess.games.models import Game
 from spot64.chess.positions.models import Position
@@ -111,7 +112,10 @@ class PreparedCoachInterruption:
         return self.interruption
 
 
-def _white_score_cp(analysis: EngineAnalysis, side_to_move: chess.Color) -> int | None:
+def _white_score_cp(
+    analysis: EngineAnalysis, side_to_move: chess.Color, *, stockfish_scale: bool = False
+) -> float | None:
+    """With ``stockfish_scale``, a centipawn score is in Stockfish's centipawns."""
     if not analysis.raw_result:
         return None
     result = analysis.raw_result[0]
@@ -121,7 +125,8 @@ def _white_score_cp(analysis: EngineAnalysis, side_to_move: chess.Color) -> int 
         return score if side_to_move == chess.WHITE else -score
     score_cp = result.get("score_cp")
     if isinstance(score_cp, int):
-        return score_cp if side_to_move == chess.WHITE else -score_cp
+        cp = stockfish_cp(score_cp, result) if stockfish_scale else score_cp
+        return cp if side_to_move == chess.WHITE else -cp
     return None
 
 
@@ -249,14 +254,24 @@ async def _prepare_coach_interruption(
     )
     before_score = _white_score_cp(before_analysis, before_board.turn)
     after_score = _white_score_cp(after_analysis, after_board.turn)
-    if before_score is None or after_score is None:
+    before_stockfish = _white_score_cp(before_analysis, before_board.turn, stockfish_scale=True)
+    after_stockfish = _white_score_cp(after_analysis, after_board.turn, stockfish_scale=True)
+    if (
+        before_score is None
+        or after_score is None
+        or before_stockfish is None
+        or after_stockfish is None
+    ):
         return None
 
-    player_is_white = before_board.turn == chess.WHITE
-    player_before = before_score if player_is_white else -before_score
-    player_after = after_score if player_is_white else -after_score
-    swing_cp = player_before - player_after
-    if swing_cp < COACH_DIAGNOSTIC_SWING_CP:
+    sign = 1 if before_board.turn == chess.WHITE else -1
+    # The swing is recorded in the engine's own centipawns, like its stored
+    # scores; the threshold and the detectors use Stockfish's (#430).
+    swing_cp = int(sign * (before_score - after_score))
+    player_before = sign * before_stockfish
+    player_after = sign * after_stockfish
+    stockfish_swing = player_before - player_after
+    if stockfish_swing < COACH_DIAGNOSTIC_SWING_CP:
         return None
 
     source_position = resolve_position(session, before_board.fen(), game.id)
@@ -292,6 +307,7 @@ async def _prepare_coach_interruption(
         analysis_depth="interactive",
         played_move=played_move,
         swing_cp=swing_cp,
+        stockfish_swing_cp=int(stockfish_swing),
     )
     learning_opportunity = LearningOpportunity(
         opportunity_id=f"opp_{uuid4()}",

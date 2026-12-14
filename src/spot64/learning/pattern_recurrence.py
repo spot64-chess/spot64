@@ -25,6 +25,7 @@ from spot64.chess.analysis.models import (
     GameMoveReview,
     PersistedLessonOpportunity,
 )
+from spot64.chess.analysis.orchestration import stockfish_cp
 from spot64.chess.boards import board_from
 from spot64.chess.games.models import Game, PlaySession
 from spot64.chess.games.online_import import STANDARD_VARIANTS, source_identity
@@ -316,7 +317,8 @@ def _online_played_at(game: Game) -> tuple[datetime | None, str | None]:
     return when, None
 
 
-def _score(analysis: EngineAnalysis) -> int | None:
+def _score(analysis: EngineAnalysis, *, stockfish_scale: bool = False) -> float | None:
+    """With ``stockfish_scale``, a centipawn score is in Stockfish's centipawns."""
     if not analysis.raw_result:
         return None
     raw = analysis.raw_result[0]
@@ -324,7 +326,9 @@ def _score(analysis: EngineAnalysis) -> int | None:
     cp = raw.get("score_cp")
     if isinstance(mate, int) and not isinstance(mate, bool):
         return 10000 - abs(mate) * 10 if mate > 0 else -10000 + abs(mate) * 10
-    return cp if isinstance(cp, int) and not isinstance(cp, bool) else None
+    if not isinstance(cp, int) or isinstance(cp, bool):
+        return None
+    return stockfish_cp(cp, raw) if stockfish_scale else cp
 
 
 def _joined_evidence(
@@ -428,14 +432,26 @@ async def _game_occurrences(
         ):
             return 0, {}, set(), "invalid_review_provenance"
         before_cp, after_cp = _score(before), _score(after)
-        if before_cp is None or after_cp is None:
+        before_stockfish = _score(before, stockfish_scale=True)
+        after_stockfish = _score(after, stockfish_scale=True)
+        if (
+            before_cp is None
+            or after_cp is None
+            or before_stockfish is None
+            or after_stockfish is None
+        ):
             return 0, {}, set(), "unscored_analysis"
         if mover != game.owner_color:
             continue
         owner_moves += 1
-        swing = before_cp + after_cp
-        if swing <= 150:
+        # Saved evidence records the swing in the engine's own centipawns; the
+        # fast-pass threshold and the detectors use Stockfish's (#430).
+        swing = int(before_cp + after_cp)
+        stockfish_swing = before_stockfish + after_stockfish
+        if stockfish_swing <= 150:
             continue
+        # Truncated as the fast pass records it, so detectors see the same loss.
+        stockfish_swing_cp = int(stockfish_swing)
         inputs = [
             item
             for item in evidence.get(str(reached.id), [])
@@ -460,7 +476,7 @@ async def _game_occurrences(
             game_id=str(game.id),
             played_move=san,
             engine_eval_before=0.0,
-            engine_eval_after=-swing / 100.0,
+            engine_eval_after=-stockfish_swing_cp / 100.0,
         )
         candidates: list[DiagnosisCandidate] = []
         for detector in detectors:
@@ -489,6 +505,7 @@ async def _game_occurrences(
                 mate_source_analysis=mate_source,
                 played_move=san,
                 swing_cp=swing,
+                stockfish_swing_cp=stockfish_swing_cp,
             )
             required_codes = {
                 candidate.skill_id

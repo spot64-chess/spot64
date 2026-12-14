@@ -325,6 +325,7 @@ class EngineRun:
                 before_analysis=evaluations[ply - 1],
                 after_analysis=evaluations[ply],
                 swing_cp=0,
+                stockfish_swing_cp=0,
             )
             for ply in self.config.focused_plies
         ]

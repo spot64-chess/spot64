@@ -106,6 +106,7 @@ def test_deep_output_cannot_change_fast_detector_signals() -> None:
         "mate_source_analysis": None,
         "played_move": "Qe4",
         "swing_cp": 300,
+        "stockfish_swing_cp": 300,
     }
     winning_deep = compose_candidate_evidence(**inputs, focused_analysis=winning_reply)
     quiet_deep = compose_candidate_evidence(**inputs, focused_analysis=quiet_reply)

@@ -155,6 +155,7 @@ def seed_online_game(
                     mate_source_analysis=None,
                     played_move=san,
                     swing_cp=300,
+                    stockfish_swing_cp=300,
                 )
             )
     session.add(AnalysisJob(game_id=game.id, status="completed", completed_at=utc_now()))
@@ -299,6 +300,10 @@ def test_uncapped_before_after_actual_play_time_and_read_only(
     assert row["before"]["wilson_95_per_100"] == pytest.approx([24.167774, 47.637381], abs=0.000001)
 
 
+# ``swing`` is in Stockfish's centipawns. An engine whose centipawns are twice
+# Stockfish's (score_scale 2) crosses the 150 cp threshold only at twice the
+# engine swing (#430).
+@pytest.mark.parametrize("score_scale", [1, 2])
 @pytest.mark.parametrize(("swing", "expected_games"), [(149, 3), (150, 3), (151, 2)])
 def test_fast_pass_threshold_boundary_keeps_non_candidates_eligible(
     client: TestClient,
@@ -306,6 +311,7 @@ def test_fast_pass_threshold_boundary_keeps_non_candidates_eligible(
     monkeypatch: pytest.MonkeyPatch,
     swing: int,
     expected_games: int,
+    score_scale: int,
 ) -> None:
     auth = auth_player(client)
     train(client, db_session, auth, monkeypatch)
@@ -318,13 +324,15 @@ def test_fast_pass_threshold_boundary_keeps_non_candidates_eligible(
     review = db_session.exec(
         select(GameMoveReview).where(GameMoveReview.game_id == games[0].id, GameMoveReview.ply == 1)
     ).one()
+    # Stored lines carry score_scale only when it is not 1.
+    scale = {} if score_scale == 1 else {"score_scale": float(score_scale)}
     for analysis_id, score in (
-        (review.before_analysis_id, 100),
-        (review.after_analysis_id, swing - 100),
+        (review.before_analysis_id, 100 * score_scale),
+        (review.after_analysis_id, (swing - 100) * score_scale),
     ):
         analysis = db_session.get(EngineAnalysis, analysis_id)
         assert analysis is not None and analysis.raw_result
-        analysis.raw_result = [{**analysis.raw_result[0], "score_cp": score}]
+        analysis.raw_result = [{**analysis.raw_result[0], "score_cp": score, **scale}]
         db_session.add(analysis)
     db_session.commit()
     row = read_pattern(client, auth)
@@ -1180,6 +1188,7 @@ def test_allowed_mate_requires_saved_witness_and_producer_source_search(
         mate_source_analysis=mate_source,
         played_move=review.san,
         swing_cp=10_290,
+        stockfish_swing_cp=10_290,
     )
     db_session.add_all(witnesses)
     db_session.commit()

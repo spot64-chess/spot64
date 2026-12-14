@@ -5,6 +5,8 @@ from typing import Any, Literal
 
 import chess
 
+from spot64.chess.analysis.orchestration import stockfish_cp
+
 SOUND_MOVE_WIN_PROBABILITY_LOSS = 0.08
 
 
@@ -20,8 +22,7 @@ def win_probability(line: dict[str, Any]) -> float | None:
         return 1.0 if int(line["score_mate"]) > 0 else 0.0
     if line.get("score_cp") is None:
         return None
-    scale = float(line.get("score_scale", 1.0))
-    exponent = -0.00368208 * float(line["score_cp"]) / scale
+    exponent = -0.00368208 * stockfish_cp(float(line["score_cp"]), line)
     return 1.0 / (1.0 + math.exp(min(exponent, 700.0)))
 
 

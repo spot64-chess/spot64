@@ -74,6 +74,7 @@ class _CandidateOrchestrator:
                     raw_result=[{"pv": ["e7e5"], "score_cp": 10}],
                 ),
                 swing_cp=200,
+                stockfish_swing_cp=200,
             )
         ]
         return FastPassResult(candidates, [analysis, candidates[0].after_analysis])
@@ -138,6 +139,7 @@ class _ConsecutiveCandidateOrchestrator:
                 before_analysis=before_analysis,
                 after_analysis=shared_analysis,
                 swing_cp=200,
+                stockfish_swing_cp=200,
             ),
             CandidatePosition(
                 fen=board.fen(),
@@ -145,6 +147,7 @@ class _ConsecutiveCandidateOrchestrator:
                 before_analysis=shared_analysis,
                 after_analysis=after_analysis,
                 swing_cp=200,
+                stockfish_swing_cp=200,
             ),
         ]
         return FastPassResult(candidates, [before_analysis, shared_analysis, after_analysis])
@@ -447,6 +450,7 @@ async def test_kept_lesson_uses_source_multipv_and_persists_all_sound_answers(
                     fen=board.fen(),
                     move_index=0,
                     swing_cp=300,
+                    stockfish_swing_cp=300,
                     before_analysis=EngineAnalysis(
                         position_id=uuid4(), raw_result=recorded["searches"]["2"]["raw_result"]
                     ),

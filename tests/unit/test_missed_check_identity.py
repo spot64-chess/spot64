@@ -35,6 +35,7 @@ def _missed_types(before: chess.Board, move: chess.Move, fast: EngineAnalysis) -
             mate_source_analysis=None,
             played_move=san,
             swing_cp=587,
+            stockfish_swing_cp=587,
         )
     ]
 

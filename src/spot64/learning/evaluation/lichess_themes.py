@@ -30,6 +30,7 @@ from spot64.learning.evidence.composer import (
     exchange_material_gain,
     line_material_gain,
     mating_line_san,
+    threshold_swing_cp,
 )
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.plugins.interfaces import PatternDetector
@@ -366,7 +367,7 @@ def _historical_played_capture(
         return None
     gain = line_material_gain(before, line)
     local_gain = exchange_material_gain(before, line)
-    if base.payload["swing_cp"] < 200 or gain is None or gain < 1:
+    if threshold_swing_cp(base.payload) < 200 or gain is None or gain < 1:
         return None
     if local_gain is None or local_gain < 1:
         return None
@@ -512,6 +513,7 @@ async def diagnose(
         ),
         played_move=san,
         swing_cp=candidate.swing_cp,
+        stockfish_swing_cp=candidate.stockfish_swing_cp,
     )
     historical_capture = _historical_played_capture(
         before, san, candidate.before_analysis, evidence[0]
@@ -532,7 +534,7 @@ async def diagnose(
         player_id="theme_agreement-owner",
         played_move=san,
         engine_eval_before=0,
-        engine_eval_after=-candidate.swing_cp / 100,
+        engine_eval_after=-candidate.stockfish_swing_cp / 100,
     )
     candidates: list[DiagnosisCandidate] = []
     for code in V1_SEED_CODES if version == "v1" else V2_SEED_CODES:

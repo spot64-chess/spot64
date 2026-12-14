@@ -49,6 +49,7 @@ def test_taking_the_recommended_piece_is_not_a_missed_capture(game_id: str, ply:
                 mate_source_analysis=None,
                 played_move=san,
                 swing_cp=300,
+                stockfish_swing_cp=300,
             )
         ]
 

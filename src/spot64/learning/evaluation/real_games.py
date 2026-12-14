@@ -249,6 +249,7 @@ async def measure(path: Path = CORPUS) -> dict[str, Score]:
                 focused_analysis=focused,
                 played_move=played_move,
                 swing_cp=candidate.swing_cp,
+                stockfish_swing_cp=candidate.stockfish_swing_cp,
             )
             labels = missed_check_corrected_reference_labels(
                 before,
@@ -266,7 +267,7 @@ async def measure(path: Path = CORPUS) -> dict[str, Score]:
                 player_id="recorded",
                 played_move=played_move,
                 engine_eval_before=0,
-                engine_eval_after=-candidate.swing_cp / 100,
+                engine_eval_after=-candidate.stockfish_swing_cp / 100,
             )
             for code, score in scores.items():
                 detector = registry.get(kind=PluginKind.PATTERN_DETECTOR, name=code)

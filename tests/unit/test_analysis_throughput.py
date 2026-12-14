@@ -111,7 +111,7 @@ async def test_passes_bound_searches_and_preserve_position_order(
         if focused:
             blank = EngineAnalysis(position_id=None, raw_result=[])
             candidates = [
-                CandidatePosition(fen, i, blank, blank, 200) for i, fen in enumerate(fens)
+                CandidatePosition(fen, i, blank, blank, 200, 200) for i, fen in enumerate(fens)
             ]
             return await FocusedPassOrchestrator(
                 adapter, FocusedPassConfig(nodes=1000, concurrency=concurrency)

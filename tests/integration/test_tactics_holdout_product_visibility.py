@@ -71,6 +71,7 @@ async def seed_recorded_motifs(
                 ),
                 played_move=recorded["moves"][candidate.move_index],
                 swing_cp=candidate.swing_cp,
+                stockfish_swing_cp=candidate.stockfish_swing_cp,
             )
             opportunity = LearningOpportunity(
                 opportunity_id="recorded",

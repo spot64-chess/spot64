@@ -49,6 +49,7 @@ class ReferenceFastPass:
                     before_analysis=before,
                     after_analysis=after,
                     swing_cp=1000,
+                    stockfish_swing_cp=1000,
                 )
             )
         return FastPassResult(

@@ -69,12 +69,14 @@ async def test_a_stalemating_move_from_a_won_position_is_a_mistake(
 async def test_a_swing_is_measured_on_stockfish_s_scale(loss: int, flagged: bool) -> None:
     # An engine whose centipawns are twice Stockfish's (score_scale 2): losing
     # 200 of them is 100 on Stockfish's scale, under the 150 cp threshold (#426).
-    # The recorded swing stays in the engine's own centipawns.
+    # The recorded swing stays in the engine's own centipawns; the candidate
+    # also carries it in Stockfish's, which the later thresholds compare (#430).
     scores = [[{"score_cp": 0, "score_scale": 2.0}], [{"score_cp": loss, "score_scale": 2.0}]]
     candidates = await _candidates(["e4"], scores)
-    assert [(candidate.move_index, candidate.swing_cp) for candidate in candidates] == (
-        [(0, loss)] if flagged else []
-    )
+    assert [
+        (candidate.move_index, candidate.swing_cp, candidate.stockfish_swing_cp)
+        for candidate in candidates
+    ] == ([(0, loss, loss // 2)] if flagged else [])
 
 
 @pytest.mark.asyncio
