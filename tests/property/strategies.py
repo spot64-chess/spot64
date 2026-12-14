@@ -238,6 +238,87 @@ def motif_search(draw: DrawFn, code: str) -> LessonSearch:
     return search.mirrored() if draw(st.booleans()) else search
 
 
+# 1.e4 d5, White to move: Bb5+ checks, exd5 wins a pawn, and after 2.Nf3 the
+# reply dxe4 takes the e4 pawn.
+_OPENING = "rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 2"
+# Searches for each trusted template other than allowed mate (its own strategy
+# below). Each composes the evidence its detector reads.
+_TEMPLATE_CASES: dict[str, tuple[LessonSearch, ...]] = {
+    "threat_processing.missed_check": (
+        LessonSearch(
+            _OPENING,
+            "g1f3",
+            [{"pv": ["f1b5"], "score_cp": 400}],
+            [{"pv": ["c7c6"], "score_cp": 0}],
+            [],
+            400,
+        ),
+    ),
+    "threat_processing.missed_capture": (
+        LessonSearch(
+            _OPENING,
+            "g1f3",
+            [{"pv": ["e4d5"], "score_cp": 300}],
+            [{"pv": ["c7c6"], "score_cp": 0}],
+            [],
+            300,
+        ),
+    ),
+    "threat_processing.missed_direct_threat": (
+        LessonSearch(
+            _OPENING,
+            "g1f3",
+            [{"pv": ["e4d5"], "score_cp": 100}],
+            [{"pv": ["d5e4"], "score_cp": 200}],
+            [],
+            300,
+        ),
+    ),
+    # 1...Ne5 leaves the knight to Bxe5.
+    "board_awareness.hanging_piece": (
+        LessonSearch(
+            "6k1/8/8/8/3B4/5n2/8/K7 b - - 0 1",
+            "f3e5",
+            [{"pv": ["f3h4"], "score_cp": -300}],
+            [{"pv": ["d4e5"], "score_cp": 600}],
+            [],
+            300,
+        ),
+    ),
+    # Nc7+ forks the king and the a8 rook, and with a queen on a6 three pieces;
+    # the king steps aside instead.
+    "tactics.fork.knight": (
+        LessonSearch(
+            "r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1",
+            "e1d1",
+            [{"pv": ["b5c7", "e8d7", "c7a8"], "score_cp": 600}],
+            [{"pv": ["a8a1"], "score_cp": 0}],
+            [],
+            600,
+        ),
+        LessonSearch(
+            "r3k3/8/q7/1N6/8/8/8/4K3 w - - 0 1",
+            "e1d1",
+            [{"pv": ["b5c7", "e8d7", "c7a6"], "score_cp": 900}],
+            [{"pv": ["a6b5"], "score_cp": 0}],
+            [],
+            900,
+        ),
+    ),
+}
+TEMPLATE_CODES = tuple(_TEMPLATE_CASES)
+
+
+@st.composite
+def template_search(draw: DrawFn, code: str) -> LessonSearch:
+    """Vary one built-in lesson case by colour and move number."""
+    case = draw(st.sampled_from(_TEMPLATE_CASES[code]))
+    root = chess.Board(case.fen)
+    root.fullmove_number = draw(st.integers(1, 90))
+    search = replace(case, fen=root.fen())
+    return search.mirrored() if draw(st.booleans()) else search
+
+
 @st.composite
 def allowed_mate_search(draw: DrawFn) -> LessonSearch:
     """Vary the recorded mate-in-one, keeping the fast and reply roots distinct."""

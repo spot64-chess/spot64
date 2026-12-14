@@ -15,8 +15,10 @@ from hypothesis.strategies import DataObject
 
 from spot64.explanations.assembly import grounding_context_for
 from spot64.explanations.citations import supports_lesson_replay
+from spot64.explanations.lesson_sentence_proofs import sentence_ranges
 from spot64.explanations.templates.provider import (
     ACCEPTED_MOVES_FIELD,
+    HANGING_PIECE_ADVICE,
     TemplateExplanationProvider,
     better_move_sentences,
     name_stored_moves,
@@ -31,13 +33,21 @@ from spot64.explanations.validator import (
 from spot64.providers.llm.contracts import GeneratedExplanation
 from tests.property.profiles import property_settings
 from tests.property.strategies import (
+    TEMPLATE_CODES,
     LessonSearch,
     allowed_mate_search,
     generated_text,
     lesson_search,
     motif_search,
+    template_search,
 )
-from tests.property.test_evidence_composition import compose, note_case
+from tests.property.test_evidence_composition import (
+    PLAYER,
+    compose,
+    detector_for,
+    note_case,
+    opportunity_for,
+)
 
 _ALLOWED_MATE = "threat_processing.allowed_mate"
 _LESSON_SEARCHES = st.one_of(
@@ -132,33 +142,89 @@ def check_lesson_totality(context: GroundedExplanationContext, claim: Explanatio
 # line and stated scores. The grammar reads model-written prose and rejects any
 # chess word no rule checks. Built-in lessons never take the grammar path, so the
 # two may differ; each built-in sentence's grammar verdict is pinned with why.
+# Each form matches one whole sentence of a trusted code's template.
+_MOVE = r"\S+"
+_PIECE_ON = r"\w+ on [a-h][1-8]"
 _TEMPLATE_GRAMMAR: dict[str, RejectionReason | None] = {
-    "After ": None,
+    # Allowed mate.
+    rf"After {_MOVE}, you allow the opponent a forced mate in \d+\.": None,
     # No rule reads what a move threatens. The template names the first move of
     # the saved mating line, and replay checks that line.
-    "The threat starts with ": "unrecognised_claim",
-    # No rule compares a move with the best move (#348). The template names the
-    # saved search's first move, and replay recognises exactly that sentence.
-    "A better move was ": "unrecognised_claim",
+    rf"The threat starts with {_MOVE}\.": "unrecognised_claim",
+    # Evidence saved without before_fen names the whole mating line instead.
+    rf"The engine's mating line is: {_MOVE}(?: {_MOVE})*\.": None,
+    # Allowed mate, hanging piece and missed direct threat. No rule compares a
+    # move with the best move (#348). The template names the saved search's
+    # first move, and replay recognises exactly that sentence.
+    rf"A better move was {_MOVE}\.": "unrecognised_claim",
     # Advice, not a fact: replay finds no score in it to check, while the
     # grammar reads "safe" as a king-safety claim no rule checks.
-    "Look for a move that keeps your king safe.": "unrecognised_claim",
+    r"Look for a move that keeps your king safe\.": "unrecognised_claim",
+    # Missed check.
+    rf"You played {_MOVE}\.": None,
+    # No rule reads "it" as the move named before the colon, so the grammar
+    # cannot tie "gives check" to a move. Replay checks the saved first move.
+    rf"Look for {_MOVE} instead: it gives check and your opponent has to answer it\.": (
+        "unrecognised_claim"
+    ),
+    # Missed capture.
+    rf"Instead of {_MOVE}, {_MOVE} captures the {_PIECE_ON}\.": None,
+    # Missed direct threat. No rule reads "can play", a move the opponent may
+    # make rather than one played. Replay checks the saved reply line.
+    rf"After {_MOVE}, your opponent can play {_MOVE} to capture your {_PIECE_ON}\.": (
+        "unrecognised_claim"
+    ),
+    # Hanging piece.
+    rf"After {_MOVE}, your opponent can take your {_PIECE_ON} and come out ahead after "
+    r"the captures\.": None,
+    re.escape(HANGING_PIECE_ADVICE): None,
+    # Knight fork. "it attacks ..." names no attacker, so no fact proves the
+    # attack. Replay checks the fork from the saved fast line.
+    rf"Playing {_MOVE} (?:forks \w+ pieces|makes a fork) on [a-h][1-8]: it attacks "
+    rf"{_PIECE_ON}(?:, {_PIECE_ON})*, but you played {_MOVE} instead\.": "threat_not_supported",
 }
-_SENTENCE_END = re.compile(r"(?<=\.)\s+")
 
 
 def check_template_grammar(context: GroundedExplanationContext, claim: ExplanationClaim) -> None:
+    """Pin each sentence's verdict, split at the boundaries saved replay uses."""
     grammar = dataclasses.replace(context, slots=None)
-    for sentence in _SENTENCE_END.split(claim.text):
-        form = next((form for form in _TEMPLATE_GRAMMAR if sentence.startswith(form)), None)
-        assert form is not None, f"Pin the grammar verdict of new template text: {sentence!r}"
+    for start, end in sentence_ranges(claim.text):
+        sentence = claim.text[start:end]
+        forms = [form for form in _TEMPLATE_GRAMMAR if re.fullmatch(form, sentence)]
+        assert len(forms) == 1, f"Pin the grammar verdict of new template text: {sentence!r}"
         single = GeneratedExplanation(claims=(claim.model_copy(update={"text": sentence}),))
         try:
             validate_generated_explanation(single, grammar)
         except GroundedExplanationValidationError as error:
-            assert (sentence, error.reason) == (sentence, _TEMPLATE_GRAMMAR[form])
+            assert (sentence, error.reason) == (sentence, _TEMPLATE_GRAMMAR[forms[0]])
         else:
-            assert (sentence, None) == (sentence, _TEMPLATE_GRAMMAR[form])
+            assert (sentence, None) == (sentence, _TEMPLATE_GRAMMAR[forms[0]])
+
+
+async def check_bare_template(
+    search: LessonSearch, code: str, *, better: bool, legacy: bool = False
+) -> None:
+    """A template with prose only, replayed sentence by sentence.
+
+    That is every trusted template except allowed mate, and allowed mate too
+    for ``legacy`` evidence, saved before the composer recorded ``before_fen``.
+    """
+    evidence = compose(search)
+    opportunity = opportunity_for(search, 0.0, -search.swing_cp / 100)
+    (candidate, *_) = await detector_for(code).detect(opportunity, evidence, PLAYER)
+    matched = next(item for item in evidence if item.evidence_id == candidate.evidence_ids[0])
+    payload = dict(matched.payload)
+    if legacy:
+        del payload["before_fen"]
+    if better and (candidates := better_move_sentences(payload)):
+        payload[ACCEPTED_MOVES_FIELD] = [candidates[0][0]]
+    matched = matched.model_copy(update={"payload": payload})
+    evidence = [matched if item.evidence_id == matched.evidence_id else item for item in evidence]
+    diagnosis = Diagnosis(primary=code, confidence=1.0, evidence_refs=[matched.evidence_id])
+    template = await TemplateExplanationProvider().explain(diagnosis, evidence)
+    assert not template.claims
+    context = grounding_context_for(diagnosis, evidence, search.fen)
+    check_template_grammar(context, _claim(matched.evidence_id, template.text))
 
 
 async def check_lesson_template(search: LessonSearch, *, better: bool = False) -> None:
@@ -269,3 +335,25 @@ def test_lesson_validator_is_total_and_deterministic(
 def test_code_written_mate_lesson_claim_replays(search: LessonSearch, better: bool) -> None:
     note_case("lesson_template", search, expected="saved_replay_and_text", better=better)
     asyncio.run(check_lesson_template(search, better=better))
+
+
+# max_examples: 20 per code in ci, 200 in explore. Vary side to move, move
+# number and whether the retry accepts a better move the template can name.
+@pytest.mark.parametrize("code", TEMPLATE_CODES)
+@property_settings(max_examples_percent=20)
+@given(data=st.data(), better=st.booleans())
+def test_built_in_lesson_sentences_have_pinned_grammar_verdicts(
+    code: str, data: DataObject, better: bool
+) -> None:
+    search = data.draw(template_search(code))
+    note_case("template_grammar", search, expected="pinned_verdicts", code=code, better=better)
+    asyncio.run(check_bare_template(search, code, better=better))
+
+
+# max_examples: 20 in ci, 200 in explore. Older saved mate evidence has no
+# before_fen, so the template names the whole mating line and has no claims.
+@property_settings(max_examples_percent=20)
+@given(search=allowed_mate_search())
+def test_legacy_mate_lesson_sentences_have_pinned_grammar_verdicts(search: LessonSearch) -> None:
+    note_case("template_grammar", search, expected="pinned_verdicts", code=_ALLOWED_MATE)
+    asyncio.run(check_bare_template(search, _ALLOWED_MATE, better=False, legacy=True))
