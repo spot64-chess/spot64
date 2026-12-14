@@ -163,8 +163,11 @@ Rules (all enforced at load or engine start, failing with the file and key):
   first; stored `score_cp` stays the engine's own number. Each stored line and
   the row's identity record `score_scale` when it is not 1, so rows at
   different scales never reuse each other and rows at 1 keep their
-  pre-existing reuse key. Other centipawn thresholds (the 150 cp fast-pass
-  swing, narrator facts) still read raw `score_cp`.
+  pre-existing reuse key. The 150 cp fast-pass swing is also compared on
+  Stockfish's scale, while the swing it records stays in the engine's own
+  centipawns. Other centipawn thresholds (narrator facts, the coach
+  interruption, sparring and pattern recurrence; see #430) still read raw
+  `score_cp`.
 - `engine.protocol = "xboard"` runs an XBoard (protover 2) engine. The engine
   must declare `ping` and `setboard`; one that sends `setboard=0` (Fairy-Max
   5.0b) fails at start with `EngineCapabilityError`, since every Spot64 search

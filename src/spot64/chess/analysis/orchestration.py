@@ -37,7 +37,9 @@ async def _analyze_positions(
     return [results[index] for index in range(len(fens))]
 
 
-def white_cp(analysis: EngineAnalysis, board: chess.Board) -> float | None:
+def white_cp(
+    analysis: EngineAnalysis, board: chess.Board, *, stockfish_scale: bool = False
+) -> float | None:
     """The best line's score from White's view, a mate as ±(10000 − 10·n).
 
     Stored scores are from the side to move. Some engines send no score once
@@ -45,13 +47,20 @@ def white_cp(analysis: EngineAnalysis, board: chess.Board) -> float | None:
     the engine's ``mate 0`` or ``cp 0`` would: checkmate as mated, a draw as 0.
     ``None`` when an unfinished position has no score: an unknown score is
     never read as an equal position.
+
+    With ``stockfish_scale``, a centipawn score is divided by its line's
+    ``score_scale`` (the engine's centipawns per Stockfish centipawn), as win
+    probability does; mates and finished positions are already on that scale.
     """
     best = analysis.raw_result[0] if analysis.raw_result else {}
+    cp: float
     if best.get("score_mate") is not None:
         mate = int(best["score_mate"])
         cp = 10000 - abs(mate) * 10 if mate > 0 else -10000 + abs(mate) * 10
     elif best.get("score_cp") is not None:
         cp = int(best["score_cp"])
+        if stockfish_scale:
+            cp /= float(best.get("score_scale", 1.0))
     elif (outcome := board.outcome()) is not None:
         cp = 0 if outcome.winner is None else 10000 if outcome.winner == board.turn else -10000
     else:
@@ -111,22 +120,30 @@ class FastPassOrchestrator:
 
             is_white_before = board.turn == chess.WHITE
             cp_before = white_cp(before_eval, board)
+            stockfish_before = white_cp(before_eval, board, stockfish_scale=True)
 
             board.push_san(move_str)
 
             cp_after = white_cp(after_eval, board)
-            if cp_before is None or cp_after is None:
+            stockfish_after = white_cp(after_eval, board, stockfish_scale=True)
+            if (
+                cp_before is None
+                or cp_after is None
+                or stockfish_before is None
+                or stockfish_after is None
+            ):
                 # No swing can be measured against an unknown score.
                 continue
 
-            # If the evaluation dropped significantly for the player who just moved
-            swing = cp_after - cp_before
-
             # If White moved, a negative swing is bad for White.
             # If Black moved, a positive swing is bad for Black.
-            player_swing = swing if is_white_before else -swing
+            sign = 1 if is_white_before else -1
+            # The swing is recorded in the engine's own centipawns, like its
+            # stored scores; the threshold is in Stockfish's, which the
+            # Lichess-fitted policy uses (#426).
+            player_swing = sign * (cp_after - cp_before)
 
-            if player_swing < -self.config.swing_threshold_cp:
+            if sign * (stockfish_after - stockfish_before) < -self.config.swing_threshold_cp:
                 candidates.append(
                     CandidatePosition(
                         fen=board.fen(),  # Position after the mistake
