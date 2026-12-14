@@ -309,9 +309,9 @@ The slot path does not run the claim grammar. On the slot path an `evidence_ref`
 | `unknown_slot` | a `{...}` names no slot of this position, or braces are malformed (`{played`, `{}`, `{Played}`) |
 | `slot_not_in_evidence` | the slot exists for another evidence item of this position, not the cited one |
 | `chess_token_outside_slot` | the prose outside the slots holds chess content (section 13) |
-| `unsupported_claim` | the prose outside the slots states a relational claim no fact of the cited item supports (section 13, claim rule); a local lesson choice uses different IDs that would render the same sentence, names an unknown ID or an ID in the wrong role, omits a required detector lead, or chooses only half of a factor pair |
+| `unsupported_claim` | the prose outside the slots states a relational claim no fact of the cited item supports (section 13, claim rule); a lesson choice uses different IDs that would render the same sentence, names an unknown ID or an ID in the wrong role, omits a required detector lead, or chooses only half of a factor pair |
 | `negated_claim` | the prose outside the slots states a negated relational claim ("you are not up a piece"); no fact records an absence |
-| `unrecognised_claim` | the prose outside the slots holds a chess word or claim that no rule reads (`claims.CLAIM_PREDICATE`), for example "this is a forcing idea" or "you trapped the queen"; a local lesson reply is valid JSON but not a choice of the required shape |
+| `unrecognised_claim` | the prose outside the slots holds a chess word or claim that no rule reads (`claims.CLAIM_PREDICATE`), for example "this is a forcing idea" or "you trapped the queen"; a lesson reply is valid JSON but not a choice of the required shape |
 
 A local reply that cannot be decoded as strict JSON is a `provider_error`, not a rejection (section 9).
 
@@ -359,12 +359,12 @@ Paths that return the template instead of LLM output:
 | 3 | `create_llm_provider` returns `None` (template config only) | `assembly.py:156-157,164-165` |
 | 4 | The evidence cannot be rebuilt for the lesson sentences (section 5); reason `invalid_evidence`, a warning names the cause; no provider is called | `_attempt_frame_choice` in `assembly.py`, `lesson_frame_menus` in `lesson_frames.py` |
 | 5 | `LLMProviderError` from `generate` or `choose_frames`: HTTP error or non-2xx, invalid JSON (including duplicate object keys in a choice), prose response schema mismatch, no choices or tool call, wrong function name, prompt filled the Ollama context; local: model not installed or not permitted, request or response over its byte limit, encoded or ambiguous framing, length mismatch. Outcome: `provider_error` | `assembly.py`, `adapters.py`, `local_ollama.py` |
-| 5a | `GroundedExplanationValidationError` (section 8), including a reply that decodes as JSON but does not pass the local lesson's choice validation. Repeated entries in the `frames` array keep only their first occurrence; they do not by themselves cause a fallback. Outcome for a failed check: `rejected`, with the validator's reason code | `assembly.py`, `lesson_frames.py` |
+| 5a | `GroundedExplanationValidationError` (section 8), including a reply that decodes as JSON but does not pass the lesson choice validation. Repeated entries in the `frames` array keep only their first occurrence; they do not by themselves cause a fallback. Outcome for a failed check: `rejected`, with the validator's reason code | `assembly.py`, `lesson_frames.py` |
 | 5b | `ExplanationConsentWithdrawn` before any request for the explanation is sent. Outcome: `not_attempted` | `assembly.py`, `local_ollama.py` |
 | 6 | `ExplanationDeadlineError`, including the coach's short generation budget. Outcome: `timeout` | `assembly.py`, `coach_interruption.py` |
 | 7 | Consent read raises `SQLAlchemyError`: provider `None`, then path 1 | `settings.py:75-78` |
 
-Failures that do **not** fall back. These propagate to the caller: `ExplanationTemplateError` (raised before any LLM call, because the template is computed first), `LLMConfigurationError` (bad config file, missing API key env var, non-HTTPS URL, invalid `SPOT64_LOCAL_LLM_*` value), and a wiring error if the selected local lesson provider does not implement `choose_frames`.
+Failures that do **not** fall back. These propagate to the caller: `ExplanationTemplateError` (raised before any LLM call, because the template is computed first), `LLMConfigurationError` (bad config file, missing API key env var, non-HTTPS URL, invalid `SPOT64_LOCAL_LLM_*` value), and a wiring error if the selected lesson provider does not implement `choose_frames`.
 
 `record_narrator_outcome` counts these outcomes in process (section 17). Attempted fallbacks emit `explanation_template_fallback` with the pipeline and reason code, never evidence. The LessonSpec `Explanation` has no field naming its source.
 

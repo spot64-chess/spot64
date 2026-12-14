@@ -49,7 +49,7 @@ class LLMExplanationProvider(Protocol):
 
 @runtime_checkable
 class LLMFrameChoiceProvider(Protocol):
-    """Provider capability used only by the local lesson route."""
+    """Provider capability used by the lesson route for every provider."""
 
     async def choose_frames(self, request: FrameChoiceRequest) -> object: ...
 
