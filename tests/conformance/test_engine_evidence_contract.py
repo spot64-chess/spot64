@@ -385,19 +385,23 @@ async def test_with_no_point_free_of_repeats_the_repeat_is_dropped_and_lines_rer
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "board", [START, CHECKMATED, STALEMATE], ids=["start", "mated", "stalemate"]
+)
 @pytest.mark.parametrize("fault", ["none", "illegal_update", "no_score"])
 async def test_lines_without_a_repeat_are_stored_as_python_chess_keeps_them(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str, board: chess.Board
 ) -> None:
+    # In a finished position the scripted engine sends no info at all.
     launcher = fake_faulty_uci_launcher(tmp_path, monkeypatch, fault)
     _, engine = await chess.engine.popen_uci(str(launcher))
     try:
         limit = chess.engine.Limit(nodes=1000)
-        kept = await engine.analyse(START, limit, multipv=4)
-        stored = await search(engine, START, limit, 4, deadline_s=30, score_scale=1)
+        kept = await engine.analyse(board, limit, multipv=4)
+        stored = await search(engine, board, limit, 4, deadline_s=30, score_scale=1)
     finally:
         await engine.quit()
-    assert stored == lines_from_result(kept, START.turn, score_scale=1)
+    assert stored == lines_from_result(kept, board.turn, score_scale=1)
 
 
 @pytest.mark.asyncio

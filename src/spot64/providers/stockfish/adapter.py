@@ -149,7 +149,8 @@ async def consistent_lines(
     final lines without the ones that repeat an earlier line's first move, ranked
     again.
     """
-    lines: list[chess.engine.InfoDict] = []
+    # As AnalysisResult: one empty line until the engine reports.
+    lines: list[chess.engine.InfoDict] = [{}]
     kept: dict[int, list[chess.engine.InfoDict]] = {}
     with await engine.analysis(board, limit, multipv=multipv, game=game) as analysis:
         async for info in analysis:
