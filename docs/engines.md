@@ -165,7 +165,8 @@ Rules (all enforced at load or engine start, failing with the file and key):
   different scales never reuse each other and rows at 1 keep their
   pre-existing reuse key. The 150 cp fast-pass swing is also compared on
   Stockfish's scale, while the swing it records stays in the engine's own
-  centipawns. Other centipawn thresholds (narrator facts) still read raw
+  centipawns. Other centipawn thresholds (narrator facts, the coach
+  interruption, sparring and pattern recurrence; see #430) still read raw
   `score_cp`.
 - `engine.protocol = "xboard"` runs an XBoard (protover 2) engine. The engine
   must declare `ping` and `setboard`; one that sends `setboard=0` (Fairy-Max
