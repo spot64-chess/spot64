@@ -8,6 +8,8 @@ material search with depth, seldepth, multipv, score, nodes and PV on every
 - ``illegal_move``: the first PV move is replaced by a move the side to move cannot play.
 - ``null_move``: every PV ends with a null move (``0000``). A null move in the
   middle would make the next move illegal, and python-chess would drop the PV.
+- ``illegal_update``: every line is sent again one ply deeper with a new score
+  and an illegal first move; python-chess keeps the earlier PV beside the new score.
 - ``inverted``: every score has the wrong sign.
 - ``mate_sign``: every mate score has the wrong sign.
 - ``mate_zero``: every score is ``mate 0``.
@@ -34,6 +36,7 @@ FAULTS = (
     "none",
     "illegal_move",
     "null_move",
+    "illegal_update",
     "inverted",
     "mate_sign",
     "mate_zero",
@@ -106,6 +109,15 @@ def _faulty(board: chess.Board, lines: list[str], multipv: int) -> list[str]:
         spare = sorted(move.uci() for move in board.legal_moves if move.uci() not in used)
         if spare:
             infos.append({**infos[-1], "multipv": [str(multipv + 1)], "pv": [spare[0]]})
+    if FAULT == "illegal_update":
+        updates = []
+        for info in infos:
+            kind, value = info["score"]
+            deeper = str(int(info["depth"][0]) + 1)
+            score = [kind, str(int(value) + 7)] if kind == "cp" else [kind, value]
+            pv = [_illegal(board), *info["pv"][1:]]
+            updates.append({**info, "depth": [deeper], "score": score, "pv": pv})
+        infos += updates
     return [_render(info) for info in infos]
 
 

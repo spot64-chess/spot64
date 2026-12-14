@@ -10,19 +10,30 @@ Rules E4 (score perspective in a decisive position) and E10 (lines reach the
 explanation layer with a replayable citation) need knowledge of the position or
 of layers above this one; the conformance suite in ``tests/conformance`` checks
 them.
+
+The stored lines are what python-chess kept, not what the engine sent. A PV
+python-chess cannot read is dropped from its ``info`` update, so the line
+keeps an earlier PV beside the new score, or has none. Only python-chess's own
+log shows that; ``unreadable_pvs`` collects it while a search runs.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+import logging
+import re
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
 
 import chess
 
 from spot64.chess.analysis.models import EngineAnalysis
-from spot64.chess.variants import board_class
+from spot64.chess.variants import board_class, board_variant
 
+DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
+# python-chess logs this, at ERROR, when it drops a PV from an ``info`` update.
+UNREADABLE_PV = "Exception parsing pv"
 SCORE_KEYS = ("score_cp", "score_mate")
 COUNT_KEYS = ("depth", "seldepth", "nodes")
 # Fields a line may leave out. Their absence is disclosed, never a violation.
@@ -46,16 +57,30 @@ def _is_int(value: object) -> bool:
     return type(value) is int
 
 
-def check_analysis(analysis: EngineAnalysis) -> list[Finding]:
-    """Every rule that needs only the fresh search result (E1–E3, E5–E9)."""
-    findings = [
-        Finding("E1", None, f"the config records no {key}")
-        for key in ("engine_name", "engine_version")
-        if not isinstance(analysis.config.get(key), str) or not analysis.config[key]
-    ]
+def check_analysis(
+    analysis: EngineAnalysis, *, searched: chess.Board | None = None
+) -> list[Finding]:
+    """Every rule that needs only the fresh search result (E1–E3, E5–E9).
+
+    ``searched`` is the position the caller asked for, when it knows it; the
+    result must be tied to it. Without it, only the result's own root is known.
+    """
+    findings = []
+    name = analysis.config.get("engine_name")
+    if not isinstance(name, str) or not name:
+        findings.append(Finding("E1", None, "the config records no engine_name"))
+    version = analysis.config.get("engine_version")
+    if not isinstance(version, str) or not DIGEST.fullmatch(version):
+        findings.append(
+            Finding("E1", None, f"engine_version is not an executable digest: {version!r}")
+        )
     root = analysis.search_root
     if root is None:
         findings.append(Finding("E1", None, "the result is not tied to the position it searched"))
+        return findings
+    if searched is not None and root != (searched.fen(), board_variant(searched)):
+        detail = f"{searched.fen()} was searched, but the result is tied to {root[0]}"
+        findings.append(Finding("E1", None, detail))
         return findings
     fen, variant = root
     multipv = analysis.config.get("multipv", 1)
@@ -202,6 +227,31 @@ def _check_score(
             Finding("E5", index, f"the PV mates in {plies} plies, so mate {expected}, not {mate}")
         ]
     return []
+
+
+@contextmanager
+def unreadable_pvs() -> Iterator[list[str]]:
+    """python-chess's reports of a PV it dropped while the block runs (E2).
+
+    Each entry is the logged message, which names the ``info`` line and the
+    root FEN. The reports are process-wide: callers running searches side by
+    side tell them apart by the root.
+    """
+    reports: list[str] = []
+
+    class Collect(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            message = record.getMessage()
+            if message.startswith(UNREADABLE_PV):
+                reports.append(message)
+
+    logger = logging.getLogger("chess.engine")
+    handler = Collect(logging.ERROR)
+    logger.addHandler(handler)
+    try:
+        yield reports
+    finally:
+        logger.removeHandler(handler)
 
 
 def unreported(lines: Sequence[Mapping[str, Any]]) -> tuple[str, ...]:

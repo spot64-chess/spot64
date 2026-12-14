@@ -8,6 +8,7 @@ fault. No real engine is needed.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 from pathlib import Path
 from typing import Any
 
@@ -16,15 +17,24 @@ import pytest
 
 from spot64.chess.analysis.conformance import check_analysis, check_lines, unreported
 from spot64.chess.analysis.models import EngineAnalysis
+from spot64.explanations import board_lines
 from spot64.providers.engine.config import EngineConfig
-from tests.conformance.engine_probes import COLOURS, PROBES, ProbeResult, probe_board, run_probe
+from tests.conformance import engine_probes
+from tests.conformance.engine_probes import (
+    COLOURS,
+    PROBES,
+    ProbeResult,
+    grounding_findings,
+    probe_board,
+    run_probe,
+)
 from tests.support.engines import fake_faulty_uci_launcher
 
 START = chess.Board()
 MATE_IN_1 = chess.Board("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1")
 CHECKMATED = chess.Board("rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3")
 STALEMATE = chess.Board("8/8/8/8/8/6k1/5q2/7K w - - 0 1")
-CONFIG = {"engine_name": "fixture", "engine_version": "0" * 64, "multipv": 2}
+CONFIG = {"engine_name": "fixture", "engine_version": "sha256:" + "0" * 64, "multipv": 2}
 GOOD: list[dict[str, Any]] = [
     {"pv": ["e2e4", "e7e5"], "score_cp": 30, "wdl": [60, 900, 40], "depth": 10, "multipv": 1},
     {"pv": ["d2d4"], "score_cp": 25, "seldepth": 12, "nodes": 1000, "multipv": 2},
@@ -126,7 +136,52 @@ def test_analysis_must_be_tied_to_its_search() -> None:
     anonymous = EngineAnalysis.from_search(START, config={"multipv": 2}, raw_result=GOOD)
     assert [str(finding) for finding in check_analysis(anonymous)] == [
         "E1 (result): the config records no engine_name",
-        "E1 (result): the config records no engine_version",
+        "E1 (result): engine_version is not an executable digest: None",
+    ]
+    undigested = EngineAnalysis.from_search(
+        START, config={**CONFIG, "engine_version": "not-a-digest"}, raw_result=GOOD
+    )
+    assert [finding.rule for finding in check_analysis(undigested)] == ["E1"]
+
+
+def test_a_result_tied_to_another_position_breaks_e1() -> None:
+    after = START.copy()
+    after.push_uci("h2h3")
+    after.push_uci("h7h6")
+    moved = EngineAnalysis.from_search(after, config=CONFIG, raw_result=GOOD)
+    assert check_analysis(moved) == []
+    [finding] = check_analysis(moved, searched=START)
+    assert finding.rule == "E1"
+    assert "was searched, but the result is tied to" in finding.detail
+
+
+def _scored(board: chess.Board, lines: list[dict[str, Any]]) -> EngineAnalysis:
+    return EngineAnalysis.from_search(board, config=CONFIG, raw_result=lines)
+
+
+def test_grounding_holds_for_lines_shown_as_the_engine_sent_them() -> None:
+    assert grounding_findings(START, _scored(START, GOOD)) == []
+
+
+def test_a_board_line_shown_twice_breaks_e10(monkeypatch: pytest.MonkeyPatch) -> None:
+    def twice(board: chess.Board, analysis: EngineAnalysis) -> list[board_lines.ScoredLine]:
+        first, _ = board_lines.scored_legal_lines(board, analysis)
+        return [first, first]
+
+    monkeypatch.setattr(engine_probes, "scored_legal_lines", twice)
+    findings = grounding_findings(START, _scored(START, GOOD))
+    assert [(finding.rule, finding.line) for finding in findings] == [("E10", 1), ("E10", 1)]
+
+
+def test_a_citation_for_another_line_breaks_e10(monkeypatch: pytest.MonkeyPatch) -> None:
+    def swapped(board: chess.Board, analysis: EngineAnalysis) -> list[board_lines.ScoredLine]:
+        first, second = board_lines.scored_legal_lines(board, analysis)
+        return [dataclasses.replace(first, citation=second.citation), second]
+
+    monkeypatch.setattr(engine_probes, "scored_legal_lines", swapped)
+    findings = grounding_findings(START, _scored(START, GOOD))
+    assert [str(finding) for finding in findings] == [
+        "E10 (line 1): the line's citation does not name and replay this line"
     ]
 
 
@@ -185,6 +240,7 @@ async def test_an_engine_that_sends_no_score_is_not_reported_not_a_violation(
         ("extra_line", {"E6"}),
         ("bad_wdl", {"E7"}),
         ("negative_depth", {"E8"}),
+        ("illegal_update", {"E2"}),
     ],
 )
 async def test_each_engine_fault_is_a_violation_of_its_rule(

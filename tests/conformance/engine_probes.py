@@ -16,18 +16,25 @@ Any other exception is an error in the engine or in Spot64 and is raised.
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
 from typing import Literal
 
 import chess
 
-from spot64.chess.analysis.conformance import Finding, check_analysis, unreported
+from spot64.chess.analysis.conformance import (
+    Finding,
+    check_analysis,
+    unreadable_pvs,
+    unreported,
+)
 from spot64.chess.analysis.models import EngineAnalysis
 from spot64.chess.analysis.review import REVIEW_NODES
 from spot64.explanations.board_lines import scored_legal_lines
 from spot64.providers.engine.config import EngineConfig
 from spot64.providers.engine.uci import EngineCapabilityError
 from spot64.providers.stockfish.adapter import StockfishAdapter
+from spot64.providers.stockfish.identity import executable_signature
 
 type Outlook = Literal["ahead", "behind"]
 type State = Literal["pass", "violation", "unsupported", "not reported"]
@@ -105,26 +112,62 @@ def outlook_findings(analysis: EngineAnalysis, outlook: Outlook) -> list[Finding
 
 
 def grounding_findings(board: chess.Board, analysis: EngineAnalysis) -> list[Finding]:
-    """E10: every scored, legal line reaches the Analysis Board with a replayable citation."""
+    """E10: every scored, legal line reaches the Analysis Board as itself, cited.
+
+    The board must show each qualifying line, in order, with its moves and
+    score, and its citation must name that line's rank, moves and score, tie it
+    to this search and replay from the searched position.
+    """
     broken = {finding.line for finding in check_analysis(analysis) if finding.rule in ("E2", "E3")}
-    expected = sum(
-        1
+    qualifying = [
+        (index, line)
         for index, line in enumerate(analysis.raw_result)
         if index not in broken
         and line.get("pv")
         and any(line.get(key) is not None for key in ("score_cp", "score_mate"))
-    )
-    cited = scored_legal_lines(board, analysis)
-    findings = []
-    if len(cited) != expected:
-        findings.append(
-            Finding("E10", None, f"{expected} lines qualify, but the board shows {len(cited)}")
-        )
-    findings += [
-        Finding("E10", index, "the line's citation does not replay from the searched position")
-        for index, line in enumerate(cited)
-        if line.citation is None or not line.citation.replays(board, line.citation.pv)
     ]
+    shown = scored_legal_lines(board, analysis)
+    findings = []
+    if len(shown) != len(qualifying):
+        detail = f"{len(qualifying)} lines qualify, but the board shows {len(shown)}"
+        findings.append(Finding("E10", None, detail))
+    for (index, line), board_line in zip(qualifying, shown, strict=False):
+        pv = tuple(line["pv"])
+        score = (line.get("score_cp"), line.get("score_mate"))
+        if board_line.uci != pv or (board_line.score_cp, board_line.score_mate) != score:
+            findings.append(
+                Finding("E10", index, "the board shows other moves or another score for the line")
+            )
+        citation = board_line.citation
+        if (
+            citation is None
+            or citation.analysis_id != str(analysis.id)
+            or citation.root_fen != board.fen()
+            or citation.rank != index
+            or citation.pv != pv
+            or (citation.score_cp, citation.score_mate) != score
+            or not citation.replays(board, pv)
+        ):
+            findings.append(
+                Finding("E10", index, "the line's citation does not name and replay this line")
+            )
+    return findings
+
+
+def identity_findings(
+    config: EngineConfig, analysis: EngineAnalysis, multipv: int
+) -> list[Finding]:
+    """E1: the result records the engine that ran and the lines that were asked for."""
+    executable = executable_signature(config.binary_path)[0]
+    with executable.open("rb") as stream:
+        digest = "sha256:" + hashlib.file_digest(stream, "sha256").hexdigest()
+    findings = []
+    if analysis.config.get("engine_version") != digest:
+        findings.append(Finding("E1", None, f"engine_version is not {executable}'s digest"))
+    if analysis.config.get("multipv") != multipv:
+        findings.append(
+            Finding("E1", None, f"{multipv} lines were asked for, the config records another")
+        )
     return findings
 
 
@@ -134,12 +177,23 @@ async def run_probe(
     board = probe_board(probe, colour)
     name = chess.COLOR_NAMES[colour]
     try:
-        analysis = await StockfishAdapter(config).analyze_position(
-            board.fen(), nodes=nodes, multipv=probe.multipv
-        )
+        with unreadable_pvs() as dropped:
+            analysis = await StockfishAdapter(config).analyze_position(
+                board.fen(), nodes=nodes, multipv=probe.multipv
+            )
     except EngineCapabilityError as error:
         return ProbeResult(probe.name, name, "unsupported", reason=str(error))
-    findings = check_analysis(analysis) + grounding_findings(board, analysis)
+    findings = [
+        *check_analysis(analysis, searched=board),
+        *identity_findings(config, analysis, probe.multipv),
+        *grounding_findings(board, analysis),
+        # Probes run side by side; python-chess names the root of each report.
+        *(
+            Finding("E2", None, f"python-chess dropped an unreadable PV: {report}")
+            for report in dropped
+            if report.endswith(f"position at root: {board.fen()}")
+        ),
+    ]
     if probe.outlook is not None:
         findings += outlook_findings(analysis, probe.outlook)
     missing = unreported(analysis.raw_result)
