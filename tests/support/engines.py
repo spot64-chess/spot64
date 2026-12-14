@@ -12,6 +12,7 @@ FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "engines"
 FAKE_XBOARD = FIXTURES / "fake_xboard.py"
 FAKE_UCI = FIXTURES / "fake_uci.py"
 FAKE_VARIANT_UCI = FIXTURES / "fake_variant_uci.py"
+FAKE_FAULTY_UCI = FIXTURES / "fake_faulty_uci.py"
 
 
 def _launcher(script: Path, tmp_path: Path) -> Path:
@@ -48,6 +49,12 @@ def fake_variant_uci_launcher(
     monkeypatch.setenv("FAKE_VARIANTS", variants)
     monkeypatch.setenv("FAKE_VARIANT_ILLEGAL", "1" if illegal else "0")
     return _launcher(FAKE_VARIANT_UCI, tmp_path)
+
+
+def fake_faulty_uci_launcher(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str) -> Path:
+    """The scripted UCI engine with one ``FAKE_FAULT`` (``fake_faulty_uci.py`` lists them)."""
+    monkeypatch.setenv("FAKE_FAULT", fault)
+    return _launcher(FAKE_FAULTY_UCI, tmp_path)
 
 
 FAKE_TRACE_UCI = FIXTURES / "fake_trace_uci.py"
