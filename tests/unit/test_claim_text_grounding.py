@@ -264,6 +264,9 @@ def test_evaluation_tolerance_boundary() -> None:
         "Stay calm and don't get distracted.",
         "Keep pushing forward with your plan.",
         "The swing is 8.50 pawns. It stings.",
+        # A tone frame is read as its own sentence; "Plan B" names no bishop (#381).
+        "The swing is 8.50 pawns. That one stings.",
+        "Plan B: stay calm.",
     ],
 )
 def test_text_without_chess_predicates_passes(text: str) -> None:

@@ -1226,14 +1226,29 @@ _TARGET_ROLES = frozenset({"targets", "defended targets", "target piece"})
 _PIECE_WORD = r"(?:(?:king|queen|rook|bishop|knight|pawn|piece|horse|steed|monarch)s?|majesty)"
 _PIECE_MENTION = re.compile(rf"\b{_PIECE_WORD}\b", re.I)
 # In prose, a capital piece letter on its own also names a piece ("chases the Q"),
-# but never a move's promotion suffix ("e8=Q") or a SAN move ("Qb2").
-_PROSE_PIECE = re.compile(rf"\b{_PIECE_WORD}\b|(?<![=\w])(?-i:[KQRBN])(?![\w=+#-])", re.I)
+# but never a move's promotion suffix ("e8=Q"), a SAN move ("Qb2") or the name
+# of a plan ("Plan B").
+_PROSE_PIECE = re.compile(
+    rf"\b{_PIECE_WORD}\b|(?<![=\w])(?<!\bplan\s)(?-i:[KQRBN])(?![\w=+#-])", re.I
+)
 # Words that can refer back to a piece, including relative and demonstrative ones.
 _PRONOUN_WORD = (
     r"(?:it|he|she|they|him|her|them|its|his|their|who|whom|whose"
     r"|(?:this|that|the\s+other)\s+one|the\s+(?:latter|former))"
 )
 _PIECE_PRONOUN = re.compile(rf"\b{_PRONOUN_WORD}\b", re.I)
+# Reference words that cannot mean a piece here: "who" after people ("players
+# who rush") or in a question ("ask who benefits"), and "this one" or "that one"
+# compared with a move's quality ("{best} is better than that one"). A piece
+# named in the comparison is still read on its own.
+_NOT_PIECE_REFERENCE = re.compile(
+    r"(?:\b(?:players?|people|person|some(?:one|body)|any(?:one|body)|every(?:one|body)"
+    r"|those|ask|asks|asking|wonder)\s+)(?=who\b)"
+    r"|\b(?:better|worse)\s+than\s+(?=(?:this|that)\s+one\b)",
+    re.I,
+)
+# One sentence of a claim, for tone frames inside longer text.
+_SENTENCE = re.compile(r"[^.!?\n]+[.!?]*")
 # Only the original factor vocabulary is excluded from literal piece mentions.
 # Display labels are safe in factor slots, not a general exemption for prose.
 _FACTOR_NAMES = frozenset((*GROUP_NAMES.values(), *TERM_NAMES.values()))
@@ -1286,12 +1301,17 @@ def _unread_piece_reference(
 ) -> str | None:
     """A recognised predicate reads only its text and its arguments."""
     # A pronoun may refer to a piece even if no piece word appears in this claim.
-    tone = _TONE_PRONOUN.match(prose)
-    tone_start = tone.start(1) if tone else -1
+    # A tone frame is a whole sentence ("The swing is 8.50 pawns. That one stings.").
+    not_pieces = {
+        sentence.start() + tone.start(1)
+        for sentence in _SENTENCE.finditer(prose)
+        if (tone := _TONE_PRONOUN.match(sentence[0]))
+    }
+    not_pieces.update(match.end() for match in _NOT_PIECE_REFERENCE.finditer(prose))
     references = [
         match.span()
         for match in _PIECE_PRONOUN.finditer(prose)
-        if match.start() != tone_start
+        if match.start() not in not_pieces
         and (may_refer_to_piece or match[0].lower() not in {"it", "its"})
     ]
     for _, end in pieces:

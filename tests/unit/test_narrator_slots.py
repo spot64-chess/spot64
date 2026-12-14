@@ -344,6 +344,21 @@ def test_non_chess_advice_still_passes(text: str) -> None:
     assert _render(text) == text
 
 
+# A plan's name, a person and a move are not pieces (#381); the piece gate's
+# examples above still fall back.
+@pytest.mark.parametrize(
+    ("text", "opening"),
+    [
+        ("Plan B is {best}.", "Plan B is Bxg5."),
+        ("Players who rush often miss {capture:best}.", "Players who rush often miss Bxg5"),
+        ("Ask who benefits from {best}.", "Ask who benefits from Bxg5."),
+        ("{best} is better than that one.", "Bxg5 is better than that one."),
+    ],
+)
+def test_wording_about_plans_people_or_moves_keeps_the_model_text(text: str, opening: str) -> None:
+    assert _render(text).startswith(opening)
+
+
 def test_rendered_claims_keep_their_contract_fields() -> None:
     context, evidence_id = _context()
     explanation = validate_generated_explanation(
