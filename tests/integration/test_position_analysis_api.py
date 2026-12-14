@@ -225,9 +225,17 @@ def test_manual_retry_replaces_unusable_cached_output_and_reuses_success(
     binary.write_bytes(b"deterministic UCI test double")
     monkeypatch.setattr(app.state.engine_pool_manager.config, "binary_path", str(binary))
     score = chess.engine.PovScore(chess.engine.Cp(25), chess.WHITE)
-    engine.analyse.side_effect = [
-        [{"score": score, "pv": [chess.Move.from_uci("e2e4"), chess.Move.from_uci("e2e3")]}],
-        [{"score": score, "pv": [chess.Move.from_uci("e2e4"), chess.Move.from_uci("e7e5")]}],
+
+    def reports(info: chess.engine.InfoDict) -> chess.engine.AnalysisResult:
+        # A multi-line search reads the engine's reports as they arrive (#420).
+        result = chess.engine.AnalysisResult()
+        result.post(info)
+        result.set_finished(chess.engine.BestMove(info["pv"][0], None))
+        return result
+
+    engine.analysis.side_effect = [
+        reports({"score": score, "pv": [chess.Move.from_uci("e2e4"), chess.Move.from_uci("e2e3")]}),
+        reports({"score": score, "pv": [chess.Move.from_uci("e2e4"), chess.Move.from_uci("e7e5")]}),
     ]
     monkeypatch.setattr(chess.engine, "popen_uci", AsyncMock(return_value=(None, engine)))
     body = {"player_id": "analysis-owner", "fen": chess.STARTING_FEN}
@@ -235,7 +243,7 @@ def test_manual_retry_replaces_unusable_cached_output_and_reuses_success(
     failed = client.post(ENDPOINT, headers=headers, json=body)
     assert failed.status_code == 503
     assert "try again" in failed.json()["detail"]
-    assert engine.analyse.await_count == 1
+    assert engine.analysis.await_count == 1
 
     retried = client.post(ENDPOINT, headers=headers, json=body)
     assert retried.status_code == 200, retried.text
@@ -251,12 +259,12 @@ def test_manual_retry_replaces_unusable_cached_output_and_reuses_success(
             }
         ],
     }
-    assert engine.analyse.await_count == 2
+    assert engine.analysis.await_count == 2
 
     cached = client.post(ENDPOINT, headers=headers, json=body)
     assert cached.status_code == 200, cached.text
     assert cached.json() == retried.json()
-    assert engine.analyse.await_count == 2
+    assert engine.analysis.await_count == 2
 
 
 @pytest.mark.parametrize(

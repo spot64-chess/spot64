@@ -14,6 +14,9 @@ material search with depth, seldepth, multipv, score, nodes and PV on every
 - ``mate_sign``: every mate score has the wrong sign.
 - ``mate_zero``: every score is ``mate 0``.
 - ``duplicate_first_move``: line 2 repeats line 1's PV.
+- ``partial_iteration``: with three lines or more, lines 1 and 2 are sent again
+  one ply deeper and then the search stops, as Caissa does when its node limit
+  ends an iteration. Line 2's deeper PV starts with line 3's first move (#420).
 - ``extra_line``: one line more than requested, with the next legal move.
 - ``bad_wdl``: every line also sends ``wdl -1 500 501``.
 - ``negative_depth``: every line sends ``depth -1``.
@@ -41,6 +44,7 @@ FAULTS = (
     "mate_sign",
     "mate_zero",
     "duplicate_first_move",
+    "partial_iteration",
     "extra_line",
     "bad_wdl",
     "negative_depth",
@@ -104,6 +108,10 @@ def _faulty(board: chess.Board, lines: list[str], multipv: int) -> list[str]:
             del info["score"]
     if FAULT == "duplicate_first_move" and len(infos) > 1:
         infos[1]["pv"] = list(infos[0]["pv"])
+    if FAULT == "partial_iteration" and len(infos) >= 3:
+        first, second = ({**info, "depth": [str(int(info["depth"][0]) + 1)]} for info in infos[:2])
+        second["pv"] = list(infos[2]["pv"])
+        infos += [first, second]
     if FAULT == "extra_line" and infos:
         used = {info["pv"][0] for info in infos}
         spare = sorted(move.uci() for move in board.legal_moves if move.uci() not in used)

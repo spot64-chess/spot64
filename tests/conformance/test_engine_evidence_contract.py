@@ -26,6 +26,8 @@ from spot64.chess.analysis.conformance import (
 from spot64.chess.analysis.models import EngineAnalysis
 from spot64.explanations import board_lines
 from spot64.providers.engine.config import EngineConfig
+from spot64.providers.engine.uci import lines_from_result
+from spot64.providers.stockfish.adapter import StockfishAdapter, search
 from tests.conformance import engine_probes
 from tests.conformance.engine_probes import (
     COLOURS,
@@ -322,7 +324,6 @@ async def test_an_engine_that_sends_no_score_is_not_reported_not_a_violation(
         ("inverted", {"E4", "E5"}),
         ("mate_sign", {"E5"}),
         ("mate_zero", {"E5"}),
-        ("duplicate_first_move", {"E6"}),
         ("extra_line", {"E6"}),
         ("bad_wdl", {"E7"}),
         ("negative_depth", {"E8"}),
@@ -336,6 +337,67 @@ async def test_each_engine_fault_is_a_violation_of_its_rule(
     found = {finding.rule for result in results for finding in result.findings}
     assert found == rules, [str(result) for result in results]
     assert all(result.state in ("pass", "violation") for result in results)
+
+
+async def _start_lines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str
+) -> list[dict[str, Any]]:
+    launcher = fake_faulty_uci_launcher(tmp_path, monkeypatch, fault)
+    analysis = await StockfishAdapter(EngineConfig(binary_path=str(launcher))).analyze_position(
+        START.fen(), nodes=1000, multipv=4
+    )
+    return analysis.raw_result
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("fault", ["partial_iteration", "duplicate_first_move"])
+async def test_a_repeated_first_move_is_never_stored(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str
+) -> None:
+    results = await _probe_all(tmp_path, monkeypatch, fault)
+    assert [str(result) for result in results if result.state != "pass"] == []
+
+
+@pytest.mark.asyncio
+async def test_lines_cut_off_mid_iteration_come_from_one_point_in_the_search(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Like Caissa at its node limit: lines 1 and 2 are sent again one ply
+    # deeper, and the deeper line 2 starts with line 3's move (#420).
+    full = await _start_lines(tmp_path, monkeypatch, "none")
+    cut = await _start_lines(tmp_path, monkeypatch, "partial_iteration")
+    assert [line["pv"] for line in cut] == [line["pv"] for line in full]
+    assert [line["depth"] for line in cut] == [full[0]["depth"] + 1] + [
+        line["depth"] for line in full[1:]
+    ]
+    assert check_lines(START, cut, multipv=4) == []
+
+
+@pytest.mark.asyncio
+async def test_with_no_point_free_of_repeats_the_repeat_is_dropped_and_lines_reranked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    full = await _start_lines(tmp_path, monkeypatch, "none")
+    kept = await _start_lines(tmp_path, monkeypatch, "duplicate_first_move")
+    assert [line["pv"] for line in kept] == [full[0]["pv"], full[2]["pv"], full[3]["pv"]]
+    assert [line["multipv"] for line in kept] == [1, 2, 3]
+    assert check_lines(START, kept, multipv=4) == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("fault", ["none", "illegal_update", "no_score"])
+async def test_lines_without_a_repeat_are_stored_as_python_chess_keeps_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str
+) -> None:
+    launcher = fake_faulty_uci_launcher(tmp_path, monkeypatch, fault)
+    _, engine = await chess.engine.popen_uci(str(launcher))
+    try:
+        limit = chess.engine.Limit(nodes=1000)
+        kept = await engine.analyse(START, limit, multipv=4)
+        stored = await search(engine, START, limit, 4, deadline_s=30, score_scale=1)
+    finally:
+        await engine.quit()
+    assert stored == lines_from_result(kept, START.turn, score_scale=1)
 
 
 @pytest.mark.asyncio
