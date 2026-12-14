@@ -21,6 +21,7 @@ from chess import (
 )
 
 from spot64.chess.analysis.models import EngineAnalysis
+from spot64.chess.analysis.orchestration import stockfish_cp
 from spot64.chess.boards import board_from
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.evidence.motifs import CAPABILITIES, motif_payloads
@@ -499,7 +500,11 @@ def compose_candidate_evidence(
     if best_move is not None:
         best_move_uci = best_move.uci()
         best_score = fast_analysis.raw_result[0]
-        winning_check = best_score.get("score_cp", 0) >= 300 or best_score.get("score_mate", 0) > 0
+        # The 300 cp cutoff is in Stockfish's centipawns (#435).
+        winning_check = (
+            stockfish_cp(best_score.get("score_cp", 0), best_score) >= 300
+            or best_score.get("score_mate", 0) > 0
+        )
         # A shallow score swing can flag even the move the fast PV recommends.
         # Playing that very move is not a missed opportunity.
         played_best = best_move == played
