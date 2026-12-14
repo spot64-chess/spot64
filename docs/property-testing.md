@@ -23,6 +23,6 @@ uv run --frozen pytest -q tests/property --hypothesis-profile=explore --hypothes
 
 To keep a shrunk example after the fix, copy its JSON case from the failing test's notes into `tests/fixtures/property_regressions/<property>.jsonl`. Use a unique `name` and keep the FEN, ordered PVs and scores, and the expected outcome. Lesson cases also record the move played and separate searches for the positions before and after it. For a supplied claim, keep its text, evidence reference, and any cited line. Template and SAN checks regenerate text from the saved position and PVs; a `lesson_template` case with `"better": true` also names a better move the retry accepts. The replay test's docstring describes the per-property fields.
 
-Concept cases need only the FEN, finder name, and the applicable UCI move, square, or UCI line and White-relative evaluation. A seed can additionally require a specific concept, entry square, or helper value.
+Concept cases need only the FEN, finder name, and the applicable UCI move, square, or UCI line and White-relative evaluation. A seed can additionally require a specific concept, entry square, or helper value, or with `"empty": true` that the finder finds nothing, as `weak-square-no-entry-on-fourth-rank` does.
 
 Run `uv run --frozen pytest -q tests/property/test_property_regressions.py -k <name>` to replay the case without random generation. The replay and the generated test use the same check.
