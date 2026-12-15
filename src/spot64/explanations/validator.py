@@ -1238,12 +1238,14 @@ _PRONOUN_WORD = (
 )
 _PIECE_PRONOUN = re.compile(rf"\b{_PRONOUN_WORD}\b", re.I)
 # Reference words that cannot mean a piece here: "who" after people ("players
-# who rush") or in a question ("ask who benefits"), and "this one" or "that one"
-# compared with a move's quality ("{best} is better than that one"). A piece
-# named in the comparison is still read on its own.
+# who rush") or in a question about which side gains ("ask who benefits"), and
+# "this one" or "that one" compared with a move's quality ("{best} is better
+# than that one"). A piece named in the comparison is still read on its own, and
+# so is a clause attached to the reference ("that one, which runs away").
 _NOT_PIECE_REFERENCE = re.compile(
     r"(?:\b(?:players?|people|person|some(?:one|body)|any(?:one|body)|every(?:one|body)"
-    r"|those|ask|asks|asking|wonder)\s+)(?=who\b)"
+    r"|those)\s+)(?=who\b)"
+    r"|\b(?:ask|asks|asking|wonder)\s+(?=who\s+(?:benefits|gains|profits)\b)"
     r"|\b(?:better|worse)\s+than\s+(?=(?:this|that)\s+one\b)",
     re.I,
 )
@@ -1308,12 +1310,15 @@ def _unread_piece_reference(
         if (tone := _TONE_PRONOUN.match(sentence[0]))
     }
     not_pieces.update(match.end() for match in _NOT_PIECE_REFERENCE.finditer(prose))
-    references = [
-        match.span()
-        for match in _PIECE_PRONOUN.finditer(prose)
-        if match.start() not in not_pieces
-        and (may_refer_to_piece or match[0].lower() not in {"it", "its"})
-    ]
+    references: list[_Span] = []
+    for match in _PIECE_PRONOUN.finditer(prose):
+        if match.start() in not_pieces:
+            # The reference names no piece, but a relative clause on it still
+            # states something to read ("that one, which runs away").
+            if relative := _PIECE_RELATIVE.match(prose, match.end()):
+                references.append(relative.span(1))
+        elif may_refer_to_piece or match[0].lower() not in {"it", "its"}:
+            references.append(match.span())
     for _, end in pieces:
         if relative := _PIECE_RELATIVE.match(prose, end):
             references.append(relative.span(1))
