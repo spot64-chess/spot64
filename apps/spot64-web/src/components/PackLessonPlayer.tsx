@@ -6,6 +6,7 @@ import type { LessonRead, PackCheckCreate, PackCheckRead } from '../api/types';
 import { CoachBoard } from './CoachBoard';
 import { PackPageDetails, type PackPageLink } from './PackPageDetails';
 import { Button, Panel } from './Primitives';
+import { openBoardAnchor } from './useBoardFit';
 import './Study.css';
 
 export function PackLessonPlayer({ lesson, onClose, linkTo }: { lesson: LessonRead; onClose: () => void; linkTo?: (pageId: string) => PackPageLink | null }) {
@@ -17,7 +18,12 @@ export function PackLessonPlayer({ lesson, onClose, linkTo }: { lesson: LessonRe
   const [message, setMessage] = useState<ReactNode>('');
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { heading.current?.focus(); }, []);
+  const anchor = useRef<HTMLDivElement>(null);
+  // The lesson opens below Library's other content: scroll it to where its board fits the window, then focus its heading.
+  useEffect(() => {
+    openBoardAnchor(anchor.current);
+    heading.current?.focus({ preventScroll: true });
+  }, []);
   async function check(input: Omit<PackCheckCreate, 'played'>) {
     if (locked.current || position.complete) return;
     locked.current = true;
@@ -35,7 +41,7 @@ export function PackLessonPlayer({ lesson, onClose, linkTo }: { lesson: LessonRe
     } catch (error) { setMessage(errorNotice(error, 'check the move')); }
     finally { locked.current = false; setBusy(false); }
   }
-  return <Panel aria-labelledby={headingId}>
+  return <div ref={anchor} data-board-anchor tabIndex={-1}><Panel aria-labelledby={headingId}>
     {lesson.chapter_title && <p className="eyebrow">{lesson.chapter_title}</p>}
     <h2 id={headingId} ref={heading} tabIndex={-1}>{lesson.title}</h2>
     <p className="meta">Community pack: {lesson.pack_title} · Author: {lesson.author}</p>
@@ -63,5 +69,5 @@ export function PackLessonPlayer({ lesson, onClose, linkTo }: { lesson: LessonRe
     <div className="study-next"><Button onClick={onClose}>Back to lesson packs</Button></div>
     </div>
     </div>
-  </Panel>;
+  </Panel></div>;
 }
