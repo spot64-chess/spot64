@@ -367,7 +367,9 @@ def load_concept_graph() -> ConceptGraph:
 
 
 def concept_graph_schema() -> dict[str, Any]:
-    schema = ConceptGraph.model_json_schema()
+    # ``related`` pairs use prefixItems, which only draft 2020-12 understands.
+    schema: dict[str, Any] = {"$schema": "https://json-schema.org/draft/2020-12/schema"}
+    schema.update(ConceptGraph.model_json_schema())
     schema["$id"] = SCHEMA_ID
     return schema
 
