@@ -1,0 +1,782 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Answer": {
+      "additionalProperties": false,
+      "description": "One accepted move at a decision point, and what follows it.",
+      "properties": {
+        "id": {
+          "description": "Unique within its lesson; kept when the tree is reordered.",
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "move": {
+          "description": "The learner's move in UCI, with a promotion letter if any.",
+          "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+          "title": "Move",
+          "type": "string"
+        },
+        "reply": {
+          "anyOf": [
+            {
+              "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The opponent's reply. Without one, the line ends here.",
+          "title": "Reply"
+        },
+        "comment": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Shown after the move is played.",
+          "title": "Comment"
+        },
+        "then": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Answer"
+              },
+              "maxItems": 4,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The accepted answers at the next decision point.",
+          "title": "Then"
+        }
+      },
+      "required": [
+        "id",
+        "move"
+      ],
+      "title": "Answer",
+      "type": "object"
+    },
+    "Chapter": {
+      "additionalProperties": false,
+      "properties": {
+        "concepts": {
+          "description": "Concept-graph IDs of what this element teaches.",
+          "items": {
+            "description": "Lowercase words joined by underscores, with no dots, so it can never equal a diagnosis code. Never reused and never deleted.",
+            "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Concepts",
+          "type": "array"
+        },
+        "prerequisites": {
+          "description": "Concept-graph IDs this element builds on. They advise and never lock.",
+          "items": {
+            "description": "Lowercase words joined by underscores, with no dots, so it can never equal a diagnosis code. Never reused and never deleted.",
+            "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Prerequisites",
+          "type": "array"
+        },
+        "licence": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only when it differs from the chapter's or the pack's.",
+          "title": "Licence"
+        },
+        "attribution": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How to credit this element.",
+          "title": "Attribution"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Where this element comes from, as text; never fetched.",
+          "title": "Source"
+        },
+        "id": {
+          "description": "Unique within the pack.",
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "pages": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "lesson": "#/$defs/LessonPage",
+                "prose": "#/$defs/ProsePage"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/ProsePage"
+              },
+              {
+                "$ref": "#/$defs/LessonPage"
+              }
+            ]
+          },
+          "maxItems": 200,
+          "minItems": 1,
+          "title": "Pages",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "pages"
+      ],
+      "title": "Chapter",
+      "type": "object"
+    },
+    "CoursePackDocument": {
+      "additionalProperties": false,
+      "description": "Format 2: a course of chapters, prose pages and lessons with branching answers.",
+      "properties": {
+        "format": {
+          "const": "spot64-lesson-pack",
+          "title": "Format",
+          "type": "string"
+        },
+        "format_version": {
+          "const": 2,
+          "title": "Format Version",
+          "type": "integer"
+        },
+        "id": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "author": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Author",
+          "type": "string"
+        },
+        "licence": {
+          "description": "Applies to every element that does not set its own.",
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Licence",
+          "type": "string"
+        },
+        "attribution": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Attribution"
+        },
+        "version": {
+          "description": "The author's content version, not the format version.",
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Version",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        },
+        "chapters": {
+          "items": {
+            "$ref": "#/$defs/Chapter"
+          },
+          "maxItems": 20,
+          "minItems": 1,
+          "title": "Chapters",
+          "type": "array"
+        }
+      },
+      "required": [
+        "format",
+        "format_version",
+        "id",
+        "title",
+        "author",
+        "licence",
+        "version",
+        "chapters"
+      ],
+      "title": "CoursePackDocument",
+      "type": "object"
+    },
+    "DiagramBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "fen": {
+          "description": "A legal position shown on a read-only board.",
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Fen",
+          "type": "string"
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Caption"
+        }
+      },
+      "required": [
+        "fen"
+      ],
+      "title": "DiagramBlock",
+      "type": "object"
+    },
+    "LessonPackDocument": {
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "const": "spot64-lesson-pack",
+          "title": "Format",
+          "type": "string"
+        },
+        "format_version": {
+          "const": 1,
+          "title": "Format Version",
+          "type": "integer"
+        },
+        "id": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "author": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Author",
+          "type": "string"
+        },
+        "licence": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Licence",
+          "type": "string"
+        },
+        "version": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Version",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        },
+        "lessons": {
+          "items": {
+            "$ref": "#/$defs/PackLessonDocument"
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "title": "Lessons",
+          "type": "array"
+        }
+      },
+      "required": [
+        "format",
+        "format_version",
+        "id",
+        "title",
+        "author",
+        "licence",
+        "version",
+        "lessons"
+      ],
+      "title": "LessonPackDocument",
+      "type": "object"
+    },
+    "LessonPage": {
+      "additionalProperties": false,
+      "description": "A position and the accepted answers the engine must confirm before it opens.",
+      "properties": {
+        "concepts": {
+          "description": "Concept-graph IDs of what this element teaches.",
+          "items": {
+            "description": "Lowercase words joined by underscores, with no dots, so it can never equal a diagnosis code. Never reused and never deleted.",
+            "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Concepts",
+          "type": "array"
+        },
+        "prerequisites": {
+          "description": "Concept-graph IDs this element builds on. They advise and never lock.",
+          "items": {
+            "description": "Lowercase words joined by underscores, with no dots, so it can never equal a diagnosis code. Never reused and never deleted.",
+            "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Prerequisites",
+          "type": "array"
+        },
+        "licence": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only when it differs from the chapter's or the pack's.",
+          "title": "Licence"
+        },
+        "attribution": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How to credit this element.",
+          "title": "Attribution"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Where this element comes from, as text; never fetched.",
+          "title": "Source"
+        },
+        "kind": {
+          "const": "lesson",
+          "title": "Kind",
+          "type": "string"
+        },
+        "id": {
+          "description": "Unique within the pack; kept when the page moves.",
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "fen": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Fen",
+          "type": "string"
+        },
+        "objective": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Objective",
+          "type": "string"
+        },
+        "hints": {
+          "items": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 3,
+          "title": "Hints",
+          "type": "array"
+        },
+        "explanation": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Explanation",
+          "type": "string"
+        },
+        "answers": {
+          "description": "The accepted answers at the first decision point.",
+          "items": {
+            "$ref": "#/$defs/Answer"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "title": "Answers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "title",
+        "fen",
+        "objective",
+        "explanation",
+        "answers"
+      ],
+      "title": "LessonPage",
+      "type": "object"
+    },
+    "PackLessonDocument": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "fen": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Fen",
+          "type": "string"
+        },
+        "solution": {
+          "items": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 5,
+          "minItems": 1,
+          "title": "Solution",
+          "type": "array"
+        },
+        "objective": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Objective",
+          "type": "string"
+        },
+        "hints": {
+          "items": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 3,
+          "title": "Hints",
+          "type": "array"
+        },
+        "explanation": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Explanation",
+          "type": "string"
+        },
+        "themes": {
+          "items": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Themes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "fen",
+        "solution",
+        "objective",
+        "hints",
+        "explanation",
+        "themes"
+      ],
+      "title": "PackLessonDocument",
+      "type": "object"
+    },
+    "ProsePage": {
+      "additionalProperties": false,
+      "description": "The author's text and diagrams. It never decides an answer.",
+      "properties": {
+        "concepts": {
+          "description": "Concept-graph IDs of what this element teaches.",
+          "items": {
+            "description": "Lowercase words joined by underscores, with no dots, so it can never equal a diagnosis code. Never reused and never deleted.",
+            "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Concepts",
+          "type": "array"
+        },
+        "prerequisites": {
+          "description": "Concept-graph IDs this element builds on. They advise and never lock.",
+          "items": {
+            "description": "Lowercase words joined by underscores, with no dots, so it can never equal a diagnosis code. Never reused and never deleted.",
+            "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Prerequisites",
+          "type": "array"
+        },
+        "licence": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only when it differs from the chapter's or the pack's.",
+          "title": "Licence"
+        },
+        "attribution": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How to credit this element.",
+          "title": "Attribution"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Where this element comes from, as text; never fetched.",
+          "title": "Source"
+        },
+        "kind": {
+          "const": "prose",
+          "title": "Kind",
+          "type": "string"
+        },
+        "id": {
+          "description": "Unique within the pack; kept when the page moves.",
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "blocks": {
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/TextBlock"
+              },
+              {
+                "$ref": "#/$defs/DiagramBlock"
+              }
+            ]
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "title": "Blocks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "title",
+        "blocks"
+      ],
+      "title": "ProsePage",
+      "type": "object"
+    },
+    "TextBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "description": "Plain text, never HTML or markup.",
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "TextBlock",
+      "type": "object"
+    }
+  },
+  "anyOf": [
+    {
+      "$ref": "#/$defs/LessonPackDocument"
+    },
+    {
+      "$ref": "#/$defs/CoursePackDocument"
+    }
+  ],
+  "$id": "https://github.com/spot64-chess/spot64/schemas/lesson-pack.schema.json",
+  "title": "Spot64 lesson pack",
+  "description": "A community lesson pack file. Format 1 is a list of one-line lessons; format 2 is a course of chapters, prose pages and lessons with branching answers. Rules that span records (unique IDs, legal positions and lines, known concept IDs, limits) are in docs/lesson-packs.md."
+}
