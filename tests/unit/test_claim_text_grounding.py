@@ -345,6 +345,8 @@ def test_text_without_chess_predicates_passes(text: str) -> None:
         "Bxg5 wins the queen, who runs away.",
         "This one runs away.",
         "The latter runs away.",
+        # "who" in a question is read unless it asks which side gains (#440).
+        "Bxg5 wins the queen. Ask who runs away.",
     ],
 )
 def test_unknown_chess_predicate_rejects_claim(text: str) -> None:

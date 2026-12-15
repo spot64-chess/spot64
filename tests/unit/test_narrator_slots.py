@@ -300,6 +300,9 @@ def test_unchecked_chess_advice_falls_back() -> None:
         "{capture:best}. Its escape is cut off.",
         "This one runs away",
         "The latter runs away",
+        # A clause on a reference the gate does not read as a piece (#440).
+        "{best} is better than that one, which runs away.",
+        "Ask who runs away after {best}.",
     ],
 )
 def test_unread_piece_predicate_falls_back(text: str) -> None:
