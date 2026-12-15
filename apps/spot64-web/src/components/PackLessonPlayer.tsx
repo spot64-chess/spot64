@@ -26,7 +26,11 @@ export function PackLessonPlayer({ lesson, onClose, linkTo }: { lesson: LessonRe
     try {
       const result = await LessonPacksApi.check(lesson.pack_id, lesson.id, { played: played.current, ...input });
       if (result.accepted && input.move) played.current = [...played.current, input.move, ...(result.reply ? [result.reply] : [])];
-      setPosition(previous => ({ ...result, hints: result.hints.length > 0 ? result.hints : previous.hints }));
+      setPosition(previous => {
+        const hints = result.hints.length > 0 ? result.hints : previous.hints;
+        // A hint request changes only the hints: the position and the last move's comment stay.
+        return input.hint ? { ...previous, hints } : { ...result, hints };
+      });
       if (input.move) setMessage(result.accepted ? result.complete ? 'Lesson complete.' : 'Correct. Keep going.' : 'That is not one of the lesson’s accepted moves. Try again.');
     } catch (error) { setMessage(errorNotice(error, 'check the move')); }
     finally { locked.current = false; setBusy(false); }

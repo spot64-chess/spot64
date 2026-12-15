@@ -259,6 +259,18 @@ describe('community lesson player', () => {
     expect(screen.getByRole('region', { name: 'Also accepted' })).toHaveTextContent('Move 1: Qg7#. The king protects the queen.');
     expect(screen.getByText(/The opponent’s replies were only checked to be legal\./)).toBeInTheDocument();
   });
+  it('keeps the comment on the last accepted move when the player asks for a hint', async () => {
+    vi.mocked(LessonPacksApi.check)
+      .mockResolvedValueOnce({ accepted: true, fen: '1k6/8/1K6/8/8/8/8/7R w - - 2 2', ply: 2, reply: 'a8b8', complete: false, hints: [], explanation: null, answer: 'kb6', comment: 'Your king takes b7.', also_accepted: [] })
+      .mockResolvedValueOnce({ accepted: false, fen: '1k6/8/1K6/8/8/8/8/7R w - - 2 2', ply: 2, reply: null, complete: false, hints: ['Use the rook on the edge.'], explanation: null, answer: null, comment: null, also_accepted: [] });
+    render(<PackLessonPlayer lesson={{ ...lesson, fen: 'k7/8/2K5/8/8/8/8/7R w - - 0 1' }} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByRole('textbox', { name: /move/i }), { target: { value: 'c6b6' } });
+    fireEvent.submit(screen.getByRole('form', { name: 'Enter chess move' }));
+    expect(await screen.findByText('About your move: Your king takes b7.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show hint' }));
+    expect(await screen.findByText('Use the rook on the edge.')).toBeInTheDocument();
+    expect(screen.getByText('About your move: Your king takes b7.')).toBeInTheDocument();
+  });
   it('sends every move and reply played so far, and nothing for a refused move', async () => {
     const start = { ...lesson, fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' };
     vi.mocked(LessonPacksApi.check)
