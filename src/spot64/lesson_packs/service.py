@@ -1,4 +1,12 @@
-"""Verify a pack with one borrowed engine, without writing trusted learning data."""
+"""Verify a pack with one borrowed engine, without writing trusted learning data.
+
+Format 1 lessons are one line, checked move by move. A format 2 lesson is a
+tree of accepted answers: every move to find in every answer must be among the
+engine's sound moves, and each position is analysed once per pack. A lesson is
+verified only when all of its answers are, and its state and every answer's
+result are written together, so an interrupted check never leaves a lesson
+verified with an answer unchecked.
+"""
 
 from __future__ import annotations
 
@@ -13,15 +21,19 @@ from sqlmodel import Session, col, select
 from spot64.content.validate import validate_solution_line
 from spot64.learning.exercises.sound_moves import analyze_lesson_source, sound_moves
 from spot64.lesson_packs.models import LessonPack, LessonState, PackLesson, PackState
-from spot64.lesson_packs.schema import PackLessonDocument
+from spot64.lesson_packs.schema import Answer, LessonPage, PackLessonDocument
+from spot64.providers.stockfish.adapter import EngineAdapter
 from spot64.providers.stockfish.pool import EnginePoolManager
+
+UNCONFIRMED = "The engine does not confirm this move as a good move"
 
 
 def _reset_lessons(session: Session, pack_id: UUID) -> None:
+    # No answer result survives a reset: every answer is unchecked again.
     session.execute(
         update(PackLesson)
         .where(col(PackLesson.pack_id) == pack_id)
-        .values(state="pending", failing_ply=None, reason=None)
+        .values(state="pending", failing_ply=None, reason=None, answers=None)
     )
 
 
@@ -38,13 +50,16 @@ def fail_interrupted_packs(engine: Engine) -> None:
         session.commit()
 
 
-def _start_pack(engine: Engine, pack_id: UUID) -> list[tuple[UUID, dict[str, Any]]] | None:
+def _start_pack(
+    engine: Engine, pack_id: UUID
+) -> tuple[int, list[tuple[UUID, dict[str, Any]]]] | None:
     with Session(engine) as session:
         pack = session.get(LessonPack, pack_id)
         if pack is None or pack.state != "pending":
             return None
         pack.state = "verifying"
         pack.reason = None
+        format_version = pack.format_version
         _reset_lessons(session, pack_id)
         lessons = [
             (lesson.id, dict(lesson.payload))
@@ -55,7 +70,7 @@ def _start_pack(engine: Engine, pack_id: UUID) -> list[tuple[UUID, dict[str, Any
             ).all()
         ]
         session.commit()
-        return lessons
+        return format_version, lessons
 
 
 def _is_verifying(engine: Engine, pack_id: UUID) -> bool:
@@ -71,6 +86,7 @@ def _store_result(
     state: LessonState,
     failing_ply: int | None = None,
     reason: str | None = None,
+    answers: list[dict[str, Any]] | None = None,
 ) -> bool:
     with Session(engine) as session:
         # Fetch fresh after every engine await. UPDATE only: an uninstall must
@@ -81,7 +97,7 @@ def _store_result(
         session.execute(
             update(PackLesson)
             .where(col(PackLesson.id) == lesson_id, col(PackLesson.pack_id) == pack_id)
-            .values(state=state, failing_ply=failing_ply, reason=reason)
+            .values(state=state, failing_ply=failing_ply, reason=reason, answers=answers)
         )
         session.commit()
         return True
@@ -117,6 +133,67 @@ def _line_error(lesson: PackLessonDocument) -> tuple[int | None, str | None]:
     return None, None
 
 
+class _Stopped(Exception):
+    """The pack left the verifying state, for example by uninstall, mid-lesson."""
+
+
+def _result(answer: Answer, failure: tuple[int, str] | None) -> dict[str, Any]:
+    if failure is None:
+        return {"id": answer.id, "state": "verified", "failing_ply": None, "reason": None}
+    return {"id": answer.id, "state": "rejected", "failing_ply": failure[0], "reason": failure[1]}
+
+
+async def _check_course_lesson(
+    engine: Engine,
+    pack_id: UUID,
+    adapter: EngineAdapter,
+    lesson: LessonPage,
+    confirmed: dict[str, list[chess.Move]],
+) -> list[dict[str, Any]]:
+    """One result per answer, in file order; ``confirmed`` caches each position's sound moves."""
+    results: list[dict[str, Any]] = []
+
+    async def decide(
+        board: chess.Board, answers: list[Answer], ply: int, failure: tuple[int, str] | None
+    ) -> None:
+        sound: list[chess.Move] = []
+        if failure is None and board.is_game_over(claim_draw=False):
+            failure = (ply, "The game is already over where a move must be found")
+        if failure is None:
+            fen = board.fen()
+            if fen not in confirmed:
+                if not _is_verifying(engine, pack_id):
+                    raise _Stopped
+                confirmed[fen] = sound_moves(board, await analyze_lesson_source(adapter, fen))
+            sound = confirmed[fen]
+        for answer in answers:
+            own = failure
+            after = board.copy(stack=False)
+            if own is None:
+                move = chess.Move.from_uci(answer.move)
+                if move not in after.legal_moves:
+                    own = (ply + 1, "This move is illegal in the lesson position")
+                elif move not in sound:
+                    own = (ply + 1, UNCONFIRMED)
+                else:
+                    after.push(move)
+                    if answer.reply is not None:
+                        reply = chess.Move.from_uci(answer.reply)
+                        if reply not in after.legal_moves:
+                            own = (ply + 2, "The opponent's reply is illegal")
+                        else:
+                            after.push(reply)
+            results.append(_result(answer, own))
+            if answer.then is not None:
+                inherited = None
+                if own is not None:
+                    inherited = (own[0], f"Follows the rejected answer {answer.id!r}")
+                await decide(after, answer.then, ply + 2, inherited)
+
+    await decide(chess.Board(lesson.fen), lesson.answers, 0, None)
+    return results
+
+
 async def verify_pack(engine: Engine, pack_id: UUID, manager: EnginePoolManager | None) -> None:
     """Caller serializes pack jobs; no DB session is retained across an await.
 
@@ -124,9 +201,10 @@ async def verify_pack(engine: Engine, pack_id: UUID, manager: EnginePoolManager 
     batch pool once instead: MultiPV widening and every solver ply share one
     borrowed engine while all other batch engines remain available to analysis.
     """
-    lessons = _start_pack(engine, pack_id)
-    if lessons is None:
+    started = _start_pack(engine, pack_id)
+    if started is None:
         return
+    format_version, lessons = started
     if manager is None:
         _finish_pack(engine, pack_id, "unavailable", "Verification unavailable: no engine pool.")
         return
@@ -134,9 +212,30 @@ async def verify_pack(engine: Engine, pack_id: UUID, manager: EnginePoolManager 
     try:
         async with manager.batch_pool.acquire() as adapter:
             acquired = True
+            confirmed: dict[str, list[chess.Move]] = {}
             for lesson_id, payload in lessons:
                 if not _is_verifying(engine, pack_id):
                     return
+                if format_version == 2:
+                    page = LessonPage.model_validate(payload)
+                    try:
+                        answers = await _check_course_lesson(
+                            engine, pack_id, adapter, page, confirmed
+                        )
+                    except _Stopped:
+                        return
+                    rejected = next((a for a in answers if a["state"] == "rejected"), None)
+                    if not _store_result(
+                        engine,
+                        pack_id,
+                        lesson_id,
+                        "verified" if rejected is None else "rejected",
+                        None if rejected is None else rejected["failing_ply"],
+                        None if rejected is None else rejected["reason"],
+                        answers,
+                    ):
+                        return
+                    continue
                 lesson = PackLessonDocument.model_validate(payload)
                 failing_ply, reason = _line_error(lesson)
                 if reason is not None:
