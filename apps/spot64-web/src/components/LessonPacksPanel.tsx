@@ -2,10 +2,11 @@ import type { ReactNode } from 'react';
 import { errorNotice } from './ErrorNotice';
 import { useEffect, useId, useRef, useState } from 'react';
 import { LessonPacksApi, MAX_PACK_BYTES } from '../api/lessonPacks';
-import type { LessonRead, PackRead } from '../api/types';
+import type { LessonRead, PackRead, ProsePageRead } from '../api/types';
 import { Button, Panel } from './Primitives';
 import { Rules } from './Study';
 import { PackLessonPlayer } from './PackLessonPlayer';
+import { PackProsePage, type PackPageLink } from './PackProsePage';
 
 /** What a pack's or lesson's check state means for the player. */
 const STATE_LABELS: Record<string, string> = {
@@ -17,6 +18,23 @@ const STATE_LABELS: Record<string, string> = {
   unavailable: 'Could not be checked',
 };
 const stateLabel = (state: string) => STATE_LABELS[state] ?? state;
+
+type PackPage = PackRead['chapters'][number]['pages'][number];
+type View = { kind: 'lesson'; read: LessonRead } | { kind: 'prose'; read: ProsePageRead };
+
+/** Prose opens once the pack's check has finished; a lesson only when every accepted answer was confirmed. */
+function openable(pack: PackRead, page: PackPage): boolean {
+  return pack.state === 'verified' && (page.kind === 'prose' || page.state === 'verified');
+}
+
+/** Why a lesson cannot be used, naming the accepted answer that failed in a course. */
+function pageState(page: PackPage): string {
+  if (page.kind === 'prose') return 'Text page';
+  const where = page.failing_ply === null ? ''
+    : page.failing_answer !== null ? `, problem in the answer ${page.failing_answer} at move ${page.failing_ply}`
+      : `, problem at solution move ${page.failing_ply}`;
+  return `${stateLabel(page.state ?? 'pending')}${where}${page.reason ? `. ${page.reason}` : ''}`;
+}
 
 /** Save the pack's kept file under its pack id, byte for byte as it was added. */
 async function savePackFile(pack: PackRead) {
@@ -34,7 +52,7 @@ async function savePackFile(pack: PackRead) {
 
 export function LessonPacksPanel() {
   const [packs, setPacks] = useState<PackRead[]>([]);
-  const [lesson, setLesson] = useState<LessonRead | null>(null);
+  const [view, setView] = useState<View | null>(null);
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
   const [error, setError] = useState<ReactNode>('');
@@ -42,7 +60,7 @@ export function LessonPacksPanel() {
   const [refresh, setRefresh] = useState(0);
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
-  // The lesson whose Open button gets focus back when the lesson closes, and those buttons by lesson.
+  // The page whose Open or Read button gets focus back when the page closes, and those buttons by page.
   const returnFocusTo = useRef<string | null>(null);
   const openButtons = useRef(new Map<string, HTMLButtonElement>());
   const uninstallButtons = useRef(new Map<string, HTMLButtonElement>());
@@ -56,10 +74,10 @@ export function LessonPacksPanel() {
     }
   }, [confirmId]);
   useEffect(() => {
-    if (lesson || !returnFocusTo.current) return;
+    if (view || !returnFocusTo.current) return;
     openButtons.current.get(returnFocusTo.current)?.focus();
     returnFocusTo.current = null;
-  }, [lesson, packs]);
+  }, [view, packs]);
   useEffect(() => {
     let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -83,11 +101,24 @@ export function LessonPacksPanel() {
     catch (cause) { setError(errorNotice(cause, 'update lesson packs')); }
     finally { locked.current = false; setBusy(false); }
   }
-  // An open lesson takes the place of the list, so it appears where the player is looking.
-  if (lesson) return <PackLessonPlayer key={`${lesson.pack_id}/${lesson.id}`} lesson={lesson} onClose={() => {
-    returnFocusTo.current = `${lesson.pack_id}/${lesson.id}`;
-    setLesson(null);
-  }} />;
+  function openPage(pack: PackRead, pageId: string) {
+    const page = pack.chapters.flatMap(chapter => chapter.pages).find(item => item.id === pageId);
+    if (!page || !openable(pack, page)) return;
+    void act(async () => setView(page.kind === 'prose'
+      ? { kind: 'prose', read: await LessonPacksApi.page(pack.id, page.id) }
+      : { kind: 'lesson', read: await LessonPacksApi.lesson(pack.id, page.id) }), false);
+  }
+  // An open page takes the place of the list, so it appears where the player is looking.
+  if (view) {
+    const pack = packs.find(item => item.id === view.read.pack_id);
+    const close = () => { returnFocusTo.current = `${view.read.pack_id}/${view.read.id}`; setView(null); };
+    const open = (pageId: string) => { if (pack) openPage(pack, pageId); };
+    if (view.kind === 'lesson') return <PackLessonPlayer key={`${view.read.pack_id}/${view.read.id}`} lesson={view.read} onClose={close} onOpenPage={open} />;
+    const pages = pack ? pack.chapters.flatMap(chapter => chapter.pages) : [];
+    const index = pages.findIndex(page => page.id === view.read.id);
+    const link = (page: PackPage | undefined): PackPageLink | null => page && pack && openable(pack, page) ? { title: page.title, open: () => open(page.id) } : null;
+    return <PackProsePage key={`${view.read.pack_id}/${view.read.id}`} page={view.read} previous={link(pages[index - 1])} next={link(pages[index + 1])} onOpenPage={open} onClose={close} />;
+  }
   return <Panel aria-labelledby={headingId}>
     <h2 id={headingId} ref={heading} tabIndex={-1}>Community lesson packs</h2>
     <p>Add lesson packs that other players share as a file. Spot64 checks every lesson before you can play it. Pack lessons are practice only: they do not change your progress or skills.</p>
@@ -106,12 +137,16 @@ export function LessonPacksPanel() {
       <p className="meta">By {pack.author} · Licence: {pack.licence} · Version {pack.version}</p>
       {pack.description && <p>{pack.description}</p>}
       <p role="status">{stateLabel(pack.state)}{pack.reason ? `: ${pack.reason}` : ''}</p>
-      {pack.state !== 'unavailable' && <ul aria-label={`${pack.title} lessons`}>{pack.chapters.flatMap(chapter => chapter.pages).filter(page => page.kind === 'lesson').map(item => <li key={item.id}>
-        <span>{item.title}: {stateLabel(item.state ?? 'pending')}{item.failing_ply !== null ? `, problem at solution move ${item.failing_ply}` : ''}{item.reason ? `. ${item.reason}` : ''}</span>{' '}
-        {pack.state === 'verified' && item.state === 'verified' && <Button ref={button => { const key = `${pack.id}/${item.id}`; if (button) openButtons.current.set(key, button); else openButtons.current.delete(key); }} disabled={busy} onClick={() => { void act(async () => setLesson(await LessonPacksApi.lesson(pack.id, item.id)), false); }}>Open {item.title}</Button>}
-      </li>)}</ul>}
+      {pack.state !== 'unavailable' && pack.chapters.map(chapter => <section key={chapter.id ?? ''} className="pack-chapter" aria-label={chapter.title ?? undefined}>
+        {chapter.title && <h4>{chapter.title}</h4>}
+        <ul aria-label={chapter.title ? `${chapter.title}: pages` : `${pack.title} lessons`}>{chapter.pages.map(item => <li key={item.id}>
+          <span>{item.title}: {pageState(item)}</span>{' '}
+          {openable(pack, item) && <Button ref={button => { const key = `${pack.id}/${item.id}`; if (button) openButtons.current.set(key, button); else openButtons.current.delete(key); }} disabled={busy} onClick={() => openPage(pack, item.id)}>{item.kind === 'prose' ? 'Read' : 'Open'} {item.title}</Button>}
+        </li>)}</ul>
+      </section>)}
       <Rules title="Source and installation">
         <p title={pack.sha256}>SHA-256: {pack.sha256.slice(0, 12)} · Installed: {new Date(pack.installed_at).toLocaleString()}</p>
+        {pack.attribution && <p>Credit: {pack.attribution}</p>}
         {pack.source && <p>Source: {pack.source}</p>}
         {pack.file_kept
           ? <Button disabled={busy} aria-label={`Save pack file: ${pack.title}`} onClick={() => { void act(() => savePackFile(pack), false); }}>Save pack file</Button>

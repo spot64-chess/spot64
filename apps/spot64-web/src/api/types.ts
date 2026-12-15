@@ -273,6 +273,15 @@ export type PackRead = Schemas['PackRead'];
 
 export type LessonRead = Schemas['LessonRead'];
 
+/** A course's prose page: the author's text and diagrams. */
+export type ProsePageRead = Schemas['ProsePageRead'];
+
+export type PackConceptRead = Schemas['ConceptRead'];
+
+export type PackPrerequisiteRead = Schemas['PrerequisiteRead'];
+
+export type PackLicenceRead = Schemas['LicenceRead'];
+
 export type PackCheckRead = Schemas['MoveRead'];
 
 export type ExplanationSettings = Schemas['ExplanationSettingsRead'];

@@ -1,13 +1,13 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LessonPacksApi } from '../api/lessonPacks';
-import type { LessonRead, PackRead } from '../api/types';
+import type { LessonRead, PackRead, ProsePageRead } from '../api/types';
 import { LessonPacksPanel } from './LessonPacksPanel';
 import { PackLessonPlayer } from './PackLessonPlayer';
 
 vi.mock('chessground', () => ({ Chessground: () => ({ set: vi.fn(), destroy: vi.fn(), redrawAll: vi.fn() }) }));
 vi.mock('../api/lessonPacks', () => ({ MAX_PACK_BYTES: 512 * 1024, LessonPacksApi: {
-  list: vi.fn(), install: vi.fn(), retry: vi.fn(), uninstall: vi.fn(), file: vi.fn(), lesson: vi.fn(), check: vi.fn(),
+  list: vi.fn(), install: vi.fn(), retry: vi.fn(), uninstall: vi.fn(), file: vi.fn(), lesson: vi.fn(), page: vi.fn(), check: vi.fn(),
 } }));
 const lesson: LessonRead = { id: 'mate', title: 'Finish', pack_id: 'sample', pack_title: 'Sample pack', author: '<b>Author</b>', chapter_title: null, fen: '7k/5Q2/6K1/8/8/8/8/8 w - - 0 1', objective: 'Find mate', themes: ['mate'], concepts: [], prerequisites: [], licence: { licence: 'CC0-1.0', licence_from: 'pack', attribution: null, source: null } };
 const pack: PackRead = { id: 'sample', title: 'Sample pack', author: '<b>Author</b>', licence: 'CC0-1.0', version: '1.0', description: null, source: null, sha256: 'a'.repeat(64), format_version: 1, file_kept: true, attribution: null, installed_at: '2026-11-24T12:00:00Z', state: 'verified', reason: null, chapters: [{ id: null, title: null, pages: [
@@ -15,6 +15,22 @@ const pack: PackRead = { id: 'sample', title: 'Sample pack', author: '<b>Author<
   { kind: 'lesson', id: 'bad', title: 'Unsound', state: 'rejected', failing_ply: 1, reason: 'Move is not sound', failing_answer: null },
 ] }] };
 const unplayed = { answer: null, comment: null, also_accepted: [] };
+const fromPack = { licence: 'CC0-1.0', licence_from: 'pack' as const, attribution: 'A. Author', source: null };
+const course: PackRead = { ...pack, id: 'course', title: 'Mates course', format_version: 2, attribution: 'A. Author', chapters: [
+  { id: 'queen', title: 'Mate with the queen', pages: [
+    { kind: 'prose', id: 'intro', title: 'What mate is', state: null, failing_ply: null, reason: null, failing_answer: null },
+    { kind: 'lesson', id: 'two-mates', title: 'Two mates', state: 'verified', failing_ply: null, reason: null, failing_answer: null },
+    { kind: 'lesson', id: 'stalemate', title: 'Stalemate trap', state: 'rejected', failing_ply: 1, reason: 'The engine does not confirm this move as a good move', failing_answer: 'qe6' },
+  ] },
+] };
+const intro: ProsePageRead = { id: 'intro', title: 'What mate is', pack_id: 'course', pack_title: 'Mates course', author: 'A. Author', chapter_title: 'Mate with the queen',
+  blocks: [{ text: 'Mate ends the game.\nThe king cannot escape.', fen: null, caption: null }, { text: null, fen: '7k/6Q1/6K1/8/8/8/8/8 b - - 1 1', caption: 'Mate.' }],
+  concepts: [{ id: 'checkmate', name: 'Checkmate', status: 'active', replaced_by: [], prefer: [] }],
+  prerequisites: [{ id: 'check', name: 'Check', status: 'active', replaced_by: [], prefer: [], taught_in: [] }], licence: fromPack };
+const twoMates: LessonRead = { ...lesson, id: 'two-mates', title: 'Two mates', pack_id: 'course', pack_title: 'Mates course', chapter_title: 'Mate with the queen', themes: [],
+  concepts: [{ id: 'old_idea', name: 'Old idea', status: 'retired', replaced_by: [{ id: 'fork', name: 'Fork' }], prefer: [] }],
+  prerequisites: [{ id: 'checkmate', name: 'Checkmate', status: 'active', replaced_by: [], prefer: [], taught_in: [{ id: 'intro', title: 'What mate is' }] }],
+  licence: { licence: 'CC-BY-4.0', licence_from: 'chapter', attribution: 'Chapter author', source: 'A real game' } };
 beforeEach(() => { vi.resetAllMocks(); vi.mocked(LessonPacksApi.list).mockResolvedValue([pack]); vi.mocked(LessonPacksApi.lesson).mockResolvedValue(lesson); });
 afterEach(() => vi.useRealTimers());
 
@@ -122,6 +138,61 @@ describe('community lesson packs', () => {
   });
 });
 
+describe('community courses', () => {
+  beforeEach(() => {
+    vi.mocked(LessonPacksApi.list).mockResolvedValue([course]);
+    vi.mocked(LessonPacksApi.page).mockResolvedValue(intro);
+    vi.mocked(LessonPacksApi.lesson).mockResolvedValue(twoMates);
+  });
+  it('lists chapters and pages in order, names the failing answer and opens only prose and verified lessons', async () => {
+    render(<LessonPacksPanel />);
+    const pages = await screen.findByRole('list', { name: 'Mate with the queen: pages' });
+    expect(screen.getByRole('heading', { name: 'Mate with the queen' })).toBeInTheDocument();
+    expect([...pages.querySelectorAll(':scope > li > span')].map(item => item.textContent)).toEqual([
+      'What mate is: Text page',
+      'Two mates: Ready',
+      'Stalemate trap: Not usable, problem in the answer qe6 at move 1. The engine does not confirm this move as a good move',
+    ]);
+    expect(screen.getByRole('button', { name: 'Read What mate is' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open Two mates' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open Stalemate trap' })).not.toBeInTheDocument();
+    expect(screen.getByText('Credit: A. Author')).toBeInTheDocument();
+  });
+  it('shows nothing to open while the course is being checked', async () => {
+    vi.mocked(LessonPacksApi.list).mockResolvedValue([{ ...course, state: 'verifying' }]);
+    render(<LessonPacksPanel />);
+    await screen.findByRole('list', { name: 'Mate with the queen: pages' });
+    expect(screen.queryByRole('button', { name: /^(Read|Open) / })).not.toBeInTheDocument();
+  });
+  it('reads a prose page with its diagram, concepts and licence, moves to the next page and returns focus', async () => {
+    render(<LessonPacksPanel />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Read What mate is' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'What mate is' })).toHaveFocus());
+    expect(LessonPacksApi.page).toHaveBeenCalledWith('course', 'intro');
+    expect(screen.getByText(/Mate ends the game\.\s+The king cannot escape\./)).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Diagram of the position 7k/6Q1/6K1/8/8/8/8/8 b - - 1 1' })).toBeInTheDocument();
+    expect(screen.getByText('Mate.')).toBeInTheDocument();
+    expect(screen.getByText('Teaches: Checkmate')).toBeInTheDocument();
+    expect(screen.getByText('Builds on: Check')).toBeInTheDocument();
+    expect(screen.getByText(/Licence: CC0-1.0 \(from the pack\) · Credit: A\. Author\. This is the author’s declaration/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Previous/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next: Two mates' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Two mates' })).toHaveFocus());
+    expect(LessonPacksApi.lesson).toHaveBeenCalledWith('course', 'two-mates');
+    fireEvent.click(screen.getByRole('button', { name: 'Back to lesson packs' }));
+    expect(screen.getByRole('button', { name: 'Open Two mates' })).toHaveFocus();
+  });
+  it('shows a retired concept by its own name with its replacement, and links a prerequisite to the page teaching it', async () => {
+    render(<LessonPacksPanel />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Two mates' }));
+    expect(await screen.findByText('Teaches: Old idea (retired; replaced by Fork)')).toBeInTheDocument();
+    expect(screen.getByText('Builds on: Checkmate (taught in What mate is)')).toBeInTheDocument();
+    expect(screen.getByText(/Licence: CC-BY-4.0 \(from the chapter\) · Credit: Chapter author · Source: A real game\./)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Go to What mate is' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'What mate is' })).toHaveFocus());
+  });
+});
+
 describe('community lesson player', () => {
   it('requests hints without moving and checks keyboard moves on the server before completion', async () => {
     vi.mocked(LessonPacksApi.check).mockResolvedValueOnce({ accepted: false, fen: lesson.fen, ply: 0, reply: null, complete: false, hints: ['Protect the queen'], explanation: null, ...unplayed })
@@ -137,13 +208,23 @@ describe('community lesson player', () => {
       fireEvent.submit(screen.getByRole('form', { name: 'Enter chess move' }));
     }
     move('f7e6');
-    await screen.findByText('That is not the lesson’s move. Try again.');
+    await screen.findByText('That is not one of the lesson’s accepted moves. Try again.');
     expect(screen.getByRole('list', { name: 'Lesson hints' })).toHaveTextContent('Protect the queen');
     move('f7g7');
     await screen.findByText('Mate explanation');
     expect(screen.getByRole('list', { name: 'Lesson hints' })).toHaveTextContent('Protect the queen');
     expect(LessonPacksApi.check).toHaveBeenLastCalledWith('sample', 'mate', { played: [], move: 'f7g7' });
     expect(screen.getByRole('button', { name: 'Show hint' })).toBeDisabled();
+  });
+  it('shows the comment of the answer played and, at the end, the other accepted answers', async () => {
+    vi.mocked(LessonPacksApi.check).mockResolvedValueOnce({ accepted: true, fen: '7k/5Q1Q/6K1/8/8/8/8/8 b - - 1 1', ply: 1, reply: null, complete: true, hints: [], explanation: 'Both mate.',
+      answer: 'qf8', comment: 'The queen covers the back rank.', also_accepted: [{ ply: 1, move: 'f7g7', san: 'Qg7#', comment: 'The king protects the queen.' }] });
+    render(<PackLessonPlayer lesson={lesson} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByRole('textbox', { name: /move/i }), { target: { value: 'f7f8' } });
+    fireEvent.submit(screen.getByRole('form', { name: 'Enter chess move' }));
+    expect(await screen.findByText('About your move: The queen covers the back rank.')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Also accepted' })).toHaveTextContent('Move 1: Qg7#. The king protects the queen.');
+    expect(screen.getByText(/The opponent’s replies were only checked to be legal\./)).toBeInTheDocument();
   });
   it('sends every move and reply played so far, and nothing for a refused move', async () => {
     const start = { ...lesson, fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' };
@@ -159,7 +240,7 @@ describe('community lesson player', () => {
     move('e2e4');
     await screen.findByText('Correct. Keep going.');
     move('a2a3');
-    await screen.findByText('That is not the lesson’s move. Try again.');
+    await screen.findByText('That is not one of the lesson’s accepted moves. Try again.');
     move('g1f3');
     await screen.findByText('Developed');
     expect(vi.mocked(LessonPacksApi.check).mock.calls.map(call => call[2])).toEqual([
