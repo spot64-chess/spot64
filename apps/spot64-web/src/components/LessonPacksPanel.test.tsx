@@ -191,6 +191,21 @@ describe('community courses', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Go to What mate is' }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'What mate is' })).toHaveFocus());
   });
+  it('offers no Go to for a page that cannot open', async () => {
+    vi.mocked(LessonPacksApi.lesson).mockResolvedValue({ ...twoMates, prerequisites: [{ ...twoMates.prerequisites[0], taught_in: [{ id: 'intro', title: 'What mate is' }, { id: 'stalemate', title: 'Stalemate trap' }] }] });
+    render(<LessonPacksPanel />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Two mates' }));
+    expect(await screen.findByRole('button', { name: 'Go to What mate is' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Go to Stalemate trap' })).not.toBeInTheDocument();
+  });
+  it('steps Next over a page that cannot open to the next one that can', async () => {
+    const [prose, two, stalemate] = course.chapters[0].pages;
+    vi.mocked(LessonPacksApi.list).mockResolvedValue([{ ...course, chapters: [{ ...course.chapters[0], pages: [prose, stalemate, two] }] }]);
+    render(<LessonPacksPanel />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Read What mate is' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Next: Two mates' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Two mates' })).toHaveFocus());
+  });
 });
 
 describe('community lesson player', () => {

@@ -1,18 +1,17 @@
 import { useEffect, useId, useRef } from 'react';
 import type { ProsePageRead } from '../api/types';
 import { BoardPicture } from './BoardPicture';
-import { PackPageDetails } from './PackPageDetails';
+import { PackPageDetails, type PackPageLink } from './PackPageDetails';
 import { Button, Panel } from './Primitives';
 import './Study.css';
 
-export interface PackPageLink { title: string; open: () => void }
-
 /** A course's prose page: the author's text and still diagrams. It never decides an answer. */
-export function PackProsePage({ page, previous, next, onOpenPage, onClose }: {
+export function PackProsePage({ page, previous, next, linkTo, onClose }: {
   page: ProsePageRead;
+  /** The nearest pages before and after this one that can open. */
   previous: PackPageLink | null;
   next: PackPageLink | null;
-  onOpenPage: (pageId: string) => void;
+  linkTo: (pageId: string) => PackPageLink | null;
   onClose: () => void;
 }) {
   const headingId = useId();
@@ -30,7 +29,7 @@ export function PackProsePage({ page, previous, next, onOpenPage, onClose }: {
         </div>
         {block.caption && <figcaption>{block.caption}</figcaption>}
       </figure>)}
-    <PackPageDetails pageId={page.id} concepts={page.concepts} prerequisites={page.prerequisites} licence={page.licence} onOpenPage={onOpenPage} />
+    <PackPageDetails pageId={page.id} concepts={page.concepts} prerequisites={page.prerequisites} licence={page.licence} linkTo={linkTo} />
     <nav className="study-next" aria-label="Pages of this pack">
       {previous && <Button onClick={previous.open}>Previous: {previous.title}</Button>}
       {next && <Button variant="primary" onClick={next.open}>Next: {next.title}</Button>}

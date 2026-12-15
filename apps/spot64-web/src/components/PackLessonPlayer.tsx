@@ -4,11 +4,11 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { LessonPacksApi } from '../api/lessonPacks';
 import type { LessonRead, PackCheckCreate, PackCheckRead } from '../api/types';
 import { CoachBoard } from './CoachBoard';
-import { PackPageDetails } from './PackPageDetails';
+import { PackPageDetails, type PackPageLink } from './PackPageDetails';
 import { Button, Panel } from './Primitives';
 import './Study.css';
 
-export function PackLessonPlayer({ lesson, onClose, onOpenPage }: { lesson: LessonRead; onClose: () => void; onOpenPage?: (pageId: string) => void }) {
+export function PackLessonPlayer({ lesson, onClose, linkTo }: { lesson: LessonRead; onClose: () => void; linkTo?: (pageId: string) => PackPageLink | null }) {
   const [position, setPosition] = useState<PackCheckRead>({ accepted: false, fen: lesson.fen, ply: 0, reply: null, complete: false, hints: [], explanation: null, answer: null, comment: null, also_accepted: [] });
   // The moves played so far: the server walks the lesson from its start on every check.
   const played = useRef<string[]>([]);
@@ -54,7 +54,7 @@ export function PackLessonPlayer({ lesson, onClose, onOpenPage }: { lesson: Less
       <ul>{position.also_accepted.map(other => <li key={`${other.ply}-${other.move}`}>Move {(other.ply + 1) / 2}: {other.san}{other.comment ? `. ${other.comment}` : ''}</li>)}</ul>
     </section>}
     {lesson.themes.length > 0 && <p>Themes: {lesson.themes.join(', ')}</p>}
-    {lesson.chapter_title !== null && <PackPageDetails pageId={lesson.id} concepts={lesson.concepts} prerequisites={lesson.prerequisites} licence={lesson.licence} onOpenPage={onOpenPage} />}
+    {lesson.chapter_title !== null && <PackPageDetails pageId={lesson.id} concepts={lesson.concepts} prerequisites={lesson.prerequisites} licence={lesson.licence} linkTo={linkTo} />}
     <p className="meta">Every move you must find was confirmed by the engine before this lesson opened. The opponent’s replies were only checked to be legal.</p>
     <div className="study-next"><Button onClick={onClose}>Back to lesson packs</Button></div>
     </div>

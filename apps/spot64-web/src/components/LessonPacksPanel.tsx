@@ -6,7 +6,8 @@ import type { LessonRead, PackRead, ProsePageRead } from '../api/types';
 import { Button, Panel } from './Primitives';
 import { Rules } from './Study';
 import { PackLessonPlayer } from './PackLessonPlayer';
-import { PackProsePage, type PackPageLink } from './PackProsePage';
+import type { PackPageLink } from './PackPageDetails';
+import { PackProsePage } from './PackProsePage';
 
 /** What a pack's or lesson's check state means for the player. */
 const STATE_LABELS: Record<string, string> = {
@@ -112,12 +113,18 @@ export function LessonPacksPanel() {
   if (view) {
     const pack = packs.find(item => item.id === view.read.pack_id);
     const close = () => { returnFocusTo.current = `${view.read.pack_id}/${view.read.id}`; setView(null); };
-    const open = (pageId: string) => { if (pack) openPage(pack, pageId); };
-    if (view.kind === 'lesson') return <PackLessonPlayer key={`${view.read.pack_id}/${view.read.id}`} lesson={view.read} onClose={close} onOpenPage={open} />;
     const pages = pack ? pack.chapters.flatMap(chapter => chapter.pages) : [];
+    const canOpen = (page: PackPage) => pack !== undefined && openable(pack, page);
+    const link = (page: PackPage | undefined): PackPageLink | null => page && pack && openable(pack, page) ? { title: page.title, open: () => openPage(pack, page.id) } : null;
+    const linkTo = (pageId: string) => link(pages.find(page => page.id === pageId));
+    const key = `${view.read.pack_id}/${view.read.id}`;
+    // A page that cannot open is stepped over, so Previous and Next still reach the pages beyond it.
     const index = pages.findIndex(page => page.id === view.read.id);
-    const link = (page: PackPage | undefined): PackPageLink | null => page && pack && openable(pack, page) ? { title: page.title, open: () => open(page.id) } : null;
-    return <PackProsePage key={`${view.read.pack_id}/${view.read.id}`} page={view.read} previous={link(pages[index - 1])} next={link(pages[index + 1])} onOpenPage={open} onClose={close} />;
+    return <>
+      {view.kind === 'lesson'
+        ? <PackLessonPlayer key={key} lesson={view.read} onClose={close} linkTo={linkTo} />
+        : <PackProsePage key={key} page={view.read} previous={link(pages.slice(0, index).findLast(canOpen))} next={link(pages.slice(index + 1).find(canOpen))} linkTo={linkTo} onClose={close} />}
+    </>;
   }
   return <Panel aria-labelledby={headingId}>
     <h2 id={headingId} ref={heading} tabIndex={-1}>Community lesson packs</h2>
