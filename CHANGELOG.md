@@ -80,6 +80,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- Model-written coaching falls back to the code-written explanation again when it attaches a claim to "that one" ("… better than that one, which runs away") or asks "who" about anything but which side gains ("Ask who runs away"); "Ask who benefits from …" keeps its wording.
 - A missed check is reported only when the engine's best line is at least 300 cp on Stockfish's scale for an engine profile that sets `engine.score_scale`, like the other centipawn thresholds. No bundled profile sets it, so nothing changes today.
 - Model-written coaching keeps its wording when it names a plan ("Plan B"), says "who" about people ("players who rush", "ask who benefits"), compares a move with "that one" ("{best} is better than that one"), or ends a sentence about the score with "That one stings." The piece gate still falls back when such words refer to a piece.
 - For contributors, `tests/integration/test_narrated_replay_claims.py` passes `mypy --strict`: its sentence-choosing model stub is a full explanation provider and fails the test if a lesson asks the model to write text.
