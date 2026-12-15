@@ -158,6 +158,14 @@ describe('community courses', () => {
     expect(screen.queryByRole('button', { name: 'Open Stalemate trap' })).not.toBeInTheDocument();
     expect(screen.getByText('Credit: A. Author')).toBeInTheDocument();
   });
+  it('numbers a failing answer by the player’s move, counting the opponent’s reply with the move it answers', async () => {
+    const [prose, two, stalemate] = course.chapters[0].pages;
+    vi.mocked(LessonPacksApi.list).mockResolvedValue([{ ...course, chapters: [{ ...course.chapters[0], pages: [prose, two,
+      { ...stalemate, failing_ply: 3, failing_answer: 'rh8' }, { ...stalemate, id: 'reply', title: 'Bad reply', failing_ply: 4, failing_answer: 'kg2', reason: 'The opponent’s reply is illegal' }] }] }]);
+    render(<LessonPacksPanel />);
+    expect(await screen.findByText(/Stalemate trap: Not usable, problem in the answer rh8 at move 2\./)).toBeInTheDocument();
+    expect(screen.getByText(/Bad reply: Not usable, problem in the answer kg2 at move 2\./)).toBeInTheDocument();
+  });
   it('shows nothing to open while the course is being checked', async () => {
     vi.mocked(LessonPacksApi.list).mockResolvedValue([{ ...course, state: 'verifying' }]);
     render(<LessonPacksPanel />);

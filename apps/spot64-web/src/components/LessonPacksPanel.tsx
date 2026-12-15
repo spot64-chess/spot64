@@ -28,11 +28,11 @@ function openable(pack: PackRead, page: PackPage): boolean {
   return pack.state === 'verified' && (page.kind === 'prose' || page.state === 'verified');
 }
 
-/** Why a lesson cannot be used, naming the accepted answer that failed in a course. */
+/** Why a lesson cannot be used, naming the accepted answer that failed in a course by the player's move number, as Also accepted does. */
 function pageState(page: PackPage): string {
   if (page.kind === 'prose') return 'Text page';
   const where = page.failing_ply === null ? ''
-    : page.failing_answer !== null ? `, problem in the answer ${page.failing_answer} at move ${page.failing_ply}`
+    : page.failing_answer !== null ? `, problem in the answer ${page.failing_answer} at move ${Math.ceil(page.failing_ply / 2)}`
       : `, problem at solution move ${page.failing_ply}`;
   return `${stateLabel(page.state ?? 'pending')}${where}${page.reason ? `. ${page.reason}` : ''}`;
 }
