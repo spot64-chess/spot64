@@ -46,7 +46,7 @@ The graph has one list per vocabulary: `diagnosis_codes`, `puzzle_themes`, `narr
 |---|---|---|
 | `exact` | The term and one concept cover the same idea with the same boundaries. | One concept. Within one vocabulary, a concept has at most one exact term. |
 | `partial` | The term covers part of one concept, or more than it, or overlaps it. | One concept and a note saying how they differ. |
-| `one_to_many` | The term spans several concepts, each covering part of it. | Two or more concepts. |
+| `one_to_many` | The term spans several concepts, each covering part of it. | Two or more different concepts. |
 | unlinked | The term is not a concept, such as a tag for the game phase or the length of a solution. | A reason. |
 
 Links point at concepts that are not retired. The graph never links a theme tag to a diagnosis code: both point at concepts, so a broad tag is never read as a precise diagnosis. A link describes what a term is about; it makes no diagnosis visible to players and decides nothing about a position.

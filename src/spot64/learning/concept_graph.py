@@ -147,6 +147,7 @@ class Link(_Record):
 
     @model_validator(mode="after")
     def _shape(self) -> Link:
+        _unique(f"link {self.term!r} concept", self.concepts)
         count = len(self.concepts)
         if self.type == "one_to_many":
             if count < 2:
@@ -271,8 +272,10 @@ def _check_concept(
                 f"{concept.since} to the graph version"
             )
     if concept.retirement is not None:
+        _unique(f"{concept.id} replacement", concept.retirement.replaced_by)
         _resolve(concept.id, "replacement", concept.retirement.replaced_by, concepts)
     if concept.deprecation is not None:
+        _unique(f"{concept.id} preferred concept", concept.deprecation.prefer)
         _resolve(concept.id, "preferred concept", concept.deprecation.prefer, concepts)
     if concept.status == "retired":
         return

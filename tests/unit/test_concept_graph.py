@@ -214,6 +214,12 @@ def test_a_link_names_as_many_concepts_as_its_type_allows(
     rejects(data, message)
 
 
+def test_a_link_names_each_concept_once() -> None:
+    data = graph_data()
+    link(data, "puzzle_themes", "advancedPawn")["concepts"] = ["passed_pawn", "passed_pawn"]
+    rejects(data, "Duplicate link 'advancedPawn' concept ID 'passed_pawn'")
+
+
 def test_a_partial_link_says_how_it_differs() -> None:
     data = graph_data()
     del link(data, "diagnosis_codes", "tactics.fork.knight")["note"]
@@ -329,6 +335,38 @@ def test_a_retirement_records_why_and_what_replaces_it(
     data["links"]["puzzle_themes"]["linked"] = [
         e for e in data["links"]["puzzle_themes"]["linked"] if e["term"] != "zugzwang"
     ]
+    rejects(data, message)
+
+
+@pytest.mark.parametrize(
+    ("lifecycle", "fields", "message"),
+    [
+        (
+            "retirement",
+            {"replacement": "split", "replaced_by": ["clearance", "clearance"]},
+            "Duplicate zugzwang replacement ID 'clearance'",
+        ),
+        (
+            "deprecation",
+            {"prefer": ["clearance", "clearance"]},
+            "Duplicate zugzwang preferred concept ID 'clearance'",
+        ),
+    ],
+)
+def test_a_lifecycle_names_each_concept_once(
+    lifecycle: str, fields: dict[str, Any], message: str
+) -> None:
+    data = graph_data()
+    if lifecycle == "retirement":
+        retire(data, "zugzwang", **fields)
+        themes = data["links"]["puzzle_themes"]
+        themes["linked"] = [e for e in themes["linked"] if e["term"] != "zugzwang"]
+    else:
+        concept(data, "zugzwang")["deprecation"] = {
+            "in_version": data["version"],
+            "reason": "Test deprecation.",
+            **fields,
+        }
     rejects(data, message)
 
 
