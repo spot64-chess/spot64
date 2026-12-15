@@ -15,6 +15,10 @@ another at that limit. A 21st installation is rejected without changing installe
 
 ## JSON format
 
+A pack file is one JSON object whose `format_version` says how to read the rest: `1` is a list of one-line lessons, and `2` is a course of chapters, prose pages and lessons whose accepted answers branch. Spot64 reads `format_version` first and refuses a file with any other value, saying which version it uses. Every version Spot64 has read stays readable. The [JSON Schema](../schemas/lesson-pack.schema.json) describes both; the rules on this page that span several fields, such as unique IDs, legal positions and known concept IDs, are checked by Spot64 itself.
+
+### Format 1: lessons
+
 See [the small example file](lesson-packs-example.json). It intentionally contains one sound mate-in-one and one legal but unsound stalemate continuation, so the latter should be rejected.
 
 The top-level object has these exact fields:
@@ -39,3 +43,47 @@ clock plus the number of solution plies must be **strictly below 100**. This is 
 conservative limit: pawn moves and captures in the solution do not relax it.
 Violating either starting-position rule rejects the entire file during schema
 validation, leaving installed packs unchanged.
+
+### Format 2: courses
+
+Installing format 2 packs arrives together with checking every accepted answer; until then Spot64 refuses them with a message.
+
+```json
+{
+  "format": "spot64-lesson-pack", "format_version": 2,
+  "id": "knight-forks", "title": "Knight forks", "author": "A. Author", "version": "1.0",
+  "licence": "CC-BY-4.0", "attribution": "A. Author, 2026",
+  "chapters": [{
+    "id": "basics", "title": "What a fork is", "concepts": ["fork"],
+    "pages": [
+      {"kind": "prose", "id": "intro", "title": "Two targets at once",
+       "blocks": [{"text": "A fork attacks two pieces with one."},
+                  {"fen": "4k3/8/8/8/8/8/8/4K3 w - - 0 1", "caption": "A diagram."}]},
+      {"kind": "lesson", "id": "first-fork", "title": "Fork the king and rook",
+       "fen": "…", "objective": "White to move: win material.", "concepts": ["fork"],
+       "prerequisites": ["check"], "explanation": "…", "hints": ["…"],
+       "answers": [
+         {"id": "nf7", "move": "g5f7", "reply": "e8e7", "then": [{"id": "nxh8", "move": "f7h8"}]},
+         {"id": "ne6", "move": "g5e6", "comment": "Also wins material."}
+       ]}
+    ]
+  }]
+}
+```
+
+The top-level object has `format`, `format_version` (the integer `2`), `id` (a slug), `title`, `author`, `licence`, `version` (the author's content version) and `chapters`, and may have `attribution`, `description` and `source`. Chapters and pages are listed in the order they are read. Each chapter has an `id`, a `title` and `pages`; each page has a `kind`, an `id` and a `title`:
+
+- A **prose** page has `blocks`: text blocks (`text`, plain text, never HTML or markup) and diagram blocks (`fen` and an optional `caption`), shown on a read-only board. A diagram must be a legal position. Prose is the author's text and never decides an answer.
+- A **lesson** page has a starting `fen`, an `objective`, an `explanation`, up to three `hints` and `answers`: the accepted moves at the first decision point.
+
+**IDs.** Chapter IDs are unique in the pack, page IDs are unique across all chapters, and answer IDs are unique within their lesson. A page keeps its ID when it moves within or between chapters, so anything that refers to it by pack ID and page ID still finds it. Never reuse an ID for different content in a later version of a pack.
+
+**Answers.** A decision point accepts 1 to 4 answers, each a different move. An answer has an `id`, the learner's `move` in UCI (with a promotion letter when needed) and an optional `comment` shown after it is played. An answer with the opponent's `reply` must give the next decision point in `then`, and `then` must follow a `reply`, so every line ends on a learner move. A position reached by two routes is written twice. Every move to find must be confirmed by the engine before the lesson can open; the opponent's replies are checked for legality only.
+
+**Concepts.** A chapter or page may list `concepts`, what it teaches, and `prerequisites`, what it builds on, as IDs from Spot64's [concept graph](concept-ontology.md). Each ID appears once and not in both lists. An ID the graph does not know refuses the whole file, naming the ID and the graph version: it is a typo or needs a newer Spot64. Deprecated and retired IDs are accepted and shown with their status and what replaces them; nothing switches to a replacement on its own. Prerequisites advise and never lock a page.
+
+**Licences.** The pack's `licence` applies to everything in it, and a chapter or page may set its own `licence`, `attribution` and `source` when they differ; a page without them takes its chapter's, then the pack's. In format 2 a licence is an [SPDX licence expression](https://spdx.github.io/spdx-spec/v2.3/SPDX-license-expressions/), such as `CC-BY-4.0`, `CC0-1.0 OR MIT` or `LicenseRef-…` for other terms. Spot64 checks its syntax and shows it as the author wrote it; it does not judge licences. A position taken from a real game names the game in `source` as text: format 2 embeds no game scores or images.
+
+**Limits.** 512 KiB for the file, 20 chapters, 200 pages, 50 blocks per prose page, 4 answers per decision point, 9 plies on any line of a lesson (5 moves to find), 150 decision points to check in the pack, 3 hints per lesson and 2,000 characters per string. The starting position's halfmove clock plus the longest line must be below 100, and the start must not already be finished, as in format 1.
+
+**Refused files.** Unknown fields (including `signature`: packs are not signed), `null` in place of an omitted field, type coercion, repeated IDs, an invalid position, a licence that is not an SPDX expression, an unknown concept ID or a limit exceeded refuse the whole file and change nothing. An illegal move in an answer does not refuse the file; it rejects that lesson when the pack is checked.
