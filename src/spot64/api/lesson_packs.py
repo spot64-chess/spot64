@@ -124,13 +124,19 @@ def _lessons(pack: LessonPack, session: Session) -> list[PackLesson]:
     )
 
 
-def _file_kept(pack: LessonPack, session: Session) -> bool:
-    return session.exec(
-        select(col(LessonPack.original).is_not(None)).where(LessonPack.id == pack.id)
-    ).one()
+def _kept_files(packs: Sequence[LessonPack], session: Session) -> set[UUID]:
+    """The packs among these that kept their file, in one query and without loading files."""
+    return set(
+        session.exec(
+            select(LessonPack.id).where(
+                col(LessonPack.id).in_([pack.id for pack in packs]),
+                col(LessonPack.original).is_not(None),
+            )
+        ).all()
+    )
 
 
-def _read(pack: LessonPack, session: Session) -> PackRead:
+def _read(pack: LessonPack, session: Session, kept: set[UUID] | None = None) -> PackRead:
     return PackRead(
         id=pack.pack_id,
         title=pack.title,
@@ -141,7 +147,7 @@ def _read(pack: LessonPack, session: Session) -> PackRead:
         source=pack.source,
         sha256=pack.sha256,
         format_version=pack.format_version,
-        file_kept=_file_kept(pack, session),
+        file_kept=pack.id in (_kept_files([pack], session) if kept is None else kept),
         installed_at=pack.installed_at.replace(tzinfo=UTC),
         state=pack.state,
         reason=pack.reason,
@@ -284,7 +290,8 @@ def list_packs(request: Request, session: Session = Depends(get_session)) -> lis
     packs = session.exec(
         _packs().where(LessonPack.player_id == player_id).order_by(col(LessonPack.installed_at))
     ).all()
-    return [_read(pack, session) for pack in packs]
+    kept = _kept_files(packs, session)
+    return [_read(pack, session, kept) for pack in packs]
 
 
 @router.get("/{pack_id}", response_model=PackRead)
