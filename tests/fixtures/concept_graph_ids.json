@@ -1,0 +1,284 @@
+{
+  "concepts": [
+    {
+      "id": "piece_value",
+      "since": "1.0.0",
+      "definition_sha256": "9d986ee5da0a2d75fa37312914e58cec7df4d1c8210a24530d60e14ff763ccc6"
+    },
+    {
+      "id": "attack_and_defence",
+      "since": "1.0.0",
+      "definition_sha256": "27f26b9cb9f6162d324143532438bc0b633cf30dacd1c2f5ec7fb41a2a8df50e"
+    },
+    {
+      "id": "exchange",
+      "since": "1.0.0",
+      "definition_sha256": "44c219e997463b00e4c522eb1a774d2a3924d4f648a1effa9d61a80556f19139"
+    },
+    {
+      "id": "check",
+      "since": "1.0.0",
+      "definition_sha256": "e3337a316235d37c689ef61050c4cd8bcf8c382d74f17930933505b06496b9f7"
+    },
+    {
+      "id": "checkmate",
+      "since": "1.0.0",
+      "definition_sha256": "2833a5c057fe6a6330fe779ddbe3c2a9f0675cf2950246e7d47065b07da5e063"
+    },
+    {
+      "id": "stalemate",
+      "since": "1.0.0",
+      "definition_sha256": "b561f8d134dbe7edf9f9c8b90dcf6b585d6b2d0b61ed08be8514a066e542e8ac"
+    },
+    {
+      "id": "castling",
+      "since": "1.0.0",
+      "definition_sha256": "75a38b1ee5576b619b6c97b4134a9ec04cd60ae2395851c0bdf95beaaf50aea6"
+    },
+    {
+      "id": "en_passant",
+      "since": "1.0.0",
+      "definition_sha256": "995c8adc71e34c65361a7adaecf5f8e3f0c4e461bb9b91367e302b54230ec1f8"
+    },
+    {
+      "id": "hanging_piece",
+      "since": "1.0.0",
+      "definition_sha256": "47df509882cdd14b4586123d7e0a9ecb2ef4ec8ab0a875ac2379d1bb261b675e"
+    },
+    {
+      "id": "trapped_piece",
+      "since": "1.0.0",
+      "definition_sha256": "26f6aff6e90ccc0ad498424c1750f866eafac4677016a5f175e54f33093ce640"
+    },
+    {
+      "id": "opponent_threat",
+      "since": "1.0.0",
+      "definition_sha256": "e833b2562f8eaff5ee111138dcd0dc9e9158b752395e0c679dc24aaffd4f5313"
+    },
+    {
+      "id": "mate_threat",
+      "since": "1.0.0",
+      "definition_sha256": "051fce62ef3acf73405f2d4052fc961a29346b1de2d64175777f670f0855703b"
+    },
+    {
+      "id": "forcing_moves",
+      "since": "1.0.0",
+      "definition_sha256": "21fd576dac2c8dbd3d0f296073fe17e83cdb3d04debbf7721bded2efb9a46ffe"
+    },
+    {
+      "id": "calculating_to_the_end",
+      "since": "1.0.0",
+      "definition_sha256": "86751e11f597a22d8e756d3665d7d267ba7479b03e9642e405ed81b9bf5d1033"
+    },
+    {
+      "id": "in_between_move",
+      "since": "1.0.0",
+      "definition_sha256": "1aeff433978eb12c28dbaf60b79d52d958c9937954d3e534e1ab4ae54cd56f15"
+    },
+    {
+      "id": "quiet_move",
+      "since": "1.0.0",
+      "definition_sha256": "e47d793577433368848e17e92c305bb74792a0b176b9adcc67c7ceb552b9e96c"
+    },
+    {
+      "id": "defensive_move",
+      "since": "1.0.0",
+      "definition_sha256": "720bf835ea8db463d09bcefda005afdfbbec61a1557f3b86739b2f3a80ad59ab"
+    },
+    {
+      "id": "double_attack",
+      "since": "1.0.0",
+      "definition_sha256": "849f506f827af4052f2a4fc49bcef0aed8a86206914311ca9a45b33b7d8c6bf2"
+    },
+    {
+      "id": "fork",
+      "since": "1.0.0",
+      "definition_sha256": "d869e0a661fb5b5533b4c6423a5501af1812357cf1cb544c4fbff3a81c978848"
+    },
+    {
+      "id": "pin",
+      "since": "1.0.0",
+      "definition_sha256": "547fe178809a4e41cc4253ec80550c706e7b22518f2971f5ff7c6287cabf3e0d"
+    },
+    {
+      "id": "skewer",
+      "since": "1.0.0",
+      "definition_sha256": "d1a944fdda52a104439bd24c125f9e72c6d27c11b73ef58611df323895778d0c"
+    },
+    {
+      "id": "x_ray",
+      "since": "1.0.0",
+      "definition_sha256": "34dde795fe417cb0c1a1ebdbacd5f0116ba41c773318a719105ab6fd9e05549e"
+    },
+    {
+      "id": "discovered_attack",
+      "since": "1.0.0",
+      "definition_sha256": "303fb18bb6246488c96c8fc72d9093532565c1d7dfc4c6e61ca334328abf3fbc"
+    },
+    {
+      "id": "discovered_check",
+      "since": "1.0.0",
+      "definition_sha256": "ac4dcd78c8bd595bf4eb63690e2fff6292f61713ec03bc24525e49e3a202fce0"
+    },
+    {
+      "id": "double_check",
+      "since": "1.0.0",
+      "definition_sha256": "a8376eea1607e504811d97a073fa2d06845937995350fbd757d696b9b63f1550"
+    },
+    {
+      "id": "overloading",
+      "since": "1.0.0",
+      "definition_sha256": "01d800911e3a7a71a4d1a687868707c9f3bda41a9f6894e214af9c90a19a9c50"
+    },
+    {
+      "id": "removing_the_defender",
+      "since": "1.0.0",
+      "definition_sha256": "5db8c441898d2a86957311f975d16400d7702ca311078c74db250835224e8a5a"
+    },
+    {
+      "id": "deflection",
+      "since": "1.0.0",
+      "definition_sha256": "fe4b74381f12cc4dd804cc99661d10a6ea7f6988ee3d1aec64240c81952c1f41"
+    },
+    {
+      "id": "attraction",
+      "since": "1.0.0",
+      "definition_sha256": "c9e3f53a2192db0be48637d48e45b6113e9a19e2789423ff47bff6ee1b96af09"
+    },
+    {
+      "id": "interference",
+      "since": "1.0.0",
+      "definition_sha256": "d6cc6b1545d48cb2743c711920dfcd33430209b17b573a80b31f73fbb82b40a2"
+    },
+    {
+      "id": "clearance",
+      "since": "1.0.0",
+      "definition_sha256": "9bef6ec224d17d5b41f36a9abb28e33f5b843ec9406fd54c274d24213c0c0683"
+    },
+    {
+      "id": "sacrifice",
+      "since": "1.0.0",
+      "definition_sha256": "733923e69ba218f7b86bcf98e15a66dcdaa9a171e938a7ca59e70417634d546d"
+    },
+    {
+      "id": "back_rank_mate",
+      "since": "1.0.0",
+      "definition_sha256": "dad886af026ad5af5d5c4173f61e82056d36c5240a29c44c9bd1f58a86c523b3"
+    },
+    {
+      "id": "smothered_mate",
+      "since": "1.0.0",
+      "definition_sha256": "2866d33ae50ba635a2a231ef9bab9a63c4fea5116890de9ff926e605db5962e4"
+    },
+    {
+      "id": "mating_patterns",
+      "since": "1.0.0",
+      "definition_sha256": "40c3ac86e12a41e754bbb2998318b137618be2949b5f1a966be1239ab09e74f5"
+    },
+    {
+      "id": "basic_mates",
+      "since": "1.0.0",
+      "definition_sha256": "7fa7b61292521b191574590369371d5fa0ee475aa7b4e4c87e4f6430b0900c0f"
+    },
+    {
+      "id": "king_safety",
+      "since": "1.0.0",
+      "definition_sha256": "36127c7a8a40d2192ffd59ca95abc35c26b81378d772763ebcee7bcde14f4684"
+    },
+    {
+      "id": "king_attack",
+      "since": "1.0.0",
+      "definition_sha256": "d144b0ebed1de5c3305f6e96bb450701120f997ac6a47fbfb32c98f34bb195ce"
+    },
+    {
+      "id": "development",
+      "since": "1.0.0",
+      "definition_sha256": "c071c817da014f058823bdbfb09e36a7c189e58e113127e7215fbbfe5090570b"
+    },
+    {
+      "id": "centre_control",
+      "since": "1.0.0",
+      "definition_sha256": "7a56bb1ecb8ba2b05af09e35ae0ae458d205c2781cf75a8205ce31b9b3d9d9e6"
+    },
+    {
+      "id": "pawn_promotion",
+      "since": "1.0.0",
+      "definition_sha256": "c0fae998a3c05e065a503253f7f1523a199e1e833e3b0082cce85e96439aac85"
+    },
+    {
+      "id": "passed_pawn",
+      "since": "1.0.0",
+      "definition_sha256": "2be851df7b6ae70e33e7c114f6de12d3d07236efe6fd13e0b514d3ad11cea774"
+    },
+    {
+      "id": "isolated_pawn",
+      "since": "1.0.0",
+      "definition_sha256": "c6cc284b9d178b7e2587ffd9159c2ee5a7858ad35d42bffea8ef7a9369323165"
+    },
+    {
+      "id": "doubled_pawns",
+      "since": "1.0.0",
+      "definition_sha256": "e3f4f86d2099d28cd7985e075285301686ea767afb8e999989f0dc79baee5af0"
+    },
+    {
+      "id": "backward_pawn",
+      "since": "1.0.0",
+      "definition_sha256": "6e1e0770b4e339f0c039e56fe2b882436a07ba8e421fc0492168d0fa1d1e45d8"
+    },
+    {
+      "id": "blockade",
+      "since": "1.0.0",
+      "definition_sha256": "b6acf5c04a0e4b90c4ead706cc7c9b007f645462f5e9c03171ab420123d9d58c"
+    },
+    {
+      "id": "weak_square",
+      "since": "1.0.0",
+      "definition_sha256": "4b65d20eb665c7fcb743d413391daba0dd250ef1d7c76ad9ce2da6454bbdae8c"
+    },
+    {
+      "id": "outpost",
+      "since": "1.0.0",
+      "definition_sha256": "26f7c719b96aa85339b4131b7a907676146c7f430c9d9921b1c6d0b962f88cd6"
+    },
+    {
+      "id": "bad_bishop",
+      "since": "1.0.0",
+      "definition_sha256": "eea5e6940821bb526e068c74de750e5a07501d512229b1e134940c115973cc5b"
+    },
+    {
+      "id": "open_file",
+      "since": "1.0.0",
+      "definition_sha256": "d4a7d77d0ca34b925dc663eaa58bd17fe14340d518a059e0cd204691cac916e2"
+    },
+    {
+      "id": "half_open_file",
+      "since": "1.0.0",
+      "definition_sha256": "08ba5ab0b1cb3372dd0a4a215aea27e35c03e85578bcd5501ab5c57b46248ea7"
+    },
+    {
+      "id": "space",
+      "since": "1.0.0",
+      "definition_sha256": "a3c5db65e67472bbc977be67fcb80608268b5161b7849a7a39cb32e49848bd42"
+    },
+    {
+      "id": "prophylaxis",
+      "since": "1.0.0",
+      "definition_sha256": "b50ea060f97252473b10b150434a9acce750cd8d7da8aaa7936dcfce0a4d7129"
+    },
+    {
+      "id": "initiative",
+      "since": "1.0.0",
+      "definition_sha256": "88deecda32d798b54d778c489e538a6e79fcd1cf472faba9bf565ab8367c8cd8"
+    },
+    {
+      "id": "compensation",
+      "since": "1.0.0",
+      "definition_sha256": "78f51eee04bbda98756656956ca3ce7bdce73c6bfeb7b9a7dd27dcee7cec4e3d"
+    },
+    {
+      "id": "zugzwang",
+      "since": "1.0.0",
+      "definition_sha256": "0f7b4c4b60a983628783a4edbf428d0e32a122c2144e2dde674110b1076b1085"
+    }
+  ]
+}

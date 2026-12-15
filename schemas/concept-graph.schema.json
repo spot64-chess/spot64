@@ -1,0 +1,380 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Area": {
+      "additionalProperties": false,
+      "description": "A group of concepts. Regrouping a concept changes its area, never its ID.",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "pattern": "\\S",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "Area",
+      "type": "object"
+    },
+    "Concept": {
+      "additionalProperties": false,
+      "description": "One chess idea: what a lesson unit or a mastery row is about.",
+      "properties": {
+        "id": {
+          "description": "Lowercase words joined by underscores, with no dots, so it can never equal a diagnosis code. Never reused and never deleted.",
+          "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "pattern": "\\S",
+          "title": "Name",
+          "type": "string"
+        },
+        "definition": {
+          "description": "What the concept covers. Changing what it covers needs a new concept.",
+          "pattern": "\\S",
+          "title": "Definition",
+          "type": "string"
+        },
+        "area": {
+          "description": "The ID of the concept's area.",
+          "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+          "title": "Area",
+          "type": "string"
+        },
+        "since": {
+          "description": "The graph version that added the concept.",
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "title": "Since",
+          "type": "string"
+        },
+        "prerequisites": {
+          "default": [],
+          "description": "Concepts this one cannot be defined or recognised without.",
+          "items": {
+            "description": "Lowercase words joined by underscores, with no dots, so it can never equal a diagnosis code. Never reused and never deleted.",
+            "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Prerequisites",
+          "type": "array"
+        },
+        "deprecation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Deprecation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "retirement": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Retirement"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "definition",
+        "area",
+        "since"
+      ],
+      "title": "Concept",
+      "type": "object"
+    },
+    "Deprecation": {
+      "additionalProperties": false,
+      "description": "A concept still valid and resolvable that new content should no longer choose.",
+      "properties": {
+        "in_version": {
+          "description": "The graph version that deprecated the concept.",
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "title": "In Version",
+          "type": "string"
+        },
+        "reason": {
+          "pattern": "\\S",
+          "title": "Reason",
+          "type": "string"
+        },
+        "prefer": {
+          "default": [],
+          "description": "Concepts new content should use instead; advisory.",
+          "items": {
+            "description": "Lowercase words joined by underscores, with no dots, so it can never equal a diagnosis code. Never reused and never deleted.",
+            "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Prefer",
+          "type": "array"
+        }
+      },
+      "required": [
+        "in_version",
+        "reason"
+      ],
+      "title": "Deprecation",
+      "type": "object"
+    },
+    "Link": {
+      "additionalProperties": false,
+      "description": "How one term of another vocabulary relates to concepts.",
+      "properties": {
+        "term": {
+          "pattern": "\\S",
+          "title": "Term",
+          "type": "string"
+        },
+        "type": {
+          "description": "exact: the term and one concept cover the same idea with the same boundaries; partial: the term covers part of one concept, more than it, or overlaps it, as the note says; one_to_many: the term spans several concepts.",
+          "enum": [
+            "exact",
+            "partial",
+            "one_to_many"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "concepts": {
+          "items": {
+            "description": "Lowercase words joined by underscores, with no dots, so it can never equal a diagnosis code. Never reused and never deleted.",
+            "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Concepts",
+          "type": "array"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How a partial link differs.",
+          "title": "Note"
+        }
+      },
+      "required": [
+        "term",
+        "type",
+        "concepts"
+      ],
+      "title": "Link",
+      "type": "object"
+    },
+    "Retirement": {
+      "additionalProperties": false,
+      "description": "A concept no longer used for new references. It keeps its name and definition.",
+      "properties": {
+        "in_version": {
+          "description": "The graph version that retired the concept.",
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "title": "In Version",
+          "type": "string"
+        },
+        "reason": {
+          "pattern": "\\S",
+          "title": "Reason",
+          "type": "string"
+        },
+        "replacement": {
+          "description": "renamed: one concept with the same meaning; split: several concepts that together cover it; merged: one broader concept; none: nothing replaces it.",
+          "enum": [
+            "renamed",
+            "split",
+            "merged",
+            "none"
+          ],
+          "title": "Replacement",
+          "type": "string"
+        },
+        "replaced_by": {
+          "default": [],
+          "description": "The replacing concepts. Readers never follow them silently.",
+          "items": {
+            "description": "Lowercase words joined by underscores, with no dots, so it can never equal a diagnosis code. Never reused and never deleted.",
+            "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Replaced By",
+          "type": "array"
+        }
+      },
+      "required": [
+        "in_version",
+        "reason",
+        "replacement"
+      ],
+      "title": "Retirement",
+      "type": "object"
+    },
+    "Unlinked": {
+      "additionalProperties": false,
+      "description": "A term that is deliberately not linked to any concept.",
+      "properties": {
+        "term": {
+          "pattern": "\\S",
+          "title": "Term",
+          "type": "string"
+        },
+        "reason": {
+          "pattern": "\\S",
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "term",
+        "reason"
+      ],
+      "title": "Unlinked",
+      "type": "object"
+    },
+    "Vocabularies": {
+      "additionalProperties": false,
+      "properties": {
+        "diagnosis_codes": {
+          "$ref": "#/$defs/Vocabulary"
+        },
+        "puzzle_themes": {
+          "$ref": "#/$defs/Vocabulary"
+        },
+        "narrator_terms": {
+          "$ref": "#/$defs/Vocabulary"
+        },
+        "content_skill_codes": {
+          "$ref": "#/$defs/Vocabulary"
+        }
+      },
+      "required": [
+        "diagnosis_codes",
+        "puzzle_themes",
+        "narrator_terms",
+        "content_skill_codes"
+      ],
+      "title": "Vocabularies",
+      "type": "object"
+    },
+    "Vocabulary": {
+      "additionalProperties": false,
+      "description": "Every term of one vocabulary, either linked or unlinked with a reason.",
+      "properties": {
+        "description": {
+          "pattern": "\\S",
+          "title": "Description",
+          "type": "string"
+        },
+        "linked": {
+          "items": {
+            "$ref": "#/$defs/Link"
+          },
+          "title": "Linked",
+          "type": "array"
+        },
+        "unlinked": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Unlinked"
+          },
+          "title": "Unlinked",
+          "type": "array"
+        }
+      },
+      "required": [
+        "description",
+        "linked"
+      ],
+      "title": "Vocabulary",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Spot64's versioned graph of chess concepts.",
+  "properties": {
+    "format": {
+      "const": "concept-graph/1",
+      "description": "The document format. It changes only when this schema's shape does.",
+      "title": "Format",
+      "type": "string"
+    },
+    "version": {
+      "description": "The graph's version.",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+      "title": "Version",
+      "type": "string"
+    },
+    "areas": {
+      "items": {
+        "$ref": "#/$defs/Area"
+      },
+      "title": "Areas",
+      "type": "array"
+    },
+    "concepts": {
+      "items": {
+        "$ref": "#/$defs/Concept"
+      },
+      "title": "Concepts",
+      "type": "array"
+    },
+    "related": {
+      "default": [],
+      "description": "Loose two-way associations between concepts. They order nothing, and a pair is never also a prerequisite.",
+      "items": {
+        "maxItems": 2,
+        "minItems": 2,
+        "prefixItems": [
+          {
+            "description": "Lowercase words joined by underscores, with no dots, so it can never equal a diagnosis code. Never reused and never deleted.",
+            "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+            "type": "string"
+          },
+          {
+            "description": "Lowercase words joined by underscores, with no dots, so it can never equal a diagnosis code. Never reused and never deleted.",
+            "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+            "type": "string"
+          }
+        ],
+        "type": "array"
+      },
+      "title": "Related",
+      "type": "array"
+    },
+    "links": {
+      "$ref": "#/$defs/Vocabularies"
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "areas",
+    "concepts",
+    "links"
+  ],
+  "title": "ConceptGraph",
+  "type": "object",
+  "$id": "https://github.com/spot64-chess/spot64/schemas/concept-graph.schema.json"
+}
