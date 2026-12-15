@@ -112,7 +112,7 @@ export function LessonPacksPanel() {
   // An open page takes the place of the list, so it appears where the player is looking.
   if (view) {
     const pack = packs.find(item => item.id === view.read.pack_id);
-    const close = () => { returnFocusTo.current = `${view.read.pack_id}/${view.read.id}`; setView(null); };
+    const close = () => { returnFocusTo.current = `${view.read.pack_id}/${view.read.id}`; setError(''); setView(null); };
     const pages = pack ? pack.chapters.flatMap(chapter => chapter.pages) : [];
     const canOpen = (page: PackPage) => pack !== undefined && openable(pack, page);
     const link = (page: PackPage | undefined): PackPageLink | null => page && pack && openable(pack, page) ? { title: page.title, open: () => openPage(pack, page.id) } : null;
@@ -121,6 +121,7 @@ export function LessonPacksPanel() {
     // A page that cannot open is stepped over, so Previous and Next still reach the pages beyond it.
     const index = pages.findIndex(page => page.id === view.read.id);
     return <>
+      {error && <p role="alert">{error}</p>}
       {view.kind === 'lesson'
         ? <PackLessonPlayer key={key} lesson={view.read} onClose={close} linkTo={linkTo} />
         : <PackProsePage key={key} page={view.read} previous={link(pages.slice(0, index).findLast(canOpen))} next={link(pages.slice(index + 1).find(canOpen))} linkTo={linkTo} onClose={close} />}

@@ -206,6 +206,16 @@ describe('community courses', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Next: Two mates' }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Two mates' })).toHaveFocus());
   });
+  it('shows a failure to open the next page on the open page, and not again after Back', async () => {
+    vi.mocked(LessonPacksApi.lesson).mockRejectedValue(new Error('network down'));
+    render(<LessonPacksPanel />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Read What mate is' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Next: Two mates' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('network down');
+    expect(screen.getByRole('heading', { name: 'What mate is' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to lesson packs' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
 });
 
 describe('community lesson player', () => {
