@@ -9,11 +9,12 @@ vi.mock('chessground', () => ({ Chessground: () => ({ set: vi.fn(), destroy: vi.
 vi.mock('../api/lessonPacks', () => ({ MAX_PACK_BYTES: 512 * 1024, LessonPacksApi: {
   list: vi.fn(), install: vi.fn(), retry: vi.fn(), uninstall: vi.fn(), file: vi.fn(), lesson: vi.fn(), check: vi.fn(),
 } }));
-const lesson: LessonRead = { id: 'mate', title: 'Finish', pack_id: 'sample', pack_title: 'Sample pack', author: '<b>Author</b>', fen: '7k/5Q2/6K1/8/8/8/8/8 w - - 0 1', objective: 'Find mate', themes: ['mate'] };
-const pack: PackRead = { id: 'sample', title: 'Sample pack', author: '<b>Author</b>', licence: 'CC0-1.0', version: '1.0', description: null, source: null, sha256: 'a'.repeat(64), format_version: 1, file_kept: true, installed_at: '2026-11-24T12:00:00Z', state: 'verified', reason: null, lessons: [
-  { id: 'mate', title: 'Finish', state: 'verified', failing_ply: null, reason: null },
-  { id: 'bad', title: 'Unsound', state: 'rejected', failing_ply: 1, reason: 'Move is not sound' },
-] };
+const lesson: LessonRead = { id: 'mate', title: 'Finish', pack_id: 'sample', pack_title: 'Sample pack', author: '<b>Author</b>', chapter_title: null, fen: '7k/5Q2/6K1/8/8/8/8/8 w - - 0 1', objective: 'Find mate', themes: ['mate'], concepts: [], prerequisites: [], licence: { licence: 'CC0-1.0', licence_from: 'pack', attribution: null, source: null } };
+const pack: PackRead = { id: 'sample', title: 'Sample pack', author: '<b>Author</b>', licence: 'CC0-1.0', version: '1.0', description: null, source: null, sha256: 'a'.repeat(64), format_version: 1, file_kept: true, attribution: null, installed_at: '2026-11-24T12:00:00Z', state: 'verified', reason: null, chapters: [{ id: null, title: null, pages: [
+  { kind: 'lesson', id: 'mate', title: 'Finish', state: 'verified', failing_ply: null, reason: null, failing_answer: null },
+  { kind: 'lesson', id: 'bad', title: 'Unsound', state: 'rejected', failing_ply: 1, reason: 'Move is not sound', failing_answer: null },
+] }] };
+const unplayed = { answer: null, comment: null, also_accepted: [] };
 beforeEach(() => { vi.resetAllMocks(); vi.mocked(LessonPacksApi.list).mockResolvedValue([pack]); vi.mocked(LessonPacksApi.lesson).mockResolvedValue(lesson); });
 afterEach(() => vi.useRealTimers());
 
@@ -123,14 +124,14 @@ describe('community lesson packs', () => {
 
 describe('community lesson player', () => {
   it('requests hints without moving and checks keyboard moves on the server before completion', async () => {
-    vi.mocked(LessonPacksApi.check).mockResolvedValueOnce({ accepted: false, fen: lesson.fen, ply: 0, reply: null, complete: false, hints: ['Protect the queen'], explanation: null })
-      .mockResolvedValueOnce({ accepted: false, fen: lesson.fen, ply: 0, reply: null, complete: false, hints: [], explanation: null })
-      .mockResolvedValueOnce({ accepted: true, fen: '7k/6Q1/6K1/8/8/8/8/8 b - - 1 1', ply: 1, reply: null, complete: true, hints: [], explanation: 'Mate explanation' });
+    vi.mocked(LessonPacksApi.check).mockResolvedValueOnce({ accepted: false, fen: lesson.fen, ply: 0, reply: null, complete: false, hints: ['Protect the queen'], explanation: null, ...unplayed })
+      .mockResolvedValueOnce({ accepted: false, fen: lesson.fen, ply: 0, reply: null, complete: false, hints: [], explanation: null, ...unplayed })
+      .mockResolvedValueOnce({ accepted: true, fen: '7k/6Q1/6K1/8/8/8/8/8 b - - 1 1', ply: 1, reply: null, complete: true, hints: [], explanation: 'Mate explanation', ...unplayed });
     render(<PackLessonPlayer lesson={lesson} onClose={vi.fn()} />);
     expect(screen.queryByText('Mate explanation')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Show hint' }));
     await screen.findByText('Protect the queen');
-    expect(LessonPacksApi.check).toHaveBeenLastCalledWith('sample', 'mate', { ply: 0, hint: true });
+    expect(LessonPacksApi.check).toHaveBeenLastCalledWith('sample', 'mate', { played: [], hint: true });
     function move(value: string) {
       fireEvent.change(screen.getByRole('textbox', { name: /move/i }), { target: { value } });
       fireEvent.submit(screen.getByRole('form', { name: 'Enter chess move' }));
@@ -141,7 +142,30 @@ describe('community lesson player', () => {
     move('f7g7');
     await screen.findByText('Mate explanation');
     expect(screen.getByRole('list', { name: 'Lesson hints' })).toHaveTextContent('Protect the queen');
-    expect(LessonPacksApi.check).toHaveBeenLastCalledWith('sample', 'mate', { ply: 0, move: 'f7g7' });
+    expect(LessonPacksApi.check).toHaveBeenLastCalledWith('sample', 'mate', { played: [], move: 'f7g7' });
     expect(screen.getByRole('button', { name: 'Show hint' })).toBeDisabled();
+  });
+  it('sends every move and reply played so far, and nothing for a refused move', async () => {
+    const start = { ...lesson, fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' };
+    vi.mocked(LessonPacksApi.check)
+      .mockResolvedValueOnce({ accepted: true, fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2', ply: 2, reply: 'e7e5', complete: false, hints: [], explanation: null, ...unplayed })
+      .mockResolvedValueOnce({ accepted: false, fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2', ply: 2, reply: null, complete: false, hints: [], explanation: null, ...unplayed })
+      .mockResolvedValueOnce({ accepted: true, fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2', ply: 3, reply: null, complete: true, hints: [], explanation: 'Developed', ...unplayed });
+    render(<PackLessonPlayer lesson={start} onClose={vi.fn()} />);
+    function move(value: string) {
+      fireEvent.change(screen.getByRole('textbox', { name: /move/i }), { target: { value } });
+      fireEvent.submit(screen.getByRole('form', { name: 'Enter chess move' }));
+    }
+    move('e2e4');
+    await screen.findByText('Correct. Keep going.');
+    move('a2a3');
+    await screen.findByText('That is not the lesson’s move. Try again.');
+    move('g1f3');
+    await screen.findByText('Developed');
+    expect(vi.mocked(LessonPacksApi.check).mock.calls.map(call => call[2])).toEqual([
+      { played: [], move: 'e2e4' },
+      { played: ['e2e4', 'e7e5'], move: 'a2a3' },
+      { played: ['e2e4', 'e7e5'], move: 'g1f3' },
+    ]);
   });
 });
