@@ -8,7 +8,8 @@ at ``schemas/concept-graph.schema.json`` (regenerate with
 
 A JSON Schema checks each record on its own. The rules that span records are
 checked here when the graph loads: IDs are unique, every reference resolves,
-and prerequisites and replacements form no loop.
+prerequisites and replacements form no loop, and every link has the number
+of concepts its type allows.
 
 Looking up an ID returns that concept as written, whatever its status. A
 retired concept keeps its definition, and nothing follows its replacement
@@ -144,6 +145,18 @@ class Link(_Record):
     concepts: tuple[ConceptId, ...]
     note: Text | None = Field(default=None, description="How a partial link differs.")
 
+    @model_validator(mode="after")
+    def _shape(self) -> Link:
+        count = len(self.concepts)
+        if self.type == "one_to_many":
+            if count < 2:
+                raise ValueError(f"one_to_many link {self.term!r} names {count} concepts")
+        elif count != 1:
+            raise ValueError(f"{self.type} link {self.term!r} names {count} concepts, not one")
+        if self.type == "partial" and self.note is None:
+            raise ValueError(f"partial link {self.term!r} has no note saying how it differs")
+        return self
+
 
 class Unlinked(_Record):
     """A term that is deliberately not linked to any concept."""
@@ -204,6 +217,9 @@ class ConceptGraph(_Record):
             {c.id: c.retirement.replaced_by for c in self.concepts if c.retirement is not None},
         )
         _check_related(self.related, concepts)
+        for name, vocabulary in self.links:
+            _check_vocabulary(name, vocabulary, concepts)
+        _check_narrator_terms(self.links.narrator_terms, concepts)
         return self
 
     def concept(self, concept_id: str) -> Concept:
@@ -294,6 +310,38 @@ def _check_related(related: tuple[tuple[str, str], ...], concepts: Mapping[str, 
         pairs.add(pair)
         if first in concepts[second].prerequisites or second in concepts[first].prerequisites:
             raise ValueError(f"{first} and {second} are both related and a prerequisite")
+
+
+def _check_vocabulary(name: str, vocabulary: Vocabulary, concepts: Mapping[str, Concept]) -> None:
+    _unique(f"{name} term", vocabulary.terms)
+    exact: dict[str, str] = {}
+    for link in vocabulary.linked:
+        for concept_id in link.concepts:
+            if concept_id not in concepts:
+                raise ValueError(f"{name} term {link.term!r} names unknown concept {concept_id!r}")
+            if concepts[concept_id].status == "retired":
+                raise ValueError(f"{name} term {link.term!r} names retired concept {concept_id!r}")
+        if link.type == "exact":
+            (concept_id,) = link.concepts
+            if concept_id in exact:
+                raise ValueError(
+                    f"{name} terms {exact[concept_id]!r} and {link.term!r} are both exact "
+                    f"links to {concept_id!r}"
+                )
+            exact[concept_id] = link.term
+
+
+def _check_narrator_terms(vocabulary: Vocabulary, concepts: Mapping[str, Concept]) -> None:
+    """A concept ID spelt like a narrator term must mean exactly what that term means."""
+    links = {link.term: link for link in vocabulary.linked}
+    for term in vocabulary.terms:
+        if term in concepts:
+            link = links.get(term)
+            if link is None or link.type != "exact" or link.concepts != (term,):
+                raise ValueError(
+                    f"narrator term {term!r} shares a concept's ID, so it must be an exact "
+                    "link to that concept"
+                )
 
 
 def definition_digest(concept: Concept) -> str:
