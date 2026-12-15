@@ -6,7 +6,7 @@ import asyncio
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from hashlib import sha256
-from typing import cast
+from typing import Annotated, Literal, cast
 from uuid import UUID
 
 import chess
@@ -21,8 +21,27 @@ from sqlmodel.sql.expression import SelectOfScalar
 
 from spot64.api.auth import require_authenticated_player
 from spot64.content.puzzle_practice import lock_puzzle_player
+from spot64.learning.concept_graph import load_concept_graph
+from spot64.lesson_packs.course import (
+    alternatives,
+    cached_course,
+    concept_view,
+    find_page,
+    follow,
+    licence_for,
+    read_course,
+    teaching_pages,
+)
 from spot64.lesson_packs.models import LessonPack, PackLesson
-from spot64.lesson_packs.schema import LessonPackDocument, PackLessonDocument, parse_pack
+from spot64.lesson_packs.schema import (
+    Chapter,
+    CoursePackDocument,
+    DiagramBlock,
+    LessonPage,
+    PackLessonDocument,
+    ProsePage,
+    parse_pack,
+)
 from spot64.lesson_packs.service import verify_pack
 from spot64.persistence.database import get_session
 from spot64.providers.stockfish.pool import EnginePoolManager
@@ -35,12 +54,57 @@ FILE_NOT_KEPT = (
 )
 
 
-class LessonStateRead(BaseModel):
+class PageStateRead(BaseModel):
+    kind: Literal["prose", "lesson"]
     id: str
     title: str
-    state: str
+    # A lesson's check state; a prose page opens once its pack is verified.
+    state: str | None
     failing_ply: int | None
     reason: str | None
+    # The first rejected accepted answer of a format 2 lesson.
+    failing_answer: str | None
+
+
+class ChapterRead(BaseModel):
+    # A format 1 pack is one chapter without an id or title.
+    id: str | None
+    title: str | None
+    pages: list[PageStateRead]
+
+
+class ConceptNameRead(BaseModel):
+    id: str
+    name: str
+
+
+class ConceptRead(BaseModel):
+    """A concept as the shipped graph has it now; a pointer is never followed on its own."""
+
+    id: str
+    name: str
+    status: Literal["active", "deprecated", "retired"]
+    replaced_by: list[ConceptNameRead]
+    prefer: list[ConceptNameRead]
+
+
+class PageLinkRead(BaseModel):
+    id: str
+    title: str
+
+
+class PrerequisiteRead(ConceptRead):
+    # Pages of the same pack that teach it. Prerequisites advise and never lock.
+    taught_in: list[PageLinkRead]
+
+
+class LicenceRead(BaseModel):
+    """The author's declaration that applies, worked out for display, never written back."""
+
+    licence: str
+    licence_from: Literal["page", "chapter", "pack"]
+    attribution: str | None
+    source: str | None
 
 
 class PackRead(BaseModel):
@@ -55,10 +119,12 @@ class PackRead(BaseModel):
     format_version: int
     # False for packs added before Spot64 kept files: they cannot be saved again.
     file_kept: bool
+    attribution: str | None
     installed_at: datetime
     state: str
     reason: str | None
-    lessons: list[LessonStateRead]
+    # Chapters and their pages in file order; empty while verification is unavailable.
+    chapters: list[ChapterRead]
 
 
 class LessonRead(BaseModel):
@@ -67,15 +133,43 @@ class LessonRead(BaseModel):
     pack_id: str
     pack_title: str
     author: str
+    chapter_title: str | None
     fen: str
     objective: str
+    # Format 1 free-text themes; format 2 names concepts instead.
     themes: list[str]
+    concepts: list[ConceptRead]
+    prerequisites: list[PrerequisiteRead]
+    licence: LicenceRead
+
+
+class BlockRead(BaseModel):
+    # A text block has text; a diagram block has a position and maybe a caption.
+    text: str | None
+    fen: str | None
+    caption: str | None
+
+
+class ProsePageRead(BaseModel):
+    id: str
+    title: str
+    pack_id: str
+    pack_title: str
+    author: str
+    chapter_title: str
+    blocks: list[BlockRead]
+    concepts: list[ConceptRead]
+    prerequisites: list[PrerequisiteRead]
+    licence: LicenceRead
 
 
 class MoveCheck(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    ply: int = Field(ge=0, le=4)
+    # The moves already played from the lesson's start: each learner move and its reply.
+    played: list[Annotated[str, Field(pattern=r"^[a-h][1-8][a-h][1-8][qrbn]?$")]] = Field(
+        default_factory=list, max_length=8
+    )
     move: str | None = Field(default=None, min_length=4, max_length=5)
     hint: bool = False
 
@@ -83,9 +177,16 @@ class MoveCheck(BaseModel):
     def one_action(self) -> MoveCheck:
         if (self.move is None) != self.hint:
             raise ValueError("Supply either a move or a hint request")
-        if self.ply % 2:
-            raise ValueError("Only solver plies can be checked")
+        if len(self.played) % 2:
+            raise ValueError("Only learner moves can be checked")
         return self
+
+
+class AlternativeRead(BaseModel):
+    ply: int
+    move: str
+    san: str
+    comment: str | None
 
 
 class MoveRead(BaseModel):
@@ -96,6 +197,11 @@ class MoveRead(BaseModel):
     complete: bool
     hints: list[str]
     explanation: str | None
+    # Format 2: the accepted answer played and its comment.
+    answer: str | None
+    comment: str | None
+    # After completion: the other accepted answers at each decision point passed.
+    also_accepted: list[AlternativeRead]
 
 
 def _packs() -> SelectOfScalar[LessonPack]:
@@ -136,6 +242,101 @@ def _kept_files(packs: Sequence[LessonPack], session: Session) -> set[UUID]:
     )
 
 
+def _course(pack: LessonPack) -> CoursePackDocument:
+    """A format 2 pack's kept file, the only copy of its chapters and prose."""
+    cached = cached_course(pack.sha256)
+    if cached is not None:
+        return cached
+    if pack.original is None:
+        raise RuntimeError("A format 2 pack always keeps its file")
+    return read_course(pack.sha256, pack.original)
+
+
+def _page_state(row: PackLesson) -> PageStateRead:
+    failed = next((a for a in row.answers or () if a["state"] == "rejected"), None)
+    return PageStateRead(
+        kind="lesson",
+        id=row.lesson_id,
+        title=row.title,
+        state=row.state,
+        failing_ply=row.failing_ply,
+        reason=row.reason,
+        failing_answer=None if failed is None else failed["id"],
+    )
+
+
+def _outline(pack: LessonPack, session: Session) -> list[ChapterRead]:
+    if pack.state == "unavailable":
+        return []
+    rows = _lessons(pack, session)
+    if pack.format_version == 1:
+        return [ChapterRead(id=None, title=None, pages=[_page_state(row) for row in rows])]
+    states = {row.lesson_id: _page_state(row) for row in rows}
+    return [
+        ChapterRead(
+            id=chapter.id,
+            title=chapter.title,
+            pages=[
+                states[page.id]
+                if isinstance(page, LessonPage)
+                else PageStateRead(
+                    kind="prose",
+                    id=page.id,
+                    title=page.title,
+                    state=None,
+                    failing_ply=None,
+                    reason=None,
+                    failing_answer=None,
+                )
+                for page in chapter.pages
+            ],
+        )
+        for chapter in _course(pack).chapters
+    ]
+
+
+def _concepts(ids: list[str]) -> list[ConceptRead]:
+    graph = load_concept_graph()
+    reads = []
+    for concept_id in ids:
+        view = concept_view(graph, concept_id)
+        reads.append(
+            ConceptRead(
+                id=view.concept.id,
+                name=view.concept.name,
+                status=view.concept.status,
+                replaced_by=[ConceptNameRead(id=c.id, name=c.name) for c in view.replaced_by],
+                prefer=[ConceptNameRead(id=c.id, name=c.name) for c in view.prefer],
+            )
+        )
+    return reads
+
+
+def _prerequisites(document: CoursePackDocument, ids: list[str]) -> list[PrerequisiteRead]:
+    return [
+        PrerequisiteRead(
+            **concept.model_dump(),
+            taught_in=[
+                PageLinkRead(id=page.id, title=page.title)
+                for page in teaching_pages(document, concept.id)
+            ],
+        )
+        for concept in _concepts(ids)
+    ]
+
+
+def _licence(
+    document: CoursePackDocument, chapter: Chapter, page: ProsePage | LessonPage
+) -> LicenceRead:
+    licence = licence_for(document, chapter, page)
+    return LicenceRead(
+        licence=licence.licence,
+        licence_from=licence.licence_from,
+        attribution=licence.attribution,
+        source=licence.source,
+    )
+
+
 def _read(pack: LessonPack, session: Session, kept: set[UUID] | None = None) -> PackRead:
     return PackRead(
         id=pack.pack_id,
@@ -148,20 +349,11 @@ def _read(pack: LessonPack, session: Session, kept: set[UUID] | None = None) -> 
         sha256=pack.sha256,
         format_version=pack.format_version,
         file_kept=pack.id in (_kept_files([pack], session) if kept is None else kept),
+        attribution=None if pack.format_version == 1 else _course(pack).attribution,
         installed_at=pack.installed_at.replace(tzinfo=UTC),
         state=pack.state,
         reason=pack.reason,
-        lessons=[
-            LessonStateRead(
-                id=lesson.lesson_id,
-                title=lesson.title,
-                state=lesson.state,
-                failing_ply=lesson.failing_ply,
-                reason=lesson.reason,
-            )
-            for lesson in _lessons(pack, session)
-            if pack.state != "unavailable"
-        ],
+        chapters=_outline(pack, session),
     )
 
 
@@ -226,11 +418,6 @@ async def install_pack(request: Request, session: Session = Depends(get_session)
     except (ValueError, ValidationError) as error:
         detail = str(error).encode("utf-8", errors="backslashreplace").decode("utf-8")
         raise HTTPException(status_code=422, detail=detail) from None
-    if not isinstance(document, LessonPackDocument):
-        # Courses read and check correctly; installing and playing them follows.
-        raise HTTPException(
-            status_code=422, detail="This version of Spot64 cannot add format 2 packs yet"
-        )
     player_id = _write_owner(request, session)
     if (
         session.exec(
@@ -264,16 +451,33 @@ async def install_pack(request: Request, session: Session = Depends(get_session)
     )
     session.add(pack)
     session.flush()
-    for position, lesson in enumerate(document.lessons):
-        session.add(
-            PackLesson(
-                pack_id=pack.id,
-                lesson_id=lesson.id,
-                position=position,
-                title=lesson.title,
-                payload=lesson.model_dump(),
+    if isinstance(document, CoursePackDocument):
+        # One row per lesson page, placed by its page's place in the file; prose pages
+        # and chapter titles are read from the kept file.
+        pages = [(chapter, page) for chapter in document.chapters for page in chapter.pages]
+        for position, (chapter, page) in enumerate(pages):
+            if isinstance(page, LessonPage):
+                session.add(
+                    PackLesson(
+                        pack_id=pack.id,
+                        lesson_id=page.id,
+                        position=position,
+                        chapter_id=chapter.id,
+                        title=page.title,
+                        payload=page.model_dump(mode="json", exclude_none=True),
+                    )
+                )
+    else:
+        for position, lesson in enumerate(document.lessons):
+            session.add(
+                PackLesson(
+                    pack_id=pack.id,
+                    lesson_id=lesson.id,
+                    position=position,
+                    title=lesson.title,
+                    payload=lesson.model_dump(),
+                )
             )
-        )
     installed_id = pack.id
     try:
         session.commit()
@@ -372,69 +576,128 @@ async def uninstall_pack(
 
 def _playable(
     pack_id: str, lesson_id: str, request: Request, session: Session
-) -> tuple[LessonPack, PackLessonDocument]:
+) -> tuple[LessonPack, PackLesson]:
+    """Only a verified lesson of a verified pack opens: every accepted answer was confirmed."""
     pack = _owned(pack_id, require_authenticated_player(request, session), session)
     lesson = session.exec(
         select(PackLesson).where(PackLesson.pack_id == pack.id, PackLesson.lesson_id == lesson_id)
     ).one_or_none()
     if lesson is None or pack.state != "verified" or lesson.state != "verified":
         raise HTTPException(status_code=404, detail="Verified pack lesson not found")
-    return pack, PackLessonDocument.model_validate(lesson.payload)
+    return pack, lesson
+
+
+def _chapter_of(document: CoursePackDocument, page_id: str) -> Chapter:
+    found = find_page(document, page_id)
+    if found is None:
+        raise RuntimeError("An installed page is always in its pack's kept file")
+    return found[0]
 
 
 @router.get("/{pack_id}/lessons/{lesson_id}", response_model=LessonRead)
 def get_lesson(
     pack_id: str, lesson_id: str, request: Request, session: Session = Depends(get_session)
 ) -> LessonRead:
-    pack, lesson = _playable(pack_id, lesson_id, request, session)
+    pack, row = _playable(pack_id, lesson_id, request, session)
+    if pack.format_version == 1:
+        lesson = PackLessonDocument.model_validate(row.payload)
+        return LessonRead(
+            id=lesson.id,
+            title=lesson.title,
+            pack_id=pack.pack_id,
+            pack_title=pack.title,
+            author=pack.author,
+            chapter_title=None,
+            fen=lesson.fen,
+            objective=lesson.objective,
+            themes=lesson.themes,
+            concepts=[],
+            prerequisites=[],
+            licence=LicenceRead(
+                licence=pack.licence, licence_from="pack", attribution=None, source=pack.source
+            ),
+        )
+    # Play uses the lesson exactly as it was checked; the kept file supplies its chapter.
+    page = LessonPage.model_validate(row.payload)
+    document = _course(pack)
+    chapter = _chapter_of(document, page.id)
     return LessonRead(
-        id=lesson.id,
-        title=lesson.title,
+        id=page.id,
+        title=page.title,
         pack_id=pack.pack_id,
         pack_title=pack.title,
         author=pack.author,
-        fen=lesson.fen,
-        objective=lesson.objective,
-        themes=lesson.themes,
+        chapter_title=chapter.title,
+        fen=page.fen,
+        objective=page.objective,
+        themes=[],
+        concepts=_concepts(page.concepts),
+        prerequisites=_prerequisites(document, page.prerequisites),
+        licence=_licence(document, chapter, page),
     )
 
 
-@router.post("/{pack_id}/lessons/{lesson_id}/check", response_model=MoveRead)
-def check_move(
-    pack_id: str,
-    lesson_id: str,
-    body: MoveCheck,
-    request: Request,
-    session: Session = Depends(get_session),
-) -> MoveRead:
-    _, lesson = _playable(pack_id, lesson_id, request, session)
-    if body.ply >= len(lesson.solution):
-        raise HTTPException(status_code=422, detail="Solver ply is outside the lesson")
+@router.get("/{pack_id}/pages/{page_id}", response_model=ProsePageRead)
+def get_page(
+    pack_id: str, page_id: str, request: Request, session: Session = Depends(get_session)
+) -> ProsePageRead:
+    """A prose page is the author's text; it opens once its pack's check has finished."""
+    pack = _owned(pack_id, require_authenticated_player(request, session), session)
+    if pack.format_version != 2 or pack.state != "verified":
+        raise HTTPException(status_code=404, detail="Prose page of a verified pack not found")
+    document = _course(pack)
+    found = find_page(document, page_id)
+    page = None if found is None else found[1]
+    if found is None or not isinstance(page, ProsePage):
+        raise HTTPException(status_code=404, detail="Prose page of a verified pack not found")
+    chapter = found[0]
+    return ProsePageRead(
+        id=page.id,
+        title=page.title,
+        pack_id=pack.pack_id,
+        pack_title=pack.title,
+        author=pack.author,
+        chapter_title=chapter.title,
+        blocks=[
+            BlockRead(text=None, fen=block.fen, caption=block.caption)
+            if isinstance(block, DiagramBlock)
+            else BlockRead(text=block.text, fen=None, caption=None)
+            for block in page.blocks
+        ],
+        concepts=_concepts(page.concepts),
+        prerequisites=_prerequisites(document, page.prerequisites),
+        licence=_licence(document, chapter, page),
+    )
+
+
+def _refused(fen: str, ply: int, hints: list[str]) -> MoveRead:
+    return MoveRead(
+        accepted=False,
+        fen=fen,
+        ply=ply,
+        reply=None,
+        complete=False,
+        hints=hints,
+        explanation=None,
+        answer=None,
+        comment=None,
+        also_accepted=[],
+    )
+
+
+def _check_line(lesson: PackLessonDocument, body: MoveCheck) -> MoveRead:
+    ply = len(body.played)
+    if ply >= len(lesson.solution) or body.played != lesson.solution[:ply]:
+        raise HTTPException(status_code=422, detail="These moves are not on the lesson's line")
     board = chess.Board(lesson.fen)
-    for move in lesson.solution[: body.ply]:
+    for move in body.played:
         board.push_uci(move)
     if body.hint:
-        return MoveRead(
-            accepted=False,
-            fen=board.fen(),
-            ply=body.ply,
-            reply=None,
-            complete=False,
-            hints=lesson.hints,
-            explanation=None,
-        )
-    if body.move != lesson.solution[body.ply]:
-        return MoveRead(
-            accepted=False,
-            fen=board.fen(),
-            ply=body.ply,
-            reply=None,
-            complete=False,
-            hints=[],
-            explanation=None,
-        )
+        return _refused(board.fen(), ply, lesson.hints)
+    if body.move != lesson.solution[ply]:
+        return _refused(board.fen(), ply, [])
     board.push_uci(body.move)
-    next_ply = body.ply + 1
+    next_ply = ply + 1
     reply = lesson.solution[next_ply] if next_ply < len(lesson.solution) else None
     if reply is not None:
         board.push_uci(reply)
@@ -448,4 +711,55 @@ def check_move(
         complete=complete,
         hints=[],
         explanation=lesson.explanation if complete else None,
+        answer=None,
+        comment=None,
+        also_accepted=[],
     )
+
+
+def _check_tree(lesson: LessonPage, body: MoveCheck) -> MoveRead:
+    step = follow(lesson, body.played)
+    if step is None:
+        raise HTTPException(status_code=422, detail="These moves are not on the lesson's lines")
+    ply = len(body.played)
+    if body.hint:
+        return _refused(step.board.fen(), ply, lesson.hints)
+    taken = next((answer for answer in step.answers if answer.move == body.move), None)
+    if taken is None:
+        return _refused(step.board.fen(), ply, [])
+    board = step.board.copy(stack=False)
+    board.push_uci(taken.move)
+    if taken.reply is not None:
+        board.push_uci(taken.reply)
+    complete = taken.then is None
+    passed = [*step.passed, (step.board, step.answers, taken)]
+    return MoveRead(
+        accepted=True,
+        fen=board.fen(),
+        ply=ply + (1 if taken.reply is None else 2),
+        reply=taken.reply,
+        complete=complete,
+        hints=[],
+        explanation=lesson.explanation if complete else None,
+        answer=taken.id,
+        comment=taken.comment,
+        also_accepted=[
+            AlternativeRead(ply=a.ply, move=a.move, san=a.san, comment=a.comment)
+            for a in (alternatives(passed) if complete else [])
+        ],
+    )
+
+
+@router.post("/{pack_id}/lessons/{lesson_id}/check", response_model=MoveRead)
+def check_move(
+    pack_id: str,
+    lesson_id: str,
+    body: MoveCheck,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> MoveRead:
+    """Stateless: the client sends the moves played so far, the server walks the lesson."""
+    pack, row = _playable(pack_id, lesson_id, request, session)
+    if pack.format_version == 1:
+        return _check_line(PackLessonDocument.model_validate(row.payload), body)
+    return _check_tree(LessonPage.model_validate(row.payload), body)

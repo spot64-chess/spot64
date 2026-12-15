@@ -74,6 +74,41 @@
         "title": "AccuracyFigure",
         "type": "object"
       },
+      "AlternativeRead": {
+        "properties": {
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "move": {
+            "title": "Move",
+            "type": "string"
+          },
+          "ply": {
+            "title": "Ply",
+            "type": "integer"
+          },
+          "san": {
+            "title": "San",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ply",
+          "move",
+          "san",
+          "comment"
+        ],
+        "title": "AlternativeRead",
+        "type": "object"
+      },
       "AnalysisExplanationClaim": {
         "properties": {
           "evidence_ref": {
@@ -517,6 +552,50 @@
         "title": "AttemptRead",
         "type": "object"
       },
+      "BlockRead": {
+        "properties": {
+          "caption": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caption"
+          },
+          "fen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fen"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "text",
+          "fen",
+          "caption"
+        ],
+        "title": "BlockRead",
+        "type": "object"
+      },
       "BlockingGameRead": {
         "additionalProperties": false,
         "description": "The earliest game that holds the observation window back.",
@@ -938,6 +1017,46 @@
         "title": "CentipawnEvaluation",
         "type": "object"
       },
+      "ChapterRead": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/PageStateRead"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "pages"
+        ],
+        "title": "ChapterRead",
+        "type": "object"
+      },
       "CoachDashboard": {
         "properties": {
           "coach_id": {
@@ -1100,6 +1219,69 @@
           "fen_b"
         ],
         "title": "ComparePositionsCommand",
+        "type": "object"
+      },
+      "ConceptNameRead": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ConceptNameRead",
+        "type": "object"
+      },
+      "ConceptRead": {
+        "description": "A concept as the shipped graph has it now; a pointer is never followed on its own.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "prefer": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptNameRead"
+            },
+            "title": "Prefer",
+            "type": "array"
+          },
+          "replaced_by": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptNameRead"
+            },
+            "title": "Replaced By",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "deprecated",
+              "retired"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "replaced_by",
+          "prefer"
+        ],
+        "title": "ConceptRead",
         "type": "object"
       },
       "CriticalInterruptionRead": {
@@ -4137,6 +4319,24 @@
             "title": "Author",
             "type": "string"
           },
+          "chapter_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chapter Title"
+          },
+          "concepts": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptRead"
+            },
+            "title": "Concepts",
+            "type": "array"
+          },
           "fen": {
             "title": "Fen",
             "type": "string"
@@ -4144,6 +4344,9 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "licence": {
+            "$ref": "#/components/schemas/LicenceRead"
           },
           "objective": {
             "title": "Objective",
@@ -4156,6 +4359,13 @@
           "pack_title": {
             "title": "Pack Title",
             "type": "string"
+          },
+          "prerequisites": {
+            "items": {
+              "$ref": "#/components/schemas/PrerequisiteRead"
+            },
+            "title": "Prerequisites",
+            "type": "array"
           },
           "themes": {
             "items": {
@@ -4175,9 +4385,13 @@
           "pack_id",
           "pack_title",
           "author",
+          "chapter_title",
           "fen",
           "objective",
-          "themes"
+          "themes",
+          "concepts",
+          "prerequisites",
+          "licence"
         ],
         "title": "LessonRead",
         "type": "object"
@@ -4348,24 +4562,10 @@
         "title": "LessonSpec",
         "type": "object"
       },
-      "LessonStateRead": {
+      "LicenceRead": {
+        "description": "The author's declaration that applies, worked out for display, never written back.",
         "properties": {
-          "failing_ply": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Failing Ply"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "reason": {
+          "attribution": {
             "anyOf": [
               {
                 "type": "string"
@@ -4374,25 +4574,40 @@
                 "type": "null"
               }
             ],
-            "title": "Reason"
+            "title": "Attribution"
           },
-          "state": {
-            "title": "State",
+          "licence": {
+            "title": "Licence",
             "type": "string"
           },
-          "title": {
-            "title": "Title",
+          "licence_from": {
+            "enum": [
+              "page",
+              "chapter",
+              "pack"
+            ],
+            "title": "Licence From",
             "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
           }
         },
         "required": [
-          "id",
-          "title",
-          "state",
-          "failing_ply",
-          "reason"
+          "licence",
+          "licence_from",
+          "attribution",
+          "source"
         ],
-        "title": "LessonStateRead",
+        "title": "LicenceRead",
         "type": "object"
       },
       "LineEvaluationChange": {
@@ -4827,16 +5042,16 @@
             ],
             "title": "Move"
           },
-          "ply": {
-            "maximum": 4.0,
-            "minimum": 0.0,
-            "title": "Ply",
-            "type": "integer"
+          "played": {
+            "items": {
+              "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Played",
+            "type": "array"
           }
         },
-        "required": [
-          "ply"
-        ],
         "title": "MoveCheck",
         "type": "object"
       },
@@ -5001,6 +5216,35 @@
             "title": "Accepted",
             "type": "boolean"
           },
+          "also_accepted": {
+            "items": {
+              "$ref": "#/components/schemas/AlternativeRead"
+            },
+            "title": "Also Accepted",
+            "type": "array"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
           "complete": {
             "title": "Complete",
             "type": "boolean"
@@ -5050,7 +5294,10 @@
           "reply",
           "complete",
           "hints",
-          "explanation"
+          "explanation",
+          "answer",
+          "comment",
+          "also_accepted"
         ],
         "title": "MoveRead",
         "type": "object"
@@ -5613,9 +5860,27 @@
       },
       "PackRead": {
         "properties": {
+          "attribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution"
+          },
           "author": {
             "title": "Author",
             "type": "string"
+          },
+          "chapters": {
+            "items": {
+              "$ref": "#/components/schemas/ChapterRead"
+            },
+            "title": "Chapters",
+            "type": "array"
           },
           "description": {
             "anyOf": [
@@ -5644,13 +5909,6 @@
             "format": "date-time",
             "title": "Installed At",
             "type": "string"
-          },
-          "lessons": {
-            "items": {
-              "$ref": "#/components/schemas/LessonStateRead"
-            },
-            "title": "Lessons",
-            "type": "array"
           },
           "licence": {
             "title": "Licence",
@@ -5706,12 +5964,106 @@
           "sha256",
           "format_version",
           "file_kept",
+          "attribution",
           "installed_at",
           "state",
           "reason",
-          "lessons"
+          "chapters"
         ],
         "title": "PackRead",
+        "type": "object"
+      },
+      "PageLinkRead": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "PageLinkRead",
+        "type": "object"
+      },
+      "PageStateRead": {
+        "properties": {
+          "failing_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failing Answer"
+          },
+          "failing_ply": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failing Ply"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "prose",
+              "lesson"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "title",
+          "state",
+          "failing_ply",
+          "reason",
+          "failing_answer"
+        ],
+        "title": "PageStateRead",
         "type": "object"
       },
       "PaginatedResponse_GameRead_": {
@@ -7293,6 +7645,58 @@
         "title": "PositionRead",
         "type": "object"
       },
+      "PrerequisiteRead": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "prefer": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptNameRead"
+            },
+            "title": "Prefer",
+            "type": "array"
+          },
+          "replaced_by": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptNameRead"
+            },
+            "title": "Replaced By",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "deprecated",
+              "retired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "taught_in": {
+            "items": {
+              "$ref": "#/components/schemas/PageLinkRead"
+            },
+            "title": "Taught In",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "replaced_by",
+          "prefer",
+          "taught_in"
+        ],
+        "title": "PrerequisiteRead",
+        "type": "object"
+      },
       "ProfileInsightsRead": {
         "properties": {
           "colours": {
@@ -7408,6 +7812,72 @@
           "deleted_session_ids"
         ],
         "title": "ProgressResetRead",
+        "type": "object"
+      },
+      "ProsePageRead": {
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/BlockRead"
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
+          "chapter_title": {
+            "title": "Chapter Title",
+            "type": "string"
+          },
+          "concepts": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptRead"
+            },
+            "title": "Concepts",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "licence": {
+            "$ref": "#/components/schemas/LicenceRead"
+          },
+          "pack_id": {
+            "title": "Pack Id",
+            "type": "string"
+          },
+          "pack_title": {
+            "title": "Pack Title",
+            "type": "string"
+          },
+          "prerequisites": {
+            "items": {
+              "$ref": "#/components/schemas/PrerequisiteRead"
+            },
+            "title": "Prerequisites",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "pack_id",
+          "pack_title",
+          "author",
+          "chapter_title",
+          "blocks",
+          "concepts",
+          "prerequisites",
+          "licence"
+        ],
+        "title": "ProsePageRead",
         "type": "object"
       },
       "PuzzleDailyRead": {
@@ -11937,6 +12407,7 @@
     },
     "/v1/lesson-packs/{pack_id}/lessons/{lesson_id}/check": {
       "post": {
+        "description": "Stateless: the client sends the moves played so far, the server walks the lesson.",
         "operationId": "check_move_v1_lesson_packs__pack_id__lessons__lesson_id__check_post",
         "parameters": [
           {
@@ -11991,6 +12462,58 @@
           }
         },
         "summary": "Check Move",
+        "tags": [
+          "lesson-packs"
+        ]
+      }
+    },
+    "/v1/lesson-packs/{pack_id}/pages/{page_id}": {
+      "get": {
+        "description": "A prose page is the author's text; it opens once its pack's check has finished.",
+        "operationId": "get_page_v1_lesson_packs__pack_id__pages__page_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "page_id",
+            "required": true,
+            "schema": {
+              "title": "Page Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProsePageRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Page",
         "tags": [
           "lesson-packs"
         ]

@@ -7,6 +7,8 @@ import json
 from collections.abc import AsyncGenerator, Generator
 from contextlib import asynccontextmanager
 from hashlib import sha256
+from pathlib import Path
+from shutil import which
 from typing import Any, cast
 from uuid import UUID
 
@@ -21,7 +23,10 @@ from spot64.chess.analysis.models import EngineAnalysis
 from spot64.lesson_packs.models import LessonPack, PackLesson
 from spot64.lesson_packs.schema import CoursePackDocument, parse_pack
 from spot64.lesson_packs.service import UNCONFIRMED, fail_interrupted_packs, verify_pack
+from spot64.providers.stockfish.adapter import StockfishConfig
 from spot64.providers.stockfish.pool import EnginePoolManager
+
+EXAMPLE = Path(__file__).parents[2] / "docs/course-pack-example.json"
 
 START = chess.STARTING_FEN
 AFTER_E4_E5 = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
@@ -273,6 +278,31 @@ async def test_an_interrupted_check_never_leaves_a_lesson_verified(pack_engine: 
     row = lessons(pack_engine, pack_id)["interrupted"]
     assert (row.state, row.answers) == ("pending", None)
     assert pack_state(pack_engine, pack_id) == "failed"
+
+
+@pytest.mark.asyncio
+async def test_documented_course_with_real_stockfish(pack_engine: Engine) -> None:
+    config = StockfishConfig()
+    if which(config.binary_path) is None:
+        pytest.skip("Stockfish binary is required for the real course fixture")
+    pack_id = install(pack_engine, EXAMPLE.read_bytes())
+    manager = EnginePoolManager(config, interactive_concurrency=1, batch_concurrency=1)
+    try:
+        await verify_pack(pack_engine, pack_id, manager)
+    finally:
+        await manager.close()
+    assert pack_state(pack_engine, pack_id) == "verified"
+    rows = lessons(pack_engine, pack_id)
+    assert {lesson_id: row.state for lesson_id, row in rows.items()} == {
+        "two-queen-mates": "verified",
+        "rejected-stalemate": "rejected",
+        "king-and-rook": "verified",
+    }
+    assert results(rows["rejected-stalemate"]) == [
+        ("qg7", "verified", None),
+        ("qe6", "rejected", 1),
+    ]
+    assert [state for _, state, _ in results(rows["king-and-rook"])] == ["verified"] * 4
 
 
 @pytest.mark.asyncio
