@@ -1,0 +1,1481 @@
+{
+  "format": "concept-graph/1",
+  "version": "1.0.0",
+  "areas": [
+    {
+      "id": "basics",
+      "name": "Basics"
+    },
+    {
+      "id": "threats",
+      "name": "Threats"
+    },
+    {
+      "id": "calculation",
+      "name": "Calculation"
+    },
+    {
+      "id": "tactics",
+      "name": "Tactics"
+    },
+    {
+      "id": "checkmate",
+      "name": "Checkmate patterns"
+    },
+    {
+      "id": "king",
+      "name": "King safety and attack"
+    },
+    {
+      "id": "opening",
+      "name": "Opening"
+    },
+    {
+      "id": "pawns",
+      "name": "Pawns"
+    },
+    {
+      "id": "positional",
+      "name": "Positional play"
+    },
+    {
+      "id": "endgame",
+      "name": "Endgame"
+    }
+  ],
+  "concepts": [
+    {
+      "id": "piece_value",
+      "name": "Piece values",
+      "definition": "The usual exchange values of the pieces: pawn 1, knight 3, bishop 3, rook 5 and queen 9. Adding them up tells which side is ahead in material and whether a trade gains or loses.",
+      "area": "basics",
+      "since": "1.0.0"
+    },
+    {
+      "id": "attack_and_defence",
+      "name": "Attack and defence",
+      "definition": "A piece attacks every square it could capture on and defends every friendly piece it could recapture. Counting the attackers and defenders of a piece tells whether it can be won.",
+      "area": "basics",
+      "since": "1.0.0"
+    },
+    {
+      "id": "exchange",
+      "name": "Exchanges",
+      "definition": "A series of captures on one square. Whether it wins material depends on the values of the pieces taken and on which side captures last.",
+      "area": "basics",
+      "since": "1.0.0",
+      "prerequisites": [
+        "piece_value",
+        "attack_and_defence"
+      ]
+    },
+    {
+      "id": "check",
+      "name": "Check",
+      "definition": "A move that attacks the opposing king. The side in check must answer at once by moving the king, capturing the checking piece or blocking the line of the check.",
+      "area": "basics",
+      "since": "1.0.0",
+      "prerequisites": [
+        "attack_and_defence"
+      ]
+    },
+    {
+      "id": "checkmate",
+      "name": "Checkmate",
+      "definition": "A check that cannot be answered. It ends the game, and the side that is checkmated loses.",
+      "area": "basics",
+      "since": "1.0.0",
+      "prerequisites": [
+        "check"
+      ]
+    },
+    {
+      "id": "stalemate",
+      "name": "Stalemate",
+      "definition": "The side to move is not in check but has no legal move. The game ends in a draw.",
+      "area": "basics",
+      "since": "1.0.0",
+      "prerequisites": [
+        "check"
+      ]
+    },
+    {
+      "id": "castling",
+      "name": "Castling",
+      "definition": "A move of the king and a rook together: the king moves two squares toward the rook, and the rook goes to the square the king crossed. Neither may have moved before, the squares between them must be empty, and the king may not be in check, pass through an attacked square or land on one.",
+      "area": "basics",
+      "since": "1.0.0",
+      "prerequisites": [
+        "check"
+      ]
+    },
+    {
+      "id": "en_passant",
+      "name": "En passant",
+      "definition": "When a pawn moves two squares from its starting square and lands beside an enemy pawn, that enemy pawn may capture it as if it had moved only one square. The capture is allowed only on the very next move.",
+      "area": "basics",
+      "since": "1.0.0"
+    },
+    {
+      "id": "hanging_piece",
+      "name": "Hanging piece",
+      "definition": "A piece that can be captured without the capturing side losing material in return, because it is undefended or not defended enough. It covers both the player's own pieces and the opponent's.",
+      "area": "threats",
+      "since": "1.0.0",
+      "prerequisites": [
+        "exchange"
+      ]
+    },
+    {
+      "id": "trapped_piece",
+      "name": "Trapped piece",
+      "definition": "A piece that is attacked, or will be, and has no safe square to move to, so it can be won.",
+      "area": "threats",
+      "since": "1.0.0",
+      "prerequisites": [
+        "hanging_piece"
+      ]
+    },
+    {
+      "id": "opponent_threat",
+      "name": "The opponent's threat",
+      "definition": "What the opponent's last move threatens to do next, such as win material, give a strong check or mate. Noticing it before choosing a reply.",
+      "area": "threats",
+      "since": "1.0.0",
+      "prerequisites": [
+        "attack_and_defence"
+      ]
+    },
+    {
+      "id": "mate_threat",
+      "name": "Mate threat",
+      "definition": "A threat to give checkmate within a few moves unless the other side prevents it.",
+      "area": "threats",
+      "since": "1.0.0",
+      "prerequisites": [
+        "checkmate",
+        "opponent_threat"
+      ]
+    },
+    {
+      "id": "forcing_moves",
+      "name": "Forcing moves",
+      "definition": "Checks, captures and threats: moves the opponent has to answer. Looking at them first when choosing a move finds most tactics.",
+      "area": "calculation",
+      "since": "1.0.0",
+      "prerequisites": [
+        "check",
+        "attack_and_defence"
+      ]
+    },
+    {
+      "id": "calculating_to_the_end",
+      "name": "Calculating to the end",
+      "definition": "Following a line until the position is quiet and the opponent's best replies have been considered, instead of stopping as soon as the line looks good.",
+      "area": "calculation",
+      "since": "1.0.0",
+      "prerequisites": [
+        "forcing_moves"
+      ]
+    },
+    {
+      "id": "in_between_move",
+      "name": "In-between move",
+      "definition": "Instead of the expected move, such as a recapture, first playing a forcing move the opponent must answer, then making the expected move under better conditions.",
+      "area": "calculation",
+      "since": "1.0.0",
+      "prerequisites": [
+        "forcing_moves"
+      ]
+    },
+    {
+      "id": "quiet_move",
+      "name": "Quiet move",
+      "definition": "A move that neither checks, captures nor threatens a piece directly, yet wins or holds because of what it prepares or prevents.",
+      "area": "calculation",
+      "since": "1.0.0",
+      "prerequisites": [
+        "forcing_moves"
+      ]
+    },
+    {
+      "id": "defensive_move",
+      "name": "Defensive move",
+      "definition": "The move that meets the opponent's threat, keeping material or preventing mate, when other moves lose.",
+      "area": "calculation",
+      "since": "1.0.0",
+      "prerequisites": [
+        "opponent_threat"
+      ]
+    },
+    {
+      "id": "double_attack",
+      "name": "Double attack",
+      "definition": "One move that makes two threats at once, so the opponent can usually answer only one of them.",
+      "area": "tactics",
+      "since": "1.0.0",
+      "prerequisites": [
+        "attack_and_defence"
+      ]
+    },
+    {
+      "id": "fork",
+      "name": "Fork",
+      "definition": "A double attack by a single piece on two or more enemy pieces, or on a piece and the king.",
+      "area": "tactics",
+      "since": "1.0.0",
+      "prerequisites": [
+        "double_attack"
+      ]
+    },
+    {
+      "id": "pin",
+      "name": "Pin",
+      "definition": "A bishop, rook or queen attacks an enemy piece that cannot move without exposing a more valuable piece, or its king, standing behind it on the same line.",
+      "area": "tactics",
+      "since": "1.0.0",
+      "prerequisites": [
+        "piece_value",
+        "attack_and_defence"
+      ]
+    },
+    {
+      "id": "skewer",
+      "name": "Skewer",
+      "definition": "A bishop, rook or queen attacks a valuable enemy piece; when that piece moves away, a piece standing behind it on the same line can be captured.",
+      "area": "tactics",
+      "since": "1.0.0",
+      "prerequisites": [
+        "piece_value",
+        "attack_and_defence"
+      ]
+    },
+    {
+      "id": "x_ray",
+      "name": "X-ray",
+      "definition": "A bishop, rook or queen acts through an enemy piece standing on its line: it attacks or defends the square behind that piece once the piece moves or is captured.",
+      "area": "tactics",
+      "since": "1.0.0",
+      "prerequisites": [
+        "attack_and_defence"
+      ]
+    },
+    {
+      "id": "discovered_attack",
+      "name": "Discovered attack",
+      "definition": "Moving a piece out of the way opens a line for a friendly bishop, rook or queen behind it, which then attacks an enemy piece. The piece that moved can make a threat of its own at the same time.",
+      "area": "tactics",
+      "since": "1.0.0",
+      "prerequisites": [
+        "double_attack"
+      ]
+    },
+    {
+      "id": "discovered_check",
+      "name": "Discovered check",
+      "definition": "A discovered attack in which the opened line gives check.",
+      "area": "tactics",
+      "since": "1.0.0",
+      "prerequisites": [
+        "discovered_attack",
+        "check"
+      ]
+    },
+    {
+      "id": "double_check",
+      "name": "Double check",
+      "definition": "A move that gives check with two pieces at once. Only a king move can answer it.",
+      "area": "tactics",
+      "since": "1.0.0",
+      "prerequisites": [
+        "discovered_check"
+      ]
+    },
+    {
+      "id": "overloading",
+      "name": "Overloading",
+      "definition": "A piece has two defensive duties and cannot carry out both, so making it fulfil one wins what the other protected.",
+      "area": "tactics",
+      "since": "1.0.0",
+      "prerequisites": [
+        "attack_and_defence"
+      ]
+    },
+    {
+      "id": "removing_the_defender",
+      "name": "Removing the defender",
+      "definition": "Capturing or exchanging off the piece that defends something, so that what it defended can then be won.",
+      "area": "tactics",
+      "since": "1.0.0",
+      "prerequisites": [
+        "exchange"
+      ]
+    },
+    {
+      "id": "deflection",
+      "name": "Deflection",
+      "definition": "Forcing a defending piece away from the square or line it guards, usually with a capture, a check or a sacrifice.",
+      "area": "tactics",
+      "since": "1.0.0",
+      "prerequisites": [
+        "forcing_moves"
+      ]
+    },
+    {
+      "id": "attraction",
+      "name": "Attraction",
+      "definition": "Forcing an enemy piece, often the king, onto a particular square, usually with a sacrifice, where it can then be attacked.",
+      "area": "tactics",
+      "since": "1.0.0",
+      "prerequisites": [
+        "forcing_moves",
+        "sacrifice"
+      ]
+    },
+    {
+      "id": "interference",
+      "name": "Interference",
+      "definition": "Placing a piece on the line between an enemy piece and what it defends, cutting the connection between them.",
+      "area": "tactics",
+      "since": "1.0.0",
+      "prerequisites": [
+        "attack_and_defence"
+      ]
+    },
+    {
+      "id": "clearance",
+      "name": "Clearance",
+      "definition": "Moving a piece off a square or line, often with a threat, so that another friendly piece can use it.",
+      "area": "tactics",
+      "since": "1.0.0",
+      "prerequisites": [
+        "forcing_moves"
+      ]
+    },
+    {
+      "id": "sacrifice",
+      "name": "Sacrifice",
+      "definition": "Deliberately giving up material in return for an attack, a better position or more material later.",
+      "area": "tactics",
+      "since": "1.0.0",
+      "prerequisites": [
+        "piece_value"
+      ]
+    },
+    {
+      "id": "back_rank_mate",
+      "name": "Back-rank mate",
+      "definition": "A rook or queen gives checkmate along the king's home rank, while the king's own pawns or pieces block its way forward.",
+      "area": "checkmate",
+      "since": "1.0.0",
+      "prerequisites": [
+        "checkmate"
+      ]
+    },
+    {
+      "id": "smothered_mate",
+      "name": "Smothered mate",
+      "definition": "A knight gives checkmate to a king that cannot move because its own pieces surround it.",
+      "area": "checkmate",
+      "since": "1.0.0",
+      "prerequisites": [
+        "checkmate"
+      ]
+    },
+    {
+      "id": "mating_patterns",
+      "name": "Mating patterns",
+      "definition": "Recognisable arrangements of pieces around a king that give checkmate and recur from game to game, such as two bishops on crossing diagonals or a queen supported next to the king.",
+      "area": "checkmate",
+      "since": "1.0.0",
+      "prerequisites": [
+        "checkmate"
+      ]
+    },
+    {
+      "id": "basic_mates",
+      "name": "Basic mates",
+      "definition": "Forcing checkmate against a lone king with king and queen, or king and rook, by driving the enemy king to the edge of the board without allowing stalemate.",
+      "area": "checkmate",
+      "since": "1.0.0",
+      "prerequisites": [
+        "checkmate",
+        "stalemate"
+      ]
+    },
+    {
+      "id": "king_safety",
+      "name": "King safety",
+      "definition": "Keeping the king sheltered: castling in time, keeping the pawns in front of it, and not opening files or diagonals toward it while the opponent can use them.",
+      "area": "king",
+      "since": "1.0.0",
+      "prerequisites": [
+        "castling",
+        "attack_and_defence"
+      ]
+    },
+    {
+      "id": "king_attack",
+      "name": "King attack",
+      "definition": "Bringing pieces and pawns against the enemy king to break its shelter and give mate or win material.",
+      "area": "king",
+      "since": "1.0.0",
+      "prerequisites": [
+        "king_safety"
+      ]
+    },
+    {
+      "id": "development",
+      "name": "Development",
+      "definition": "Bringing the knights and bishops off their starting squares early, without moving the same piece again and again or spending many moves on pawns.",
+      "area": "opening",
+      "since": "1.0.0"
+    },
+    {
+      "id": "centre_control",
+      "name": "Centre control",
+      "definition": "Occupying or attacking the central squares d4, d5, e4 and e5, so that one's own pieces have room and the opponent's do not.",
+      "area": "opening",
+      "since": "1.0.0",
+      "prerequisites": [
+        "attack_and_defence"
+      ]
+    },
+    {
+      "id": "pawn_promotion",
+      "name": "Pawn promotion",
+      "definition": "A pawn that reaches the last rank becomes a queen, rook, bishop or knight. The threat of promotion often decides a position.",
+      "area": "pawns",
+      "since": "1.0.0"
+    },
+    {
+      "id": "passed_pawn",
+      "name": "Passed pawn",
+      "definition": "A pawn with no enemy pawn in front of it on its own file or on either neighbouring file, so no pawn can stop it on its way to promotion.",
+      "area": "pawns",
+      "since": "1.0.0",
+      "prerequisites": [
+        "pawn_promotion"
+      ]
+    },
+    {
+      "id": "isolated_pawn",
+      "name": "Isolated pawn",
+      "definition": "A pawn with no pawn of its own colour on either neighbouring file, so no pawn can defend it.",
+      "area": "pawns",
+      "since": "1.0.0"
+    },
+    {
+      "id": "doubled_pawns",
+      "name": "Doubled pawns",
+      "definition": "Two pawns of the same colour on the same file.",
+      "area": "pawns",
+      "since": "1.0.0"
+    },
+    {
+      "id": "backward_pawn",
+      "name": "Backward pawn",
+      "definition": "A pawn behind the pawns of its own colour on the neighbouring files that cannot advance safely, because an enemy pawn controls the square in front of it and no pawn of its own can support it.",
+      "area": "pawns",
+      "since": "1.0.0",
+      "prerequisites": [
+        "attack_and_defence"
+      ]
+    },
+    {
+      "id": "blockade",
+      "name": "Blockade",
+      "definition": "Stopping a passed pawn by placing a piece on the square in front of it.",
+      "area": "pawns",
+      "since": "1.0.0",
+      "prerequisites": [
+        "passed_pawn"
+      ]
+    },
+    {
+      "id": "weak_square",
+      "name": "Weak square",
+      "definition": "A square in one side's half of the board that its own pawns can no longer defend, so an enemy piece may settle there.",
+      "area": "positional",
+      "since": "1.0.0",
+      "prerequisites": [
+        "attack_and_defence"
+      ]
+    },
+    {
+      "id": "outpost",
+      "name": "Outpost",
+      "definition": "A square, usually in the opponent's half, defended by a friendly pawn and out of reach of enemy pawns, where a piece, often a knight, is strong.",
+      "area": "positional",
+      "since": "1.0.0",
+      "prerequisites": [
+        "weak_square"
+      ]
+    },
+    {
+      "id": "bad_bishop",
+      "name": "Bad bishop",
+      "definition": "A bishop hemmed in by pawns of its own colour fixed on squares of the bishop's colour, so it has few useful squares.",
+      "area": "positional",
+      "since": "1.0.0"
+    },
+    {
+      "id": "open_file",
+      "name": "Open file",
+      "definition": "A file with no pawns on it. Rooks and queens placed there can use the whole file.",
+      "area": "positional",
+      "since": "1.0.0"
+    },
+    {
+      "id": "half_open_file",
+      "name": "Half-open file",
+      "definition": "A file with pawns of only one colour on it. The other side's rooks and queens can use it to attack those pawns.",
+      "area": "positional",
+      "since": "1.0.0",
+      "prerequisites": [
+        "open_file"
+      ]
+    },
+    {
+      "id": "space",
+      "name": "Space",
+      "definition": "Control of more squares behind one's own pawns than the opponent controls behind theirs, which gives one's pieces more room to move.",
+      "area": "positional",
+      "since": "1.0.0"
+    },
+    {
+      "id": "prophylaxis",
+      "name": "Prophylaxis",
+      "definition": "A move made mainly to stop the opponent's plan or threat before it can be carried out.",
+      "area": "positional",
+      "since": "1.0.0",
+      "prerequisites": [
+        "opponent_threat"
+      ]
+    },
+    {
+      "id": "initiative",
+      "name": "Initiative",
+      "definition": "Making threats move after move, so the opponent must keep answering them and has no time for plans of their own.",
+      "area": "positional",
+      "since": "1.0.0",
+      "prerequisites": [
+        "forcing_moves"
+      ]
+    },
+    {
+      "id": "compensation",
+      "name": "Compensation",
+      "definition": "Advantages, such as an attack, a lead in development or more active pieces, that make up for having less material.",
+      "area": "positional",
+      "since": "1.0.0",
+      "prerequisites": [
+        "piece_value"
+      ]
+    },
+    {
+      "id": "zugzwang",
+      "name": "Zugzwang",
+      "definition": "A position in which the side to move would rather not move, because every legal move makes its position worse.",
+      "area": "endgame",
+      "since": "1.0.0"
+    }
+  ],
+  "related": [
+    [
+      "pin",
+      "skewer"
+    ],
+    [
+      "skewer",
+      "x_ray"
+    ],
+    [
+      "deflection",
+      "attraction"
+    ],
+    [
+      "overloading",
+      "deflection"
+    ],
+    [
+      "overloading",
+      "removing_the_defender"
+    ],
+    [
+      "sacrifice",
+      "compensation"
+    ],
+    [
+      "back_rank_mate",
+      "mating_patterns"
+    ],
+    [
+      "king_attack",
+      "mate_threat"
+    ],
+    [
+      "isolated_pawn",
+      "weak_square"
+    ]
+  ],
+  "links": {
+    "diagnosis_codes": {
+      "description": "Spot64's diagnosis codes (SEED_CODES in src/spot64/learning/diagnosis/taxonomy/seeds.py). A code names a mistake; its link names the idea the mistake is about.",
+      "linked": [
+        {
+          "term": "board_awareness.hanging_piece",
+          "type": "partial",
+          "concepts": [
+            "hanging_piece"
+          ],
+          "note": "The player's own pieces only."
+        },
+        {
+          "term": "threat_processing.missed_capture",
+          "type": "partial",
+          "concepts": [
+            "hanging_piece"
+          ],
+          "note": "Taking the opponent's piece only."
+        },
+        {
+          "term": "threat_processing.missed_check",
+          "type": "partial",
+          "concepts": [
+            "forcing_moves"
+          ],
+          "note": "Checks only, and only a check that wins material or mates."
+        },
+        {
+          "term": "threat_processing.missed_direct_threat",
+          "type": "partial",
+          "concepts": [
+            "opponent_threat"
+          ],
+          "note": "Threats to material one move ahead only."
+        },
+        {
+          "term": "threat_processing.allowed_mate",
+          "type": "partial",
+          "concepts": [
+            "mate_threat"
+          ],
+          "note": "Forced mates within three moves only."
+        },
+        {
+          "term": "tactics.fork.knight",
+          "type": "partial",
+          "concepts": [
+            "fork"
+          ],
+          "note": "Knight forks only."
+        },
+        {
+          "term": "tactics.pin",
+          "type": "partial",
+          "concepts": [
+            "pin"
+          ],
+          "note": "Making a pin, not exploiting one."
+        },
+        {
+          "term": "tactics.skewer",
+          "type": "exact",
+          "concepts": [
+            "skewer"
+          ]
+        },
+        {
+          "term": "tactics.discovered_attack",
+          "type": "exact",
+          "concepts": [
+            "discovered_attack"
+          ]
+        },
+        {
+          "term": "tactics.overloaded_defender",
+          "type": "exact",
+          "concepts": [
+            "overloading"
+          ]
+        },
+        {
+          "term": "tactics.back_rank",
+          "type": "exact",
+          "concepts": [
+            "back_rank_mate"
+          ]
+        },
+        {
+          "term": "calculation.stopped_too_early",
+          "type": "exact",
+          "concepts": [
+            "calculating_to_the_end"
+          ]
+        },
+        {
+          "term": "opening.delayed_development",
+          "type": "exact",
+          "concepts": [
+            "development"
+          ]
+        },
+        {
+          "term": "positional.king_safety_neglect",
+          "type": "one_to_many",
+          "concepts": [
+            "king_safety",
+            "castling"
+          ]
+        }
+      ]
+    },
+    "puzzle_themes": {
+      "description": "The imported puzzle set's theme tags, as stored on each puzzle. A tag marks puzzles whose solution shows the idea.",
+      "linked": [
+        {
+          "term": "attraction",
+          "type": "exact",
+          "concepts": [
+            "attraction"
+          ]
+        },
+        {
+          "term": "capturingDefender",
+          "type": "exact",
+          "concepts": [
+            "removing_the_defender"
+          ]
+        },
+        {
+          "term": "castling",
+          "type": "exact",
+          "concepts": [
+            "castling"
+          ]
+        },
+        {
+          "term": "clearance",
+          "type": "exact",
+          "concepts": [
+            "clearance"
+          ]
+        },
+        {
+          "term": "defensiveMove",
+          "type": "exact",
+          "concepts": [
+            "defensive_move"
+          ]
+        },
+        {
+          "term": "deflection",
+          "type": "exact",
+          "concepts": [
+            "deflection"
+          ]
+        },
+        {
+          "term": "discoveredAttack",
+          "type": "exact",
+          "concepts": [
+            "discovered_attack"
+          ]
+        },
+        {
+          "term": "discoveredCheck",
+          "type": "exact",
+          "concepts": [
+            "discovered_check"
+          ]
+        },
+        {
+          "term": "doubleCheck",
+          "type": "exact",
+          "concepts": [
+            "double_check"
+          ]
+        },
+        {
+          "term": "enPassant",
+          "type": "exact",
+          "concepts": [
+            "en_passant"
+          ]
+        },
+        {
+          "term": "fork",
+          "type": "exact",
+          "concepts": [
+            "fork"
+          ]
+        },
+        {
+          "term": "hangingPiece",
+          "type": "exact",
+          "concepts": [
+            "hanging_piece"
+          ]
+        },
+        {
+          "term": "interference",
+          "type": "exact",
+          "concepts": [
+            "interference"
+          ]
+        },
+        {
+          "term": "intermezzo",
+          "type": "exact",
+          "concepts": [
+            "in_between_move"
+          ]
+        },
+        {
+          "term": "pin",
+          "type": "exact",
+          "concepts": [
+            "pin"
+          ]
+        },
+        {
+          "term": "promotion",
+          "type": "exact",
+          "concepts": [
+            "pawn_promotion"
+          ]
+        },
+        {
+          "term": "quietMove",
+          "type": "exact",
+          "concepts": [
+            "quiet_move"
+          ]
+        },
+        {
+          "term": "sacrifice",
+          "type": "exact",
+          "concepts": [
+            "sacrifice"
+          ]
+        },
+        {
+          "term": "skewer",
+          "type": "exact",
+          "concepts": [
+            "skewer"
+          ]
+        },
+        {
+          "term": "trappedPiece",
+          "type": "exact",
+          "concepts": [
+            "trapped_piece"
+          ]
+        },
+        {
+          "term": "xRayAttack",
+          "type": "exact",
+          "concepts": [
+            "x_ray"
+          ]
+        },
+        {
+          "term": "zugzwang",
+          "type": "exact",
+          "concepts": [
+            "zugzwang"
+          ]
+        },
+        {
+          "term": "mate",
+          "type": "exact",
+          "concepts": [
+            "checkmate"
+          ]
+        },
+        {
+          "term": "backRankMate",
+          "type": "exact",
+          "concepts": [
+            "back_rank_mate"
+          ]
+        },
+        {
+          "term": "smotheredMate",
+          "type": "exact",
+          "concepts": [
+            "smothered_mate"
+          ]
+        },
+        {
+          "term": "advancedPawn",
+          "type": "one_to_many",
+          "concepts": [
+            "passed_pawn",
+            "pawn_promotion"
+          ],
+          "note": "A pawn far up the board, usually close to promoting."
+        },
+        {
+          "term": "exposedKing",
+          "type": "one_to_many",
+          "concepts": [
+            "king_safety",
+            "king_attack"
+          ],
+          "note": "Attacking a king whose shelter is gone."
+        },
+        {
+          "term": "attackingF2F7",
+          "type": "partial",
+          "concepts": [
+            "king_attack"
+          ],
+          "note": "Attacks on the square beside the uncastled king, f2 or f7."
+        },
+        {
+          "term": "kingsideAttack",
+          "type": "partial",
+          "concepts": [
+            "king_attack"
+          ],
+          "note": "Attacks on a king castled on the kingside."
+        },
+        {
+          "term": "queensideAttack",
+          "type": "partial",
+          "concepts": [
+            "king_attack"
+          ],
+          "note": "Attacks on a king castled on the queenside."
+        },
+        {
+          "term": "underPromotion",
+          "type": "partial",
+          "concepts": [
+            "pawn_promotion"
+          ],
+          "note": "Promotion to a rook, bishop or knight instead of a queen."
+        },
+        {
+          "term": "mateIn1",
+          "type": "partial",
+          "concepts": [
+            "checkmate"
+          ],
+          "note": "A forced mate in exactly 1 move."
+        },
+        {
+          "term": "mateIn2",
+          "type": "partial",
+          "concepts": [
+            "checkmate"
+          ],
+          "note": "A forced mate in exactly 2 moves."
+        },
+        {
+          "term": "mateIn3",
+          "type": "partial",
+          "concepts": [
+            "checkmate"
+          ],
+          "note": "A forced mate in exactly 3 moves."
+        },
+        {
+          "term": "mateIn4",
+          "type": "partial",
+          "concepts": [
+            "checkmate"
+          ],
+          "note": "A forced mate in exactly 4 moves."
+        },
+        {
+          "term": "mateIn5",
+          "type": "partial",
+          "concepts": [
+            "checkmate"
+          ],
+          "note": "A forced mate in five moves or more."
+        },
+        {
+          "term": "anastasiaMate",
+          "type": "partial",
+          "concepts": [
+            "mating_patterns"
+          ],
+          "note": "One named mating pattern."
+        },
+        {
+          "term": "arabianMate",
+          "type": "partial",
+          "concepts": [
+            "mating_patterns"
+          ],
+          "note": "One named mating pattern."
+        },
+        {
+          "term": "balestraMate",
+          "type": "partial",
+          "concepts": [
+            "mating_patterns"
+          ],
+          "note": "One named mating pattern."
+        },
+        {
+          "term": "blindSwineMate",
+          "type": "partial",
+          "concepts": [
+            "mating_patterns"
+          ],
+          "note": "One named mating pattern."
+        },
+        {
+          "term": "bodenMate",
+          "type": "partial",
+          "concepts": [
+            "mating_patterns"
+          ],
+          "note": "One named mating pattern."
+        },
+        {
+          "term": "cornerMate",
+          "type": "partial",
+          "concepts": [
+            "mating_patterns"
+          ],
+          "note": "One named mating pattern."
+        },
+        {
+          "term": "doubleBishopMate",
+          "type": "partial",
+          "concepts": [
+            "mating_patterns"
+          ],
+          "note": "One named mating pattern."
+        },
+        {
+          "term": "dovetailMate",
+          "type": "partial",
+          "concepts": [
+            "mating_patterns"
+          ],
+          "note": "One named mating pattern."
+        },
+        {
+          "term": "epauletteMate",
+          "type": "partial",
+          "concepts": [
+            "mating_patterns"
+          ],
+          "note": "One named mating pattern."
+        },
+        {
+          "term": "hookMate",
+          "type": "partial",
+          "concepts": [
+            "mating_patterns"
+          ],
+          "note": "One named mating pattern."
+        },
+        {
+          "term": "killBoxMate",
+          "type": "partial",
+          "concepts": [
+            "mating_patterns"
+          ],
+          "note": "One named mating pattern."
+        },
+        {
+          "term": "morphysMate",
+          "type": "partial",
+          "concepts": [
+            "mating_patterns"
+          ],
+          "note": "One named mating pattern."
+        },
+        {
+          "term": "operaMate",
+          "type": "partial",
+          "concepts": [
+            "mating_patterns"
+          ],
+          "note": "One named mating pattern."
+        },
+        {
+          "term": "pillsburysMate",
+          "type": "partial",
+          "concepts": [
+            "mating_patterns"
+          ],
+          "note": "One named mating pattern."
+        },
+        {
+          "term": "swallowstailMate",
+          "type": "partial",
+          "concepts": [
+            "mating_patterns"
+          ],
+          "note": "One named mating pattern."
+        },
+        {
+          "term": "triangleMate",
+          "type": "partial",
+          "concepts": [
+            "mating_patterns"
+          ],
+          "note": "One named mating pattern."
+        },
+        {
+          "term": "vukovicMate",
+          "type": "partial",
+          "concepts": [
+            "mating_patterns"
+          ],
+          "note": "One named mating pattern."
+        }
+      ],
+      "unlinked": [
+        {
+          "term": "collinearMove",
+          "reason": "No settled meaning precise enough to link to a concept yet."
+        },
+        {
+          "term": "opening",
+          "reason": "The game phase or the material left, not a concept."
+        },
+        {
+          "term": "middlegame",
+          "reason": "The game phase or the material left, not a concept."
+        },
+        {
+          "term": "endgame",
+          "reason": "The game phase or the material left, not a concept."
+        },
+        {
+          "term": "bishopEndgame",
+          "reason": "The game phase or the material left, not a concept."
+        },
+        {
+          "term": "knightEndgame",
+          "reason": "The game phase or the material left, not a concept."
+        },
+        {
+          "term": "pawnEndgame",
+          "reason": "The game phase or the material left, not a concept."
+        },
+        {
+          "term": "queenEndgame",
+          "reason": "The game phase or the material left, not a concept."
+        },
+        {
+          "term": "queenRookEndgame",
+          "reason": "The game phase or the material left, not a concept."
+        },
+        {
+          "term": "rookEndgame",
+          "reason": "The game phase or the material left, not a concept."
+        },
+        {
+          "term": "advantage",
+          "reason": "How large a result the solution reaches, not a concept."
+        },
+        {
+          "term": "crushing",
+          "reason": "How large a result the solution reaches, not a concept."
+        },
+        {
+          "term": "equality",
+          "reason": "How large a result the solution reaches, not a concept."
+        },
+        {
+          "term": "oneMove",
+          "reason": "The length of the solution, not a concept."
+        },
+        {
+          "term": "short",
+          "reason": "The length of the solution, not a concept."
+        },
+        {
+          "term": "long",
+          "reason": "The length of the solution, not a concept."
+        },
+        {
+          "term": "veryLong",
+          "reason": "The length of the solution, not a concept."
+        },
+        {
+          "term": "master",
+          "reason": "Where the puzzle's game came from, not a concept."
+        },
+        {
+          "term": "masterVsMaster",
+          "reason": "Where the puzzle's game came from, not a concept."
+        },
+        {
+          "term": "superGM",
+          "reason": "Where the puzzle's game came from, not a concept."
+        }
+      ]
+    },
+    "narrator_terms": {
+      "description": "The terms the explanation narrator may name (Concept in src/spot64/explanations/concepts.py).",
+      "linked": [
+        {
+          "term": "skewer",
+          "type": "exact",
+          "concepts": [
+            "skewer"
+          ]
+        },
+        {
+          "term": "fork",
+          "type": "exact",
+          "concepts": [
+            "fork"
+          ]
+        },
+        {
+          "term": "discovered_attack",
+          "type": "exact",
+          "concepts": [
+            "discovered_attack"
+          ]
+        },
+        {
+          "term": "discovered_check",
+          "type": "exact",
+          "concepts": [
+            "discovered_check"
+          ]
+        },
+        {
+          "term": "trapped_piece",
+          "type": "exact",
+          "concepts": [
+            "trapped_piece"
+          ]
+        },
+        {
+          "term": "hanging_piece",
+          "type": "exact",
+          "concepts": [
+            "hanging_piece"
+          ]
+        },
+        {
+          "term": "overloading",
+          "type": "exact",
+          "concepts": [
+            "overloading"
+          ]
+        },
+        {
+          "term": "passed_pawn",
+          "type": "exact",
+          "concepts": [
+            "passed_pawn"
+          ]
+        },
+        {
+          "term": "isolated_pawn",
+          "type": "exact",
+          "concepts": [
+            "isolated_pawn"
+          ]
+        },
+        {
+          "term": "doubled_pawns",
+          "type": "exact",
+          "concepts": [
+            "doubled_pawns"
+          ]
+        },
+        {
+          "term": "backward_pawn",
+          "type": "exact",
+          "concepts": [
+            "backward_pawn"
+          ]
+        },
+        {
+          "term": "blockade",
+          "type": "exact",
+          "concepts": [
+            "blockade"
+          ]
+        },
+        {
+          "term": "outpost",
+          "type": "exact",
+          "concepts": [
+            "outpost"
+          ]
+        },
+        {
+          "term": "weak_square",
+          "type": "exact",
+          "concepts": [
+            "weak_square"
+          ]
+        },
+        {
+          "term": "bad_bishop",
+          "type": "exact",
+          "concepts": [
+            "bad_bishop"
+          ]
+        },
+        {
+          "term": "open_file",
+          "type": "exact",
+          "concepts": [
+            "open_file"
+          ]
+        },
+        {
+          "term": "half_open_file",
+          "type": "exact",
+          "concepts": [
+            "half_open_file"
+          ]
+        },
+        {
+          "term": "space",
+          "type": "exact",
+          "concepts": [
+            "space"
+          ]
+        },
+        {
+          "term": "sacrifice",
+          "type": "exact",
+          "concepts": [
+            "sacrifice"
+          ]
+        },
+        {
+          "term": "compensation",
+          "type": "exact",
+          "concepts": [
+            "compensation"
+          ]
+        },
+        {
+          "term": "initiative",
+          "type": "exact",
+          "concepts": [
+            "initiative"
+          ]
+        },
+        {
+          "term": "prophylaxis",
+          "type": "exact",
+          "concepts": [
+            "prophylaxis"
+          ]
+        },
+        {
+          "term": "back_rank_weakness",
+          "type": "partial",
+          "concepts": [
+            "back_rank_mate"
+          ],
+          "note": "The weakness that allows a back-rank mate, before any mate is on the board."
+        }
+      ]
+    },
+    "content_skill_codes": {
+      "description": "The skill codes on Spot64's curated content items (skill_mapping).",
+      "linked": [
+        {
+          "term": "tactics.back_rank_mate",
+          "type": "exact",
+          "concepts": [
+            "back_rank_mate"
+          ]
+        },
+        {
+          "term": "tactics.knight_fork",
+          "type": "partial",
+          "concepts": [
+            "fork"
+          ],
+          "note": "Knight forks only."
+        },
+        {
+          "term": "endgame.mate_with_queen",
+          "type": "partial",
+          "concepts": [
+            "basic_mates"
+          ],
+          "note": "Mate with king and queen only."
+        },
+        {
+          "term": "tactics.development",
+          "type": "exact",
+          "concepts": [
+            "development"
+          ]
+        },
+        {
+          "term": "tactics.sacrifice",
+          "type": "exact",
+          "concepts": [
+            "sacrifice"
+          ]
+        },
+        {
+          "term": "tactics.king_safety",
+          "type": "exact",
+          "concepts": [
+            "king_safety"
+          ]
+        },
+        {
+          "term": "tactics.center_control",
+          "type": "exact",
+          "concepts": [
+            "centre_control"
+          ]
+        },
+        {
+          "term": "tactics.king_attack",
+          "type": "exact",
+          "concepts": [
+            "king_attack"
+          ]
+        },
+        {
+          "term": "positional.outpost",
+          "type": "exact",
+          "concepts": [
+            "outpost"
+          ]
+        },
+        {
+          "term": "positional.space",
+          "type": "exact",
+          "concepts": [
+            "space"
+          ]
+        }
+      ],
+      "unlinked": [
+        {
+          "term": "openings.italian",
+          "reason": "Names an opening, a body of content rather than a concept."
+        },
+        {
+          "term": "openings.queens_gambit",
+          "reason": "Names an opening, a body of content rather than a concept."
+        },
+        {
+          "term": "openings.caro_kann",
+          "reason": "Names an opening, a body of content rather than a concept."
+        }
+      ]
+    }
+  }
+}
