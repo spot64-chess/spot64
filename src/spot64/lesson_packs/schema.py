@@ -31,6 +31,8 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from pydantic.json_schema import GenerateJsonSchema, JsonSchemaValue
+from pydantic_core import core_schema
 
 from spot64.learning.concept_graph import ConceptGraph, ConceptId, load_concept_graph
 
@@ -73,7 +75,12 @@ def _format_version(value: object) -> object:
 
 Text = Annotated[str, Field(min_length=1, max_length=2000), AfterValidator(_single_line)]
 LongText = Annotated[str, Field(min_length=1, max_length=2000), AfterValidator(_multiline)]
-Slug = Annotated[Text, Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")]
+# The pattern sits beside the length so the published schema carries it too.
+Slug = Annotated[
+    str,
+    Field(min_length=1, max_length=2000, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$"),
+    AfterValidator(_single_line),
+]
 
 
 def _check_start(fen: str, plies: int) -> None:
@@ -483,10 +490,22 @@ def parse_pack(raw: bytes, graph: ConceptGraph | None = None) -> PackDocument:
     )
 
 
+class _OmittedNotNull(GenerateJsonSchema):
+    """Optional fields are omitted, never null, so the schema allows no null either."""
+
+    def nullable_schema(self, schema: core_schema.NullableSchema) -> JsonSchemaValue:
+        return self.generate_inner(schema["schema"])
+
+    def default_schema(self, schema: core_schema.WithDefaultSchema) -> JsonSchemaValue:
+        if schema.get("default") is None:
+            return self.generate_inner(schema["schema"])
+        return super().default_schema(schema)
+
+
 def lesson_pack_schema() -> dict[str, Any]:
     schema: dict[str, Any] = {"$schema": "https://json-schema.org/draft/2020-12/schema"}
     # The two versions differ in their format_version constant, so exactly one matches.
-    schema.update(TypeAdapter(PackDocument).json_schema())
+    schema.update(TypeAdapter(PackDocument).json_schema(schema_generator=_OmittedNotNull))
     schema["$id"] = SCHEMA_ID
     schema["title"] = "Spot64 lesson pack"
     schema["description"] = (

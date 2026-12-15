@@ -449,6 +449,27 @@ def test_licence_parentheses_may_nest_eight_deep() -> None:
 # --- Schema -------------------------------------------------------------------------
 
 
+def _nodes(value: object) -> list[dict[str, Any]]:
+    if isinstance(value, dict):
+        return [value, *(node for child in value.values() for node in _nodes(child))]
+    if isinstance(value, list):
+        return [node for child in value for node in _nodes(child)]
+    return []
+
+
+def test_the_schema_allows_no_null_because_the_parser_refuses_it() -> None:
+    nodes = _nodes(lesson_pack_schema())
+    assert not [node for node in nodes if node.get("type") == "null"]
+    assert not [node for node in nodes if "default" in node and node["default"] is None]
+
+
+def test_the_schema_carries_the_id_pattern_the_parser_checks() -> None:
+    definitions = lesson_pack_schema()["$defs"]
+    slug = "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    for name in ("CoursePackDocument", "Chapter", "ProsePage", "LessonPage", "Answer"):
+        assert definitions[name]["properties"]["id"]["pattern"] == slug, name
+
+
 def test_stored_schema_matches_the_models() -> None:
     stored = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     assert stored == lesson_pack_schema(), (
