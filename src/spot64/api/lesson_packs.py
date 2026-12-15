@@ -99,7 +99,13 @@ def _owned(pack_id: str, player_id: str, session: Session) -> LessonPack:
 
 
 def _lessons(pack: LessonPack, session: Session) -> list[PackLesson]:
-    return list(session.exec(select(PackLesson).where(PackLesson.pack_id == pack.id)).all())
+    return list(
+        session.exec(
+            select(PackLesson)
+            .where(PackLesson.pack_id == pack.id)
+            .order_by(col(PackLesson.position))
+        ).all()
+    )
 
 
 def _read(pack: LessonPack, session: Session) -> PackRead:
@@ -218,14 +224,17 @@ async def install_pack(request: Request, session: Session = Depends(get_session)
         description=document.description,
         source=document.source,
         sha256=sha256(raw).hexdigest(),
+        format_version=document.format_version,
+        original=raw,
     )
     session.add(pack)
     session.flush()
-    for lesson in document.lessons:
+    for position, lesson in enumerate(document.lessons):
         session.add(
             PackLesson(
                 pack_id=pack.id,
                 lesson_id=lesson.id,
+                position=position,
                 title=lesson.title,
                 payload=lesson.model_dump(),
             )

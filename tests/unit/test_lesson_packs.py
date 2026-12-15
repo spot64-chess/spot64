@@ -240,11 +240,12 @@ def install(engine: Engine, value: dict[str, Any] | None = None) -> UUID:
         session.add(pack)
         session.flush()
         pack_id = pack.id
-        for lesson in parsed.lessons:
+        for position, lesson in enumerate(parsed.lessons):
             session.add(
                 PackLesson(
                     pack_id=pack_id,
                     lesson_id=lesson.id,
+                    position=position,
                     title=lesson.title,
                     payload=lesson.model_dump(mode="json"),
                 )

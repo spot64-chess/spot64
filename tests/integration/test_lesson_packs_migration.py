@@ -9,7 +9,7 @@ from uuid import uuid4
 
 import pytest
 from alembic import command
-from sqlalchemy import Engine, event, inspect, text
+from sqlalchemy import Engine, MetaData, Table, event, inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.pool import ConnectionPoolEntry
 from sqlmodel import Session
@@ -76,21 +76,36 @@ def test_desktop_snapshot_upgrade_downgrade_reupgrade_on_copy_preserves_progress
         command.upgrade(config, "20261124_25")
         assert {"lessonpack", "packlesson"} <= set(inspect(working).get_table_names())
         # Downgrade intentionally discards only reinstallable pack data, not progress.
-        imported = pack()
+        # Rows as revision 25 wrote them: today's models have columns it lacks.
         payload = json.loads(EXAMPLE.read_bytes())["lessons"][0]
-        with Session(working) as session:
-            session.add(imported)
-            session.flush()
-            session.add(
-                PackLesson(
-                    pack_id=imported.id,
+        packs = Table("lessonpack", MetaData(), autoload_with=working)
+        lessons = Table("packlesson", MetaData(), autoload_with=working)
+        imported = uuid4().hex
+        with working.begin() as connection:
+            connection.execute(
+                packs.insert().values(
+                    id=imported,
+                    player_id="owner",
+                    pack_id="community-example",
+                    title="Community example",
+                    author="Community author",
+                    licence="CC0-1.0",
+                    version="1.0",
+                    sha256="0" * 64,
+                    installed_at=NOW,
+                    state="pending",
+                )
+            )
+            connection.execute(
+                lessons.insert().values(
+                    id=uuid4().hex,
+                    pack_id=imported,
                     lesson_id=payload["id"],
                     title=payload["title"],
                     payload=payload,
                     state="verified",
                 )
             )
-            session.commit()
         command.downgrade(config, "20261122_24")
         assert "lessonpack" not in inspect(working).get_table_names()
         assert "packlesson" not in inspect(working).get_table_names()
@@ -145,7 +160,7 @@ def test_pack_migration_constraints_enforce_owner_slug_and_parent_identity(tmp_p
     engine = create_database_engine(f"sqlite:///{tmp_path / 'constraints.db'}")
     event.listen(engine, "connect", enable_foreign_keys)
     try:
-        command.upgrade(_migration_config(engine), "20261124_25")
+        command.upgrade(_migration_config(engine), "head")
         inspector = inspect(engine)
         assert inspector.get_foreign_keys("lessonpack")[0]["referred_table"] == "player"
         assert inspector.get_foreign_keys("packlesson")[0]["referred_table"] == "lessonpack"
@@ -179,6 +194,7 @@ def test_pack_migration_constraints_enforce_owner_slug_and_parent_identity(tmp_p
                     PackLesson(
                         pack_id=parent_id,
                         lesson_id="same-lesson",
+                        position=0,
                         title="Example",
                         payload=payload,
                     )
@@ -186,14 +202,36 @@ def test_pack_migration_constraints_enforce_owner_slug_and_parent_identity(tmp_p
             session.commit()
             session.add(
                 PackLesson(
-                    pack_id=first_id, lesson_id="same-lesson", title="Duplicate", payload=payload
+                    pack_id=first_id,
+                    lesson_id="same-lesson",
+                    position=1,
+                    title="Duplicate",
+                    payload=payload,
                 )
             )
             with pytest.raises(IntegrityError):
                 session.commit()
             session.rollback()
             session.add(
-                PackLesson(pack_id=uuid4(), lesson_id="orphan", title="Orphan", payload=payload)
+                PackLesson(
+                    pack_id=first_id,
+                    lesson_id="same-position",
+                    position=0,
+                    title="Same place",
+                    payload=payload,
+                )
+            )
+            with pytest.raises(IntegrityError):
+                session.commit()
+            session.rollback()
+            session.add(
+                PackLesson(
+                    pack_id=uuid4(),
+                    lesson_id="orphan",
+                    position=0,
+                    title="Orphan",
+                    payload=payload,
+                )
             )
             with pytest.raises(IntegrityError):
                 session.commit()
