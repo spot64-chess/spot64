@@ -9,9 +9,9 @@ order of their file: install added them one by one in file order, and SQLite
 gives each new row a higher ``rowid``.
 
 Downgrade refuses while a format 2 pack is installed, because earlier versions
-cannot read it; restore the pre-migration backup instead. Otherwise it drops
-the new columns, including the kept files of format 1 packs, which earlier
-versions never read.
+cannot read it, and while any pack keeps its file, because dropping the column
+would lose the only copy that Save pack file returns; restore the pre-migration
+backup instead. Otherwise, with only earlier installs, it drops the new columns.
 """
 
 from collections.abc import Sequence
@@ -61,16 +61,19 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    packs = sa.table(_PACKS, sa.column("format_version", sa.Integer()))
-    if (
-        op.get_bind()
-        .execute(sa.select(1).select_from(packs).where(packs.c.format_version != 1).limit(1))
-        .first()
+    if "format_version" not in _columns(_PACKS):
+        return
+    packs = sa.table(
+        _PACKS, sa.column("format_version", sa.Integer()), sa.column("original", sa.LargeBinary())
+    )
+    for refused, reason in (
+        (packs.c.format_version != 1, "a format 2 lesson pack is installed"),
+        (packs.c.original.is_not(None), "lesson packs keep their files"),
     ):
-        raise RuntimeError(
-            "Cannot downgrade while a format 2 lesson pack is installed; "
-            "restore the pre-migration backup instead."
-        )
+        if op.get_bind().execute(sa.select(1).select_from(packs).where(refused).limit(1)).first():
+            raise RuntimeError(
+                f"Cannot downgrade while {reason}; restore the pre-migration backup instead."
+            )
     op.drop_index(_POSITION_UNIQUE, table_name=_LESSONS)
     # Native DROP COLUMN, as upgrade avoids rebuilding the tables.
     for column in ("answers", "chapter_id", "position"):

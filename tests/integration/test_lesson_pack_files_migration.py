@@ -128,6 +128,24 @@ def test_downgrade_keeps_format_1_packs(tmp_path: Path) -> None:
         engine.dispose()
 
 
+def test_downgrade_refuses_while_a_pack_keeps_its_file(tmp_path: Path) -> None:
+    engine = create_database_engine(f"sqlite:///{tmp_path / 'kept.db'}")
+    config = _migration_config(engine)
+    try:
+        command.upgrade(config, _PREVIOUS)
+        _add_pack(engine, "kept-file", _FILE_ORDER)
+        command.upgrade(config, "head")
+        with engine.begin() as connection:
+            connection.execute(sa.text("UPDATE lessonpack SET original = X'7b7d'"))
+
+        with pytest.raises(RuntimeError, match="lesson packs keep their files"):
+            command.downgrade(config, _PREVIOUS)
+        with engine.connect() as connection:
+            assert connection.scalar(sa.text("SELECT original FROM lessonpack")) == b"{}"
+    finally:
+        engine.dispose()
+
+
 def test_downgrade_refuses_while_a_format_2_pack_is_installed(tmp_path: Path) -> None:
     engine = create_database_engine(f"sqlite:///{tmp_path / 'format-2.db'}")
     config = _migration_config(engine)
