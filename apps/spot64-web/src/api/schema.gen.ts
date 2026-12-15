@@ -641,6 +641,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/lesson-packs/{pack_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Save Pack File */
+        get: operations["save_pack_file_v1_lesson_packs__pack_id__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/lesson-packs/{pack_id}/lessons/{lesson_id}": {
         parameters: {
             query?: never;
@@ -2356,7 +2373,7 @@ export interface components {
             }[];
             /**
              * Lesson Pack Notice
-             * @default Lesson packs are not included. Keep the original pack files and reinstall them to verify them locally again.
+             * @default Lesson packs are not included. Save each pack's file from Community lesson packs, or keep the original files, and add them again to verify them locally.
              */
             lesson_pack_notice?: string;
             /** Onboarding */
@@ -3618,6 +3635,10 @@ export interface components {
             author: string;
             /** Description */
             description: string | null;
+            /** File Kept */
+            file_kept: boolean;
+            /** Format Version */
+            format_version: number;
             /** Id */
             id: string;
             /**
@@ -6468,6 +6489,44 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_pack_file_v1_lesson_packs__pack_id__file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pack_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pack file exactly as it was added, with the same SHA-256. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Spot64 did not keep this pack's file when it was added. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

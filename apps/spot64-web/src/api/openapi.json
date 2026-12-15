@@ -2124,7 +2124,7 @@
             "type": "array"
           },
           "lesson_pack_notice": {
-            "default": "Lesson packs are not included. Keep the original pack files and reinstall them to verify them locally again.",
+            "default": "Lesson packs are not included. Save each pack's file from Community lesson packs, or keep the original files, and add them again to verify them locally.",
             "title": "Lesson Pack Notice",
             "type": "string"
           },
@@ -5628,6 +5628,14 @@
             ],
             "title": "Description"
           },
+          "file_kept": {
+            "title": "File Kept",
+            "type": "boolean"
+          },
+          "format_version": {
+            "title": "Format Version",
+            "type": "integer"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -5696,6 +5704,8 @@
           "description",
           "source",
           "sha256",
+          "format_version",
+          "file_kept",
           "installed_at",
           "state",
           "reason",
@@ -11828,6 +11838,47 @@
           }
         },
         "summary": "Read Pack",
+        "tags": [
+          "lesson-packs"
+        ]
+      }
+    },
+    "/v1/lesson-packs/{pack_id}/file": {
+      "get": {
+        "operationId": "save_pack_file_v1_lesson_packs__pack_id__file_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The pack file exactly as it was added, with the same SHA-256."
+          },
+          "409": {
+            "description": "Spot64 did not keep this pack's file when it was added."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Pack File",
         "tags": [
           "lesson-packs"
         ]
