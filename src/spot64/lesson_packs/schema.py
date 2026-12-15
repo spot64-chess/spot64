@@ -146,11 +146,20 @@ _SPDX_ID = re.compile(
 )
 _SPDX_EXCEPTION = re.compile(r"^[A-Za-z0-9.-]+$")
 _SPDX_OPERATORS = {"AND", "OR", "WITH", "(", ")"}
+# Parentheses nest at most this deep, so parsing a licence stays a short recursion.
+_SPDX_MAX_DEPTH = 8
 
 
 def _spdx_expression(value: str) -> str:
     """Check SPDX licence expression syntax only; which licence it names is the author's."""
     tokens = value.replace("(", " ( ").replace(")", " ) ").split()
+    depth = 0
+    for token in tokens:
+        depth += {"(": 1, ")": -1}.get(token, 0)
+        if depth > _SPDX_MAX_DEPTH:
+            raise ValueError(
+                f"Licence expression nests parentheses more than {_SPDX_MAX_DEPTH} deep"
+            )
     position = 0
 
     def take(expected: str | None = None) -> str:

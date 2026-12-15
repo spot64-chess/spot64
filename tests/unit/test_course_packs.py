@@ -433,6 +433,19 @@ def test_a_licence_that_is_not_an_spdx_expression_refuses_the_file(
     refuses(value, "Licence must be an SPDX licence expression")
 
 
+@pytest.mark.parametrize("depth", [9, 500])
+def test_deeply_nested_licence_parentheses_refuse_the_file(depth: int) -> None:
+    value = course()
+    value["licence"] = "(" * depth + "MIT" + ")" * depth
+    refuses(value, "nests parentheses more than 8 deep")
+
+
+def test_licence_parentheses_may_nest_eight_deep() -> None:
+    value = course()
+    value["licence"] = "(" * 8 + "MIT OR CC0-1.0" + ")" * 8
+    assert isinstance(parse_pack(raw(value)), CoursePackDocument)
+
+
 # --- Schema -------------------------------------------------------------------------
 
 
