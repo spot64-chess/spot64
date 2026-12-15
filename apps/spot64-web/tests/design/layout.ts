@@ -18,6 +18,7 @@
    Each size with an unexpected failure attaches a picture of the screen at that size. */
 import { expect, test as base, type Browser, type Page } from '@playwright/test';
 import { PROPER_NAMES } from '../../src/labels';
+import { addDesignCourse } from './course';
 import { settle } from './photo';
 import { seed, signIn, type Player, type Seed } from './seed';
 
@@ -96,6 +97,13 @@ const openMistakeRetry = async (page: Page) => {
   await expect(page.getByRole('region', { name: /^Retry mistake at ply / })).toBeVisible();
 };
 
+/** Opens a page of the design course. The first window adds the course; later windows of the player reuse it. */
+const openCoursePage = (button: RegExp) => async (page: Page) => {
+  await addDesignCourse(page, 'design-course-layout');
+  await page.getByRole('main').getByRole('button', { name: button }).first().click();
+  await expect(page.getByRole('button', { name: 'Back to lesson packs' })).toBeVisible();
+};
+
 /** Closing the retry restores the reading canvas on the setup screen. */
 const closeMistakeRetry = async (page: Page) => {
   await openMistakeRetry(page);
@@ -120,6 +128,9 @@ const SCREENS: Screen[] = [
   { name: 'puzzle round', path: () => '/puzzles', board: true, open: startPuzzle },
   { name: 'profile', path: () => '/profile' },
   { name: 'library', path: () => '/library' },
+  { name: 'library course text page', path: () => '/library', open: openCoursePage(/^Read What checkmate is/) },
+  // The text page keeps the reading canvas; a lesson is a board page that opens below Library's other content.
+  { name: 'library course lesson', path: () => '/library', board: true, opensBoard: true, open: openCoursePage(/^Open Drive the king to the corner/) },
   { name: 'explorer', path: () => '/explorer', board: true },
   // The catalogue is a list; a game's study is the board page.
   { name: 'famous', path: () => '/famous' },
