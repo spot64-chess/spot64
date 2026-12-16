@@ -85,6 +85,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- A screen reader reads each piece's squares in a course diagram in board order, by file and then rank ("pawns a2, b2, c2, d2, e4, f2, g2, h2"), instead of from Black's back rank down.
 - On a course's text page, a screen reader names each diagram by the side to move and the pieces on their squares instead of reading out its FEN, and a course whose answers nest far beyond the line limit is refused with that limit instead of an internal error.
 - For contributors, the advisory visual report's fixture version now includes the design course (`apps/spot64-web/tests/design/course.ts`), so pictures taken with different design courses no longer count as the same fixture.
 - A community lesson pack lesson opens scrolled to the top of the window on a desktop, so its whole board shows without scrolling, as a puzzle retry does.
