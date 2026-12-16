@@ -58,6 +58,7 @@ from spot64.lesson_packs.schema import (
     position_key,
 )
 from spot64.persistence.database import get_session
+from spot64.providers.engine import EngineCapabilityError
 from spot64.providers.stockfish.pool import EnginePoolManager
 
 router = APIRouter(prefix="/v1/foundations", tags=["foundations"])
@@ -742,7 +743,14 @@ async def answer_position(
         try:
             async with asyncio.timeout(JUDGE_TIMEOUT_S):
                 sound, reply = await _judge(manager, board, move)
-        except (TimeoutError, ValueError, chess.engine.EngineError, OSError):
+        # An engine that cannot search the position as the check does leaves the saved verdict.
+        except (
+            TimeoutError,
+            ValueError,
+            chess.engine.EngineError,
+            EngineCapabilityError,
+            OSError,
+        ):
             sound, reply = False, None
     player_id = write_owner(request, session)
     attempt = _owned_attempt(attempt_id, player_id, session)

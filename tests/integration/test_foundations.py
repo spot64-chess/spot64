@@ -22,6 +22,7 @@ from spot64.chess.analysis.models import EngineAnalysis
 from spot64.learning import curriculum
 from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosition
 from spot64.lesson_packs.models import LessonPack
+from spot64.providers.engine import EngineCapabilityError
 from tests.integration.test_course_packs import register
 from tests.unit.test_unit_packs import pawn_fen, unit
 
@@ -332,6 +333,22 @@ def test_without_an_engine_the_first_move_still_decides(
     assert current["current"]["position"] == 1
     # A checked answer needs no engine.
     assert answer(client, owner, current, "e1e2")["result"]["verdict"] == "accepted"
+
+
+def test_an_engine_that_cannot_search_like_the_check_leaves_the_move_not_accepted(
+    client: TestClient, manager: Manager, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner = register(client, "path-one-line")
+    opened(client, owner)
+    attempt = start(client, owner, "check")
+
+    async def one_line(fen: str, **kwargs: Any) -> EngineAnalysis:
+        raise EngineCapabilityError("The engine gives at most 1 analysis line")
+
+    monkeypatch.setattr(manager.adapter, "analyze_position", one_line)
+    result = answer(client, owner, attempt, "e1d2")
+    assert (result["result"]["verdict"], result["reply"]) == ("not_accepted", None)
+    assert result["attempt"]["current"]["position"] == 1
 
 
 def test_a_last_move_the_engine_rates_as_good_decides_the_attempt(
