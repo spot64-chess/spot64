@@ -2,15 +2,17 @@ import { errorNotice } from './ErrorNotice';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { ApiClient } from '../api/client';
+import { foundationsUnitPath } from '../foundationsRoute';
 import type { PatternsReport, PatternsSummaryReport } from '../api/types';
 import { Panel } from './Primitives';
 import { LongList, Rules } from './Study';
 import { lossText, moveLabel, movePath } from './moveLabel';
 
 /** The top recurring pattern; `owner={false}` is a coach's read-only view of a student's. */
-export function PatternCard({ report, owner = true, onNavigate, children }: {
+export function PatternCard({ report, owner = true, onNavigate, children, showStudy = true }: {
   report: PatternsReport | PatternsSummaryReport;
   owner?: boolean;
+  showStudy?: boolean;
   onNavigate?: (path: string) => void;
   children?: ReactNode;
 }) {
@@ -18,6 +20,7 @@ export function PatternCard({ report, owner = true, onNavigate, children }: {
   // A coach's view of a student's pattern has no supporting moves or practice themes.
   const practiceThemes = pattern && 'practice_themes' in pattern ? pattern.practice_themes : [];
   const supportingMoves = pattern && 'supporting_moves' in pattern ? pattern.supporting_moves : [];
+  const studyUnits = pattern && owner && showStudy && 'study_units' in report ? report.study_units?.[pattern.diagnosis] : undefined;
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<ReactNode>('');
   const [dailyFallback, setDailyFallback] = useState(false);
@@ -60,6 +63,9 @@ export function PatternCard({ report, owner = true, onNavigate, children }: {
       : !pattern ? <p>No mistake repeats across {report.minimum_occurrences} games yet.</p>
         : <>
           <h3>{pattern.name}</h3>
+          {studyUnits?.length ? <ul>{studyUnits.map(unit => <li key={unit.id}>
+            <a href={foundationsUnitPath(unit.id)}>Study: {unit.title}</a>
+          </li>)}</ul> : null}
           <p>{pattern.template}</p>
           <p>Found in {pattern.occurrence_count} games ({pattern.total_occurrences} moves).</p>
           {owner ? <>

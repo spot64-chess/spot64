@@ -223,7 +223,7 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
     </Panel> : null;
 
   const patternPanels = <>
-    {!today || top ? <PatternCard report={patterns} onNavigate={onNavigate}>
+    {!today || top ? <PatternCard report={patterns} onNavigate={onNavigate} showStudy={!today}>
       {topTarget ? <TargetEvidence target={topTarget} pending={pending} onRefresh={() => void act(
         () => ApiClient.refreshHabitTarget(playerId, topTarget.id), 'Progress refreshed. Past goals reached still count.',
       )} />

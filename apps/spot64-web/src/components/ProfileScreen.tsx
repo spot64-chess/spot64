@@ -192,6 +192,13 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
     return () => { cancelled = true; };
   }, [playerId, patternsRequest]);
 
+  const patternsReady = patterns !== null || patternsError !== null;
+  useEffect(() => {
+    if (patternsReady && window.location.hash === '#recurring-pattern') {
+      document.getElementById('recurring-pattern')?.scrollIntoView();
+    }
+  }, [patternsReady]);
+
   useEffect(() => {
     let cancelled = false;
     setStrengthError(null);
