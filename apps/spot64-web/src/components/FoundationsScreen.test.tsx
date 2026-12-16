@@ -140,6 +140,24 @@ describe('Foundations screens', () => {
     expect(openSettings).toHaveBeenCalledOnce();
   });
 
+  it('shows the saved answer when the reply to a move fails, without sending the move again', async () => {
+    const saved: CheckpointPositionRead = { ...position, move: { move: 'd2d4', san: 'd4' }, correct: false, verdict: 'not_accepted',
+      accepted: [{ move: 'e2e4', san: 'e4' }] };
+    const following = { ...open, answered: [saved], current: { ...position, position: 1, title: 'Second move', objective: 'Find the capture.' } };
+    const get = vi.spyOn(FoundationsApi, 'attempt').mockResolvedValueOnce(open).mockResolvedValue(following);
+    const answer = vi.spyOn(FoundationsApi, 'answer').mockRejectedValue(new ApiRequestError('Engine unavailable', 503));
+    render(view('?attempt=attempt'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Type a move' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Move (UCI or SAN)' }), { target: { value: 'd2d4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Make move' }));
+    expect(await screen.findByText('Not this time. The answer is below.')).toBeVisible();
+    expect(screen.getByText('Accepted answer: e4.')).toBeVisible();
+    expect(answer).toHaveBeenCalledExactlyOnceWith('attempt', { position: 0, move: 'd2d4' });
+    expect(get).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Next position' }));
+    expect(screen.getByText('Find the capture.')).toBeVisible();
+  });
+
   it('explains when a path update interrupts a move, with no result or retry date', async () => {
     vi.spyOn(FoundationsApi, 'attempt').mockResolvedValueOnce(open).mockResolvedValue({ ...open, state: 'interrupted', current: null });
     vi.spyOn(FoundationsApi, 'answer').mockRejectedValue(new ApiRequestError('Old attempt', 409));

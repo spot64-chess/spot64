@@ -1,6 +1,5 @@
 import { Chess } from 'chess.js';
 import { useEffect, useRef, useState } from 'react';
-import { ApiRequestError } from '../api/client';
 import { FoundationsApi } from '../api/foundations';
 import type { CheckpointAnswerRead, CheckpointAttemptRead, CheckpointPositionRead } from '../api/types';
 import { FOUNDATIONS_ROUTE, foundationsUnitPath } from '../foundationsRoute';
@@ -18,11 +17,22 @@ export function FoundationsCheckpoint({ attemptId, onOpenPuzzleLibrary }: { atte
   const [refresh, setRefresh] = useState(0);
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
+  // The position whose answer failed: the reload shows what the server saved for it, if anything.
+  const retried = useRef<number | null>(null);
   const pageHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     let current = true;
-    void FoundationsApi.attempt(attemptId).then(data => { if (current) setAttempt(data); }, failure => { if (current) setError(failure); });
+    void FoundationsApi.attempt(attemptId).then(data => {
+      if (!current) return;
+      setAttempt(data);
+      const saved = retried.current === null ? undefined : data.answered.find(item => item.position === retried.current);
+      retried.current = null;
+      if (saved) {
+        setError(undefined);
+        setFeedback({ result: saved, feedback: savedWords(saved), reply: null, attempt: data });
+      }
+    }, failure => { if (current) setError(failure); });
     return () => { current = false; };
   }, [attemptId, refresh]);
 
@@ -36,9 +46,11 @@ export function FoundationsCheckpoint({ attemptId, onOpenPuzzleLibrary }: { atte
       setAttempt(read.attempt);
       setFeedback(read);
     } catch (failure) {
-      // The answer can be stale if another window advanced it or the path was updated. Never replay it.
+      // The server saves a move before any engine work, so a failed reply may still have saved it; the answer can
+      // also be stale if another window advanced it or the path was updated. Never replay it: reload what is saved.
       setError(failure);
-      if (failure instanceof ApiRequestError && failure.status === 409) setRefresh(value => value + 1);
+      retried.current = position;
+      setRefresh(value => value + 1);
     } finally {
       locked.current = false;
       setBusy(false);
@@ -66,6 +78,13 @@ export function FoundationsCheckpoint({ attemptId, onOpenPuzzleLibrary }: { atte
       : <CheckpointResult attempt={attempt} onOpenPuzzleLibrary={onOpenPuzzleLibrary} />}
     {position && <a href={foundationsUnitPath(attempt.unit_id)}>Back to the unit</a>}
   </Column>;
+}
+
+/** Feedback for an answer read back from the attempt, when its own reply was lost. */
+function savedWords(saved: CheckpointPositionRead): string {
+  if (saved.verdict === 'accepted') return 'Correct.';
+  if (saved.verdict === 'sound') return 'The engine rates your move as good too, so it counts as correct.';
+  return 'Not this time. The answer is below.';
 }
 
 function CheckpointBoard({ position, total, busy, error, feedback, onNext, finished, onMove }: {
