@@ -49,6 +49,7 @@ from spot64.content.puzzle_practice_models import (
 )
 from spot64.content.puzzle_runs import PuzzleRun
 from spot64.explanations.settings import OwnerExplanationSettings
+from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosition
 from spot64.learning.evaluation.transfer_measurement import (
     MeasurementPoint,
     TransferMeasurement,
@@ -87,6 +88,8 @@ PLAYER_LIFECYCLE_TABLES = frozenset(
         SessionHintReveal.__tablename__,
         PositiveMoveCredit.__tablename__,
         SparringAttempt.__tablename__,
+        CheckpointAttempt.__tablename__,
+        CheckpointPosition.__tablename__,
         Repertoire.__tablename__,
         RepertoireAttempt.__tablename__,
         Position.__tablename__,
@@ -145,6 +148,8 @@ ARCHIVE_FIELDS = {
     SessionHintReveal.__tablename__: "session_hint_reveals",
     PositiveMoveCredit.__tablename__: "positive_move_credits",
     SparringAttempt.__tablename__: "sparring_attempts",
+    CheckpointAttempt.__tablename__: "checkpoint_attempts",
+    CheckpointPosition.__tablename__: "checkpoint_positions",
     Repertoire.__tablename__: "repertoires",
     RepertoireAttempt.__tablename__: "repertoire_attempts",
     Game.__tablename__: "games",
@@ -575,6 +580,8 @@ def test_complete_lifecycle_roundtrip_has_no_player_residual_rows(
         "session_hint_reveals": 0,
         "positive_move_credits": 0,
         "sparring_attempts": 1,
+        "checkpoint_attempts": 0,
+        "checkpoint_positions": 0,
         "repertoires": 0,
         "repertoire_attempts": 0,
         "lesson_packs": 0,

@@ -2240,6 +2240,22 @@
             "title": "Archive Version",
             "type": "integer"
           },
+          "checkpoint_attempts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Checkpoint Attempts",
+            "type": "array"
+          },
+          "checkpoint_positions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Checkpoint Positions",
+            "type": "array"
+          },
           "coach_student_links": {
             "items": {
               "additionalProperties": true,

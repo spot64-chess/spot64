@@ -53,6 +53,7 @@ from spot64.content.models import ContentItem, LessonAttempt, StudySession
 from spot64.content.puzzle_practice import lock_puzzle_player
 from spot64.content.puzzle_practice_models import INITIAL_RATING, PuzzleRating
 from spot64.content.puzzle_runs import PuzzleRun
+from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosition
 from spot64.learning.diagnosis.detectors.registration import register_seeded_detectors
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.exercises.transfer import TransferPosition
@@ -265,6 +266,33 @@ def test_reset_clears_learning_preserves_sources_settings_and_other_player(
     # This is an isolated in-memory test engine, never the application's real DB.
     db_session.connection().exec_driver_sql("PRAGMA foreign_keys=ON")
     headers, _ = seed(client, db_session)
+    attempts = [
+        CheckpointAttempt(
+            player_id=player_id,
+            pack_id="foundations",
+            pack_version="1.0.0",
+            pack_sha256="a" * 64,
+            unit_id="forks",
+            positions=1,
+            review=0,
+            pass_mark=1,
+        )
+        for player_id in (OWNER, OTHER)
+    ]
+    db_session.add_all(attempts)
+    db_session.flush()
+    db_session.add_all(
+        CheckpointPosition(
+            attempt_id=attempt.id,
+            player_id=attempt.player_id,
+            position=0,
+            page_id="fork-1",
+            review=False,
+            position_key="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -",
+        )
+        for attempt in attempts
+    )
+    db_session.commit()
     preserved = snapshot(db_session, PRESERVED)
     player = db_session.get(Player, OWNER)
     assert player is not None

@@ -56,6 +56,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- Player archives are now `archive_version` 2: they carry the player's foundations checkpoint attempts and the positions each showed, so an earlier Spot64 refuses such an archive by name instead of dropping that progress. Version 1 archives still import. Deleting player data and **Reset learning progress** remove the checkpoint records ([foundations path](docs/foundations-path.md)).
 - For contributors, the built-in lesson grammar check covers every trusted lesson template, not only allowed mate, and splits sentences as saved-lesson replay does ([property tests](docs/property-testing.md)).
 - For contributors, the Desktop workflow's smoke job also runs the engine evidence rule tests with scripted engines, so CI checks them on Windows as well as macOS and Linux.
 - A hosted language model configured by a server operator (`provider = "openai"`) now words lessons the way local models do: it picks sentences Spot64 has checked against the engine and detectors, and writes none of its own. Lessons it worded before keep their text and evidence.
