@@ -28,6 +28,7 @@ from spot64.lesson_packs.course import (
     concept_view,
     find_page,
     follow,
+    is_checkpoint,
     licence_for,
     read_course,
     teaching_pages,
@@ -291,6 +292,7 @@ def _outline(pack: LessonPack, session: Session) -> list[ChapterRead]:
                     failing_answer=None,
                 )
                 for page in chapter.pages
+                if not is_checkpoint(page)
             ],
         )
         for chapter in _course(pack).chapters
@@ -579,12 +581,23 @@ async def uninstall_pack(
 def _playable(
     pack_id: str, lesson_id: str, request: Request, session: Session
 ) -> tuple[LessonPack, PackLesson]:
-    """Only a verified lesson of a verified pack opens: every accepted answer was confirmed."""
+    """Only a verified lesson of a verified pack opens: every accepted answer was confirmed.
+
+    A checkpoint position never opens as a lesson, so it is unseen when a test shows it.
+    """
     pack = _owned(pack_id, require_authenticated_player(request, session), session)
     lesson = session.exec(
         select(PackLesson).where(PackLesson.pack_id == pack.id, PackLesson.lesson_id == lesson_id)
     ).one_or_none()
-    if lesson is None or pack.state != "verified" or lesson.state != "verified":
+    if (
+        lesson is None
+        or pack.state != "verified"
+        or lesson.state != "verified"
+        or (
+            pack.format_version != 1
+            and is_checkpoint(course_lesson(lesson.payload, pack.format_version))
+        )
+    ):
         raise HTTPException(status_code=404, detail="Verified pack lesson not found")
     return pack, lesson
 
