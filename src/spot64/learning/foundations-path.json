@@ -4,7 +4,7 @@
   "id": "spot64-foundations",
   "title": "Foundations",
   "author": "Spot64 contributors",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "licence": "CC0-1.0",
   "attribution": "Spot64 contributors",
   "description": "Spot64's foundations path: units on the first ideas of tactics and safety, each with an introduction, a guided example and a checkpoint of positions you have not seen.",
@@ -1417,6 +1417,1399 @@
       },
       "prerequisites": [
         "attack_and_defence"
+      ]
+    },
+    {
+      "id": "opponent-threats",
+      "title": "Your opponent's threats",
+      "concepts": [
+        "opponent_threat"
+      ],
+      "prerequisites": [
+        "attack_and_defence"
+      ],
+      "checkpoint": {
+        "positions": 5,
+        "review": 2,
+        "attempts": 3,
+        "pass": 4
+      },
+      "pages": [
+        {
+          "kind": "prose",
+          "role": "introduction",
+          "title": "What changed?",
+          "blocks": [
+            {
+              "text": "Before looking for a move of your own, find out what your opponent's last move changed. A moved piece may attack a new square, or it may open a line for a rook, bishop or queen behind it."
+            },
+            {
+              "fen": "6k1/4q1pp/2p5/3N4/8/1Q6/5PPP/6K1 b - - 0 24",
+              "caption": "White has just played Nd5. From d5 the knight attacks the queen on e7."
+            },
+            {
+              "text": "In the diagram the knight is threatening to take the queen. Black need not move the queen away: the c6-pawn can take the knight with cxd5, ending the threat at its source."
+            },
+            {
+              "text": "An attack is not always a threat worth answering. Look one move ahead. If they take, can you recapture, and would that trade favour you? If they check, where can your king go?"
+            },
+            {
+              "text": "Before every move, ask: if I ignored their last move, what would they play next? Name the move, then look for a reply that makes it harmless."
+            }
+          ],
+          "id": "opponent-threats-intro"
+        },
+        {
+          "kind": "lesson",
+          "role": "example",
+          "title": "Take away the threat",
+          "fen": "2r1n3/8/k2B4/p1Q5/P4P2/2B3K1/8/5q2 w - - 0 24",
+          "concepts": [
+            "opponent_threat"
+          ],
+          "objective": "White to move. Black has just played Rc8. Answer the threat to your queen.",
+          "explanation": "Rather than retreat, White takes the attacking rook with check. After Kb6, Bd4# covers the diagonal through the king, the queen cuts off the c-file, and the pawn on a4 covers b5.",
+          "answers": [
+            {
+              "id": "c5c8",
+              "move": "c5c8",
+              "reply": "a6b6",
+              "then": [
+                {
+                  "id": "c3d4",
+                  "move": "c3d4",
+                  "comment": "The bishop on d4 gives check; the king has no escape."
+                }
+              ],
+              "comment": "The rook can no longer take the queen, and Black must answer the check."
+            }
+          ],
+          "hints": [
+            "What can the rook on c8 take next?",
+            "Can your queen move on the c-file and give check?",
+            "After Kb6, find a bishop check on the diagonal through c5."
+          ],
+          "id": "opponent-threats-example"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 1",
+          "fen": "1r6/r1p3p1/1k6/1N6/3p4/8/4P2P/1B4RK b - - 0 24",
+          "concepts": [
+            "opponent_threat"
+          ],
+          "objective": "Black to move. White has just played Nb5. Answer the threat.",
+          "explanation": "The knight threatens Nxa7. Kxb5 removes it before it can take the rook.",
+          "answers": [
+            {
+              "id": "b6b5",
+              "move": "b6b5"
+            }
+          ],
+          "id": "opponent-threats-c01"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 2",
+          "fen": "2k5/8/2P5/2r1Q1PP/6PK/p1pp1p2/8/6b1 w - - 0 24",
+          "concepts": [
+            "opponent_threat"
+          ],
+          "objective": "White to move. Black has just played Rc5. Find a safe square for your queen.",
+          "explanation": "Qd6 takes the queen off the rook’s line and protects the pawn on c6. If Black takes the pawn with Rxc6, Qxc6+ wins the rook.",
+          "answers": [
+            {
+              "id": "e5d6",
+              "move": "e5d6"
+            }
+          ],
+          "id": "opponent-threats-c02"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 3",
+          "fen": "2k5/8/3r1Qp1/8/2b1K1P1/2P5/8/3q2R1 w - - 0 24",
+          "concepts": [
+            "opponent_threat"
+          ],
+          "objective": "White to move. Black has just played Rd6. Answer the threat to your queen.",
+          "explanation": "Qf8+ saves the queen with check. After Kd7, White has time to play Rxd1 and take Black’s queen for a rook.",
+          "answers": [
+            {
+              "id": "f6f8",
+              "move": "f6f8"
+            }
+          ],
+          "id": "opponent-threats-c03"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 4",
+          "fen": "1b6/n1N5/r6p/k7/p7/5P1R/1P3B2/4K3 b - - 0 24",
+          "concepts": [
+            "opponent_threat"
+          ],
+          "objective": "Black to move. White has just played Nc7. Answer the threat.",
+          "explanation": "The knight threatens Nxa6. Bxc7 removes the knight and leaves the rook on a6 out of danger from it.",
+          "answers": [
+            {
+              "id": "b8c7",
+              "move": "b8c7"
+            }
+          ],
+          "id": "opponent-threats-c04"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 5",
+          "fen": "8/3p3p/2k5/1p5r/5N2/1P1P4/K2P1R1Q/3q1b2 w - - 0 24",
+          "concepts": [
+            "opponent_threat"
+          ],
+          "objective": "White to move. Black has just played Rh5. Answer the threat to your queen.",
+          "explanation": "Qxh5 takes the attacking rook. If Black replies Qxh5, Nxh5 wins Black’s queen back, so White has gained a rook in the exchange.",
+          "answers": [
+            {
+              "id": "h2h5",
+              "move": "h2h5"
+            }
+          ],
+          "id": "opponent-threats-c05"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 6",
+          "fen": "b5k1/5p2/8/3P1rP1/6B1/p4q2/KQ6/8 w - - 0 24",
+          "concepts": [
+            "opponent_threat"
+          ],
+          "objective": "White to move. Black has just played a3. Find a safe square for your queen.",
+          "explanation": "Qb8+ gets the queen out of reach of the a3-pawn with check. After Kg7, White has time to take Black’s queen with Bxf3.",
+          "answers": [
+            {
+              "id": "b2b8",
+              "move": "b2b8"
+            }
+          ],
+          "id": "opponent-threats-c06"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 7",
+          "fen": "2Q5/4k3/5pR1/4b1q1/6N1/3Pp3/2K3b1/8 b - - 0 24",
+          "concepts": [
+            "opponent_threat"
+          ],
+          "objective": "Black to move. White has just played Rg6. Answer the threat to your queen.",
+          "explanation": "Instead of waiting for Rxg5, Black plays Qxg6 and takes the rook that attacks the queen.",
+          "answers": [
+            {
+              "id": "g5g6",
+              "move": "g5g6"
+            }
+          ],
+          "id": "opponent-threats-c07"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 8",
+          "fen": "8/1B2k2p/2p1n1p1/1p3P2/5R2/K4PP1/3r1P2/8 w - - 0 24",
+          "concepts": [
+            "opponent_threat"
+          ],
+          "objective": "White to move. Black has just played Ne6. Answer the threat.",
+          "explanation": "The knight attacks the rook on f4, but fxe6 removes the knight first. Even after Kxe6, White has traded just a pawn for a knight.",
+          "answers": [
+            {
+              "id": "f5e6",
+              "move": "f5e6"
+            }
+          ],
+          "id": "opponent-threats-c08"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 9",
+          "fen": "1k4b1/3r4/2P5/2p4N/1B1q4/1Q3P2/7P/7K w - - 0 24",
+          "concepts": [
+            "opponent_threat"
+          ],
+          "objective": "White to move. Black has just played Bg8. Answer the threat to your queen.",
+          "explanation": "Qxg8+ takes away the bishop that threatens to capture the queen on b3. Black must now deal with the check, for example by playing Rd8.",
+          "answers": [
+            {
+              "id": "b3g8",
+              "move": "b3g8"
+            }
+          ],
+          "id": "opponent-threats-c09"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 10",
+          "fen": "B7/1Rp1n1p1/1p3p1k/8/1P2r3/2P2P1P/2K5/8 w - - 0 24",
+          "concepts": [
+            "hanging_piece"
+          ],
+          "objective": "White to move. Win material.",
+          "explanation": "The rook on e4 is undefended. fxe4 takes it before it can move away.",
+          "answers": [
+            {
+              "id": "f3e4",
+              "move": "f3e4"
+            }
+          ],
+          "id": "opponent-threats-r01"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 11",
+          "fen": "6q1/N7/p4P1n/1P2P1k1/2p4p/R1p5/4Pr2/1K4Q1 b - - 0 24",
+          "concepts": [
+            "check"
+          ],
+          "objective": "Black to move. Get out of check safely.",
+          "explanation": "Ng4 puts the knight between the queen on g1 and the king on g5. If White plays Qxg4+, the king can take the queen.",
+          "answers": [
+            {
+              "id": "h6g4",
+              "move": "h6g4"
+            }
+          ],
+          "id": "opponent-threats-r02"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 12",
+          "fen": "6k1/7b/8/2N5/8/p2q3P/6K1/5Q2 w - - 0 24",
+          "concepts": [
+            "piece_value"
+          ],
+          "objective": "White to move. Choose the more profitable capture.",
+          "explanation": "The bishop on h7 defends the queen. After Nxd3, a recapture on d3 would win only a knight; after Qxd3 it would win a queen.",
+          "answers": [
+            {
+              "id": "c5d3",
+              "move": "c5d3"
+            }
+          ],
+          "id": "opponent-threats-r03"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 13",
+          "fen": "8/2p2p2/3p4/6k1/6P1/R4Q1K/3PP1r1/4q3 b - - 0 24",
+          "concepts": [
+            "checkmate"
+          ],
+          "objective": "Black to move. Find checkmate in one.",
+          "explanation": "Qh1# checks along the h-file. The rook on g2 covers g3, the black king covers g4 and h4, and the white queen cannot reach the checking queen or block on h2.",
+          "answers": [
+            {
+              "id": "e1h1",
+              "move": "e1h1"
+            }
+          ],
+          "id": "opponent-threats-r04"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 14",
+          "fen": "2Qq4/6b1/5k2/8/2p5/8/1K2P2N/8 w - - 0 24",
+          "concepts": [
+            "attack_and_defence"
+          ],
+          "objective": "White to move. Win material.",
+          "explanation": "The white queen attacks d8 along the eighth rank. Black has no piece that can recapture there after Qxd8+.",
+          "answers": [
+            {
+              "id": "c8d8",
+              "move": "c8d8"
+            }
+          ],
+          "id": "opponent-threats-r05"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 15",
+          "fen": "8/1pk5/p1p5/1PR5/P7/8/4qr1P/3Q3K w - - 0 24",
+          "concepts": [
+            "exchange"
+          ],
+          "objective": "White to move. Find a queen trade.",
+          "explanation": "Qxe2 takes Black’s queen, and the rook on f2 can recapture on e2. The trade removes both queens and prevents Qxd1#.",
+          "answers": [
+            {
+              "id": "d1e2",
+              "move": "d1e2"
+            }
+          ],
+          "id": "opponent-threats-r06"
+        }
+      ]
+    },
+    {
+      "id": "mate-threats",
+      "title": "Mate threats",
+      "concepts": [
+        "mate_threat"
+      ],
+      "prerequisites": [
+        "checkmate",
+        "opponent_threat"
+      ],
+      "checkpoint": {
+        "positions": 5,
+        "review": 2,
+        "attempts": 3,
+        "pass": 4
+      },
+      "pages": [
+        {
+          "kind": "prose",
+          "role": "introduction",
+          "title": "Stop mate before it happens",
+          "blocks": [
+            {
+              "text": "You can be one move from checkmate without being in check. A mate threat is a plan to give checkmate within the next few moves unless the other side stops it."
+            },
+            {
+              "fen": "2k5/1ppp2p1/6r1/8/8/8/7R/7K b - - 0 24",
+              "caption": "Black to move. White threatens Rh8# even though the black king is not in check."
+            },
+            {
+              "text": "In the diagram White threatens Rh8# along the eighth rank. Black can play Rh6 to block the white rook’s path to h8. Playing b6 instead gives the king a flight square: now Rh8+ can be met by Kb7."
+            },
+            {
+              "text": "Find the mating square and account for the escapes. Then look for a defence: take the attacker, cover the mating square, block its line or give the king an escape. A check elsewhere only helps if it gives you time to stop the mate or deliver your own."
+            },
+            {
+              "text": "Before every move, ask: if I did nothing, could they mate? If so, check the exact mating move again after the defence you have in mind."
+            }
+          ],
+          "id": "mate-threats-intro"
+        },
+        {
+          "kind": "lesson",
+          "role": "example",
+          "title": "Two rooks, one escape",
+          "fen": "k7/p1p4B/8/8/1Pr1P3/P7/1rR1b3/1NK5 w - - 0 24",
+          "concepts": [
+            "mate_threat"
+          ],
+          "objective": "White to move. Either black rook threatens mate on c2. Prevent mate.",
+          "explanation": "Kxb2 removes one attacker and gets the king off the first rank. The other rook can still capture on c2 with check, but it is no longer mate: White’s king is now next to c2 and can take it.",
+          "answers": [
+            {
+              "id": "c1b2",
+              "move": "c1b2",
+              "reply": "c4c2",
+              "then": [
+                {
+                  "id": "b2c2",
+                  "move": "b2c2",
+                  "comment": "The rook on c2 is undefended, so the king can capture it."
+                }
+              ],
+              "comment": "One rook is gone. The other can give check, so look for a safe way to answer it."
+            }
+          ],
+          "hints": [
+            "Check what either rook could do on c2 if White ignored the threat.",
+            "Can the king move towards c2 by taking a rook?",
+            "After Rxc2+, is the rook on c2 defended?"
+          ],
+          "id": "mate-threats-example"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 1",
+          "fen": "5r1R/1p4p1/k2n4/6R1/2bP4/8/2PP4/4K3 w - - 0 24",
+          "concepts": [
+            "mate_threat"
+          ],
+          "objective": "White to move. Prevent the mate threat.",
+          "explanation": "Black’s rook threatens Rf1#. Rxf8 takes the attacking rook before it can reach f1.",
+          "answers": [
+            {
+              "id": "h8f8",
+              "move": "h8f8"
+            }
+          ],
+          "id": "mate-threats-c01"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 2",
+          "fen": "8/6p1/R2pkpp1/1P6/3B2PK/P1n3P1/8/r7 w - - 0 24",
+          "concepts": [
+            "mate_threat"
+          ],
+          "objective": "White to move. Find a safe reply to the mate threat.",
+          "explanation": "Black threatens Rh1#. After Kh3, Rh1+ is only check because the king can step to g2.",
+          "answers": [
+            {
+              "id": "h4h3",
+              "move": "h4h3"
+            }
+          ],
+          "id": "mate-threats-c02"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 3",
+          "fen": "q6k/4n3/7p/8/2QRbP1p/2p5/4P3/3K3B w - - 0 24",
+          "concepts": [
+            "mate_threat"
+          ],
+          "objective": "White to move. Prevent the mate threat.",
+          "explanation": "Black threatens Qa1#. Qxc3 puts the white queen on the diagonal to a1, so if the black queen goes there White can take it.",
+          "answers": [
+            {
+              "id": "c4c3",
+              "move": "c4c3"
+            }
+          ],
+          "id": "mate-threats-c03"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 4",
+          "fen": "7k/7p/1p2p3/3P1P1q/1Q5r/2K5/6P1/6R1 b - - 0 24",
+          "concepts": [
+            "mate_threat"
+          ],
+          "objective": "Black to move. Prevent the mate threat.",
+          "explanation": "White threatens Qf8#. Rxb4 takes White’s queen before it can get to f8.",
+          "answers": [
+            {
+              "id": "h4b4",
+              "move": "h4b4"
+            }
+          ],
+          "id": "mate-threats-c04"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 5",
+          "fen": "7k/q2p2pp/1R5p/2P5/8/2P5/4r1PP/5QK1 b - - 0 24",
+          "concepts": [
+            "mate_threat"
+          ],
+          "objective": "Black to move. Prevent the mate threat.",
+          "explanation": "White threatens Qf8#. Re8 puts the rook on the eighth rank so that it can capture the queen if it lands on f8.",
+          "answers": [
+            {
+              "id": "e2e8",
+              "move": "e2e8"
+            }
+          ],
+          "id": "mate-threats-c05"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 6",
+          "fen": "4r2k/2RN4/2pp4/3P1P2/b2P4/2K2b1p/5B2/8 w - - 0 24",
+          "concepts": [
+            "mate_threat"
+          ],
+          "objective": "White to move. Set up a mate threat.",
+          "explanation": "Nf6 covers g8 and protects h7, setting up Rh7#. Black can delay mate with Re3+, but after Bxe3 the threat is still there.",
+          "answers": [
+            {
+              "id": "d7f6",
+              "move": "d7f6"
+            }
+          ],
+          "id": "mate-threats-c06"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 7",
+          "fen": "nk4N1/2p4p/8/8/2NP4/q7/P7/K3n3 w - - 0 24",
+          "concepts": [
+            "mate_threat"
+          ],
+          "objective": "White to move. Prevent the mate threat.",
+          "explanation": "Black threatens Qc1#. Nxa3 removes the queen before it can reach c1.",
+          "answers": [
+            {
+              "id": "c4a3",
+              "move": "c4a3"
+            }
+          ],
+          "id": "mate-threats-c07"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 8",
+          "fen": "2k5/p1n2p2/4p3/6p1/5B2/5R1P/r1PPP3/3K4 w - - 0 24",
+          "concepts": [
+            "mate_threat"
+          ],
+          "objective": "White to move. Prevent the mate threat.",
+          "explanation": "Black threatens Ra1#. Be5 puts the bishop on the diagonal to a1 so that White can answer Ra1+ with Bxa1.",
+          "answers": [
+            {
+              "id": "f4e5",
+              "move": "f4e5"
+            }
+          ],
+          "id": "mate-threats-c08"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 9",
+          "fen": "2bk4/2p1pp2/4P1p1/7R/1N1r4/1P2P3/1P6/2K5 b - - 0 24",
+          "concepts": [
+            "mate_threat"
+          ],
+          "objective": "Black to move. Prevent the mate threat.",
+          "explanation": "White threatens Rh8#. The g6-pawn can play gxh5, taking the rook that threatens mate.",
+          "answers": [
+            {
+              "id": "g6h5",
+              "move": "g6h5"
+            }
+          ],
+          "id": "mate-threats-c09"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 10",
+          "fen": "3k4/2n5/8/4p3/PP1p2Q1/1N3q2/n5N1/3K4 w - - 0 24",
+          "concepts": [
+            "check"
+          ],
+          "objective": "White to move. Get out of check safely.",
+          "explanation": "Qxf3 takes the piece giving check. No black piece can recapture the queen on f3.",
+          "answers": [
+            {
+              "id": "g4f3",
+              "move": "g4f3"
+            }
+          ],
+          "id": "mate-threats-r01"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 11",
+          "fen": "2nr4/3k4/3pp3/4P3/2b5/1P3R2/1P3K2/5R2 w - - 0 24",
+          "concepts": [
+            "opponent_threat"
+          ],
+          "objective": "White to move. Black has just played Bc4. Answer the threat.",
+          "explanation": "The bishop attacks the rook on f1. Taking the bishop with bxc4 removes the threat without moving the rook.",
+          "answers": [
+            {
+              "id": "b3c4",
+              "move": "b3c4"
+            }
+          ],
+          "id": "mate-threats-r02"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 12",
+          "fen": "n7/7k/p3Q3/6R1/2pp4/1B2P3/6q1/2bK4 b - - 0 24",
+          "concepts": [
+            "checkmate"
+          ],
+          "objective": "Black to move. Find checkmate in one.",
+          "explanation": "Qd2# checks the king from the next square. The bishop on c1 protects the queen, which also covers the king’s other exits.",
+          "answers": [
+            {
+              "id": "g2d2",
+              "move": "g2d2"
+            }
+          ],
+          "id": "mate-threats-r03"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 13",
+          "fen": "8/2k1r3/8/5Pp1/4P1b1/2P1K1pr/3R3N/3B4 w - - 0 24",
+          "concepts": [
+            "hanging_piece"
+          ],
+          "objective": "White to move. Win material.",
+          "explanation": "Black’s bishop on g4 has no defender. Nxg4 takes it without allowing a recapture on g4.",
+          "answers": [
+            {
+              "id": "h2g4",
+              "move": "h2g4"
+            }
+          ],
+          "id": "mate-threats-r04"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 14",
+          "fen": "8/p4p1q/P2k1n1R/2p5/P2r2B1/2KP4/4Q3/8 b - - 0 24",
+          "concepts": [
+            "opponent_threat"
+          ],
+          "objective": "Black to move. White has just played Rh6. Answer the threat to your queen.",
+          "explanation": "The rook attacks the queen on h7, but the queen can turn the attack around with Qxh6. White has no recapture on h6.",
+          "answers": [
+            {
+              "id": "h7h6",
+              "move": "h7h6"
+            }
+          ],
+          "id": "mate-threats-r05"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 15",
+          "fen": "4B3/3r2p1/p1pn2P1/kR6/8/8/1P3P2/1b2B1K1 b - - 0 24",
+          "concepts": [
+            "exchange"
+          ],
+          "objective": "Black to move. Answer the check without losing material in the exchange.",
+          "explanation": "Kxb5 takes the checking rook. If White follows with Bxd7, each side has captured one rook.",
+          "answers": [
+            {
+              "id": "a5b5",
+              "move": "a5b5"
+            }
+          ],
+          "id": "mate-threats-r06"
+        }
+      ]
+    },
+    {
+      "id": "forcing-moves",
+      "title": "Forcing moves",
+      "concepts": [
+        "forcing_moves"
+      ],
+      "prerequisites": [
+        "check",
+        "attack_and_defence"
+      ],
+      "checkpoint": {
+        "positions": 5,
+        "review": 2,
+        "attempts": 3,
+        "pass": 4
+      },
+      "pages": [
+        {
+          "kind": "prose",
+          "role": "introduction",
+          "title": "Look at the replies",
+          "blocks": [
+            {
+              "text": "Checks, captures and threats are good moves to look at first. A check demands an immediate reply. A capture or threat can narrow your opponent’s choices too, if ignoring it would cost material, allow promotion or lead to mate."
+            },
+            {
+              "fen": "4k3/8/8/8/8/8/p3P3/2R3K1 w - - 0 24",
+              "caption": "White to move. Rc8+ makes Black answer the check instead of promoting the a-pawn."
+            },
+            {
+              "text": "In the diagram, the a-pawn is one step from promotion. Rc8+ checks the king along the eighth rank. Black cannot simply play a1=Q+: that would leave the black king in check."
+            },
+            {
+              "text": "Forcing does not mean good. A checking piece can be taken, and a small threat can be ignored if the opponent has a bigger one. Work out the strongest reply, not just the most convenient one."
+            },
+            {
+              "text": "Before every move, ask: what checks, captures and serious threats do I have? For each promising move, name the reply you would least like to see."
+            }
+          ],
+          "id": "forcing-moves-intro"
+        },
+        {
+          "kind": "lesson",
+          "role": "example",
+          "title": "Make the king move",
+          "fen": "4k3/3p1R2/4p3/4P2P/5R2/1P5K/1rb1n3/8 w - - 0 24",
+          "concepts": [
+            "forcing_moves"
+          ],
+          "objective": "White to move. Find a forcing move that leads to mate.",
+          "explanation": "Rf8+ forces Ke7. The rook on f8 then protects the rook that comes to f7, so the king cannot take the piece giving check.",
+          "answers": [
+            {
+              "id": "f7f8",
+              "move": "f7f8",
+              "reply": "e8e7",
+              "then": [
+                {
+                  "id": "f4f7",
+                  "move": "f4f7",
+                  "comment": "R4f7# is mate: the rooks cover the f-file and f7 is protected."
+                }
+              ],
+              "comment": "Black has only Ke7: the rook on f8 is protected."
+            }
+          ],
+          "hints": [
+            "Which rook can give check along the eighth rank?",
+            "The rooks defend each other on the f-file.",
+            "With the king on e7, bring the other rook to the seventh rank."
+          ],
+          "id": "forcing-moves-example"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 1",
+          "fen": "8/1k3q2/1p6/5bPP/Q5NK/3P4/4B3/1r6 w - - 0 24",
+          "concepts": [
+            "forcing_moves"
+          ],
+          "objective": "White to move. Find a forcing move to win material.",
+          "explanation": "Bf3+ checks along the diagonal. If Black blocks with Qd5, White plays Bxd5+ and takes the queen with check.",
+          "answers": [
+            {
+              "id": "e2f3",
+              "move": "e2f3"
+            }
+          ],
+          "id": "forcing-moves-c01"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 2",
+          "fen": "4b1k1/6B1/8/3r1Pp1/3q4/3N4/3PP3/3QK3 w - - 0 24",
+          "concepts": [
+            "forcing_moves"
+          ],
+          "objective": "White to move. Find a forcing capture.",
+          "explanation": "Bxd4 takes the queen. Black can recapture with Rxd4, but White has made the trade of a bishop for a queen rather than giving Black time to use the queen.",
+          "answers": [
+            {
+              "id": "g7d4",
+              "move": "g7d4"
+            }
+          ],
+          "id": "forcing-moves-c02"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 3",
+          "fen": "5b2/k1pp4/2p5/4r3/1P5K/1P1N1R1p/5P2/8 b - - 0 28",
+          "concepts": [
+            "forcing_moves"
+          ],
+          "objective": "Black to move. Make a threat that draws a defender away.",
+          "explanation": "h2 threatens to promote. If White uses the rook to stop it with Rh3, Black can play Rd5 and turn the attack on the knight on d3.",
+          "answers": [
+            {
+              "id": "h3h2",
+              "move": "h3h2"
+            }
+          ],
+          "id": "forcing-moves-c03"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 4",
+          "fen": "R7/8/n1kp3p/P7/5P1Q/B4p2/3K4/1q1b4 w - - 0 24",
+          "concepts": [
+            "forcing_moves"
+          ],
+          "objective": "White to move. Find a forcing move to win material.",
+          "explanation": "Rxa6+ wins a knight and keeps Black answering checks. After Kb7, Rb6+ can be met by Qxb6, but then axb6 wins the queen for the rook.",
+          "answers": [
+            {
+              "id": "a8a6",
+              "move": "a8a6"
+            }
+          ],
+          "id": "forcing-moves-c04"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 5",
+          "fen": "1k6/5p2/6pN/N3q3/8/3n1Q2/2P3Pn/7K b - - 0 24",
+          "concepts": [
+            "forcing_moves"
+          ],
+          "objective": "Black to move. Find a forcing capture.",
+          "explanation": "Nxf3 takes White’s queen. If White recaptures with gxf3, Black can continue with Qe1+, and White must answer the check.",
+          "answers": [
+            {
+              "id": "h2f3",
+              "move": "h2f3"
+            }
+          ],
+          "id": "forcing-moves-c05"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 6",
+          "fen": "3kr3/1bp2p2/8/1R2N3/KP2n3/2p5/5P2/3B4 b - - 0 28",
+          "concepts": [
+            "forcing_moves"
+          ],
+          "objective": "Black to move. Make a threat that draws a defender away.",
+          "explanation": "c2 threatens to promote. If White stops it with Bxc2, Black can play Nc3+, then take the rook on b5 once White has answered the check.",
+          "answers": [
+            {
+              "id": "c3c2",
+              "move": "c3c2"
+            }
+          ],
+          "id": "forcing-moves-c06"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 7",
+          "fen": "6R1/5p1n/1N5k/p1Q5/1P1K4/p1P5/1n6/2q5 w - - 0 24",
+          "concepts": [
+            "forcing_moves"
+          ],
+          "objective": "White to move. Find a forcing move to win material.",
+          "explanation": "Qd6+ keeps Black from playing a free move. If Black blocks with Nf6, Qxf6+ takes the knight and gives check again.",
+          "answers": [
+            {
+              "id": "c5d6",
+              "move": "c5d6"
+            }
+          ],
+          "id": "forcing-moves-c07"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 8",
+          "fen": "2k5/2pN4/N1P3p1/1B3P2/2r5/2n1P1P1/b4K2/8 w - - 0 24",
+          "concepts": [
+            "forcing_moves"
+          ],
+          "objective": "White to move. Find a forcing capture.",
+          "explanation": "Bxc4 takes a rook. After Bxc4, White has gained the exchange and can push the f-pawn with f6.",
+          "answers": [
+            {
+              "id": "b5c4",
+              "move": "b5c4"
+            }
+          ],
+          "id": "forcing-moves-c08"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 9",
+          "fen": "4n3/2r1p1k1/1Np5/8/4P3/Pbp2BK1/8/1R6 b - - 0 28",
+          "concepts": [
+            "forcing_moves"
+          ],
+          "objective": "Black to move. Make a threat that ties down a piece.",
+          "explanation": "c2 attacks the rook on b1 and threatens to promote on c1, and the bishop on b3 defends the pawn. The rook has to leave b1 yet stay on the first rank to stop the pawn, so it is tied to that job.",
+          "answers": [
+            {
+              "id": "c3c2",
+              "move": "c3c2"
+            }
+          ],
+          "id": "forcing-moves-c09"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 10",
+          "fen": "2nb3k/7p/1p6/6B1/2p5/2q1P3/1R6/5QK1 b - - 0 24",
+          "concepts": [
+            "mate_threat"
+          ],
+          "objective": "Black to move. Prevent the mate threat.",
+          "explanation": "White threatens Qf8#. Qg7 defends f8, so if White plays Qf8+ Black can take the queen.",
+          "answers": [
+            {
+              "id": "c3g7",
+              "move": "c3g7"
+            }
+          ],
+          "id": "forcing-moves-r01"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 11",
+          "fen": "3b1k2/8/2p5/8/Q6N/8/7P/q6K w - - 0 24",
+          "concepts": [
+            "check"
+          ],
+          "objective": "White to move. Get out of check safely.",
+          "explanation": "Qxa1 takes the queen giving check along the first rank. Once the checking queen is gone, the king on h1 is safe.",
+          "answers": [
+            {
+              "id": "a4a1",
+              "move": "a4a1"
+            }
+          ],
+          "id": "forcing-moves-r02"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 12",
+          "fen": "3r2k1/6pp/1R6/b3p3/7B/1P3n2/7P/R6K b - - 0 24",
+          "concepts": [
+            "opponent_threat"
+          ],
+          "objective": "Black to move. White has just played Bh4. Answer the threat.",
+          "explanation": "The bishop attacks the rook on d8. Nxh4 takes the bishop away before it can capture the rook.",
+          "answers": [
+            {
+              "id": "f3h4",
+              "move": "f3h4"
+            }
+          ],
+          "id": "forcing-moves-r03"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 13",
+          "fen": "7k/5Bpp/6q1/7Q/6Pb/P7/K7/4r1R1 w - - 0 24",
+          "concepts": [
+            "mate_threat"
+          ],
+          "objective": "White to move. Prevent the mate threat.",
+          "explanation": "Black’s queen threatens mate on either c2 or b1. Bxg6 removes the queen and stops both threats at once.",
+          "answers": [
+            {
+              "id": "f7g6",
+              "move": "f7g6"
+            }
+          ],
+          "id": "forcing-moves-r04"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 14",
+          "fen": "Bk6/1p6/QR6/8/q1p5/1r6/2K4P/8 b - - 0 24",
+          "concepts": [
+            "piece_value",
+            "exchange"
+          ],
+          "objective": "Black to move. Find the exchange that wins material.",
+          "explanation": "After Qxa6 Rxa6 bxa6, the queens are gone and Black has taken a rook as well. The pawn was the last piece to capture on a6.",
+          "answers": [
+            {
+              "id": "a4a6",
+              "move": "a4a6"
+            }
+          ],
+          "id": "forcing-moves-r05"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 15",
+          "fen": "7k/6p1/R2b1B2/1p1n4/q6K/p7/1Q2P2P/8 w - - 0 24",
+          "concepts": [
+            "attack_and_defence"
+          ],
+          "objective": "White to move. Remove the attacker and win material.",
+          "explanation": "The rook on a6 attacks the queen on a4 along the a-file. Even if Black recaptures with bxa4, Rxa4 has won a queen for a rook.",
+          "answers": [
+            {
+              "id": "a6a4",
+              "move": "a6a4"
+            }
+          ],
+          "id": "forcing-moves-r06"
+        }
+      ]
+    },
+    {
+      "id": "double-attacks-and-forks",
+      "title": "Double attacks and forks",
+      "concepts": [
+        "double_attack",
+        "fork"
+      ],
+      "prerequisites": [
+        "attack_and_defence"
+      ],
+      "checkpoint": {
+        "positions": 5,
+        "review": 2,
+        "attempts": 3,
+        "pass": 4
+      },
+      "pages": [
+        {
+          "kind": "prose",
+          "role": "introduction",
+          "title": "One move, two threats",
+          "blocks": [
+            {
+              "text": "A double attack makes two threats with one move. The opponent may have time to answer only one. When a single piece makes both attacks, it is a fork."
+            },
+            {
+              "fen": "8/4k1p1/1r5p/8/5N2/8/5PPP/6K1 w - - 0 24",
+              "caption": "White to move. Nd5+ attacks both the king on e7 and the rook on b6."
+            },
+            {
+              "text": "In the diagram Nd5+ forks the king and rook. Black has to answer the check first. If the king moves to f7, Nxb6 takes the rook."
+            },
+            {
+              "text": "Two different pieces can make a double attack too. For example, a pawn can attack a piece as it advances and uncover a bishop attack on a different target. That is a double attack, but not a fork."
+            },
+            {
+              "text": "Knights are good at forks, but so are pawns, bishops, rooks and queens. A pawn can attack two pieces on its two diagonals. A rook can attack along a rank and a file from the same square."
+            },
+            {
+              "text": "Before every move, ask: can one move give me two real threats? Check that the attacking piece cannot simply be taken, and look for a reply that answers both threats at once."
+            }
+          ],
+          "id": "double-attacks-and-forks-intro"
+        },
+        {
+          "kind": "lesson",
+          "role": "example",
+          "title": "Three targets",
+          "fen": "2n5/2k1pN2/p6p/8/2pP1bn1/7P/2R3B1/5K2 b - - 0 24",
+          "concepts": [
+            "double_attack",
+            "fork"
+          ],
+          "objective": "Black to move. Find a fork that wins material.",
+          "explanation": "Ne3+ attacks the king on f1, the rook on c2 and the bishop on g2. White must answer the check first. After Kf2, Black can take the more valuable of the two pieces with Nxc2.",
+          "answers": [
+            {
+              "id": "g4e3",
+              "move": "g4e3",
+              "reply": "f1f2",
+              "then": [
+                {
+                  "id": "e3c2",
+                  "move": "e3c2",
+                  "comment": "The knight takes the rook, worth more than the bishop."
+                }
+              ],
+              "comment": "White must deal with the check. Keep both other targets in view."
+            }
+          ],
+          "hints": [
+            "Look for a knight move that comes with check.",
+            "From e3, which pieces would a knight attack?",
+            "After Kf2, which knight capture wins more material?"
+          ],
+          "id": "double-attacks-and-forks-example"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 1",
+          "fen": "8/q3N3/1k5p/8/8/8/4P1b1/3KQ3 w - - 0 24",
+          "concepts": [
+            "double_attack",
+            "fork"
+          ],
+          "objective": "White to move. Find a fork that wins material.",
+          "explanation": "Nc8+ checks the king on b6 and attacks the queen on a7. After Kc7, the knight can take the queen with Nxa7.",
+          "answers": [
+            {
+              "id": "e7c8",
+              "move": "e7c8"
+            }
+          ],
+          "id": "double-attacks-and-forks-c01"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 2",
+          "fen": "4k3/2br1q2/p7/2p1P1Q1/4R3/K5P1/n1PP4/8 w - - 0 28",
+          "concepts": [
+            "double_attack",
+            "fork"
+          ],
+          "objective": "White to move. Find a fork that wins material.",
+          "explanation": "e6 attacks the rook on d7 and the queen on f7 from the same square. After Qf8, the pawn still threatens to take the rook.",
+          "answers": [
+            {
+              "id": "e5e6",
+              "move": "e5e6"
+            }
+          ],
+          "id": "double-attacks-and-forks-c02"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 3",
+          "fen": "8/p2B4/6pk/8/5R2/b4rP1/P7/3K3N b - - 0 24",
+          "concepts": [
+            "double_attack",
+            "fork"
+          ],
+          "objective": "Black to move. Find a fork that wins material.",
+          "explanation": "Rd3+ attacks down the file towards the king on d1 and up the file towards the bishop on d7. After Ke2, Black can take the bishop with Rxd7.",
+          "answers": [
+            {
+              "id": "f3d3",
+              "move": "f3d3"
+            }
+          ],
+          "id": "double-attacks-and-forks-c03"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 4",
+          "fen": "1r2N3/1p3p2/k3r3/2P5/8/B3Pb2/3P4/2K2R2 w - - 0 24",
+          "concepts": [
+            "double_attack",
+            "fork"
+          ],
+          "objective": "White to move. Find a fork that wins material.",
+          "explanation": "Nc7+ forks the king on a6 and the rook on e6. After Ka5, Nxe6 takes the rook.",
+          "answers": [
+            {
+              "id": "e8c7",
+              "move": "e8c7"
+            }
+          ],
+          "id": "double-attacks-and-forks-c04"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 5",
+          "fen": "2b1b2R/kN4pp/4p3/1r6/5B2/4P3/4PP2/K7 w - - 0 28",
+          "concepts": [
+            "double_attack",
+            "fork"
+          ],
+          "objective": "White to move. Find a fork that wins material.",
+          "explanation": "Nd6 attacks the rook on b5 and both bishops on the eighth rank. After Bcd7, Nxb5+ trades a knight for a rook if Black recaptures with Bxb5.",
+          "answers": [
+            {
+              "id": "b7d6",
+              "move": "b7d6"
+            }
+          ],
+          "id": "double-attacks-and-forks-c05"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 6",
+          "fen": "k6r/1pq5/1p6/8/4Pp2/5KR1/3P3P/4Q3 w - - 0 24",
+          "concepts": [
+            "double_attack",
+            "fork"
+          ],
+          "objective": "White to move. Find a fork that wins material.",
+          "explanation": "Qa1+ attacks the king on a8 and the rook on h8. After Kb8, Qxh8+ wins the rook with another check.",
+          "answers": [
+            {
+              "id": "e1a1",
+              "move": "e1a1"
+            }
+          ],
+          "id": "double-attacks-and-forks-c06"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 7",
+          "fen": "2k2N2/1p1p1n2/b1Bp2p1/8/5R2/8/P1P2n2/6K1 b - - 0 24",
+          "concepts": [
+            "double_attack",
+            "fork"
+          ],
+          "objective": "Black to move. Find a fork that wins material.",
+          "explanation": "Nh3+ forks the king on g1 and the rook on f4. After Kh2, the knight takes the rook with Nxf4.",
+          "answers": [
+            {
+              "id": "f2h3",
+              "move": "f2h3"
+            }
+          ],
+          "id": "double-attacks-and-forks-c07"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 8",
+          "fen": "1r6/2p2Bqk/3p2pp/8/3P1R1Q/4K3/7P/N7 b - - 0 28",
+          "concepts": [
+            "double_attack",
+            "fork"
+          ],
+          "objective": "Black to move. Find a fork that wins material.",
+          "explanation": "g5 attacks the rook on f4 and the queen on h4. If White saves the queen with Qh5, Black has gxf4+ to take the rook.",
+          "answers": [
+            {
+              "id": "g6g5",
+              "move": "g6g5"
+            }
+          ],
+          "id": "double-attacks-and-forks-c08"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 9",
+          "fen": "k7/p4NpR/1pr5/3B4/1r6/6P1/2P5/3K4 b - - 0 24",
+          "concepts": [
+            "double_attack",
+            "fork"
+          ],
+          "objective": "Black to move. Find a fork that wins material.",
+          "explanation": "Rd4+ attacks the king on d1 and bishop on d5. White has to answer the check; after Kc1, Rxd5 takes the bishop.",
+          "answers": [
+            {
+              "id": "b4d4",
+              "move": "b4d4"
+            }
+          ],
+          "id": "double-attacks-and-forks-c09"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 10",
+          "fen": "8/QB1k3b/6p1/8/2p5/P3r3/P5q1/K5R1 b - - 0 24",
+          "concepts": [
+            "forcing_moves"
+          ],
+          "objective": "Black to move. Find the strongest forcing move.",
+          "explanation": "Qxg1+ takes a rook and makes White answer check. After Kb2, Qf2+ drives the king back to a1 and Re1# ends the game.",
+          "answers": [
+            {
+              "id": "g2g1",
+              "move": "g2g1"
+            }
+          ],
+          "id": "double-attacks-and-forks-r01"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 11",
+          "fen": "k7/8/2N5/3b1pp1/1R6/2Pq3b/1K1Q4/8 b - - 0 24",
+          "concepts": [
+            "hanging_piece"
+          ],
+          "objective": "Black to move. Win material.",
+          "explanation": "The queen on d2 has no defender. Qxd2+ takes it and at the same time gives check.",
+          "answers": [
+            {
+              "id": "d3d2",
+              "move": "d3d2"
+            }
+          ],
+          "id": "double-attacks-and-forks-r02"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 12",
+          "fen": "q1n4k/4p1Rp/4Q1p1/3B4/8/4r1PK/1P2P3/8 b - - 0 24",
+          "concepts": [
+            "mate_threat"
+          ],
+          "objective": "Black to move. Prevent the mate threats.",
+          "explanation": "Rxe6 takes White’s queen and blocks the bishop on d5. The bishop can no longer cover g8, so the white rook cannot deliver mate there.",
+          "answers": [
+            {
+              "id": "e3e6",
+              "move": "e3e6"
+            }
+          ],
+          "id": "double-attacks-and-forks-r03"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 13",
+          "fen": "2n5/5ppp/1r3P2/4k3/2PNp3/qP6/R6P/4Q2K b - - 0 24",
+          "concepts": [
+            "opponent_threat"
+          ],
+          "objective": "Black to move. White has just played Ra2. Answer the threat.",
+          "explanation": "The rook threatens Rxa3. Qxa2 removes the rook before it can take the queen.",
+          "answers": [
+            {
+              "id": "a3a2",
+              "move": "a3a2"
+            }
+          ],
+          "id": "double-attacks-and-forks-r04"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 14",
+          "fen": "1k6/1p1r2p1/1p6/3P2n1/3P4/q7/1P3RK1/3B2Q1 b - - 0 24",
+          "concepts": [
+            "checkmate"
+          ],
+          "objective": "Black to move. Find checkmate in one.",
+          "explanation": "Qh3# checks on the diagonal to g2. The knight guards the queen on h3, and the queen and knight together cut off the king’s escape squares.",
+          "answers": [
+            {
+              "id": "a3h3",
+              "move": "a3h3"
+            }
+          ],
+          "id": "double-attacks-and-forks-r05"
+        },
+        {
+          "kind": "lesson",
+          "role": "checkpoint",
+          "title": "Position 15",
+          "fen": "2b1r3/2p2k2/2p3pR/8/7N/PP4Q1/qK4P1/8 w - - 0 24",
+          "concepts": [
+            "check"
+          ],
+          "objective": "White to move. Get out of check safely.",
+          "explanation": "Kxa2 captures the checking queen. No black piece protects a2, so the king can safely take it.",
+          "answers": [
+            {
+              "id": "b2a2",
+              "move": "b2a2"
+            }
+          ],
+          "id": "double-attacks-and-forks-r06"
+        }
       ]
     }
   ]

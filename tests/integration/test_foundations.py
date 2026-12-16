@@ -534,7 +534,7 @@ def test_a_recurring_trusted_diagnosis_suggests_its_unit_and_its_mistakes(
         {"diagnosis": MISSED_CAPTURE, "name": f"Name of {MISSED_CAPTURE}", "games": 4}
     ]
     assert "mistakes" in {link["kind"] for link in result["hanging-pieces"]["practice"]}
-    for other in ("attack-and-defence", "piece-value-and-exchanges", "check-and-checkmate"):
+    for other in set(result) - {"hanging-pieces"}:
         assert result[other]["suggested"] == []
         assert "mistakes" not in {link["kind"] for link in result[other]["practice"]}
     # A suggestion opens nothing that was closed: the unit's state is its own.

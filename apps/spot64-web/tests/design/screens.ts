@@ -9,7 +9,7 @@ import { expect, test as base, type Page } from '@playwright/test';
 import { Chess } from 'chess.js';
 import { attemptMovePiece, movePiece } from '../e2e/board';
 import { addDesignCourse, addExamplePack } from './course';
-import { designFoundations, foundationsScreens, visitFoundations } from './foundations';
+import { designFoundations, FOUNDATIONS_TEST_MS, foundationsScreens, visitFoundations } from './foundations';
 import { photograph, settle } from './photo';
 import { asDesktopApp, seed, signIn, type Seed } from './seed';
 
@@ -333,7 +333,7 @@ test.describe('training and puzzles', () => {
 });
 
 test('foundations pictures', async ({ page, data }, info) => {
-  test.slow();
+  test.setTimeout(FOUNDATIONS_TEST_MS);
   const fixture = await designFoundations(page.request, data.player);
   await signIn(page, fixture.player);
   for (const screen of foundationsScreens) {

@@ -35,6 +35,11 @@ interface FoundationsData {
 }
 const prepared = new WeakMap<Player, Promise<FoundationsData>>();
 
+// The engine checks every page of the shipped path for each new player: about 2 minutes for eight units on a
+// developer laptop. A test that prepares the path waits for that and then plays three checkpoints.
+const PATH_CHECK_MS = 300_000;
+export const FOUNDATIONS_TEST_MS = 600_000;
+
 export function designFoundations(request: APIRequestContext, seedPlayer: Player): Promise<FoundationsData> {
   const existing = prepared.get(seedPlayer);
   if (existing) return existing;
@@ -83,7 +88,7 @@ async function prepare(request: APIRequestContext): Promise<FoundationsData> {
     credential_hash: createHash('sha256').update(player.token).digest('hex'), checkpoint_attempts: attempts, checkpoint_positions: shown,
   });
   await api<PathRead>('/foundations', {});
-  await expect.poll(async () => (await api<PathRead>('/foundations')).state, { timeout: 120_000, intervals: [1500] }).toBe('verified');
+  await expect.poll(async () => (await api<PathRead>('/foundations')).state, { timeout: PATH_CHECK_MS, intervals: [1500] }).toBe('verified');
 
   const start = (id: string) => api<CheckpointAttemptRead>(`/foundations/units/${id}/attempts`, {});
   async function answer(attempt: CheckpointAttemptRead, choose: (position: CheckpointPositionRead) => string) {
