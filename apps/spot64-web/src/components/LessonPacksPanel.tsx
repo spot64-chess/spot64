@@ -42,7 +42,7 @@ function CheckpointCheck({ title, check }: { title: string; check: NonNullable<P
   return <>
     <p>Checkpoint positions: {check.confirmed} of {check.positions} confirmed. They stay hidden until a checkpoint shows them.</p>
     {check.rejected.length > 0 && <ul aria-label={`${title}: checkpoint positions not usable`}>{check.rejected.map(item => <li key={item.id}>
-      {item.id}: {stateLabel('rejected')}{item.reason ? `. ${item.reason}` : ''}
+      Position {item.number}: {stateLabel('rejected')}{item.reason ? `. ${item.reason}` : ''}
     </li>)}</ul>}
   </>;
 }

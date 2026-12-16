@@ -8685,6 +8685,10 @@
             "title": "Id",
             "type": "string"
           },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
           "reason": {
             "anyOf": [
               {
@@ -8699,6 +8703,7 @@
         },
         "required": [
           "id",
+          "number",
           "reason"
         ],
         "title": "RejectedPositionRead",

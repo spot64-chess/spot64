@@ -4714,6 +4714,8 @@ export interface components {
         RejectedPositionRead: {
             /** Id */
             id: string;
+            /** Number */
+            number: number;
             /** Reason */
             reason: string | null;
         };

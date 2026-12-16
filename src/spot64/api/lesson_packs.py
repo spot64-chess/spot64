@@ -71,6 +71,8 @@ class PageStateRead(BaseModel):
 
 class RejectedPositionRead(BaseModel):
     id: str
+    # Its place among the unit's checkpoint positions, from 1, for players to read.
+    number: int
     reason: str | None
 
 
@@ -294,8 +296,8 @@ def _checkpoint_check(
         positions=len(checked),
         confirmed=sum(1 for state in checked if state.state == "verified"),
         rejected=[
-            RejectedPositionRead(id=state.id, reason=state.reason)
-            for state in checked
+            RejectedPositionRead(id=state.id, number=number, reason=state.reason)
+            for number, state in enumerate(checked, start=1)
             if state.state == "rejected"
         ],
     )
