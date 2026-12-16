@@ -12,7 +12,7 @@ import chess
 from anyio import from_thread
 from chess_lesson_spec import LessonSpec
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field, StrictInt
+from pydantic import BaseModel, Field, StrictInt, ValidationError
 from sqlalchemy import update
 from sqlmodel import Session, SQLModel, col, delete, select
 
@@ -77,6 +77,12 @@ from spot64.content.puzzle_runs import PuzzleRun, matches_completed_solution
 from spot64.content.puzzle_themes import replace_puzzle_themes
 from spot64.content.validate import validate_solution_line
 from spot64.explanations.settings import OwnerExplanationSettings
+from spot64.learning.curriculum_models import (
+    ATTEMPT_STATES,
+    VERDICTS,
+    CheckpointAttempt,
+    CheckpointPosition,
+)
 from spot64.learning.diagnosis.trust import HISTORICALLY_TRUSTED_CODES
 from spot64.learning.evaluation.transfer_measurement import TransferMeasurement
 from spot64.learning.evidence.models import Evidence
@@ -115,7 +121,8 @@ router = APIRouter(tags=["data_lifecycle"])
 # an archive gains a value an earlier version cannot read, so that version
 # refuses the archive by name instead of as malformed records.
 # 1: lessons may record a request too large for their model (`request_too_large`).
-ARCHIVE_VERSION = 1
+# 2: archives carry the player's foundations checkpoint attempts and positions.
+ARCHIVE_VERSION = 2
 
 
 class ExportRequest(BaseModel):
@@ -136,6 +143,8 @@ class ExportArchive(BaseModel):
     session_hint_reveals: list[dict[str, Any]] = Field(default_factory=list)
     positive_move_credits: list[dict[str, Any]] = Field(default_factory=list)
     sparring_attempts: list[dict[str, Any]] = Field(default_factory=list)
+    checkpoint_attempts: list[dict[str, Any]] = Field(default_factory=list)
+    checkpoint_positions: list[dict[str, Any]] = Field(default_factory=list)
     repertoires: list[dict[str, Any]] = Field(default_factory=list)
     repertoire_attempts: list[dict[str, Any]] = Field(default_factory=list)
     games: list[dict[str, Any]] = Field(default_factory=list)
@@ -1901,6 +1910,70 @@ def _validate_credit_archive(
             raise ValueError("Conflicting positive credit")
 
 
+def _checkpoint_records[Row: (CheckpointAttempt, CheckpointPosition)](
+    session: Session, model: type[Row], records: list[dict[str, Any]], player_id: str
+) -> list[Row]:
+    rows: dict[str, Row] = {}
+    for data in records:
+        if data.keys() != model.model_fields.keys():
+            raise ValueError("malformed checkpoint fields")
+        values = data.copy()
+        for name, field in model.model_fields.items():
+            if field.annotation not in (datetime, datetime | None):
+                continue
+            value = values[name]
+            if value is not None:
+                if not isinstance(value, str) or "T" not in value:
+                    raise ValueError("malformed checkpoint timestamp")
+                values[name] = utc(datetime.fromisoformat(value))
+        row = model.model_validate(values, strict=True)
+        if row.player_id != player_id:
+            raise ValueError("checkpoint record belongs to another player")
+        if row.id in rows or session.get(model, row.id) is not None:
+            raise ValueError("duplicate or existing checkpoint record ID")
+        rows[row.id] = row
+    return list(rows.values())
+
+
+def _validate_checkpoint_archive(
+    attempts: list[CheckpointAttempt], positions: list[CheckpointPosition]
+) -> None:
+    attempt_ids = {attempt.id for attempt in attempts}
+    open_units: set[tuple[str, str]] = set()
+    for attempt in attempts:
+        if (
+            attempt.state not in ATTEMPT_STATES
+            or not 0 <= attempt.review < attempt.positions
+            or not 1 <= attempt.pass_mark <= attempt.positions
+            or (attempt.state == "open") != (attempt.finished_at is None)
+            or (attempt.state == "failed") != (attempt.retry_from is not None)
+        ):
+            raise ValueError("invalid checkpoint attempt state, numbers or timestamps")
+        if attempt.state == "open":
+            unit = (attempt.pack_id, attempt.unit_id)
+            if unit in open_units:
+                raise ValueError("multiple open checkpoint attempts for the same unit")
+            open_units.add(unit)
+
+    slots: set[tuple[str, int]] = set()
+    for position in positions:
+        if position.attempt_id not in attempt_ids:
+            raise ValueError("checkpoint position references an attempt outside the archive")
+        slot = (position.attempt_id, position.position)
+        if slot in slots:
+            raise ValueError("duplicate position order in a checkpoint attempt")
+        slots.add(slot)
+        if (
+            position.verdict is not None
+            and position.verdict not in VERDICTS
+            or (position.answered_at is None) != (position.move is None)
+            or (position.move is None) != (position.verdict is None)
+            or position.answered_at is not None
+            and position.served_at is None
+        ):
+            raise ValueError("invalid checkpoint position verdict or answer state")
+
+
 def _validate_sparring_archive(
     session: Session,
     player_id: str,
@@ -2145,6 +2218,16 @@ def export_player_data(
     sparring_attempts = session.exec(
         select(SparringAttempt).where(col(SparringAttempt.player_id) == player_id)
     ).all()
+    checkpoint_attempts = session.exec(
+        select(CheckpointAttempt)
+        .where(col(CheckpointAttempt.player_id) == player_id)
+        .order_by(col(CheckpointAttempt.started_at), col(CheckpointAttempt.id))
+    ).all()
+    checkpoint_positions = session.exec(
+        select(CheckpointPosition)
+        .where(col(CheckpointPosition.player_id) == player_id)
+        .order_by(col(CheckpointPosition.attempt_id), col(CheckpointPosition.position))
+    ).all()
     games = session.exec(select(Game).where(col(Game.owner_player_id) == player_id)).all()
     game_ids = [game.id for game in games]
     archived_game_ids = set(game_ids)
@@ -2302,6 +2385,8 @@ def export_player_data(
         session_hint_reveals=[reveal.model_dump(mode="json") for reveal in session_hint_reveals],
         positive_move_credits=[credit.model_dump(mode="json") for credit in positive_move_credits],
         sparring_attempts=[attempt.model_dump(mode="json") for attempt in sparring_attempts],
+        checkpoint_attempts=[attempt.model_dump(mode="json") for attempt in checkpoint_attempts],
+        checkpoint_positions=[row.model_dump(mode="json") for row in checkpoint_positions],
         repertoires=[
             row.model_dump(mode="json")
             for row in session.exec(
@@ -2604,6 +2689,21 @@ def import_player_data(
     existing = session.get(Player, player_id)
     if existing:
         raise HTTPException(status_code=409, detail="Player already exists")
+
+    try:
+        checkpoint_attempts = _checkpoint_records(
+            session, CheckpointAttempt, archive.checkpoint_attempts, player_id
+        )
+        checkpoint_positions = _checkpoint_records(
+            session, CheckpointPosition, archive.checkpoint_positions, player_id
+        )
+        _validate_checkpoint_archive(checkpoint_attempts, checkpoint_positions)
+    except ValidationError as error:
+        raise HTTPException(
+            status_code=400, detail="Invalid archive: malformed checkpoint records"
+        ) from error
+    except (ValueError, TypeError, OverflowError) as error:
+        raise HTTPException(status_code=400, detail=f"Invalid archive: {error}") from error
 
     try:
         validate_repertoire_archive_inputs(
@@ -3113,8 +3213,10 @@ def import_player_data(
     # reward, or scheduling hooks run when historical observations are restored.
     session.add_all(sparring_attempts)
     session.add_all(repertoires)
+    session.add_all(checkpoint_attempts)
     session.flush()
     session.add_all(repertoire_attempts)
+    session.add_all(checkpoint_positions)
 
     for skill_state in skill_states:
         session.add(skill_state)
@@ -3385,6 +3487,16 @@ def delete_player_data(
             select(PositiveMoveCredit).where(col(PositiveMoveCredit.player_id) == player_id)
         ).all()
     )
+    affected_rows["checkpoint_attempts"] = len(
+        session.exec(
+            select(CheckpointAttempt).where(col(CheckpointAttempt.player_id) == player_id)
+        ).all()
+    )
+    affected_rows["checkpoint_positions"] = len(
+        session.exec(
+            select(CheckpointPosition).where(col(CheckpointPosition.player_id) == player_id)
+        ).all()
+    )
     affected_rows["sparring_attempts"] = len(
         session.exec(
             select(SparringAttempt).where(col(SparringAttempt.player_id) == player_id)
@@ -3440,6 +3552,8 @@ def delete_player_data(
     session.exec(delete(SessionHintReveal).where(col(SessionHintReveal.player_id) == player_id))
     session.exec(delete(PositiveMoveCredit).where(col(PositiveMoveCredit.player_id) == player_id))
     session.exec(delete(SparringAttempt).where(col(SparringAttempt.player_id) == player_id))
+    session.exec(delete(CheckpointPosition).where(col(CheckpointPosition.player_id) == player_id))
+    session.exec(delete(CheckpointAttempt).where(col(CheckpointAttempt.player_id) == player_id))
     session.exec(delete(PuzzleModeBinding).where(col(PuzzleModeBinding.player_id) == player_id))
     session.exec(delete(PuzzleRatingEvent).where(col(PuzzleRatingEvent.player_id) == player_id))
     session.exec(delete(PuzzleDailySlot).where(col(PuzzleDailySlot.player_id) == player_id))
