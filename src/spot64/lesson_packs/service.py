@@ -12,7 +12,7 @@ never leaves a lesson verified with an answer unchecked.
 from __future__ import annotations
 
 import asyncio
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 import chess
@@ -23,7 +23,7 @@ from spot64.content.validate import validate_solution_line
 from spot64.learning.exercises.sound_moves import (
     analyze_lesson_source,
     sound_moves,
-    sound_set_complete,
+    sound_set_status,
 )
 from spot64.lesson_packs.models import LessonPack, LessonState, PackLesson, PackState
 from spot64.lesson_packs.schema import (
@@ -40,8 +40,11 @@ UNCONFIRMED = "The engine does not confirm this move as a good move"
 TOO_MANY_GOOD_MOVES = (
     "Too many good moves for a test: the engine rates more moves as good than it can list"
 )
+UNSCORED_LINES = (
+    "The engine did not score every move it found, so the good moves for a test are unknown"
+)
 # A position's sound moves, and whether they are all of them.
-Confirmed = dict[str, tuple[list[chess.Move], bool]]
+Confirmed = dict[str, tuple[list[chess.Move], Literal["complete", "unscored", "too_many"]]]
 
 
 def _also_good(san: str) -> str:
@@ -190,10 +193,7 @@ async def _check_course_lesson(
                 if not _is_verifying(engine, pack_id):
                     raise _Stopped
                 analysis = await analyze_lesson_source(adapter, fen)
-                confirmed[fen] = (
-                    sound_moves(board, analysis),
-                    sound_set_complete(board, analysis),
-                )
+                confirmed[fen] = (sound_moves(board, analysis), sound_set_status(board, analysis))
             sound = confirmed[fen][0]
         for answer in answers:
             own = failure
@@ -224,9 +224,9 @@ async def _check_course_lesson(
     checkpoint = isinstance(lesson, UnitLessonPage) and lesson.role == "checkpoint"
     if not checkpoint or any(result["state"] == "rejected" for result in results):
         return results, None
-    sound, complete = confirmed[start.fen()]
-    if not complete:
-        return results, (1, TOO_MANY_GOOD_MOVES)
+    sound, status = confirmed[start.fen()]
+    if status != "complete":
+        return results, (1, TOO_MANY_GOOD_MOVES if status == "too_many" else UNSCORED_LINES)
     accepted = {answer.move for answer in lesson.answers}
     missing = [move for move in sound if move.uci() not in accepted]
     if missing:

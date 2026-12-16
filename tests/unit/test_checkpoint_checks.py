@@ -17,10 +17,15 @@ from sqlmodel import Session
 
 from spot64.api.models import Player
 from spot64.chess.analysis.models import EngineAnalysis
-from spot64.learning.exercises.sound_moves import sound_set_complete
+from spot64.learning.exercises.sound_moves import sound_set_status
 from spot64.lesson_packs.models import LessonPack, PackLesson
 from spot64.lesson_packs.schema import UnitCoursePackDocument, parse_pack
-from spot64.lesson_packs.service import TOO_MANY_GOOD_MOVES, UNCONFIRMED, verify_pack
+from spot64.lesson_packs.service import (
+    TOO_MANY_GOOD_MOVES,
+    UNCONFIRMED,
+    UNSCORED_LINES,
+    verify_pack,
+)
 from spot64.providers.stockfish.pool import EnginePoolManager
 from tests.unit.test_course_pack_checks import lessons, pack_engine, pack_state
 from tests.unit.test_unit_packs import course, pawn_fen
@@ -177,18 +182,44 @@ def analysis(lines: Sequence[tuple[str, int | None]]) -> EngineAnalysis:
 
 def test_the_sound_set_is_complete_when_the_search_ends_outside_the_tolerance() -> None:
     board = chess.Board(ROOK)
-    assert sound_set_complete(board, analysis([("e1e2", 50), ("e1d2", 40), ("h1h2", -300)]))
-    assert not sound_set_complete(board, analysis([("e1e2", 50), ("e1d2", 40)]))
+    lines = [("e1e2", 50), ("e1d2", 40), ("h1h2", -300)]
+    assert sound_set_status(board, analysis(lines)) == "complete"
+    assert sound_set_status(board, analysis(lines[:2])) == "too_many"
 
 
 def test_the_sound_set_is_complete_when_every_legal_move_was_searched() -> None:
     board = chess.Board(pawn_fen("a2"))
     every = [(move.uci(), 50) for move in board.legal_moves]
-    assert sound_set_complete(board, analysis(every))
-    assert not sound_set_complete(board, analysis(every[:-1]))
+    assert sound_set_status(board, analysis(every)) == "complete"
+    assert sound_set_status(board, analysis(every[:-1])) == "too_many"
 
 
 def test_an_unscored_line_leaves_the_sound_set_unknown() -> None:
     board = chess.Board(ROOK)
-    assert not sound_set_complete(board, analysis([("e1e2", 50), ("e1d2", None), ("h1h2", -300)]))
-    assert not sound_set_complete(board, analysis([]))
+    unscored = [("e1e2", 50), ("e1d2", None), ("h1h2", -300)]
+    assert sound_set_status(board, analysis(unscored)) == "unscored"
+    assert sound_set_status(board, analysis([])) == "unscored"
+
+
+@pytest.mark.asyncio
+async def test_a_position_with_an_unscored_line_says_so(pack_engine: Engine) -> None:
+    class Unscored(LinesAdapter):
+        async def analyze_position(self, fen: str, **kwargs: Any) -> EngineAnalysis:
+            analysis = await super().analyze_position(fen, **kwargs)
+            if fen == pawn_fen("a2") and len(analysis.raw_result) > 1:
+                analysis.raw_result[1].pop("score_cp")
+            return analysis
+
+    pack_id = install(pack_engine, course())
+    adapter = Unscored({EXAMPLE: [("a1a8", 50)], pawn_fen("a2"): [("e1e2", 50), ("e1d2", 45)]})
+
+    class Pool:
+        @asynccontextmanager
+        async def acquire(self) -> AsyncGenerator[LinesAdapter, None]:
+            yield adapter
+
+    class Manager:
+        batch_pool = Pool()
+
+    await verify_pack(pack_engine, pack_id, cast(EnginePoolManager, Manager()))
+    assert lessons(pack_engine, pack_id)["check-c0"].reason == UNSCORED_LINES

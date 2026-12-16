@@ -1,6 +1,6 @@
 """Select engine-proved alternatives and widen source-position searches."""
 
-from typing import Any
+from typing import Any, Literal
 
 import chess
 
@@ -54,20 +54,25 @@ def sound_moves(
     return moves
 
 
-def sound_set_complete(board: chess.Board, analysis: EngineAnalysis) -> bool:
+def sound_set_status(
+    board: chess.Board, analysis: EngineAnalysis
+) -> Literal["complete", "unscored", "too_many"]:
     """Whether ``sound_moves`` found every sound move, not only some of them.
 
-    It did when every line is scored and the lines either cover every legal
-    move or end on one already outside the tolerance. When all searched lines
-    stay within it, a move not searched could be sound too.
+    It did (``complete``) when every line is scored and the lines either cover
+    every legal move or end on one already outside the tolerance. A line
+    without a score leaves the set ``unscored``; when all searched lines stay
+    within the tolerance, a move not searched could be sound too (``too_many``).
     """
     probabilities = [win_probability(line) for line in analysis.raw_result]
     scored = [value for value in probabilities if value is not None]
     if not scored or len(scored) != len(probabilities):
-        return False
+        return "unscored"
     if len(scored) >= board.legal_moves.count():
-        return True
-    return scored[0] - scored[-1] > SOUND_MOVE_WIN_PROBABILITY_LOSS
+        return "complete"
+    if scored[0] - scored[-1] > SOUND_MOVE_WIN_PROBABILITY_LOSS:
+        return "complete"
+    return "too_many"
 
 
 async def analyze_lesson_source(
