@@ -24,7 +24,11 @@ const course: PackRead = { ...pack, id: 'course', title: 'Mates course', format_
   ] },
 ] };
 const intro: ProsePageRead = { id: 'intro', title: 'What mate is', pack_id: 'course', pack_title: 'Mates course', author: 'A. Author', chapter_title: 'Mate with the queen',
-  blocks: [{ text: 'Mate ends the game.\nThe king cannot escape.', fen: null, caption: null }, { text: null, fen: '7k/6Q1/6K1/8/8/8/8/8 b - - 1 1', caption: 'Mate.' }],
+  blocks: [
+    { text: 'Mate ends the game.\nThe king cannot escape.', fen: null, caption: null },
+    { text: null, fen: '7k/6Q1/6K1/8/8/8/8/8 b - - 1 1', caption: 'Mate.' },
+    { text: null, fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1', caption: null },
+  ],
   concepts: [{ id: 'checkmate', name: 'Checkmate', status: 'active', replaced_by: [], prefer: [] }],
   prerequisites: [{ id: 'check', name: 'Check', status: 'active', replaced_by: [], prefer: [], taught_in: [] }], licence: fromPack };
 const twoMates: LessonRead = { ...lesson, id: 'two-mates', title: 'Two mates', pack_id: 'course', pack_title: 'Mates course', chapter_title: 'Mate with the queen', themes: [],
@@ -179,6 +183,7 @@ describe('community courses', () => {
     expect(LessonPacksApi.page).toHaveBeenCalledWith('course', 'intro');
     expect(screen.getByText(/Mate ends the game\.\s+The king cannot escape\./)).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Diagram, Black to move. White: king g6; queen g7. Black: king h8.' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Diagram, Black to move. White: king e1; queen d1; rooks a1, h1; bishops c1, f1; knights b1, g1; pawns a2, b2, c2, d2, e4, f2, g2, h2. Black: king e8; queen d8; rooks a8, h8; bishops c8, f8; knights b8, g8; pawns a7, b7, c7, d7, e7, f7, g7, h7.' })).toBeInTheDocument();
     expect(screen.getByText('Mate.')).toBeInTheDocument();
     expect(screen.getByText('Teaches: Checkmate')).toBeInTheDocument();
     expect(screen.getByText('Builds on: Check')).toBeInTheDocument();
