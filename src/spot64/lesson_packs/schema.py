@@ -1,9 +1,10 @@
 """Bound untrusted pack bytes before parsing; never coerce community content.
 
-A pack file is ``format_version`` 1, a flat list of one-line lessons, or 2, a
-course of chapters, prose pages and lessons whose accepted answers branch.
+A pack file is ``format_version`` 1, a flat list of one-line lessons, 2, a
+course of chapters, prose pages and lessons whose accepted answers branch, or 3,
+a format 2 course whose chapters may be units with a checkpoint test.
 ``parse_pack`` reads the version first and refuses any it does not know; every
-version Spot64 has read stays readable. The JSON Schema of both is stored at
+version Spot64 has read stays readable. The JSON Schema of all three is stored at
 ``schemas/lesson-pack.schema.json`` (regenerate with
 ``uv run python -m spot64.lesson_packs.schema``); the rules that span records,
 such as unique IDs, legal positions and known concept IDs, are checked here.
@@ -46,6 +47,10 @@ MAX_BLOCKS = 50
 MAX_ANSWERS = 4
 MAX_PATH_PLIES = 9
 MAX_DECISIONS = 150
+# Format 3 checkpoint numbers.
+MIN_CHECKPOINT_POSITIONS = 3
+MAX_CHECKPOINT_POSITIONS = 10
+MAX_CHECKPOINT_ATTEMPTS = 10
 
 
 def _plain_text(value: str, *, multiline: bool = False) -> str:
@@ -452,7 +457,240 @@ class CoursePackDocument(_Strict):
                 yield f"page {page.id!r}", page
 
 
-PackDocument = LessonPackDocument | CoursePackDocument
+# --- Format 3: units and checkpoints ---------------------------------------------------
+
+
+def position_key(fen: str) -> str:
+    """A position as a player sees it: board, side to move, castling and en passant.
+
+    Move counters are left out, so the same position reached at another move
+    number is still the same position.
+    """
+    return chess.Board(fen).epd()
+
+
+class Checkpoint(_Strict):
+    """How a unit's checkpoint is taken. The numbers stay with the file that set them."""
+
+    positions: int = Field(
+        ge=MIN_CHECKPOINT_POSITIONS,
+        le=MAX_CHECKPOINT_POSITIONS,
+        description="Positions in one attempt.",
+    )
+    review: int = Field(
+        ge=0, description="How many of an attempt's positions review earlier units."
+    )
+    pass_mark: int = Field(
+        alias="pass", ge=1, description="Right first moves needed to pass an attempt."
+    )
+    attempts: int = Field(
+        ge=1,
+        le=MAX_CHECKPOINT_ATTEMPTS,
+        description="Attempts the pool must supply, each with positions not shown before.",
+    )
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Checkpoint:
+        if self.review >= self.positions:
+            raise ValueError("A checkpoint's review must be fewer than its positions")
+        if not self.positions < 2 * self.pass_mark <= 2 * self.positions:
+            raise ValueError(
+                "A checkpoint's pass mark must be more than half of its positions and no "
+                "more than all of them"
+            )
+        return self
+
+
+class UnitProsePage(ProsePage):
+    role: Literal["introduction"] | None = Field(
+        default=None, description="In a unit: the text that introduces it."
+    )
+
+
+class UnitLessonPage(LessonPage):
+    role: Literal["example", "checkpoint"] | None = Field(
+        default=None,
+        description=(
+            "In a unit: the guided example, or a checkpoint position, which is shown only "
+            "inside a checkpoint attempt."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _checkpoint_position(self) -> UnitLessonPage:
+        if self.role != "checkpoint":
+            return self
+        if any(answer.reply is not None for answer in self.answers):
+            raise ValueError(
+                f"Checkpoint position {self.id!r} is one move to find: its answers have no 'reply'"
+            )
+        if self.hints:
+            raise ValueError(f"Checkpoint position {self.id!r} has no hints")
+        if not self.concepts:
+            raise ValueError(f"Checkpoint position {self.id!r} must name the concepts it tests")
+        return self
+
+
+UnitPage = Annotated[UnitProsePage | UnitLessonPage, Field(discriminator="kind")]
+
+
+class UnitChapter(Chapter):
+    pages: Annotated[list[UnitPage], Field(min_length=1, max_length=MAX_PAGES)]  # type: ignore[assignment]
+    checkpoint: Checkpoint | None = Field(
+        default=None,
+        description=(
+            "Makes the chapter a unit: an introduction, a guided example and a pool of "
+            "checkpoint positions."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _unit_pages(self) -> UnitChapter:
+        if self.checkpoint is None:
+            for page in self.pages:
+                if page.role is not None:
+                    raise ValueError(
+                        f"Page {page.id!r} has a role, which only a unit's pages have: give "
+                        f"chapter {self.id!r} a checkpoint"
+                    )
+            return self
+        if not self.concepts:
+            raise ValueError(f"Unit {self.id!r} must name the concepts it teaches")
+        for page in self.pages:
+            if page.role is None:
+                raise ValueError(
+                    f"Every page of unit {self.id!r} needs a role; {page.id!r} has none"
+                )
+        roles = {page.role for page in self.pages}
+        for role, missing in (
+            ("introduction", "introduction (a prose page with the role 'introduction')"),
+            ("example", "guided example (a lesson page with the role 'example')"),
+        ):
+            if role not in roles:
+                raise ValueError(f"Unit {self.id!r} has no {missing}")
+        return self
+
+    def checkpoint_positions(self) -> list[UnitLessonPage]:
+        return [
+            page
+            for page in self.pages
+            if isinstance(page, UnitLessonPage) and page.role == "checkpoint"
+        ]
+
+
+def _line_positions(lesson: LessonPage) -> Iterator[str]:
+    """Every position a lesson shows: its start and each one along its accepted lines."""
+    yield position_key(lesson.fen)
+    for path in _paths(lesson.answers):
+        board = chess.Board(lesson.fen)
+        moves = [uci for answer in path for uci in (answer.move, answer.reply) if uci is not None]
+        for uci in moves:
+            move = chess.Move.from_uci(uci)
+            if move not in board.legal_moves:
+                # The check rejects the lesson; nothing after this move is ever shown.
+                break
+            board.push(move)
+            yield board.epd()
+
+
+class UnitCoursePackDocument(CoursePackDocument):
+    """Format 3: a format 2 course whose chapters may be units with a checkpoint test."""
+
+    format_version: Annotated[Literal[3], BeforeValidator(_format_version)]  # type: ignore[assignment]
+    chapters: Annotated[list[UnitChapter], Field(min_length=1, max_length=MAX_CHAPTERS)]  # type: ignore[assignment]
+
+    @model_validator(mode="after")
+    def _units(self) -> UnitCoursePackDocument:
+        units = self.units()
+        if not units:
+            raise ValueError(
+                "A format 3 pack has at least one unit, a chapter with a 'checkpoint'; "
+                "use format 2 for a course without units"
+            )
+        earlier: set[str] = set()
+        for index, unit in enumerate(units):
+            assert unit.checkpoint is not None
+            own_concepts = set(unit.concepts)
+            own = review = 0
+            for page in unit.checkpoint_positions():
+                outside = set(page.concepts) - own_concepts - earlier
+                if outside:
+                    raise ValueError(
+                        f"Checkpoint position {page.id!r} tests {min(outside)!r}, which neither "
+                        f"unit {unit.id!r} nor an earlier unit teaches"
+                    )
+                if own_concepts & set(page.concepts):
+                    own += 1
+                else:
+                    review += 1
+            numbers = unit.checkpoint
+            if index == 0 and numbers.review:
+                raise ValueError(
+                    f"Unit {unit.id!r} is the first unit, with nothing earlier to review: its "
+                    "checkpoint review must be 0"
+                )
+            for kind, found, needed in (
+                (
+                    "on its own concepts",
+                    own,
+                    numbers.attempts * (numbers.positions - numbers.review),
+                ),
+                ("reviewing earlier units", review, numbers.attempts * numbers.review),
+            ):
+                if found < needed:
+                    raise ValueError(
+                        f"Unit {unit.id!r} has {found} checkpoint positions {kind}; "
+                        f"{numbers.attempts} attempts of its checkpoint need at least {needed}"
+                    )
+            earlier |= own_concepts
+        self._unseen_by_construction()
+        return self
+
+    def _unseen_by_construction(self) -> None:
+        """No checkpoint position is shown anywhere else in the pack."""
+        tested: dict[str, str] = {}
+        for unit in self.units():
+            for position in unit.checkpoint_positions():
+                key = position_key(position.fen)
+                if key in tested:
+                    raise ValueError(
+                        f"Checkpoint positions {tested[key]!r} and {position.id!r} are the "
+                        "same position"
+                    )
+                tested[key] = position.id
+        for chapter in self.chapters:
+            for page in chapter.pages:
+                if isinstance(page, UnitLessonPage) and page.role == "checkpoint":
+                    continue
+                if isinstance(page, LessonPage):
+                    shown = list(_line_positions(page))
+                else:
+                    shown = [
+                        position_key(block.fen)
+                        for block in page.blocks
+                        if isinstance(block, DiagramBlock)
+                    ]
+                for key in shown:
+                    if key in tested:
+                        raise ValueError(
+                            f"Checkpoint position {tested[key]!r} is also shown on page "
+                            f"{page.id!r}; a checkpoint position must not appear anywhere else"
+                        )
+
+    def units(self) -> list[UnitChapter]:
+        return [chapter for chapter in self.chapters if chapter.checkpoint is not None]
+
+
+PackDocument = LessonPackDocument | CoursePackDocument | UnitCoursePackDocument
+
+
+def course_lesson(payload: dict[str, Any], format_version: int) -> LessonPage:
+    """An installed course lesson as it was checked, read by its pack's format."""
+    if format_version == 3:
+        return UnitLessonPage.model_validate(payload)
+    if format_version == 2:
+        return LessonPage.model_validate(payload)
+    raise ValueError(f"Format {format_version} has no course lessons")
 
 
 def check_concepts(document: CoursePackDocument, graph: ConceptGraph) -> None:
@@ -500,8 +738,9 @@ def parse_pack(raw: bytes, graph: ConceptGraph | None = None) -> PackDocument:
         raise ValueError("format_version must be an integer")
     if version == 1:
         return LessonPackDocument.model_validate(document)
-    if version == 2:
-        course = CoursePackDocument.model_validate(document)
+    if version in (2, 3):
+        model = CoursePackDocument if version == 2 else UnitCoursePackDocument
+        course = model.model_validate(document)
         check_concepts(course, load_concept_graph() if graph is None else graph)
         return course
     raise ValueError(
@@ -523,14 +762,15 @@ class _OmittedNotNull(GenerateJsonSchema):
 
 def lesson_pack_schema() -> dict[str, Any]:
     schema: dict[str, Any] = {"$schema": "https://json-schema.org/draft/2020-12/schema"}
-    # The two versions differ in their format_version constant, so exactly one matches.
+    # The versions differ in their format_version constant, so exactly one matches.
     schema.update(TypeAdapter(PackDocument).json_schema(schema_generator=_OmittedNotNull))
     schema["$id"] = SCHEMA_ID
     schema["title"] = "Spot64 lesson pack"
     schema["description"] = (
-        "A community lesson pack file. Format 1 is a list of one-line lessons; format 2 is a "
-        "course of chapters, prose pages and lessons with branching answers. Rules that span "
-        "records (unique IDs, legal positions and lines, known concept IDs, limits) are in "
+        "A lesson pack file. Format 1 is a list of one-line lessons; format 2 is a course of "
+        "chapters, prose pages and lessons with branching answers; format 3 is a format 2 "
+        "course whose chapters may be units with a checkpoint test. Rules that span records "
+        "(unique IDs, legal positions and lines, known concept IDs, units, limits) are in "
         "docs/lesson-packs.md."
     )
     return schema
