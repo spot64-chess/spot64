@@ -20,6 +20,7 @@ from typing import Literal, cast
 import chess
 import chess.engine
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import QueryableAttribute, defer
@@ -606,8 +607,10 @@ def _owned_attempt(attempt_id: str, player_id: str, session: Session) -> Checkpo
     return attempt
 
 
+# Reading the path builds the player's patterns report for its suggestions, which replays every
+# analysed game: the reads run in the thread pool, never on the event loop.
 @router.get("", response_model=PathRead)
-async def read_foundations(request: Request, session: Session = Depends(get_session)) -> PathRead:
+def read_foundations(request: Request, session: Session = Depends(get_session)) -> PathRead:
     """The opened path's units and what the player can do in each. Starts no engine work."""
     player_id = require_authenticated_player(request, session)
     pack = _path_pack(player_id, session)
@@ -624,7 +627,7 @@ async def open_foundations(request: Request, session: Session = Depends(get_sess
     Async like installing any pack, because a check starts on the event loop.
     """
     player_id, pack, check = _open(request, session)
-    result = _read_path_state(player_id, pack, session)
+    result = await run_in_threadpool(_read_path_state, player_id, pack, session)
     installed_id = pack.id
     engine = session.get_bind()
     session.commit()
@@ -699,7 +702,7 @@ async def start_attempt(
 
 
 @router.get("/attempts/{attempt_id}", response_model=CheckpointAttemptRead)
-async def read_attempt(
+def read_attempt(
     attempt_id: str, request: Request, session: Session = Depends(get_session)
 ) -> CheckpointAttemptRead:
     player_id = require_authenticated_player(request, session)
@@ -784,7 +787,7 @@ async def answer_position(
     checked = body.move in {answer.move for answer in page.answers}
     _record(attempt, row, body.move, "accepted" if checked else "not_accepted", now, session)
     if checked:
-        result = _answer_read(attempt, row, pack, board, None, session)
+        result = await run_in_threadpool(_answer_read, attempt, row, pack, board, None, session)
         session.commit()
         return result
     row_id = row.id
@@ -820,7 +823,8 @@ async def answer_position(
             finish(attempt, _correct(attempt, session), now)
             session.add(attempt)
         session.flush()
-    result = _answer_read(attempt, saved, _installed(player_id, session), board, reply, session)
+    installed = _installed(player_id, session)
+    result = await run_in_threadpool(_answer_read, attempt, saved, installed, board, reply, session)
     session.commit()
     return result
 
