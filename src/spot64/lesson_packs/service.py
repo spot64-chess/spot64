@@ -51,7 +51,7 @@ def _start_pack(engine: Engine, pack_id: UUID) -> list[tuple[UUID, dict[str, Any
             for lesson in session.exec(
                 select(PackLesson)
                 .where(col(PackLesson.pack_id) == pack_id)
-                .order_by(PackLesson.lesson_id)
+                .order_by(col(PackLesson.position))
             ).all()
         ]
         session.commit()

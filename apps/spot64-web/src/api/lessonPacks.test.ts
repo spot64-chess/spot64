@@ -38,6 +38,12 @@ describe('lesson pack platform boundary', () => {
     await expect(LessonPacksApi.uninstall('pack')).resolves.toBeUndefined();
     expect(apiFetch).toHaveBeenLastCalledWith('/v1/lesson-packs/pack', { method: 'DELETE', headers: { Authorization: 'Bearer owner-token' } });
   });
+  it('returns the kept pack file as bytes, never parsed and re-serialized', async () => {
+    const original = new Blob(['{ "format":  "spot64-lesson-pack" }\n']);
+    vi.mocked(apiFetch).mockResolvedValue({ ok: true, status: 200, blob: async () => original } as Response);
+    await expect(LessonPacksApi.file('pack/id')).resolves.toBe(original);
+    expect(apiFetch).toHaveBeenLastCalledWith('/v1/lesson-packs/pack%2Fid/file', { method: 'GET', headers: { Authorization: 'Bearer owner-token' } });
+  });
   it.each([404, 409, 422, 503])('preserves server errors (%s) without retries', async status => {
     vi.mocked(apiFetch).mockResolvedValue({ ok: false, status, json: async () => ({ detail: 'Pack rejected' }) } as Response);
     await expect(LessonPacksApi.retry('pack')).rejects.toMatchObject({ status, message: 'Pack rejected' });

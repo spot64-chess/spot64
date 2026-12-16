@@ -173,8 +173,8 @@ class ExportArchive(BaseModel):
     pattern_award_evidence: list[dict[str, Any]] = Field(default_factory=list)
     credential_hash: str | None = None
     lesson_pack_notice: str = (
-        "Lesson packs are not included. Keep the original pack files and reinstall them "
-        "to verify them locally again."
+        "Lesson packs are not included. Save each pack's file from Community lesson packs, "
+        "or keep the original files, and add them again to verify them locally."
     )
 
 

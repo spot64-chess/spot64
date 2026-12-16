@@ -7,10 +7,10 @@ import { PackLessonPlayer } from './PackLessonPlayer';
 
 vi.mock('chessground', () => ({ Chessground: () => ({ set: vi.fn(), destroy: vi.fn(), redrawAll: vi.fn() }) }));
 vi.mock('../api/lessonPacks', () => ({ MAX_PACK_BYTES: 512 * 1024, LessonPacksApi: {
-  list: vi.fn(), install: vi.fn(), retry: vi.fn(), uninstall: vi.fn(), lesson: vi.fn(), check: vi.fn(),
+  list: vi.fn(), install: vi.fn(), retry: vi.fn(), uninstall: vi.fn(), file: vi.fn(), lesson: vi.fn(), check: vi.fn(),
 } }));
 const lesson: LessonRead = { id: 'mate', title: 'Finish', pack_id: 'sample', pack_title: 'Sample pack', author: '<b>Author</b>', fen: '7k/5Q2/6K1/8/8/8/8/8 w - - 0 1', objective: 'Find mate', themes: ['mate'] };
-const pack: PackRead = { id: 'sample', title: 'Sample pack', author: '<b>Author</b>', licence: 'CC0-1.0', version: '1.0', description: null, source: null, sha256: 'a'.repeat(64), installed_at: '2026-11-24T12:00:00Z', state: 'verified', reason: null, lessons: [
+const pack: PackRead = { id: 'sample', title: 'Sample pack', author: '<b>Author</b>', licence: 'CC0-1.0', version: '1.0', description: null, source: null, sha256: 'a'.repeat(64), format_version: 1, file_kept: true, installed_at: '2026-11-24T12:00:00Z', state: 'verified', reason: null, lessons: [
   { id: 'mate', title: 'Finish', state: 'verified', failing_ply: null, reason: null },
   { id: 'bad', title: 'Unsound', state: 'rejected', failing_ply: 1, reason: 'Move is not sound' },
 ] };
@@ -89,6 +89,35 @@ describe('community lesson packs', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry Sample pack' }));
     await act(async () => { await Promise.resolve(); });
     expect(LessonPacksApi.retry).toHaveBeenCalledWith('sample');
+  });
+  it('saves the kept pack file under the pack id, exactly as the server returns it', async () => {
+    const file = new Blob(['{"format": "spot64-lesson-pack"}'], { type: 'application/json' });
+    vi.mocked(LessonPacksApi.file).mockResolvedValue(file);
+    const createObjectURL = vi.fn(() => 'blob:pack');
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL });
+    const saved: { name: string; href: string }[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push({ name: this.download, href: this.href });
+    });
+    try {
+      render(<LessonPacksPanel />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Save pack file: Sample pack' }));
+      await waitFor(() => expect(saved).toEqual([{ name: 'sample.json', href: 'blob:pack' }]));
+      expect(LessonPacksApi.file).toHaveBeenCalledWith('sample');
+      expect(createObjectURL).toHaveBeenCalledWith(file);
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:pack');
+      expect(LessonPacksApi.list).toHaveBeenCalledTimes(1);
+    } finally {
+      click.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+  it('says a pack added before files were kept cannot be saved, instead of offering to save it', async () => {
+    vi.mocked(LessonPacksApi.list).mockResolvedValue([{ ...pack, file_kept: false }]);
+    render(<LessonPacksPanel />);
+    expect(await screen.findByText(/Spot64 did not keep a copy of this file when it was added\. To be able to save it, uninstall the pack and add it again from your file\./)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Save pack file/ })).not.toBeInTheDocument();
   });
 });
 

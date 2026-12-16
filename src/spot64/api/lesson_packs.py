@@ -15,7 +15,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from sqlalchemy import func
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import QueryableAttribute, defer
 from sqlmodel import Session, col, delete, select
+from sqlmodel.sql.expression import SelectOfScalar
 
 from spot64.api.auth import require_authenticated_player
 from spot64.content.puzzle_practice import lock_puzzle_player
@@ -27,6 +29,10 @@ from spot64.providers.stockfish.pool import EnginePoolManager
 
 router = APIRouter(prefix="/v1/lesson-packs", tags=["lesson-packs"])
 MAX_INSTALLED_PACKS = 20
+FILE_NOT_KEPT = (
+    "Spot64 did not keep a copy of this file when it was added. To be able to save it, "
+    "uninstall the pack and add it again from your file."
+)
 
 
 class LessonStateRead(BaseModel):
@@ -46,6 +52,9 @@ class PackRead(BaseModel):
     description: str | None
     source: str | None
     sha256: str
+    format_version: int
+    # False for packs added before Spot64 kept files: they cannot be saved again.
+    file_kept: bool
     installed_at: datetime
     state: str
     reason: str | None
@@ -89,9 +98,16 @@ class MoveRead(BaseModel):
     explanation: str | None
 
 
+def _packs() -> SelectOfScalar[LessonPack]:
+    # The kept file loads only when it is read, never for a list of packs.
+    # SQLModel types the column as Mapped; at runtime it is the mapped attribute defer takes.
+    original = cast(QueryableAttribute[bytes | None], LessonPack.original)
+    return select(LessonPack).options(defer(original))
+
+
 def _owned(pack_id: str, player_id: str, session: Session) -> LessonPack:
     pack = session.exec(
-        select(LessonPack).where(LessonPack.pack_id == pack_id, LessonPack.player_id == player_id)
+        _packs().where(LessonPack.pack_id == pack_id, LessonPack.player_id == player_id)
     ).one_or_none()
     if pack is None:
         raise HTTPException(status_code=404, detail="Lesson pack not found")
@@ -99,10 +115,28 @@ def _owned(pack_id: str, player_id: str, session: Session) -> LessonPack:
 
 
 def _lessons(pack: LessonPack, session: Session) -> list[PackLesson]:
-    return list(session.exec(select(PackLesson).where(PackLesson.pack_id == pack.id)).all())
+    return list(
+        session.exec(
+            select(PackLesson)
+            .where(PackLesson.pack_id == pack.id)
+            .order_by(col(PackLesson.position))
+        ).all()
+    )
 
 
-def _read(pack: LessonPack, session: Session) -> PackRead:
+def _kept_files(packs: Sequence[LessonPack], session: Session) -> set[UUID]:
+    """The packs among these that kept their file, in one query and without loading files."""
+    return set(
+        session.exec(
+            select(LessonPack.id).where(
+                col(LessonPack.id).in_([pack.id for pack in packs]),
+                col(LessonPack.original).is_not(None),
+            )
+        ).all()
+    )
+
+
+def _read(pack: LessonPack, session: Session, kept: set[UUID] | None = None) -> PackRead:
     return PackRead(
         id=pack.pack_id,
         title=pack.title,
@@ -112,6 +146,8 @@ def _read(pack: LessonPack, session: Session) -> PackRead:
         description=pack.description,
         source=pack.source,
         sha256=pack.sha256,
+        format_version=pack.format_version,
+        file_kept=pack.id in (_kept_files([pack], session) if kept is None else kept),
         installed_at=pack.installed_at.replace(tzinfo=UTC),
         state=pack.state,
         reason=pack.reason,
@@ -218,14 +254,17 @@ async def install_pack(request: Request, session: Session = Depends(get_session)
         description=document.description,
         source=document.source,
         sha256=sha256(raw).hexdigest(),
+        format_version=document.format_version,
+        original=raw,
     )
     session.add(pack)
     session.flush()
-    for lesson in document.lessons:
+    for position, lesson in enumerate(document.lessons):
         session.add(
             PackLesson(
                 pack_id=pack.id,
                 lesson_id=lesson.id,
+                position=position,
                 title=lesson.title,
                 payload=lesson.model_dump(),
             )
@@ -249,16 +288,44 @@ async def install_pack(request: Request, session: Session = Depends(get_session)
 def list_packs(request: Request, session: Session = Depends(get_session)) -> list[PackRead]:
     player_id = require_authenticated_player(request, session)
     packs = session.exec(
-        select(LessonPack)
-        .where(LessonPack.player_id == player_id)
-        .order_by(col(LessonPack.installed_at))
+        _packs().where(LessonPack.player_id == player_id).order_by(col(LessonPack.installed_at))
     ).all()
-    return [_read(pack, session) for pack in packs]
+    kept = _kept_files(packs, session)
+    return [_read(pack, session, kept) for pack in packs]
 
 
 @router.get("/{pack_id}", response_model=PackRead)
 def read_pack(pack_id: str, request: Request, session: Session = Depends(get_session)) -> PackRead:
     return _read(_owned(pack_id, require_authenticated_player(request, session), session), session)
+
+
+@router.get(
+    "/{pack_id}/file",
+    response_class=Response,
+    responses={
+        200: {
+            "content": {"application/json": {}},
+            "description": "The pack file exactly as it was added, with the same SHA-256.",
+        },
+        409: {"description": "Spot64 did not keep this pack's file when it was added."},
+    },
+)
+def save_pack_file(
+    pack_id: str, request: Request, session: Session = Depends(get_session)
+) -> Response:
+    pack = _owned(pack_id, require_authenticated_player(request, session), session)
+    if pack.original is None:
+        raise HTTPException(status_code=409, detail=FILE_NOT_KEPT)
+    # The pack id is a slug, so it is a safe file name as it stands.
+    return Response(
+        content=pack.original,
+        media_type="application/json",
+        headers={
+            "Content-Disposition": f'attachment; filename="{pack.pack_id}.json"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.post("/{pack_id}/retry", response_model=PackRead)

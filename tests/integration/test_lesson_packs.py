@@ -249,6 +249,52 @@ def test_pack_archive_exclusion_and_player_deletion(
     assert len(client.get("/v1/lesson-packs", headers=other).json()) == 1
 
 
+def test_saved_pack_file_is_the_added_file_and_lessons_keep_file_order(
+    client: TestClient, db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(app.state, "engine_pool_manager", Manager())
+    owner = register(client, "pack-saver")
+    other = register(client, "pack-stranger")
+    value = document()
+    lesson = value["lessons"][0]
+    order = ["zeta", "alpha", "middle"]
+    value["lessons"] = [{**lesson, "id": lesson_id} for lesson_id in order]
+    # Indentation and non-ASCII text that a re-serialized document would not reproduce.
+    value["description"] = "Étude"
+    raw = json.dumps(value, indent=3, ensure_ascii=False).encode()
+    response = client.post("/v1/lesson-packs", content=raw, headers=owner)
+    assert response.status_code == 201, response.text
+    pack = finished(client, owner)
+    assert [item["id"] for item in pack["lessons"]] == order
+    assert (pack["format_version"], pack["file_kept"]) == (1, True)
+
+    saved = client.get("/v1/lesson-packs/test-pack/file", headers=owner)
+    assert saved.status_code == 200, saved.text
+    assert saved.content == raw
+    assert sha256(saved.content).hexdigest() == pack["sha256"]
+    assert saved.headers["content-type"] == "application/json"
+    assert saved.headers["content-disposition"] == 'attachment; filename="test-pack.json"'
+    assert client.get("/v1/lesson-packs/test-pack/file", headers=other).status_code == 404
+
+    # The saved file installs again with nothing lost.
+    assert client.delete("/v1/lesson-packs/test-pack", headers=owner).status_code == 204
+    again = client.post("/v1/lesson-packs", content=saved.content, headers=owner)
+    assert again.status_code == 201, again.text
+    reinstalled = finished(client, owner)
+    assert reinstalled["sha256"] == pack["sha256"]
+    assert [item["id"] for item in reinstalled["lessons"]] == order
+
+    # A pack added before Spot64 kept files still plays, but says it cannot be saved.
+    db_session.exec(text("UPDATE lessonpack SET original = NULL"))
+    db_session.commit()
+    listed = client.get("/v1/lesson-packs", headers=owner).json()
+    assert [item["file_kept"] for item in listed] == [False]
+    missing = client.get("/v1/lesson-packs/test-pack/file", headers=owner)
+    assert missing.status_code == 409
+    assert "did not keep a copy of this file" in missing.json()["detail"]
+    assert client.get("/v1/lesson-packs/test-pack/lessons/zeta", headers=owner).status_code == 200
+
+
 @pytest.mark.parametrize("delete_player", [False, True])
 def test_deletion_after_pack_task_registry_teardown(
     client: TestClient,

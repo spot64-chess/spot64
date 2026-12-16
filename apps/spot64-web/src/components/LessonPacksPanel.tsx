@@ -18,6 +18,20 @@ const STATE_LABELS: Record<string, string> = {
 };
 const stateLabel = (state: string) => STATE_LABELS[state] ?? state;
 
+/** Save the pack's kept file under its pack id, byte for byte as it was added. */
+async function savePackFile(pack: PackRead) {
+  const url = URL.createObjectURL(await LessonPacksApi.file(pack.id));
+  try {
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${pack.id}.json`;
+    document.body.append(link);
+    try { link.click(); } finally { link.remove(); }
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export function LessonPacksPanel() {
   const [packs, setPacks] = useState<PackRead[]>([]);
   const [lesson, setLesson] = useState<LessonRead | null>(null);
@@ -99,6 +113,9 @@ export function LessonPacksPanel() {
       <Rules title="Source and installation">
         <p title={pack.sha256}>SHA-256: {pack.sha256.slice(0, 12)} · Installed: {new Date(pack.installed_at).toLocaleString()}</p>
         {pack.source && <p>Source: {pack.source}</p>}
+        {pack.file_kept
+          ? <Button disabled={busy} aria-label={`Save pack file: ${pack.title}`} onClick={() => { void act(() => savePackFile(pack), false); }}>Save pack file</Button>
+          : <p>Spot64 did not keep a copy of this file when it was added. To be able to save it, uninstall the pack and add it again from your file.</p>}
       </Rules>
       {(pack.state === 'failed' || pack.state === 'unavailable') && <Button disabled={busy} onClick={() => { void act(() => LessonPacksApi.retry(pack.id)); }}>Retry {pack.title}</Button>}
       {confirmId === pack.id ? <div role="group" aria-label={`Confirm uninstall ${pack.title}`}>
