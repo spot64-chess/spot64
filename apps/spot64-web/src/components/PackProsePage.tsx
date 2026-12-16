@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import type { ProsePageRead } from '../api/types';
+import { BUILTIN_PATH_LABEL } from '../labels';
 import { BoardPicture } from './BoardPicture';
 import { PackPageDetails, type PackPageLink } from './PackPageDetails';
 import { Button, Panel } from './Primitives';
@@ -45,7 +46,8 @@ export function PackProsePage({ page, previous, next, linkTo, onClose }: {
   return <Panel aria-labelledby={headingId} className="pack-prose">
     <p className="eyebrow">{page.chapter_title}</p>
     <h2 id={headingId} ref={heading} tabIndex={-1}>{page.title}</h2>
-    <p className="meta">Community pack: {page.pack_title} · Author: {page.author}. The author’s text: Spot64 did not check it.</p>
+    <p className="meta">{page.builtin ? BUILTIN_PATH_LABEL
+      : <>Community pack: {page.pack_title} · Author: {page.author}. The author’s text: Spot64 did not check it.</>}</p>
     {page.blocks.map((block, index) => block.fen === null
       ? <p key={index} className="pack-prose__text">{block.text}</p>
       : <figure key={index} className="pack-prose__diagram">
@@ -58,7 +60,7 @@ export function PackProsePage({ page, previous, next, linkTo, onClose }: {
     <nav className="study-next" aria-label="Pages of this pack">
       {previous && <Button onClick={previous.open}>Previous: {previous.title}</Button>}
       {next && <Button variant="primary" onClick={next.open}>Next: {next.title}</Button>}
-      <Button onClick={onClose}>Back to lesson packs</Button>
+      <Button onClick={onClose}>{page.builtin ? 'Back to the unit' : 'Back to lesson packs'}</Button>
     </nav>
   </Panel>;
 }

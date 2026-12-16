@@ -276,6 +276,14 @@ export type LessonRead = Schemas['LessonRead'];
 /** A course's prose page: the author's text and diagrams. */
 export type ProsePageRead = Schemas['ProsePageRead'];
 
+export type PathRead = Schemas['PathRead'];
+export type UnitRead = Schemas['UnitRead'];
+export type UnitPracticeRead = Schemas['UnitPracticeRead'];
+export type CheckpointAttemptRead = Schemas['CheckpointAttemptRead'];
+export type CheckpointPositionRead = Schemas['CheckpointPositionRead'];
+export type CheckpointAnswerCreate = Schemas['CheckpointAnswerCreate'];
+export type CheckpointAnswerRead = Schemas['CheckpointAnswerRead'];
+
 export type PackConceptRead = Schemas['ConceptRead'];
 
 export type PackPrerequisiteRead = Schemas['PrerequisiteRead'];

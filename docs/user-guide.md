@@ -13,6 +13,7 @@ Spot64 is a local-first chess practice and learning application. It records game
 - [Delete games](#delete-games)
 - [Practise a repertoire](#practise-a-repertoire), or [save a coach packet or share with a coach](#share-with-a-coach)
 - [Train from diagnosed positions](#train-from-diagnosed-positions) and [inspect patterns](#the-pattern-with-its-evidence)
+- [Study the foundations](#study-the-foundations)
 - [Daily goals and tracked pattern evidence](#daily-goals-and-tracked-pattern-evidence)
 - [Use coach mode](#use-coach-mode), [optional local wording](#optional-local-explanation-wording) and [transfer measurement](#transfer-measurement)
 - [Import a puzzle catalog](#import-a-puzzle-catalog) and [practise puzzles](#practise-imported-puzzles)
@@ -427,6 +428,14 @@ with source ply indices to distinguish positions. Original names, online links,
 game metadata and credentials are omitted. Sharing the ZIP deliberately exposes
 those chess positions, training times and pattern statistics. Save it only where
 you intend to share it. A failed download can be retried without leaving Settings.
+
+## Study the foundations
+
+Open **Foundations** from **Train** or **Library**. Each unit shows the ideas it teaches and which earlier units build toward it. Start anywhere: earlier units are advice, not requirements. If a mistake keeps appearing in your games, the path may suggest a related unit. **Profile** links to that same unit beside your recurring pattern.
+
+Read the introduction, play the guided example, then start the checkpoint when its positions are ready. There are no hints in a checkpoint, and your first move in each position counts. After each move you can see the accepted answers and, when available, the engine’s reply. If you leave, **Resume checkpoint** takes you to the next unanswered position.
+
+If you don’t pass, use the practice links and try again from the date shown. A retry uses different positions. When none are left, you can still practise the unit. **Save the path file** saves a copy of the lessons and positions, not your progress.
 
 ## Daily goals and tracked pattern evidence
 
