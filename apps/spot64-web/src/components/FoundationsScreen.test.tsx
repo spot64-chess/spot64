@@ -43,7 +43,11 @@ function view(search: string, onNavigate = vi.fn(), onOpenPuzzleLibrary = vi.fn(
   return <FoundationsScreen search={search} onNavigate={onNavigate} onOpenPuzzleLibrary={onOpenPuzzleLibrary} />;
 }
 
-beforeEach(() => { vi.restoreAllMocks(); vi.spyOn(FoundationsApi, 'path').mockResolvedValue(path); });
+beforeEach(() => {
+  vi.restoreAllMocks();
+  vi.spyOn(FoundationsApi, 'open').mockResolvedValue(path);
+  vi.spyOn(FoundationsApi, 'path').mockResolvedValue(path);
+});
 
 describe('Foundations screens', () => {
   it('orders the units, links the prerequisite and recurring evidence, and starts a unit without a prerequisite pass', async () => {
@@ -51,6 +55,9 @@ describe('Foundations screens', () => {
     const navigate = vi.fn();
     const { rerender } = render(view('', navigate));
     const list = await screen.findByRole('list', { name: 'Units' });
+    // The screen opens the path once; only a path still being checked is read again.
+    expect(FoundationsApi.open).toHaveBeenCalledOnce();
+    expect(FoundationsApi.path).not.toHaveBeenCalled();
     expect(within(list).getAllByRole('heading').map(item => item.textContent)).toEqual([first.title, unit.title]);
     expect(screen.getByText(/Recurring in your games: missed capture, 4 games/)).toBeVisible();
     expect(screen.getByRole('link', { name: 'See your recurring patterns' })).toHaveAttribute('href', '/profile#recurring-pattern');
@@ -77,7 +84,7 @@ describe('Foundations screens', () => {
   });
 
   it('does not request a prose page before the installed path is checked', async () => {
-    vi.mocked(FoundationsApi.path).mockResolvedValue({ ...path, state: 'verifying', units: [{ ...unit, state: 'checking' }] });
+    vi.mocked(FoundationsApi.open).mockResolvedValue({ ...path, state: 'verifying', units: [{ ...unit, state: 'checking' }] });
     const page = vi.spyOn(LessonPacksApi, 'page');
     render(view('?unit=hanging&page=intro'));
     expect(await screen.findByText('Checking the path before this page can open…')).toBeVisible();
@@ -86,7 +93,7 @@ describe('Foundations screens', () => {
   });
 
   it('shows a resume link instead of starting an attempt again', async () => {
-    vi.mocked(FoundationsApi.path).mockResolvedValue({ ...path, units: [{ ...unit, state: 'in_progress', open_attempt: open.id }] });
+    vi.mocked(FoundationsApi.open).mockResolvedValue({ ...path, units: [{ ...unit, state: 'in_progress', open_attempt: open.id }] });
     render(view('?unit=hanging'));
     expect(await screen.findByRole('link', { name: 'Resume checkpoint' })).toHaveAttribute('href', '/foundations?attempt=attempt');
     expect(screen.queryByRole('button', { name: 'Start checkpoint' })).not.toBeInTheDocument();

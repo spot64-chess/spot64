@@ -16,6 +16,8 @@ async function request<T>(path: string, action: string, method = 'GET', input?: 
 const attemptPath = (id: string) => `/attempts/${encodeURIComponent(id)}`;
 
 export const FoundationsApi = {
+  // Opening installs, updates or re-checks the path; reading it starts no engine work.
+  open: () => request<PathRead>('', 'open the foundations path', 'POST'),
   path: () => request<PathRead>('', 'load the foundations path'),
   start: (unitId: string) => request<CheckpointAttemptRead>(`/units/${encodeURIComponent(unitId)}/attempts`, 'start the checkpoint', 'POST'),
   attempt: (id: string) => request<CheckpointAttemptRead>(attemptPath(id), 'load the checkpoint'),

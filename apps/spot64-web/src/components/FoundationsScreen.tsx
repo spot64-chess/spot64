@@ -43,19 +43,20 @@ function FoundationsPath({ unitId, pageId, onNavigate, onOpenPuzzleLibrary }: {
   useEffect(() => {
     let current = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    async function load() {
+    // Opening installs or updates the path and re-checks a check that did not finish; while it is checked, read it.
+    async function load(open: boolean) {
       try {
-        const data = await FoundationsApi.path();
+        const data = await (open ? FoundationsApi.open() : FoundationsApi.path());
         if (!current) return;
         setPath(data);
         const retryAt = Math.min(...data.units.flatMap(unit => unit.state === 'waiting' && unit.retry_from ? [Date.parse(unit.retry_from)] : []));
-        if (checking(data.state)) timer = setTimeout(() => void load(), 1500);
-        else if (Number.isFinite(retryAt)) timer = setTimeout(() => void load(), Math.max(1500, retryAt - Date.now()));
+        if (checking(data.state)) timer = setTimeout(() => void load(false), 1500);
+        else if (Number.isFinite(retryAt)) timer = setTimeout(() => void load(false), Math.max(1500, retryAt - Date.now()));
       } catch (failure) {
         if (current) setError(failure);
       }
     }
-    void load();
+    void load(true);
     return () => { current = false; clearTimeout(timer); };
   }, [refresh]);
 

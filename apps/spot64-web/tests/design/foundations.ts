@@ -82,6 +82,7 @@ async function prepare(request: APIRequestContext): Promise<FoundationsData> {
     archive_version: 2, player: { id: player.id, created_at: then },
     credential_hash: createHash('sha256').update(player.token).digest('hex'), checkpoint_attempts: attempts, checkpoint_positions: shown,
   });
+  await api<PathRead>('/foundations', {});
   await expect.poll(async () => (await api<PathRead>('/foundations')).state, { timeout: 120_000, intervals: [1500] }).toBe('verified');
 
   const start = (id: string) => api<CheckpointAttemptRead>(`/foundations/units/${id}/attempts`, {});

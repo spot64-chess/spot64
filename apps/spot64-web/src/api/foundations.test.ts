@@ -15,12 +15,14 @@ const headers = { Authorization: 'Bearer owner-token' };
 describe('Foundations API', () => {
   it('reads and starts checkpoints under the player’s authorization', async () => {
     vi.mocked(apiFetch).mockImplementation(async () => Response.json({}));
+    await FoundationsApi.open();
     await FoundationsApi.path();
     await FoundationsApi.start('unit/id');
     await FoundationsApi.attempt('attempt/id');
-    expect(apiFetch).toHaveBeenNthCalledWith(1, '/v1/foundations', { method: 'GET', headers });
-    expect(apiFetch).toHaveBeenNthCalledWith(2, '/v1/foundations/units/unit%2Fid/attempts', { method: 'POST', headers });
-    expect(apiFetch).toHaveBeenNthCalledWith(3, '/v1/foundations/attempts/attempt%2Fid', { method: 'GET', headers });
+    expect(apiFetch).toHaveBeenNthCalledWith(1, '/v1/foundations', { method: 'POST', headers });
+    expect(apiFetch).toHaveBeenNthCalledWith(2, '/v1/foundations', { method: 'GET', headers });
+    expect(apiFetch).toHaveBeenNthCalledWith(3, '/v1/foundations/units/unit%2Fid/attempts', { method: 'POST', headers });
+    expect(apiFetch).toHaveBeenNthCalledWith(4, '/v1/foundations/attempts/attempt%2Fid', { method: 'GET', headers });
   });
 
   it('sends the answer with its position and preserves a conflict without replaying the move', async () => {
