@@ -384,3 +384,26 @@ def test_replacements_never_loop() -> None:
 def test_an_unknown_concept_lookup_fails() -> None:
     with pytest.raises(KeyError, match="Unknown concept 'knight_fork'"):
         load_concept_graph().concept("knight_fork")
+
+
+def test_a_term_leads_to_its_linked_concepts() -> None:
+    graph = load_concept_graph()
+    assert graph.linked_concepts("diagnosis_codes", "threat_processing.missed_capture") == (
+        "hanging_piece",
+    )
+    # A term the graph deliberately leaves unlinked links to nothing, said plainly.
+    assert graph.linked_concepts("puzzle_themes", "opening") == ()
+
+
+def test_a_term_the_vocabulary_lacks_is_an_error_not_an_empty_answer() -> None:
+    with pytest.raises(KeyError, match="'tactics.fork.queen' is not a term of diagnosis_codes"):
+        load_concept_graph().linked_concepts("diagnosis_codes", "tactics.fork.queen")
+
+
+def test_concepts_lead_back_to_every_term_linked_to_them() -> None:
+    graph = load_concept_graph()
+    assert graph.linked_terms("diagnosis_codes", ["hanging_piece"]) == [
+        "board_awareness.hanging_piece",
+        "threat_processing.missed_capture",
+    ]
+    assert graph.linked_terms("puzzle_themes", ["exchange"]) == []

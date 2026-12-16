@@ -178,6 +178,11 @@ class Vocabulary(_Record):
         return (*(link.term for link in self.linked), *(entry.term for entry in self.unlinked))
 
 
+VocabularyName = Literal[
+    "diagnosis_codes", "puzzle_themes", "narrator_terms", "content_skill_codes"
+]
+
+
 class Vocabularies(_Record):
     diagnosis_codes: Vocabulary
     puzzle_themes: Vocabulary
@@ -222,6 +227,26 @@ class ConceptGraph(_Record):
             _check_vocabulary(name, vocabulary, concepts)
         _check_narrator_terms(self.links.narrator_terms, concepts)
         return self
+
+    def linked_concepts(self, vocabulary: VocabularyName, term: str) -> tuple[str, ...]:
+        """The concepts a term of another vocabulary links to; () for a deliberately unlinked one.
+
+        A term the vocabulary does not list raises ``KeyError``: it is a typo or
+        needs a newer graph, never an empty answer.
+        """
+        terms: Vocabulary = getattr(self.links, vocabulary)
+        for link in terms.linked:
+            if link.term == term:
+                return link.concepts
+        if any(entry.term == term for entry in terms.unlinked):
+            return ()
+        raise KeyError(f"{term!r} is not a term of {vocabulary} in concept graph {self.version}")
+
+    def linked_terms(self, vocabulary: VocabularyName, concept_ids: Iterable[str]) -> list[str]:
+        """The terms of a vocabulary that link to any of these concepts, in the graph's order."""
+        wanted = set(concept_ids)
+        terms: Vocabulary = getattr(self.links, vocabulary)
+        return [link.term for link in terms.linked if wanted & set(link.concepts)]
 
     def concept(self, concept_id: str) -> Concept:
         """The concept with ``concept_id`` as written, whatever its status."""
