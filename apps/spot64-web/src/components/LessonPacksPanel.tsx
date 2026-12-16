@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { errorNotice } from './ErrorNotice';
 import { useEffect, useId, useRef, useState } from 'react';
 import { LessonPacksApi, MAX_PACK_BYTES } from '../api/lessonPacks';
+import { savePackFile } from '../utils/savePackFile';
 import type { LessonRead, PackRead, ProsePageRead } from '../api/types';
 import { Button, Panel } from './Primitives';
 import { Rules } from './Study';
@@ -45,20 +46,6 @@ function CheckpointCheck({ title, check }: { title: string; check: NonNullable<P
       Position {item.number}: {stateLabel('rejected')}{item.reason ? `. ${item.reason}` : ''}
     </li>)}</ul>}
   </>;
-}
-
-/** Save the pack's kept file under its pack id, byte for byte as it was added. */
-async function savePackFile(pack: PackRead) {
-  const url = URL.createObjectURL(await LessonPacksApi.file(pack.id));
-  try {
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${pack.id}.json`;
-    document.body.append(link);
-    try { link.click(); } finally { link.remove(); }
-  } finally {
-    URL.revokeObjectURL(url);
-  }
 }
 
 export function LessonPacksPanel() {
@@ -168,7 +155,7 @@ export function LessonPacksPanel() {
         {pack.attribution && <p>Credit: {pack.attribution}</p>}
         {pack.source && <p>Source: {pack.source}</p>}
         {pack.file_kept
-          ? <Button disabled={busy} aria-label={`Save pack file: ${pack.title}`} onClick={() => { void act(() => savePackFile(pack), false); }}>Save pack file</Button>
+          ? <Button disabled={busy} aria-label={`Save pack file: ${pack.title}`} onClick={() => { void act(() => savePackFile(pack.id), false); }}>Save pack file</Button>
           : <p>Spot64 did not keep a copy of this file when it was added. To be able to save it, uninstall the pack and add it again from your file.</p>}
       </Rules>
       {(pack.state === 'failed' || pack.state === 'unavailable') && <Button disabled={busy} onClick={() => { void act(() => LessonPacksApi.retry(pack.id)); }}>Retry {pack.title}</Button>}
