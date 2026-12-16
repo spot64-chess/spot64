@@ -21,6 +21,7 @@ from spot64.api.app import app
 from spot64.chess.analysis.models import EngineAnalysis
 from spot64.learning import curriculum
 from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosition
+from spot64.lesson_packs.models import LessonPack
 from tests.integration.test_course_packs import register
 from tests.unit.test_unit_packs import pawn_fen, unit
 
@@ -116,6 +117,9 @@ def install_path(monkeypatch: pytest.MonkeyPatch, folder: Path, value: dict[str,
 
 
 def opened(client: TestClient, headers: dict[str, str]) -> dict[str, Any]:
+    """Open the path as the screen does, then read it until its check has finished."""
+    response = client.post(BASE, headers=headers)
+    assert response.status_code == 200, response.text
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline:
         response = client.get(BASE, headers=headers)
@@ -322,6 +326,36 @@ def test_without_an_engine_a_move_outside_the_answers_is_not_recorded(
     assert current["answered"] == [] and current["current"]["position"] == 0
     # A checked answer needs no engine.
     assert answer(client, owner, current, "e1e2")["result"]["verdict"] == "accepted"
+
+
+def test_reading_the_path_starts_no_check(client: TestClient, manager: Manager) -> None:
+    owner = register(client, "path-reader")
+    unopened = client.get(BASE, headers=owner)
+    assert unopened.status_code == 404
+    assert unopened.json()["detail"] == "Open the foundations path first."
+    assert client.post(f"{BASE}/units/check/attempts", headers=owner).status_code == 409
+    assert client.get("/v1/lesson-packs/spot64-foundations", headers=owner).status_code == 404
+    assert opened(client, owner)["state"] == "verified"
+
+
+def test_opening_again_checks_a_path_whose_check_was_interrupted(
+    client: TestClient, manager: Manager, db_session: Session
+) -> None:
+    owner = register(client, "path-interrupted")
+    opened(client, owner)
+    pack = db_session.exec(
+        select(LessonPack).where(LessonPack.pack_id == "spot64-foundations")
+    ).one()
+    pack.state, pack.reason = (
+        "failed",
+        "Verification interrupted by restart. Retry to verify this pack.",
+    )
+    db_session.add(pack)
+    db_session.commit()
+    assert client.get(BASE, headers=owner).json()["state"] == "failed"
+    result = opened(client, owner)
+    assert result["state"] == "verified"
+    assert units(result)["check"]["state"] == "ready"
 
 
 def test_answers_are_checked_against_the_current_position(

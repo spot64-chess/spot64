@@ -12069,7 +12069,7 @@
     },
     "/v1/foundations": {
       "get": {
-        "description": "The path's units and what the player can do in each; installs or updates the path.\n\nAsync like installing any pack, because a new copy's check starts on the event loop.",
+        "description": "The opened path's units and what the player can do in each. Starts no engine work.",
         "operationId": "read_foundations_v1_foundations_get",
         "responses": {
           "200": {
@@ -12084,6 +12084,26 @@
           }
         },
         "summary": "Read Foundations",
+        "tags": [
+          "foundations"
+        ]
+      },
+      "post": {
+        "description": "Install the path, replace an older copy, or check again a copy whose check did not finish.\n\nAsync like installing any pack, because a check starts on the event loop.",
+        "operationId": "open_foundations_v1_foundations_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PathRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Open Foundations",
         "tags": [
           "foundations"
         ]
@@ -12133,7 +12153,7 @@
     },
     "/v1/foundations/attempts/{attempt_id}/answers": {
       "post": {
-        "description": "The first move decides: a checked answer or a move the engine rates as good counts.",
+        "description": "The first move decides, and it is saved before any engine work.\n\nA checked answer counts at once. Any other move is saved as not accepted: the\npath's check confirmed that each position's answers hold every move the engine\nrated as good. A fresh search then shows the engine's reply, or rates the move\nas good after all and turns it into a correct answer. Without an engine the\nmove stays not accepted.",
         "operationId": "answer_position_v1_foundations_attempts__attempt_id__answers_post",
         "parameters": [
           {

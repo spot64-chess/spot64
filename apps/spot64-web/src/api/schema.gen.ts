@@ -340,13 +340,17 @@ export interface paths {
         };
         /**
          * Read Foundations
-         * @description The path's units and what the player can do in each; installs or updates the path.
-         *
-         *     Async like installing any pack, because a new copy's check starts on the event loop.
+         * @description The opened path's units and what the player can do in each. Starts no engine work.
          */
         get: operations["read_foundations_v1_foundations_get"];
         put?: never;
-        post?: never;
+        /**
+         * Open Foundations
+         * @description Install the path, replace an older copy, or check again a copy whose check did not finish.
+         *
+         *     Async like installing any pack, because a check starts on the event loop.
+         */
+        post: operations["open_foundations_v1_foundations_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -381,7 +385,13 @@ export interface paths {
         put?: never;
         /**
          * Answer Position
-         * @description The first move decides: a checked answer or a move the engine rates as good counts.
+         * @description The first move decides, and it is saved before any engine work.
+         *
+         *     A checked answer counts at once. Any other move is saved as not accepted: the
+         *     path's check confirmed that each position's answers hold every move the engine
+         *     rated as good. A fresh search then shows the engine's reply, or rates the move
+         *     as good after all and turns it into a correct answer. Without an engine the
+         *     move stays not accepted.
          */
         post: operations["answer_position_v1_foundations_attempts__attempt_id__answers_post"];
         delete?: never;
@@ -6295,6 +6305,26 @@ export interface operations {
         };
     };
     read_foundations_v1_foundations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PathRead"];
+                };
+            };
+        };
+    };
+    open_foundations_v1_foundations_post: {
         parameters: {
             query?: never;
             header?: never;

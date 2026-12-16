@@ -31,6 +31,7 @@ from spot64.api.lesson_packs import (
     concept_reads,
     course_of,
     enqueue_verification,
+    restart_verification,
     write_owner,
 )
 from spot64.content.puzzle_modes import source_themes
@@ -64,6 +65,9 @@ router = APIRouter(prefix="/v1/foundations", tags=["foundations"])
 JUDGE_TIMEOUT_S = 120
 REPLY_NODES = 1_000_000
 INTERRUPTED = "The path was updated while this checkpoint was open, so it ended without a result."
+NOT_OPENED = "Open the foundations path first."
+# A check that failed or could not run, such as one a restart interrupted, runs again on opening.
+RETRY_STATES = frozenset({"failed", "unavailable"})
 
 Verdict = Literal["accepted", "sound", "not_accepted"]
 FEEDBACK: dict[Verdict, str] = {
@@ -226,26 +230,26 @@ def _refuse_added_pack(pack: LessonPack) -> None:
         )
 
 
-def _install(request: Request, session: Session) -> tuple[str, LessonPack]:
-    """The player's copy of the shipped path, installed or replaced when the file changed.
+def _open(request: Request, session: Session) -> tuple[str, LessonPack, bool]:
+    """The player's copy of the shipped path, flushed for the caller to commit.
 
-    Replacing it ends any open attempt as interrupted: its positions may have
-    changed. Progress refers to unit and page IDs, so it is kept.
+    Installs it, replaces it when the file changed, or resets a check that failed or
+    could not run. Replacing it ends any open attempt as interrupted: its positions
+    may have changed. Progress refers to unit and page IDs, so it is kept. Returns
+    whether a check must start once the change is committed.
     """
-    player_id = require_authenticated_player(request, session)
+    player_id = write_owner(request, session)
     raw, document = read_path()
     digest = sha256(raw).hexdigest()
     pack = _path_pack(player_id, session)
     if pack is not None:
         _refuse_added_pack(pack)
         if pack.sha256 == digest:
-            return player_id, pack
-    player_id = write_owner(request, session)
-    pack = _path_pack(player_id, session)
-    if pack is not None:
-        _refuse_added_pack(pack)
-        if pack.sha256 == digest:
-            return player_id, pack
+            if pack.state not in RETRY_STATES:
+                return player_id, pack, False
+            restart_verification(pack, session)
+            session.flush()
+            return player_id, pack, True
         now = _now()
         for attempt in session.exec(
             select(CheckpointAttempt).where(
@@ -283,22 +287,16 @@ def _install(request: Request, session: Session) -> tuple[str, LessonPack]:
     session.add(pack)
     session.flush()
     add_pack_lessons(session, pack, document)
-    installed_id = pack.id
-    try:
-        session.commit()
-    except IntegrityError:
-        # Another request installed it first; read theirs.
-        session.rollback()
-        installed = _path_pack(player_id, session)
-        if installed is None:
-            raise
-        return player_id, installed
-    engine = session.get_bind()
-    enqueue_verification(request, cast(Engine, engine), installed_id)
-    installed = _path_pack(player_id, session)
-    if installed is None:
-        raise RuntimeError("The foundations path was installed and is gone")
-    return player_id, installed
+    session.flush()
+    return player_id, pack, True
+
+
+def _installed(player_id: str, session: Session) -> LessonPack:
+    pack = _path_pack(player_id, session)
+    if pack is None:
+        raise HTTPException(status_code=409, detail=NOT_OPENED)
+    _refuse_added_pack(pack)
+    return pack
 
 
 def _document(pack: LessonPack) -> UnitCoursePackDocument:
@@ -552,21 +550,37 @@ def _owned_attempt(attempt_id: str, player_id: str, session: Session) -> Checkpo
 
 @router.get("", response_model=PathRead)
 async def read_foundations(request: Request, session: Session = Depends(get_session)) -> PathRead:
-    """The path's units and what the player can do in each; installs or updates the path.
-
-    Async like installing any pack, because a new copy's check starts on the event loop.
-    """
-    player_id, pack = _install(request, session)
+    """The opened path's units and what the player can do in each. Starts no engine work."""
+    player_id = require_authenticated_player(request, session)
+    pack = _path_pack(player_id, session)
+    if pack is None:
+        raise HTTPException(status_code=404, detail=NOT_OPENED)
+    _refuse_added_pack(pack)
     return _read_path_state(player_id, pack, session)
+
+
+@router.post("", response_model=PathRead)
+async def open_foundations(request: Request, session: Session = Depends(get_session)) -> PathRead:
+    """Install the path, replace an older copy, or check again a copy whose check did not finish.
+
+    Async like installing any pack, because a check starts on the event loop.
+    """
+    player_id, pack, check = _open(request, session)
+    result = _read_path_state(player_id, pack, session)
+    installed_id = pack.id
+    engine = session.get_bind()
+    session.commit()
+    if check:
+        enqueue_verification(request, cast(Engine, engine), installed_id)
+    return result
 
 
 @router.post("/units/{unit_id}/attempts", response_model=CheckpointAttemptRead, status_code=201)
 async def start_attempt(
     unit_id: str, request: Request, session: Session = Depends(get_session)
 ) -> CheckpointAttemptRead:
-    _, pack = _install(request, session)
     player_id = write_owner(request, session)
-    pack = _path_pack(player_id, session) or pack
+    pack = _installed(player_id, session)
     document = _document(pack)
     unit = _unit(document, unit_id)
     usable = _usable(pack, session)
@@ -633,8 +647,9 @@ async def start_attempt(
 async def read_attempt(
     attempt_id: str, request: Request, session: Session = Depends(get_session)
 ) -> CheckpointAttemptRead:
-    player_id, pack = _install(request, session)
-    return _attempt_read(_owned_attempt(attempt_id, player_id, session), pack, session)
+    player_id = require_authenticated_player(request, session)
+    attempt = _owned_attempt(attempt_id, player_id, session)
+    return _attempt_read(attempt, _installed(player_id, session), session)
 
 
 async def _judge(
@@ -687,8 +702,9 @@ async def answer_position(
     session: Session = Depends(get_session),
 ) -> CheckpointAnswerRead:
     """The first move decides: a checked answer or a move the engine rates as good counts."""
-    player_id, pack = _install(request, session)
+    player_id = require_authenticated_player(request, session)
     attempt = _owned_attempt(attempt_id, player_id, session)
+    pack = _installed(player_id, session)
     if attempt.state == "interrupted" or (
         attempt.state == "open" and attempt.pack_sha256 != pack.sha256
     ):
