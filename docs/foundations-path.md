@@ -18,6 +18,16 @@ Units are listed in order and nothing is locked: a unit's prerequisites only say
 - **Used up.** When fewer unseen positions are left than an attempt needs, no attempt starts; a later version of the path can add positions.
 - **Updates.** If the path changes while an attempt is open, the attempt ends as interrupted. It counts neither way and starts no wait, and the positions it showed stay seen.
 
+## Suggested units
+
+A unit is **suggested** when a diagnosis about what it teaches keeps coming back in your own games:
+
+- The diagnosis code is one Spot64 trusts: it passed the measured precision gate (`TRUSTED_CODES` in `src/spot64/learning/diagnosis/trust.py`). Other codes never suggest a unit.
+- It recurs: the patterns report counts it in at least 3 different analysed games, from the lessons it shows you.
+- The [concept graph](concept-ontology.md) links the code to a concept the unit teaches. A trusted code whose concepts no unit teaches suggests nothing.
+
+The unit shows the diagnosis and in how many games it was found, and the patterns report names the unit beside the diagnosis. Both are worked out each time they are shown, so a suggestion goes away when the diagnosis stops recurring or loses its trust. A suggestion locks and unlocks nothing; the order of the path and your progress are unchanged. When any lesson from your games has a trusted diagnosis about a unit's concepts, the unit's practice also links to **Your mistakes**.
+
 ## Progress records
 
 A checkpoint attempt records:
