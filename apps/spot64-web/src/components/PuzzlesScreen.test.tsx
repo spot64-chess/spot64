@@ -564,6 +564,17 @@ describe('PuzzlesScreen server-authoritative practice', () => {
 describe('pattern practice routes', () => {
   afterEach(() => window.history.replaceState(null, '', '/puzzles'));
 
+  it('opens Your mistakes from the foundations practice link without starting a puzzle', async () => {
+    window.history.replaceState(null, '', '/puzzles?mode=mistakes');
+    vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'ready', run: null, message: '', daily, streak });
+    vi.mocked(ApiClient.getPuzzleMistakes).mockResolvedValue({ items: [], excluded: { no_review_schedule: 0, retired: 0, untrusted: 0, exhausted: 0 },
+      offset: 0, limit: 20, has_more: false, skill_names: {} });
+    render(<PuzzlesScreen />);
+    await waitFor(() => expect(ApiClient.getPuzzleMistakes).toHaveBeenCalledOnce());
+    expect(screen.getByRole('radio', { name: 'Your mistakes' })).toBeChecked();
+    expect(ApiClient.startPuzzleRun).not.toHaveBeenCalled();
+  });
+
   it('returns keyboard focus to Your mistakes after closing a pattern-linked retry', async () => {
     window.history.replaceState(null, '', `/puzzles?lesson=${reviewLesson.lesson_id}&game=game-1`);
     vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'ready', run: null, message: '', daily, streak });
