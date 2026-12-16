@@ -617,12 +617,7 @@ async def retry_pack(
         raise HTTPException(
             status_code=409, detail="Only failed or unavailable verification can retry"
         )
-    pack.state, pack.reason = "pending", None
-    session.add(pack)
-    for lesson in _lessons(pack, session):
-        lesson.state, lesson.failing_ply, lesson.reason = "pending", None, None
-        lesson.answers = None
-        session.add(lesson)
+    restart_verification(pack, session)
     session.commit()
     result = _read(pack, session)
     engine = session.get_bind()
@@ -630,6 +625,16 @@ async def retry_pack(
     session.commit()
     enqueue_verification(request, cast(Engine, engine), installed_id)
     return result
+
+
+def restart_verification(pack: LessonPack, session: Session) -> None:
+    """Make the pack and every answer unchecked again, for the caller to commit and enqueue."""
+    pack.state, pack.reason = "pending", None
+    session.add(pack)
+    for lesson in _lessons(pack, session):
+        lesson.state, lesson.failing_ply, lesson.reason = "pending", None, None
+        lesson.answers = None
+        session.add(lesson)
 
 
 @router.delete("/{pack_id}", status_code=204)
