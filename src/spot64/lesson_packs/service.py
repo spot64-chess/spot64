@@ -253,7 +253,7 @@ async def verify_pack(engine: Engine, pack_id: UUID, manager: EnginePoolManager 
                         analysis = await analyze_lesson_source(adapter, board.fen())
                         if move not in sound_moves(board, analysis):
                             failing_ply = ply + 1
-                            reason = "The engine does not confirm this move as a good move"
+                            reason = UNCONFIRMED
                             break
                     board.push(move)
                 if not _store_result(

@@ -5,6 +5,30 @@ import { PackPageDetails, type PackPageLink } from './PackPageDetails';
 import { Button, Panel } from './Primitives';
 import './Study.css';
 
+const PIECES = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' } as const;
+
+/** A diagram in words for screen readers: the side to move, then each side's pieces on their squares. */
+function diagramName(fen: string): string {
+  const [placement, turn] = fen.split(' ');
+  const squares: Record<string, string[]> = {};
+  placement.split('/').forEach((row, rank) => {
+    let file = 0;
+    for (const code of row) {
+      if (/\d/.test(code)) {
+        file += Number(code);
+        continue;
+      }
+      (squares[code] ??= []).push(`${'abcdefgh'[file]}${8 - rank}`);
+      file += 1;
+    }
+  });
+  const side = (white: boolean) => Object.entries(PIECES).flatMap(([letter, name]) => {
+    const found = squares[white ? letter.toUpperCase() : letter];
+    return found ? [`${found.length > 1 ? `${name}s` : name} ${found.join(', ')}`] : [];
+  }).join('; ');
+  return `Diagram, ${turn === 'w' ? 'White' : 'Black'} to move. White: ${side(true)}. Black: ${side(false)}.`;
+}
+
 /** A course's prose page: the author's text and still diagrams. It never decides an answer. */
 export function PackProsePage({ page, previous, next, linkTo, onClose }: {
   page: ProsePageRead;
@@ -24,7 +48,7 @@ export function PackProsePage({ page, previous, next, linkTo, onClose }: {
     {page.blocks.map((block, index) => block.fen === null
       ? <p key={index} className="pack-prose__text">{block.text}</p>
       : <figure key={index} className="pack-prose__diagram">
-        <div role="img" aria-label={`Diagram of the position ${block.fen}`}>
+        <div role="img" aria-label={diagramName(block.fen)}>
           <BoardPicture ranks={block.fen.split(' ')[0]} />
         </div>
         {block.caption && <figcaption>{block.caption}</figcaption>}

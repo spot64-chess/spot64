@@ -209,9 +209,50 @@ async def test_every_answer_is_confirmed_and_each_position_is_analysed_once(
     # Two decision points, shared by both lessons: each is searched once.
     assert set(adapter.calls) == {START, AFTER_E4_E5}
     assert all(count <= 3 for count in adapter.calls.values())
+    # Only a pending pack is checked: a verified one is not searched again.
     first = dict(adapter.calls)
     await verify_pack(pack_engine, pack_id, manager_for(adapter))
     assert adapter.calls == first
+
+
+class LeavingAdapter(ScriptedAdapter):
+    """After the first search the pack leaves the checking state, as an uninstall or retry does."""
+
+    def __init__(self, engine: Engine, pack_id: UUID) -> None:
+        super().__init__()
+        self.engine = engine
+        self.pack_id = pack_id
+
+    async def analyze_position(
+        self,
+        fen: str,
+        nodes: int | None = None,
+        depth: int | None = None,
+        time_ms: int | None = None,
+        multipv: int = 1,
+    ) -> EngineAnalysis:
+        analysis = await super().analyze_position(fen, nodes, depth, time_ms, multipv)
+        with Session(self.engine) as session:
+            pack = session.get(LessonPack, self.pack_id)
+            assert pack is not None
+            pack.state = "failed"
+            pack.reason = "Left by the test"
+            session.commit()
+        return analysis
+
+
+@pytest.mark.asyncio
+async def test_a_check_that_stops_mid_lesson_stores_nothing_and_searches_no_further(
+    pack_engine: Engine,
+) -> None:
+    pack_id = install(pack_engine, course(page("first", answers()), page("second", answers())))
+    adapter = LeavingAdapter(pack_engine, pack_id)
+    await verify_pack(pack_engine, pack_id, manager_for(adapter))
+    # The first lesson's second decision point is never searched.
+    assert set(adapter.calls) == {START}
+    assert pack_state(pack_engine, pack_id) == "failed"
+    for row in lessons(pack_engine, pack_id).values():
+        assert (row.state, row.answers) == ("pending", None)
 
 
 @pytest.mark.asyncio

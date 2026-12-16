@@ -354,6 +354,25 @@ class LessonPage(_Element):
         description="The accepted answers at the first decision point."
     )
 
+    @model_validator(mode="before")
+    @classmethod
+    def _shallow_tree(cls, data: object) -> object:
+        # Each level of 'then' adds at least one ply. Refuse a deeper chain before
+        # validating it, or the validator's own recursion guard answers first.
+        pending: list[tuple[object, int]] = (
+            [(data.get("answers"), 1)] if isinstance(data, dict) else []
+        )
+        while pending:
+            answers, depth = pending.pop()
+            if not isinstance(answers, list):
+                continue
+            if depth > MAX_PATH_PLIES:
+                raise ValueError(f"A line of answers must be at most {MAX_PATH_PLIES} plies")
+            pending.extend(
+                (answer.get("then"), depth + 1) for answer in answers if isinstance(answer, dict)
+            )
+        return data
+
     @model_validator(mode="after")
     def _bounded_tree(self) -> LessonPage:
         longest = max(path_plies(path) for path in _paths(self.answers))

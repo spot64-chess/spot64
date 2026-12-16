@@ -205,7 +205,8 @@ class MoveRead(BaseModel):
 
 
 def _packs() -> SelectOfScalar[LessonPack]:
-    # The kept file loads only when it is read, never for a list of packs.
+    # The kept file loads only when it is read: for a format 2 pack whose parsed course is
+    # not cached yet (one query per pack, at most 512 KiB each), or to save the file.
     # SQLModel types the column as Mapped; at runtime it is the mapped attribute defer takes.
     original = cast(QueryableAttribute[bytes | None], LessonPack.original)
     return select(LessonPack).options(defer(original))
