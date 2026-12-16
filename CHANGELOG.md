@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- In **Library → Community lesson packs**, a course shows its chapters and pages in order: **Read** opens a text page with still diagrams and previous and next page, and a lesson accepts any of the author's accepted moves, shows its comment and lists the other accepted moves when the line ends. Each page shows what it teaches and builds on, with a button to the page that teaches a prerequisite, and the licence and credit that apply; a rejected lesson names the answer that failed.
 - **Library → Community lesson packs** adds format 2 course files: Spot64 checks every accepted answer before a lesson opens, and any accepted answer plays, with the other accepted answers shown when a line ends. The lesson pack API now lists each pack's chapters and pages in file order and serves prose pages, the concepts and prerequisites of each page and the licence that applies to it; a move check sends the moves played so far instead of a ply number ([format](docs/lesson-packs.md#format-2-courses), [example course](docs/course-pack-example.json)).
 - For contributors, checking a format 2 lesson pack confirms every accepted answer with the engine, searching each position once per pack, and records a result for each answer; a lesson counts as verified only when all of its answers are, and an interrupted or retried check clears every answer's result.
 - For contributors, a lesson pack file can be format 2, a course of chapters, prose pages and lessons with up to four accepted answers at each decision point, each page naming the concepts it teaches and builds on and an SPDX licence where it differs from the pack's. Spot64 reads and checks such files ([format](docs/lesson-packs.md#format-2-courses), [schema](schemas/lesson-pack.schema.json)).
@@ -85,6 +86,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- A community lesson pack lesson opens scrolled to the top of the window on a desktop, so its whole board shows without scrolling, as a puzzle retry does.
 - Model-written coaching falls back to the code-written explanation again when it attaches a claim to "that one" ("… better than that one, which runs away") or asks "who" about anything but which side gains ("Ask who runs away"); "Ask who benefits from …" keeps its wording.
 - A missed check is reported only when the engine's best line is at least 300 cp on Stockfish's scale for an engine profile that sets `engine.score_scale`, like the other centipawn thresholds. No bundled profile sets it, so nothing changes today.
 - Model-written coaching keeps its wording when it names a plan ("Plan B"), says "who" about people ("players who rush", "ask who benefits"), compares a move with "that one" ("{best} is better than that one"), or ends a sentence about the score with "That one stings." The piece gate still falls back when such words refer to a piece.

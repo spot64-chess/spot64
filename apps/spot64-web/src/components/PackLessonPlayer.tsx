@@ -4,10 +4,12 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { LessonPacksApi } from '../api/lessonPacks';
 import type { LessonRead, PackCheckCreate, PackCheckRead } from '../api/types';
 import { CoachBoard } from './CoachBoard';
+import { PackPageDetails, type PackPageLink } from './PackPageDetails';
 import { Button, Panel } from './Primitives';
+import { openBoardAnchor } from './useBoardFit';
 import './Study.css';
 
-export function PackLessonPlayer({ lesson, onClose }: { lesson: LessonRead; onClose: () => void }) {
+export function PackLessonPlayer({ lesson, onClose, linkTo }: { lesson: LessonRead; onClose: () => void; linkTo?: (pageId: string) => PackPageLink | null }) {
   const [position, setPosition] = useState<PackCheckRead>({ accepted: false, fen: lesson.fen, ply: 0, reply: null, complete: false, hints: [], explanation: null, answer: null, comment: null, also_accepted: [] });
   // The moves played so far: the server walks the lesson from its start on every check.
   const played = useRef<string[]>([]);
@@ -16,7 +18,12 @@ export function PackLessonPlayer({ lesson, onClose }: { lesson: LessonRead; onCl
   const [message, setMessage] = useState<ReactNode>('');
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { heading.current?.focus(); }, []);
+  const anchor = useRef<HTMLDivElement>(null);
+  // The lesson opens below Library's other content: scroll it to where its board fits the window, then focus its heading.
+  useEffect(() => {
+    openBoardAnchor(anchor.current);
+    heading.current?.focus({ preventScroll: true });
+  }, []);
   async function check(input: Omit<PackCheckCreate, 'played'>) {
     if (locked.current || position.complete) return;
     locked.current = true;
@@ -25,12 +32,17 @@ export function PackLessonPlayer({ lesson, onClose }: { lesson: LessonRead; onCl
     try {
       const result = await LessonPacksApi.check(lesson.pack_id, lesson.id, { played: played.current, ...input });
       if (result.accepted && input.move) played.current = [...played.current, input.move, ...(result.reply ? [result.reply] : [])];
-      setPosition(previous => ({ ...result, hints: result.hints.length > 0 ? result.hints : previous.hints }));
-      if (input.move) setMessage(result.accepted ? result.complete ? 'Lesson complete.' : 'Correct. Keep going.' : 'That is not the lesson’s move. Try again.');
+      setPosition(previous => {
+        const hints = result.hints.length > 0 ? result.hints : previous.hints;
+        // A hint request changes only the hints: the position and the last move's comment stay.
+        return input.hint ? { ...previous, hints } : { ...result, hints };
+      });
+      if (input.move) setMessage(result.accepted ? result.complete ? 'Lesson complete.' : 'Correct. Keep going.' : 'That is not one of the lesson’s accepted moves. Try again.');
     } catch (error) { setMessage(errorNotice(error, 'check the move')); }
     finally { locked.current = false; setBusy(false); }
   }
-  return <Panel aria-labelledby={headingId}>
+  return <div ref={anchor} data-board-anchor tabIndex={-1}><Panel aria-labelledby={headingId}>
+    {lesson.chapter_title && <p className="eyebrow">{lesson.chapter_title}</p>}
     <h2 id={headingId} ref={heading} tabIndex={-1}>{lesson.title}</h2>
     <p className="meta">Community pack: {lesson.pack_title} · Author: {lesson.author}</p>
     <p className="meta">This lesson is not from your games. It is practice only: it does not change your progress or skills.</p>
@@ -43,12 +55,19 @@ export function PackLessonPlayer({ lesson, onClose }: { lesson: LessonRead; onCl
     <p className="eyebrow">Your task</p>
     <p className="study-task">{lesson.objective}</p>
     <p role="status">{message}</p>
+    {position.accepted && position.comment && <p className="pack-answer-comment">About your move: {position.comment}</p>}
     <Button disabled={busy || position.complete} onClick={() => { void check({ hint: true }); }}>Show hint</Button>
     {position.hints.length > 0 && <ul aria-label="Lesson hints">{position.hints.map((hint, index) => <li key={index}>{hint}</li>)}</ul>}
     {position.complete && position.explanation !== null && <section aria-label="Lesson explanation"><h3>Explanation</h3><p>{position.explanation}</p></section>}
+    {position.complete && position.also_accepted.length > 0 && <section aria-label="Also accepted">
+      <h3>Also accepted</h3>
+      <ul>{position.also_accepted.map(other => <li key={`${other.ply}-${other.move}`}>Move {(other.ply + 1) / 2}: {other.san}{other.comment ? `. ${other.comment}` : ''}</li>)}</ul>
+    </section>}
     {lesson.themes.length > 0 && <p>Themes: {lesson.themes.join(', ')}</p>}
+    {lesson.chapter_title !== null && <PackPageDetails pageId={lesson.id} concepts={lesson.concepts} prerequisites={lesson.prerequisites} licence={lesson.licence} linkTo={linkTo} />}
+    <p className="meta">Every move you must find was confirmed by the engine before this lesson opened. The opponent’s replies were only checked to be legal.</p>
     <div className="study-next"><Button onClick={onClose}>Back to lesson packs</Button></div>
     </div>
     </div>
-  </Panel>;
+  </Panel></div>;
 }

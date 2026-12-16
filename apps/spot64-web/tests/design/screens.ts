@@ -8,6 +8,7 @@ import { resolve } from 'node:path';
 import { expect, test as base, type Page } from '@playwright/test';
 import { Chess } from 'chess.js';
 import { attemptMovePiece, movePiece } from '../e2e/board';
+import { addDesignCourse } from './course';
 import { photograph, settle } from './photo';
 import { asDesktopApp, seed, signIn, type Seed } from './seed';
 
@@ -355,6 +356,24 @@ test.describe('study, progress and settings', () => {
     await open.click();
     await expect(button(page, 'Back to lesson packs')).toBeVisible();
     await photograph(page, info, 'library-lesson');
+  });
+
+  test('library-course, library-course-page and library-course-lesson', async ({ page }, info) => {
+    await page.goto('/library');
+    await addDesignCourse(page, `design-course-${info.project.name}`);
+    const open = button(page, /^Open Drive the king to the corner/).first();
+    await photograph(page, info, 'library-course');
+    await button(page, /^Read What checkmate is/).first().click();
+    await expect(page.getByRole('heading', { name: 'What checkmate is' })).toBeVisible();
+    await photograph(page, info, 'library-course-page');
+    await button(page, 'Back to lesson packs').click();
+    await open.click();
+    await expect(button(page, 'Back to lesson packs')).toBeVisible();
+    await movePiece(page, page.locator('.cg-wrap'), 'c6', 'c7');
+    await expect(page.getByText('Correct. Keep going.')).toBeVisible();
+    await movePiece(page, page.locator('.cg-wrap'), 'h1', 'a1');
+    await expect(page.getByRole('region', { name: 'Also accepted' })).toBeVisible();
+    await photograph(page, info, 'library-course-lesson');
   });
 
   for (const [name, path, text] of [

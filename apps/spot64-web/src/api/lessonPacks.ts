@@ -1,6 +1,6 @@
 import { apiBase, apiFetch } from '../platform';
 import { ApiRequestError, ensurePlayerAuthorization, getOrCreatePlayerId, getPlayerAuthorizationHeader } from './client';
-import type { LessonRead, PackCheckCreate, PackCheckRead, PackRead } from './types';
+import type { LessonRead, PackCheckCreate, PackCheckRead, PackRead, ProsePageRead } from './types';
 
 export const MAX_PACK_BYTES = 512 * 1024;
 async function send(path: string, method = 'GET', body?: BodyInit): Promise<Response> {
@@ -34,6 +34,7 @@ export const LessonPacksApi = {
   /** The pack file exactly as it was added, so saving it keeps its SHA-256. */
   file: async (id: string) => await (await send(`${packPath(id)}/file`)).blob(),
   lesson: (id: string, lessonId: string) => request<LessonRead>(`${packPath(id)}/lessons/${encodeURIComponent(lessonId)}`),
+  page: (id: string, pageId: string) => request<ProsePageRead>(`${packPath(id)}/pages/${encodeURIComponent(pageId)}`),
   check: (id: string, lessonId: string, input: PackCheckCreate) =>
     request<PackCheckRead>(`${packPath(id)}/lessons/${encodeURIComponent(lessonId)}/check`, 'POST', JSON.stringify(input)),
 };
