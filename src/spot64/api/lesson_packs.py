@@ -346,6 +346,7 @@ async def retry_pack(
     session.add(pack)
     for lesson in _lessons(pack, session):
         lesson.state, lesson.failing_ply, lesson.reason = "pending", None, None
+        lesson.answers = None
         session.add(lesson)
     session.commit()
     result = _read(pack, session)
