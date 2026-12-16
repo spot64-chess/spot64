@@ -2416,6 +2416,14 @@ export interface components {
              * @default 0
              */
             archive_version?: number;
+            /** Checkpoint Attempts */
+            checkpoint_attempts?: {
+                [key: string]: unknown;
+            }[];
+            /** Checkpoint Positions */
+            checkpoint_positions?: {
+                [key: string]: unknown;
+            }[];
             /** Coach Student Links */
             coach_student_links?: {
                 [key: string]: unknown;
