@@ -115,7 +115,7 @@ test('a failed current capture remains unavailable while other projects reuse ex
   });
 });
 
-test('each direct data fixture and the puzzle generator changes the identity of otherwise identical immutable trees', t => {
+test('each direct data fixture, the design course and the puzzle generator change the identity of otherwise identical immutable trees', t => {
   const folder = mkdtempSync(join(tmpdir(), 'spot64-fixtures-'));
   t.onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
   const git = (...args) => execFileSync('git', args, { cwd: folder, encoding: 'utf8' }).trim();
@@ -123,8 +123,9 @@ test('each direct data fixture and the puzzle generator changes the identity of 
   const design = 'apps/spot64-web/tests/design';
   const inputs = ['tests/fixtures/reference_amateur_game.pgn', 'tests/fixtures/lichess_themes/puzzles.csv', 'docs/lesson-packs-example.json'];
   const generator = `${design}/make-puzzles.py`;
+  const course = `${design}/course.ts`;
   for (const file of [
-    ...['screens.ts', 'photo.ts', 'seed.ts', 'serve.sh', 'access.ts', 'playwright.config.ts', 'make-puzzles.py']
+    ...['screens.ts', 'course.ts', 'photo.ts', 'seed.ts', 'serve.sh', 'access.ts', 'playwright.config.ts', 'make-puzzles.py']
       .map(name => `${design}/${name}`),
     'apps/spot64-web/tests/e2e/board.ts', ...inputs,
   ]) {
@@ -136,7 +137,7 @@ test('each direct data fixture and the puzzle generator changes the identity of 
   const before = git('write-tree');
   const initial = fixtureVersion(before, folder);
   assert.ok(initial);
-  for (const file of [generator, ...inputs]) {
+  for (const file of [generator, course, ...inputs]) {
     const path = join(folder, file);
     writeFileSync(path, `changed ${file}`);
     git('add', file);
