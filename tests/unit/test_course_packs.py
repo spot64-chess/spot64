@@ -212,6 +212,15 @@ def test_a_line_may_have_five_moves_to_find_and_no_more() -> None:
     refuses(value, "at most 9 plies")
 
 
+def test_answers_nested_hundreds_deep_are_refused_by_the_line_limit() -> None:
+    answer: dict[str, Any] = {"id": "last", "move": "g1f3"}
+    for depth in range(300):
+        answer = {"id": f"a{depth}", "move": "g1f3", "reply": "g8f6", "then": [answer]}
+    value = course()
+    first_lesson(value)["answers"] = [answer]
+    refuses(value, "at most 9 plies")
+
+
 def test_the_halfmove_clock_counts_the_longest_line() -> None:
     value = course()
     page = first_lesson(value)
