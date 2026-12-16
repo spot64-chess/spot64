@@ -1019,6 +1019,16 @@
       },
       "ChapterRead": {
         "properties": {
+          "checkpoint": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckpointCheckRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "anyOf": [
               {
@@ -1052,9 +1062,37 @@
         "required": [
           "id",
           "title",
-          "pages"
+          "pages",
+          "checkpoint"
         ],
         "title": "ChapterRead",
+        "type": "object"
+      },
+      "CheckpointCheckRead": {
+        "description": "A unit's checkpoint check: counts and reasons, never boards, so positions stay unseen.",
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "integer"
+          },
+          "positions": {
+            "title": "Positions",
+            "type": "integer"
+          },
+          "rejected": {
+            "items": {
+              "$ref": "#/components/schemas/RejectedPositionRead"
+            },
+            "title": "Rejected",
+            "type": "array"
+          }
+        },
+        "required": [
+          "positions",
+          "confirmed",
+          "rejected"
+        ],
+        "title": "CheckpointCheckRead",
         "type": "object"
       },
       "CoachDashboard": {
@@ -8639,6 +8677,31 @@
           "excluded"
         ],
         "title": "RecurrencePeriod",
+        "type": "object"
+      },
+      "RejectedPositionRead": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "id",
+          "reason"
+        ],
+        "title": "RejectedPositionRead",
         "type": "object"
       },
       "RemainingChecks": {

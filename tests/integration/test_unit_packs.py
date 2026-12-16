@@ -91,6 +91,11 @@ def test_checkpoint_positions_are_checked_but_never_listed_or_opened(client: Tes
         ("check", ["check-intro", "check-example"]),
         ("checkmate", ["checkmate-intro", "checkmate-example"]),
     ]
+    # Their check results are counted, without their boards or titles.
+    assert [chapter["checkpoint"] for chapter in pack["chapters"]] == [
+        {"positions": 3, "confirmed": 3, "rejected": []},
+        {"positions": 3, "confirmed": 3, "rejected": []},
+    ]
     for page in ("check-c0", "checkmate-r0"):
         opened = client.get(f"{BASE}/lessons/{page}", headers=owner)
         assert opened.status_code == 404, opened.text

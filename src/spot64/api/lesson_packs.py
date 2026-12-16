@@ -41,6 +41,7 @@ from spot64.lesson_packs.schema import (
     LessonPage,
     PackLessonDocument,
     ProsePage,
+    UnitChapter,
     course_lesson,
     parse_pack,
 )
@@ -68,11 +69,26 @@ class PageStateRead(BaseModel):
     failing_answer: str | None
 
 
+class RejectedPositionRead(BaseModel):
+    id: str
+    reason: str | None
+
+
+class CheckpointCheckRead(BaseModel):
+    """A unit's checkpoint check: counts and reasons, never boards, so positions stay unseen."""
+
+    positions: int
+    confirmed: int
+    rejected: list[RejectedPositionRead]
+
+
 class ChapterRead(BaseModel):
     # A format 1 pack is one chapter without an id or title.
     id: str | None
     title: str | None
     pages: list[PageStateRead]
+    # A format 3 unit's checkpoint positions, which are not among its pages.
+    checkpoint: CheckpointCheckRead | None
 
 
 class ConceptNameRead(BaseModel):
@@ -268,17 +284,39 @@ def _page_state(row: PackLesson) -> PageStateRead:
     )
 
 
+def _checkpoint_check(
+    chapter: Chapter, states: dict[str, PageStateRead]
+) -> CheckpointCheckRead | None:
+    if not isinstance(chapter, UnitChapter) or chapter.checkpoint is None:
+        return None
+    checked = [states[page.id] for page in chapter.checkpoint_positions()]
+    return CheckpointCheckRead(
+        positions=len(checked),
+        confirmed=sum(1 for state in checked if state.state == "verified"),
+        rejected=[
+            RejectedPositionRead(id=state.id, reason=state.reason)
+            for state in checked
+            if state.state == "rejected"
+        ],
+    )
+
+
 def _outline(pack: LessonPack, session: Session) -> list[ChapterRead]:
     if pack.state == "unavailable":
         return []
     rows = _lessons(pack, session)
     if pack.format_version == 1:
-        return [ChapterRead(id=None, title=None, pages=[_page_state(row) for row in rows])]
+        return [
+            ChapterRead(
+                id=None, title=None, pages=[_page_state(row) for row in rows], checkpoint=None
+            )
+        ]
     states = {row.lesson_id: _page_state(row) for row in rows}
     return [
         ChapterRead(
             id=chapter.id,
             title=chapter.title,
+            checkpoint=_checkpoint_check(chapter, states),
             pages=[
                 states[page.id]
                 if isinstance(page, LessonPage)
