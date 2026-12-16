@@ -21,7 +21,6 @@ import chess.engine
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.engine import Engine
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import QueryableAttribute, defer
 from sqlmodel import Session, col, delete, select
 
@@ -636,14 +635,11 @@ async def start_attempt(
                 served_at=now if place == 0 else None,
             )
         )
-    try:
-        session.commit()
-    except IntegrityError:
-        session.rollback()
-        raise HTTPException(
-            status_code=409, detail="This unit's checkpoint is already open."
-        ) from None
-    return _attempt_read(attempt, pack, session)
+    # The player lock above keeps a second open attempt out; the response is what commits.
+    session.flush()
+    result = _attempt_read(attempt, pack, session)
+    session.commit()
+    return result
 
 
 @router.get("/attempts/{attempt_id}", response_model=CheckpointAttemptRead)
