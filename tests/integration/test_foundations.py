@@ -1,0 +1,409 @@
+"""The foundations path through the API: built-in install, checkpoints, retries and updates."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import chess
+import pytest
+from fastapi.testclient import TestClient
+from sqlmodel import Session, select
+
+from spot64.api import foundations
+from spot64.api.app import app
+from spot64.chess.analysis.models import EngineAnalysis
+from spot64.learning import curriculum
+from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosition
+from tests.integration.test_course_packs import register
+from tests.unit.test_unit_packs import pawn_fen, unit
+
+EXAMPLE = "4k3/8/8/8/8/8/8/R3K3 w - - 0 1"
+BASE = "/v1/foundations"
+
+
+class Adapter:
+    """Ke2 is the one good move in every test position; ``also_good`` adds more later."""
+
+    def __init__(self) -> None:
+        self.also_good: set[str] = set()
+        self.unconfirmed: set[str] = set()
+
+    async def analyze_position(self, fen: str, **kwargs: Any) -> EngineAnalysis:
+        await asyncio.sleep(0)
+        board = chess.Board(fen)
+        if fen == EXAMPLE:
+            good = ["a1a8"]
+        elif fen in self.unconfirmed:
+            good = ["e1d2"]
+        else:
+            good = [m.uci() for m in board.legal_moves if m.uci() in {"e1e2", *self.also_good}]
+            if not good:
+                # A position after the player's move: the engine replies with any legal move.
+                good = [next(iter(board.legal_moves)).uci()]
+        worse = [m.uci() for m in board.legal_moves if m.uci() not in good]
+        lines = [*({"pv": [m], "score_cp": 50} for m in good)]
+        lines += [{"pv": [m], "score_cp": -900} for m in worse]
+        return EngineAnalysis(config=kwargs, raw_result=lines[: kwargs["multipv"]])
+
+
+class Pool:
+    def __init__(self, adapter: Adapter) -> None:
+        self.adapter = adapter
+
+    @asynccontextmanager
+    async def acquire(self) -> AsyncIterator[Adapter]:
+        yield self.adapter
+
+
+class Manager:
+    def __init__(self) -> None:
+        self.adapter = Adapter()
+        self.batch_pool = Pool(self.adapter)
+        self.interactive_pool = Pool(self.adapter)
+
+
+def path(**changes: Any) -> dict[str, Any]:
+    value: dict[str, Any] = {
+        "format": "spot64-lesson-pack",
+        "format_version": 3,
+        "id": "spot64-foundations",
+        "title": "Foundations",
+        "author": "Spot64 contributors",
+        "version": "1.0.0",
+        "licence": "CC0-1.0",
+        "attribution": "Spot64 contributors",
+        "chapters": [
+            unit(
+                "check",
+                ["check"],
+                ["a2", "b2", "c2", "d2", "f2", "g2"],
+                checkpoint={"positions": 3, "review": 0, "pass": 2, "attempts": 2},
+            ),
+            unit(
+                "checkmate",
+                ["checkmate"],
+                ["h2", "a3"],
+                review=["b3"],
+                review_concepts=["check"],
+                checkpoint={"positions": 3, "review": 1, "pass": 2, "attempts": 1},
+            ),
+        ],
+    }
+    value["chapters"][1]["prerequisites"] = ["check"]
+    value.update(changes)
+    return value
+
+
+@pytest.fixture
+def manager(client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Manager:
+    scripted = Manager()
+    monkeypatch.setattr(app.state, "engine_pool_manager", scripted)
+    install_path(monkeypatch, tmp_path, path())
+    return scripted
+
+
+def install_path(monkeypatch: pytest.MonkeyPatch, folder: Path, value: dict[str, Any]) -> None:
+    file = folder / f"path-{value['version']}.json"
+    file.write_text(json.dumps(value))
+    monkeypatch.setattr(curriculum, "PATH_FILE", file)
+
+
+def opened(client: TestClient, headers: dict[str, str]) -> dict[str, Any]:
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        response = client.get(BASE, headers=headers)
+        assert response.status_code == 200, response.text
+        result: dict[str, Any] = response.json()
+        if result["state"] not in {"pending", "verifying"}:
+            return result
+        time.sleep(0.02)
+    pytest.fail("The path's check did not finish")
+
+
+def units(result: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    return {entry["id"]: entry for entry in result["units"]}
+
+
+def start(client: TestClient, headers: dict[str, str], unit_id: str) -> dict[str, Any]:
+    response = client.post(f"{BASE}/units/{unit_id}/attempts", headers=headers)
+    assert response.status_code == 201, response.text
+    result: dict[str, Any] = response.json()
+    return result
+
+
+def answer(
+    client: TestClient, headers: dict[str, str], attempt: dict[str, Any], move: str
+) -> dict[str, Any]:
+    response = client.post(
+        f"{BASE}/attempts/{attempt['id']}/answers",
+        json={"position": attempt["current"]["position"], "move": move},
+        headers=headers,
+    )
+    assert response.status_code == 200, response.text
+    result: dict[str, Any] = response.json()
+    return result
+
+
+def later(monkeypatch: pytest.MonkeyPatch, hours: float) -> None:
+    moved = datetime.now(UTC) + timedelta(hours=hours)
+    monkeypatch.setattr(foundations, "_now", lambda: moved)
+
+
+def test_opening_the_path_installs_it_as_a_built_in_pack(
+    client: TestClient, manager: Manager
+) -> None:
+    owner = register(client, "path-owner")
+    result = opened(client, owner)
+    assert result["state"] == "verified"
+    assert result["version"] == "1.0.0"
+    check = units(result)["check"]
+    assert check["state"] == "ready"
+    assert [page["id"] for page in check["pages"]] == ["check-intro", "check-example"]
+    assert check["checkpoint"] == {"positions": 3, "review": 0, "pass_mark": 2, "attempts": 2}
+    builds_on = units(result)["checkmate"]["builds_on"]
+    assert [(b["concept"]["id"], b["unit_id"], b["passed"]) for b in builds_on] == [
+        ("check", "check", False)
+    ]
+    # Not one of the player's added packs: not listed, not counted, not removable.
+    assert client.get("/v1/lesson-packs", headers=owner).json() == []
+    assert client.delete("/v1/lesson-packs/spot64-foundations", headers=owner).status_code == 409
+    pack = client.get("/v1/lesson-packs/spot64-foundations", headers=owner).json()
+    assert pack["builtin"] is True
+    page = client.get("/v1/lesson-packs/spot64-foundations/pages/check-intro", headers=owner)
+    assert page.status_code == 200 and page.json()["builtin"] is True
+    saved = client.get("/v1/lesson-packs/spot64-foundations/file", headers=owner)
+    assert saved.content == curriculum.PATH_FILE.read_bytes()
+    # Opening it again changes nothing.
+    assert opened(client, owner)["sha256"] == result["sha256"]
+
+
+def test_a_pack_file_with_the_paths_id_cannot_be_added(
+    client: TestClient, manager: Manager
+) -> None:
+    owner = register(client, "path-copier")
+    opened(client, owner)
+    saved = client.get("/v1/lesson-packs/spot64-foundations/file", headers=owner).content
+    added = client.post("/v1/lesson-packs", content=saved, headers=owner)
+    assert added.status_code == 409
+    assert "belongs to Spot64's foundations path" in added.json()["detail"]
+
+
+def test_a_checkpoint_counts_checked_answers_and_passes_at_the_mark(
+    client: TestClient, manager: Manager, db_session: Session
+) -> None:
+    owner = register(client, "path-taker")
+    opened(client, owner)
+    attempt = start(client, owner, "check")
+    assert attempt["state"] == "open"
+    assert attempt["current"]["position"] == 0
+    assert attempt["current"]["page_id"] == "check-c0"
+    assert attempt["current"]["move"] is None
+    assert attempt["current"]["accepted"] == [] and attempt["current"]["explanation"] is None
+
+    first = answer(client, owner, attempt, "e1e2")
+    assert first["feedback"] == "Correct."
+    assert first["result"]["verdict"] == "accepted" and first["result"]["correct"] is True
+    assert first["reply"] is None
+
+    second = answer(client, owner, first["attempt"], "e1d2")
+    assert second["result"]["verdict"] == "not_accepted"
+    assert second["result"]["accepted"] == [{"move": "e1e2", "san": "Ke2"}]
+    assert second["result"]["explanation"] == "The king steps up."
+    assert second["reply"] is not None
+
+    third = answer(client, owner, second["attempt"], "e1e2")
+    finished = third["attempt"]
+    assert finished["state"] == "passed"
+    assert finished["correct"] == 2 and finished["current"] is None
+    assert [p["page_id"] for p in finished["answered"]] == ["check-c0", "check-c1", "check-c2"]
+    check = units(opened(client, owner))["check"]
+    assert check["state"] == "passed" and check["passed_version"] == "1.0.0"
+    assert client.post(f"{BASE}/units/check/attempts", headers=owner).status_code == 409
+    builds_on = units(opened(client, owner))["checkmate"]["builds_on"]
+    assert builds_on[0]["passed"] is True
+    # Every step was stored as it happened.
+    rows = db_session.exec(select(CheckpointPosition).order_by(CheckpointPosition.position)).all()
+    assert [(row.move, row.verdict) for row in rows] == [
+        ("e1e2", "accepted"),
+        ("e1d2", "not_accepted"),
+        ("e1e2", "accepted"),
+    ]
+
+
+def test_a_failed_checkpoint_waits_then_retries_on_positions_never_shown(
+    client: TestClient, manager: Manager, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner = register(client, "path-retrier")
+    opened(client, owner)
+    attempt = start(client, owner, "check")
+    for move in ("e1d2", "e1d2", "e1e2"):
+        attempt = answer(client, owner, attempt, move)["attempt"]
+    assert attempt["state"] == "failed"
+    assert attempt["correct"] == 1
+    assert [link["kind"] for link in attempt["practice"]][:2] == ["introduction", "example"]
+    retry_from = datetime.fromisoformat(attempt["retry_from"])
+    assert retry_from - datetime.fromisoformat(attempt["finished_at"]) == timedelta(hours=24)
+
+    check = units(opened(client, owner))["check"]
+    assert check["state"] == "waiting"
+    refused = client.post(f"{BASE}/units/check/attempts", headers=owner)
+    assert refused.status_code == 409
+
+    later(monkeypatch, 25)
+    assert units(opened(client, owner))["check"]["state"] == "ready"
+    second = start(client, owner, "check")
+    assert second["current"]["page_id"] == "check-c3"
+    # Kf1 is legal in every test position; only Ke2 is good.
+    for move in ("e1f1", "e1f1", "e1f1"):
+        second = answer(client, owner, second, move)["attempt"]
+    assert [p["page_id"] for p in second["answered"]] == ["check-c3", "check-c4", "check-c5"]
+
+    later(monkeypatch, 50)
+    check = units(opened(client, owner))["check"]
+    # Every position was shown once: nothing repeats.
+    assert check["state"] == "used_up"
+    assert "shown every position" in check["reason"]
+    assert client.post(f"{BASE}/units/check/attempts", headers=owner).status_code == 409
+
+
+def test_review_positions_are_spread_through_an_attempt(
+    client: TestClient, manager: Manager
+) -> None:
+    owner = register(client, "path-reviewer")
+    opened(client, owner)
+    attempt = start(client, owner, "checkmate")
+    order = [attempt["current"]["page_id"]]
+    reviews = [attempt["current"]["review"]]
+    for _ in range(2):
+        attempt = answer(client, owner, attempt, "e1e2")["attempt"]
+        if attempt["current"] is not None:
+            order.append(attempt["current"]["page_id"])
+            reviews.append(attempt["current"]["review"])
+    assert order == ["checkmate-c0", "checkmate-r0", "checkmate-c1"]
+    assert reviews == [False, True, False]
+
+
+def test_a_move_the_engine_rates_as_good_counts_as_correct(
+    client: TestClient, manager: Manager
+) -> None:
+    owner = register(client, "path-alternative")
+    opened(client, owner)
+    attempt = start(client, owner, "check")
+    # On this computer the engine now also rates Kd2 as good.
+    manager.adapter.also_good = {"e1d2"}
+    result = answer(client, owner, attempt, "e1d2")
+    assert result["result"]["verdict"] == "sound"
+    assert result["result"]["correct"] is True
+    assert result["reply"] is None
+    assert "counts as correct" in result["feedback"]
+
+
+def test_without_an_engine_a_move_outside_the_answers_is_not_recorded(
+    client: TestClient, manager: Manager, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner = register(client, "path-no-engine")
+    opened(client, owner)
+    attempt = start(client, owner, "check")
+    monkeypatch.setattr(app.state, "engine_pool_manager", None)
+    refused = client.post(
+        f"{BASE}/attempts/{attempt['id']}/answers",
+        json={"position": 0, "move": "e1d2"},
+        headers=owner,
+    )
+    assert refused.status_code == 503
+    current = client.get(f"{BASE}/attempts/{attempt['id']}", headers=owner).json()
+    assert current["answered"] == [] and current["current"]["position"] == 0
+    # A checked answer needs no engine.
+    assert answer(client, owner, current, "e1e2")["result"]["verdict"] == "accepted"
+
+
+def test_answers_are_checked_against_the_current_position(
+    client: TestClient, manager: Manager
+) -> None:
+    owner = register(client, "path-strict")
+    other = register(client, "path-stranger")
+    opened(client, owner)
+    attempt = start(client, owner, "check")
+    url = f"{BASE}/attempts/{attempt['id']}/answers"
+    assert client.post(url, json={"position": 0, "move": "a2a5"}, headers=owner).status_code == 422
+    assert client.post(url, json={"position": 1, "move": "e1e2"}, headers=owner).status_code == 409
+    assert client.post(url, json={"position": 0, "move": "e1e2"}, headers=other).status_code == 404
+    assert client.get(f"{BASE}/attempts/{attempt['id']}", headers=other).status_code == 404
+    answer(client, owner, attempt, "e1e2")
+    # Sending the same answer twice records it once.
+    assert client.post(url, json={"position": 0, "move": "e1e2"}, headers=owner).status_code == 409
+
+
+def test_a_path_update_interrupts_an_open_attempt_and_keeps_its_positions_seen(
+    client: TestClient, manager: Manager, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    owner = register(client, "path-updater")
+    opened(client, owner)
+    attempt = start(client, owner, "check")
+    attempt = answer(client, owner, attempt, "e1e2")["attempt"]
+    install_path(monkeypatch, tmp_path, path(version="1.1.0"))
+    result = opened(client, owner)
+    assert result["version"] == "1.1.0"
+    stale = client.post(
+        f"{BASE}/attempts/{attempt['id']}/answers",
+        json={"position": 1, "move": "e1e2"},
+        headers=owner,
+    )
+    assert stale.status_code == 409
+    assert "updated" in stale.json()["detail"]
+    assert client.get(f"{BASE}/attempts/{attempt['id']}", headers=owner).json()["state"] == (
+        "interrupted"
+    )
+    # No wait after an interruption, and the two positions it showed stay seen.
+    check = units(result)["check"]
+    assert check["state"] == "ready"
+    again = start(client, owner, "check")
+    assert again["current"]["page_id"] == "check-c2"
+
+
+def test_a_unit_with_too_few_confirmed_positions_cannot_start(
+    client: TestClient, manager: Manager
+) -> None:
+    manager.adapter.unconfirmed = {pawn_fen("h2")}
+    owner = register(client, "path-unconfirmed")
+    checkmate = units(opened(client, owner))["checkmate"]
+    assert checkmate["state"] == "unavailable"
+    assert checkmate["reason"].startswith("1 of this unit's positions were not confirmed")
+    assert client.post(f"{BASE}/units/checkmate/attempts", headers=owner).status_code == 409
+    assert client.post(f"{BASE}/units/nothing/attempts", headers=owner).status_code == 404
+
+
+def test_theme_practice_names_only_linked_themes_the_catalogue_holds(
+    client: TestClient, manager: Manager
+) -> None:
+    owner = register(client, "path-practice")
+    practice = units(opened(client, owner))["checkmate"]["practice"]
+    themes = [link for link in practice if link["kind"] == "theme"]
+    # The concept graph links mate themes to checkmate; no catalogue is imported here.
+    assert themes and all(link["available"] is False for link in themes)
+    assert "mateIn1" in {link["theme"] for link in themes}
+
+
+def test_the_records_hold_the_attempts_numbers_and_pack_version(
+    client: TestClient, manager: Manager, db_session: Session
+) -> None:
+    owner = register(client, "path-records")
+    opened(client, owner)
+    start(client, owner, "checkmate")
+    attempt = db_session.exec(select(CheckpointAttempt)).one()
+    assert (attempt.pack_id, attempt.pack_version, attempt.unit_id) == (
+        "spot64-foundations",
+        "1.0.0",
+        "checkmate",
+    )
+    assert (attempt.positions, attempt.review, attempt.pass_mark) == (3, 1, 2)
+    rows = db_session.exec(select(CheckpointPosition).order_by(CheckpointPosition.position)).all()
+    assert [row.served_at is not None for row in rows] == [True, False, False]
+    assert rows[1].concepts == ["check"] and rows[1].review is True
