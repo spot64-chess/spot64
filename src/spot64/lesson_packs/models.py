@@ -6,7 +6,17 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
-from sqlalchemy import JSON, CheckConstraint, Column, Integer, LargeBinary, String, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    Column,
+    Integer,
+    LargeBinary,
+    String,
+    UniqueConstraint,
+    false,
+)
 from sqlmodel import Field, SQLModel
 
 PackState = Literal["pending", "verifying", "verified", "failed", "unavailable"]
@@ -41,6 +51,11 @@ class LessonPack(SQLModel, table=True):
     installed_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     state: PackState = Field(default="pending", sa_column=Column(String, nullable=False))
     reason: str | None = None
+    # Shipped with Spot64 and installed by it, such as the foundations path: it does not
+    # count toward the installed-pack limit and cannot be uninstalled.
+    builtin: bool = Field(
+        default=False, sa_column=Column(Boolean, nullable=False, server_default=false())
+    )
 
 
 class PackLesson(SQLModel, table=True):
