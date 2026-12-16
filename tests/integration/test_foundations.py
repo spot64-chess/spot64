@@ -18,6 +18,7 @@ from sqlmodel import Session, select
 
 from spot64.api import foundations
 from spot64.api.app import app
+from spot64.api.reports import DiagnosisPatternRead, PatternsReport, SkillMoveRead
 from spot64.chess.analysis.models import EngineAnalysis
 from spot64.learning import curriculum
 from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosition
@@ -481,3 +482,72 @@ def test_the_records_hold_the_attempts_numbers_and_pack_version(
     rows = db_session.exec(select(CheckpointPosition).order_by(CheckpointPosition.position)).all()
     assert [row.served_at is not None for row in rows] == [True, False, False]
     assert rows[1].concepts == ["check"] and rows[1].review is True
+
+
+SHIPPED = Path(__file__).parents[2] / "src/spot64/learning/foundations-path.json"
+MISSED_CAPTURE = "threat_processing.missed_capture"
+
+
+def patterns(games: dict[str, int]) -> Any:
+    """A patterns report with each code recurring in that many games, as the report counts them."""
+
+    def report(player_id: str, session: Session) -> PatternsReport:
+        move = SkillMoveRead(
+            game_id="g", ply=1, move_number=1, colour="white", san="e4", opponent="X", loss=None
+        )
+        return PatternsReport(
+            player_id=player_id,
+            minimum_occurrences=3,
+            eligible_game_count=5,
+            status="recurring_diagnosis",
+            recurring_diagnoses=[
+                DiagnosisPatternRead(
+                    diagnosis=code,
+                    name=f"Name of {code}",
+                    template="",
+                    occurrence_count=count,
+                    total_occurrences=count,
+                    scored_occurrences=0,
+                    observed_loss=None,
+                    game_ids=[],
+                    evidence_references=[],
+                    supporting_moves=[],
+                    practice_themes=[],
+                )
+                for code, count in games.items()
+            ],
+            skill_moves={code: [move] for code in games},
+            study_units={},
+        )
+
+    return report
+
+
+def test_a_recurring_trusted_diagnosis_suggests_its_unit_and_its_mistakes(
+    client: TestClient, manager: Manager, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    install_path(monkeypatch, tmp_path, json.loads(SHIPPED.read_text(encoding="utf-8")))
+    monkeypatch.setattr(foundations, "read_player_patterns", patterns({MISSED_CAPTURE: 4}))
+    owner = register(client, "path-suggested")
+    result = units(opened(client, owner))
+    assert result["hanging-pieces"]["suggested"] == [
+        {"diagnosis": MISSED_CAPTURE, "name": f"Name of {MISSED_CAPTURE}", "games": 4}
+    ]
+    assert "mistakes" in {link["kind"] for link in result["hanging-pieces"]["practice"]}
+    for other in ("attack-and-defence", "piece-value-and-exchanges", "check-and-checkmate"):
+        assert result[other]["suggested"] == []
+        assert "mistakes" not in {link["kind"] for link in result[other]["practice"]}
+    # A suggestion opens nothing that was closed: the unit's state is its own.
+    assert result["hanging-pieces"]["state"] == result["attack-and-defence"]["state"]
+
+
+def test_a_diagnosis_that_is_not_trusted_suggests_nothing(
+    client: TestClient, manager: Manager, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    install_path(monkeypatch, tmp_path, json.loads(SHIPPED.read_text(encoding="utf-8")))
+    monkeypatch.setattr(foundations, "read_player_patterns", patterns({MISSED_CAPTURE: 6}))
+    monkeypatch.setattr(foundations, "TRUSTED_CODES", frozenset())
+    owner = register(client, "path-untrusted")
+    for entry in opened(client, owner)["units"]:
+        assert entry["suggested"] == []
+        assert "mistakes" not in {link["kind"] for link in entry["practice"]}
