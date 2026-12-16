@@ -9,6 +9,7 @@ import { expect, test as base, type Page } from '@playwright/test';
 import { Chess } from 'chess.js';
 import { attemptMovePiece, movePiece } from '../e2e/board';
 import { addDesignCourse, addExamplePack } from './course';
+import { designFoundations, foundationsScreens, visitFoundations } from './foundations';
 import { photograph, settle } from './photo';
 import { asDesktopApp, seed, signIn, type Seed } from './seed';
 
@@ -329,6 +330,27 @@ test.describe('training and puzzles', () => {
     await expect(page.getByRole('region', { name: 'Your mistakes' }).or(page.getByRole('heading', { name: 'Your mistakes' })).first()).toBeVisible();
     await photograph(page, info, 'puzzles-mistakes');
   });
+});
+
+test('foundations pictures', async ({ page, data }, info) => {
+  test.slow();
+  const fixture = await designFoundations(page.request, data.player);
+  await signIn(page, fixture.player);
+  for (const screen of foundationsScreens) {
+    await visitFoundations(page, screen, fixture);
+    await photograph(page, info, screen.name);
+  }
+  await page.goto('/library');
+  await expect(button(page, 'Foundations')).toBeVisible();
+  await photograph(page, info, 'library-foundations');
+  const train = await page.context().newPage();
+  try {
+    await signIn(train, data.player);
+    await train.goto('/training');
+    await expect(train.getByTestId('lesson-board')).toBeVisible();
+    await expect(train.getByRole('link', { name: 'Foundations', exact: true })).toBeVisible();
+    await photograph(train, info, 'train-foundations');
+  } finally { await train.close(); }
 });
 
 test.describe('study, progress and settings', () => {

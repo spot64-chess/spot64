@@ -19,6 +19,7 @@
 import { expect, test as base, type Browser, type Page } from '@playwright/test';
 import { PROPER_NAMES } from '../../src/labels';
 import { addDesignCourse } from './course';
+import { designFoundations, foundationsScreens, visitFoundations } from './foundations';
 import { settle } from './photo';
 import { seed, signIn, type Player, type Seed } from './seed';
 
@@ -61,6 +62,7 @@ interface Screen {
   /** `open` opens a board below other content, in a board anchor that takes the focus (useBoardFit). */
   opensBoard?: boolean;
   as?: (data: Seed) => Player;
+  foundations?: typeof foundationsScreens[number];
   /** Opens what the screen hides behind a button, so its labels are checked too. */
   open?: (page: Page) => Promise<void>;
 }
@@ -138,6 +140,9 @@ const SCREENS: Screen[] = [
   { name: 'settings', path: () => '/settings' },
   { name: 'repertoires', path: () => '/repertoires' },
   { name: 'coach', path: () => '/coach', as: data => data.coach },
+  ...foundationsScreens.map(screen => ({
+    name: screen.name, path: () => '/foundations', board: screen.board, opensBoard: screen.name === 'foundations-example', foundations: screen,
+  })),
 ];
 
 type Check = 'text case' | 'empty block' | 'wide window' | 'board fit' | 'bar fit';
@@ -227,16 +232,18 @@ async function open(browser: Browser, size: (typeof SIZES)[number], player: Play
 }
 
 for (const screen of SCREENS) {
-  test(screen.name, async ({ browser, data }) => {
+  test(screen.name, async ({ browser, data, request }) => {
     test.slow();
     const known = KNOWN.filter(entry => entry.screen === screen.name);
     const listed = (problem: Problem, size: Size) => known.find(entry =>
       entry.check === problem.check && entry.sizes.includes(size) && entry.detail.test(problem.detail));
     const failures: string[] = [];
+    const foundations = screen.foundations && await designFoundations(request, data.player);
     for (const size of SIZES) {
-      const page = await open(browser, size, (screen.as ?? (() => data.player))(data));
+      const page = await open(browser, size, foundations?.player ?? screen.as?.(data) ?? data.player);
       try {
-        await page.goto(screen.path(data));
+        if (screen.foundations && foundations) await visitFoundations(page, screen.foundations, foundations);
+        else await page.goto(screen.path(data));
         await settle(page);
         await screen.open?.(page);
         const problems: Problem[] = await page.evaluate(inspect, { emptyBlock: EMPTY_BLOCK, measure: MEASURE, properNames: [...PROPER_NAMES] });
