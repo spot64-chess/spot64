@@ -983,6 +983,47 @@
         "title": "BotRead",
         "type": "object"
       },
+      "BuildsOnRead": {
+        "properties": {
+          "concept": {
+            "$ref": "#/components/schemas/ConceptRead"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "unit_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Id"
+          },
+          "unit_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Title"
+          }
+        },
+        "required": [
+          "concept",
+          "unit_id",
+          "unit_title",
+          "passed"
+        ],
+        "title": "BuildsOnRead",
+        "type": "object"
+      },
       "CentipawnEvaluation": {
         "additionalProperties": false,
         "properties": {
@@ -1068,6 +1109,177 @@
         "title": "ChapterRead",
         "type": "object"
       },
+      "CheckpointAnswerCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "move": {
+            "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+            "title": "Move",
+            "type": "string"
+          },
+          "position": {
+            "minimum": 0.0,
+            "title": "Position",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "position",
+          "move"
+        ],
+        "title": "CheckpointAnswerCreate",
+        "type": "object"
+      },
+      "CheckpointAnswerRead": {
+        "properties": {
+          "attempt": {
+            "$ref": "#/components/schemas/CheckpointAttemptRead"
+          },
+          "feedback": {
+            "title": "Feedback",
+            "type": "string"
+          },
+          "reply": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckpointMoveRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {
+            "$ref": "#/components/schemas/CheckpointPositionRead"
+          }
+        },
+        "required": [
+          "result",
+          "feedback",
+          "reply",
+          "attempt"
+        ],
+        "title": "CheckpointAnswerRead",
+        "type": "object"
+      },
+      "CheckpointAttemptRead": {
+        "properties": {
+          "answered": {
+            "items": {
+              "$ref": "#/components/schemas/CheckpointPositionRead"
+            },
+            "title": "Answered",
+            "type": "array"
+          },
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckpointPositionRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "pack_version": {
+            "title": "Pack Version",
+            "type": "string"
+          },
+          "pass_mark": {
+            "title": "Pass Mark",
+            "type": "integer"
+          },
+          "positions": {
+            "title": "Positions",
+            "type": "integer"
+          },
+          "practice": {
+            "items": {
+              "$ref": "#/components/schemas/UnitPracticeRead"
+            },
+            "title": "Practice",
+            "type": "array"
+          },
+          "retry_from": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry From"
+          },
+          "review": {
+            "title": "Review",
+            "type": "integer"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "passed",
+              "failed",
+              "interrupted"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "unit_id": {
+            "title": "Unit Id",
+            "type": "string"
+          },
+          "unit_title": {
+            "title": "Unit Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "unit_id",
+          "unit_title",
+          "pack_version",
+          "state",
+          "positions",
+          "review",
+          "pass_mark",
+          "correct",
+          "started_at",
+          "finished_at",
+          "retry_from",
+          "answered",
+          "current",
+          "practice"
+        ],
+        "title": "CheckpointAttemptRead",
+        "type": "object"
+      },
       "CheckpointCheckRead": {
         "description": "A unit's checkpoint check: counts and reasons, never boards, so positions stay unseen.",
         "properties": {
@@ -1093,6 +1305,159 @@
           "rejected"
         ],
         "title": "CheckpointCheckRead",
+        "type": "object"
+      },
+      "CheckpointMoveRead": {
+        "properties": {
+          "move": {
+            "title": "Move",
+            "type": "string"
+          },
+          "san": {
+            "title": "San",
+            "type": "string"
+          }
+        },
+        "required": [
+          "move",
+          "san"
+        ],
+        "title": "CheckpointMoveRead",
+        "type": "object"
+      },
+      "CheckpointNumbersRead": {
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "pass_mark": {
+            "title": "Pass Mark",
+            "type": "integer"
+          },
+          "positions": {
+            "title": "Positions",
+            "type": "integer"
+          },
+          "review": {
+            "title": "Review",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "positions",
+          "review",
+          "pass_mark",
+          "attempts"
+        ],
+        "title": "CheckpointNumbersRead",
+        "type": "object"
+      },
+      "CheckpointPositionRead": {
+        "description": "A position of an attempt: shown with its task, and after the answer with its result.",
+        "properties": {
+          "accepted": {
+            "items": {
+              "$ref": "#/components/schemas/CheckpointMoveRead"
+            },
+            "title": "Accepted",
+            "type": "array"
+          },
+          "concepts": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptRead"
+            },
+            "title": "Concepts",
+            "type": "array"
+          },
+          "correct": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correct"
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explanation"
+          },
+          "fen": {
+            "title": "Fen",
+            "type": "string"
+          },
+          "move": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckpointMoveRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "objective": {
+            "title": "Objective",
+            "type": "string"
+          },
+          "page_id": {
+            "title": "Page Id",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "review": {
+            "title": "Review",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "enum": [
+                  "accepted",
+                  "sound",
+                  "not_accepted"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          }
+        },
+        "required": [
+          "position",
+          "page_id",
+          "title",
+          "fen",
+          "objective",
+          "review",
+          "concepts",
+          "move",
+          "verdict",
+          "correct",
+          "accepted",
+          "explanation"
+        ],
+        "title": "CheckpointPositionRead",
         "type": "object"
       },
       "CoachDashboard": {
@@ -4373,6 +4738,10 @@
             "title": "Author",
             "type": "string"
           },
+          "builtin": {
+            "title": "Builtin",
+            "type": "boolean"
+          },
           "chapter_title": {
             "anyOf": [
               {
@@ -4439,6 +4808,7 @@
           "pack_id",
           "pack_title",
           "author",
+          "builtin",
           "chapter_title",
           "fen",
           "objective",
@@ -5929,6 +6299,10 @@
             "title": "Author",
             "type": "string"
           },
+          "builtin": {
+            "title": "Builtin",
+            "type": "boolean"
+          },
           "chapters": {
             "items": {
               "$ref": "#/components/schemas/ChapterRead"
@@ -6022,6 +6396,7 @@
           "installed_at",
           "state",
           "reason",
+          "builtin",
           "chapters"
         ],
         "title": "PackRead",
@@ -6174,6 +6549,115 @@
           "next_cursor"
         ],
         "title": "PaginatedResponse[PlayerGameRead]",
+        "type": "object"
+      },
+      "PathPageRead": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "prose",
+              "lesson"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "state"
+        ],
+        "title": "PathPageRead",
+        "type": "object"
+      },
+      "PathRead": {
+        "properties": {
+          "attribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution"
+          },
+          "licence": {
+            "title": "Licence",
+            "type": "string"
+          },
+          "pack_id": {
+            "title": "Pack Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/UnitRead"
+            },
+            "title": "Units",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pack_id",
+          "title",
+          "version",
+          "sha256",
+          "licence",
+          "attribution",
+          "state",
+          "reason",
+          "units"
+        ],
+        "title": "PathRead",
         "type": "object"
       },
       "PatternAwardEvidenceRead": {
@@ -7881,6 +8365,10 @@
             "title": "Blocks",
             "type": "array"
           },
+          "builtin": {
+            "title": "Builtin",
+            "type": "boolean"
+          },
           "chapter_title": {
             "title": "Chapter Title",
             "type": "string"
@@ -7925,6 +8413,7 @@
           "pack_id",
           "pack_title",
           "author",
+          "builtin",
           "chapter_title",
           "blocks",
           "concepts",
@@ -10168,6 +10657,176 @@
         "title": "TransferSuccessMeasurement",
         "type": "object"
       },
+      "UnitPracticeRead": {
+        "description": "Somewhere to practise a unit's idea, computed from what exists, never a placeholder.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "introduction",
+              "example",
+              "theme"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "page_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Id"
+          },
+          "theme": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theme"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "page_id",
+          "title",
+          "theme",
+          "available"
+        ],
+        "title": "UnitPracticeRead",
+        "type": "object"
+      },
+      "UnitRead": {
+        "properties": {
+          "builds_on": {
+            "items": {
+              "$ref": "#/components/schemas/BuildsOnRead"
+            },
+            "title": "Builds On",
+            "type": "array"
+          },
+          "checkpoint": {
+            "$ref": "#/components/schemas/CheckpointNumbersRead"
+          },
+          "concepts": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptRead"
+            },
+            "title": "Concepts",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "open_attempt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Attempt"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/PathPageRead"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "passed_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passed Version"
+          },
+          "practice": {
+            "items": {
+              "$ref": "#/components/schemas/UnitPracticeRead"
+            },
+            "title": "Practice",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "retry_from": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry From"
+          },
+          "state": {
+            "enum": [
+              "checking",
+              "unavailable",
+              "ready",
+              "in_progress",
+              "waiting",
+              "passed",
+              "used_up"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "concepts",
+          "builds_on",
+          "pages",
+          "checkpoint",
+          "state",
+          "reason",
+          "passed_version",
+          "retry_from",
+          "open_attempt",
+          "practice"
+        ],
+        "title": "UnitRead",
+        "type": "object"
+      },
       "UnknownEvaluation": {
         "additionalProperties": false,
         "properties": {
@@ -11405,6 +12064,165 @@
         "summary": "Export Player Data",
         "tags": [
           "data_lifecycle"
+        ]
+      }
+    },
+    "/v1/foundations": {
+      "get": {
+        "description": "The path's units and what the player can do in each; installs or updates the path.\n\nAsync like installing any pack, because a new copy's check starts on the event loop.",
+        "operationId": "read_foundations_v1_foundations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PathRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Foundations",
+        "tags": [
+          "foundations"
+        ]
+      }
+    },
+    "/v1/foundations/attempts/{attempt_id}": {
+      "get": {
+        "operationId": "read_attempt_v1_foundations_attempts__attempt_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckpointAttemptRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Attempt",
+        "tags": [
+          "foundations"
+        ]
+      }
+    },
+    "/v1/foundations/attempts/{attempt_id}/answers": {
+      "post": {
+        "description": "The first move decides: a checked answer or a move the engine rates as good counts.",
+        "operationId": "answer_position_v1_foundations_attempts__attempt_id__answers_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckpointAnswerCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckpointAnswerRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer Position",
+        "tags": [
+          "foundations"
+        ]
+      }
+    },
+    "/v1/foundations/units/{unit_id}/attempts": {
+      "post": {
+        "operationId": "start_attempt_v1_foundations_units__unit_id__attempts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "unit_id",
+            "required": true,
+            "schema": {
+              "title": "Unit Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckpointAttemptRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Attempt",
+        "tags": [
+          "foundations"
         ]
       }
     },

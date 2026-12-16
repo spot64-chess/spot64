@@ -1,0 +1,766 @@
+"""The foundations path: its units, and taking a unit's checkpoint.
+
+Opening the path installs Spot64's shipped path file for the player as a built-in
+lesson pack, or replaces an older copy, and the engine checks it like any pack.
+A checkpoint shows positions the player has not been shown, judges the first
+move of each against the position's checked answers and, for any other move,
+against a fresh engine search, and records every step as it happens so a closed
+app resumes where it stopped. Nothing here updates a skill estimate.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import UTC, datetime
+from hashlib import sha256
+from typing import Literal, cast
+
+import chess
+import chess.engine
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.engine import Engine
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import QueryableAttribute, defer
+from sqlmodel import Session, col, delete, select
+
+from spot64.api.auth import require_authenticated_player
+from spot64.api.lesson_packs import (
+    ConceptRead,
+    add_pack_lessons,
+    concept_reads,
+    course_of,
+    enqueue_verification,
+    write_owner,
+)
+from spot64.content.puzzle_modes import source_themes
+from spot64.learning.concept_graph import load_concept_graph
+from spot64.learning.curriculum import (
+    PATH_PACK_ID,
+    Pools,
+    UnitState,
+    draw,
+    finish,
+    pools,
+    read_path,
+    unit_status,
+)
+from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosition
+from spot64.learning.exercises.sound_moves import analyze_lesson_source, sound_moves
+from spot64.lesson_packs.course import find_page
+from spot64.lesson_packs.models import LessonPack, PackLesson
+from spot64.lesson_packs.schema import (
+    LessonPage,
+    UnitChapter,
+    UnitCoursePackDocument,
+    UnitLessonPage,
+    position_key,
+)
+from spot64.persistence.database import get_session
+from spot64.providers.stockfish.pool import EnginePoolManager
+
+router = APIRouter(prefix="/v1/foundations", tags=["foundations"])
+# A checkpoint answer waits at most this long for the engine.
+JUDGE_TIMEOUT_S = 120
+REPLY_NODES = 1_000_000
+INTERRUPTED = "The path was updated while this checkpoint was open, so it ended without a result."
+
+Verdict = Literal["accepted", "sound", "not_accepted"]
+FEEDBACK: dict[Verdict, str] = {
+    "accepted": "Correct.",
+    "sound": (
+        "The engine rates your move as good too, so it counts as correct, although the "
+        "position's answer is another move."
+    ),
+    "not_accepted": (
+        "Not this time. The board shows the engine's reply to your move, and the answer below."
+    ),
+}
+
+
+class PathPageRead(BaseModel):
+    id: str
+    title: str
+    kind: Literal["prose", "lesson"]
+    # An example's check state; an introduction opens once the path is checked.
+    state: str | None
+
+
+class BuildsOnRead(BaseModel):
+    concept: ConceptRead
+    # The unit of this path that teaches it, if any. Prerequisites advise and never lock.
+    unit_id: str | None
+    unit_title: str | None
+    passed: bool
+
+
+class CheckpointNumbersRead(BaseModel):
+    positions: int
+    review: int
+    pass_mark: int
+    attempts: int
+
+
+class UnitPracticeRead(BaseModel):
+    """Somewhere to practise a unit's idea, computed from what exists, never a placeholder."""
+
+    kind: Literal["introduction", "example", "theme"]
+    page_id: str | None
+    title: str
+    # A theme of the imported puzzle catalogue; False when the catalogue lacks it.
+    theme: str | None
+    available: bool
+
+
+class UnitRead(BaseModel):
+    id: str
+    title: str
+    concepts: list[ConceptRead]
+    builds_on: list[BuildsOnRead]
+    pages: list[PathPageRead]
+    checkpoint: CheckpointNumbersRead
+    state: UnitState
+    reason: str | None
+    passed_version: str | None
+    retry_from: datetime | None
+    open_attempt: str | None
+    practice: list[UnitPracticeRead]
+
+
+class PathRead(BaseModel):
+    pack_id: str
+    title: str
+    version: str
+    sha256: str
+    licence: str
+    attribution: str | None
+    state: str
+    reason: str | None
+    units: list[UnitRead]
+
+
+class CheckpointMoveRead(BaseModel):
+    move: str
+    san: str
+
+
+class CheckpointPositionRead(BaseModel):
+    """A position of an attempt: shown with its task, and after the answer with its result."""
+
+    position: int
+    page_id: str
+    title: str
+    fen: str
+    objective: str
+    review: bool
+    concepts: list[ConceptRead]
+    # Set once answered.
+    move: CheckpointMoveRead | None
+    verdict: Verdict | None
+    correct: bool | None
+    accepted: list[CheckpointMoveRead]
+    # The author's text about the position, shown after the answer.
+    explanation: str | None
+
+
+class CheckpointAttemptRead(BaseModel):
+    id: str
+    unit_id: str
+    unit_title: str
+    pack_version: str
+    state: Literal["open", "passed", "failed", "interrupted"]
+    positions: int
+    review: int
+    pass_mark: int
+    correct: int
+    started_at: datetime
+    finished_at: datetime | None
+    retry_from: datetime | None
+    answered: list[CheckpointPositionRead]
+    # The position to answer now, while the attempt is open.
+    current: CheckpointPositionRead | None
+    practice: list[UnitPracticeRead]
+
+
+class CheckpointAnswerCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    position: int = Field(ge=0)
+    move: str = Field(pattern=r"^[a-h][1-8][a-h][1-8][qrbn]?$")
+
+
+class CheckpointAnswerRead(BaseModel):
+    result: CheckpointPositionRead
+    feedback: str
+    # The engine's reply to a move that is not counted correct.
+    reply: CheckpointMoveRead | None
+    attempt: CheckpointAttemptRead
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _utc(value: datetime | None) -> datetime | None:
+    # SQLite returns naive datetimes; every stored time is UTC.
+    return None if value is None else value.replace(tzinfo=UTC)
+
+
+def _path_pack(player_id: str, session: Session) -> LessonPack | None:
+    original = cast(QueryableAttribute[bytes | None], LessonPack.original)
+    return session.exec(
+        select(LessonPack)
+        .options(defer(original))
+        .where(LessonPack.player_id == player_id, LessonPack.pack_id == PATH_PACK_ID)
+    ).one_or_none()
+
+
+def _refuse_added_pack(pack: LessonPack) -> None:
+    if not pack.builtin:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"A lesson pack you added uses the id {PATH_PACK_ID!r}. Uninstall it in "
+                "Library → Community lesson packs to use the foundations path."
+            ),
+        )
+
+
+def _install(request: Request, session: Session) -> tuple[str, LessonPack]:
+    """The player's copy of the shipped path, installed or replaced when the file changed.
+
+    Replacing it ends any open attempt as interrupted: its positions may have
+    changed. Progress refers to unit and page IDs, so it is kept.
+    """
+    player_id = require_authenticated_player(request, session)
+    raw, document = read_path()
+    digest = sha256(raw).hexdigest()
+    pack = _path_pack(player_id, session)
+    if pack is not None:
+        _refuse_added_pack(pack)
+        if pack.sha256 == digest:
+            return player_id, pack
+    player_id = write_owner(request, session)
+    pack = _path_pack(player_id, session)
+    if pack is not None:
+        _refuse_added_pack(pack)
+        if pack.sha256 == digest:
+            return player_id, pack
+        now = _now()
+        for attempt in session.exec(
+            select(CheckpointAttempt).where(
+                CheckpointAttempt.player_id == player_id,
+                CheckpointAttempt.pack_id == PATH_PACK_ID,
+                CheckpointAttempt.state == "open",
+            )
+        ).all():
+            attempt.state, attempt.finished_at = "interrupted", now
+            session.add(attempt)
+        session.exec(delete(PackLesson).where(col(PackLesson.pack_id) == pack.id))
+        pack.title, pack.author, pack.licence = document.title, document.author, document.licence
+        pack.version, pack.description, pack.source = (
+            document.version,
+            document.description,
+            document.source,
+        )
+        pack.sha256, pack.format_version, pack.original = digest, document.format_version, raw
+        pack.state, pack.reason = "pending", None
+    else:
+        pack = LessonPack(
+            player_id=player_id,
+            pack_id=PATH_PACK_ID,
+            builtin=True,
+            title=document.title,
+            author=document.author,
+            licence=document.licence,
+            version=document.version,
+            description=document.description,
+            source=document.source,
+            sha256=digest,
+            format_version=document.format_version,
+            original=raw,
+        )
+    session.add(pack)
+    session.flush()
+    add_pack_lessons(session, pack, document)
+    installed_id = pack.id
+    try:
+        session.commit()
+    except IntegrityError:
+        # Another request installed it first; read theirs.
+        session.rollback()
+        installed = _path_pack(player_id, session)
+        if installed is None:
+            raise
+        return player_id, installed
+    engine = session.get_bind()
+    enqueue_verification(request, cast(Engine, engine), installed_id)
+    installed = _path_pack(player_id, session)
+    if installed is None:
+        raise RuntimeError("The foundations path was installed and is gone")
+    return player_id, installed
+
+
+def _document(pack: LessonPack) -> UnitCoursePackDocument:
+    document = course_of(pack)
+    if not isinstance(document, UnitCoursePackDocument):
+        raise RuntimeError("The foundations path is always a format 3 pack")
+    return document
+
+
+def _usable(pack: LessonPack, session: Session) -> set[str]:
+    if pack.state != "verified":
+        return set()
+    return set(
+        session.exec(
+            select(PackLesson.lesson_id).where(
+                PackLesson.pack_id == pack.id, PackLesson.state == "verified"
+            )
+        ).all()
+    )
+
+
+def _attempts(player_id: str, session: Session) -> list[CheckpointAttempt]:
+    return list(
+        session.exec(
+            select(CheckpointAttempt)
+            .where(
+                CheckpointAttempt.player_id == player_id,
+                CheckpointAttempt.pack_id == PATH_PACK_ID,
+            )
+            .order_by(col(CheckpointAttempt.started_at), col(CheckpointAttempt.id))
+        ).all()
+    )
+
+
+def _seen(player_id: str, session: Session) -> tuple[set[str], set[str]]:
+    """Page IDs and positions any attempt at the path has shown the player."""
+    rows = session.exec(
+        select(CheckpointPosition.page_id, CheckpointPosition.position_key)
+        .join(CheckpointAttempt, col(CheckpointAttempt.id) == col(CheckpointPosition.attempt_id))
+        .where(
+            CheckpointPosition.player_id == player_id,
+            CheckpointAttempt.pack_id == PATH_PACK_ID,
+            col(CheckpointPosition.served_at).is_not(None),
+        )
+    ).all()
+    return {page for page, _ in rows}, {key for _, key in rows}
+
+
+def _unit(document: UnitCoursePackDocument, unit_id: str) -> UnitChapter:
+    unit = next((unit for unit in document.units() if unit.id == unit_id), None)
+    if unit is None:
+        raise HTTPException(status_code=404, detail="Unit not found")
+    return unit
+
+
+def _practice(unit: UnitChapter, themes: set[str], catalogue: list[str]) -> list[UnitPracticeRead]:
+    links = [
+        UnitPracticeRead(
+            kind="introduction" if page.role == "introduction" else "example",
+            page_id=page.id,
+            title=page.title,
+            theme=None,
+            available=True,
+        )
+        for page in unit.pages
+        if page.role in ("introduction", "example")
+    ]
+    links += [
+        UnitPracticeRead(
+            kind="theme", page_id=None, title=theme, theme=theme, available=theme in catalogue
+        )
+        for theme in sorted(themes)
+    ]
+    return links
+
+
+def _unit_themes(unit: UnitChapter) -> set[str]:
+    """The catalogue theme tags the concept graph links to the unit's concepts."""
+    concepts = set(unit.concepts)
+    return {
+        link.term
+        for link in load_concept_graph().links.puzzle_themes.linked
+        if concepts & set(link.concepts)
+    }
+
+
+def _read_path_state(player_id: str, pack: LessonPack, session: Session) -> PathRead:
+    document = _document(pack)
+    usable = _usable(pack, session)
+    attempts = _attempts(player_id, session)
+    seen_pages, seen_positions = _seen(player_id, session)
+    catalogue = source_themes(session)
+    checks = {
+        row.lesson_id: row.state
+        for row in session.exec(select(PackLesson).where(PackLesson.pack_id == pack.id)).all()
+    }
+    now = _now()
+    passed_units = {attempt.unit_id for attempt in attempts if attempt.state == "passed"}
+    units = document.units()
+    reads: list[UnitRead] = []
+    for unit in units:
+        numbers = unit.checkpoint
+        if numbers is None:
+            raise RuntimeError("A unit always has a checkpoint")
+        status = unit_status(
+            unit,
+            pack.state,
+            pack.reason,
+            [attempt for attempt in attempts if attempt.unit_id == unit.id],
+            pools(unit, usable),
+            pools(unit, usable, seen_pages, seen_positions),
+            now,
+        )
+        builds_on = []
+        for concept in concept_reads(list(unit.prerequisites)):
+            teacher = next((other for other in units if concept.id in other.concepts), None)
+            builds_on.append(
+                BuildsOnRead(
+                    concept=concept,
+                    unit_id=None if teacher is None else teacher.id,
+                    unit_title=None if teacher is None else teacher.title,
+                    passed=teacher is not None and teacher.id in passed_units,
+                )
+            )
+        reads.append(
+            UnitRead(
+                id=unit.id,
+                title=unit.title,
+                concepts=concept_reads(list(unit.concepts)),
+                builds_on=builds_on,
+                pages=[
+                    PathPageRead(
+                        id=page.id,
+                        title=page.title,
+                        kind=page.kind,
+                        state=checks.get(page.id) if isinstance(page, LessonPage) else None,
+                    )
+                    for page in unit.pages
+                    if page.role != "checkpoint"
+                ],
+                checkpoint=CheckpointNumbersRead(
+                    positions=numbers.positions,
+                    review=numbers.review,
+                    pass_mark=numbers.pass_mark,
+                    attempts=numbers.attempts,
+                ),
+                state=status.state,
+                reason=status.reason,
+                passed_version=status.passed_version,
+                retry_from=_utc(status.retry_from),
+                open_attempt=status.open_attempt,
+                practice=_practice(unit, _unit_themes(unit), catalogue),
+            )
+        )
+    return PathRead(
+        pack_id=PATH_PACK_ID,
+        title=document.title,
+        version=document.version,
+        sha256=pack.sha256,
+        licence=document.licence,
+        attribution=document.attribution,
+        state=pack.state,
+        reason=pack.reason,
+        units=reads,
+    )
+
+
+def _san(board: chess.Board, uci: str) -> CheckpointMoveRead:
+    return CheckpointMoveRead(move=uci, san=board.san(chess.Move.from_uci(uci)))
+
+
+def _position_read(
+    row: CheckpointPosition, document: UnitCoursePackDocument | None
+) -> CheckpointPositionRead:
+    """A stored position, with its page's text while the path still has that page."""
+    found = None if document is None else find_page(document, row.page_id)
+    page = found[1] if found is not None and isinstance(found[1], UnitLessonPage) else None
+    fen = page.fen if page is not None else f"{row.position_key} 0 1"
+    board = chess.Board(fen)
+    answered = row.move is not None
+    verdict = cast(Verdict | None, row.verdict)
+    return CheckpointPositionRead(
+        position=row.position,
+        page_id=row.page_id,
+        title=page.title if page is not None else row.page_id,
+        fen=fen,
+        objective=page.objective if page is not None else "",
+        review=row.review,
+        concepts=concept_reads(list(row.concepts)),
+        move=_san(board, row.move) if row.move is not None else None,
+        verdict=verdict,
+        correct=None if verdict is None else verdict != "not_accepted",
+        accepted=(
+            [_san(board, answer.move) for answer in page.answers]
+            if answered and page is not None
+            else []
+        ),
+        explanation=page.explanation if answered and page is not None else None,
+    )
+
+
+def _attempt_read(
+    attempt: CheckpointAttempt, pack: LessonPack, session: Session
+) -> CheckpointAttemptRead:
+    document = _document(pack) if pack.sha256 == attempt.pack_sha256 else None
+    rows = list(
+        session.exec(
+            select(CheckpointPosition)
+            .where(CheckpointPosition.attempt_id == attempt.id)
+            .order_by(col(CheckpointPosition.position))
+        ).all()
+    )
+    answered = [_position_read(row, document) for row in rows if row.move is not None]
+    current_row = next((row for row in rows if row.move is None), None)
+    unit = None
+    if document is not None:
+        unit = next((u for u in document.units() if u.id == attempt.unit_id), None)
+    return CheckpointAttemptRead(
+        id=attempt.id,
+        unit_id=attempt.unit_id,
+        unit_title=unit.title if unit is not None else attempt.unit_id,
+        pack_version=attempt.pack_version,
+        state=cast(Literal["open", "passed", "failed", "interrupted"], attempt.state),
+        positions=attempt.positions,
+        review=attempt.review,
+        pass_mark=attempt.pass_mark,
+        correct=sum(1 for row in rows if row.verdict in ("accepted", "sound")),
+        started_at=attempt.started_at.replace(tzinfo=UTC),
+        finished_at=_utc(attempt.finished_at),
+        retry_from=_utc(attempt.retry_from),
+        answered=answered,
+        current=(
+            _position_read(current_row, document)
+            if attempt.state == "open" and current_row is not None
+            else None
+        ),
+        practice=(
+            _practice(unit, _unit_themes(unit), source_themes(session))
+            if unit is not None and attempt.state == "failed"
+            else []
+        ),
+    )
+
+
+def _owned_attempt(attempt_id: str, player_id: str, session: Session) -> CheckpointAttempt:
+    attempt = session.get(CheckpointAttempt, attempt_id)
+    if attempt is None or attempt.player_id != player_id or attempt.pack_id != PATH_PACK_ID:
+        raise HTTPException(status_code=404, detail="Checkpoint attempt not found")
+    return attempt
+
+
+@router.get("", response_model=PathRead)
+async def read_foundations(request: Request, session: Session = Depends(get_session)) -> PathRead:
+    """The path's units and what the player can do in each; installs or updates the path.
+
+    Async like installing any pack, because a new copy's check starts on the event loop.
+    """
+    player_id, pack = _install(request, session)
+    return _read_path_state(player_id, pack, session)
+
+
+@router.post("/units/{unit_id}/attempts", response_model=CheckpointAttemptRead, status_code=201)
+async def start_attempt(
+    unit_id: str, request: Request, session: Session = Depends(get_session)
+) -> CheckpointAttemptRead:
+    _, pack = _install(request, session)
+    player_id = write_owner(request, session)
+    pack = _path_pack(player_id, session) or pack
+    document = _document(pack)
+    unit = _unit(document, unit_id)
+    usable = _usable(pack, session)
+    seen_pages, seen_positions = _seen(player_id, session)
+    unseen: Pools = pools(unit, usable, seen_pages, seen_positions)
+    status = unit_status(
+        unit,
+        pack.state,
+        pack.reason,
+        [attempt for attempt in _attempts(player_id, session) if attempt.unit_id == unit.id],
+        pools(unit, usable),
+        unseen,
+        _now(),
+    )
+    if status.state != "ready":
+        detail = {
+            "passed": "This unit's checkpoint is already passed.",
+            "in_progress": "This unit's checkpoint is already open.",
+            "waiting": "A new attempt at this checkpoint opens after the retry date.",
+        }.get(status.state, status.reason)
+        raise HTTPException(status_code=409, detail=detail)
+    numbers = unit.checkpoint
+    if numbers is None:
+        raise RuntimeError("A unit always has a checkpoint")
+    now = _now()
+    attempt = CheckpointAttempt(
+        player_id=player_id,
+        pack_id=PATH_PACK_ID,
+        pack_version=pack.version,
+        pack_sha256=pack.sha256,
+        unit_id=unit.id,
+        positions=numbers.positions,
+        review=numbers.review,
+        pass_mark=numbers.pass_mark,
+        started_at=now,
+    )
+    session.add(attempt)
+    session.flush()
+    for place, (page, review) in enumerate(draw(unit, unseen)):
+        session.add(
+            CheckpointPosition(
+                attempt_id=attempt.id,
+                player_id=player_id,
+                position=place,
+                page_id=page.id,
+                review=review,
+                position_key=position_key(page.fen),
+                concepts=list(page.concepts),
+                # The first position is shown now; each next one when the one before is answered.
+                served_at=now if place == 0 else None,
+            )
+        )
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(
+            status_code=409, detail="This unit's checkpoint is already open."
+        ) from None
+    return _attempt_read(attempt, pack, session)
+
+
+@router.get("/attempts/{attempt_id}", response_model=CheckpointAttemptRead)
+async def read_attempt(
+    attempt_id: str, request: Request, session: Session = Depends(get_session)
+) -> CheckpointAttemptRead:
+    player_id, pack = _install(request, session)
+    return _attempt_read(_owned_attempt(attempt_id, player_id, session), pack, session)
+
+
+async def _judge(
+    manager: EnginePoolManager, board: chess.Board, move: chess.Move
+) -> tuple[bool, chess.Move | None]:
+    """Whether the engine rates the move as good at the checker's budget, else its reply."""
+    async with manager.interactive_pool.acquire() as adapter:
+        analysis = await analyze_lesson_source(adapter, board.fen())
+        if move in sound_moves(board, analysis):
+            return True, None
+        after = board.copy(stack=False)
+        after.push(move)
+        if after.is_game_over(claim_draw=False):
+            return False, None
+        reply = await adapter.analyze_position(after.fen(), nodes=REPLY_NODES, multipv=1)
+    line = reply.raw_result[0].get("pv") if reply.raw_result else None
+    if not isinstance(line, list) or not line or not isinstance(line[0], str):
+        raise ValueError("The engine returned no reply")
+    answer = chess.Move.from_uci(line[0])
+    if answer not in after.legal_moves:
+        raise ValueError("The engine's reply is illegal")
+    return False, answer
+
+
+def _current(
+    attempt: CheckpointAttempt, body: CheckpointAnswerCreate, session: Session
+) -> CheckpointPosition:
+    if attempt.state != "open":
+        raise HTTPException(status_code=409, detail="This checkpoint attempt is finished.")
+    row = session.exec(
+        select(CheckpointPosition)
+        .where(
+            CheckpointPosition.attempt_id == attempt.id,
+            col(CheckpointPosition.move).is_(None),
+        )
+        .order_by(col(CheckpointPosition.position))
+    ).first()
+    if row is None or row.position != body.position or row.served_at is None:
+        raise HTTPException(
+            status_code=409, detail="This position is already answered; reload the checkpoint."
+        )
+    return row
+
+
+@router.post("/attempts/{attempt_id}/answers", response_model=CheckpointAnswerRead)
+async def answer_position(
+    attempt_id: str,
+    body: CheckpointAnswerCreate,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> CheckpointAnswerRead:
+    """The first move decides: a checked answer or a move the engine rates as good counts."""
+    player_id, pack = _install(request, session)
+    attempt = _owned_attempt(attempt_id, player_id, session)
+    if attempt.state == "interrupted" or (
+        attempt.state == "open" and attempt.pack_sha256 != pack.sha256
+    ):
+        raise HTTPException(status_code=409, detail=INTERRUPTED)
+    row = _current(attempt, body, session)
+    found = find_page(_document(pack), row.page_id)
+    if found is None or not isinstance(found[1], UnitLessonPage):
+        raise RuntimeError("A drawn position is always in the path it was drawn from")
+    page = found[1]
+    board = chess.Board(page.fen)
+    move = chess.Move.from_uci(body.move)
+    if move not in board.legal_moves:
+        raise HTTPException(status_code=422, detail="This move is illegal in the position")
+    reply: chess.Move | None = None
+    if body.move in {answer.move for answer in page.answers}:
+        verdict: Verdict = "accepted"
+    else:
+        manager = cast(
+            EnginePoolManager | None, getattr(request.app.state, "engine_pool_manager", None)
+        )
+        if manager is None:
+            raise HTTPException(
+                status_code=503,
+                detail="The engine is not available, so this answer was not recorded.",
+            )
+        # No transaction stays open across the engine search.
+        session.rollback()
+        try:
+            async with asyncio.timeout(JUDGE_TIMEOUT_S):
+                sound, reply = await _judge(manager, board, move)
+        except (TimeoutError, ValueError, chess.engine.EngineError, OSError):
+            raise HTTPException(
+                status_code=503,
+                detail="The engine could not check this move, so it was not recorded. Try again.",
+            ) from None
+        verdict = "sound" if sound else "not_accepted"
+    # Ownership and the attempt's state are checked again after the search.
+    player_id = write_owner(request, session)
+    attempt = _owned_attempt(attempt_id, player_id, session)
+    installed = _path_pack(player_id, session)
+    if installed is None or installed.sha256 != attempt.pack_sha256:
+        raise HTTPException(status_code=409, detail=INTERRUPTED)
+    row = _current(attempt, body, session)
+    now = _now()
+    row.answered_at, row.move, row.verdict = now, body.move, verdict
+    session.add(row)
+    rows = list(
+        session.exec(
+            select(CheckpointPosition)
+            .where(CheckpointPosition.attempt_id == attempt.id)
+            .order_by(col(CheckpointPosition.position))
+        ).all()
+    )
+    following = next((other for other in rows if other.move is None), None)
+    if following is not None:
+        following.served_at = now
+        session.add(following)
+    else:
+        correct = sum(1 for other in rows if other.verdict in ("accepted", "sound"))
+        finish(attempt, correct, now)
+        session.add(attempt)
+    session.commit()
+    result = _position_read(row, _document(installed))
+    return CheckpointAnswerRead(
+        result=result,
+        feedback=FEEDBACK[verdict],
+        reply=None if reply is None else _san(_after(board, move), reply.uci()),
+        attempt=_attempt_read(attempt, installed, session),
+    )
+
+
+def _after(board: chess.Board, move: chess.Move) -> chess.Board:
+    after = board.copy(stack=False)
+    after.push(move)
+    return after
