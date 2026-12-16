@@ -54,6 +54,22 @@ def sound_moves(
     return moves
 
 
+def sound_set_complete(board: chess.Board, analysis: EngineAnalysis) -> bool:
+    """Whether ``sound_moves`` found every sound move, not only some of them.
+
+    It did when every line is scored and the lines either cover every legal
+    move or end on one already outside the tolerance. When all searched lines
+    stay within it, a move not searched could be sound too.
+    """
+    probabilities = [win_probability(line) for line in analysis.raw_result]
+    scored = [value for value in probabilities if value is not None]
+    if not scored or len(scored) != len(probabilities):
+        return False
+    if len(scored) >= board.legal_moves.count():
+        return True
+    return scored[0] - scored[-1] > SOUND_MOVE_WIN_PROBABILITY_LOSS
+
+
 async def analyze_lesson_source(
     adapter: EngineAdapter,
     fen: str,
