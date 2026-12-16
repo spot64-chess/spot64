@@ -1,6 +1,26 @@
-/* A small format 2 course for the design suites, written here so they read no extra file: two chapters, a text
-   page, a lesson with two accepted answers, a lesson the engine rejects and a mate in two with two lines. */
+/* Lesson packs for the design suites: the format 1 example pack from docs, and a small format 2 course written here
+   so they read no extra file: two chapters, a text page, a lesson with two accepted answers, a lesson the engine
+   rejects and a mate in two with two lines. */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { expect, type Page } from '@playwright/test';
+
+const EXAMPLE_PACK = resolve(import.meta.dirname, '../../../../docs/lesson-packs-example.json');
+
+/** Adds the example pack's first lesson, the sound one, under the example's id plus `suffix`, and waits for the engine
+    to check it. Each caller uses its own suffix: a pack id already installed is refused. */
+export async function addExamplePack(page: Page, suffix: string): Promise<void> {
+  const pack = JSON.parse(readFileSync(EXAMPLE_PACK, 'utf8')) as { id: string; lessons: object[] };
+  const own = { ...pack, id: `${pack.id}-${suffix}`, lessons: pack.lessons.slice(0, 1) };
+  const main = page.getByRole('main');
+  await main.getByLabel('Add a lesson pack file').setInputFiles({ name: 'pack.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(own)) });
+  // Only a checked (Ready) lesson has an Open button.
+  const open = main.getByRole('button', { name: /^Open Finish with the queen/ }).first();
+  await expect(async () => {
+    await main.getByRole('button', { name: 'Refresh the list', exact: true }).click();
+    await expect(open).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 60_000 });
+}
 
 export function designCourse(id: string) {
   return {

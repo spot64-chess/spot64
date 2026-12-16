@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 import { expect, test as base, type Page } from '@playwright/test';
 import { Chess } from 'chess.js';
 import { attemptMovePiece, movePiece } from '../e2e/board';
-import { addDesignCourse } from './course';
+import { addDesignCourse, addExamplePack } from './course';
 import { photograph, settle } from './photo';
 import { asDesktopApp, seed, signIn, type Seed } from './seed';
 
@@ -342,18 +342,10 @@ test.describe('study, progress and settings', () => {
 
   test('library-pack and library-lesson', async ({ page }, info) => {
     await page.goto('/library');
-    const pack = JSON.parse(readFileSync(resolve(ROOT, 'docs/lesson-packs-example.json'), 'utf8')) as { id: string; lessons: object[] };
-    // Each project installs its own copy, with only the sound lesson.
-    const own = { ...pack, id: `${pack.id}-${info.project.name}`, lessons: pack.lessons.slice(0, 1) };
-    await page.getByLabel('Add a lesson pack file').setInputFiles({ name: 'pack.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(own)) });
-    const open = button(page, /^Open Finish with the queen/).first();
-    // Only a checked (Ready) lesson has an Open button.
-    await expect(async () => {
-      await button(page, 'Refresh the list').click();
-      await expect(open).toBeVisible({ timeout: 1500 });
-    }).toPass({ timeout: 60_000 });
+    // Each project installs its own copy.
+    await addExamplePack(page, info.project.name);
     await photograph(page, info, 'library-pack');
-    await open.click();
+    await button(page, /^Open Finish with the queen/).first().click();
     await expect(button(page, 'Back to lesson packs')).toBeVisible();
     await photograph(page, info, 'library-lesson');
   });

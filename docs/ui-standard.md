@@ -71,7 +71,7 @@ A new page or a page you rework uses these instead of its own grid. Review asks 
 
 The layout checks open each screen listed in `SCREENS` in `layout.ts` against a real seeded server at 1000 × 800, 1440 × 900, 1920 × 1080, 2560 × 1300 and as a 390 × 844 and a 320 × 640 phone, and attach a picture of each size that fails. A new screen gets an entry there: `board: true` for a board page, `open` for content that sits behind a button, and `opensBoard: true` when `open` opens a board below other content.
 
-The access checks open a sample of screens (`SCREENS` in `access.ts`, plus a game in progress, the welcome screen and the coach view). When a page's wording or controls change, update the waits in `screens.ts` in the same pull request, so the picture suite still reaches every screen.
+The access checks open a sample of screens (`SCREENS` in `access.ts`, plus a game in progress, the welcome screen, the coach view, a format 1 pack lesson, a course text page and a finished course lesson). When a page's wording or controls change, update the waits in `screens.ts` in the same pull request, so the picture suite still reaches every screen.
 
 ### Exact-commit visual review
 
