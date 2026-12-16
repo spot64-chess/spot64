@@ -577,6 +577,10 @@ class UnitChapter(Chapter):
             if isinstance(page, UnitLessonPage) and page.role == "checkpoint"
         ]
 
+    def is_own(self, position: UnitLessonPage) -> bool:
+        """A position testing one of this unit's concepts; any other one reviews earlier units."""
+        return bool(set(self.concepts) & set(position.concepts))
+
 
 def _line_positions(lesson: LessonPage) -> Iterator[str]:
     """Every position a lesson shows: its start and each one along its accepted lines."""
@@ -619,7 +623,7 @@ class UnitCoursePackDocument(CoursePackDocument):
                         f"Checkpoint position {page.id!r} tests {min(outside)!r}, which neither "
                         f"unit {unit.id!r} nor an earlier unit teaches"
                     )
-                if own_concepts & set(page.concepts):
+                if unit.is_own(page):
                     own += 1
                 else:
                     review += 1
