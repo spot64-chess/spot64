@@ -10,14 +10,14 @@ vi.mock('../api/lessonPacks', () => ({ MAX_PACK_BYTES: 512 * 1024, LessonPacksAp
   list: vi.fn(), install: vi.fn(), retry: vi.fn(), uninstall: vi.fn(), file: vi.fn(), lesson: vi.fn(), page: vi.fn(), check: vi.fn(),
 } }));
 const lesson: LessonRead = { id: 'mate', title: 'Finish', pack_id: 'sample', pack_title: 'Sample pack', author: '<b>Author</b>', chapter_title: null, fen: '7k/5Q2/6K1/8/8/8/8/8 w - - 0 1', objective: 'Find mate', themes: ['mate'], concepts: [], prerequisites: [], licence: { licence: 'CC0-1.0', licence_from: 'pack', attribution: null, source: null } };
-const pack: PackRead = { id: 'sample', title: 'Sample pack', author: '<b>Author</b>', licence: 'CC0-1.0', version: '1.0', description: null, source: null, sha256: 'a'.repeat(64), format_version: 1, file_kept: true, attribution: null, installed_at: '2026-11-24T12:00:00Z', state: 'verified', reason: null, chapters: [{ id: null, title: null, pages: [
+const pack: PackRead = { id: 'sample', title: 'Sample pack', author: '<b>Author</b>', licence: 'CC0-1.0', version: '1.0', description: null, source: null, sha256: 'a'.repeat(64), format_version: 1, file_kept: true, attribution: null, installed_at: '2026-11-24T12:00:00Z', state: 'verified', reason: null, chapters: [{ id: null, title: null, checkpoint: null, pages: [
   { kind: 'lesson', id: 'mate', title: 'Finish', state: 'verified', failing_ply: null, reason: null, failing_answer: null },
   { kind: 'lesson', id: 'bad', title: 'Unsound', state: 'rejected', failing_ply: 1, reason: 'Move is not sound', failing_answer: null },
 ] }] };
 const unplayed = { answer: null, comment: null, also_accepted: [] };
 const fromPack = { licence: 'CC0-1.0', licence_from: 'pack' as const, attribution: 'A. Author', source: null };
 const course: PackRead = { ...pack, id: 'course', title: 'Mates course', format_version: 2, attribution: 'A. Author', chapters: [
-  { id: 'queen', title: 'Mate with the queen', pages: [
+  { id: 'queen', title: 'Mate with the queen', checkpoint: null, pages: [
     { kind: 'prose', id: 'intro', title: 'What mate is', state: null, failing_ply: null, reason: null, failing_answer: null },
     { kind: 'lesson', id: 'two-mates', title: 'Two mates', state: 'verified', failing_ply: null, reason: null, failing_answer: null },
     { kind: 'lesson', id: 'stalemate', title: 'Stalemate trap', state: 'rejected', failing_ply: 1, reason: 'The engine does not confirm this move as a good move', failing_answer: 'qe6' },
@@ -169,6 +169,16 @@ describe('community courses', () => {
     render(<LessonPacksPanel />);
     expect(await screen.findByText(/Stalemate trap: Not usable, problem in the answer rh8 at move 2\./)).toBeInTheDocument();
     expect(screen.getByText(/Bad reply: Not usable, problem in the answer kg2 at move 2\./)).toBeInTheDocument();
+  });
+  it('counts a unit’s checkpoint positions and names the unusable ones without showing them', async () => {
+    vi.mocked(LessonPacksApi.list).mockResolvedValue([{ ...course, format_version: 3, chapters: [{ ...course.chapters[0], checkpoint: {
+      positions: 15, confirmed: 14, rejected: [{ id: 'queen-c03', reason: 'The engine also rates Qh5 as good; a checkpoint must accept every good move' }],
+    } }] }]);
+    render(<LessonPacksPanel />);
+    expect(await screen.findByText('Checkpoint positions: 14 of 15 confirmed. They stay hidden until a checkpoint shows them.')).toBeInTheDocument();
+    const unusable = screen.getByRole('list', { name: 'Mate with the queen: checkpoint positions not usable' });
+    expect(unusable).toHaveTextContent('queen-c03: Not usable. The engine also rates Qh5 as good; a checkpoint must accept every good move');
+    expect(screen.queryByRole('button', { name: /queen-c03/ })).not.toBeInTheDocument();
   });
   it('shows nothing to open while the course is being checked', async () => {
     vi.mocked(LessonPacksApi.list).mockResolvedValue([{ ...course, state: 'verifying' }]);
