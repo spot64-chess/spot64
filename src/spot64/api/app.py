@@ -20,6 +20,7 @@ from spot64.api.desktop_security import add_desktop_security
 from spot64.api.diagnostics import router as diagnostics_router
 from spot64.api.engine_errors import add_engine_capability_handler
 from spot64.api.explanation_settings import router as explanation_settings_router
+from spot64.api.foundations import router as foundations_router
 from spot64.api.games import router as games_router
 from spot64.api.habit import router as habit_router
 from spot64.api.insights import router as insights_router
@@ -148,6 +149,7 @@ app.include_router(position_health_router)
 app.include_router(puzzles_router)
 app.include_router(repertoire_router)
 app.include_router(lesson_packs_router)
+app.include_router(foundations_router)
 
 app.include_router(puzzle_mistakes_router)
 

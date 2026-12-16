@@ -1,6 +1,22 @@
 # Foundations path
 
-The foundations path is a course shipped with Spot64. Each unit ends with a checkpoint test. This page explains what Spot64 records about your checkpoints and what goes into a player export.
+The foundations path is a course shipped with Spot64. Each unit ends with a checkpoint test. This page explains how the path is installed, how a checkpoint works, what Spot64 records about your checkpoints and what goes into a player export.
+
+## The path file
+
+The path is one [format 3 lesson pack](lesson-packs.md#format-3-units-and-checkpoints), `src/spot64/learning/foundations-path.json`, with the ID `spot64-foundations`, released under CC0-1.0. Opening the path installs it for you as a **built-in pack**: it is not listed among the packs you added, does not count toward their limit and cannot be uninstalled. The engine checks it on your computer like any pack before its checkpoints can start. When a new Spot64 version ships a changed file, opening the path replaces your copy and checks it again; your progress is kept, because it refers to unit and page IDs. Opening the path also checks your copy again when its check failed or could not run, for example when Spot64 closed during it. In the API, opening is `POST /v1/foundations`; `GET /v1/foundations` only reads an opened path and starts no engine work.
+
+Units are listed in order and nothing is locked: a unit's prerequisites only say which unit teaches each one and whether you have passed it.
+
+## Checkpoints
+
+- **An attempt** shows the unit's own positions and, after the first unit, review positions from earlier units, spread through the attempt. The numbers come from the file: in the shipped path, 5 positions, 2 of them review, and 4 right to pass.
+- **Unseen positions.** An attempt takes the first positions of the unit, in file order, that you have never been shown in any attempt, compared by page and by position. A position counts as shown as soon as it is on the board, answered or not. Positions that the engine did not confirm on your computer are never shown; if too few are left for an attempt, the unit says how many were not confirmed.
+- **Answering.** There are no hints, and your first move decides. A move among the position's checked answers is correct. Any other move is saved at once as not accepted, before the engine looks at it: the path's check already confirmed that each position's answers hold every move the engine rates as good. The engine then searches the position as the check does: if it now rates your move as good, the move counts as correct after all; otherwise the board shows the engine's reply to your move and the position's answers. Without a working engine, the move stays not accepted.
+- **Resuming.** Every answer is saved as you make it, so a closed app resumes at the next position. A unit has at most one open attempt.
+- **Result.** With at least the pass mark the unit is passed, and it stays passed when a later version of the path changes it; the version it was passed on is shown. Otherwise a new attempt opens 24 hours after the last answer, with positions you have not seen, and the unit links to its introduction, its example and the imported puzzle catalogue's themes the [concept graph](concept-ontology.md) links to its concepts.
+- **Used up.** When fewer unseen positions are left than an attempt needs, no attempt starts; a later version of the path can add positions.
+- **Updates.** If the path changes while an attempt is open, the attempt ends as interrupted. It counts neither way and starts no wait, and the positions it showed stay seen.
 
 ## Progress records
 

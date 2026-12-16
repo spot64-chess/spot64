@@ -9,8 +9,8 @@ vi.mock('chessground', () => ({ Chessground: () => ({ set: vi.fn(), destroy: vi.
 vi.mock('../api/lessonPacks', () => ({ MAX_PACK_BYTES: 512 * 1024, LessonPacksApi: {
   list: vi.fn(), install: vi.fn(), retry: vi.fn(), uninstall: vi.fn(), file: vi.fn(), lesson: vi.fn(), page: vi.fn(), check: vi.fn(),
 } }));
-const lesson: LessonRead = { id: 'mate', title: 'Finish', pack_id: 'sample', pack_title: 'Sample pack', author: '<b>Author</b>', chapter_title: null, fen: '7k/5Q2/6K1/8/8/8/8/8 w - - 0 1', objective: 'Find mate', themes: ['mate'], concepts: [], prerequisites: [], licence: { licence: 'CC0-1.0', licence_from: 'pack', attribution: null, source: null } };
-const pack: PackRead = { id: 'sample', title: 'Sample pack', author: '<b>Author</b>', licence: 'CC0-1.0', version: '1.0', description: null, source: null, sha256: 'a'.repeat(64), format_version: 1, file_kept: true, attribution: null, installed_at: '2026-11-24T12:00:00Z', state: 'verified', reason: null, chapters: [{ id: null, title: null, checkpoint: null, pages: [
+const lesson: LessonRead = { id: 'mate', title: 'Finish', pack_id: 'sample', pack_title: 'Sample pack', author: '<b>Author</b>', builtin: false, chapter_title: null, fen: '7k/5Q2/6K1/8/8/8/8/8 w - - 0 1', objective: 'Find mate', themes: ['mate'], concepts: [], prerequisites: [], licence: { licence: 'CC0-1.0', licence_from: 'pack', attribution: null, source: null } };
+const pack: PackRead = { id: 'sample', title: 'Sample pack', author: '<b>Author</b>', licence: 'CC0-1.0', version: '1.0', description: null, source: null, sha256: 'a'.repeat(64), format_version: 1, file_kept: true, builtin: false, attribution: null, installed_at: '2026-11-24T12:00:00Z', state: 'verified', reason: null, chapters: [{ id: null, title: null, checkpoint: null, pages: [
   { kind: 'lesson', id: 'mate', title: 'Finish', state: 'verified', failing_ply: null, reason: null, failing_answer: null },
   { kind: 'lesson', id: 'bad', title: 'Unsound', state: 'rejected', failing_ply: 1, reason: 'Move is not sound', failing_answer: null },
 ] }] };
@@ -23,7 +23,7 @@ const course: PackRead = { ...pack, id: 'course', title: 'Mates course', format_
     { kind: 'lesson', id: 'stalemate', title: 'Stalemate trap', state: 'rejected', failing_ply: 1, reason: 'The engine does not confirm this move as a good move', failing_answer: 'qe6' },
   ] },
 ] };
-const intro: ProsePageRead = { id: 'intro', title: 'What mate is', pack_id: 'course', pack_title: 'Mates course', author: 'A. Author', chapter_title: 'Mate with the queen',
+const intro: ProsePageRead = { id: 'intro', title: 'What mate is', pack_id: 'course', pack_title: 'Mates course', author: 'A. Author', builtin: false, chapter_title: 'Mate with the queen',
   blocks: [
     { text: 'Mate ends the game.\nThe king cannot escape.', fen: null, caption: null },
     { text: null, fen: '7k/6Q1/6K1/8/8/8/8/8 b - - 1 1', caption: 'Mate.' },

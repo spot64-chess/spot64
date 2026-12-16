@@ -331,6 +331,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/foundations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Foundations
+         * @description The opened path's units and what the player can do in each. Starts no engine work.
+         */
+        get: operations["read_foundations_v1_foundations_get"];
+        put?: never;
+        /**
+         * Open Foundations
+         * @description Install the path, replace an older copy, or check again a copy whose check did not finish.
+         *
+         *     Async like installing any pack, because a check starts on the event loop.
+         */
+        post: operations["open_foundations_v1_foundations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/foundations/attempts/{attempt_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Attempt */
+        get: operations["read_attempt_v1_foundations_attempts__attempt_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/foundations/attempts/{attempt_id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Position
+         * @description The first move decides, and it is saved before any engine work.
+         *
+         *     A checked answer counts at once. Any other move is saved as not accepted: the
+         *     path's check confirmed that each position's answers hold every move the engine
+         *     rated as good. A fresh search then shows the engine's reply, or rates the move
+         *     as good after all and turns it into a correct answer. Without an engine the
+         *     move stays not accepted.
+         */
+        post: operations["answer_position_v1_foundations_attempts__attempt_id__answers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/foundations/units/{unit_id}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Attempt */
+        post: operations["start_attempt_v1_foundations_units__unit_id__attempts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/games": {
         parameters: {
             query?: never;
@@ -1965,6 +2051,16 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** BuildsOnRead */
+        BuildsOnRead: {
+            concept: components["schemas"]["ConceptRead"];
+            /** Passed */
+            passed: boolean;
+            /** Unit Id */
+            unit_id: string | null;
+            /** Unit Title */
+            unit_title: string | null;
+        };
         /** CentipawnEvaluation */
         CentipawnEvaluation: {
             /**
@@ -1993,6 +2089,59 @@ export interface components {
             /** Title */
             title: string | null;
         };
+        /** CheckpointAnswerCreate */
+        CheckpointAnswerCreate: {
+            /** Move */
+            move: string;
+            /** Position */
+            position: number;
+        };
+        /** CheckpointAnswerRead */
+        CheckpointAnswerRead: {
+            attempt: components["schemas"]["CheckpointAttemptRead"];
+            /** Feedback */
+            feedback: string;
+            reply: components["schemas"]["CheckpointMoveRead"] | null;
+            result: components["schemas"]["CheckpointPositionRead"];
+        };
+        /** CheckpointAttemptRead */
+        CheckpointAttemptRead: {
+            /** Answered */
+            answered: components["schemas"]["CheckpointPositionRead"][];
+            /** Correct */
+            correct: number;
+            current: components["schemas"]["CheckpointPositionRead"] | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Id */
+            id: string;
+            /** Pack Version */
+            pack_version: string;
+            /** Pass Mark */
+            pass_mark: number;
+            /** Positions */
+            positions: number;
+            /** Practice */
+            practice: components["schemas"]["UnitPracticeRead"][];
+            /** Retry From */
+            retry_from: string | null;
+            /** Review */
+            review: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "passed" | "failed" | "interrupted";
+            /** Unit Id */
+            unit_id: string;
+            /** Unit Title */
+            unit_title: string;
+        };
         /**
          * CheckpointCheckRead
          * @description A unit's checkpoint check: counts and reasons, never boards, so positions stay unseen.
@@ -2004,6 +2153,53 @@ export interface components {
             positions: number;
             /** Rejected */
             rejected: components["schemas"]["RejectedPositionRead"][];
+        };
+        /** CheckpointMoveRead */
+        CheckpointMoveRead: {
+            /** Move */
+            move: string;
+            /** San */
+            san: string;
+        };
+        /** CheckpointNumbersRead */
+        CheckpointNumbersRead: {
+            /** Attempts */
+            attempts: number;
+            /** Pass Mark */
+            pass_mark: number;
+            /** Positions */
+            positions: number;
+            /** Review */
+            review: number;
+        };
+        /**
+         * CheckpointPositionRead
+         * @description A position of an attempt: shown with its task, and after the answer with its result.
+         */
+        CheckpointPositionRead: {
+            /** Accepted */
+            accepted: components["schemas"]["CheckpointMoveRead"][];
+            /** Concepts */
+            concepts: components["schemas"]["ConceptRead"][];
+            /** Correct */
+            correct: boolean | null;
+            /** Explanation */
+            explanation: string | null;
+            /** Fen */
+            fen: string;
+            move: components["schemas"]["CheckpointMoveRead"] | null;
+            /** Objective */
+            objective: string;
+            /** Page Id */
+            page_id: string;
+            /** Position */
+            position: number;
+            /** Review */
+            review: boolean;
+            /** Title */
+            title: string;
+            /** Verdict */
+            verdict: ("accepted" | "sound" | "not_accepted") | null;
         };
         /** CoachDashboard */
         CoachDashboard: {
@@ -3244,6 +3440,8 @@ export interface components {
         LessonRead: {
             /** Author */
             author: string;
+            /** Builtin */
+            builtin: boolean;
             /** Chapter Title */
             chapter_title: string | null;
             /** Concepts */
@@ -3751,6 +3949,8 @@ export interface components {
             attribution: string | null;
             /** Author */
             author: string;
+            /** Builtin */
+            builtin: boolean;
             /** Chapters */
             chapters: components["schemas"]["ChapterRead"][];
             /** Description */
@@ -3821,6 +4021,41 @@ export interface components {
             items: components["schemas"]["PlayerGameRead"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /** PathPageRead */
+        PathPageRead: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "prose" | "lesson";
+            /** State */
+            state: string | null;
+            /** Title */
+            title: string;
+        };
+        /** PathRead */
+        PathRead: {
+            /** Attribution */
+            attribution: string | null;
+            /** Licence */
+            licence: string;
+            /** Pack Id */
+            pack_id: string;
+            /** Reason */
+            reason: string | null;
+            /** Sha256 */
+            sha256: string;
+            /** State */
+            state: string;
+            /** Title */
+            title: string;
+            /** Units */
+            units: components["schemas"]["UnitRead"][];
+            /** Version */
+            version: string;
         };
         /** PatternAwardEvidenceRead */
         PatternAwardEvidenceRead: {
@@ -4419,6 +4654,8 @@ export interface components {
             author: string;
             /** Blocks */
             blocks: components["schemas"]["BlockRead"][];
+            /** Builtin */
+            builtin: boolean;
             /** Chapter Title */
             chapter_title: string;
             /** Concepts */
@@ -5257,6 +5494,54 @@ export interface components {
             /** Successful Count */
             successful_count: number;
         };
+        /**
+         * UnitPracticeRead
+         * @description Somewhere to practise a unit's idea, computed from what exists, never a placeholder.
+         */
+        UnitPracticeRead: {
+            /** Available */
+            available: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "introduction" | "example" | "theme";
+            /** Page Id */
+            page_id: string | null;
+            /** Theme */
+            theme: string | null;
+            /** Title */
+            title: string;
+        };
+        /** UnitRead */
+        UnitRead: {
+            /** Builds On */
+            builds_on: components["schemas"]["BuildsOnRead"][];
+            checkpoint: components["schemas"]["CheckpointNumbersRead"];
+            /** Concepts */
+            concepts: components["schemas"]["ConceptRead"][];
+            /** Id */
+            id: string;
+            /** Open Attempt */
+            open_attempt: string | null;
+            /** Pages */
+            pages: components["schemas"]["PathPageRead"][];
+            /** Passed Version */
+            passed_version: string | null;
+            /** Practice */
+            practice: components["schemas"]["UnitPracticeRead"][];
+            /** Reason */
+            reason: string | null;
+            /** Retry From */
+            retry_from: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "checking" | "unavailable" | "ready" | "in_progress" | "waiting" | "passed" | "used_up";
+            /** Title */
+            title: string;
+        };
         /** UnknownEvaluation */
         UnknownEvaluation: {
             /**
@@ -6006,6 +6291,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExportArchive"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_foundations_v1_foundations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PathRead"];
+                };
+            };
+        };
+    };
+    open_foundations_v1_foundations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PathRead"];
+                };
+            };
+        };
+    };
+    read_attempt_v1_foundations_attempts__attempt_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckpointAttemptRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_position_v1_foundations_attempts__attempt_id__answers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckpointAnswerCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckpointAnswerRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_attempt_v1_foundations_units__unit_id__attempts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckpointAttemptRead"];
                 };
             };
             /** @description Validation Error */

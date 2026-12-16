@@ -22,6 +22,7 @@ from sqlmodel.sql.expression import SelectOfScalar
 from spot64.api.auth import require_authenticated_player
 from spot64.content.puzzle_practice import lock_puzzle_player
 from spot64.learning.concept_graph import load_concept_graph
+from spot64.learning.curriculum import PATH_PACK_ID
 from spot64.lesson_packs.course import (
     alternatives,
     cached_course,
@@ -38,6 +39,7 @@ from spot64.lesson_packs.schema import (
     Chapter,
     CoursePackDocument,
     DiagramBlock,
+    LessonPackDocument,
     LessonPage,
     PackLessonDocument,
     ProsePage,
@@ -143,6 +145,8 @@ class PackRead(BaseModel):
     installed_at: datetime
     state: str
     reason: str | None
+    # Shipped with Spot64, such as the foundations path, rather than added by the player.
+    builtin: bool
     # Chapters and their pages in file order; empty while verification is unavailable.
     chapters: list[ChapterRead]
 
@@ -153,6 +157,7 @@ class LessonRead(BaseModel):
     pack_id: str
     pack_title: str
     author: str
+    builtin: bool
     chapter_title: str | None
     fen: str
     objective: str
@@ -176,6 +181,7 @@ class ProsePageRead(BaseModel):
     pack_id: str
     pack_title: str
     author: str
+    builtin: bool
     chapter_title: str
     blocks: list[BlockRead]
     concepts: list[ConceptRead]
@@ -263,8 +269,8 @@ def _kept_files(packs: Sequence[LessonPack], session: Session) -> set[UUID]:
     )
 
 
-def _course(pack: LessonPack) -> CoursePackDocument:
-    """A format 2 pack's kept file, the only copy of its chapters and prose."""
+def course_of(pack: LessonPack) -> CoursePackDocument:
+    """A course pack's kept file, the only copy of its chapters and prose."""
     cached = cached_course(pack.sha256)
     if cached is not None:
         return cached
@@ -335,11 +341,11 @@ def _outline(pack: LessonPack, session: Session) -> list[ChapterRead]:
                 if not is_checkpoint(page)
             ],
         )
-        for chapter in _course(pack).chapters
+        for chapter in course_of(pack).chapters
     ]
 
 
-def _concepts(ids: list[str]) -> list[ConceptRead]:
+def concept_reads(ids: list[str]) -> list[ConceptRead]:
     graph = load_concept_graph()
     reads = []
     for concept_id in ids:
@@ -365,7 +371,7 @@ def _prerequisites(document: CoursePackDocument, ids: list[str]) -> list[Prerequ
                 for page in teaching_pages(document, concept.id)
             ],
         )
-        for concept in _concepts(ids)
+        for concept in concept_reads(ids)
     ]
 
 
@@ -393,15 +399,16 @@ def _read(pack: LessonPack, session: Session, kept: set[UUID] | None = None) -> 
         sha256=pack.sha256,
         format_version=pack.format_version,
         file_kept=pack.id in (_kept_files([pack], session) if kept is None else kept),
-        attribution=None if pack.format_version == 1 else _course(pack).attribution,
+        attribution=None if pack.format_version == 1 else course_of(pack).attribution,
         installed_at=pack.installed_at.replace(tzinfo=UTC),
         state=pack.state,
         reason=pack.reason,
+        builtin=pack.builtin,
         chapters=_outline(pack, session),
     )
 
 
-def _enqueue(request: Request, engine: Engine, pack_id: UUID) -> None:
+def enqueue_verification(request: Request, engine: Engine, pack_id: UUID) -> None:
     tasks = cast(
         dict[UUID, asyncio.Task[None]] | None,
         getattr(request.app.state, "lesson_pack_tasks", None),
@@ -444,11 +451,43 @@ async def cancel_pack_verifications(request: Request, pack_ids: Sequence[UUID]) 
     await asyncio.gather(*cancelled, return_exceptions=True)
 
 
-def _write_owner(request: Request, session: Session) -> str:
+def write_owner(request: Request, session: Session) -> str:
     player_id = require_authenticated_player(request, session)
     lock_puzzle_player(player_id, session)
     session.expire_all()
     return require_authenticated_player(request, session)
+
+
+def add_pack_lessons(
+    session: Session, pack: LessonPack, document: LessonPackDocument | CoursePackDocument
+) -> None:
+    """One pending row per lesson, placed by its place in the file, for the check to fill."""
+    if isinstance(document, CoursePackDocument):
+        # Prose pages and chapter titles are read from the kept file.
+        pages = [(chapter, page) for chapter in document.chapters for page in chapter.pages]
+        for position, (chapter, page) in enumerate(pages):
+            if isinstance(page, LessonPage):
+                session.add(
+                    PackLesson(
+                        pack_id=pack.id,
+                        lesson_id=page.id,
+                        position=position,
+                        chapter_id=chapter.id,
+                        title=page.title,
+                        payload=page.model_dump(mode="json", exclude_none=True),
+                    )
+                )
+        return
+    for position, lesson in enumerate(document.lessons):
+        session.add(
+            PackLesson(
+                pack_id=pack.id,
+                lesson_id=lesson.id,
+                position=position,
+                title=lesson.title,
+                payload=lesson.model_dump(),
+            )
+        )
 
 
 @router.post("", response_model=PackRead, status_code=201)
@@ -462,7 +501,15 @@ async def install_pack(request: Request, session: Session = Depends(get_session)
     except (ValueError, ValidationError) as error:
         detail = str(error).encode("utf-8", errors="backslashreplace").decode("utf-8")
         raise HTTPException(status_code=422, detail=detail) from None
-    player_id = _write_owner(request, session)
+    if document.id == PATH_PACK_ID:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"The pack id {PATH_PACK_ID!r} belongs to Spot64's foundations path, which "
+                "Spot64 installs itself; open it from Foundations"
+            ),
+        )
+    player_id = write_owner(request, session)
     if (
         session.exec(
             select(LessonPack.id).where(
@@ -472,8 +519,11 @@ async def install_pack(request: Request, session: Session = Depends(get_session)
         is not None
     ):
         raise HTTPException(status_code=409, detail="Pack id already installed; uninstall it first")
+    # Built-in packs are Spot64's own and never count toward the player's limit.
     installed = session.exec(
-        select(func.count()).select_from(LessonPack).where(LessonPack.player_id == player_id)
+        select(func.count())
+        .select_from(LessonPack)
+        .where(LessonPack.player_id == player_id, col(LessonPack.builtin).is_(False))
     ).one()
     if installed >= MAX_INSTALLED_PACKS:
         raise HTTPException(
@@ -495,33 +545,7 @@ async def install_pack(request: Request, session: Session = Depends(get_session)
     )
     session.add(pack)
     session.flush()
-    if isinstance(document, CoursePackDocument):
-        # One row per lesson page, placed by its page's place in the file; prose pages
-        # and chapter titles are read from the kept file.
-        pages = [(chapter, page) for chapter in document.chapters for page in chapter.pages]
-        for position, (chapter, page) in enumerate(pages):
-            if isinstance(page, LessonPage):
-                session.add(
-                    PackLesson(
-                        pack_id=pack.id,
-                        lesson_id=page.id,
-                        position=position,
-                        chapter_id=chapter.id,
-                        title=page.title,
-                        payload=page.model_dump(mode="json", exclude_none=True),
-                    )
-                )
-    else:
-        for position, lesson in enumerate(document.lessons):
-            session.add(
-                PackLesson(
-                    pack_id=pack.id,
-                    lesson_id=lesson.id,
-                    position=position,
-                    title=lesson.title,
-                    payload=lesson.model_dump(),
-                )
-            )
+    add_pack_lessons(session, pack, document)
     installed_id = pack.id
     try:
         session.commit()
@@ -533,15 +557,18 @@ async def install_pack(request: Request, session: Session = Depends(get_session)
     result = _read(pack, session)
     engine = session.get_bind()
     session.commit()
-    _enqueue(request, cast(Engine, engine), installed_id)
+    enqueue_verification(request, cast(Engine, engine), installed_id)
     return result
 
 
 @router.get("", response_model=list[PackRead])
 def list_packs(request: Request, session: Session = Depends(get_session)) -> list[PackRead]:
     player_id = require_authenticated_player(request, session)
+    # The packs the player added; built-in packs are opened from their own screens.
     packs = session.exec(
-        _packs().where(LessonPack.player_id == player_id).order_by(col(LessonPack.installed_at))
+        _packs()
+        .where(LessonPack.player_id == player_id, col(LessonPack.builtin).is_(False))
+        .order_by(col(LessonPack.installed_at))
     ).all()
     kept = _kept_files(packs, session)
     return [_read(pack, session, kept) for pack in packs]
@@ -585,31 +612,40 @@ def save_pack_file(
 async def retry_pack(
     pack_id: str, request: Request, session: Session = Depends(get_session)
 ) -> PackRead:
-    pack = _owned(pack_id, _write_owner(request, session), session)
+    pack = _owned(pack_id, write_owner(request, session), session)
     if pack.state not in {"failed", "unavailable"}:
         raise HTTPException(
             status_code=409, detail="Only failed or unavailable verification can retry"
         )
+    restart_verification(pack, session)
+    session.commit()
+    result = _read(pack, session)
+    engine = session.get_bind()
+    installed_id = pack.id
+    session.commit()
+    enqueue_verification(request, cast(Engine, engine), installed_id)
+    return result
+
+
+def restart_verification(pack: LessonPack, session: Session) -> None:
+    """Make the pack and every answer unchecked again, for the caller to commit and enqueue."""
     pack.state, pack.reason = "pending", None
     session.add(pack)
     for lesson in _lessons(pack, session):
         lesson.state, lesson.failing_ply, lesson.reason = "pending", None, None
         lesson.answers = None
         session.add(lesson)
-    session.commit()
-    result = _read(pack, session)
-    engine = session.get_bind()
-    installed_id = pack.id
-    session.commit()
-    _enqueue(request, cast(Engine, engine), installed_id)
-    return result
 
 
 @router.delete("/{pack_id}", status_code=204)
 async def uninstall_pack(
     pack_id: str, request: Request, session: Session = Depends(get_session)
 ) -> Response:
-    pack = _owned(pack_id, _write_owner(request, session), session)
+    pack = _owned(pack_id, write_owner(request, session), session)
+    if pack.builtin:
+        raise HTTPException(
+            status_code=409, detail="This pack is part of Spot64 and cannot be uninstalled"
+        )
     installed_id = pack.id
     session.exec(delete(PackLesson).where(col(PackLesson.pack_id) == pack.id))
     session.delete(pack)
@@ -662,6 +698,7 @@ def get_lesson(
             pack_id=pack.pack_id,
             pack_title=pack.title,
             author=pack.author,
+            builtin=pack.builtin,
             chapter_title=None,
             fen=lesson.fen,
             objective=lesson.objective,
@@ -674,7 +711,7 @@ def get_lesson(
         )
     # Play uses the lesson exactly as it was checked; the kept file supplies its chapter.
     page = course_lesson(row.payload, pack.format_version)
-    document = _course(pack)
+    document = course_of(pack)
     chapter = _chapter_of(document, page.id)
     return LessonRead(
         id=page.id,
@@ -682,11 +719,12 @@ def get_lesson(
         pack_id=pack.pack_id,
         pack_title=pack.title,
         author=pack.author,
+        builtin=pack.builtin,
         chapter_title=chapter.title,
         fen=page.fen,
         objective=page.objective,
         themes=[],
-        concepts=_concepts(page.concepts),
+        concepts=concept_reads(page.concepts),
         prerequisites=_prerequisites(document, page.prerequisites),
         licence=_licence(document, chapter, page),
     )
@@ -700,7 +738,7 @@ def get_page(
     pack = _owned(pack_id, require_authenticated_player(request, session), session)
     if pack.format_version == 1 or pack.state != "verified":
         raise HTTPException(status_code=404, detail="Prose page of a verified pack not found")
-    document = _course(pack)
+    document = course_of(pack)
     found = find_page(document, page_id)
     page = None if found is None else found[1]
     if found is None or not isinstance(page, ProsePage):
@@ -712,6 +750,7 @@ def get_page(
         pack_id=pack.pack_id,
         pack_title=pack.title,
         author=pack.author,
+        builtin=pack.builtin,
         chapter_title=chapter.title,
         blocks=[
             BlockRead(text=None, fen=block.fen, caption=block.caption)
@@ -719,7 +758,7 @@ def get_page(
             else BlockRead(text=block.text, fen=None, caption=None)
             for block in page.blocks
         ],
-        concepts=_concepts(page.concepts),
+        concepts=concept_reads(page.concepts),
         prerequisites=_prerequisites(document, page.prerequisites),
         licence=_licence(document, chapter, page),
     )

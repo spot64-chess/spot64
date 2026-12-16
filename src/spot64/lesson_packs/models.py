@@ -51,7 +51,9 @@ class LessonPack(SQLModel, table=True):
     installed_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     state: PackState = Field(default="pending", sa_column=Column(String, nullable=False))
     reason: str | None = None
-    # Shipped with Spot64 and installed by it, such as the foundations path.
+    # Shipped with Spot64 and installed by it, such as the foundations path: it does not
+    # count toward the installed-pack limit, is not listed with added packs and cannot be
+    # uninstalled.
     builtin: bool = Field(
         default=False, sa_column=Column(Boolean, nullable=False, server_default=false())
     )
