@@ -24,7 +24,8 @@ function diagramName(fen: string): string {
   });
   const side = (white: boolean) => Object.entries(PIECES).flatMap(([letter, name]) => {
     const found = squares[white ? letter.toUpperCase() : letter];
-    return found ? [`${found.length > 1 ? `${name}s` : name} ${found.join(', ')}`] : [];
+    // Squares in board order: by file, then by rank ("pawns a2, b2, …, e4, f2").
+    return found ? [`${found.length > 1 ? `${name}s` : name} ${[...found].sort().join(', ')}`] : [];
   }).join('; ');
   return `Diagram, ${turn === 'w' ? 'White' : 'Black'} to move. White: ${side(true)}. Black: ${side(false)}.`;
 }
