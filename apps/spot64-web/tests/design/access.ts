@@ -1,8 +1,9 @@
-/* Checks a sample of the screens (17 cases) for WCAG AA contrast (from the pixels, so wood and felt count), keyboard access,
+/* Checks a sample of the screens (20 cases) for WCAG AA contrast (from the pixels, so wood and felt count), keyboard access,
    a visible focus, and reduced motion. Run it from apps/spot64-web:
      pnpm exec playwright test -c tests/design/playwright.config.ts */
 import { expect, test as base, type Page } from '@playwright/test';
 import { movePiece } from '../e2e/board';
+import { addDesignCourse, addExamplePack } from './course';
 import { settle } from './photo';
 import { seed, signIn, type Seed } from './seed';
 
@@ -150,6 +151,47 @@ test('play-game', async ({ page, data }) => {
   await page.getByTestId('start-btn').click();
   await movePiece(page, page.getByTestId('chessground-board'), 'e2', 'e4');
   await expect(page.getByText(/Black played .* White to move/).first()).toBeAttached({ timeout: 30_000 });
+  await settle(page);
+  expect([...await motion(page), ...await lowContrast(page), ...await keyboard(page)]).toEqual([]);
+});
+
+// Lesson pack views open from Library. Each project adds its own copy of a pack: a pack id already installed is refused.
+const openFromLibrary = (page: Page, name: RegExp) => page.getByRole('main').getByRole('button', { name }).first().click();
+
+test('library-lesson', async ({ page, data }, info) => {
+  test.slow();
+  await signIn(page, data.player);
+  await page.goto('/library');
+  await addExamplePack(page, `access-${info.project.name}`);
+  await openFromLibrary(page, /^Open Finish with the queen/);
+  await expect(page.getByRole('button', { name: 'Back to lesson packs' })).toBeVisible();
+  await settle(page);
+  expect([...await motion(page), ...await lowContrast(page), ...await keyboard(page)]).toEqual([]);
+});
+
+test('library-course-page', async ({ page, data }, info) => {
+  test.slow();
+  await signIn(page, data.player);
+  await page.goto('/library');
+  await addDesignCourse(page, `access-course-${info.project.name}`);
+  await openFromLibrary(page, /^Read What checkmate is/);
+  await expect(page.getByRole('heading', { name: 'What checkmate is' })).toBeVisible();
+  await settle(page);
+  expect([...await motion(page), ...await lowContrast(page), ...await keyboard(page)]).toEqual([]);
+});
+
+// A finished line shows the most: the answer's comment, the explanation and the other accepted answers.
+test('library-course-lesson', async ({ page, data }, info) => {
+  test.slow();
+  await signIn(page, data.player);
+  await page.goto('/library');
+  await addDesignCourse(page, `access-course-${info.project.name}`);
+  await openFromLibrary(page, /^Open Drive the king to the corner/);
+  const board = page.locator('.cg-wrap');
+  await movePiece(page, board, 'c6', 'c7');
+  await expect(page.getByText('Correct. Keep going.')).toBeVisible();
+  await movePiece(page, board, 'h1', 'a1');
+  await expect(page.getByRole('region', { name: 'Also accepted' })).toBeVisible();
   await settle(page);
   expect([...await motion(page), ...await lowContrast(page), ...await keyboard(page)]).toEqual([]);
 });
