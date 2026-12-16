@@ -3,13 +3,21 @@ import { errorNotice } from './ErrorNotice';
 import { useEffect, useId, useRef, useState } from 'react';
 import { LessonPacksApi } from '../api/lessonPacks';
 import type { LessonRead, PackCheckCreate, PackCheckRead } from '../api/types';
+import { BUILTIN_PATH_LABEL } from '../labels';
 import { CoachBoard } from './CoachBoard';
+import { BoardWithPanel } from './Layout';
 import { PackPageDetails, type PackPageLink } from './PackPageDetails';
 import { Button, Panel } from './Primitives';
 import { openBoardAnchor } from './useBoardFit';
 import './Study.css';
 
-export function PackLessonPlayer({ lesson, onClose, linkTo }: { lesson: LessonRead; onClose: () => void; linkTo?: (pageId: string) => PackPageLink | null }) {
+export function PackLessonPlayer({ lesson, onClose, linkTo, previous, next }: {
+  lesson: LessonRead;
+  onClose: () => void;
+  linkTo?: (pageId: string) => PackPageLink | null;
+  previous?: PackPageLink | null;
+  next?: PackPageLink | null;
+}) {
   const [position, setPosition] = useState<PackCheckRead>({ accepted: false, fen: lesson.fen, ply: 0, reply: null, complete: false, hints: [], explanation: null, answer: null, comment: null, also_accepted: [] });
   // The moves played so far: the server walks the lesson from its start on every check.
   const played = useRef<string[]>([]);
@@ -44,14 +52,12 @@ export function PackLessonPlayer({ lesson, onClose, linkTo }: { lesson: LessonRe
   return <div ref={anchor} data-board-anchor tabIndex={-1}><Panel aria-labelledby={headingId}>
     {lesson.chapter_title && <p className="eyebrow">{lesson.chapter_title}</p>}
     <h2 id={headingId} ref={heading} tabIndex={-1}>{lesson.title}</h2>
-    <p className="meta">Community pack: {lesson.pack_title} · Author: {lesson.author}</p>
+    <p className="meta">{lesson.builtin ? BUILTIN_PATH_LABEL : <>Community pack: {lesson.pack_title} · Author: {lesson.author}</>}</p>
     <p className="meta">This lesson is not from your games. It is practice only: it does not change your progress or skills.</p>
-    <div className="board-workspace">
-    <div className="board-workspace__board">
-    <CoachBoard fen={position.fen} orientation={lesson.fen.split(' ')[1] === 'b' ? 'black' : 'white'}
-      deferMoveToParent resetAfterAttempt disabled={busy || position.complete} onMove={move => check({ move })} />
-    </div>
-    <div className="board-workspace__side working-controls">
+    <BoardWithPanel panelLabel="Study content" board={
+      <CoachBoard fen={position.fen} orientation={lesson.fen.split(' ')[1] === 'b' ? 'black' : 'white'}
+        deferMoveToParent resetAfterAttempt disabled={busy || position.complete} onMove={move => check({ move })} />
+    }>
     <p className="eyebrow">Your task</p>
     <p className="study-task">{lesson.objective}</p>
     <p role="status">{message}</p>
@@ -63,11 +69,14 @@ export function PackLessonPlayer({ lesson, onClose, linkTo }: { lesson: LessonRe
       <h3>Also accepted</h3>
       <ul>{position.also_accepted.map(other => <li key={`${other.ply}-${other.move}`}>Move {(other.ply + 1) / 2}: {other.san}{other.comment ? `. ${other.comment}` : ''}</li>)}</ul>
     </section>}
+    <nav className="study-next" aria-label="Pages of this pack">
+      {previous && <Button onClick={previous.open}>Previous: {previous.title}</Button>}
+      {next && <Button variant="primary" onClick={next.open}>Next: {next.title}</Button>}
+      <Button onClick={onClose}>{lesson.builtin ? 'Back to the unit' : 'Back to lesson packs'}</Button>
+    </nav>
+    </BoardWithPanel>
     {lesson.themes.length > 0 && <p>Themes: {lesson.themes.join(', ')}</p>}
     {lesson.chapter_title !== null && <PackPageDetails pageId={lesson.id} concepts={lesson.concepts} prerequisites={lesson.prerequisites} licence={lesson.licence} linkTo={linkTo} />}
     <p className="meta">Every move you must find was confirmed by the engine before this lesson opened. The opponent’s replies were only checked to be legal.</p>
-    <div className="study-next"><Button onClick={onClose}>Back to lesson packs</Button></div>
-    </div>
-    </div>
   </Panel></div>;
 }

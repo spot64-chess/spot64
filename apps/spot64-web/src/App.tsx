@@ -17,6 +17,8 @@ import { BoardIcon } from './components/BoardIcon';
 import './components/WorkingScreens.css';
 import { initializeAppearance } from './appearance';
 import { DEFAULT_BOARD_APPEARANCE } from './boardAppearance';
+import { FOUNDATIONS_ROUTE } from './foundationsRoute';
+import { FOUNDATIONS_DESCRIPTION, FOUNDATIONS_TITLE } from './labels';
 
 const PlayScreen = lazy(() => import('./components/PlayScreen').then(module => ({ default: module.PlayScreen })));
 const PgnImportScreen = lazy(() => import('./components/PgnImportScreen').then(module => ({ default: module.PgnImportScreen })));
@@ -33,6 +35,7 @@ const PuzzlesScreen = lazy(() => import('./components/PuzzlesScreen').then(modul
 const SettingsScreen = lazy(() => import('./components/SettingsScreen').then(module => ({ default: module.SettingsScreen })));
 const StyleGuideScreen = lazy(() => import('./components/StyleGuideScreen').then(module => ({ default: module.StyleGuideScreen })));
 const LessonPacksPanel = lazy(() => import('./components/LessonPacksPanel').then(module => ({ default: module.LessonPacksPanel })));
+const FoundationsScreen = lazy(() => import('./components/FoundationsScreen').then(module => ({ default: module.FoundationsScreen })));
 
 class RouteErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   override state = { error: null as Error | null };
@@ -223,7 +226,7 @@ function App() {
       '/training': 'Train', '/puzzles': 'Puzzles', '/profile': 'Profile',
       '/coach': 'Coach', '/library': 'Library', '/import': 'Import games',
       '/famous': 'Famous games', '/explorer': 'Opening Explorer', '/repertoires': 'Your repertoires', '/settings': 'Settings',
-      '/style-guide': 'Style guide',
+      '/style-guide': 'Style guide', [FOUNDATIONS_ROUTE]: FOUNDATIONS_TITLE,
     };
     document.title = `${!hasIdentity && pathname !== '/settings' ? 'Welcome' : titles[pathname] ?? (pathname.startsWith('/games/') ? 'Game review' : 'Page not found')} · Spot64`;
     if (previousScreen.current.pathname !== pathname || previousScreen.current.hasIdentity !== hasIdentity) {
@@ -291,7 +294,7 @@ function App() {
   </EmptyState>;
   const isKnownPath = gameAnalysisId !== null || [
     '/', '/play', '/import', '/famous', '/analysis', '/games',
-    '/explorer', '/repertoires', '/training', '/puzzles', '/profile', '/coach', '/library', '/settings',
+    '/explorer', '/repertoires', '/training', '/puzzles', '/profile', '/coach', '/library', '/settings', FOUNDATIONS_ROUTE,
   ].includes(pathname);
   if (gameAnalysisId !== null) {
     screen = (
@@ -366,6 +369,9 @@ function App() {
     case '/training':
       screen = <DailyTrainingScreen />;
       break;
+    case FOUNDATIONS_ROUTE:
+      screen = <FoundationsScreen search={search} onNavigate={navigate} onOpenPuzzleLibrary={() => openSettingsPanel('puzzle-library')} />;
+      break;
     case '/puzzles':
       // Puzzles reads its themed or lesson practice from the address once, so a new query is a new screen.
       screen = <PuzzlesScreen key={`${puzzleLibraryRevision}:${search}`} />;
@@ -394,6 +400,8 @@ function App() {
               <PieceMark piece="knight" /><strong>Your repertoires</strong><span id="library-repertoires">Practise the openings you play</span></Button>
             <Button className="study-card" aria-label="Famous games" aria-describedby="library-famous" onClick={() => navigate('/famous')}>
               <PieceMark piece="queen" /><strong>Famous games</strong><span id="library-famous">Find the moves of the masters</span></Button>
+            <Button className="study-card" aria-label={FOUNDATIONS_TITLE} aria-describedby="library-foundations" onClick={() => navigate(FOUNDATIONS_ROUTE)}>
+              <PieceMark piece="bishop" /><strong>{FOUNDATIONS_TITLE}</strong><span id="library-foundations">{FOUNDATIONS_DESCRIPTION}</span></Button>
             <Button className="study-card" aria-label="Import games" aria-describedby="library-import" onClick={() => navigate('/import')}>
               <PieceMark piece="rook" /><strong>Import games</strong><span id="library-import">Bring your own games to review</span></Button>
           </div>
@@ -407,7 +415,7 @@ function App() {
 
   const isSelected = (path: string) => pathname === path
     || (path === '/games' && (pathname.startsWith('/games/') || ['/analysis', '/import'].includes(pathname)))
-    || (path === '/library' && ['/famous', '/explorer', '/repertoires'].includes(pathname));
+    || (path === '/library' && ['/famous', '/explorer', '/repertoires', FOUNDATIONS_ROUTE].includes(pathname));
   const navigationButton = ([label, path]: [string, string], startsGroup = false) => {
     const selected = isSelected(path);
     return (

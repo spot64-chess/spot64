@@ -11,6 +11,9 @@ import { useLessonEvidence } from './useLessonEvidence';
 import { hintsByLevel } from '../utils/lessonHints';
 import { BoardWithPanel } from './Layout';
 import { Button, EmptyState, Panel } from './Primitives';
+import { PieceMark } from './PieceMark';
+import { FOUNDATIONS_ROUTE } from '../foundationsRoute';
+import { FOUNDATIONS_DESCRIPTION, FOUNDATIONS_TITLE } from '../labels';
 import './Study.css';
 import './WorkingScreens.css';
 
@@ -160,6 +163,11 @@ export const DailyTrainingScreen: React.FC = () => {
         onClick={() => loadSession('safe_or_blunder')}>Safe or blunder</Button>
     </div>
     {content}
+    <div className="study-cards">
+      <a className="btn btn--secondary study-card" href={FOUNDATIONS_ROUTE} aria-label={FOUNDATIONS_TITLE} aria-describedby="train-foundations">
+        <PieceMark piece="bishop" /><strong>{FOUNDATIONS_TITLE}</strong><span id="train-foundations">{FOUNDATIONS_DESCRIPTION}</span>
+      </a>
+    </div>
   </div>;
 
   if (loading) return renderScreen(<div role="status" data-testid="loading-indicator">Loading your training…</div>);

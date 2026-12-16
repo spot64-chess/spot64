@@ -1,0 +1,142 @@
+import { Chess } from 'chess.js';
+import { useEffect, useRef, useState } from 'react';
+import { ApiRequestError } from '../api/client';
+import { FoundationsApi } from '../api/foundations';
+import type { CheckpointAnswerRead, CheckpointAttemptRead, CheckpointPositionRead } from '../api/types';
+import { FOUNDATIONS_ROUTE, foundationsUnitPath } from '../foundationsRoute';
+import { CoachBoard } from './CoachBoard';
+import { ErrorNotice } from './ErrorNotice';
+import { FoundationsPractice, RetryDate, type OpenPuzzleLibrary } from './FoundationsPractice';
+import { BoardWithPanel, Column } from './Layout';
+import { Button, LoadingLine, Panel } from './Primitives';
+import { Rules } from './Study';
+
+export function FoundationsCheckpoint({ attemptId, onOpenPuzzleLibrary }: { attemptId: string; onOpenPuzzleLibrary: OpenPuzzleLibrary }) {
+  const [attempt, setAttempt] = useState<CheckpointAttemptRead>();
+  const [feedback, setFeedback] = useState<CheckpointAnswerRead>();
+  const [error, setError] = useState<unknown>();
+  const [refresh, setRefresh] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const locked = useRef(false);
+  const pageHeading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    let current = true;
+    void FoundationsApi.attempt(attemptId).then(data => { if (current) setAttempt(data); }, failure => { if (current) setError(failure); });
+    return () => { current = false; };
+  }, [attemptId, refresh]);
+
+  async function answer(position: number, move: string) {
+    if (locked.current) return;
+    locked.current = true;
+    setBusy(true);
+    setError(undefined);
+    try {
+      const read = await FoundationsApi.answer(attemptId, { position, move });
+      setAttempt(read.attempt);
+      setFeedback(read);
+    } catch (failure) {
+      // The answer can be stale if another window advanced it or the path was updated. Never replay it.
+      setError(failure);
+      if (failure instanceof ApiRequestError && failure.status === 409) setRefresh(value => value + 1);
+    } finally {
+      locked.current = false;
+      setBusy(false);
+    }
+  }
+
+  if (!attempt) return <Column className="foundations">
+    <h1>Checkpoint</h1>
+    {error !== undefined ? <><ErrorNotice error={error} action="load the checkpoint" />
+      <Button onClick={() => { setError(undefined); setRefresh(value => value + 1); }}>Try again</Button></>
+      : <LoadingLine>Loading the checkpoint…</LoadingLine>}
+    <a href={FOUNDATIONS_ROUTE}>Back to Foundations</a>
+  </Column>;
+
+  const position = feedback?.result ?? attempt.current;
+  return <Column className="foundations foundations-checkpoint">
+    <header><h1 ref={pageHeading} tabIndex={-1}>Checkpoint: {attempt.unit_title}</h1></header>
+    {!position && attempt.state !== 'interrupted' && error !== undefined && <div role="alert"><ErrorNotice error={error} action="check the move" /></div>}
+    {position ? <CheckpointBoard key={position.position} position={position} total={attempt.positions} busy={busy} error={error}
+      feedback={feedback} onNext={() => {
+        if (attempt.state === 'open') pageHeading.current?.focus();
+        setFeedback(undefined);
+      }} finished={attempt.state !== 'open'}
+      onMove={move => answer(position.position, move)} />
+      : <CheckpointResult attempt={attempt} onOpenPuzzleLibrary={onOpenPuzzleLibrary} />}
+    {position && <a href={foundationsUnitPath(attempt.unit_id)}>Back to the unit</a>}
+  </Column>;
+}
+
+function CheckpointBoard({ position, total, busy, error, feedback, onNext, finished, onMove }: {
+  position: CheckpointPositionRead; total: number; busy: boolean; error: unknown;
+  feedback: CheckpointAnswerRead | undefined; onNext: () => void; finished: boolean;
+  onMove: (move: string) => Promise<void>;
+}) {
+  const [preview, setPreview] = useState<string>();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const feedbackHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
+  useEffect(() => { if (feedback) feedbackHeading.current?.focus(); }, [feedback]);
+
+  const played = feedback?.result.move?.move;
+  const reply = feedback?.reply?.move;
+  const first = preview ?? played;
+  let fen = position.fen;
+  if (first) {
+    const board = new Chess(fen);
+    board.move(first);
+    if (!preview && reply) board.move(reply);
+    fen = board.fen();
+  }
+
+  return <BoardWithPanel panelLabel="Checkpoint position" board={
+    <CoachBoard fen={fen} orientation={position.fen.split(' ')[1] === 'b' ? 'black' : 'white'}
+      lastMove={preview ?? reply ?? played} deferMoveToParent resetAfterAttempt showMoves={false}
+      disabled={busy || feedback !== undefined} onMove={feedback ? undefined : onMove} />
+  }>
+    <h2 className="study-task" ref={heading} tabIndex={-1}>Position {position.position + 1} of {total}</h2>
+    <p>{position.objective}</p>
+    {busy && <LoadingLine>Checking your move…</LoadingLine>}
+    {error !== undefined && <div role="alert"><ErrorNotice error={error} action="check the move" /></div>}
+    {feedback && <div className="working-controls__section foundations-feedback">
+      <h3 ref={feedbackHeading} tabIndex={-1}>{feedback.result.correct ? 'Correct' : 'Not correct'}</h3>
+      <p role="status">{feedback.feedback}</p>
+      <p>Your move: {feedback.result.move?.san}.{feedback.reply && ` Engine reply: ${feedback.reply.san}.`}</p>
+      <p>Accepted {position.accepted.length === 1 ? 'answer' : 'answers'}: {position.accepted.map(move => move.san).join(', ')}.</p>
+      {position.explanation && <p>{position.explanation}</p>}
+      {position.accepted.some(move => move.move !== played) && <div className="study-next" role="group" aria-label="Moves to show on the board">
+        <Button aria-pressed={!preview} onClick={() => setPreview(undefined)}>Show your move</Button>
+        {position.accepted.filter(move => move.move !== played).map(move => <Button key={move.move}
+          aria-pressed={preview === move.move} onClick={() => setPreview(move.move)}>Show {move.san}</Button>)}
+      </div>}
+      <div className="study-next"><Button variant="primary" onClick={onNext}>{finished ? 'See result' : 'Next position'}</Button></div>
+    </div>}
+  </BoardWithPanel>;
+}
+
+function CheckpointResult({ attempt, onOpenPuzzleLibrary }: { attempt: CheckpointAttemptRead; onOpenPuzzleLibrary: OpenPuzzleLibrary }) {
+  const summary = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { summary.current?.focus(); }, []);
+  return <>
+    <Panel aria-label="Checkpoint result">
+      {attempt.state === 'interrupted' ? <>
+        <h2 ref={summary} tabIndex={-1}>The path was updated</h2>
+        <p>This attempt ended without a result. Go back to the unit to see whether another attempt is available.</p>
+      </> : <>
+        <h2 ref={summary} tabIndex={-1}>{attempt.state === 'passed' ? 'Passed' : 'Not passed yet'}</h2>
+        <p>{attempt.correct} of {attempt.positions} correct.</p>
+        <RetryDate date={attempt.retry_from} />
+        <Rules>
+          <p>To pass this checkpoint, get {attempt.pass_mark} of {attempt.positions} positions right.</p>
+          <ul className="foundations-links">{attempt.answered.map(position => <li key={position.position}>
+            Position {position.position + 1}: {position.correct ? 'Correct' : 'Not correct'}.{position.move && ` Your move: ${position.move.san}.`}
+            {position.accepted.length > 0 && ` Accepted: ${position.accepted.map(move => move.san).join(', ')}.`}
+          </li>)}</ul>
+        </Rules>
+      </>}
+    </Panel>
+    <FoundationsPractice unitId={attempt.unit_id} links={attempt.practice} onOpenPuzzleLibrary={onOpenPuzzleLibrary} />
+    <a href={foundationsUnitPath(attempt.unit_id)}>Back to the unit</a>
+  </>;
+}

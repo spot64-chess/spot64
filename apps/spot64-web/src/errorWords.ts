@@ -71,6 +71,9 @@ export function errorWords(error: unknown, action?: string): string {
 function recoveryAdvice(error: unknown): string {
   const request = error instanceof Error && 'status' in error && typeof error.status === 'number' ? error : null;
   const code = request && 'code' in request && typeof request.code === 'string' ? request.code : null;
+  if (request?.status === 503 && 'action' in request && request.action === 'check the checkpoint move') {
+    return 'Your move was not recorded. Try again.';
+  }
   if (error instanceof NetworkError) {
     return error.desktop ? 'Try again; if it keeps happening, restart Spot64.' : 'Check your connection and try again.';
   }

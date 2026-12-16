@@ -163,7 +163,7 @@ export function PuzzlesScreen() {
     }
   };
 
-  const loadMistakes = async (offset = 0): Promise<void> => {
+  const loadMistakes = useCallback(async function loadMistakes(offset = 0): Promise<void> {
     if (busy.current) return;
     busy.current = true; setPending(true); setError(null);
     const request = generation.current;
@@ -175,7 +175,7 @@ export function PuzzlesScreen() {
     } finally {
       if (request === generation.current) { busy.current = false; setPending(false); }
     }
-  };
+  }, []);
 
   const startMistake = useCallback(async (item: { lesson_id: string; game_id: string }): Promise<void> => {
     if (busy.current || run?.state === 'active') return;
@@ -225,17 +225,21 @@ export function PuzzlesScreen() {
     const lessonId = practiceRequest.get('lesson');
     const gameId = practiceRequest.get('game');
     const relatedTheme = practiceRequest.get('theme');
-    if (!lessonId && !relatedTheme) return;
+    const showMistakes = practiceRequest.get('mode') === 'mistakes';
+    if (!lessonId && !relatedTheme && !showMistakes) return;
     if (run?.state === 'active') return;
     practiceStarted.current = true;
     if (lessonId && gameId) {
       setMode('mistakes');
       void startMistake({ lesson_id: lessonId, game_id: gameId });
+    } else if (showMistakes) {
+      setMode('mistakes');
+      void loadMistakes();
     } else if (relatedTheme) {
       setMode('theme'); setTheme(relatedTheme);
       void start({ mode: 'theme', theme: relatedTheme }, true);
     }
-  }, [pending, catalog, practiceRequest, run?.state, start, startMistake]);
+  }, [pending, catalog, practiceRequest, run?.state, start, startMistake, loadMistakes]);
 
   const startSelected = () => mode !== 'mistakes'
     ? start({ mode, ...(mode === 'theme' ? { theme } : {}) }) : loadMistakes(mistakes?.offset ?? 0);
