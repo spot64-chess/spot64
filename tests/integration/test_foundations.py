@@ -309,23 +309,46 @@ def test_a_move_the_engine_rates_as_good_counts_as_correct(
     assert "counts as correct" in result["feedback"]
 
 
-def test_without_an_engine_a_move_outside_the_answers_is_not_recorded(
+def test_without_an_engine_the_first_move_still_decides(
     client: TestClient, manager: Manager, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     owner = register(client, "path-no-engine")
     opened(client, owner)
     attempt = start(client, owner, "check")
     monkeypatch.setattr(app.state, "engine_pool_manager", None)
-    refused = client.post(
+    result = answer(client, owner, attempt, "e1d2")
+    assert result["result"]["verdict"] == "not_accepted"
+    assert result["reply"] is None
+    assert result["feedback"] == "Not this time. The answer is below."
+    # The move was saved: the position cannot be answered again.
+    again = client.post(
         f"{BASE}/attempts/{attempt['id']}/answers",
-        json={"position": 0, "move": "e1d2"},
+        json={"position": 0, "move": "e1e2"},
         headers=owner,
     )
-    assert refused.status_code == 503
+    assert again.status_code == 409
     current = client.get(f"{BASE}/attempts/{attempt['id']}", headers=owner).json()
-    assert current["answered"] == [] and current["current"]["position"] == 0
+    assert [p["move"]["move"] for p in current["answered"]] == ["e1d2"]
+    assert current["current"]["position"] == 1
     # A checked answer needs no engine.
     assert answer(client, owner, current, "e1e2")["result"]["verdict"] == "accepted"
+
+
+def test_a_last_move_the_engine_rates_as_good_decides_the_attempt(
+    client: TestClient, manager: Manager
+) -> None:
+    owner = register(client, "path-late-sound")
+    opened(client, owner)
+    attempt = start(client, owner, "check")
+    attempt = answer(client, owner, attempt, "e1e2")["attempt"]
+    attempt = answer(client, owner, attempt, "e1f1")["attempt"]
+    manager.adapter.also_good = {"e1d2"}
+    last = answer(client, owner, attempt, "e1d2")
+    assert last["result"]["verdict"] == "sound"
+    assert (last["attempt"]["state"], last["attempt"]["correct"]) == ("passed", 2)
+    assert last["attempt"]["retry_from"] is None
+    stored = client.get(f"{BASE}/attempts/{attempt['id']}", headers=owner).json()
+    assert (stored["state"], stored["correct"]) == ("passed", 2)
 
 
 def test_reading_the_path_starts_no_check(client: TestClient, manager: Manager) -> None:

@@ -1,11 +1,12 @@
 """The foundations path: its units, and taking a unit's checkpoint.
 
-Opening the path installs Spot64's shipped path file for the player as a built-in
-lesson pack, or replaces an older copy, and the engine checks it like any pack.
-A checkpoint shows positions the player has not been shown, judges the first
-move of each against the position's checked answers and, for any other move,
-against a fresh engine search, and records every step as it happens so a closed
-app resumes where it stopped. Nothing here updates a skill estimate.
+Opening the path (a POST) installs Spot64's shipped path file for the player as a
+built-in lesson pack, or replaces an older copy, and the engine checks it like any
+pack; reading it starts no engine work. A checkpoint shows positions the player
+has not been shown and records the first move of each before any engine work: a
+checked answer counts, and any other move is saved as not accepted until a fresh
+engine search rates it as good. A closed app resumes where it stopped. Nothing
+here updates a skill estimate.
 """
 
 from __future__ import annotations
@@ -80,6 +81,8 @@ FEEDBACK: dict[Verdict, str] = {
         "Not this time. The board shows the engine's reply to your move, and the answer below."
     ),
 }
+# Not accepted, with no reply to show: the engine was unavailable or the move ended the game.
+NOT_ACCEPTED_ALONE = "Not this time. The answer is below."
 
 
 class PathPageRead(BaseModel):
@@ -701,8 +704,15 @@ async def answer_position(
     request: Request,
     session: Session = Depends(get_session),
 ) -> CheckpointAnswerRead:
-    """The first move decides: a checked answer or a move the engine rates as good counts."""
-    player_id = require_authenticated_player(request, session)
+    """The first move decides, and it is saved before any engine work.
+
+    A checked answer counts at once. Any other move is saved as not accepted: the
+    path's check confirmed that each position's answers hold every move the engine
+    rated as good. A fresh search then shows the engine's reply, or rates the move
+    as good after all and turns it into a correct answer. Without an engine the
+    move stays not accepted.
+    """
+    player_id = write_owner(request, session)
     attempt = _owned_attempt(attempt_id, player_id, session)
     pack = _installed(player_id, session)
     if attempt.state == "interrupted" or (
@@ -718,61 +728,103 @@ async def answer_position(
     move = chess.Move.from_uci(body.move)
     if move not in board.legal_moves:
         raise HTTPException(status_code=422, detail="This move is illegal in the position")
-    reply: chess.Move | None = None
-    if body.move in {answer.move for answer in page.answers}:
-        verdict: Verdict = "accepted"
-    else:
-        manager = cast(
-            EnginePoolManager | None, getattr(request.app.state, "engine_pool_manager", None)
-        )
-        if manager is None:
-            raise HTTPException(
-                status_code=503,
-                detail="The engine is not available, so this answer was not recorded.",
-            )
-        # No transaction stays open across the engine search.
-        session.rollback()
+    now = _now()
+    checked = body.move in {answer.move for answer in page.answers}
+    _record(attempt, row, body.move, "accepted" if checked else "not_accepted", now, session)
+    if checked:
+        result = _answer_read(attempt, row, pack, board, None, session)
+        session.commit()
+        return result
+    row_id = row.id
+    session.commit()
+
+    sound, reply = False, None
+    manager = cast(
+        EnginePoolManager | None, getattr(request.app.state, "engine_pool_manager", None)
+    )
+    if manager is not None:
         try:
             async with asyncio.timeout(JUDGE_TIMEOUT_S):
                 sound, reply = await _judge(manager, board, move)
         except (TimeoutError, ValueError, chess.engine.EngineError, OSError):
-            raise HTTPException(
-                status_code=503,
-                detail="The engine could not check this move, so it was not recorded. Try again.",
-            ) from None
-        verdict = "sound" if sound else "not_accepted"
-    # Ownership and the attempt's state are checked again after the search.
+            sound, reply = False, None
     player_id = write_owner(request, session)
     attempt = _owned_attempt(attempt_id, player_id, session)
-    installed = _path_pack(player_id, session)
-    if installed is None or installed.sha256 != attempt.pack_sha256:
-        raise HTTPException(status_code=409, detail=INTERRUPTED)
-    row = _current(attempt, body, session)
-    now = _now()
-    row.answered_at, row.move, row.verdict = now, body.move, verdict
+    saved = session.get(CheckpointPosition, row_id)
+    if saved is None:
+        raise RuntimeError("An answered position is never removed while its attempt exists")
+    if sound and saved.verdict == "not_accepted":
+        saved.verdict = "sound"
+        session.add(saved)
+        if attempt.state in ("passed", "failed"):
+            # This was the last position: decide the attempt again with the move counted.
+            finish(attempt, _correct(attempt, session), now)
+            session.add(attempt)
+        session.flush()
+    result = _answer_read(attempt, saved, _installed(player_id, session), board, reply, session)
+    session.commit()
+    return result
+
+
+def _record(
+    attempt: CheckpointAttempt,
+    row: CheckpointPosition,
+    move: str,
+    verdict: Verdict,
+    now: datetime,
+    session: Session,
+) -> None:
+    """Save the answer, then show the next position or decide the attempt."""
+    row.answered_at, row.move, row.verdict = now, move, verdict
     session.add(row)
-    rows = list(
-        session.exec(
-            select(CheckpointPosition)
-            .where(CheckpointPosition.attempt_id == attempt.id)
-            .order_by(col(CheckpointPosition.position))
-        ).all()
-    )
-    following = next((other for other in rows if other.move is None), None)
+    session.flush()
+    following = session.exec(
+        select(CheckpointPosition)
+        .where(
+            CheckpointPosition.attempt_id == attempt.id,
+            col(CheckpointPosition.move).is_(None),
+        )
+        .order_by(col(CheckpointPosition.position))
+    ).first()
     if following is not None:
         following.served_at = now
         session.add(following)
     else:
-        correct = sum(1 for other in rows if other.verdict in ("accepted", "sound"))
-        finish(attempt, correct, now)
+        finish(attempt, _correct(attempt, session), now)
         session.add(attempt)
-    session.commit()
-    result = _position_read(row, _document(installed))
+    session.flush()
+
+
+def _correct(attempt: CheckpointAttempt, session: Session) -> int:
+    return len(
+        session.exec(
+            select(CheckpointPosition.id).where(
+                CheckpointPosition.attempt_id == attempt.id,
+                col(CheckpointPosition.verdict).in_(("accepted", "sound")),
+            )
+        ).all()
+    )
+
+
+def _answer_read(
+    attempt: CheckpointAttempt,
+    row: CheckpointPosition,
+    pack: LessonPack,
+    board: chess.Board,
+    reply: chess.Move | None,
+    session: Session,
+) -> CheckpointAnswerRead:
+    """The answer and its attempt as this transaction leaves them, read before it commits."""
+    move = chess.Move.from_uci(cast(str, row.move))
+    verdict = cast(Verdict, row.verdict)
+    document = _document(pack) if pack.sha256 == attempt.pack_sha256 else None
     return CheckpointAnswerRead(
-        result=result,
-        feedback=FEEDBACK[verdict],
+        result=_position_read(row, document),
+        feedback=(
+            NOT_ACCEPTED_ALONE if verdict == "not_accepted" and reply is None else FEEDBACK[verdict]
+        ),
         reply=None if reply is None else _san(_after(board, move), reply.uci()),
-        attempt=_attempt_read(attempt, installed, session),
+        attempt=_attempt_read(attempt, pack, session),
     )
 
 
