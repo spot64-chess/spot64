@@ -2334,7 +2334,7 @@
             "forcing_moves"
           ],
           "objective": "Black to move. Make a threat that ties down a piece.",
-          "explanation": "c2 threatens to promote on c1. If White plays Rc1 to stop it, the rook has to stay close to the pawn while Black can improve the position of the other rook with Rb7.",
+          "explanation": "c2 attacks the rook on b1 and threatens to promote on c1, and the bishop on b3 defends the pawn. The rook has to leave b1 yet stay on the first rank to stop the pawn, so it is tied to that job.",
           "answers": [
             {
               "id": "c3c2",
