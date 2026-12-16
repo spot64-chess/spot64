@@ -19,7 +19,7 @@
 import { expect, test as base, type Browser, type Page } from '@playwright/test';
 import { PROPER_NAMES } from '../../src/labels';
 import { addDesignCourse } from './course';
-import { designFoundations, foundationsScreens, visitFoundations } from './foundations';
+import { designFoundations, FOUNDATIONS_TEST_MS, foundationsScreens, visitFoundations } from './foundations';
 import { settle } from './photo';
 import { seed, signIn, type Player, type Seed } from './seed';
 
@@ -233,7 +233,8 @@ async function open(browser: Browser, size: (typeof SIZES)[number], player: Play
 
 for (const screen of SCREENS) {
   test(screen.name, async ({ browser, data, request }) => {
-    test.slow();
+    if (screen.foundations) test.setTimeout(FOUNDATIONS_TEST_MS);
+    else test.slow();
     const known = KNOWN.filter(entry => entry.screen === screen.name);
     const listed = (problem: Problem, size: Size) => known.find(entry =>
       entry.check === problem.check && entry.sizes.includes(size) && entry.detail.test(problem.detail));

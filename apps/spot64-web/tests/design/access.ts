@@ -4,7 +4,7 @@
 import { expect, test as base, type Page } from '@playwright/test';
 import { movePiece } from '../e2e/board';
 import { addDesignCourse, addExamplePack } from './course';
-import { designFoundations, foundationsScreens, visitFoundations } from './foundations';
+import { designFoundations, FOUNDATIONS_TEST_MS, foundationsScreens, visitFoundations } from './foundations';
 import { settle } from './photo';
 import { seed, signIn, type Seed } from './seed';
 
@@ -145,7 +145,7 @@ for (const [name, path] of SCREENS) {
 
 for (const screen of foundationsScreens) {
   test(screen.name, async ({ page, data }) => {
-    test.slow();
+    test.setTimeout(FOUNDATIONS_TEST_MS);
     const fixture = await designFoundations(page.request, data.player);
     await signIn(page, fixture.player);
     await visitFoundations(page, screen, fixture);
