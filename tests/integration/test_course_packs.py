@@ -303,7 +303,7 @@ def test_retired_and_deprecated_concepts_show_as_written_with_their_pointer(
     ("change", "detail"),
     [
         ({"signature": "c0ffee"}, "signature"),
-        ({"format_version": 3}, "format version 3"),
+        ({"format_version": 4}, "format version 4"),
         ({"licence": "Public domain"}, "SPDX"),
     ],
 )

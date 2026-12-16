@@ -140,6 +140,46 @@
       "title": "Chapter",
       "type": "object"
     },
+    "Checkpoint": {
+      "additionalProperties": false,
+      "description": "How a unit's checkpoint is taken. The numbers stay with the file that set them.",
+      "properties": {
+        "positions": {
+          "description": "Positions in one attempt.",
+          "maximum": 10,
+          "minimum": 3,
+          "title": "Positions",
+          "type": "integer"
+        },
+        "review": {
+          "description": "How many of an attempt's positions review earlier units.",
+          "minimum": 0,
+          "title": "Review",
+          "type": "integer"
+        },
+        "pass": {
+          "description": "Right first moves needed to pass an attempt.",
+          "minimum": 1,
+          "title": "Pass",
+          "type": "integer"
+        },
+        "attempts": {
+          "description": "Attempts the pool must supply, each with positions not shown before.",
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Attempts",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "positions",
+        "review",
+        "pass",
+        "attempts"
+      ],
+      "title": "Checkpoint",
+      "type": "object"
+    },
     "CoursePackDocument": {
       "additionalProperties": false,
       "description": "Format 2: a course of chapters, prose pages and lessons with branching answers.",
@@ -629,6 +669,406 @@
       ],
       "title": "TextBlock",
       "type": "object"
+    },
+    "UnitChapter": {
+      "additionalProperties": false,
+      "properties": {
+        "concepts": {
+          "description": "Concept-graph IDs of what this element teaches.",
+          "items": {
+            "description": "Lowercase words joined by underscores, with no dots, so it can never equal a diagnosis code. Never reused and never deleted.",
+            "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Concepts",
+          "type": "array"
+        },
+        "prerequisites": {
+          "description": "Concept-graph IDs this element builds on. They advise and never lock.",
+          "items": {
+            "description": "Lowercase words joined by underscores, with no dots, so it can never equal a diagnosis code. Never reused and never deleted.",
+            "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Prerequisites",
+          "type": "array"
+        },
+        "licence": {
+          "description": "Only when it differs from the chapter's or the pack's.",
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Licence",
+          "type": "string"
+        },
+        "attribution": {
+          "description": "How to credit this element.",
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Attribution",
+          "type": "string"
+        },
+        "source": {
+          "description": "Where this element comes from, as text; never fetched.",
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "id": {
+          "description": "Unique within the pack.",
+          "maxLength": 2000,
+          "minLength": 1,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "pages": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "lesson": "#/$defs/UnitLessonPage",
+                "prose": "#/$defs/UnitProsePage"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/UnitProsePage"
+              },
+              {
+                "$ref": "#/$defs/UnitLessonPage"
+              }
+            ]
+          },
+          "maxItems": 200,
+          "minItems": 1,
+          "title": "Pages",
+          "type": "array"
+        },
+        "checkpoint": {
+          "$ref": "#/$defs/Checkpoint",
+          "description": "Makes the chapter a unit: an introduction, a guided example and a pool of checkpoint positions."
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "pages"
+      ],
+      "title": "UnitChapter",
+      "type": "object"
+    },
+    "UnitCoursePackDocument": {
+      "additionalProperties": false,
+      "description": "Format 3: a format 2 course whose chapters may be units with a checkpoint test.",
+      "properties": {
+        "format": {
+          "const": "spot64-lesson-pack",
+          "title": "Format",
+          "type": "string"
+        },
+        "format_version": {
+          "const": 3,
+          "title": "Format Version",
+          "type": "integer"
+        },
+        "id": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "author": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Author",
+          "type": "string"
+        },
+        "licence": {
+          "description": "Applies to every element that does not set its own.",
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Licence",
+          "type": "string"
+        },
+        "attribution": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Attribution",
+          "type": "string"
+        },
+        "version": {
+          "description": "The author's content version, not the format version.",
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Version",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "source": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "chapters": {
+          "items": {
+            "$ref": "#/$defs/UnitChapter"
+          },
+          "maxItems": 20,
+          "minItems": 1,
+          "title": "Chapters",
+          "type": "array"
+        }
+      },
+      "required": [
+        "format",
+        "format_version",
+        "id",
+        "title",
+        "author",
+        "licence",
+        "version",
+        "chapters"
+      ],
+      "title": "UnitCoursePackDocument",
+      "type": "object"
+    },
+    "UnitLessonPage": {
+      "additionalProperties": false,
+      "properties": {
+        "concepts": {
+          "description": "Concept-graph IDs of what this element teaches.",
+          "items": {
+            "description": "Lowercase words joined by underscores, with no dots, so it can never equal a diagnosis code. Never reused and never deleted.",
+            "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Concepts",
+          "type": "array"
+        },
+        "prerequisites": {
+          "description": "Concept-graph IDs this element builds on. They advise and never lock.",
+          "items": {
+            "description": "Lowercase words joined by underscores, with no dots, so it can never equal a diagnosis code. Never reused and never deleted.",
+            "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Prerequisites",
+          "type": "array"
+        },
+        "licence": {
+          "description": "Only when it differs from the chapter's or the pack's.",
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Licence",
+          "type": "string"
+        },
+        "attribution": {
+          "description": "How to credit this element.",
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Attribution",
+          "type": "string"
+        },
+        "source": {
+          "description": "Where this element comes from, as text; never fetched.",
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "kind": {
+          "const": "lesson",
+          "title": "Kind",
+          "type": "string"
+        },
+        "id": {
+          "description": "Unique within the pack; kept when the page moves.",
+          "maxLength": 2000,
+          "minLength": 1,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "fen": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Fen",
+          "type": "string"
+        },
+        "objective": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Objective",
+          "type": "string"
+        },
+        "hints": {
+          "items": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 3,
+          "title": "Hints",
+          "type": "array"
+        },
+        "explanation": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Explanation",
+          "type": "string"
+        },
+        "answers": {
+          "description": "The accepted answers at the first decision point.",
+          "items": {
+            "$ref": "#/$defs/Answer"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "title": "Answers",
+          "type": "array"
+        },
+        "role": {
+          "description": "In a unit: the guided example, or a checkpoint position, which is shown only inside a checkpoint attempt.",
+          "enum": [
+            "example",
+            "checkpoint"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "title",
+        "fen",
+        "objective",
+        "explanation",
+        "answers"
+      ],
+      "title": "UnitLessonPage",
+      "type": "object"
+    },
+    "UnitProsePage": {
+      "additionalProperties": false,
+      "properties": {
+        "concepts": {
+          "description": "Concept-graph IDs of what this element teaches.",
+          "items": {
+            "description": "Lowercase words joined by underscores, with no dots, so it can never equal a diagnosis code. Never reused and never deleted.",
+            "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Concepts",
+          "type": "array"
+        },
+        "prerequisites": {
+          "description": "Concept-graph IDs this element builds on. They advise and never lock.",
+          "items": {
+            "description": "Lowercase words joined by underscores, with no dots, so it can never equal a diagnosis code. Never reused and never deleted.",
+            "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Prerequisites",
+          "type": "array"
+        },
+        "licence": {
+          "description": "Only when it differs from the chapter's or the pack's.",
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Licence",
+          "type": "string"
+        },
+        "attribution": {
+          "description": "How to credit this element.",
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Attribution",
+          "type": "string"
+        },
+        "source": {
+          "description": "Where this element comes from, as text; never fetched.",
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "kind": {
+          "const": "prose",
+          "title": "Kind",
+          "type": "string"
+        },
+        "id": {
+          "description": "Unique within the pack; kept when the page moves.",
+          "maxLength": 2000,
+          "minLength": 1,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "blocks": {
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/TextBlock"
+              },
+              {
+                "$ref": "#/$defs/DiagramBlock"
+              }
+            ]
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "title": "Blocks",
+          "type": "array"
+        },
+        "role": {
+          "const": "introduction",
+          "description": "In a unit: the text that introduces it.",
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "title",
+        "blocks"
+      ],
+      "title": "UnitProsePage",
+      "type": "object"
     }
   },
   "anyOf": [
@@ -637,9 +1077,12 @@
     },
     {
       "$ref": "#/$defs/CoursePackDocument"
+    },
+    {
+      "$ref": "#/$defs/UnitCoursePackDocument"
     }
   ],
   "$id": "https://github.com/spot64-chess/spot64/schemas/lesson-pack.schema.json",
   "title": "Spot64 lesson pack",
-  "description": "A community lesson pack file. Format 1 is a list of one-line lessons; format 2 is a course of chapters, prose pages and lessons with branching answers. Rules that span records (unique IDs, legal positions and lines, known concept IDs, limits) are in docs/lesson-packs.md."
+  "description": "A lesson pack file. Format 1 is a list of one-line lessons; format 2 is a course of chapters, prose pages and lessons with branching answers; format 3 is a format 2 course whose chapters may be units with a checkpoint test. Rules that span records (unique IDs, legal positions and lines, known concept IDs, units, limits) are in docs/lesson-packs.md."
 }

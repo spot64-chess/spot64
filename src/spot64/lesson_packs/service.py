@@ -21,7 +21,7 @@ from sqlmodel import Session, col, select
 from spot64.content.validate import validate_solution_line
 from spot64.learning.exercises.sound_moves import analyze_lesson_source, sound_moves
 from spot64.lesson_packs.models import LessonPack, LessonState, PackLesson, PackState
-from spot64.lesson_packs.schema import Answer, LessonPage, PackLessonDocument
+from spot64.lesson_packs.schema import Answer, LessonPage, PackLessonDocument, course_lesson
 from spot64.providers.stockfish.adapter import EngineAdapter
 from spot64.providers.stockfish.pool import EnginePoolManager
 
@@ -216,8 +216,8 @@ async def verify_pack(engine: Engine, pack_id: UUID, manager: EnginePoolManager 
             for lesson_id, payload in lessons:
                 if not _is_verifying(engine, pack_id):
                     return
-                if format_version == 2:
-                    page = LessonPage.model_validate(payload)
+                if format_version != 1:
+                    page = course_lesson(payload, format_version)
                     try:
                         answers = await _check_course_lesson(
                             engine, pack_id, adapter, page, confirmed

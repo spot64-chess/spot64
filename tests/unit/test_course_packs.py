@@ -140,7 +140,7 @@ def test_format_1_still_reads_as_format_1() -> None:
 @pytest.mark.parametrize(
     ("version", "match"),
     [
-        (3, "format version 3, which this version of Spot64 cannot read"),
+        (4, "format version 4, which this version of Spot64 cannot read"),
         (0, "format version 0, which this version of Spot64 cannot read"),
         ("2", "format_version must be an integer"),
         (2.0, "format_version must be an integer"),

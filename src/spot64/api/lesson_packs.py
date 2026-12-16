@@ -40,6 +40,7 @@ from spot64.lesson_packs.schema import (
     LessonPage,
     PackLessonDocument,
     ProsePage,
+    course_lesson,
     parse_pack,
 )
 from spot64.lesson_packs.service import verify_pack
@@ -619,7 +620,7 @@ def get_lesson(
             ),
         )
     # Play uses the lesson exactly as it was checked; the kept file supplies its chapter.
-    page = LessonPage.model_validate(row.payload)
+    page = course_lesson(row.payload, pack.format_version)
     document = _course(pack)
     chapter = _chapter_of(document, page.id)
     return LessonRead(
@@ -644,7 +645,7 @@ def get_page(
 ) -> ProsePageRead:
     """A prose page is the author's text; it opens once its pack's check has finished."""
     pack = _owned(pack_id, require_authenticated_player(request, session), session)
-    if pack.format_version != 2 or pack.state != "verified":
+    if pack.format_version == 1 or pack.state != "verified":
         raise HTTPException(status_code=404, detail="Prose page of a verified pack not found")
     document = _course(pack)
     found = find_page(document, page_id)
@@ -763,4 +764,4 @@ def check_move(
     pack, row = _playable(pack_id, lesson_id, request, session)
     if pack.format_version == 1:
         return _check_line(PackLessonDocument.model_validate(row.payload), body)
-    return _check_tree(LessonPage.model_validate(row.payload), body)
+    return _check_tree(course_lesson(row.payload, pack.format_version), body)
