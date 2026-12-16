@@ -1,9 +1,21 @@
-"""Bound untrusted pack bytes before parsing; never coerce community content."""
+"""Bound untrusted pack bytes before parsing; never coerce community content.
+
+A pack file is ``format_version`` 1, a flat list of one-line lessons, or 2, a
+course of chapters, prose pages and lessons whose accepted answers branch.
+``parse_pack`` reads the version first and refuses any it does not know; every
+version Spot64 has read stays readable. The JSON Schema of both is stored at
+``schemas/lesson-pack.schema.json`` (regenerate with
+``uv run python -m spot64.lesson_packs.schema``); the rules that span records,
+such as unique IDs, legal positions and known concept IDs, are checked here.
+"""
 
 from __future__ import annotations
 
 import json
+import re
 import unicodedata
+from collections.abc import Iterator
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 import chess
@@ -12,12 +24,28 @@ from pydantic import (
     BaseModel,
     BeforeValidator,
     ConfigDict,
+    Discriminator,
     Field,
+    Tag,
+    TypeAdapter,
     field_validator,
     model_validator,
 )
+from pydantic.json_schema import GenerateJsonSchema, JsonSchemaValue
+from pydantic_core import core_schema
+
+from spot64.learning.concept_graph import ConceptGraph, ConceptId, load_concept_graph
 
 MAX_PACK_BYTES = 512 * 1024
+SCHEMA_PATH = Path(__file__).resolve().parents[3] / "schemas" / "lesson-pack.schema.json"
+SCHEMA_ID = "https://github.com/spot64-chess/spot64/schemas/lesson-pack.schema.json"
+# Format 2 limits. 150 decision points is format 1's most: 50 lessons of 3 moves to find.
+MAX_CHAPTERS = 20
+MAX_PAGES = 200
+MAX_BLOCKS = 50
+MAX_ANSWERS = 4
+MAX_PATH_PLIES = 9
+MAX_DECISIONS = 150
 
 
 def _plain_text(value: str, *, multiline: bool = False) -> str:
@@ -41,13 +69,34 @@ def _multiline(value: str) -> str:
 
 def _format_version(value: object) -> object:
     if type(value) is not int:
-        raise ValueError("format_version must be the integer 1")
+        raise ValueError("format_version must be an integer")
     return value
 
 
 Text = Annotated[str, Field(min_length=1, max_length=2000), AfterValidator(_single_line)]
 LongText = Annotated[str, Field(min_length=1, max_length=2000), AfterValidator(_multiline)]
-Slug = Annotated[Text, Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")]
+# The pattern sits beside the length so the published schema carries it too.
+Slug = Annotated[
+    str,
+    Field(min_length=1, max_length=2000, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$"),
+    AfterValidator(_single_line),
+]
+
+
+def _check_start(fen: str, plies: int) -> None:
+    """A lesson starts on a legal, unfinished position that its longest line cannot draw."""
+    if len(fen.split()) != 6:
+        raise ValueError("FEN must contain all six fields")
+    try:
+        board = chess.Board(fen)
+    except ValueError as error:
+        raise ValueError(f"Invalid FEN: {error}") from error
+    if not board.is_valid():
+        raise ValueError("Invalid chess position")
+    if board.is_game_over(claim_draw=False):
+        raise ValueError("FEN must not be an automatically terminal position")
+    if board.halfmove_clock + plies >= 100:
+        raise ValueError("FEN halfmove clock plus solution length must be below 100")
 
 
 class PackLessonDocument(BaseModel):
@@ -64,18 +113,7 @@ class PackLessonDocument(BaseModel):
 
     @model_validator(mode="after")
     def valid_position(self) -> PackLessonDocument:
-        if len(self.fen.split()) != 6:
-            raise ValueError("FEN must contain all six fields")
-        try:
-            board = chess.Board(self.fen)
-        except ValueError as error:
-            raise ValueError(f"Invalid FEN: {error}") from error
-        if not board.is_valid():
-            raise ValueError("Invalid chess position")
-        if board.is_game_over(claim_draw=False):
-            raise ValueError("FEN must not be an automatically terminal position")
-        if board.halfmove_clock + len(self.solution) >= 100:
-            raise ValueError("FEN halfmove clock plus solution length must be below 100")
+        _check_start(self.fen, len(self.solution))
         return self
 
 
@@ -108,6 +146,308 @@ class LessonPackDocument(BaseModel):
         return self
 
 
+# --- Format 2: courses -----------------------------------------------------------------
+
+_SPDX_ID = re.compile(
+    r"^(?:DocumentRef-[A-Za-z0-9.-]+:)?LicenseRef-[A-Za-z0-9.-]+$|^[A-Za-z0-9.-]+\+?$"
+)
+_SPDX_EXCEPTION = re.compile(r"^[A-Za-z0-9.-]+$")
+_SPDX_OPERATORS = {"AND", "OR", "WITH", "(", ")"}
+# Parentheses nest at most this deep, so parsing a licence stays a short recursion.
+_SPDX_MAX_DEPTH = 8
+
+
+def _spdx_expression(value: str) -> str:
+    """Check SPDX licence expression syntax only; which licence it names is the author's."""
+    tokens = value.replace("(", " ( ").replace(")", " ) ").split()
+    depth = 0
+    for token in tokens:
+        depth += {"(": 1, ")": -1}.get(token, 0)
+        if depth > _SPDX_MAX_DEPTH:
+            raise ValueError(
+                f"Licence expression nests parentheses more than {_SPDX_MAX_DEPTH} deep"
+            )
+    position = 0
+
+    def take(expected: str | None = None) -> str:
+        nonlocal position
+        if position >= len(tokens) or (expected is not None and tokens[position] != expected):
+            raise ValueError
+        position += 1
+        return tokens[position - 1]
+
+    def atom() -> None:
+        if position < len(tokens) and tokens[position] == "(":
+            take("(")
+            either()
+            take(")")
+            return
+        if take() in _SPDX_OPERATORS or not _SPDX_ID.match(tokens[position - 1]):
+            raise ValueError
+        if position < len(tokens) and tokens[position] == "WITH":
+            take("WITH")
+            exception = take()
+            if exception in _SPDX_OPERATORS or not _SPDX_EXCEPTION.match(exception):
+                raise ValueError
+
+    def both() -> None:
+        atom()
+        while position < len(tokens) and tokens[position] == "AND":
+            take("AND")
+            atom()
+
+    def either() -> None:
+        both()
+        while position < len(tokens) and tokens[position] == "OR":
+            take("OR")
+            both()
+
+    try:
+        either()
+        if position != len(tokens):
+            raise ValueError
+    except ValueError:
+        raise ValueError(
+            "Licence must be an SPDX licence expression, such as CC-BY-4.0, "
+            "CC0-1.0 OR MIT, or LicenseRef-… for other terms"
+        ) from None
+    return value
+
+
+Licence = Annotated[Text, AfterValidator(_spdx_expression)]
+Uci = Annotated[str, Field(pattern=r"^[a-h][1-8][a-h][1-8][qrbn]?$")]
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _omitted_not_null(cls, data: object) -> object:
+        if isinstance(data, dict):
+            for key, value in data.items():
+                if value is None:
+                    raise ValueError(f"Omit {key!r} instead of writing null")
+        return data
+
+
+class _Element(_Strict):
+    """A chapter or page: what it teaches and builds on, and its own licence if it differs."""
+
+    concepts: list[ConceptId] = Field(
+        default_factory=list, description="Concept-graph IDs of what this element teaches."
+    )
+    prerequisites: list[ConceptId] = Field(
+        default_factory=list,
+        description="Concept-graph IDs this element builds on. They advise and never lock.",
+    )
+    licence: Licence | None = Field(
+        default=None, description="Only when it differs from the chapter's or the pack's."
+    )
+    attribution: Text | None = Field(default=None, description="How to credit this element.")
+    source: Text | None = Field(
+        default=None, description="Where this element comes from, as text; never fetched."
+    )
+
+    @model_validator(mode="after")
+    def _distinct_concepts(self) -> _Element:
+        for name, ids in (("concepts", self.concepts), ("prerequisites", self.prerequisites)):
+            if len(ids) != len(set(ids)):
+                raise ValueError(f"Repeated concept in {name}")
+        both = set(self.concepts) & set(self.prerequisites)
+        if both:
+            raise ValueError(f"Concept {min(both)!r} is both taught and a prerequisite")
+        return self
+
+
+class Answer(_Strict):
+    """One accepted move at a decision point, and what follows it."""
+
+    id: Slug = Field(description="Unique within its lesson; kept when the tree is reordered.")
+    move: Uci = Field(description="The learner's move in UCI, with a promotion letter if any.")
+    reply: Uci | None = Field(
+        default=None, description="The opponent's reply. Without one, the line ends here."
+    )
+    comment: LongText | None = Field(default=None, description="Shown after the move is played.")
+    then: Annotated[list[Answer], Field(min_length=1, max_length=MAX_ANSWERS)] | None = Field(
+        default=None, description="The accepted answers at the next decision point."
+    )
+
+    @model_validator(mode="after")
+    def _ends_on_a_learner_move(self) -> Answer:
+        if (self.reply is None) != (self.then is None):
+            raise ValueError(
+                "An answer with an opponent 'reply' needs the next decision 'then', and "
+                "'then' needs a 'reply': every line ends on a learner move"
+            )
+        return self
+
+
+def _paths(answers: list[Answer]) -> Iterator[list[Answer]]:
+    for answer in answers:
+        if answer.then is None:
+            yield [answer]
+        else:
+            yield from ([answer, *rest] for rest in _paths(answer.then))
+
+
+def _decisions(answers: list[Answer]) -> int:
+    return 1 + sum(_decisions(answer.then) for answer in answers if answer.then is not None)
+
+
+def path_plies(path: list[Answer]) -> int:
+    return sum(1 if answer.reply is None else 2 for answer in path)
+
+
+class TextBlock(_Strict):
+    text: LongText = Field(description="Plain text, never HTML or markup.")
+
+
+class DiagramBlock(_Strict):
+    fen: Text = Field(description="A legal position shown on a read-only board.")
+    caption: Text | None = None
+
+    @model_validator(mode="after")
+    def _legal_position(self) -> DiagramBlock:
+        if len(self.fen.split()) != 6:
+            raise ValueError("Diagram FEN must contain all six fields")
+        try:
+            board = chess.Board(self.fen)
+        except ValueError as error:
+            raise ValueError(f"Invalid diagram FEN: {error}") from error
+        if not board.is_valid():
+            raise ValueError("Invalid diagram position")
+        return self
+
+
+def _block_kind(value: object) -> str:
+    return "diagram" if isinstance(value, dict) and "fen" in value else "text"
+
+
+# A block with a "fen" is a diagram, any other a text block, so errors name one shape.
+Block = Annotated[
+    Annotated[TextBlock, Tag("text")] | Annotated[DiagramBlock, Tag("diagram")],
+    Discriminator(_block_kind),
+]
+
+
+class ProsePage(_Element):
+    """The author's text and diagrams. It never decides an answer."""
+
+    kind: Literal["prose"]
+    id: Slug = Field(description="Unique within the pack; kept when the page moves.")
+    title: Text
+    blocks: Annotated[list[Block], Field(min_length=1, max_length=MAX_BLOCKS)]
+
+
+class LessonPage(_Element):
+    """A position and the accepted answers the engine must confirm before it opens."""
+
+    kind: Literal["lesson"]
+    id: Slug = Field(description="Unique within the pack; kept when the page moves.")
+    title: Text
+    fen: Text
+    objective: LongText
+    hints: Annotated[list[LongText], Field(max_length=3)] = Field(default_factory=list)
+    explanation: LongText
+    answers: Annotated[list[Answer], Field(min_length=1, max_length=MAX_ANSWERS)] = Field(
+        description="The accepted answers at the first decision point."
+    )
+
+    @model_validator(mode="after")
+    def _bounded_tree(self) -> LessonPage:
+        longest = max(path_plies(path) for path in _paths(self.answers))
+        if longest > MAX_PATH_PLIES:
+            raise ValueError(f"A line of answers must be at most {MAX_PATH_PLIES} plies")
+        _check_start(self.fen, longest)
+        ids: list[str] = []
+        pending = list(self.answers)
+        while pending:
+            answer = pending.pop()
+            ids.append(answer.id)
+            pending.extend(answer.then or ())
+        if len(ids) != len(set(ids)):
+            raise ValueError(f"Repeated answer id in lesson {self.id!r}")
+        for answers in self.decision_points():
+            moves = [answer.move for answer in answers]
+            if len(moves) != len(set(moves)):
+                raise ValueError(f"Repeated accepted move at one decision point of {self.id!r}")
+        return self
+
+    def decision_points(self) -> Iterator[list[Answer]]:
+        pending = [self.answers]
+        while pending:
+            answers = pending.pop()
+            yield answers
+            pending.extend(answer.then for answer in answers if answer.then is not None)
+
+
+Page = Annotated[ProsePage | LessonPage, Field(discriminator="kind")]
+
+
+class Chapter(_Element):
+    id: Slug = Field(description="Unique within the pack.")
+    title: Text
+    pages: Annotated[list[Page], Field(min_length=1, max_length=MAX_PAGES)]
+
+
+class CoursePackDocument(_Strict):
+    """Format 2: a course of chapters, prose pages and lessons with branching answers."""
+
+    format: Literal["spot64-lesson-pack"]
+    format_version: Annotated[Literal[2], BeforeValidator(_format_version)]
+    id: Slug
+    title: Text
+    author: Text
+    licence: Licence = Field(description="Applies to every element that does not set its own.")
+    attribution: Text | None = None
+    version: Text = Field(description="The author's content version, not the format version.")
+    description: LongText | None = None
+    source: Text | None = None
+    chapters: Annotated[list[Chapter], Field(min_length=1, max_length=MAX_CHAPTERS)]
+
+    @model_validator(mode="after")
+    def _pack_limits(self) -> CoursePackDocument:
+        chapter_ids = [chapter.id for chapter in self.chapters]
+        if len(chapter_ids) != len(set(chapter_ids)):
+            raise ValueError("Repeated chapter id")
+        page_ids = [page.id for chapter in self.chapters for page in chapter.pages]
+        if len(page_ids) > MAX_PAGES:
+            raise ValueError(f"A pack has at most {MAX_PAGES} pages")
+        if len(page_ids) != len(set(page_ids)):
+            raise ValueError("Repeated page id")
+        if sum(_decisions(lesson.answers) for _, lesson in self.lessons()) > MAX_DECISIONS:
+            raise ValueError(f"A pack has at most {MAX_DECISIONS} decision points to check")
+        return self
+
+    def lessons(self) -> Iterator[tuple[Chapter, LessonPage]]:
+        for chapter in self.chapters:
+            for page in chapter.pages:
+                if isinstance(page, LessonPage):
+                    yield chapter, page
+
+    def elements(self) -> Iterator[tuple[str, _Element]]:
+        for chapter in self.chapters:
+            yield f"chapter {chapter.id!r}", chapter
+            for page in chapter.pages:
+                yield f"page {page.id!r}", page
+
+
+PackDocument = LessonPackDocument | CoursePackDocument
+
+
+def check_concepts(document: CoursePackDocument, graph: ConceptGraph) -> None:
+    """Refuse unknown concept IDs. Deprecated and retired ones stay: IDs are never deleted."""
+    known = {concept.id for concept in graph.concepts}
+    for label, element in document.elements():
+        for concept_id in (*element.concepts, *element.prerequisites):
+            if concept_id not in known:
+                raise ValueError(
+                    f"The {label} names concept {concept_id!r}, which is not in this version "
+                    f"of Spot64's concept graph ({graph.version})"
+                )
+
+
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     result: dict[str, Any] = {}
     for key, value in pairs:
@@ -121,7 +461,8 @@ def _invalid_constant(value: str) -> None:
     raise ValueError(f"Invalid JSON constant: {value}")
 
 
-def parse_pack(raw: bytes) -> LessonPackDocument:
+def parse_pack(raw: bytes, graph: ConceptGraph | None = None) -> PackDocument:
+    """Read the format version first, then only that version's document."""
     if len(raw) > MAX_PACK_BYTES:
         raise ValueError(f"Lesson pack exceeds {MAX_PACK_BYTES} bytes")
     # Decode explicitly: json.loads(bytes) otherwise also accepts UTF-16/32.
@@ -133,4 +474,56 @@ def parse_pack(raw: bytes) -> LessonPackDocument:
         )
     except (UnicodeError, RecursionError) as error:
         raise ValueError("Lesson pack must be bounded UTF-8 JSON") from error
-    return LessonPackDocument.model_validate(document)
+    if not isinstance(document, dict):
+        raise ValueError("Lesson pack must be a JSON object")
+    version = document.get("format_version")
+    if type(version) is not int:
+        raise ValueError("format_version must be an integer")
+    if version == 1:
+        return LessonPackDocument.model_validate(document)
+    if version == 2:
+        course = CoursePackDocument.model_validate(document)
+        check_concepts(course, load_concept_graph() if graph is None else graph)
+        return course
+    raise ValueError(
+        f"This pack uses format version {version}, which this version of Spot64 cannot read"
+    )
+
+
+class _OmittedNotNull(GenerateJsonSchema):
+    """Optional fields are omitted, never null, so the schema allows no null either."""
+
+    def nullable_schema(self, schema: core_schema.NullableSchema) -> JsonSchemaValue:
+        return self.generate_inner(schema["schema"])
+
+    def default_schema(self, schema: core_schema.WithDefaultSchema) -> JsonSchemaValue:
+        if schema.get("default") is None:
+            return self.generate_inner(schema["schema"])
+        return super().default_schema(schema)
+
+
+def lesson_pack_schema() -> dict[str, Any]:
+    schema: dict[str, Any] = {"$schema": "https://json-schema.org/draft/2020-12/schema"}
+    # The two versions differ in their format_version constant, so exactly one matches.
+    schema.update(TypeAdapter(PackDocument).json_schema(schema_generator=_OmittedNotNull))
+    schema["$id"] = SCHEMA_ID
+    schema["title"] = "Spot64 lesson pack"
+    schema["description"] = (
+        "A community lesson pack file. Format 1 is a list of one-line lessons; format 2 is a "
+        "course of chapters, prose pages and lessons with branching answers. Rules that span "
+        "records (unique IDs, legal positions and lines, known concept IDs, limits) are in "
+        "docs/lesson-packs.md."
+    )
+    return schema
+
+
+def write_schema(path: Path = SCHEMA_PATH) -> None:
+    path.write_text(
+        json.dumps(lesson_pack_schema(), indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+
+
+if __name__ == "__main__":
+    write_schema()

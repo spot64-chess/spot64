@@ -22,7 +22,7 @@ from sqlmodel.sql.expression import SelectOfScalar
 from spot64.api.auth import require_authenticated_player
 from spot64.content.puzzle_practice import lock_puzzle_player
 from spot64.lesson_packs.models import LessonPack, PackLesson
-from spot64.lesson_packs.schema import PackLessonDocument, parse_pack
+from spot64.lesson_packs.schema import LessonPackDocument, PackLessonDocument, parse_pack
 from spot64.lesson_packs.service import verify_pack
 from spot64.persistence.database import get_session
 from spot64.providers.stockfish.pool import EnginePoolManager
@@ -226,6 +226,11 @@ async def install_pack(request: Request, session: Session = Depends(get_session)
     except (ValueError, ValidationError) as error:
         detail = str(error).encode("utf-8", errors="backslashreplace").decode("utf-8")
         raise HTTPException(status_code=422, detail=detail) from None
+    if not isinstance(document, LessonPackDocument):
+        # Courses read and check correctly; installing and playing them follows.
+        raise HTTPException(
+            status_code=422, detail="This version of Spot64 cannot add format 2 packs yet"
+        )
     player_id = _write_owner(request, session)
     if (
         session.exec(
