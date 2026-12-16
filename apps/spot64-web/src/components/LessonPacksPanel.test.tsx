@@ -178,7 +178,7 @@ describe('community courses', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'What mate is' })).toHaveFocus());
     expect(LessonPacksApi.page).toHaveBeenCalledWith('course', 'intro');
     expect(screen.getByText(/Mate ends the game\.\s+The king cannot escape\./)).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Diagram of the position 7k/6Q1/6K1/8/8/8/8/8 b - - 1 1' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Diagram, Black to move. White: king g6; queen g7. Black: king h8.' })).toBeInTheDocument();
     expect(screen.getByText('Mate.')).toBeInTheDocument();
     expect(screen.getByText('Teaches: Checkmate')).toBeInTheDocument();
     expect(screen.getByText('Builds on: Check')).toBeInTheDocument();
