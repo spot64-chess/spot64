@@ -17,7 +17,9 @@ from functools import cache
 from pathlib import Path
 from typing import Literal
 
+from spot64.learning.concept_graph import load_concept_graph
 from spot64.learning.curriculum_models import CheckpointAttempt
+from spot64.learning.diagnosis.trust import TRUSTED_CODES
 from spot64.lesson_packs.schema import (
     UnitChapter,
     UnitCoursePackDocument,
@@ -91,6 +93,18 @@ def pools(
         own=tuple(page for page in positions if unit.is_own(page)),
         review=tuple(page for page in positions if not unit.is_own(page)),
     )
+
+
+def units_for_code(document: UnitCoursePackDocument, code: str) -> list[UnitChapter]:
+    """The units teaching what a trusted diagnosis code is about, through the concept graph.
+
+    Only a code that passed the measured trust gate may lead to a unit: any other
+    raises. A trusted code whose concepts no unit teaches has none, said plainly.
+    """
+    if code not in TRUSTED_CODES:
+        raise ValueError(f"{code!r} is not a trusted diagnosis code, so it suggests no unit")
+    concepts = set(load_concept_graph().linked_concepts("diagnosis_codes", code))
+    return [unit for unit in document.units() if concepts & set(unit.concepts)]
 
 
 def review_places(positions: int, review: int) -> set[int]:
