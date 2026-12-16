@@ -102,6 +102,15 @@ def install(client: TestClient, headers: dict[str, str]) -> dict[str, Any]:
     return finished(client, headers)
 
 
+def lessons_of(pack: dict[str, Any]) -> list[dict[str, Any]]:
+    return [
+        page
+        for chapter in pack["chapters"]
+        for page in chapter["pages"]
+        if page["kind"] == "lesson"
+    ]
+
+
 def snapshot(session: Session) -> dict[str, list[tuple[Any, ...]]]:
     session.expire_all()
     return {
@@ -119,11 +128,11 @@ def test_pack_install_play_ownership_and_uninstall(
     other = register(client, "pack-other")
     pack = install(client, owner)
     assert pack["state"] == "verified"
-    assert {lesson["id"]: lesson["state"] for lesson in pack["lessons"]} == {
+    assert {lesson["id"]: lesson["state"] for lesson in lessons_of(pack)} == {
         "sound": "verified",
         "unsound": "rejected",
     }
-    rejected = next(lesson for lesson in pack["lessons"] if lesson["id"] == "unsound")
+    rejected = next(lesson for lesson in lessons_of(pack) if lesson["id"] == "unsound")
     assert rejected["failing_ply"] == 1
     assert rejected["reason"]
     assert manager.batch_pool.acquisitions == 1
@@ -142,7 +151,7 @@ def test_pack_install_play_ownership_and_uninstall(
         assert response.status_code == missing.status_code == 404
         assert response.json() == missing.json()
     check = base + "/lessons/sound/check"
-    assert client.post(check, json={"ply": 0, "move": "e2e4"}, headers=other).status_code == 404
+    assert client.post(check, json={"move": "e2e4"}, headers=other).status_code == 404
     assert client.get(base + "/lessons/unsound", headers=owner).status_code == 404
     lesson_read = client.get(base + "/lessons/sound", headers=owner).json()
     assert lesson_read["author"] == "Fixture author"
@@ -157,20 +166,24 @@ def test_pack_install_play_ownership_and_uninstall(
     reports = [response.json() for response in responses]
     # The cache header must not let a successful move leak across owners or write a row.
     move_headers = {**owner, "Idempotency-Key": "pack-move-test"}
-    hint = client.post(check, json={"ply": 0, "hint": True}, headers=move_headers)
+    hint = client.post(check, json={"played": [], "hint": True}, headers=move_headers)
     assert hint.status_code == 200 and hint.json()["hints"] == ["Start in the centre."]
-    wrong = client.post(check, json={"ply": 0, "move": "e2e3"}, headers=move_headers)
+    wrong = client.post(check, json={"played": [], "move": "e2e3"}, headers=move_headers)
     assert wrong.status_code == 200 and not wrong.json()["accepted"]
-    first = client.post(check, json={"ply": 0, "move": "e2e4"}, headers=move_headers)
+    first = client.post(check, json={"played": [], "move": "e2e4"}, headers=move_headers)
     assert first.status_code == 200, first.text
     assert first.json()["accepted"] and first.json()["reply"] == "e7e5"
     assert first.json()["ply"] == 2 and not first.json()["complete"]
-    final = client.post(check, json={"ply": 2, "move": "g1f3"}, headers=move_headers)
+    off_line = {"played": ["d2d4", "d7d5"], "move": "g1f3"}
+    assert client.post(check, json=off_line, headers=move_headers).status_code == 422
+    final = client.post(
+        check, json={"played": ["e2e4", "e7e5"], "move": "g1f3"}, headers=move_headers
+    )
     assert final.json()["complete"] and final.json()["explanation"] == "The knight develops."
     assert (
         client.post(
             check,
-            json={"ply": 0, "move": "e2e4"},
+            json={"played": [], "move": "e2e4"},
             headers={**other, "Idempotency-Key": "pack-move-test"},
         ).status_code
         == 404
@@ -202,7 +215,7 @@ def test_pack_bad_files_duplicate_and_unavailable_retry(
         assert snapshot(db_session) == before
     result = install(client, headers)
     assert result["state"] == "unavailable"
-    assert result["lessons"] == []
+    assert result["chapters"] == []
     base = "/v1/lesson-packs/test-pack"
     assert client.get(base + "/lessons/sound", headers=headers).status_code == 404
     before_duplicate = snapshot(db_session)
@@ -265,7 +278,7 @@ def test_saved_pack_file_is_the_added_file_and_lessons_keep_file_order(
     response = client.post("/v1/lesson-packs", content=raw, headers=owner)
     assert response.status_code == 201, response.text
     pack = finished(client, owner)
-    assert [item["id"] for item in pack["lessons"]] == order
+    assert [item["id"] for item in lessons_of(pack)] == order
     assert (pack["format_version"], pack["file_kept"]) == (1, True)
 
     saved = client.get("/v1/lesson-packs/test-pack/file", headers=owner)
@@ -282,7 +295,7 @@ def test_saved_pack_file_is_the_added_file_and_lessons_keep_file_order(
     assert again.status_code == 201, again.text
     reinstalled = finished(client, owner)
     assert reinstalled["sha256"] == pack["sha256"]
-    assert [item["id"] for item in reinstalled["lessons"]] == order
+    assert [item["id"] for item in lessons_of(reinstalled)] == order
 
     # A pack added before Spot64 kept files still plays, but says it cannot be saved.
     db_session.exec(text("UPDATE lessonpack SET original = NULL"))

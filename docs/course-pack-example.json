@@ -1,0 +1,84 @@
+{
+  "format": "spot64-lesson-pack",
+  "format_version": 2,
+  "id": "first-mates-course",
+  "title": "First mates",
+  "author": "Spot64 contributors",
+  "version": "1.0",
+  "licence": "CC0-1.0",
+  "attribution": "Spot64 contributors",
+  "description": "A short course: what checkmate is, two queen mates, a deliberately rejected stalemate answer and a king and rook mate in two with two accepted lines.",
+  "source": "Original composed examples",
+  "chapters": [
+    {
+      "id": "queen-mates",
+      "title": "Mate with the queen",
+      "concepts": ["checkmate"],
+      "pages": [
+        {
+          "kind": "prose",
+          "id": "what-mate-is",
+          "title": "What checkmate is",
+          "concepts": ["checkmate"],
+          "prerequisites": ["check"],
+          "blocks": [
+            {"text": "Checkmate ends the game: the king is in check and has no move that gets it out of check.\nWith a queen next to the enemy king, your own king often protects the queen."},
+            {"fen": "7k/6Q1/6K1/8/8/8/8/8 b - - 1 1", "caption": "Black is checkmated: the queen gives check and the white king protects it."}
+          ]
+        },
+        {
+          "kind": "lesson",
+          "id": "two-queen-mates",
+          "title": "Two ways to mate",
+          "fen": "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1",
+          "objective": "White to move: deliver checkmate.",
+          "concepts": ["checkmate"],
+          "prerequisites": ["check"],
+          "hints": ["Give check where the black king cannot take the queen."],
+          "explanation": "Qg7 and Qf8 both mate: the queen gives check, covers the escape squares, and cannot be taken.",
+          "answers": [
+            {"id": "qg7", "move": "f7g7", "comment": "The king on g6 protects the queen."},
+            {"id": "qf8", "move": "f7f8", "comment": "The queen covers the whole back rank."}
+          ]
+        },
+        {
+          "kind": "lesson",
+          "id": "rejected-stalemate",
+          "title": "Rejected stalemate example",
+          "fen": "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1",
+          "objective": "White to move: deliver checkmate.",
+          "concepts": ["stalemate"],
+          "prerequisites": ["checkmate"],
+          "explanation": "Qe6 is legal but stalemates Black instead of winning. This lesson must be rejected.",
+          "answers": [
+            {"id": "qg7", "move": "f7g7"},
+            {"id": "qe6", "move": "f7e6", "comment": "This accepted answer is wrong on purpose."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rook-mates",
+      "title": "Mate with the rook",
+      "concepts": ["basic_mates"],
+      "licence": "CC-BY-4.0",
+      "attribution": "Spot64 contributors, rook chapter",
+      "pages": [
+        {
+          "kind": "lesson",
+          "id": "king-and-rook",
+          "title": "Drive the king to the corner",
+          "fen": "k7/8/2K5/8/8/8/8/7R w - - 0 1",
+          "objective": "White to move: mate in two.",
+          "concepts": ["basic_mates"],
+          "prerequisites": ["checkmate"],
+          "explanation": "Your king takes the squares next to the black king, which must step along the edge; then the rook mates on the edge.",
+          "answers": [
+            {"id": "kb6", "move": "c6b6", "reply": "a8b8", "then": [{"id": "rh8", "move": "h1h8"}]},
+            {"id": "kc7", "move": "c6c7", "reply": "a8a7", "then": [{"id": "ra1", "move": "h1a1"}]}
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -106,8 +106,8 @@ export function LessonPacksPanel() {
       <p className="meta">By {pack.author} · Licence: {pack.licence} · Version {pack.version}</p>
       {pack.description && <p>{pack.description}</p>}
       <p role="status">{stateLabel(pack.state)}{pack.reason ? `: ${pack.reason}` : ''}</p>
-      {pack.state !== 'unavailable' && <ul aria-label={`${pack.title} lessons`}>{pack.lessons.map(item => <li key={item.id}>
-        <span>{item.title}: {stateLabel(item.state)}{item.failing_ply !== null ? `, problem at solution move ${item.failing_ply}` : ''}{item.reason ? `. ${item.reason}` : ''}</span>{' '}
+      {pack.state !== 'unavailable' && <ul aria-label={`${pack.title} lessons`}>{pack.chapters.flatMap(chapter => chapter.pages).filter(page => page.kind === 'lesson').map(item => <li key={item.id}>
+        <span>{item.title}: {stateLabel(item.state ?? 'pending')}{item.failing_ply !== null ? `, problem at solution move ${item.failing_ply}` : ''}{item.reason ? `. ${item.reason}` : ''}</span>{' '}
         {pack.state === 'verified' && item.state === 'verified' && <Button ref={button => { const key = `${pack.id}/${item.id}`; if (button) openButtons.current.set(key, button); else openButtons.current.delete(key); }} disabled={busy} onClick={() => { void act(async () => setLesson(await LessonPacksApi.lesson(pack.id, item.id)), false); }}>Open {item.title}</Button>}
       </li>)}</ul>}
       <Rules title="Source and installation">

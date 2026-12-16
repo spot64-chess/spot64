@@ -8,20 +8,23 @@ import { Button, Panel } from './Primitives';
 import './Study.css';
 
 export function PackLessonPlayer({ lesson, onClose }: { lesson: LessonRead; onClose: () => void }) {
-  const [position, setPosition] = useState<PackCheckRead>({ accepted: false, fen: lesson.fen, ply: 0, reply: null, complete: false, hints: [], explanation: null });
+  const [position, setPosition] = useState<PackCheckRead>({ accepted: false, fen: lesson.fen, ply: 0, reply: null, complete: false, hints: [], explanation: null, answer: null, comment: null, also_accepted: [] });
+  // The moves played so far: the server walks the lesson from its start on every check.
+  const played = useRef<string[]>([]);
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
   const [message, setMessage] = useState<ReactNode>('');
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, []);
-  async function check(input: Omit<PackCheckCreate, 'ply'>) {
+  async function check(input: Omit<PackCheckCreate, 'played'>) {
     if (locked.current || position.complete) return;
     locked.current = true;
     setBusy(true);
     setMessage('');
     try {
-      const result = await LessonPacksApi.check(lesson.pack_id, lesson.id, { ply: position.ply, ...input });
+      const result = await LessonPacksApi.check(lesson.pack_id, lesson.id, { played: played.current, ...input });
+      if (result.accepted && input.move) played.current = [...played.current, input.move, ...(result.reply ? [result.reply] : [])];
       setPosition(previous => ({ ...result, hints: result.hints.length > 0 ? result.hints : previous.hints }));
       if (input.move) setMessage(result.accepted ? result.complete ? 'Lesson complete.' : 'Correct. Keep going.' : 'That is not the lesson’s move. Try again.');
     } catch (error) { setMessage(errorNotice(error, 'check the move')); }

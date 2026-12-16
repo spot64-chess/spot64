@@ -24,9 +24,9 @@ describe('lesson pack platform boundary', () => {
     expect(apiFetch).toHaveBeenLastCalledWith('/v1/lesson-packs/pack%2Fid/retry', { method: 'POST', headers: { Authorization: 'Bearer owner-token' } });
     await LessonPacksApi.lesson('pack/id', 'lesson/id');
     expect(apiFetch).toHaveBeenLastCalledWith('/v1/lesson-packs/pack%2Fid/lessons/lesson%2Fid', { method: 'GET', headers: { Authorization: 'Bearer owner-token' } });
-    await LessonPacksApi.check('pack/id', 'lesson/id', { ply: 0, hint: true });
+    await LessonPacksApi.check('pack/id', 'lesson/id', { played: ['e2e4', 'e7e5'], hint: true });
     expect(apiFetch).toHaveBeenLastCalledWith('/v1/lesson-packs/pack%2Fid/lessons/lesson%2Fid/check', {
-      method: 'POST', headers: { Authorization: 'Bearer owner-token', 'Content-Type': 'application/json' }, body: JSON.stringify({ ply: 0, hint: true }),
+      method: 'POST', headers: { Authorization: 'Bearer owner-token', 'Content-Type': 'application/json' }, body: JSON.stringify({ played: ['e2e4', 'e7e5'], hint: true }),
     });
   });
   it('rejects excessive bytes without making a request', async () => {

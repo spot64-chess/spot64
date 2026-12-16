@@ -46,7 +46,7 @@ validation, leaving installed packs unchanged.
 
 ### Format 2: courses
 
-Installing format 2 packs arrives together with checking every accepted answer; until then Spot64 refuses them with a message.
+See [the example course](course-pack-example.json): a prose page, a lesson with two accepted mates, a lesson whose second accepted answer stalemates on purpose and must be rejected, and a mate in two with two accepted lines in a chapter under its own licence.
 
 ```json
 {
@@ -85,5 +85,9 @@ The top-level object has `format`, `format_version` (the integer `2`), `id` (a s
 **Licences.** The pack's `licence` applies to everything in it, and a chapter or page may set its own `licence`, `attribution` and `source` when they differ; a page without them takes its chapter's, then the pack's. In format 2 a licence is an [SPDX licence expression](https://spdx.github.io/spdx-spec/v2.3/SPDX-license-expressions/), such as `CC-BY-4.0`, `CC0-1.0 OR MIT` or `LicenseRef-…` for other terms. Spot64 checks its syntax and shows it as the author wrote it; it does not judge licences. A position taken from a real game names the game in `source` as text: format 2 embeds no game scores or images.
 
 **Limits.** 512 KiB for the file, 20 chapters, 200 pages, 50 blocks per prose page, 4 answers per decision point, 9 plies on any line of a lesson (5 moves to find), 150 decision points to check in the pack, 3 hints per lesson and 2,000 characters per string. The starting position's halfmove clock plus the longest line must be below 100, and the start must not already be finished, as in format 1.
+
+**Checking.** When a course is added, Spot64 walks every lesson's tree. Each accepted answer is verified only when every move to find from the lesson's start through that answer is among the engine's good moves and every reply is legal; otherwise it is rejected with the first failing move (1 is the lesson's first move) and the reason, and so are the answers that follow it. A lesson can be opened only when every one of its answers is verified: one rejected answer makes the whole lesson **Not usable**, naming that answer. A position reached in several lessons is searched once. An interrupted check or **Retry** clears every answer's result and checks again; nothing is trusted from a check that did not finish.
+
+**Playing.** Any accepted answer at a decision point is correct; the app then plays that answer's reply and shows its comment. A legal move that is not an accepted answer is refused, as in format 1. When a line ends, the explanation appears together with the other accepted answers at each decision point passed. Prose pages open once the pack's check has finished; they are the author's text and decide nothing.
 
 **Refused files.** Unknown fields (including `signature`: packs are not signed), `null` in place of an omitted field, type coercion, repeated IDs, an invalid position, a licence that is not an SPDX expression, an unknown concept ID or a limit exceeded refuse the whole file and change nothing. An illegal move in an answer does not refuse the file; it rejects that lesson when the pack is checked.

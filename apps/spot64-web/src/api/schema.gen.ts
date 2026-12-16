@@ -684,8 +684,31 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Check Move */
+        /**
+         * Check Move
+         * @description Stateless: the client sends the moves played so far, the server walks the lesson.
+         */
         post: operations["check_move_v1_lesson_packs__pack_id__lessons__lesson_id__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lesson-packs/{pack_id}/pages/{page_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Page
+         * @description A prose page is the author's text; it opens once its pack's check has finished.
+         */
+        get: operations["get_page_v1_lesson_packs__pack_id__pages__page_id__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1623,6 +1646,17 @@ export interface components {
             /** Scored Moves */
             scored_moves: number;
         };
+        /** AlternativeRead */
+        AlternativeRead: {
+            /** Comment */
+            comment: string | null;
+            /** Move */
+            move: string;
+            /** Ply */
+            ply: number;
+            /** San */
+            san: string;
+        };
         /** AnalysisExplanationClaim */
         AnalysisExplanationClaim: {
             /** Evidence Ref */
@@ -1774,6 +1808,15 @@ export interface components {
             scored: boolean;
             /** Success */
             success: boolean;
+        };
+        /** BlockRead */
+        BlockRead: {
+            /** Caption */
+            caption: string | null;
+            /** Fen */
+            fen: string | null;
+            /** Text */
+            text: string | null;
         };
         /**
          * BlockingGameRead
@@ -1940,6 +1983,15 @@ export interface components {
              */
             status: "centipawns";
         };
+        /** ChapterRead */
+        ChapterRead: {
+            /** Id */
+            id: string | null;
+            /** Pages */
+            pages: components["schemas"]["PageStateRead"][];
+            /** Title */
+            title: string | null;
+        };
         /** CoachDashboard */
         CoachDashboard: {
             /** Coach Id */
@@ -2007,6 +2059,32 @@ export interface components {
             fen_a: string;
             /** Fen B */
             fen_b: string;
+        };
+        /** ConceptNameRead */
+        ConceptNameRead: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * ConceptRead
+         * @description A concept as the shipped graph has it now; a pointer is never followed on its own.
+         */
+        ConceptRead: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Prefer */
+            prefer: components["schemas"]["ConceptNameRead"][];
+            /** Replaced By */
+            replaced_by: components["schemas"]["ConceptNameRead"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "deprecated" | "retired";
         };
         /** CriticalInterruptionRead */
         CriticalInterruptionRead: {
@@ -3145,16 +3223,23 @@ export interface components {
         LessonRead: {
             /** Author */
             author: string;
+            /** Chapter Title */
+            chapter_title: string | null;
+            /** Concepts */
+            concepts: components["schemas"]["ConceptRead"][];
             /** Fen */
             fen: string;
             /** Id */
             id: string;
+            licence: components["schemas"]["LicenceRead"];
             /** Objective */
             objective: string;
             /** Pack Id */
             pack_id: string;
             /** Pack Title */
             pack_title: string;
+            /** Prerequisites */
+            prerequisites: components["schemas"]["PrerequisiteRead"][];
             /** Themes */
             themes: string[];
             /** Title */
@@ -3179,18 +3264,22 @@ export interface components {
             source: components["schemas"]["Source"];
             verification: components["schemas"]["Verification"];
         } & (unknown & unknown & unknown);
-        /** LessonStateRead */
-        LessonStateRead: {
-            /** Failing Ply */
-            failing_ply: number | null;
-            /** Id */
-            id: string;
-            /** Reason */
-            reason: string | null;
-            /** State */
-            state: string;
-            /** Title */
-            title: string;
+        /**
+         * LicenceRead
+         * @description The author's declaration that applies, worked out for display, never written back.
+         */
+        LicenceRead: {
+            /** Attribution */
+            attribution: string | null;
+            /** Licence */
+            licence: string;
+            /**
+             * Licence From
+             * @enum {string}
+             */
+            licence_from: "page" | "chapter" | "pack";
+            /** Source */
+            source: string | null;
         };
         /**
          * LineEvaluationChange
@@ -3362,8 +3451,8 @@ export interface components {
             hint?: boolean;
             /** Move */
             move?: string | null;
-            /** Ply */
-            ply: number;
+            /** Played */
+            played?: string[];
         };
         /** MoveFacts */
         MoveFacts: {
@@ -3421,6 +3510,12 @@ export interface components {
         MoveRead: {
             /** Accepted */
             accepted: boolean;
+            /** Also Accepted */
+            also_accepted: components["schemas"]["AlternativeRead"][];
+            /** Answer */
+            answer: string | null;
+            /** Comment */
+            comment: string | null;
             /** Complete */
             complete: boolean;
             /** Explanation */
@@ -3631,8 +3726,12 @@ export interface components {
         };
         /** PackRead */
         PackRead: {
+            /** Attribution */
+            attribution: string | null;
             /** Author */
             author: string;
+            /** Chapters */
+            chapters: components["schemas"]["ChapterRead"][];
             /** Description */
             description: string | null;
             /** File Kept */
@@ -3646,8 +3745,6 @@ export interface components {
              * Format: date-time
              */
             installed_at: string;
-            /** Lessons */
-            lessons: components["schemas"]["LessonStateRead"][];
             /** Licence */
             licence: string;
             /** Reason */
@@ -3662,6 +3759,33 @@ export interface components {
             title: string;
             /** Version */
             version: string;
+        };
+        /** PageLinkRead */
+        PageLinkRead: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+        };
+        /** PageStateRead */
+        PageStateRead: {
+            /** Failing Answer */
+            failing_answer: string | null;
+            /** Failing Ply */
+            failing_ply: number | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "prose" | "lesson";
+            /** Reason */
+            reason: string | null;
+            /** State */
+            state: string | null;
+            /** Title */
+            title: string;
         };
         /** PaginatedResponse[GameRead] */
         PaginatedResponse_GameRead_: {
@@ -4203,6 +4327,24 @@ export interface components {
             /** Side To Move */
             side_to_move: string;
         };
+        /** PrerequisiteRead */
+        PrerequisiteRead: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Prefer */
+            prefer: components["schemas"]["ConceptNameRead"][];
+            /** Replaced By */
+            replaced_by: components["schemas"]["ConceptNameRead"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "deprecated" | "retired";
+            /** Taught In */
+            taught_in: components["schemas"]["PageLinkRead"][];
+        };
         /** ProfileInsightsRead */
         ProfileInsightsRead: {
             /** Colours */
@@ -4249,6 +4391,28 @@ export interface components {
              * Format: date-time
              */
             reset_at: string;
+        };
+        /** ProsePageRead */
+        ProsePageRead: {
+            /** Author */
+            author: string;
+            /** Blocks */
+            blocks: components["schemas"]["BlockRead"][];
+            /** Chapter Title */
+            chapter_title: string;
+            /** Concepts */
+            concepts: components["schemas"]["ConceptRead"][];
+            /** Id */
+            id: string;
+            licence: components["schemas"]["LicenceRead"];
+            /** Pack Id */
+            pack_id: string;
+            /** Pack Title */
+            pack_title: string;
+            /** Prerequisites */
+            prerequisites: components["schemas"]["PrerequisiteRead"][];
+            /** Title */
+            title: string;
         };
         /** PuzzleDailyRead */
         PuzzleDailyRead: {
@@ -6598,6 +6762,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MoveRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_page_v1_lesson_packs__pack_id__pages__page_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pack_id: string;
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProsePageRead"];
                 };
             };
             /** @description Validation Error */
