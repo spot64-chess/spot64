@@ -1,0 +1,78 @@
+"""Format 3 courses through the API: install, check, open a unit's pages and save the file."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from hashlib import sha256
+from typing import Any
+
+import chess
+import pytest
+from fastapi.testclient import TestClient
+
+from spot64.api.app import app
+from spot64.chess.analysis.models import EngineAnalysis
+from tests.integration.test_course_packs import install, register
+from tests.unit.test_unit_packs import course, raw
+
+EXAMPLE = "4k3/8/8/8/8/8/8/R3K3 w - - 0 1"
+BASE = "/v1/lesson-packs/units"
+
+
+class Adapter:
+    async def analyze_position(self, fen: str, **kwargs: Any) -> EngineAnalysis:
+        await asyncio.sleep(0)
+        sound = "a1a8" if fen == EXAMPLE else "e1e2"
+        worse = next(m.uci() for m in chess.Board(fen).legal_moves if m.uci() != sound)
+        return EngineAnalysis(
+            config=kwargs,
+            raw_result=[{"pv": [sound], "score_cp": 900}, {"pv": [worse], "score_cp": -900}],
+        )
+
+
+class Pool:
+    @asynccontextmanager
+    async def acquire(self) -> AsyncIterator[Adapter]:
+        yield Adapter()
+
+
+class Manager:
+    batch_pool = Pool()
+
+
+@pytest.fixture(autouse=True)
+def scripted_engine(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(app.state, "engine_pool_manager", Manager())
+
+
+def test_a_unit_course_installs_checks_and_opens_its_pages(client: TestClient) -> None:
+    owner = register(client, "unit-owner")
+    file = raw(course())
+    pack = install(client, owner, file)
+    assert pack["state"] == "verified"
+    assert pack["format_version"] == 3
+    states = {
+        page["id"]: page["state"] for chapter in pack["chapters"] for page in chapter["pages"]
+    }
+    assert states["check-intro"] is None
+    assert states["check-example"] == "verified"
+
+    intro = client.get(f"{BASE}/pages/check-intro", headers=owner)
+    assert intro.status_code == 200, intro.text
+    assert intro.json()["blocks"] == [{"text": "Read this first.", "fen": None, "caption": None}]
+
+    lesson = client.get(f"{BASE}/lessons/check-example", headers=owner)
+    assert lesson.status_code == 200, lesson.text
+    assert [concept["id"] for concept in lesson.json()["concepts"]] == []
+    played = client.post(
+        f"{BASE}/lessons/check-example/check", json={"move": "a1a8"}, headers=owner
+    )
+    assert played.status_code == 200, played.text
+    assert played.json()["accepted"] is True
+    assert played.json()["complete"] is True
+
+    saved = client.get(f"{BASE}/file", headers=owner)
+    assert saved.content == file
+    assert sha256(saved.content).hexdigest() == pack["sha256"]
