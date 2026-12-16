@@ -76,3 +76,32 @@ def test_a_unit_course_installs_checks_and_opens_its_pages(client: TestClient) -
     saved = client.get(f"{BASE}/file", headers=owner)
     assert saved.content == file
     assert sha256(saved.content).hexdigest() == pack["sha256"]
+
+
+def test_checkpoint_positions_are_checked_but_never_listed_or_opened(client: TestClient) -> None:
+    owner = register(client, "unit-hider")
+    value = course()
+    # The second unit's example builds on what the first unit's checkpoint positions test.
+    value["chapters"][1]["pages"][1]["prerequisites"] = ["check"]
+    pack = install(client, owner, raw(value))
+    assert pack["state"] == "verified"
+    assert [
+        (chapter["id"], [page["id"] for page in chapter["pages"]]) for chapter in pack["chapters"]
+    ] == [
+        ("check", ["check-intro", "check-example"]),
+        ("checkmate", ["checkmate-intro", "checkmate-example"]),
+    ]
+    # Their check results are counted, without their boards or titles.
+    assert [chapter["checkpoint"] for chapter in pack["chapters"]] == [
+        {"positions": 3, "confirmed": 3, "rejected": []},
+        {"positions": 3, "confirmed": 3, "rejected": []},
+    ]
+    for page in ("check-c0", "checkmate-r0"):
+        opened = client.get(f"{BASE}/lessons/{page}", headers=owner)
+        assert opened.status_code == 404, opened.text
+        played = client.post(f"{BASE}/lessons/{page}/check", json={"move": "e1e2"}, headers=owner)
+        assert played.status_code == 404, played.text
+        assert client.get(f"{BASE}/pages/{page}", headers=owner).status_code == 404
+    example = client.get(f"{BASE}/lessons/checkmate-example", headers=owner).json()
+    # Only checkpoint positions name 'check' in this pack, so no page is offered for it.
+    assert [(p["id"], p["taught_in"]) for p in example["prerequisites"]] == [("check", [])]

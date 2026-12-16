@@ -22,6 +22,7 @@ from spot64.lesson_packs.schema import (
     CoursePackDocument,
     LessonPage,
     ProsePage,
+    UnitLessonPage,
     parse_pack,
 )
 
@@ -89,13 +90,18 @@ def find_page(
     return None
 
 
+def is_checkpoint(page: ProsePage | LessonPage) -> bool:
+    """A format 3 checkpoint position, shown only inside a checkpoint attempt."""
+    return isinstance(page, UnitLessonPage) and page.role == "checkpoint"
+
+
 def teaching_pages(document: CoursePackDocument, concept_id: str) -> list[ProsePage | LessonPage]:
-    """The pages of this pack that teach a concept, in file order."""
+    """The pages of this pack that teach a concept, in file order; never a checkpoint position."""
     return [
         page
         for chapter in document.chapters
         for page in chapter.pages
-        if concept_id in page.concepts
+        if concept_id in page.concepts and not is_checkpoint(page)
     ]
 
 

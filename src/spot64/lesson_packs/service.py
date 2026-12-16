@@ -1,17 +1,18 @@
 """Verify a pack with one borrowed engine, without writing trusted learning data.
 
-Format 1 lessons are one line, checked move by move. A format 2 lesson is a
-tree of accepted answers: every move to find in every answer must be among the
-engine's sound moves, and each position is analysed once per pack. A lesson is
-verified only when all of its answers are, and its state and every answer's
-result are written together, so an interrupted check never leaves a lesson
-verified with an answer unchecked.
+Format 1 lessons are one line, checked move by move. A format 2 or 3 lesson is
+a tree of accepted answers: every move to find in every answer must be among the
+engine's sound moves, and each position is analysed once per pack. A format 3
+checkpoint position must also accept every sound move, so a test never marks a
+good move wrong. A lesson is verified only when all of its answers are, and its
+state and every answer's result are written together, so an interrupted check
+never leaves a lesson verified with an answer unchecked.
 """
 
 from __future__ import annotations
 
 import asyncio
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 import chess
@@ -19,13 +20,35 @@ from sqlalchemy import Engine, update
 from sqlmodel import Session, col, select
 
 from spot64.content.validate import validate_solution_line
-from spot64.learning.exercises.sound_moves import analyze_lesson_source, sound_moves
+from spot64.learning.exercises.sound_moves import (
+    analyze_lesson_source,
+    sound_moves,
+    sound_set_status,
+)
 from spot64.lesson_packs.models import LessonPack, LessonState, PackLesson, PackState
-from spot64.lesson_packs.schema import Answer, LessonPage, PackLessonDocument, course_lesson
+from spot64.lesson_packs.schema import (
+    Answer,
+    LessonPage,
+    PackLessonDocument,
+    UnitLessonPage,
+    course_lesson,
+)
 from spot64.providers.stockfish.adapter import EngineAdapter
 from spot64.providers.stockfish.pool import EnginePoolManager
 
 UNCONFIRMED = "The engine does not confirm this move as a good move"
+TOO_MANY_GOOD_MOVES = (
+    "Too many good moves for a test: the engine rates more moves as good than it can list"
+)
+UNSCORED_LINES = (
+    "The engine did not score every move it found, so the good moves for a test are unknown"
+)
+# A position's sound moves, and whether they are all of them.
+Confirmed = dict[str, tuple[list[chess.Move], Literal["complete", "unscored", "too_many"]]]
+
+
+def _also_good(san: str) -> str:
+    return f"The engine also rates {san} as good; a checkpoint must accept every good move"
 
 
 def _reset_lessons(session: Session, pack_id: UUID) -> None:
@@ -148,9 +171,14 @@ async def _check_course_lesson(
     pack_id: UUID,
     adapter: EngineAdapter,
     lesson: LessonPage,
-    confirmed: dict[str, list[chess.Move]],
-) -> list[dict[str, Any]]:
-    """One result per answer, in file order; ``confirmed`` caches each position's sound moves."""
+    confirmed: Confirmed,
+) -> tuple[list[dict[str, Any]], tuple[int, str] | None]:
+    """One result per answer, in file order, and what else rejects the whole lesson.
+
+    ``confirmed`` caches each position's sound moves. A checkpoint position whose
+    answers are all verified is still rejected when the engine rates a move it
+    does not accept as good, or rates more moves as good than its search can list.
+    """
     results: list[dict[str, Any]] = []
 
     async def decide(
@@ -164,8 +192,9 @@ async def _check_course_lesson(
             if fen not in confirmed:
                 if not _is_verifying(engine, pack_id):
                     raise _Stopped
-                confirmed[fen] = sound_moves(board, await analyze_lesson_source(adapter, fen))
-            sound = confirmed[fen]
+                analysis = await analyze_lesson_source(adapter, fen)
+                confirmed[fen] = (sound_moves(board, analysis), sound_set_status(board, analysis))
+            sound = confirmed[fen][0]
         for answer in answers:
             own = failure
             after = board.copy(stack=False)
@@ -190,8 +219,19 @@ async def _check_course_lesson(
                     inherited = (own[0], f"Follows the rejected answer {answer.id!r}")
                 await decide(after, answer.then, ply + 2, inherited)
 
-    await decide(chess.Board(lesson.fen), lesson.answers, 0, None)
-    return results
+    start = chess.Board(lesson.fen)
+    await decide(start, lesson.answers, 0, None)
+    checkpoint = isinstance(lesson, UnitLessonPage) and lesson.role == "checkpoint"
+    if not checkpoint or any(result["state"] == "rejected" for result in results):
+        return results, None
+    sound, status = confirmed[start.fen()]
+    if status != "complete":
+        return results, (1, TOO_MANY_GOOD_MOVES if status == "too_many" else UNSCORED_LINES)
+    accepted = {answer.move for answer in lesson.answers}
+    missing = [move for move in sound if move.uci() not in accepted]
+    if missing:
+        return results, (1, _also_good(start.san(missing[0])))
+    return results, None
 
 
 async def verify_pack(engine: Engine, pack_id: UUID, manager: EnginePoolManager | None) -> None:
@@ -212,26 +252,28 @@ async def verify_pack(engine: Engine, pack_id: UUID, manager: EnginePoolManager 
     try:
         async with manager.batch_pool.acquire() as adapter:
             acquired = True
-            confirmed: dict[str, list[chess.Move]] = {}
+            confirmed: Confirmed = {}
             for lesson_id, payload in lessons:
                 if not _is_verifying(engine, pack_id):
                     return
                 if format_version != 1:
                     page = course_lesson(payload, format_version)
                     try:
-                        answers = await _check_course_lesson(
+                        answers, failure = await _check_course_lesson(
                             engine, pack_id, adapter, page, confirmed
                         )
                     except _Stopped:
                         return
                     rejected = next((a for a in answers if a["state"] == "rejected"), None)
+                    if rejected is not None:
+                        failure = (rejected["failing_ply"], rejected["reason"])
                     if not _store_result(
                         engine,
                         pack_id,
                         lesson_id,
-                        "verified" if rejected is None else "rejected",
-                        None if rejected is None else rejected["failing_ply"],
-                        None if rejected is None else rejected["reason"],
+                        "verified" if failure is None else "rejected",
+                        None if failure is None else failure[0],
+                        None if failure is None else failure[1],
                         answers,
                     ):
                         return

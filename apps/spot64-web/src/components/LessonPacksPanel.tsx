@@ -37,6 +37,16 @@ function pageState(page: PackPage): string {
   return `${stateLabel(page.state ?? 'pending')}${where}${page.reason ? `. ${page.reason}` : ''}`;
 }
 
+/** A unit's checkpoint positions as checked: counts and reasons only, so no position is seen before a checkpoint shows it. */
+function CheckpointCheck({ title, check }: { title: string; check: NonNullable<PackRead['chapters'][number]['checkpoint']> }) {
+  return <>
+    <p>Checkpoint positions: {check.confirmed} of {check.positions} confirmed. They stay hidden until a checkpoint shows them.</p>
+    {check.rejected.length > 0 && <ul aria-label={`${title}: checkpoint positions not usable`}>{check.rejected.map(item => <li key={item.id}>
+      Position {item.number}: {stateLabel('rejected')}{item.reason ? `. ${item.reason}` : ''}
+    </li>)}</ul>}
+  </>;
+}
+
 /** Save the pack's kept file under its pack id, byte for byte as it was added. */
 async function savePackFile(pack: PackRead) {
   const url = URL.createObjectURL(await LessonPacksApi.file(pack.id));
@@ -151,6 +161,7 @@ export function LessonPacksPanel() {
           <span>{item.title}: {pageState(item)}</span>{' '}
           {openable(pack, item) && <Button ref={button => { const key = `${pack.id}/${item.id}`; if (button) openButtons.current.set(key, button); else openButtons.current.delete(key); }} disabled={busy} onClick={() => openPage(pack, item.id)}>{item.kind === 'prose' ? 'Read' : 'Open'} {item.title}</Button>}
         </li>)}</ul>
+        {chapter.checkpoint && <CheckpointCheck title={chapter.title ?? ''} check={chapter.checkpoint} />}
       </section>)}
       <Rules title="Source and installation">
         <p title={pack.sha256}>SHA-256: {pack.sha256.slice(0, 12)} · Installed: {new Date(pack.installed_at).toLocaleString()}</p>

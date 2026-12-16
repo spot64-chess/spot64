@@ -1985,12 +1985,25 @@ export interface components {
         };
         /** ChapterRead */
         ChapterRead: {
+            checkpoint: components["schemas"]["CheckpointCheckRead"] | null;
             /** Id */
             id: string | null;
             /** Pages */
             pages: components["schemas"]["PageStateRead"][];
             /** Title */
             title: string | null;
+        };
+        /**
+         * CheckpointCheckRead
+         * @description A unit's checkpoint check: counts and reasons, never boards, so positions stay unseen.
+         */
+        CheckpointCheckRead: {
+            /** Confirmed */
+            confirmed: number;
+            /** Positions */
+            positions: number;
+            /** Rejected */
+            rejected: components["schemas"]["RejectedPositionRead"][];
         };
         /** CoachDashboard */
         CoachDashboard: {
@@ -4696,6 +4709,15 @@ export interface components {
                 number,
                 number
             ] | null;
+        };
+        /** RejectedPositionRead */
+        RejectedPositionRead: {
+            /** Id */
+            id: string;
+            /** Number */
+            number: number;
+            /** Reason */
+            reason: string | null;
         };
         /** RemainingChecks */
         RemainingChecks: {
