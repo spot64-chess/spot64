@@ -440,7 +440,9 @@ def _practice(
     return links
 
 
-def _read_path_state(player_id: str, pack: LessonPack, session: Session) -> PathRead:
+def _read_path_state(
+    player_id: str, pack: LessonPack, session: Session, diagnoses: _Diagnoses
+) -> PathRead:
     document = _document(pack)
     usable = _usable(pack, session)
     attempts = _attempts(player_id, session)
@@ -451,7 +453,6 @@ def _read_path_state(player_id: str, pack: LessonPack, session: Session) -> Path
         for row in session.exec(select(PackLesson).where(PackLesson.pack_id == pack.id)).all()
     }
     now = _now()
-    diagnoses = _diagnoses(player_id, session)
     passed_units = {attempt.unit_id for attempt in attempts if attempt.state == "passed"}
     units = document.units()
     reads: list[UnitRead] = []
@@ -558,8 +559,11 @@ def _position_read(
 
 
 def _attempt_read(
-    attempt: CheckpointAttempt, pack: LessonPack, session: Session
+    attempt: CheckpointAttempt, pack: LessonPack, session: Session, diagnoses: _Diagnoses | None
 ) -> CheckpointAttemptRead:
+    """The attempt; ``diagnoses`` are needed once it has failed, for its practice links."""
+    if attempt.state == "failed" and diagnoses is None:
+        raise RuntimeError("A failed attempt's practice links need the player's diagnoses")
     document = _document(pack) if pack.sha256 == attempt.pack_sha256 else None
     rows = list(
         session.exec(
@@ -593,7 +597,7 @@ def _attempt_read(
             else None
         ),
         practice=(
-            _practice(unit, source_themes(session), _diagnoses(attempt.player_id, session))
+            _practice(unit, source_themes(session), cast(_Diagnoses, diagnoses))
             if unit is not None and attempt.state == "failed"
             else []
         ),
@@ -617,7 +621,7 @@ def read_foundations(request: Request, session: Session = Depends(get_session)) 
     if pack is None:
         raise HTTPException(status_code=404, detail=NOT_OPENED)
     _refuse_added_pack(pack)
-    return _read_path_state(player_id, pack, session)
+    return _read_path_state(player_id, pack, session, _diagnoses(player_id, session))
 
 
 @router.post("", response_model=PathRead)
@@ -626,8 +630,14 @@ async def open_foundations(request: Request, session: Session = Depends(get_sess
 
     Async like installing any pack, because a check starts on the event loop.
     """
+    # The patterns report replays every analysed game: read it in the thread pool before
+    # the write lock, so no other request waits on this one's lock while it runs.
+    diagnoses = await run_in_threadpool(
+        _diagnoses, require_authenticated_player(request, session), session
+    )
+    session.rollback()
     player_id, pack, check = _open(request, session)
-    result = await run_in_threadpool(_read_path_state, player_id, pack, session)
+    result = _read_path_state(player_id, pack, session, diagnoses)
     installed_id = pack.id
     engine = session.get_bind()
     session.commit()
@@ -696,7 +706,7 @@ async def start_attempt(
         )
     # The player lock above keeps a second open attempt out; the response is what commits.
     session.flush()
-    result = _attempt_read(attempt, pack, session)
+    result = _attempt_read(attempt, pack, session, None)
     session.commit()
     return result
 
@@ -707,7 +717,8 @@ def read_attempt(
 ) -> CheckpointAttemptRead:
     player_id = require_authenticated_player(request, session)
     attempt = _owned_attempt(attempt_id, player_id, session)
-    return _attempt_read(attempt, _installed(player_id, session), session)
+    diagnoses = _diagnoses(player_id, session) if attempt.state == "failed" else None
+    return _attempt_read(attempt, _installed(player_id, session), session, diagnoses)
 
 
 async def _judge(
@@ -767,6 +778,17 @@ async def answer_position(
     as good after all and turns it into a correct answer. Without an engine the
     move stays not accepted.
     """
+    # An answer that can end the attempt needs the player's diagnoses for the practice links.
+    # The patterns report replays every analysed game, so it is read in the thread pool
+    # before the write lock. Only the current position can be answered, so whether this is
+    # the last one cannot change before the lock unless the answer turns out stale.
+    reader = require_authenticated_player(request, session)
+    diagnoses = (
+        await run_in_threadpool(_diagnoses, reader, session)
+        if _answers_last(attempt_id, reader, session)
+        else None
+    )
+    session.rollback()
     player_id = write_owner(request, session)
     attempt = _owned_attempt(attempt_id, player_id, session)
     pack = _installed(player_id, session)
@@ -787,7 +809,7 @@ async def answer_position(
     checked = body.move in {answer.move for answer in page.answers}
     _record(attempt, row, body.move, "accepted" if checked else "not_accepted", now, session)
     if checked:
-        result = await run_in_threadpool(_answer_read, attempt, row, pack, board, None, session)
+        result = _answer_read(attempt, row, pack, board, None, session, diagnoses)
         session.commit()
         return result
     row_id = row.id
@@ -824,9 +846,23 @@ async def answer_position(
             session.add(attempt)
         session.flush()
     installed = _installed(player_id, session)
-    result = await run_in_threadpool(_answer_read, attempt, saved, installed, board, reply, session)
+    result = _answer_read(attempt, saved, installed, board, reply, session, diagnoses)
     session.commit()
     return result
+
+
+def _answers_last(attempt_id: str, player_id: str, session: Session) -> bool:
+    """Whether one position of the player's attempt is left to answer."""
+    attempt = session.get(CheckpointAttempt, attempt_id)
+    if attempt is None or attempt.player_id != player_id or attempt.state != "open":
+        return False
+    left = session.exec(
+        select(CheckpointPosition.id).where(
+            CheckpointPosition.attempt_id == attempt.id,
+            col(CheckpointPosition.move).is_(None),
+        )
+    ).all()
+    return len(left) == 1
 
 
 def _record(
@@ -876,6 +912,7 @@ def _answer_read(
     board: chess.Board,
     reply: chess.Move | None,
     session: Session,
+    diagnoses: _Diagnoses | None,
 ) -> CheckpointAnswerRead:
     """The answer and its attempt as this transaction leaves them, read before it commits."""
     move = chess.Move.from_uci(cast(str, row.move))
@@ -887,7 +924,7 @@ def _answer_read(
             NOT_ACCEPTED_ALONE if verdict == "not_accepted" and reply is None else FEEDBACK[verdict]
         ),
         reply=None if reply is None else _san(_after(board, move), reply.uci()),
-        attempt=_attempt_read(attempt, pack, session),
+        attempt=_attempt_read(attempt, pack, session, diagnoses),
     )
 
 
