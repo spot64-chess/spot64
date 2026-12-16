@@ -113,6 +113,7 @@ from spot64.learning.sparring import SparringAttempt, source_item_id
 from spot64.learning.tolerance import review_loss, review_probability
 from spot64.learning.verification.verifier import LessonVerificationError, verify_lesson
 from spot64.lesson_packs.models import LessonPack, PackLesson
+from spot64.lesson_packs.schema import MAX_CHECKPOINT_POSITIONS
 from spot64.persistence.database import get_session
 
 router = APIRouter(tags=["data_lifecycle"])
@@ -1938,15 +1939,21 @@ def _checkpoint_records[Row: (CheckpointAttempt, CheckpointPosition)](
 def _validate_checkpoint_archive(
     attempts: list[CheckpointAttempt], positions: list[CheckpointPosition]
 ) -> None:
-    attempt_ids = {attempt.id for attempt in attempts}
+    by_id = {attempt.id: attempt for attempt in attempts}
     open_units: set[tuple[str, str]] = set()
     for attempt in attempts:
         if (
             attempt.state not in ATTEMPT_STATES
+            or not 1 <= attempt.positions <= MAX_CHECKPOINT_POSITIONS
             or not 0 <= attempt.review < attempt.positions
             or not 1 <= attempt.pass_mark <= attempt.positions
             or (attempt.state == "open") != (attempt.finished_at is None)
             or (attempt.state == "failed") != (attempt.retry_from is not None)
+            or attempt.finished_at is not None
+            and attempt.finished_at < attempt.started_at
+            or attempt.retry_from is not None
+            and attempt.finished_at is not None
+            and attempt.retry_from < attempt.finished_at
         ):
             raise ValueError("invalid checkpoint attempt state, numbers or timestamps")
         if attempt.state == "open":
@@ -1956,22 +1963,44 @@ def _validate_checkpoint_archive(
             open_units.add(unit)
 
     slots: set[tuple[str, int]] = set()
+    # Per attempt: its review positions and its positions on the unit's own concepts.
+    counts: dict[tuple[str, bool], int] = {}
     for position in positions:
-        if position.attempt_id not in attempt_ids:
+        owner = by_id.get(position.attempt_id)
+        if owner is None:
             raise ValueError("checkpoint position references an attempt outside the archive")
+        if not 0 <= position.position < owner.positions:
+            raise ValueError("checkpoint position order outside its attempt")
         slot = (position.attempt_id, position.position)
         if slot in slots:
             raise ValueError("duplicate position order in a checkpoint attempt")
         slots.add(slot)
+        kind = (position.attempt_id, position.review)
+        counts[kind] = counts.get(kind, 0) + 1
+        if counts[kind] > (owner.review if position.review else owner.positions - owner.review):
+            raise ValueError("more checkpoint positions of one kind than the attempt holds")
+        if not _is_position_key(position.position_key):
+            raise ValueError("malformed checkpoint position key")
         if (
             position.verdict is not None
             and position.verdict not in VERDICTS
             or (position.answered_at is None) != (position.move is None)
             or (position.move is None) != (position.verdict is None)
             or position.answered_at is not None
-            and position.served_at is None
+            and (position.served_at is None or position.answered_at < position.served_at)
+            or position.served_at is not None
+            and position.served_at < owner.started_at
         ):
-            raise ValueError("invalid checkpoint position verdict or answer state")
+            raise ValueError("invalid checkpoint position verdict, answer state or timestamps")
+
+
+def _is_position_key(key: str) -> bool:
+    """Whether ``key`` is exactly what schema.position_key writes for some position."""
+    try:
+        board, operations = chess.Board.from_epd(key)
+    except ValueError:
+        return False
+    return not operations and board.epd() == key
 
 
 def _validate_sparring_archive(

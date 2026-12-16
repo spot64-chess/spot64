@@ -189,6 +189,34 @@ def test_version_one_archive_without_checkpoint_fields_still_imports(
         (ATTEMPTS, {"state": "open"}, "invalid checkpoint attempt"),
         (ATTEMPTS, {"state": "failed"}, "invalid checkpoint attempt"),
         (ATTEMPTS, {"retry_from": START.isoformat()}, "invalid checkpoint attempt"),
+        (ATTEMPTS, {"positions": 2**63}, "invalid checkpoint attempt"),
+        (ATTEMPTS, {"positions": 11}, "invalid checkpoint attempt"),
+        (
+            ATTEMPTS,
+            {"finished_at": (START - timedelta(days=1)).isoformat()},
+            "invalid checkpoint attempt",
+        ),
+        (
+            ATTEMPTS,
+            {"state": "failed", "retry_from": START.isoformat()},
+            "invalid checkpoint attempt",
+        ),
+        (POSITIONS, {"position": -5}, "order outside its attempt"),
+        (POSITIONS, {"position": 2}, "order outside its attempt"),
+        (POSITIONS, {"position": 2**63}, "order outside its attempt"),
+        (POSITIONS, {"position_key": "not a position"}, "malformed checkpoint position key"),
+        (
+            POSITIONS,
+            {"position_key": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"},
+            "malformed checkpoint position key",
+        ),
+        (
+            POSITIONS,
+            {"served_at": (START - timedelta(days=1)).isoformat()},
+            "invalid checkpoint position",
+        ),
+        (POSITIONS, "answered_before_served", "invalid checkpoint position"),
+        (POSITIONS, "second_review", "more checkpoint positions of one kind"),
         (POSITIONS, {"verdict": "unknown"}, "invalid checkpoint position"),
         (POSITIONS, {"move": "e2e4"}, "invalid checkpoint position"),
         (POSITIONS, "unserved_answer", "invalid checkpoint position"),
@@ -217,6 +245,11 @@ def test_invalid_checkpoint_archive_leaves_data_unchanged(
             rows.append(rows[0].copy())
         elif change == "unserved_answer":
             next(row for row in rows if row["verdict"] == "accepted")["served_at"] = None
+        elif change == "answered_before_served":
+            row = next(row for row in rows if row["verdict"] == "accepted")
+            row["answered_at"] = (START - timedelta(seconds=1)).isoformat()
+        elif change == "second_review":
+            next(row for row in rows if row["verdict"] == "sound")["review"] = True
         elif change == "duplicate_slot":
             row = next(row for row in rows if row["verdict"] == "accepted")
             rows.append({**row, "id": "duplicate-slot"})
