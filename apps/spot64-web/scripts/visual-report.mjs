@@ -14,7 +14,7 @@ const ADVISORY = '.github/workflows/visual-review.yml';
 const SHA = /^[a-f0-9]{40}$/;
 const SCREEN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const FIXTURE_FILES = [
-  ...['screens.ts', 'photo.ts', 'seed.ts', 'serve.sh', 'make-puzzles.py', 'playwright.config.ts', 'access.ts']
+  ...['screens.ts', 'course.ts', 'photo.ts', 'seed.ts', 'serve.sh', 'make-puzzles.py', 'playwright.config.ts', 'access.ts']
     .map(name => `apps/spot64-web/tests/design/${name}`),
   'apps/spot64-web/tests/e2e/board.ts',
   // File inputs read by seed.ts, screens.ts and the generator invoked by serve.sh.
