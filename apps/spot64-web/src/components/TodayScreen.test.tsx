@@ -24,7 +24,7 @@ const weekly: WeeklyReport = {
   player_id: 'player-1', games_played: 0, active_concepts_observed: 0, active_mastery: [], top_recurring_diagnosis: null,
 };
 const patterns: PatternsReport = {
-  player_id: 'player-1', minimum_occurrences: 3, eligible_game_count: 0, status: 'insufficient_data', recurring_diagnoses: [], skill_moves: {},
+  player_id: 'player-1', minimum_occurrences: 3, eligible_game_count: 0, status: 'insufficient_data', recurring_diagnoses: [], study_units: {}, skill_moves: {},
 };
 const habit: HabitSummaryRead = {
   utc_day: daily.utc_day, goal: 3, qualifying_solves: 0, remaining: 3,

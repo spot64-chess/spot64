@@ -36,7 +36,7 @@ vi.mock('../api/client', async (importOriginal) => {
 
 const sparse: PatternsReport = {
   player_id: 'profile-player', minimum_occurrences: 3, eligible_game_count: 0,
-  status: 'insufficient_data', recurring_diagnoses: [], skill_moves: {},
+  status: 'insufficient_data', recurring_diagnoses: [], study_units: {}, skill_moves: {},
 };
 
 const recurring: PatternsReport = {
@@ -118,7 +118,7 @@ describe('ProfileScreen', () => {
     const onNavigate = vi.fn();
     mockProfile();
     vi.mocked(ApiClient.getPlayerPatterns).mockResolvedValue({
-      ...sparse, skill_moves: {
+      ...sparse, study_units: {}, skill_moves: {
         'board_awareness.hanging_piece': [1, 2, 3, 4].map(index => ({
           game_id: `game-${index}`, ply: 10 + index, move_number: 5 + index, colour: 'black' as const,
           san: `Nf${index}`, opponent: index === 1 ? 'arion_6' : 'Unknown', loss: index === 1 ? 0.284 : null,

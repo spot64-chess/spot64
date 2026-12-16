@@ -5,7 +5,7 @@ import type { PatternsReport } from '../api/types';
 import { PatternCard } from './PatternCard';
 
 const report: PatternsReport = {
-  player_id: 'owner', eligible_game_count: 5, minimum_occurrences: 3, status: 'recurring_diagnosis', skill_moves: {},
+  player_id: 'owner', eligible_game_count: 5, minimum_occurrences: 3, status: 'recurring_diagnosis', study_units: {}, skill_moves: {},
   recurring_diagnoses: [{ diagnosis: 'fork', name: 'Fork', template: 'Two targets attacked.', occurrence_count: 3,
     game_ids: ['one', 'two', 'three'], evidence_references: [], observed_loss: 0.75,
     scored_occurrences: 3, total_occurrences: 4, practice_themes: ['fork'],
@@ -51,7 +51,7 @@ describe('PatternCard', () => {
       { game_id: 'four', ply: 17, lesson_id: 'fourth', loss: 0.1 },
     ];
     render(<PatternCard report={{ ...report, recurring_diagnoses: [{ ...report.recurring_diagnoses[0], supporting_moves }],
-      skill_moves: { fork: [
+      study_units: {}, skill_moves: { fork: [
         { game_id: 'one', ply: 9, move_number: 5, colour: 'white', san: 'Nd5', opponent: 'Alex', loss: null },
         { game_id: 'two', ply: 7, move_number: 4, colour: 'white', san: 'Bxe5', opponent: 'Blake', loss: 0.28 },
         { game_id: 'one', ply: 7, move_number: 4, colour: 'white', san: 'Qf3', opponent: 'Alex', loss: 0.25 },

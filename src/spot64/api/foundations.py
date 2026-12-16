@@ -12,6 +12,7 @@ here updates a skill estimate.
 from __future__ import annotations
 
 import asyncio
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from hashlib import sha256
 from typing import Literal, cast
@@ -34,6 +35,7 @@ from spot64.api.lesson_packs import (
     restart_verification,
     write_owner,
 )
+from spot64.api.reports import DiagnosisPatternRead, read_player_patterns
 from spot64.content.puzzle_modes import source_themes
 from spot64.learning.concept_graph import load_concept_graph
 from spot64.learning.curriculum import (
@@ -45,8 +47,10 @@ from spot64.learning.curriculum import (
     pools,
     read_path,
     unit_status,
+    units_for_code,
 )
 from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosition
+from spot64.learning.diagnosis.trust import TRUSTED_CODES
 from spot64.learning.exercises.sound_moves import analyze_lesson_source, sound_moves
 from spot64.lesson_packs.course import find_page
 from spot64.lesson_packs.models import LessonPack, PackLesson
@@ -111,12 +115,21 @@ class CheckpointNumbersRead(BaseModel):
 class UnitPracticeRead(BaseModel):
     """Somewhere to practise a unit's idea, computed from what exists, never a placeholder."""
 
-    kind: Literal["introduction", "example", "theme"]
+    kind: Literal["introduction", "example", "theme", "mistakes"]
     page_id: str | None
     title: str
     # A theme of the imported puzzle catalogue; False when the catalogue lacks it.
     theme: str | None
     available: bool
+
+
+class SuggestionRead(BaseModel):
+    """Why a unit is suggested: a trusted diagnosis recurring in the player's own games."""
+
+    diagnosis: str
+    name: str
+    # Different games it was found in; at least the patterns report's minimum.
+    games: int
 
 
 class UnitRead(BaseModel):
@@ -132,6 +145,8 @@ class UnitRead(BaseModel):
     retry_from: datetime | None
     open_attempt: str | None
     practice: list[UnitPracticeRead]
+    # Empty unless a trusted diagnosis recurs in the player's games; a suggestion never locks.
+    suggested: list[SuggestionRead]
 
 
 class PathRead(BaseModel):
@@ -355,7 +370,44 @@ def _unit(document: UnitCoursePackDocument, unit_id: str) -> UnitChapter:
     return unit
 
 
-def _practice(unit: UnitChapter, themes: set[str], catalogue: list[str]) -> list[UnitPracticeRead]:
+@dataclass(frozen=True)
+class _Diagnoses:
+    """The player's trusted diagnoses as the patterns report has them, read once per request."""
+
+    # Recurring in at least the report's minimum number of games.
+    recurring: list[DiagnosisPatternRead]
+    # Any visible lesson from the player's games has this code.
+    visible: frozenset[str]
+
+
+def _diagnoses(player_id: str, session: Session) -> _Diagnoses:
+    report = read_player_patterns(player_id, session)
+    return _Diagnoses(
+        recurring=[
+            pattern for pattern in report.recurring_diagnoses if pattern.diagnosis in TRUSTED_CODES
+        ],
+        visible=frozenset(
+            code for code, moves in report.skill_moves.items() if moves and code in TRUSTED_CODES
+        ),
+    )
+
+
+def _suggestions(
+    document: UnitCoursePackDocument, unit: UnitChapter, diagnoses: _Diagnoses
+) -> list[SuggestionRead]:
+    return [
+        SuggestionRead(
+            diagnosis=pattern.diagnosis, name=pattern.name, games=pattern.occurrence_count
+        )
+        for pattern in diagnoses.recurring
+        if unit.id in {other.id for other in units_for_code(document, pattern.diagnosis)}
+    ]
+
+
+def _practice(
+    unit: UnitChapter, catalogue: list[str], diagnoses: _Diagnoses
+) -> list[UnitPracticeRead]:
+    graph = load_concept_graph()
     links = [
         UnitPracticeRead(
             kind="introduction" if page.role == "introduction" else "example",
@@ -367,23 +419,24 @@ def _practice(unit: UnitChapter, themes: set[str], catalogue: list[str]) -> list
         for page in unit.pages
         if page.role in ("introduction", "example")
     ]
+    # The catalogue's theme tags the concept graph links to the unit's concepts.
     links += [
         UnitPracticeRead(
             kind="theme", page_id=None, title=theme, theme=theme, available=theme in catalogue
         )
-        for theme in sorted(themes)
+        for theme in sorted(graph.linked_terms("puzzle_themes", unit.concepts))
     ]
+    # The player's own mistakes whose trusted diagnosis is about this unit's concepts.
+    if any(
+        set(unit.concepts) & set(graph.linked_concepts("diagnosis_codes", code))
+        for code in diagnoses.visible
+    ):
+        links.append(
+            UnitPracticeRead(
+                kind="mistakes", page_id=None, title="Your mistakes", theme=None, available=True
+            )
+        )
     return links
-
-
-def _unit_themes(unit: UnitChapter) -> set[str]:
-    """The catalogue theme tags the concept graph links to the unit's concepts."""
-    concepts = set(unit.concepts)
-    return {
-        link.term
-        for link in load_concept_graph().links.puzzle_themes.linked
-        if concepts & set(link.concepts)
-    }
 
 
 def _read_path_state(player_id: str, pack: LessonPack, session: Session) -> PathRead:
@@ -397,6 +450,7 @@ def _read_path_state(player_id: str, pack: LessonPack, session: Session) -> Path
         for row in session.exec(select(PackLesson).where(PackLesson.pack_id == pack.id)).all()
     }
     now = _now()
+    diagnoses = _diagnoses(player_id, session)
     passed_units = {attempt.unit_id for attempt in attempts if attempt.state == "passed"}
     units = document.units()
     reads: list[UnitRead] = []
@@ -451,7 +505,8 @@ def _read_path_state(player_id: str, pack: LessonPack, session: Session) -> Path
                 passed_version=status.passed_version,
                 retry_from=_utc(status.retry_from),
                 open_attempt=status.open_attempt,
-                practice=_practice(unit, _unit_themes(unit), catalogue),
+                practice=_practice(unit, catalogue, diagnoses),
+                suggested=_suggestions(document, unit, diagnoses),
             )
         )
     return PathRead(
@@ -537,7 +592,7 @@ def _attempt_read(
             else None
         ),
         practice=(
-            _practice(unit, _unit_themes(unit), source_themes(session))
+            _practice(unit, source_themes(session), _diagnoses(attempt.player_id, session))
             if unit is not None and attempt.state == "failed"
             else []
         ),

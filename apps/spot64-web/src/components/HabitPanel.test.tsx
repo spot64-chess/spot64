@@ -13,7 +13,7 @@ const pattern: DiagnosisPatternRead = {
 };
 const patterns: PatternsReport = {
   player_id: 'owner', minimum_occurrences: 3, eligible_game_count: 5,
-  status: 'recurring_diagnosis', recurring_diagnoses: [pattern], skill_moves: {},
+  status: 'recurring_diagnosis', recurring_diagnoses: [pattern], study_units: {}, skill_moves: {},
 };
 const target: HabitTargetRead = {
   id: 'target-one', code: pattern.diagnosis, status: 'practicing', practice_count: 1,
