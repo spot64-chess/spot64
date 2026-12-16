@@ -15,7 +15,7 @@ another at that limit. A 21st installation is rejected without changing installe
 
 ## JSON format
 
-A pack file is one JSON object whose `format_version` says how to read the rest: `1` is a list of one-line lessons, and `2` is a course of chapters, prose pages and lessons whose accepted answers branch. Spot64 reads `format_version` first and refuses a file with any other value, saying which version it uses. Every version Spot64 has read stays readable. The [JSON Schema](../schemas/lesson-pack.schema.json) describes both; the rules on this page that span several fields, such as unique IDs, legal positions and known concept IDs, are checked by Spot64 itself.
+A pack file is one JSON object whose `format_version` says how to read the rest: `1` is a list of one-line lessons, `2` is a course of chapters, prose pages and lessons whose accepted answers branch, and `3` is a format 2 course whose chapters may be units with a checkpoint test. Spot64 reads `format_version` first and refuses a file with any other value, saying which version it uses. Every version Spot64 has read stays readable. The [JSON Schema](../schemas/lesson-pack.schema.json) describes all three; the rules on this page that span several fields, such as unique IDs, legal positions, known concept IDs and units, are checked by Spot64 itself.
 
 ### Format 1: lessons
 
@@ -93,3 +93,46 @@ The top-level object has `format`, `format_version` (the integer `2`), `id` (a s
 **Playing.** Any accepted answer at a decision point is correct; the app then plays that answer's reply and shows its comment. A legal move that is not an accepted answer is refused, as in format 1. When a line ends, the explanation appears together with the other accepted answers at each decision point passed. Prose pages open once the pack's check has finished; they are the author's text and decide nothing.
 
 **Refused files.** Unknown fields (including `signature`: packs are not signed), `null` in place of an omitted field, type coercion, repeated IDs, an invalid position, a licence that is not an SPDX expression, an unknown concept ID or a limit exceeded refuse the whole file and change nothing. An illegal move in an answer does not refuse the file; it rejects that lesson when the pack is checked.
+
+### Format 3: units and checkpoints
+
+Format 3 is format 2 with two additions: a chapter may have a `checkpoint`, which makes it a **unit**, and each page of a unit has a `role`. Everything else, including every format 2 rule and limit, is the same, and format 1 and 2 files read exactly as before. A format 3 file has at least one unit; use format 2 for a course without units.
+
+```json
+{
+  "format": "spot64-lesson-pack", "format_version": 3,
+  "id": "first-steps", "title": "First steps", "author": "A. Author", "version": "1.0",
+  "licence": "CC0-1.0",
+  "chapters": [{
+    "id": "hanging-pieces", "title": "Hanging pieces", "concepts": ["hanging_piece"],
+    "prerequisites": ["exchange"],
+    "checkpoint": {"positions": 5, "review": 0, "pass": 4, "attempts": 3},
+    "pages": [
+      {"kind": "prose", "role": "introduction", "id": "hanging-pieces-intro", "title": "…",
+       "blocks": [{"text": "…"}, {"fen": "…", "caption": "…"}]},
+      {"kind": "lesson", "role": "example", "id": "hanging-pieces-example", "title": "…",
+       "fen": "…", "objective": "…", "hints": ["…"], "explanation": "…",
+       "answers": [{"id": "…", "move": "…", "reply": "…", "then": [{"id": "…", "move": "…"}]}]},
+      {"kind": "lesson", "role": "checkpoint", "id": "hanging-pieces-c01", "title": "…",
+       "fen": "…", "concepts": ["hanging_piece"], "objective": "White to move.",
+       "explanation": "…", "answers": [{"id": "take", "move": "d1d7"}]}
+    ]
+  }]
+}
+```
+
+**Units.** A unit is a chapter with a `checkpoint`. Its ID is the chapter ID and, like every ID, is kept in later versions of the pack; a unit whose subject changes gets a new ID. A unit names the `concepts` it teaches. Every page of a unit has a `role`:
+
+- `introduction`: a prose page that introduces the unit. A unit has at least one.
+- `example`: a lesson that walks through the idea, with hints and comments as in format 2. A unit has at least one.
+- `checkpoint`: a lesson used only as a checkpoint position.
+
+A page in a chapter without a `checkpoint` has no `role`. A unit with no introduction, no example or a page without a role refuses the file, naming the unit.
+
+**Checkpoint numbers.** `checkpoint` holds four integers: `positions`, the positions in one attempt (3 to 10); `review`, how many of them review earlier units (fewer than `positions`, and 0 in the first unit); `pass`, the right answers needed to pass (more than half of `positions`, at most all of them); and `attempts`, how many attempts the unit's positions must supply (1 to 10), each with positions the player has not been shown. The numbers belong to the file, so a file accepted once stays valid when Spot64 changes later.
+
+**Checkpoint positions.** A checkpoint position is one move to find: its answers have no `reply`, and it has no `hints`. It names the `concepts` it tests, each taught by its unit or by an earlier unit; a concept of a later unit refuses the file. A position testing at least one of its unit's concepts is the unit's own; one testing only earlier units' concepts is a review position. A unit needs at least `attempts × (positions − review)` of its own and `attempts × review` review positions. Its `explanation` is the author's text, shown after the position is answered.
+
+**Unseen by construction.** No two checkpoint positions are the same position, and no checkpoint position may appear anywhere else in the pack: not as another lesson's start, not along any line of a lesson, and not as a diagram. Positions are compared on the board, side to move, castling and en passant rights; move counters are ignored. A file that breaks this is refused, naming both pages.
+
+There is no difficulty field: Spot64 does not estimate difficulty, so the author orders each unit's positions so that consecutive attempts are comparable.
