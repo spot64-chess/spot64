@@ -230,6 +230,8 @@ def test_patterns_reports_recurring_diagnosis_from_owned_games(
     assert pattern["observed_loss"] is None
     assert pattern["template"] == "A knight attacks two or more pieces at once."
     assert isinstance(pattern["practice_themes"], list)
+    # Knight fork is trusted, but no unit of the shipped path teaches forks yet.
+    assert report["study_units"] == {"tactics.fork.knight": []}
     assert {(move["game_id"], move["ply"]) for move in pattern["supporting_moves"]} == {
         (game_id, 1) for game_id in game_ids
     }
@@ -814,6 +816,7 @@ def test_coach_patterns_keep_cost_support_coverage_but_not_owner_actions_or_game
             "supporting_moves",
             "practice_themes",
             "practice_actions",
+            "study_units",
         ):
             assert key not in pattern
         # The one-student view lists evidence records on its own; the pattern does not link to them.

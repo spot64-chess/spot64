@@ -122,9 +122,10 @@ def test_coach_dashboard_aggregates_linked_student_public_contracts(
     assert students[0]["skills"] == progress_response.json()["skills"]
     assert len(students[0]["skills"]) == 1
     assert students[0]["skills"][0]["mastery"] == 0.75
-    # The coach summary leaves out the links to the student's own moves.
+    # The coach summary leaves out the links to the student's own moves and study units.
     student_patterns = patterns_response.json()
     del student_patterns["skill_moves"]
+    del student_patterns["study_units"]
     assert students[0]["patterns"] == student_patterns
     assert "evidence" not in students[0]
     assert "recurrence" not in students[0]
