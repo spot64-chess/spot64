@@ -1,4 +1,4 @@
-"""Read an installed format 2 course: its outline, inherited licences, concepts and lines.
+"""Read an installed course (format 2 or 3): its outline, licences, concepts and lines.
 
 Chapter titles, prose pages and inherited licences come from the kept file, the
 one copy of the course. Concept names and statuses come from the shipped concept
@@ -38,7 +38,7 @@ def read_course(sha256: str, original: bytes) -> CoursePackDocument:
             return _cache[sha256]
     document = parse_pack(original)
     if not isinstance(document, CoursePackDocument):
-        raise ValueError("The kept file of a format 2 pack is not a format 2 course")
+        raise ValueError("The kept file of a course pack is not a course")
     with _cache_lock:
         _cache[sha256] = document
         while len(_cache) > _CACHE_SIZE:
