@@ -8,6 +8,7 @@ import pytest
 
 from spot64.learning import curriculum
 from spot64.learning.curriculum import draw, pools, read_path, review_places, units_for_code
+from spot64.learning.diagnosis.trust import TRUSTED_CODES
 from spot64.lesson_packs.schema import UnitCoursePackDocument, parse_pack, position_key
 from tests.unit.test_unit_packs import course, pawn_fen
 
@@ -61,6 +62,19 @@ def test_a_trusted_code_leads_to_the_units_teaching_its_concepts() -> None:
     assert [unit.id for unit in units_for_code(shipped, "board_awareness.hanging_piece")] == [
         "hanging-pieces"
     ]
+
+
+def test_every_trusted_code_leads_to_a_unit_of_the_shipped_path() -> None:
+    shipped = read_path()[1]
+    units = {code: [unit.id for unit in units_for_code(shipped, code)] for code in TRUSTED_CODES}
+    assert units == {
+        "board_awareness.hanging_piece": ["hanging-pieces"],
+        "threat_processing.missed_capture": ["hanging-pieces"],
+        "threat_processing.missed_direct_threat": ["opponent-threats"],
+        "threat_processing.allowed_mate": ["mate-threats"],
+        "threat_processing.missed_check": ["forcing-moves"],
+        "tactics.fork.knight": ["double-attacks-and-forks"],
+    }
 
 
 def test_a_trusted_code_no_unit_teaches_has_no_unit() -> None:

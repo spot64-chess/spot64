@@ -33,6 +33,16 @@ def test_the_path_is_a_format_3_pack_with_the_paths_id() -> None:
     assert document.id == "spot64-foundations"
     assert document.author == "Spot64 contributors"
     assert document.chapters == document.units()
+    assert [unit.id for unit in document.units()] == [
+        "attack-and-defence",
+        "piece-value-and-exchanges",
+        "hanging-pieces",
+        "check-and-checkmate",
+        "opponent-threats",
+        "mate-threats",
+        "forcing-moves",
+        "double-attacks-and-forks",
+    ]
 
 
 def test_every_unit_has_its_parts_and_the_agreed_checkpoint() -> None:
