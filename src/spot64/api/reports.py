@@ -1,5 +1,6 @@
 import asyncio
 from collections import defaultdict
+from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 from uuid import UUID
@@ -27,7 +28,9 @@ from spot64.content.openings.curated import OPENING_FAMILIES
 from spot64.content.openings.models import OpeningFamilyPayload
 from spot64.content.puzzle_practice import THEME_SKILLS
 from spot64.learning.coach_packet import build_coach_packet
+from spot64.learning.curriculum import read_path, units_for_code
 from spot64.learning.diagnosis.taxonomy.seeds import SEED_CODES
+from spot64.learning.diagnosis.trust import TRUSTED_CODES
 from spot64.learning.diagnosis.visibility import visible_game_lesson
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.pattern_recurrence import (
@@ -89,6 +92,11 @@ class DiagnosisPatternSummaryRead(BaseModel):
     observed_loss: float | None
 
 
+class StudyUnitRead(BaseModel):
+    id: str
+    title: str
+
+
 class DiagnosisPatternRead(DiagnosisPatternSummaryRead):
     game_ids: list[str]
     evidence_references: list[str]
@@ -124,6 +132,8 @@ class PatternsReport(BaseModel):
     recurring_diagnoses: list[DiagnosisPatternRead]
     # Every retained occurrence per skill, recurring or not, costliest first.
     skill_moves: dict[str, list[SkillMoveRead]]
+    # Foundations units about each recurring trusted diagnosis, by code; empty when none.
+    study_units: dict[str, list[StudyUnitRead]]
 
 
 def read_player_progress(player_id: str, session: Session) -> ProgressReport:
@@ -410,7 +420,18 @@ def read_player_patterns(player_id: str, session: Session) -> PatternsReport:
         status=status,
         recurring_diagnoses=recurring_diagnoses,
         skill_moves=skill_moves,
+        study_units=_study_units(pattern.diagnosis for pattern in recurring_diagnoses),
     )
+
+
+def _study_units(codes: Iterable[str]) -> dict[str, list[StudyUnitRead]]:
+    """Units of the shipped foundations path that teach each code's concepts, trusted codes only."""
+    path = read_path()[1]
+    return {
+        code: [StudyUnitRead(id=unit.id, title=unit.title) for unit in units_for_code(path, code)]
+        for code in codes
+        if code in TRUSTED_CODES
+    }
 
 
 @router.get("/v1/players/{player_id}/patterns", response_model=PatternsReport)

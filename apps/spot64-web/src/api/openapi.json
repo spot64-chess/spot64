@@ -6974,6 +6974,16 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "study_units": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/StudyUnitRead"
+              },
+              "type": "array"
+            },
+            "title": "Study Units",
+            "type": "object"
           }
         },
         "required": [
@@ -6982,7 +6992,8 @@
           "eligible_game_count",
           "status",
           "recurring_diagnoses",
-          "skill_moves"
+          "skill_moves",
+          "study_units"
         ],
         "title": "PatternsReport",
         "type": "object"
@@ -10394,6 +10405,48 @@
         "title": "StrengthRead",
         "type": "object"
       },
+      "StudyUnitRead": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "StudyUnitRead",
+        "type": "object"
+      },
+      "SuggestionRead": {
+        "description": "Why a unit is suggested: a trusted diagnosis recurring in the player's own games.",
+        "properties": {
+          "diagnosis": {
+            "title": "Diagnosis",
+            "type": "string"
+          },
+          "games": {
+            "title": "Games",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "diagnosis",
+          "name",
+          "games"
+        ],
+        "title": "SuggestionRead",
+        "type": "object"
+      },
       "TargetRefresh": {
         "additionalProperties": false,
         "properties": {},
@@ -10668,7 +10721,8 @@
             "enum": [
               "introduction",
               "example",
-              "theme"
+              "theme",
+              "mistakes"
             ],
             "title": "Kind",
             "type": "string"
@@ -10805,6 +10859,13 @@
             "title": "State",
             "type": "string"
           },
+          "suggested": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestionRead"
+            },
+            "title": "Suggested",
+            "type": "array"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -10822,7 +10883,8 @@
           "passed_version",
           "retry_from",
           "open_attempt",
-          "practice"
+          "practice",
+          "suggested"
         ],
         "title": "UnitRead",
         "type": "object"

@@ -12,6 +12,7 @@ here updates a skill estimate.
 from __future__ import annotations
 
 import asyncio
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from hashlib import sha256
 from typing import Literal, cast
@@ -19,6 +20,7 @@ from typing import Literal, cast
 import chess
 import chess.engine
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import QueryableAttribute, defer
@@ -34,6 +36,7 @@ from spot64.api.lesson_packs import (
     restart_verification,
     write_owner,
 )
+from spot64.api.reports import DiagnosisPatternRead, read_player_patterns
 from spot64.content.puzzle_modes import source_themes
 from spot64.learning.concept_graph import load_concept_graph
 from spot64.learning.curriculum import (
@@ -45,8 +48,10 @@ from spot64.learning.curriculum import (
     pools,
     read_path,
     unit_status,
+    units_for_code,
 )
 from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosition
+from spot64.learning.diagnosis.trust import TRUSTED_CODES
 from spot64.learning.exercises.sound_moves import analyze_lesson_source, sound_moves
 from spot64.lesson_packs.course import find_page
 from spot64.lesson_packs.models import LessonPack, PackLesson
@@ -111,12 +116,21 @@ class CheckpointNumbersRead(BaseModel):
 class UnitPracticeRead(BaseModel):
     """Somewhere to practise a unit's idea, computed from what exists, never a placeholder."""
 
-    kind: Literal["introduction", "example", "theme"]
+    kind: Literal["introduction", "example", "theme", "mistakes"]
     page_id: str | None
     title: str
     # A theme of the imported puzzle catalogue; False when the catalogue lacks it.
     theme: str | None
     available: bool
+
+
+class SuggestionRead(BaseModel):
+    """Why a unit is suggested: a trusted diagnosis recurring in the player's own games."""
+
+    diagnosis: str
+    name: str
+    # Different games it was found in; at least the patterns report's minimum.
+    games: int
 
 
 class UnitRead(BaseModel):
@@ -132,6 +146,8 @@ class UnitRead(BaseModel):
     retry_from: datetime | None
     open_attempt: str | None
     practice: list[UnitPracticeRead]
+    # Empty unless a trusted diagnosis recurs in the player's games; a suggestion never locks.
+    suggested: list[SuggestionRead]
 
 
 class PathRead(BaseModel):
@@ -355,7 +371,44 @@ def _unit(document: UnitCoursePackDocument, unit_id: str) -> UnitChapter:
     return unit
 
 
-def _practice(unit: UnitChapter, themes: set[str], catalogue: list[str]) -> list[UnitPracticeRead]:
+@dataclass(frozen=True)
+class _Diagnoses:
+    """The player's trusted diagnoses as the patterns report has them, read once per request."""
+
+    # Recurring in at least the report's minimum number of games.
+    recurring: list[DiagnosisPatternRead]
+    # Any visible lesson from the player's games has this code.
+    visible: frozenset[str]
+
+
+def _diagnoses(player_id: str, session: Session) -> _Diagnoses:
+    report = read_player_patterns(player_id, session)
+    return _Diagnoses(
+        recurring=[
+            pattern for pattern in report.recurring_diagnoses if pattern.diagnosis in TRUSTED_CODES
+        ],
+        visible=frozenset(
+            code for code, moves in report.skill_moves.items() if moves and code in TRUSTED_CODES
+        ),
+    )
+
+
+def _suggestions(
+    document: UnitCoursePackDocument, unit: UnitChapter, diagnoses: _Diagnoses
+) -> list[SuggestionRead]:
+    return [
+        SuggestionRead(
+            diagnosis=pattern.diagnosis, name=pattern.name, games=pattern.occurrence_count
+        )
+        for pattern in diagnoses.recurring
+        if unit.id in {other.id for other in units_for_code(document, pattern.diagnosis)}
+    ]
+
+
+def _practice(
+    unit: UnitChapter, catalogue: list[str], diagnoses: _Diagnoses
+) -> list[UnitPracticeRead]:
+    graph = load_concept_graph()
     links = [
         UnitPracticeRead(
             kind="introduction" if page.role == "introduction" else "example",
@@ -367,26 +420,29 @@ def _practice(unit: UnitChapter, themes: set[str], catalogue: list[str]) -> list
         for page in unit.pages
         if page.role in ("introduction", "example")
     ]
+    # The catalogue's theme tags the concept graph links to the unit's concepts.
     links += [
         UnitPracticeRead(
             kind="theme", page_id=None, title=theme, theme=theme, available=theme in catalogue
         )
-        for theme in sorted(themes)
+        for theme in sorted(graph.linked_terms("puzzle_themes", unit.concepts))
     ]
+    # The player's own mistakes whose trusted diagnosis is about this unit's concepts.
+    if any(
+        set(unit.concepts) & set(graph.linked_concepts("diagnosis_codes", code))
+        for code in diagnoses.visible
+    ):
+        links.append(
+            UnitPracticeRead(
+                kind="mistakes", page_id=None, title="Your mistakes", theme=None, available=True
+            )
+        )
     return links
 
 
-def _unit_themes(unit: UnitChapter) -> set[str]:
-    """The catalogue theme tags the concept graph links to the unit's concepts."""
-    concepts = set(unit.concepts)
-    return {
-        link.term
-        for link in load_concept_graph().links.puzzle_themes.linked
-        if concepts & set(link.concepts)
-    }
-
-
-def _read_path_state(player_id: str, pack: LessonPack, session: Session) -> PathRead:
+def _read_path_state(
+    player_id: str, pack: LessonPack, session: Session, diagnoses: _Diagnoses
+) -> PathRead:
     document = _document(pack)
     usable = _usable(pack, session)
     attempts = _attempts(player_id, session)
@@ -451,7 +507,8 @@ def _read_path_state(player_id: str, pack: LessonPack, session: Session) -> Path
                 passed_version=status.passed_version,
                 retry_from=_utc(status.retry_from),
                 open_attempt=status.open_attempt,
-                practice=_practice(unit, _unit_themes(unit), catalogue),
+                practice=_practice(unit, catalogue, diagnoses),
+                suggested=_suggestions(document, unit, diagnoses),
             )
         )
     return PathRead(
@@ -502,8 +559,11 @@ def _position_read(
 
 
 def _attempt_read(
-    attempt: CheckpointAttempt, pack: LessonPack, session: Session
+    attempt: CheckpointAttempt, pack: LessonPack, session: Session, diagnoses: _Diagnoses | None
 ) -> CheckpointAttemptRead:
+    """The attempt; ``diagnoses`` are needed once it has failed, for its practice links."""
+    if attempt.state == "failed" and diagnoses is None:
+        raise RuntimeError("A failed attempt's practice links need the player's diagnoses")
     document = _document(pack) if pack.sha256 == attempt.pack_sha256 else None
     rows = list(
         session.exec(
@@ -537,7 +597,7 @@ def _attempt_read(
             else None
         ),
         practice=(
-            _practice(unit, _unit_themes(unit), source_themes(session))
+            _practice(unit, source_themes(session), cast(_Diagnoses, diagnoses))
             if unit is not None and attempt.state == "failed"
             else []
         ),
@@ -551,15 +611,17 @@ def _owned_attempt(attempt_id: str, player_id: str, session: Session) -> Checkpo
     return attempt
 
 
+# Reading the path builds the player's patterns report for its suggestions, which replays every
+# analysed game: the reads run in the thread pool, never on the event loop.
 @router.get("", response_model=PathRead)
-async def read_foundations(request: Request, session: Session = Depends(get_session)) -> PathRead:
+def read_foundations(request: Request, session: Session = Depends(get_session)) -> PathRead:
     """The opened path's units and what the player can do in each. Starts no engine work."""
     player_id = require_authenticated_player(request, session)
     pack = _path_pack(player_id, session)
     if pack is None:
         raise HTTPException(status_code=404, detail=NOT_OPENED)
     _refuse_added_pack(pack)
-    return _read_path_state(player_id, pack, session)
+    return _read_path_state(player_id, pack, session, _diagnoses(player_id, session))
 
 
 @router.post("", response_model=PathRead)
@@ -568,8 +630,14 @@ async def open_foundations(request: Request, session: Session = Depends(get_sess
 
     Async like installing any pack, because a check starts on the event loop.
     """
+    # The patterns report replays every analysed game: read it in the thread pool before
+    # the write lock, so no other request waits on this one's lock while it runs.
+    diagnoses = await run_in_threadpool(
+        _diagnoses, require_authenticated_player(request, session), session
+    )
+    session.rollback()
     player_id, pack, check = _open(request, session)
-    result = _read_path_state(player_id, pack, session)
+    result = _read_path_state(player_id, pack, session, diagnoses)
     installed_id = pack.id
     engine = session.get_bind()
     session.commit()
@@ -638,18 +706,19 @@ async def start_attempt(
         )
     # The player lock above keeps a second open attempt out; the response is what commits.
     session.flush()
-    result = _attempt_read(attempt, pack, session)
+    result = _attempt_read(attempt, pack, session, None)
     session.commit()
     return result
 
 
 @router.get("/attempts/{attempt_id}", response_model=CheckpointAttemptRead)
-async def read_attempt(
+def read_attempt(
     attempt_id: str, request: Request, session: Session = Depends(get_session)
 ) -> CheckpointAttemptRead:
     player_id = require_authenticated_player(request, session)
     attempt = _owned_attempt(attempt_id, player_id, session)
-    return _attempt_read(attempt, _installed(player_id, session), session)
+    diagnoses = _diagnoses(player_id, session) if attempt.state == "failed" else None
+    return _attempt_read(attempt, _installed(player_id, session), session, diagnoses)
 
 
 async def _judge(
@@ -709,6 +778,17 @@ async def answer_position(
     as good after all and turns it into a correct answer. Without an engine the
     move stays not accepted.
     """
+    # An answer that can end the attempt needs the player's diagnoses for the practice links.
+    # The patterns report replays every analysed game, so it is read in the thread pool
+    # before the write lock. Only the current position can be answered, so whether this is
+    # the last one cannot change before the lock unless the answer turns out stale.
+    reader = require_authenticated_player(request, session)
+    diagnoses = (
+        await run_in_threadpool(_diagnoses, reader, session)
+        if _answers_last(attempt_id, reader, session)
+        else None
+    )
+    session.rollback()
     player_id = write_owner(request, session)
     attempt = _owned_attempt(attempt_id, player_id, session)
     pack = _installed(player_id, session)
@@ -729,7 +809,7 @@ async def answer_position(
     checked = body.move in {answer.move for answer in page.answers}
     _record(attempt, row, body.move, "accepted" if checked else "not_accepted", now, session)
     if checked:
-        result = _answer_read(attempt, row, pack, board, None, session)
+        result = _answer_read(attempt, row, pack, board, None, session, diagnoses)
         session.commit()
         return result
     row_id = row.id
@@ -765,9 +845,24 @@ async def answer_position(
             finish(attempt, _correct(attempt, session), now)
             session.add(attempt)
         session.flush()
-    result = _answer_read(attempt, saved, _installed(player_id, session), board, reply, session)
+    installed = _installed(player_id, session)
+    result = _answer_read(attempt, saved, installed, board, reply, session, diagnoses)
     session.commit()
     return result
+
+
+def _answers_last(attempt_id: str, player_id: str, session: Session) -> bool:
+    """Whether one position of the player's attempt is left to answer."""
+    attempt = session.get(CheckpointAttempt, attempt_id)
+    if attempt is None or attempt.player_id != player_id or attempt.state != "open":
+        return False
+    left = session.exec(
+        select(CheckpointPosition.id).where(
+            CheckpointPosition.attempt_id == attempt.id,
+            col(CheckpointPosition.move).is_(None),
+        )
+    ).all()
+    return len(left) == 1
 
 
 def _record(
@@ -817,6 +912,7 @@ def _answer_read(
     board: chess.Board,
     reply: chess.Move | None,
     session: Session,
+    diagnoses: _Diagnoses | None,
 ) -> CheckpointAnswerRead:
     """The answer and its attempt as this transaction leaves them, read before it commits."""
     move = chess.Move.from_uci(cast(str, row.move))
@@ -828,7 +924,7 @@ def _answer_read(
             NOT_ACCEPTED_ALONE if verdict == "not_accepted" and reply is None else FEEDBACK[verdict]
         ),
         reply=None if reply is None else _san(_after(board, move), reply.uci()),
-        attempt=_attempt_read(attempt, pack, session),
+        attempt=_attempt_read(attempt, pack, session, diagnoses),
     )
 
 

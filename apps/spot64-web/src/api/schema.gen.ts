@@ -4190,6 +4190,10 @@ export interface components {
              * @enum {string}
              */
             status: "insufficient_data" | "no_recurring_diagnosis" | "recurring_diagnosis";
+            /** Study Units */
+            study_units: {
+                [key: string]: components["schemas"]["StudyUnitRead"][];
+            };
         };
         /** PatternsSummaryReport */
         PatternsSummaryReport: {
@@ -5390,6 +5394,25 @@ export interface components {
             /** Suggested Bot Level */
             suggested_bot_level: number | null;
         };
+        /** StudyUnitRead */
+        StudyUnitRead: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * SuggestionRead
+         * @description Why a unit is suggested: a trusted diagnosis recurring in the player's own games.
+         */
+        SuggestionRead: {
+            /** Diagnosis */
+            diagnosis: string;
+            /** Games */
+            games: number;
+            /** Name */
+            name: string;
+        };
         /** TargetRefresh */
         TargetRefresh: Record<string, never>;
         /** TargetStart */
@@ -5505,7 +5528,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "introduction" | "example" | "theme";
+            kind: "introduction" | "example" | "theme" | "mistakes";
             /** Page Id */
             page_id: string | null;
             /** Theme */
@@ -5539,6 +5562,8 @@ export interface components {
              * @enum {string}
              */
             state: "checking" | "unavailable" | "ready" | "in_progress" | "waiting" | "passed" | "used_up";
+            /** Suggested */
+            suggested: components["schemas"]["SuggestionRead"][];
             /** Title */
             title: string;
         };

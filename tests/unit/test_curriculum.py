@@ -6,7 +6,8 @@ import json
 
 import pytest
 
-from spot64.learning.curriculum import draw, pools, review_places
+from spot64.learning import curriculum
+from spot64.learning.curriculum import draw, pools, read_path, review_places, units_for_code
 from spot64.lesson_packs.schema import UnitCoursePackDocument, parse_pack, position_key
 from tests.unit.test_unit_packs import course, pawn_fen
 
@@ -50,3 +51,33 @@ def test_drawing_from_too_small_a_pool_is_refused() -> None:
     assert not unseen.enough_for(unit)
     with pytest.raises(ValueError, match="too few unseen positions"):
         draw(unit, unseen)
+
+
+def test_a_trusted_code_leads_to_the_units_teaching_its_concepts() -> None:
+    shipped = read_path()[1]
+    assert [unit.id for unit in units_for_code(shipped, "threat_processing.missed_capture")] == [
+        "hanging-pieces"
+    ]
+    assert [unit.id for unit in units_for_code(shipped, "board_awareness.hanging_piece")] == [
+        "hanging-pieces"
+    ]
+
+
+def test_a_trusted_code_no_unit_teaches_has_no_unit() -> None:
+    # This course teaches check and checkmate only.
+    assert units_for_code(document(), "threat_processing.missed_capture") == []
+
+
+@pytest.mark.parametrize("code", ["tactics.pin", "tactics.overloaded_defender", "unknown.code"])
+def test_a_code_that_is_not_trusted_never_leads_to_a_unit(code: str) -> None:
+    with pytest.raises(ValueError, match="not a trusted diagnosis code"):
+        units_for_code(read_path()[1], code)
+
+
+def test_a_code_dropped_from_the_trusted_list_stops_leading_to_a_unit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    trusted = curriculum.TRUSTED_CODES - {"threat_processing.missed_capture"}
+    monkeypatch.setattr(curriculum, "TRUSTED_CODES", trusted)
+    with pytest.raises(ValueError, match="not a trusted diagnosis code"):
+        units_for_code(read_path()[1], "threat_processing.missed_capture")
