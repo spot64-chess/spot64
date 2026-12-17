@@ -239,10 +239,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     try {
       answer = await ApiClient.lookUpExactMoveOnline(gameId, ply);
     } catch (caught) {
-      // 422: the service holds no exact result for this move; anything else is a failed lookup.
-      answer = { error: caught instanceof ApiRequestError && caught.status === 422
-        ? <span>The online tables have no exact result for this move.</span>
-        : errorNotice(caught, 'look up the exact result online') };
+      answer = { error: errorNotice(caught, 'look up the exact result online') };
     }
     setOnlineExact(current => ({ gameId, byPly: { ...(current.gameId === gameId ? current.byPly : {}), [ply]: answer } }));
     setLookingUp(null);

@@ -761,14 +761,24 @@ def online_tables() -> Iterator[httpx.Client]:
         yield client
 
 
+# Status, client error code and message for each reason a lookup gives no result.
 _ONLINE_ERRORS = {
-    "not_found": (404, "Move not found"),
-    "not_covered": (422, "The online tables have no exact result for this move."),
+    "not_found": (404, "exact_online_no_move", "Move not found"),
+    "not_covered": (
+        422,
+        "exact_online_not_covered",
+        "The online tables have no exact result for this move.",
+    ),
     "near_fifty_move_limit": (
         422,
+        "exact_online_near_fifty_move_limit",
         "The exact result depends on the fifty-move rule by one move, so it is not shown.",
     ),
-    "lookup_failed": (502, "The online endgame tables did not answer. Try again later."),
+    "lookup_failed": (
+        502,
+        "exact_online_failed",
+        "The online endgame tables did not answer. Try again later.",
+    ),
 }
 
 
@@ -789,10 +799,10 @@ def look_up_exact_move_online(
     try:
         return exact_move_online(game, ply, client)
     except ExactLookupUnavailable as error:
-        status, detail = _ONLINE_ERRORS.get(
-            error.reason, (422, "The online tables have no exact result for this move.")
-        )
-        raise HTTPException(status_code=status, detail=detail) from error
+        status, code, message = _ONLINE_ERRORS.get(error.reason, _ONLINE_ERRORS["not_covered"])
+        raise HTTPException(
+            status_code=status, detail={"code": code, "message": message}
+        ) from error
 
 
 @router.post("/v1/games/{game_id}/review/backfill", response_model=GameReviewRead)

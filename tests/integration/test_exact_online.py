@@ -163,6 +163,7 @@ def test_an_unusable_answer_shows_no_result(
     game, auth = _game(client, db_session, SIX_PIECES, ["a1a2"])
     response = client.post(f"/v1/games/{game.id}/review/1/exact-online", headers=auth)
     assert response.status_code == status
+    assert response.json()["detail"]["code"].startswith("exact_online_")
 
 
 def test_positions_with_more_than_seven_pieces_are_never_sent(

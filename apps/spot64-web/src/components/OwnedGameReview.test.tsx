@@ -117,16 +117,17 @@ describe('owned move-by-move review', () => {
   });
 
   it.each([
-    [502, "Couldn't look up the exact result online. Try again in a moment."],
-    [422, 'The online tables have no exact result for this move.'],
-  ])('shows why an online lookup gave no result (%i)', async (status, words) => {
+    [502, 'exact_online_failed', "Couldn't look up the exact result online. The online endgame tables did not answer. Try again later."],
+    [422, 'exact_online_not_covered', "Couldn't look up the exact result online. The online tables have no exact result for this move."],
+    [422, 'exact_online_near_fifty_move_limit', "Couldn't look up the exact result online. The result depends on the fifty-move rule by a single move, so it is not shown."],
+  ])('shows why an online lookup gave no result (%i %s)', async (status, code, words) => {
     const review = makeGameReview();
     const move = review.moves[0];
     move.source_fen = '4k3/r7/P7/8/8/8/p7/R3K3 w - - 0 1';
     move.fen = '4k3/r7/P7/8/8/8/R7/4K3 b - - 0 1';
     move.exact = null;
     vi.mocked(ApiClient.getGameReview).mockResolvedValue(review);
-    vi.spyOn(ApiClient, 'lookUpExactMoveOnline').mockRejectedValue(new ApiRequestError('lookup refused', status));
+    vi.spyOn(ApiClient, 'lookUpExactMoveOnline').mockRejectedValue(new ApiRequestError('lookup refused', status, code));
     render(<AnalysisScreen gameId="game-1" initialPly={1} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Look up the exact result online' }));
     expect(await screen.findByText(words)).toBeVisible();
