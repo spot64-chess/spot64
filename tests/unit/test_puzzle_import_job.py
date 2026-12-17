@@ -23,6 +23,7 @@ from sqlalchemy import Connection, Engine, event
 from sqlmodel import Session, SQLModel, create_engine, select
 from starlette.types import Message, Scope
 
+import spot64.download_transport as transport_module
 import spot64.puzzle_import_job as job_module
 from spot64.api.desktop_security import add_desktop_security
 from spot64.api.puzzle_import import import_events, router
@@ -237,19 +238,19 @@ class StalledStream(httpcore.NetworkStream):
         raise httpcore.ReadTimeout("timed out")
 
 
-StalledFactory = Callable[[float | None], tuple[job_module._CancellableStream, StalledStream]]
+StalledFactory = Callable[[float | None], tuple[transport_module._CancellableStream, StalledStream]]
 
 
 @pytest.fixture
 def stalled(monkeypatch: pytest.MonkeyPatch) -> StalledFactory:
     """Wrap a stalled socket; slices of 0.25 s keep every time exact in binary."""
     cancel = threading.Event()
-    monkeypatch.setattr(job_module, "_CANCEL_POLL_SECONDS", 0.25)
+    monkeypatch.setattr(transport_module, "_CANCEL_POLL_SECONDS", 0.25)
 
-    def build(cancel_at: float | None) -> tuple[job_module._CancellableStream, StalledStream]:
+    def build(cancel_at: float | None) -> tuple[transport_module._CancellableStream, StalledStream]:
         inner = StalledStream(cancel, cancel_at)
-        monkeypatch.setattr(job_module, "time", SimpleNamespace(monotonic=inner.monotonic))
-        return job_module._CancellableStream(inner, cancel), inner
+        monkeypatch.setattr(transport_module, "time", SimpleNamespace(monotonic=inner.monotonic))
+        return transport_module._CancellableStream(inner, cancel), inner
 
     return build
 

@@ -85,6 +85,7 @@ RULES: tuple[tuple[str, frozenset[str]], ...] = (
     ("src/spot64/chess/analysis/jobs.py", PYTHON_MACOS_UI),
     ("src/spot64/chess/games/clocks.py", PYTHON_MACOS_UI),
     ("src/spot64/puzzle_import_job.py", PYTHON_MACOS_UI),
+    ("src/spot64/endgame_table_job.py", PYTHON_MACOS_UI),
     ("src/spot64/content/puzzle_import.py", PYTHON_MACOS_UI),
     ("src/spot64/api/puzzle_import.py", PYTHON_MACOS_UI),
     ("src/spot64/api/data_lifecycle.py", PYTHON_MACOS_UI),

@@ -20,12 +20,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import threading
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Literal, cast
 
 import chess
@@ -35,6 +37,7 @@ BUNDLED_DIRECTORY = Path(__file__).resolve().parents[2] / "content" / "tablebase
 MANIFEST_PATH = BUNDLED_DIRECTORY / "manifest.json"
 # Tables a player adds live here, inside SPOT64_DATA_DIR, never in the package.
 DATA_DIRECTORY_NAME = "tablebases"
+logger = logging.getLogger(__name__)
 # The halfmove clock at which a player may claim a draw (fifty moves by each side).
 FIFTY_MOVE_PLIES = 100
 
@@ -145,6 +148,99 @@ def file_matches(path: Path, entry: ManifestEntry) -> bool:
     return digest.hexdigest() == entry.sha256 and tail.hex() == entry.checksum
 
 
+_stamp_write_lock = threading.Lock()
+
+
+class VerificationStamps:
+    """Local cache for checked files; bind each stamp to the manifest's current pin."""
+
+    def __init__(self, directory: Path) -> None:
+        self._path = directory / "verified.json"
+        self._stored = self._load()
+        self._updates: dict[str, list[int | str]] = {}
+        self._removed: set[str] = set()
+
+    def _load(self) -> dict[str, object]:
+        try:
+            stored: object = json.loads(self._path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return cast(dict[str, object], stored) if isinstance(stored, dict) else {}
+
+    @staticmethod
+    def _stamp(info: os.stat_result, entry: ManifestEntry) -> list[int | str]:
+        return [info.st_size, info.st_mtime_ns, entry.sha256, entry.checksum]
+
+    def _set(self, name: str, stamp: list[int | str]) -> None:
+        if self._stored.get(name) != stamp:
+            self._updates[name] = stamp
+        else:
+            self._updates.pop(name, None)
+        self._removed.discard(name)
+
+    def record(self, info: os.stat_result, entry: ManifestEntry) -> None:
+        """Record the metadata of a file the downloader verified and published."""
+        self._set(entry.name, self._stamp(info, entry))
+
+    def verify(self, path: Path, entry: ManifestEntry) -> bool:
+        try:
+            before = path.stat()
+            stamp = self._stamp(before, entry)
+            expected = self._updates.get(entry.name) or self._stored.get(entry.name)
+            if before.st_size != entry.bytes or expected != stamp:
+                if not file_matches(path, entry) or self._stamp(path.stat(), entry) != stamp:
+                    return False
+                self._set(entry.name, stamp)
+            return True
+        except OSError:
+            return False
+
+    def keep(self, names: set[str]) -> None:
+        self._removed.update(self._stored.keys() - names)
+        for name in self._updates.keys() - names:
+            del self._updates[name]
+
+    def save(self) -> None:
+        if not self._updates and not self._removed:
+            return
+        # Warm-up and download scan independently. Merge only their own changes,
+        # and never prune a stamp another writer just added or replaced.
+        with _stamp_write_lock:
+            latest = self._load()
+            for name in self._removed:
+                if latest.get(name) == self._stored[name]:
+                    latest.pop(name, None)
+            for name, stamp in self._updates.items():
+                try:
+                    info = (self._path.parent / name).stat()
+                except OSError:
+                    continue
+                if stamp[0] == info.st_size and stamp[1] == info.st_mtime_ns:
+                    latest[name] = stamp
+            self._write(latest)
+            self._stored = latest
+            self._updates.clear()
+            self._removed.clear()
+
+    def _write(self, stamps: dict[str, object]) -> None:
+        temporary = None
+        try:
+            with NamedTemporaryFile(
+                dir=self._path.parent,
+                prefix=".verified-",
+                suffix=".tmp",
+                mode="w",
+                encoding="utf-8",
+                delete=False,
+            ) as target:
+                temporary = Path(target.name)
+                json.dump(stamps, target, sort_keys=True)
+            os.replace(temporary, self._path)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
+
+
 def _material(board: chess.Board) -> str:
     return chess.syzygy.normalize_tablename(chess.syzygy.calc_key(board))
 
@@ -154,6 +250,8 @@ class EndgameTables:
 
     def __init__(self, files: Iterable[Path], rejected: Iterable[str] = ()) -> None:
         self._tablebase = chess.syzygy.Tablebase()
+        self._probe_lock = threading.Lock()
+        self._closed = False
         verified = set()
         for path in files:
             self._tablebase.add_file(str(path))
@@ -180,11 +278,22 @@ class EndgameTables:
         """Table files that were present but did not verify."""
         return self._rejected
 
+    @property
+    def verified(self) -> frozenset[str]:
+        """Table names verified in this snapshot."""
+        return self._verified
+
     def close(self) -> None:
-        self._tablebase.close()
+        with self._probe_lock:
+            self._closed = True
+            self._tablebase.close()
 
     def probe(self, board: chess.Board) -> Probe:
         """The exact result for the side to move, or why there is none."""
+        with self._probe_lock:
+            return self._probe(board)
+
+    def _probe(self, board: chess.Board) -> Probe:
         result, wdl = self._table_result(board)
         if result == _NEAR_LIMIT:
             return self._from_moves(board, wdl > 0)
@@ -193,10 +302,11 @@ class EndgameTables:
     def probe_moves(self, board: chess.Board) -> dict[chess.Move, Probe]:
         """The exact result after each legal move, for the player making it."""
         results = {}
-        for move in board.legal_moves:
-            after = board.copy(stack=False)
-            after.push(move)
-            results[move] = other_side(self.probe(after))
+        with self._probe_lock:
+            for move in board.legal_moves:
+                after = board.copy(stack=False)
+                after.push(move)
+                results[move] = other_side(self._probe(after))
         return results
 
     def _from_moves(self, board: chess.Board, winning: bool) -> Probe:
@@ -239,6 +349,8 @@ class EndgameTables:
 
     def _table_result(self, board: chess.Board) -> tuple[Probe, int]:
         """The tables' result with the clock applied, and their raw win/draw/loss."""
+        if self._closed:
+            return NoExactResult("unreadable"), 0
         if board.uci_variant != "chess" or not board.is_valid():
             return NoExactResult("not_standard"), 0
         # Mate ends the game before any draw claim, whatever the clock says.
@@ -316,11 +428,14 @@ def apply_halfmove_clock(wdl: int, dtz: int, clock: int) -> Probe:
     return NoExactResult("near_fifty_move_limit")
 
 
-def open_tables(directories: Sequence[Path]) -> EndgameTables:
+def open_tables(
+    directories: Sequence[Path], *, stamp_directory: Path | None = None
+) -> EndgameTables:
     """Open every table file in the directories that verifies against the manifest.
 
     A table found in an earlier directory is not replaced by a later copy.
     Files the manifest does not name, or that differ from it, are never opened.
+    Only the optional data directory may reuse verification stamps.
     """
     manifest = load_manifest()
     files: dict[str, Path] = {}
@@ -328,14 +443,30 @@ def open_tables(directories: Sequence[Path]) -> EndgameTables:
     for directory in directories:
         if not directory.is_dir():
             continue
+        stamps = (
+            VerificationStamps(directory)
+            if directory == stamp_directory and directory.resolve() != BUNDLED_DIRECTORY
+            else None
+        )
+        checked: set[str] = set()
+        verify = stamps.verify if stamps is not None else file_matches
         for path in sorted(directory.glob("*.rtb[wz]")):
             if path.name in files:
                 continue
             entry = manifest.get(path.name)
-            if entry is not None and file_matches(path, entry):
+            if entry is not None and verify(path, entry):
                 files[path.name] = path
+                if stamps is not None:
+                    checked.add(path.name)
             else:
                 rejected.add(path.name)
+        if stamps is not None:
+            stamps.keep(checked)
+            try:
+                stamps.save()
+            except OSError:
+                # A read-only data mount can still use freshly checked tables.
+                logger.warning("Could not save endgame table verification stamps.", exc_info=True)
     return EndgameTables(files.values(), rejected)
 
 
@@ -351,6 +482,11 @@ _tables_lock = threading.Lock()
 _tables: EndgameTables | None = None
 
 
+def _open_installed() -> EndgameTables:
+    bundled, *data = table_directories()
+    return open_tables([bundled, *data], stamp_directory=data[0] if data else None)
+
+
 def installed_tables() -> EndgameTables:
     """The process's verified tables, opened on first use.
 
@@ -360,18 +496,31 @@ def installed_tables() -> EndgameTables:
     global _tables
     with _tables_lock:
         if _tables is None:
-            _tables = open_tables(table_directories())
+            _tables = _open_installed()
         return _tables
 
 
 def reload_installed_tables() -> EndgameTables:
-    """Open the tables again after files were added or removed.
-
-    The replaced instance is not closed: a probe already running on it finishes
-    there, and its files close when it is collected.
-    """
+    """Open the tables again after files were added or removed."""
     global _tables
-    opened = open_tables(table_directories())
     with _tables_lock:
+        opened = _open_installed()
+        if _tables is not None:
+            _tables.close()
         _tables = opened
-    return opened
+        return opened
+
+
+def remove_downloaded_tables(directory: Path, entries: Iterable[ManifestEntry]) -> None:
+    """Release mapped tables before unlinking them, including on Windows."""
+    global _tables
+    with _tables_lock:
+        if _tables is not None:
+            _tables.close()
+            _tables = None
+        try:
+            for entry in entries:
+                (directory / entry.name).unlink(missing_ok=True)
+                (directory / f"{entry.name}.part").unlink(missing_ok=True)
+        finally:
+            _tables = _open_installed()

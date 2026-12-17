@@ -14,7 +14,7 @@ dependencies = [
     "chess-lesson-spec==1.0.0",
     "fastapi>=0.139.0",
     "fsrs==6.3.3",
-    # The download transport in src/spot64/puzzle_import_job.py subclasses httpcore
+    # The transport in src/spot64/download_transport.py subclasses httpcore
     # classes and overrides httpx.HTTPTransport._pool; revisit it before raising these.
     "httpcore>=1.0.9,<2",
     "httpx>=0.28.1,<1",
@@ -75,11 +75,11 @@ type = "layers"
 containers = ["spot64"]
 exhaustive = true
 layers = [
-    "api : cli : benchmarks : desktop_server : desktop_backups : desktop_import : puzzle_import_job",
+    "api : cli : benchmarks : desktop_server : desktop_backups : desktop_import : puzzle_import_job : endgame_table_job : endgame_table_state",
     "persistence",
     "learning : explanations : content : lesson_packs : coach",
     "chess",
-    "providers",
+    "providers : download_transport",
     "(core)",
 ]
 # Imports that break the layers today. Each entry is debt: a change that removes

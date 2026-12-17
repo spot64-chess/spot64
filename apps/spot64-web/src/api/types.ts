@@ -316,6 +316,7 @@ export type RepertoireAttemptRead = Schemas['RepertoireAttemptRead'];
 export type RepertoireDeviationReport = Schemas['RepertoireDeviationReport'];
 
 export type PuzzleImportState = Schemas['ImportJobState'];
+export type EndgameTableState = Schemas['TableDownloadState'];
 
 export type PuzzleMoveCreate = Schemas['PuzzleMoveCreate'];
 

@@ -73,9 +73,9 @@ describe('Settings', () => {
 
   it('names each index link after the heading of its section', () => {
     render(<SettingsScreen />);
-    const links = within(screen.getByRole('navigation', { name: 'Settings sections' })).getAllByRole('link');
-    expect(links).toHaveLength(12);
-    for (const link of links) {
+    const index = within(screen.getByRole('navigation', { name: 'Settings sections' }));
+    expect(index.getByRole('link', { name: 'Endgame tables' })).toHaveAttribute('href', '#endgame-tables');
+    for (const link of index.getAllByRole('link')) {
       const section = document.getElementById(link.getAttribute('href')!.slice(1));
       expect(section?.querySelector('h2')?.textContent, link.textContent!).toBe(link.textContent);
     }

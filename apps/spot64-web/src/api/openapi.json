@@ -10447,6 +10447,137 @@
         "title": "SuggestionRead",
         "type": "object"
       },
+      "TableDownloadState": {
+        "properties": {
+          "bytes_done": {
+            "title": "Bytes Done",
+            "type": "integer"
+          },
+          "bytes_per_second": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bytes Per Second"
+          },
+          "bytes_total": {
+            "title": "Bytes Total",
+            "type": "integer"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "enum": [
+                  "endgame_table_files",
+                  "endgame_table_space"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "files_done": {
+            "title": "Files Done",
+            "type": "integer"
+          },
+          "files_total": {
+            "title": "Files Total",
+            "type": "integer"
+          },
+          "installed": {
+            "$ref": "#/components/schemas/TableInstallation"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "idle",
+              "running",
+              "cancelling",
+              "cancelled",
+              "succeeded",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "status",
+          "files_done",
+          "files_total",
+          "bytes_done",
+          "bytes_total",
+          "bytes_per_second",
+          "error",
+          "error_code",
+          "installed"
+        ],
+        "title": "TableDownloadState",
+        "type": "object"
+      },
+      "TableInstallation": {
+        "properties": {
+          "bytes_on_disk": {
+            "title": "Bytes On Disk",
+            "type": "integer"
+          },
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "files_on_disk": {
+            "title": "Files On Disk",
+            "type": "integer"
+          },
+          "materials_covered": {
+            "title": "Materials Covered",
+            "type": "integer"
+          },
+          "materials_total": {
+            "title": "Materials Total",
+            "type": "integer"
+          },
+          "rejected_files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Rejected Files",
+            "type": "array"
+          }
+        },
+        "required": [
+          "complete",
+          "materials_covered",
+          "materials_total",
+          "files_on_disk",
+          "bytes_on_disk",
+          "rejected_files"
+        ],
+        "title": "TableInstallation",
+        "type": "object"
+      },
       "TargetRefresh": {
         "additionalProperties": false,
         "properties": {},
@@ -11530,6 +11661,152 @@
           }
         },
         "summary": "Read Position Health"
+      }
+    },
+    "/v1/app/endgame-tables": {
+      "delete": {
+        "operationId": "cancel_endgame_table_download_v1_app_endgame_tables_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TableDownloadState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Invalid or missing desktop shell token"
+          },
+          "404": {
+            "description": "The desktop table job is unavailable"
+          }
+        },
+        "summary": "Cancel Endgame Table Download",
+        "tags": [
+          "app"
+        ]
+      },
+      "get": {
+        "operationId": "endgame_table_state_v1_app_endgame_tables_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TableDownloadState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Invalid or missing desktop shell token"
+          },
+          "404": {
+            "description": "The desktop table job is unavailable"
+          }
+        },
+        "summary": "Endgame Table State",
+        "tags": [
+          "app"
+        ]
+      },
+      "post": {
+        "operationId": "start_endgame_table_download_v1_app_endgame_tables_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TableDownloadState"
+                }
+              }
+            },
+            "description": "Download accepted; progress includes file and free-space checks"
+          },
+          "401": {
+            "description": "Invalid or missing desktop shell token"
+          },
+          "404": {
+            "description": "The desktop table job is unavailable"
+          },
+          "409": {
+            "description": "A download is already running"
+          },
+          "422": {
+            "description": "The download worker could not be started"
+          }
+        },
+        "summary": "Start Endgame Table Download",
+        "tags": [
+          "app"
+        ]
+      }
+    },
+    "/v1/app/endgame-tables/events": {
+      "get": {
+        "operationId": "endgame_table_events_v1_app_endgame_tables_events_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Newline-delimited table download snapshots"
+          },
+          "401": {
+            "description": "Invalid or missing desktop shell token"
+          },
+          "404": {
+            "description": "The desktop table job is unavailable"
+          },
+          "429": {
+            "description": "Too many endgame table streams"
+          }
+        },
+        "summary": "Endgame Table Events",
+        "tags": [
+          "app"
+        ]
+      }
+    },
+    "/v1/app/endgame-tables/files": {
+      "delete": {
+        "operationId": "remove_endgame_table_files_v1_app_endgame_tables_files_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TableDownloadState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Invalid or missing desktop shell token"
+          },
+          "404": {
+            "description": "The desktop table job is unavailable"
+          },
+          "409": {
+            "description": "A download is already running"
+          },
+          "422": {
+            "description": "The table files cannot be changed"
+          }
+        },
+        "summary": "Remove Endgame Table Files",
+        "tags": [
+          "app"
+        ]
       }
     },
     "/v1/app/info": {
