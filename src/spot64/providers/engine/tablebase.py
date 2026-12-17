@@ -11,7 +11,9 @@ A result is either exact, for the side to move, or explicitly absent with a
 reason; it is never an estimate. The tables assume the fifty-move counter is
 zero, so the board's halfmove clock is applied here with the distance to the
 next capture or pawn move (DTZ). That distance can be one ply longer than the
-table says, so a result whose outcome depends on that ply is reported as absent.
+table says; when the outcome depends on that ply, the result is worked out
+from the results after each legal move instead, so a position and its moves
+always agree.
 """
 
 from __future__ import annotations
@@ -55,6 +57,14 @@ NoExactReason = Literal[
 ]
 TableSet = Literal["bundled", "download"]
 
+# Better outcomes for the side to move rank higher.
+_RANK: dict[ExactOutcome, int] = {
+    "loss": 0,
+    "loss_but_claimable_draw": 1,
+    "draw": 2,
+    "win_but_claimable_draw": 3,
+    "win": 4,
+}
 _OTHER_SIDE: dict[ExactOutcome, ExactOutcome] = {
     "win": "loss",
     "win_but_claimable_draw": "loss_but_claimable_draw",
@@ -78,6 +88,8 @@ class NoExactResult:
 
 
 Probe = ExactResult | NoExactResult
+
+_NEAR_LIMIT = NoExactResult("near_fifty_move_limit")
 
 
 @dataclass(frozen=True)
@@ -133,16 +145,6 @@ def file_matches(path: Path, entry: ManifestEntry) -> bool:
     return digest.hexdigest() == entry.sha256 and tail.hex() == entry.checksum
 
 
-def _mates_in_one(board: chess.Board) -> bool:
-    for move in board.legal_moves:
-        board.push(move)
-        mate = board.is_checkmate()
-        board.pop()
-        if mate:
-            return True
-    return False
-
-
 def _material(board: chess.Board) -> str:
     return chess.syzygy.normalize_tablename(chess.syzygy.calc_key(board))
 
@@ -183,38 +185,10 @@ class EndgameTables:
 
     def probe(self, board: chess.Board) -> Probe:
         """The exact result for the side to move, or why there is none."""
-        if board.uci_variant != "chess" or not board.is_valid():
-            return NoExactResult("not_standard")
-        # Mate ends the game before any draw claim, whatever the clock says.
-        if board.is_checkmate():
-            return ExactResult("loss", 0)
-        if board.castling_rights:
-            return NoExactResult("castling_rights")
-        if board.occupied == board.kings:
-            return ExactResult("draw", None)
-        material = _material(board)
-        if material not in self._coverage:
-            own = {f"{material}.rtbw", f"{material}.rtbz"}
-            if own & self._rejected:
-                return NoExactResult("unverified")
-            if own <= self._verified:
-                return NoExactResult("missing_table")
-            return NoExactResult("not_covered")
-        # python-chess must not see the board change while it probes.
-        board = board.copy(stack=False)
-        try:
-            wdl = self._tablebase.probe_wdl(board)
-            dtz = self._tablebase.probe_dtz(board) if wdl else 0
-        except chess.syzygy.MissingTableError:
-            return NoExactResult("missing_table")
-        except (OSError, IndexError, ValueError, RecursionError):
-            # A file that could not be read at its first probe: python-chess
-            # maps it then. Spot64 replaces files atomically and reopens, so
-            # only another program writing into a table file reaches this.
-            return NoExactResult("unreadable")
-        if wdl == 2 and board.halfmove_clock and _mates_in_one(board):
-            return ExactResult("win", 1)
-        return apply_halfmove_clock(wdl, dtz, board.halfmove_clock)
+        result, wdl = self._table_result(board)
+        if result == _NEAR_LIMIT:
+            return self._from_moves(board, wdl > 0)
+        return result
 
     def probe_moves(self, board: chess.Board) -> dict[chess.Move, Probe]:
         """The exact result after each legal move, for the player making it."""
@@ -224,6 +198,105 @@ class EndgameTables:
             after.push(move)
             results[move] = other_side(self.probe(after))
         return results
+
+    def _from_moves(self, board: chess.Board, winning: bool) -> Probe:
+        """The best result a legal move gives the side to move, judging each
+        move by the tables alone; absent when one of them cannot tell."""
+        # A lost position has no drawing move: the defender can at best claim.
+        best_possible: ExactOutcome = "win" if winning else "loss_but_claimable_draw"
+        # With 99 plies played, the player to move may claim a draw with any
+        # move that is not a capture or pawn move, instead of playing on.
+        claim = (
+            not winning
+            and board.halfmove_clock >= FIFTY_MOVE_PLIES - 1
+            and any(not board.is_zeroing(move) for move in board.legal_moves)
+        )
+        best: ExactResult | None = None
+        missing: NoExactResult | None = None
+        for move in board.legal_moves:
+            after = board.copy(stack=False)
+            after.push(move)
+            result = other_side(self._table_result(after)[0])
+            if isinstance(result, NoExactResult):
+                missing = result
+                continue
+            if after.halfmove_clock == 0:
+                plies: int | None = 1
+            elif result.plies_to_zeroing is None:
+                plies = None
+            else:
+                plies = result.plies_to_zeroing + 1
+            candidate = ExactResult(result.outcome, plies)
+            if candidate.outcome == best_possible:
+                return candidate
+            if best is None or _better(candidate, best):
+                best = candidate
+        if best is not None and missing is None:
+            if claim:
+                return ExactResult(best_possible, best.plies_to_zeroing)
+            return best
+        return missing or _NEAR_LIMIT
+
+    def _table_result(self, board: chess.Board) -> tuple[Probe, int]:
+        """The tables' result with the clock applied, and their raw win/draw/loss."""
+        if board.uci_variant != "chess" or not board.is_valid():
+            return NoExactResult("not_standard"), 0
+        # Mate ends the game before any draw claim, whatever the clock says.
+        if board.is_checkmate():
+            return ExactResult("loss", 0), -2
+        if board.castling_rights:
+            return NoExactResult("castling_rights"), 0
+        if board.occupied == board.kings:
+            return ExactResult("draw", None), 0
+        material = _material(board)
+        if material not in self._coverage:
+            own = {f"{material}.rtbw", f"{material}.rtbz"}
+            if own & self._rejected:
+                return NoExactResult("unverified"), 0
+            if own <= self._verified:
+                return NoExactResult("missing_table"), 0
+            return NoExactResult("not_covered"), 0
+        # python-chess must not see the board change while it probes.
+        board = board.copy(stack=False)
+        try:
+            wdl = self._tablebase.probe_wdl(board)
+            dtz = self._tablebase.probe_dtz(board) if wdl else 0
+            result = apply_halfmove_clock(wdl, dtz, board.halfmove_clock)
+            # A winning capture or pawn move, or a mate, ends the count before
+            # the defender moves again, whatever the clock.
+            if wdl == 2 and result != ExactResult("win", dtz) and self._wins_at_once(board):
+                result = ExactResult("win", 1)
+        except chess.syzygy.MissingTableError:
+            return NoExactResult("missing_table"), 0
+        except (OSError, IndexError, ValueError, RecursionError):
+            # A file that could not be read at its first probe: python-chess
+            # maps it then. Spot64 replaces files atomically and reopens, so
+            # only another program writing into a table file reaches this.
+            return NoExactResult("unreadable"), 0
+        return result, wdl
+
+    def _wins_at_once(self, board: chess.Board) -> bool:
+        for move in board.legal_moves:
+            zeroing = board.is_zeroing(move)
+            board.push(move)
+            try:
+                if board.is_checkmate() or (zeroing and self._tablebase.probe_wdl(board) == -2):
+                    return True
+            finally:
+                board.pop()
+        return False
+
+
+def _better(candidate: ExactResult, best: ExactResult) -> bool:
+    """Whether the side to move prefers candidate: a better outcome, then a
+    faster win or a slower loss."""
+    if _RANK[candidate.outcome] != _RANK[best.outcome]:
+        return _RANK[candidate.outcome] > _RANK[best.outcome]
+    if candidate.plies_to_zeroing is None or best.plies_to_zeroing is None:
+        return False
+    if _RANK[candidate.outcome] > _RANK["draw"]:
+        return candidate.plies_to_zeroing < best.plies_to_zeroing
+    return candidate.plies_to_zeroing > best.plies_to_zeroing
 
 
 def apply_halfmove_clock(wdl: int, dtz: int, clock: int) -> Probe:
