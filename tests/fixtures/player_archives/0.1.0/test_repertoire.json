@@ -1,0 +1,309 @@
+{
+ "access_token": "CC5EbSR2FSSKZAC2edittk-kgtkQ-f0JuRgckCcRRws",
+ "archive": {
+  "analysis_jobs": [],
+  "coach_student_links": [],
+  "content_attempts": [],
+  "credential_hash": "4b428119a355b365c4a6c3c7528c38a77fb2a2e37a342132871b2bd45d99aada",
+  "engine_analyses": [],
+  "evidence": [],
+  "games": [],
+  "habit_credits": [],
+  "habit_days": [],
+  "habit_goals": [],
+  "habit_policy": {
+   "effective_at": "2026-12-17T21:24:21.076864",
+   "player_id": "repertoire-owner",
+   "policy_version": "habit-v1"
+  },
+  "lesson_attempts": [],
+  "lesson_opportunities": [],
+  "lesson_pack_notice": "Lesson packs are not included. Keep the original pack files and reinstall them to verify them locally again.",
+  "onboarding": {
+   "completed_at": null,
+   "declared_level": null,
+   "intro_started_at": null,
+   "mapping_version": null,
+   "player_id": "repertoire-owner",
+   "skipped_at": null,
+   "status": "pending",
+   "suggested_bot_level": null
+  },
+  "pattern_award_evidence": [],
+  "pattern_awards": [],
+  "pattern_targets": [],
+  "play_clocks": [],
+  "play_sessions": [],
+  "player": {
+   "created_at": "2026-12-17T21:24:21.076734",
+   "id": "repertoire-owner",
+   "preferences": {}
+  },
+  "positions": [],
+  "positive_move_credits": [],
+  "profile": {
+   "display_name": "Lifecycle Player",
+   "player_id": "repertoire-owner",
+   "rating": 1500
+  },
+  "profile_observations": [],
+  "puzzle_content_items": [],
+  "puzzle_daily_sets": [],
+  "puzzle_daily_slots": [],
+  "puzzle_mode_bindings": [],
+  "puzzle_rating": null,
+  "puzzle_rating_events": [],
+  "puzzle_runs": [],
+  "repertoire_attempts": [
+   {
+    "completed_at": "2026-12-17T21:24:21.086925",
+    "id": "38668c26-a315-4552-8b39-7f2ffc2a1b41",
+    "node_id": 0,
+    "player_id": "repertoire-owner",
+    "repertoire_id": "e5ac6e19-399e-4895-9516-d52b50d3dcb8",
+    "sequence": 1,
+    "submitted_move": "e2e4",
+    "success": true,
+    "verification_status": "verified"
+   },
+   {
+    "completed_at": "2026-12-17T21:24:21.097542",
+    "id": "89b56e01-ce6b-4c40-ae7b-f79dc8a9580c",
+    "node_id": 0,
+    "player_id": "repertoire-owner",
+    "repertoire_id": "e5ac6e19-399e-4895-9516-d52b50d3dcb8",
+    "sequence": 2,
+    "submitted_move": "e2e4",
+    "success": true,
+    "verification_status": "verified"
+   },
+   {
+    "completed_at": "2026-12-17T21:24:21.101765",
+    "id": "a6121860-2ec1-4811-8332-56f20850663e",
+    "node_id": 0,
+    "player_id": "repertoire-owner",
+    "repertoire_id": "e5ac6e19-399e-4895-9516-d52b50d3dcb8",
+    "sequence": 3,
+    "submitted_move": "a2a3",
+    "success": false,
+    "verification_status": "verified"
+   }
+  ],
+  "repertoires": [
+   {
+    "created_at": "2026-12-17T21:24:21.081479",
+    "id": "e5ac6e19-399e-4895-9516-d52b50d3dcb8",
+    "pgn": "[Event \"Nested repertoire\"]\n[Site \"?\"]\n[Date \"????.??.??\"]\n[Round \"?\"]\n[White \"?\"]\n[Black \"?\"]\n[Result \"*\"]\n\n1. e4 ( 1. d4 d5 ( 1... Nf6 ) ) 1... e5 ( 1... c5 2. Nf3 ) 2. Nf3 *",
+    "player_id": "repertoire-owner",
+    "title": "Nested repertoire",
+    "tree": {
+     "nodes": [
+      {
+       "children": [
+        1,
+        6
+       ],
+       "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+       "id": 0,
+       "parent": null,
+       "san": null,
+       "uci": null
+      },
+      {
+       "children": [
+        2,
+        4
+       ],
+       "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+       "id": 1,
+       "parent": 0,
+       "san": "e4",
+       "uci": "e2e4"
+      },
+      {
+       "children": [
+        3
+       ],
+       "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+       "id": 2,
+       "parent": 1,
+       "san": "e5",
+       "uci": "e7e5"
+      },
+      {
+       "children": [],
+       "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2",
+       "id": 3,
+       "parent": 2,
+       "san": "Nf3",
+       "uci": "g1f3"
+      },
+      {
+       "children": [
+        5
+       ],
+       "fen": "rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+       "id": 4,
+       "parent": 1,
+       "san": "c5",
+       "uci": "c7c5"
+      },
+      {
+       "children": [],
+       "fen": "rnbqkbnr/pp1ppppp/8/2p5/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2",
+       "id": 5,
+       "parent": 4,
+       "san": "Nf3",
+       "uci": "g1f3"
+      },
+      {
+       "children": [
+        7,
+        8
+       ],
+       "fen": "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1",
+       "id": 6,
+       "parent": 0,
+       "san": "d4",
+       "uci": "d2d4"
+      },
+      {
+       "children": [],
+       "fen": "rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2",
+       "id": 7,
+       "parent": 6,
+       "san": "d5",
+       "uci": "d7d5"
+      },
+      {
+       "children": [],
+       "fen": "rnbqkb1r/pppppppp/5n2/8/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 1 2",
+       "id": 8,
+       "parent": 6,
+       "san": "Nf6",
+       "uci": "g8f6"
+      }
+     ]
+    }
+   }
+  ],
+  "review_moves": [],
+  "review_schedules": [
+   {
+    "fsrs_difficulty": 7.392238132342694,
+    "fsrs_stability": 0.7750839828558984,
+    "fsrs_state": 3,
+    "fsrs_step": 0,
+    "item_id": "repertoire:e5ac6e19-399e-4895-9516-d52b50d3dcb8:0",
+    "last_reviewed_at": "2026-12-17T21:24:21.101765",
+    "legacy_ease_factor": null,
+    "legacy_interval_days": null,
+    "next_review_at": "2026-12-17T21:34:21.101765",
+    "player_id": "repertoire-owner",
+    "retired_at": null,
+    "retirement_reason": null,
+    "skill_id": null
+   }
+  ],
+  "schedule_review_observations": [
+   {
+    "elapsed_ms": null,
+    "hints_used": null,
+    "id": "4a524434-3bda-4070-b0e9-ba71b55635ed",
+    "input_provenance": "server_recorded",
+    "item_id": "repertoire:e5ac6e19-399e-4895-9516-d52b50d3dcb8:0",
+    "player_id": "repertoire-owner",
+    "rating": 3,
+    "reviewed_at": "2026-12-17T21:24:21.086925",
+    "source_id": "38668c26-a315-4552-8b39-7f2ffc2a1b41",
+    "source_kind": "repertoire",
+    "success": true,
+    "verification_status": "verified"
+   },
+   {
+    "elapsed_ms": null,
+    "hints_used": null,
+    "id": "0b25373c-1967-40b7-96aa-438842566835",
+    "input_provenance": "server_recorded",
+    "item_id": "repertoire:e5ac6e19-399e-4895-9516-d52b50d3dcb8:0",
+    "player_id": "repertoire-owner",
+    "rating": 3,
+    "reviewed_at": "2026-12-17T21:24:21.097542",
+    "source_id": "89b56e01-ce6b-4c40-ae7b-f79dc8a9580c",
+    "source_kind": "repertoire",
+    "success": true,
+    "verification_status": "verified"
+   },
+   {
+    "elapsed_ms": null,
+    "hints_used": null,
+    "id": "749ab013-3c96-46c7-816e-63be12707f87",
+    "input_provenance": "server_recorded",
+    "item_id": "repertoire:e5ac6e19-399e-4895-9516-d52b50d3dcb8:0",
+    "player_id": "repertoire-owner",
+    "rating": 1,
+    "reviewed_at": "2026-12-17T21:24:21.101765",
+    "source_id": "a6121860-2ec1-4811-8332-56f20850663e",
+    "source_kind": "repertoire",
+    "success": false,
+    "verification_status": "verified"
+   }
+  ],
+  "session_hint_reveals": [],
+  "skill_states": [],
+  "sparring_attempts": [],
+  "study_sessions": [],
+  "timed_session_ids": [],
+  "transfer_measurements": [],
+  "transfer_positions": []
+ },
+ "commit": "4cef4574866eb94af8ac4bda259abd3ffe86abd8",
+ "player_id": "repertoire-owner",
+ "referenced_rows": {
+  "contentitem": {
+   "columns": [
+    "id",
+    "domain",
+    "version",
+    "payload",
+    "provenance",
+    "licence",
+    "skill_mapping",
+    "difficulty_estimate"
+   ],
+   "rows": []
+  },
+  "player": {
+   "columns": [
+    "id",
+    "created_at",
+    "preferences"
+   ],
+   "rows": []
+  },
+  "puzzletheme": {
+   "columns": [
+    "item_id",
+    "theme"
+   ],
+   "rows": []
+  },
+  "transferposition": {
+   "columns": [
+    "id",
+    "skill_id",
+    "difficulty",
+    "fen",
+    "opening",
+    "board_side",
+    "attacking_piece",
+    "material_count",
+    "move_number",
+    "solution_uci"
+   ],
+   "rows": []
+  }
+ },
+ "release": "0.1.0",
+ "test": "tests/integration/test_repertoire.py::test_concurrent_retry_and_distinct_attempts_serialize_fsrs"
+}

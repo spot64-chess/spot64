@@ -1,0 +1,569 @@
+{
+ "access_token": "ONmyD2YI7dDaH8Avi_SaUqjhtuGPPBRKu7qjboGH9Cw",
+ "archive": {
+  "analysis_jobs": [],
+  "archive_version": 2,
+  "checkpoint_attempts": [],
+  "checkpoint_positions": [],
+  "coach_student_links": [],
+  "content_attempts": [],
+  "credential_hash": "45f132b1e3ff63a63994ce2b6248e0d3e9ceddf34754b67fd0619cee86dc0ea9",
+  "engine_analyses": [
+   {
+    "config": {},
+    "created_at": "2026-12-17T21:25:37.800503Z",
+    "id": "b72bc626-1635-4008-96d5-6bd09fe9850c",
+    "position_id": "c2753024-c098-43d7-a98e-fa6f9d50c38a",
+    "raw_result": [
+     {
+      "score_cp": 200
+     }
+    ]
+   },
+   {
+    "config": {},
+    "created_at": "2026-12-17T21:25:37.800557Z",
+    "id": "dca56b76-f8ad-4727-a13b-da7452fad387",
+    "position_id": "79570c85-f686-423c-8059-17b6b9228def",
+    "raw_result": [
+     {
+      "score_cp": 200
+     }
+    ]
+   },
+   {
+    "config": {},
+    "created_at": "2026-12-17T21:25:37.800593Z",
+    "id": "2a18d6ab-d6bf-421f-bb16-295b80543dce",
+    "position_id": "6aa888b4-4a5f-486c-9927-db0d5b82960e",
+    "raw_result": [
+     {
+      "score_cp": 200
+     }
+    ]
+   },
+   {
+    "config": {},
+    "created_at": "2026-12-17T21:25:37.800627Z",
+    "id": "9b2af82d-bbde-4c30-a766-a92ddddcccbd",
+    "position_id": "b6d0e632-7021-4b07-b68d-68c722f0df23",
+    "raw_result": [
+     {
+      "pv": [
+       "d8h4"
+      ],
+      "score_mate": 1
+     }
+    ]
+   },
+   {
+    "config": {},
+    "created_at": "2026-12-17T21:25:37.800657Z",
+    "id": "a1f214df-1970-4dee-a250-be8756a3ec75",
+    "position_id": "0115a029-acf3-4f5d-ba42-0da91053f108",
+    "raw_result": [
+     {
+      "pv": [
+       "d2d3"
+      ],
+      "score_cp": -300
+     }
+    ]
+   },
+   {
+    "config": {
+     "nodes": 100000
+    },
+    "created_at": "2026-12-17T21:25:37.802400Z",
+    "id": "5912ca2e-6aa7-4fa1-a07f-92e0d1d69d0f",
+    "position_id": "b6d0e632-7021-4b07-b68d-68c722f0df23",
+    "raw_result": [
+     {
+      "pv": [
+       "d8h4"
+      ],
+      "score_cp": 200
+     }
+    ]
+   },
+   {
+    "config": {
+     "nodes": 1000000
+    },
+    "created_at": "2026-12-17T21:25:37.809600Z",
+    "id": "702547bb-6ad6-4c2b-9fee-06265de9edf7",
+    "position_id": "0115a029-acf3-4f5d-ba42-0da91053f108",
+    "raw_result": [
+     {
+      "pv": [
+       "d2d3"
+      ],
+      "score_cp": -300
+     }
+    ]
+   }
+  ],
+  "evidence": [
+   {
+    "claim": "deep MultiPV analysis for the flagged position",
+    "engine_analysis_id": "702547bb-6ad6-4c2b-9fee-06265de9edf7",
+    "evidence_id": "ev_6785222d-c327-42e1-bae6-ab547f15aaa2",
+    "kind": "engine_analysis",
+    "payload": {
+     "after_fen": "r1bqkbnr/pppp1ppp/2n5/4p3/6P1/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3",
+     "analysis_depth": "deep",
+     "before_fen": "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2",
+     "diagnosis_capabilities": {
+      "tactics.back_rank": "back-rank-v2",
+      "tactics.discovered_attack": "discovered-attack-v2",
+      "tactics.skewer": "skewer-v2"
+     },
+     "diagnosis_rule_version": "fast-local-v1",
+     "fast_analysis_id": "9b2af82d-bbde-4c30-a766-a92ddddcccbd",
+     "fast_line": [
+      "d8h4"
+     ],
+     "fast_score_cp": null,
+     "fast_score_mate": 1,
+     "focused_analysis_id": "702547bb-6ad6-4c2b-9fee-06265de9edf7",
+     "focused_line": [
+      "d2d3"
+     ],
+     "focused_multipv": [
+      {
+       "pv": [
+        "d2d3"
+       ],
+       "score_cp": -300
+      }
+     ],
+     "played_move": "Nc6",
+     "proving_line": [
+      "d2d3"
+     ],
+     "reply_analysis_id": "a1f214df-1970-4dee-a250-be8756a3ec75",
+     "reply_score_cp": -300,
+     "reply_score_mate": null,
+     "source_score_mate": 1,
+     "swing_cp": 900
+    },
+    "position_id": "0115a029-acf3-4f5d-ba42-0da91053f108",
+    "producer": {}
+   },
+   {
+    "claim": "the fast-pass principal variation starts with a legal check",
+    "engine_analysis_id": "702547bb-6ad6-4c2b-9fee-06265de9edf7",
+    "evidence_id": "ev_32e3e345-b537-4334-8cbb-406d5684df5e",
+    "kind": "missed_opportunity",
+    "payload": {
+     "after_fen": "r1bqkbnr/pppp1ppp/2n5/4p3/6P1/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3",
+     "analysis_depth": "deep",
+     "before_fen": "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2",
+     "best_move": "d8h4",
+     "diagnosis_capabilities": {
+      "tactics.back_rank": "back-rank-v2",
+      "tactics.discovered_attack": "discovered-attack-v2",
+      "tactics.skewer": "skewer-v2"
+     },
+     "diagnosis_rule_version": "fast-local-v1",
+     "fast_analysis_id": "9b2af82d-bbde-4c30-a766-a92ddddcccbd",
+     "fast_line": [
+      "d8h4"
+     ],
+     "fast_score_cp": null,
+     "fast_score_mate": 1,
+     "focused_analysis_id": "702547bb-6ad6-4c2b-9fee-06265de9edf7",
+     "focused_line": [
+      "d2d3"
+     ],
+     "focused_multipv": [
+      {
+       "pv": [
+        "d2d3"
+       ],
+       "score_cp": -300
+      }
+     ],
+     "missed_type": "check",
+     "played_move": "Nc6",
+     "proving_line": [
+      "d2d3"
+     ],
+     "reply_analysis_id": "a1f214df-1970-4dee-a250-be8756a3ec75",
+     "reply_score_cp": -300,
+     "reply_score_mate": null,
+     "source_score_mate": 1,
+     "swing_cp": 900
+    },
+    "position_id": "0115a029-acf3-4f5d-ba42-0da91053f108",
+    "producer": {}
+   }
+  ],
+  "games": [
+   {
+    "black": "Unknown",
+    "created_at": "2026-12-17T21:25:37.800361Z",
+    "date": null,
+    "headers": {},
+    "id": "bf1a6e68-6486-48cb-b5b4-93a7264c2eee",
+    "moves": [
+     "f2f3",
+     "e7e5",
+     "g2g4",
+     "b8c6"
+    ],
+    "owner_color": "black",
+    "owner_player_id": "habit-archive-owner",
+    "pgn": "",
+    "result": "*",
+    "white": "Unknown"
+   }
+  ],
+  "habit_credits": [
+   {
+    "completed_at": "2026-12-17T21:25:37.811566Z",
+    "id": "5c8bb58f-e53f-4645-a518-e4e6d73e9312",
+    "player_id": "habit-archive-owner",
+    "policy_version": "habit-v1",
+    "source_epd": "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq -",
+    "source_id": "51a0b610-d5fb-4023-b5c9-662129e90824",
+    "source_key": "lesson:10864cd8-21d8-413b-bfb9-7e0f3c2af997",
+    "source_kind": "lesson",
+    "trust_snapshot": {
+     "code": "threat_processing.missed_capture",
+     "evidence_references": [
+      "ev_32e3e345-b537-4334-8cbb-406d5684df5e"
+     ],
+     "game_id": "bf1a6e68-6486-48cb-b5b4-93a7264c2eee",
+     "hints_authority": "app_reported",
+     "hints_used": 0,
+     "opportunity_id": "10864cd8-21d8-413b-bfb9-7e0f3c2af997",
+     "position_id": "b6d0e632-7021-4b07-b68d-68c722f0df23",
+     "verification_analysis_id": "5912ca2e-6aa7-4fa1-a07f-92e0d1d69d0f"
+    },
+    "utc_day": "2026-12-17"
+   }
+  ],
+  "habit_days": [
+   {
+    "goal": 3,
+    "met_at": null,
+    "player_id": "habit-archive-owner",
+    "policy_version": "habit-v1",
+    "utc_day": "2026-12-17"
+   }
+  ],
+  "habit_goals": [],
+  "habit_policy": {
+   "effective_at": "2026-12-17T21:25:37.796059Z",
+   "player_id": "habit-archive-owner",
+   "policy_version": "habit-v1"
+  },
+  "lesson_attempts": [
+   {
+    "completed_at": "2026-12-17T21:25:37.811566Z",
+    "elapsed_ms": 500,
+    "grading_status": "verified",
+    "hints_used": 0,
+    "id": "51a0b610-d5fb-4023-b5c9-662129e90824",
+    "lesson_id": "10864cd8-21d8-413b-bfb9-7e0f3c2af997",
+    "opportunity_id": "10864cd8-21d8-413b-bfb9-7e0f3c2af997",
+    "player_id": "habit-archive-owner",
+    "profile_update_result": "applied",
+    "session_id": "3a301383-c507-4c67-b594-964a2523b0f9",
+    "source_kind": "persisted_opportunity",
+    "submitted_move": "d8h4",
+    "success": true
+   }
+  ],
+  "lesson_opportunities": [
+   {
+    "created_at": "2026-12-17T21:25:37.802491Z",
+    "explanation_digest": null,
+    "explanation_model": null,
+    "explanation_outcome": null,
+    "explanation_reason": null,
+    "explanation_sentence_proofs": null,
+    "game_id": "bf1a6e68-6486-48cb-b5b4-93a7264c2eee",
+    "id": "10864cd8-21d8-413b-bfb9-7e0f3c2af997",
+    "lesson_spec": {
+     "diagnosis": {
+      "confidence": 1.0,
+      "evidence_refs": [
+       "ev_32e3e345-b537-4334-8cbb-406d5684df5e"
+      ],
+      "primary": "threat_processing.missed_capture",
+      "secondary": [
+       "calculation.stopped_too_early"
+      ]
+     },
+     "explanation": {
+      "text": "Private explanation"
+     },
+     "hints": [],
+     "interaction": {
+      "accepted_moves": [
+       {
+        "san": "Qh4#"
+       }
+      ],
+      "input": "move",
+      "maximum_attempts": 3
+     },
+     "lesson_id": "generated-private-lesson",
+     "objective": {
+      "instruction": "Private lesson instruction",
+      "type": "find_best_move"
+     },
+     "schema_version": "0.2.0",
+     "source": {
+      "fen": "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2",
+      "kind": "player_game"
+     },
+     "verification": {
+      "engine": "recorded-fixture",
+      "status": "verified"
+     }
+    },
+    "player_id": "habit-archive-owner",
+    "source_position_id": "b6d0e632-7021-4b07-b68d-68c722f0df23",
+    "verification_analysis_id": "5912ca2e-6aa7-4fa1-a07f-92e0d1d69d0f",
+    "verification_error": null,
+    "verification_status": "verified"
+   }
+  ],
+  "lesson_pack_notice": "Lesson packs are not included. Save each pack's file from Community lesson packs, or keep the original files, and add them again to verify them locally.",
+  "onboarding": {
+   "completed_at": null,
+   "declared_level": null,
+   "intro_started_at": null,
+   "mapping_version": null,
+   "player_id": "habit-archive-owner",
+   "skipped_at": null,
+   "status": "pending",
+   "suggested_bot_level": null
+  },
+  "pattern_award_evidence": [],
+  "pattern_awards": [],
+  "pattern_targets": [],
+  "play_clocks": [],
+  "play_sessions": [],
+  "player": {
+   "created_at": "2026-12-17T21:25:37.795865Z",
+   "id": "habit-archive-owner",
+   "preferences": {}
+  },
+  "positions": [
+   {
+    "canonical_id": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -",
+    "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "full_move_number": 1,
+    "game_id": "bf1a6e68-6486-48cb-b5b4-93a7264c2eee",
+    "half_move_clock": 0,
+    "id": "c2753024-c098-43d7-a98e-fa6f9d50c38a",
+    "side_to_move": "w"
+   },
+   {
+    "canonical_id": "rnbqkbnr/pppppppp/8/8/8/5P2/PPPPP1PP/RNBQKBNR b KQkq -",
+    "fen": "rnbqkbnr/pppppppp/8/8/8/5P2/PPPPP1PP/RNBQKBNR b KQkq - 0 1",
+    "full_move_number": 1,
+    "game_id": "bf1a6e68-6486-48cb-b5b4-93a7264c2eee",
+    "half_move_clock": 0,
+    "id": "79570c85-f686-423c-8059-17b6b9228def",
+    "side_to_move": "b"
+   },
+   {
+    "canonical_id": "rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq -",
+    "fen": "rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2",
+    "full_move_number": 2,
+    "game_id": "bf1a6e68-6486-48cb-b5b4-93a7264c2eee",
+    "half_move_clock": 0,
+    "id": "6aa888b4-4a5f-486c-9927-db0d5b82960e",
+    "side_to_move": "w"
+   },
+   {
+    "canonical_id": "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq -",
+    "fen": "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2",
+    "full_move_number": 2,
+    "game_id": "bf1a6e68-6486-48cb-b5b4-93a7264c2eee",
+    "half_move_clock": 0,
+    "id": "b6d0e632-7021-4b07-b68d-68c722f0df23",
+    "side_to_move": "b"
+   },
+   {
+    "canonical_id": "r1bqkbnr/pppp1ppp/2n5/4p3/6P1/5P2/PPPPP2P/RNBQKBNR w KQkq -",
+    "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/6P1/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3",
+    "full_move_number": 3,
+    "game_id": "bf1a6e68-6486-48cb-b5b4-93a7264c2eee",
+    "half_move_clock": 1,
+    "id": "0115a029-acf3-4f5d-ba42-0da91053f108",
+    "side_to_move": "w"
+   }
+  ],
+  "positive_move_credits": [],
+  "profile": {
+   "display_name": null,
+   "player_id": "habit-archive-owner",
+   "rating": 1500
+  },
+  "profile_observations": [],
+  "puzzle_content_items": [],
+  "puzzle_daily_sets": [],
+  "puzzle_daily_slots": [],
+  "puzzle_mode_bindings": [],
+  "puzzle_rating": null,
+  "puzzle_rating_events": [],
+  "puzzle_runs": [],
+  "repertoire_attempts": [],
+  "repertoires": [],
+  "review_moves": [
+   {
+    "after_analysis_id": "dca56b76-f8ad-4727-a13b-da7452fad387",
+    "after_probability": 0.676211637485054,
+    "after_terminal": null,
+    "before_analysis_id": "b72bc626-1635-4008-96d5-6bd09fe9850c",
+    "before_probability": 0.676211637485054,
+    "before_terminal": null,
+    "game_id": "bf1a6e68-6486-48cb-b5b4-93a7264c2eee",
+    "id": "ed2a254d-8216-4ab6-b3c2-53d74f55f64b",
+    "move_uci": "f2f3",
+    "mover": "white",
+    "ply": 1,
+    "reached_position_id": "79570c85-f686-423c-8059-17b6b9228def",
+    "san": "f3",
+    "source_position_id": "c2753024-c098-43d7-a98e-fa6f9d50c38a"
+   },
+   {
+    "after_analysis_id": "2a18d6ab-d6bf-421f-bb16-295b80543dce",
+    "after_probability": 0.676211637485054,
+    "after_terminal": null,
+    "before_analysis_id": "dca56b76-f8ad-4727-a13b-da7452fad387",
+    "before_probability": 0.676211637485054,
+    "before_terminal": null,
+    "game_id": "bf1a6e68-6486-48cb-b5b4-93a7264c2eee",
+    "id": "12de30c2-1543-46e9-9b4b-ae1c8dcd1845",
+    "move_uci": "e7e5",
+    "mover": "black",
+    "ply": 2,
+    "reached_position_id": "6aa888b4-4a5f-486c-9927-db0d5b82960e",
+    "san": "e5",
+    "source_position_id": "79570c85-f686-423c-8059-17b6b9228def"
+   },
+   {
+    "after_analysis_id": "9b2af82d-bbde-4c30-a766-a92ddddcccbd",
+    "after_probability": 0.676211637485054,
+    "after_terminal": null,
+    "before_analysis_id": "2a18d6ab-d6bf-421f-bb16-295b80543dce",
+    "before_probability": 0.676211637485054,
+    "before_terminal": null,
+    "game_id": "bf1a6e68-6486-48cb-b5b4-93a7264c2eee",
+    "id": "d43932e3-e8ed-435b-8479-b73f52930fdf",
+    "move_uci": "g2g4",
+    "mover": "white",
+    "ply": 3,
+    "reached_position_id": "b6d0e632-7021-4b07-b68d-68c722f0df23",
+    "san": "g4",
+    "source_position_id": "6aa888b4-4a5f-486c-9927-db0d5b82960e"
+   },
+   {
+    "after_analysis_id": "a1f214df-1970-4dee-a250-be8756a3ec75",
+    "after_probability": 0.676211637485054,
+    "after_terminal": null,
+    "before_analysis_id": "9b2af82d-bbde-4c30-a766-a92ddddcccbd",
+    "before_probability": 0.676211637485054,
+    "before_terminal": null,
+    "game_id": "bf1a6e68-6486-48cb-b5b4-93a7264c2eee",
+    "id": "47232353-6c3c-45de-8a4c-e3bfa13006f4",
+    "move_uci": "b8c6",
+    "mover": "black",
+    "ply": 4,
+    "reached_position_id": "0115a029-acf3-4f5d-ba42-0da91053f108",
+    "san": "Nc6",
+    "source_position_id": "b6d0e632-7021-4b07-b68d-68c722f0df23"
+   }
+  ],
+  "review_schedules": [
+   {
+    "fsrs_difficulty": null,
+    "fsrs_stability": null,
+    "fsrs_state": 1,
+    "fsrs_step": 0,
+    "item_id": "10864cd8-21d8-413b-bfb9-7e0f3c2af997",
+    "last_reviewed_at": null,
+    "legacy_ease_factor": null,
+    "legacy_interval_days": null,
+    "next_review_at": "2026-12-01T00:00:00Z",
+    "player_id": "habit-archive-owner",
+    "retired_at": null,
+    "retirement_reason": null,
+    "skill_id": "threat_processing.missed_capture"
+   }
+  ],
+  "schedule_review_observations": [],
+  "session_hint_reveals": [],
+  "skill_states": [],
+  "sparring_attempts": [],
+  "study_sessions": [
+   {
+    "completed_at": null,
+    "domain": "training",
+    "id": "3a301383-c507-4c67-b594-964a2523b0f9",
+    "player_id": "habit-archive-owner",
+    "started_at": "2026-12-17T21:25:37.811494Z"
+   }
+  ],
+  "timed_session_ids": [],
+  "transfer_measurements": [],
+  "transfer_positions": [],
+  "uncounted_content_attempts": []
+ },
+ "commit": "e0463bc4a496e4c11d11e26808e608601e9d34d9",
+ "player_id": "habit-archive-owner",
+ "referenced_rows": {
+  "contentitem": {
+   "columns": [
+    "id",
+    "domain",
+    "version",
+    "payload",
+    "provenance",
+    "licence",
+    "skill_mapping",
+    "difficulty_estimate"
+   ],
+   "rows": []
+  },
+  "player": {
+   "columns": [
+    "id",
+    "created_at",
+    "preferences"
+   ],
+   "rows": []
+  },
+  "puzzletheme": {
+   "columns": [
+    "item_id",
+    "theme"
+   ],
+   "rows": []
+  },
+  "transferposition": {
+   "columns": [
+    "id",
+    "skill_id",
+    "difficulty",
+    "fen",
+    "opening",
+    "board_side",
+    "attacking_piece",
+    "material_count",
+    "move_number",
+    "solution_uci"
+   ],
+   "rows": []
+  }
+ },
+ "release": "0.3.9",
+ "test": "tests/integration/test_habit_evidence_archive.py::test_composed_post_move_habit_evidence_roundtrips[True-False]"
+}

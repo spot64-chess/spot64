@@ -1,0 +1,267 @@
+{
+ "access_token": "3Dk9pYzkdHiFLJmqB3UjdmwTYJI8Kq1w76P1zl7TZYk",
+ "archive": {
+  "analysis_jobs": [],
+  "coach_student_links": [],
+  "content_attempts": [],
+  "credential_hash": "e0e6e3cc8839d847d49e0d972a1f167111e0c48373a89e0e1b240aab989cf1af",
+  "engine_analyses": [
+   {
+    "config": {},
+    "created_at": "2026-12-17T21:25:06.797236Z",
+    "id": "93120723-bbee-47eb-aae8-145012f07a51",
+    "position_id": "f3fa3e31-a089-48ab-8b96-75f8bd4f89fd",
+    "raw_result": [
+     {
+      "pv": [
+       "d8h4"
+      ],
+      "score_mate": 1
+     }
+    ]
+   },
+   {
+    "config": {},
+    "created_at": "2026-12-17T21:25:06.797307Z",
+    "id": "e46739cc-bb94-4cbc-a3b3-d11ce5cc5bbb",
+    "position_id": "ca12939a-2d09-4ae6-9475-05974fd92f8a",
+    "raw_result": []
+   }
+  ],
+  "evidence": [],
+  "games": [
+   {
+    "black": "Unknown",
+    "created_at": "2026-12-17T21:25:06.795071Z",
+    "date": null,
+    "headers": {},
+    "id": "e985ede2-964f-4257-98e5-8822c21b7699",
+    "moves": [
+     "f2f3",
+     "e7e5",
+     "g2g4",
+     "d8h4"
+    ],
+    "owner_color": "black",
+    "owner_player_id": "credit-lifecycle-owner",
+    "pgn": "1. f3 e5 2. g4 Qh4# 0-1",
+    "result": "0-1",
+    "white": "Unknown"
+   }
+  ],
+  "habit_credits": [],
+  "habit_days": [],
+  "habit_goals": [],
+  "habit_policy": {
+   "effective_at": "2026-12-17T21:25:06.791276Z",
+   "player_id": "credit-lifecycle-owner",
+   "policy_version": "habit-v1"
+  },
+  "lesson_attempts": [],
+  "lesson_opportunities": [],
+  "lesson_pack_notice": "Lesson packs are not included. Keep the original pack files and reinstall them to verify them locally again.",
+  "onboarding": {
+   "completed_at": null,
+   "declared_level": null,
+   "intro_started_at": null,
+   "mapping_version": null,
+   "player_id": "credit-lifecycle-owner",
+   "skipped_at": null,
+   "status": "pending",
+   "suggested_bot_level": null
+  },
+  "pattern_award_evidence": [],
+  "pattern_awards": [],
+  "pattern_targets": [],
+  "play_clocks": [],
+  "play_sessions": [
+   {
+    "assistance_tracking_version": 1,
+    "clock_config": null,
+    "coach_mode": false,
+    "credit_analysis_status": "completed",
+    "game_id": "e985ede2-964f-4257-98e5-8822c21b7699",
+    "id": "42b3841d-25e6-458e-882f-b520e3cdde5c",
+    "opponent_config": {
+     "player_color": "black"
+    },
+    "player_id": "credit-lifecycle-owner",
+    "status": "completed"
+   }
+  ],
+  "player": {
+   "created_at": "2026-12-17T21:25:06.791086Z",
+   "id": "credit-lifecycle-owner",
+   "preferences": {}
+  },
+  "positions": [
+   {
+    "canonical_id": "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq -",
+    "fen": "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2",
+    "full_move_number": 1,
+    "game_id": "e985ede2-964f-4257-98e5-8822c21b7699",
+    "half_move_clock": 0,
+    "id": "f3fa3e31-a089-48ab-8b96-75f8bd4f89fd",
+    "side_to_move": "b"
+   },
+   {
+    "canonical_id": "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq -",
+    "fen": "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3",
+    "full_move_number": 1,
+    "game_id": "e985ede2-964f-4257-98e5-8822c21b7699",
+    "half_move_clock": 0,
+    "id": "ca12939a-2d09-4ae6-9475-05974fd92f8a",
+    "side_to_move": "w"
+   }
+  ],
+  "positive_move_credits": [
+   {
+    "canonical_id": "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq -",
+    "credited_at": "2026-12-17T21:25:06.798284Z",
+    "game_id": "e985ede2-964f-4257-98e5-8822c21b7699",
+    "player_id": "credit-lifecycle-owner",
+    "ply": 4,
+    "proof": {
+     "assistance": "no in-app hint",
+     "canonical_id": "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq -",
+     "explanation": "Qh4# finds a winning check: the stored source analysis proves mate. No in-app hint was revealed at this position.",
+     "line": [
+      "d8h4"
+     ],
+     "material_gain": 0,
+     "move_uci": "d8h4",
+     "ply": 4,
+     "proof_version": 1,
+     "reached_analysis_id": "e46739cc-bb94-4cbc-a3b3-d11ce5cc5bbb",
+     "score_mate": 1,
+     "skill_id": "threat_processing.missed_check",
+     "source_analysis_id": "93120723-bbee-47eb-aae8-145012f07a51"
+    },
+    "proof_version": 1,
+    "reached_analysis_id": "e46739cc-bb94-4cbc-a3b3-d11ce5cc5bbb",
+    "skill_id": "threat_processing.missed_check",
+    "source_analysis_id": "93120723-bbee-47eb-aae8-145012f07a51"
+   }
+  ],
+  "profile": {
+   "display_name": "Lifecycle Player",
+   "player_id": "credit-lifecycle-owner",
+   "rating": 1500
+  },
+  "profile_observations": [],
+  "puzzle_content_items": [],
+  "puzzle_daily_sets": [],
+  "puzzle_daily_slots": [],
+  "puzzle_mode_bindings": [],
+  "puzzle_rating": null,
+  "puzzle_rating_events": [],
+  "puzzle_runs": [],
+  "repertoire_attempts": [],
+  "repertoires": [],
+  "review_moves": [
+   {
+    "after_analysis_id": "e46739cc-bb94-4cbc-a3b3-d11ce5cc5bbb",
+    "after_probability": 0.0,
+    "after_terminal": null,
+    "before_analysis_id": "93120723-bbee-47eb-aae8-145012f07a51",
+    "before_probability": 1.0,
+    "before_terminal": null,
+    "game_id": "e985ede2-964f-4257-98e5-8822c21b7699",
+    "id": "454be53c-8917-4788-a340-a2e64ad593a3",
+    "move_uci": "d8h4",
+    "mover": "black",
+    "ply": 4,
+    "reached_position_id": "ca12939a-2d09-4ae6-9475-05974fd92f8a",
+    "san": "Qh4#",
+    "source_position_id": "f3fa3e31-a089-48ab-8b96-75f8bd4f89fd"
+   }
+  ],
+  "review_schedules": [],
+  "schedule_review_observations": [],
+  "session_hint_reveals": [
+   {
+    "candidate_used": false,
+    "canonical_id": "rnbqkb1r/pppppppp/5n2/8/8/5N2/PPPPPPPP/RNBQKB1R w KQkq -",
+    "guard_used": false,
+    "highest_step": 3,
+    "initial_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "moves": [
+     "g1f3",
+     "g8f6"
+    ],
+    "player_id": "credit-lifecycle-owner",
+    "ply": 3,
+    "prefix_hash": "4788e5a37350b365a7090080a3d7d467d56d2261e470a62669ba677810ebf2ac",
+    "session_id": "42b3841d-25e6-458e-882f-b520e3cdde5c"
+   }
+  ],
+  "skill_states": [
+   {
+    "alpha": 3.0,
+    "beta": 2.0,
+    "concept_code": "threat_processing.missed_check",
+    "last_updated": null,
+    "player_id": "credit-lifecycle-owner",
+    "prior_alpha": 1.0,
+    "prior_beta": 1.0,
+    "retired_at": null,
+    "retirement_reason": null
+   }
+  ],
+  "sparring_attempts": [],
+  "study_sessions": [],
+  "timed_session_ids": [],
+  "transfer_measurements": [],
+  "transfer_positions": [],
+  "uncounted_content_attempts": []
+ },
+ "commit": "fc1f443f0a29b5d29dc019662df42cdd6e6b30e5",
+ "player_id": "credit-lifecycle-owner",
+ "referenced_rows": {
+  "contentitem": {
+   "columns": [
+    "id",
+    "domain",
+    "version",
+    "payload",
+    "provenance",
+    "licence",
+    "skill_mapping",
+    "difficulty_estimate"
+   ],
+   "rows": []
+  },
+  "player": {
+   "columns": [
+    "id",
+    "created_at",
+    "preferences"
+   ],
+   "rows": []
+  },
+  "puzzletheme": {
+   "columns": [
+    "item_id",
+    "theme"
+   ],
+   "rows": []
+  },
+  "transferposition": {
+   "columns": [
+    "id",
+    "skill_id",
+    "difficulty",
+    "fen",
+    "opening",
+    "board_side",
+    "attacking_piece",
+    "material_count",
+    "move_number",
+    "solution_uci"
+   ],
+   "rows": []
+  }
+ },
+ "release": "0.3.5",
+ "test": "tests/integration/test_credit_lifecycle.py::test_credit_restore_preserves_evidence_without_reapplying_alpha"
+}
