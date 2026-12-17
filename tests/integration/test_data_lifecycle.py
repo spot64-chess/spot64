@@ -238,7 +238,7 @@ def test_export_names_the_player_archive_format(client: TestClient, db_session: 
             {"format": None},
             f"archive format {ARCHIVE_VERSION} must name its format",
         ),
-        ({"archive_version": 2}, "archive format 2 has no format name"),
+        ({"archive_version": 2}, "archive format 2 cannot name its format"),
     ],
 )
 def test_import_refuses_a_file_whose_format_name_does_not_fit(

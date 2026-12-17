@@ -99,8 +99,8 @@ def test_the_envelope_of_each_supported_version_is_accepted(
         ),
         (None, ARCHIVE_VERSION + 1, "newer version of Spot64"),
         (None, ARCHIVE_VERSION, f"archive format {ARCHIVE_VERSION} must name its format"),
-        (ARCHIVE_FORMAT, 2, "archive format 2 has no format name"),
-        (ARCHIVE_FORMAT, 0, "archive format 0 has no format name"),
+        (ARCHIVE_FORMAT, 2, "archive format 2 cannot name its format"),
+        (ARCHIVE_FORMAT, 0, "archive format 0 cannot name its format"),
     ],
 )
 def test_an_unsupported_envelope_is_refused_by_name(

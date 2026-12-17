@@ -165,7 +165,7 @@ def check_envelope(archive_format: str | None, version: int) -> None:
     if archive_format is None and version >= FIRST_NAMED_VERSION:
         raise ArchiveRefused(f"archive format {version} must name its format")
     if archive_format is not None and version < FIRST_NAMED_VERSION:
-        raise ArchiveRefused(f"archive format {version} has no format name")
+        raise ArchiveRefused(f"archive format {version} cannot name its format")
 
 
 def _section_type(section: ArchiveSection) -> Any:
