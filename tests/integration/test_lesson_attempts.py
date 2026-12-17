@@ -1122,7 +1122,7 @@ def test_exact_drill_offers_a_blunder_the_engine_tolerance_accepts(
     assert response.json()["judged_by"] == "exact"
 
 
-def test_a_proved_answer_waits_for_the_tables_instead_of_failing_the_engine(
+def test_a_proved_answer_pauses_the_lesson_while_the_tables_are_missing(
     client: TestClient, db_session: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     player_id = "exact-tables-removed"
@@ -1155,11 +1155,27 @@ def test_a_proved_answer_waits_for_the_tables_instead_of_failing_the_engine(
     db_session.commit()
     installed = tablebase.installed_tables()
 
-    # As after the tables are removed: the lesson waits instead of failing.
+    # As after the tables are removed: the lesson pauses instead of failing.
     monkeypatch.setattr(tablebase, "_tables", tablebase.open_tables([tmp_path]))
+    served = client.get("/v1/learning/session", params={"player_id": player_id})
+    assert served.status_code == 200 and served.json()["lessons"] == []
+    # Rh6 also keeps the win; without the tables it is refused, not judged by the engine.
+    refused = client.post(
+        "/v1/learning/lesson-attempts",
+        json={
+            "session_id": study.id,
+            "lesson_id": str(opportunity.id),
+            "source_kind": "persisted_opportunity",
+            "submitted_move": "b6h6",
+            "elapsed_ms": 1500,
+            "hints_used": 0,
+        },
+    )
+    assert refused.status_code == 409
     assert client.get(f"/v1/games/{opportunity.game_id}/review").status_code == 200
     db_session.refresh(opportunity)
     assert opportunity.verification_status == "unavailable"
+    assert len(db_session.exec(select(LessonAttempt)).all()) == 1
 
     monkeypatch.setattr(tablebase, "_tables", installed)
     assert client.get(f"/v1/games/{opportunity.game_id}/review").status_code == 200
