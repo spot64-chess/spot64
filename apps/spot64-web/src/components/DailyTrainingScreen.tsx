@@ -9,6 +9,7 @@ import { LessonExplanationText } from './LessonExplanationText';
 import { LessonTrustLabel } from './LessonTrustLabel';
 import { useLessonEvidence } from './useLessonEvidence';
 import { hintsByLevel } from '../utils/lessonHints';
+import { endgameAttemptFeedback } from '../utils/endgameAttemptFeedback';
 import { BoardWithPanel } from './Layout';
 import { Button, EmptyState, Panel } from './Primitives';
 import { PieceMark } from './PieceMark';
@@ -220,13 +221,14 @@ export const DailyTrainingScreen: React.FC = () => {
         hints_used: Math.max(hintIndex + 1, 0),
       });
       if (activeAttempt.current !== attempt) return;
+      const exactFeedback = endgameAttemptFeedback(result);
       setAttemptsUsed(counts => ({ ...counts, [lesson.lesson_id]: result.attempts_used }));
       if (result.success) {
         const reply = result.reply_uci ? game.move(result.reply_uci) : null;
         setEnding({ correct: true, fen: game.fen(), lastMove: reply ? reply.lan : played.lan, san: played.san, replySan: reply?.san ?? null });
         setShowIdea(false);
         setOutcomes(values => ({ ...values, [lesson.lesson_id]: 'solved' }));
-        setFeedback('Correct.');
+        setFeedback(`Correct.${exactFeedback}`);
         return;
       }
       const exhausted = result.attempts_used >= lesson.interaction.maximum_attempts;
@@ -235,14 +237,14 @@ export const DailyTrainingScreen: React.FC = () => {
         setEnding({ correct: false, fen: game.fen(), lastMove: played.lan, san: played.san, replySan: null });
         setShowIdea(true);
         setOutcomes(values => ({ ...values, [lesson.lesson_id]: 'missed' }));
-        setFeedback(drill
+        setFeedback((drill
           ? `${played.san} is the move from your game. The other move is the good one; the explanation is below.`
-          : `${played.san} is not one of the good moves here. That was your last try; the explanation is below.`);
+          : `${played.san} is not one of the good moves here. That was your last try; the explanation is below.`) + exactFeedback);
       } else {
         const nextHintExists = hintIndex < hints.length - 1;
         setHintIndex(value => Math.min(value + 1, hints.length - 1));
         setHeld({ move, san: played.san, after: game.fen() });
-        setFeedback(`${played.san} is not one of the good moves here.${nextHintExists ? ' A new hint is shown.' : ''}`);
+        setFeedback(`${played.san} is not one of the good moves here.${nextHintExists ? ' A new hint is shown.' : ''}${exactFeedback}`);
       }
     } catch (caught) {
       if (activeAttempt.current !== attempt) return;

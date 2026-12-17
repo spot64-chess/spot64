@@ -6,6 +6,7 @@ import { CoachBoard } from './CoachBoard';
 import { LessonExplanationText } from './LessonExplanationText';
 import { LessonTrustLabel } from './LessonTrustLabel';
 import { hintsByLevel } from '../utils/lessonHints';
+import { endgameAttemptFeedback } from '../utils/endgameAttemptFeedback';
 import type { LessonExplanationRead, LessonSpec } from '../api/types';
 import { useLessonEvidence } from './useLessonEvidence';
 import { Panel } from './Primitives';
@@ -61,19 +62,20 @@ export function CriticalMomentReview({ lesson, opportunityId, sessionId, onCompl
         elapsed_ms: Math.round(performance.now() - startedAt.current),
         hints_used: Math.max(hintIndex + 1, 0),
       });
+      const exactFeedback = endgameAttemptFeedback(result);
       setAttemptCount(attemptCount + 1);
       onAttemptRecorded?.(attemptCount + 1);
       if (result.success) {
         setSubmittedMove(move);
-        setFeedback('Correct. Attempt recorded.');
+        setFeedback(`Correct. Attempt recorded.${exactFeedback}`);
       } else {
         const nextHintExists = hintIndex < hints.length - 1;
         setHintIndex(value => Math.min(value + 1, hints.length - 1));
         setStep(value => attemptCount + 1 >= attemptLimit ? 6 : Math.max(value, 4));
         setFeedback(
-          nextHintExists
+          (nextHintExists
             ? 'Not accepted. Attempt recorded; the next hint is revealed.'
-            : 'Not accepted. Attempt recorded.',
+            : 'Not accepted. Attempt recorded.') + exactFeedback,
         );
       }
     } catch (caught) {

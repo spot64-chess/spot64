@@ -10,6 +10,7 @@ from chess_lesson_spec import Diagnosis, Explanation, LessonSpec
 from sqlmodel import Session, select
 
 from spot64.api.models import PlayerProfile
+from spot64.chess.analysis.exact_lesson_moves import exact_lesson_moves
 from spot64.chess.analysis.jobs import _resolve_pattern_detectors
 from spot64.chess.analysis.models import (
     EngineAnalysis,
@@ -329,7 +330,10 @@ async def _prepare_coach_interruption(
         return None
     primary, secondary = selection
     objective_analysis = mate_source_analysis or before_analysis
-    if primary.skill_id == "threat_processing.allowed_mate":
+    exact_moves = exact_lesson_moves(before_board)
+    if exact_moves is not None:
+        accepted = exact_moves
+    elif primary.skill_id == "threat_processing.allowed_mate":
         try:
             accepted = sound_moves(before_board, objective_analysis, avoid_mate=True)
         except ValueError:
@@ -354,6 +358,7 @@ async def _prepare_coach_interruption(
         fen=before_board.fen(),
         lesson_id=str(opportunity_id),
         accepted_moves_san=[before_board.san(move) for move in accepted],
+        exact=exact_moves is not None,
         # The pool's engine searched this position; a running pool keeps the
         # processes it started with when the profile file changes.
         engine=pool_manager.config.name,

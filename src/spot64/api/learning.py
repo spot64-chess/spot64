@@ -8,7 +8,7 @@ from uuid import UUID
 
 import chess
 import chess.engine
-from chess_lesson_spec import SPEC_VERSION, LessonSpec
+from chess_lesson_spec import SPEC_VERSION, AcceptedMove, LessonSpec
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import func
@@ -17,6 +17,7 @@ from sqlmodel import Session, col, select
 from spot64.api.auth import require_authenticated_player, require_player_token
 from spot64.api.lesson_explanations import saved_explanation_outcome
 from spot64.api.models import PlayerProfile
+from spot64.chess.analysis.exact_lesson_moves import EXACT_MOVE_REASON
 from spot64.chess.analysis.models import EngineAnalysis, GameMoveReview, PersistedLessonOpportunity
 from spot64.chess.analysis.stored_lesson import read_stored_lesson
 from spot64.chess.games.models import Game
@@ -52,7 +53,11 @@ from spot64.learning.scheduling.priority import (
 from spot64.learning.scheduling.session_state import load_player_session_state
 from spot64.learning.scheduling.spaced_repetition import ReviewSchedule
 from spot64.learning.tolerance import SOUND_MOVE_WIN_PROBABILITY_LOSS, review_loss, win_probability
-from spot64.learning.verification.verifier import LessonVerificationError, verify_lesson
+from spot64.learning.verification.verifier import (
+    LessonVerificationError,
+    verify_exact_lesson,
+    verify_lesson,
+)
 from spot64.persistence.database import get_session
 from spot64.providers.engine import EngineCapabilityError
 from spot64.providers.stockfish.adapter import StockfishAdapter, StockfishConfig
@@ -306,13 +311,6 @@ def _safe_or_blunder_choices(
         or game.owner_color not in {"white", "black"}
     ):
         return None
-    analysis = (
-        db.get(EngineAnalysis, opportunity.verification_analysis_id)
-        if opportunity.verification_analysis_id is not None
-        else None
-    )
-    if analysis is None or analysis.position_id != position.id:
-        return None
     reviews = db.exec(
         select(GameMoveReview)
         .where(GameMoveReview.game_id == game.id)
@@ -322,18 +320,38 @@ def _safe_or_blunder_choices(
     ).all()
     if len(reviews) != 1:
         return None
-    loss = review_loss(reviews[0].before_probability, reviews[0].after_probability)
-    if loss is None or loss <= SOUND_MOVE_WIN_PROBABILITY_LOSS:
-        return None
     try:
         board = _lesson_board(spec)
         if ("white" if board.turn else "black") != game.owner_color:
             return None
-        proved_moves = sound_moves(
-            board, analysis, avoid_mate=spec.diagnosis.primary == "threat_processing.allowed_mate"
-        )
         played = board.parse_uci(reviews[0].move_uci)
         sound = board.parse_san(spec.interaction.accepted_moves[0].san)
+        exact_moves = verify_exact_lesson(spec, board)
+        if exact_moves is not None:
+            if played not in board.legal_moves or played in exact_moves:
+                return None
+        else:
+            loss = review_loss(reviews[0].before_probability, reviews[0].after_probability)
+            if loss is None or loss <= SOUND_MOVE_WIN_PROBABILITY_LOSS:
+                return None
+            analysis = (
+                db.get(EngineAnalysis, opportunity.verification_analysis_id)
+                if opportunity.verification_analysis_id is not None
+                else None
+            )
+            if analysis is None or analysis.position_id != position.id:
+                return None
+            proved_moves = sound_moves(
+                board,
+                analysis,
+                avoid_mate=spec.diagnosis.primary == "threat_processing.allowed_mate",
+            )
+            if (
+                played in proved_moves
+                or sound not in proved_moves
+                or not _stored_played_move_is_unsound(board, analysis, played)
+            ):
+                return None
     except (
         LessonVerificationError,
         AttributeError,
@@ -341,12 +359,6 @@ def _safe_or_blunder_choices(
         TypeError,
         ValueError,
         OverflowError,
-    ):
-        return None
-    if (
-        played in proved_moves
-        or sound not in proved_moves
-        or not _stored_played_move_is_unsound(board, analysis, played)
     ):
         return None
     choices = [
@@ -572,12 +584,16 @@ def get_training_session(
     )
 
 
-def _submitted_move_is_accepted(spec: LessonSpec, submitted_move: str) -> bool:
-    board = chess.Board(spec.source.fen)
+def _submitted_move_is_accepted(
+    spec: LessonSpec, submitted_move: str, *, exact_moves: list[chess.Move] | None = None
+) -> bool:
     try:
         move = chess.Move.from_uci(submitted_move)
     except ValueError:
         return False
+    if exact_moves is not None:
+        return move in exact_moves
+    board = chess.Board(spec.source.fen)
     if move not in board.legal_moves:
         return False
     san = board.san(move)
@@ -751,7 +767,22 @@ def record_lesson_attempt(
             status_code=409,
             detail={"code": "lesson_attempt_limit_reached", "attempts_used": int(attempt_count)},
         )
-    success = _submitted_move_is_accepted(spec, attempt_in.submitted_move)
+    try:
+        board = _lesson_board(spec) if spec.source.kind == "player_game" else None
+        exact_moves = verify_exact_lesson(spec, board) if board is not None else None
+    except LessonVerificationError as error:
+        opportunity.verification_status = "invalid"
+        opportunity.verification_error = str(error)
+        db.commit()
+        raise HTTPException(status_code=409, detail="Persisted lesson is not verified") from error
+    success = _submitted_move_is_accepted(spec, attempt_in.submitted_move, exact_moves=exact_moves)
+    if success and exact_moves is not None and board is not None:
+        san = board.san(chess.Move.from_uci(attempt_in.submitted_move))
+        if all(answer.san != san for answer in spec.interaction.accepted_moves):
+            # Keep the proved answer with the lesson. Archive import validates
+            # habit credits against these saved answers without needing the tables.
+            spec.interaction.accepted_moves.append(AcceptedMove(san=san, reason=EXACT_MOVE_REASON))
+            opportunity.lesson_spec = spec.model_dump(mode="json")
     observed_at = datetime.now(UTC)
     profile_update_result = (
         "skipped_retired" if schedule.retired_at is not None else "skipped_no_skill"
@@ -823,6 +854,7 @@ def record_lesson_attempt(
         grading_status=attempt.grading_status,
         profile_update_result=attempt.profile_update_result,
         attempts_used=int(attempt_count) + 1,
+        judged_by="exact" if exact_moves is not None else "engine",
         reply_uci=reply_uci,
     )
 

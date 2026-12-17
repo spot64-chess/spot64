@@ -14,6 +14,7 @@ from spot64.learning.diagnosis.trust import TRUSTED_CODES
 from spot64.learning.evidence.composer import hanging_piece_proof, is_compensated_recapture
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.evidence.support import supports_saved_diagnosis
+from spot64.learning.verification.verifier import LessonVerificationError, verify_exact_lesson
 
 
 def visible_game_lesson(
@@ -91,6 +92,16 @@ def visible_game_lesson(
                 break
         else:
             return None
+    if not counting_mistakes and spec.source.kind == "player_game":
+        try:
+            verify_exact_lesson(spec, chess.Board(spec.source.fen))
+        except (LessonVerificationError, ValueError) as error:
+            if mark_invalid:
+                opportunity.verification_status = "invalid"
+                opportunity.verification_error = str(error)
+                session.add(opportunity)
+            return None
+
     # Parse made a detached copy: old rows and evidence remain unchanged.
     spec.diagnosis.secondary = []
     check_saved_replays(spec, opportunity, proof_evidence, session, sentences=sentences)
