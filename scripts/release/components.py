@@ -71,16 +71,18 @@ ENGINES = {
 INNER_NETWORKS = {"arasan": ("arasanv8-20261005.nnue",)}
 FATHOM = ("fathom-", "Fathom", "MIT", "https://github.com/jdart1/Fathom")
 # The generator author permits redistributing its tablebase data, not arbitrary
-# files with the same extensions. These are the four verified shipped files.
+# files with the same extensions. The shipped files are the manifest's bundled
+# set, each verified against the mirror's SHA-256 and the author's checksums.
 SYZYGY_TERMS = (
     "https://github.com/syzygy1/tb/blob/0bb8aeee525f364bb750f96df312a1a7c9b54398"
     "/README.md#terms-of-use"
 )
 SYZYGY_SHA256 = {
-    "KPvK.rtbw": "02fd2bdcd92821c869458f019f63524def1c9e7a2862ca8d2b16dc7712b16183",
-    "KPvK.rtbz": "ad01af2076183c90ccee662ca6c5d74da3222ff1fee47c01b5d4e56ed01938de",
-    "KQvK.rtbw": "517667dff787162dbb1ed9d5d6484d30ee854e686ee0675c08d99ecf045d2d50",
-    "KQvK.rtbz": "71ea9444fa5bd42897d781a0c356975ea6f23e0f65a4254e470897031c161c8c",
+    entry["name"]: entry["sha256"]
+    for entry in json.loads(
+        (ROOT / "src/spot64/content/tablebases/manifest.json").read_text(encoding="utf-8")
+    )["files"]
+    if entry["set"] == "bundled"
 }
 # The licence files python-build-standalone ships for the libraries it builds CPython with:
 # display name, SPDX licence where the file is plainly that licence (else the shipped file is
