@@ -131,7 +131,8 @@ async def test_source_proof_persisted_and_material_suppression(
             board.push_uci(uci)
         assert board.is_checkmate()
         assert "The threat starts with" in lesson["explanation"]["text"]
-        assert lesson["objective"]["instruction"] == "Find a sound move that does not allow mate."
+        # The four-piece fixture is covered by the bundled endgame tables.
+        assert lesson["objective"]["instruction"] == "Find a move that does not allow mate."
         assert lesson["interaction"]["accepted_moves"][0]["san"] == "Rxb3+"
         assert lessons[0].verification_analysis_id == source.id
 

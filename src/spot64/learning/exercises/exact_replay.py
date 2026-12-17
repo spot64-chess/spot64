@@ -39,10 +39,15 @@ async def generate_exact_replay_exercise(
     objective = Objective(
         type="exact_replay",
         instruction=(
-            "Find a move that keeps the best endgame result."
-            if exact
-            else "Find a sound move that does not allow mate."
+            # With the tables, every best-result move avoids a forced mate.
+            (
+                "Find a move that does not allow mate."
+                if exact
+                else "Find a sound move that does not allow mate."
+            )
             if diagnosis.primary == "threat_processing.allowed_mate"
+            else "Find a move that keeps the best endgame result."
+            if exact
             else "Find a sound move."
         ),
     )
