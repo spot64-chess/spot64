@@ -952,7 +952,7 @@ This measures the product's transfer signal. It does not prove Spot64 improves o
 
 ## Data and privacy
 
-**Look up the exact result online** in game review sends the move's positions (no game, player token or progress) to the Lichess endgame table service at `https://tablebase.lichess.ovh` only when you select it. **Download five-piece tables** in the desktop app fetches the table files from the same host only when you select it.
+**Look up the exact result online** in game review sends the move's positions (no game, player token or progress) to the Lichess endgame table service at `https://tablebase.lichess.ovh` only when you select it; the host also receives normal connection information such as your IP address. **Download five-piece tables** in the desktop app fetches the table files from the same host only when you select it.
 
 Puzzle downloads contact Lichess only after **Download puzzles** is selected. The host receives normal connection information such as your IP address; Spot64 does not send games, player tokens or progress. A desktop app that can update itself checks GitHub Releases ten seconds after launch and every 24 hours when **Automatically check for updates** is on. With it off, it contacts GitHub for updates only when you manually check for updates, download an available update or change channels. **Get Preview builds** selects the Preview feed instead of the Stable feed. These requests carry only normal connection information. Linux `.deb`, read-only or macOS App Translocation installations, and browser and container installs never check for updates.
 
