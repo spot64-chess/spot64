@@ -138,8 +138,8 @@ class ExportArchive(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     format: StrictStr | None = None
-    # Archives from before versioning omit this and read as 0. Strict: an imported
-    # `true` or `"2"` is rejected, not coerced (guardrail 19).
+    # read_archive sets this on an older archive before import builds this model.
+    # Strict: an imported `true` or `"2"` is rejected, not coerced (guardrail 19).
     archive_version: StrictInt = Field(default=0, ge=0)
     player: dict[str, Any] | None = None
     profile: dict[str, Any] | None = None
@@ -172,7 +172,8 @@ class ExportArchive(BaseModel):
     schedule_review_observations: list[dict[str, Any]] = Field(default_factory=list)
     study_sessions: list[dict[str, Any]] = Field(default_factory=list)
     content_attempts: list[dict[str, Any]] = Field(default_factory=list)
-    # Archives from before repeat answers were recorded omit this: every attempt counted.
+    # read_archive adds this, empty, to an archive from before repeat answers were
+    # recorded: every attempt counted.
     uncounted_content_attempts: list[dict[str, Any]] = Field(default_factory=list)
     puzzle_runs: list[dict[str, Any]] = Field(default_factory=list)
     puzzle_mode_bindings: list[dict[str, Any]] = Field(default_factory=list)
@@ -2519,14 +2520,8 @@ def export_player_data(
 
 
 def _archive_review_schedule(data: dict[str, Any]) -> ReviewSchedule:
-    # Every released archive has scheduling state; the interval-and-ease rows of
-    # development builds before 0.1.0 are refused by read_archive as unknown fields.
-    if set(data) != set(ReviewSchedule.model_fields):
-        raise ValueError("Incomplete or unknown schedule fields")
-    if type(data["fsrs_state"]) is not int or (
-        data["fsrs_step"] is not None and type(data["fsrs_step"]) is not int
-    ):
-        raise ValueError("Invalid FSRS state or step")
+    # read_archive has checked the fields and their types; the interval-and-ease
+    # rows of development builds before 0.1.0 it refuses as unknown fields.
     values = dict(data)
     for key in (
         "fsrs_stability",
@@ -2543,13 +2538,7 @@ def _archive_review_schedule(data: dict[str, Any]) -> ReviewSchedule:
 
 
 def _archive_review_observation(data: dict[str, Any]) -> ScheduleReviewObservation:
-    if set(data) != set(ScheduleReviewObservation.model_fields):
-        raise ValueError("Incomplete or unknown schedule review fields")
-    if type(data["success"]) is not bool or type(data["rating"]) is not int:
-        raise ValueError("Invalid schedule review result or rating")
-    for key in ("hints_used", "elapsed_ms"):
-        if data[key] is not None and type(data[key]) is not int:
-            raise ValueError("Invalid schedule review inputs")
+    # read_archive has checked the fields and their types; an identity must not be empty.
     if any(
         not isinstance(data[key], str) or not data[key]
         for key in ("player_id", "item_id", "source_id")
