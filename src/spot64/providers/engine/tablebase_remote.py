@@ -72,8 +72,11 @@ def lookup_online(board: chess.Board, client: httpx.Client) -> Probe:
     if outcome == "draw":
         return ExactResult("draw", None)
     dtz = body.get("dtz")
-    # A decisive answer always carries its distance; one without it is not trusted.
+    # A decisive answer always carries its distance, positive for a win and
+    # negative for a loss (zero once mated); any other answer is not trusted.
     if not isinstance(dtz, int) or isinstance(dtz, bool):
+        return NoExactResult("lookup_failed")
+    if dtz <= 0 if outcome.startswith("win") else dtz > 0:
         return NoExactResult("lookup_failed")
     return ExactResult(outcome, abs(dtz))
 

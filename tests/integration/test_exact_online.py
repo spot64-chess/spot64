@@ -150,8 +150,10 @@ def test_positions_the_bundled_tables_cover_are_not_sent(
         (answer("surprise"), 502),
         (answer("maybe-win", 99), 422),
         (answer("unknown"), 422),
-        # A decisive answer without its distance, and an oversized answer.
+        # A decisive answer without its distance, or with the wrong sign, and an oversized answer.
         (answer("win"), 502),
+        (answer("win", -7), 502),
+        (answer("loss", 7), 502),
         (lambda _request: httpx.Response(200, content=b" " * 300_000 + b"{}"), 502),
         # Nesting under the size cap that json cannot parse.
         (lambda _request: httpx.Response(200, content=b"[" * 100_000 + b"]" * 100_000), 502),
