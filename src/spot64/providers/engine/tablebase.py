@@ -148,17 +148,24 @@ def file_matches(path: Path, entry: ManifestEntry) -> bool:
     return digest.hexdigest() == entry.sha256 and tail.hex() == entry.checksum
 
 
+_stamp_write_lock = threading.Lock()
+
+
 class VerificationStamps:
     """Local cache for checked files; bind each stamp to the manifest's current pin."""
 
     def __init__(self, directory: Path) -> None:
         self._path = directory / "verified.json"
+        self._stored = self._load()
+        self._updates: dict[str, list[int | str]] = {}
+        self._removed: set[str] = set()
+
+    def _load(self) -> dict[str, object]:
         try:
             stored: object = json.loads(self._path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            stored = {}
-        self._stored = cast(dict[str, object], stored) if isinstance(stored, dict) else {}
-        self._dirty = False
+            return {}
+        return cast(dict[str, object], stored) if isinstance(stored, dict) else {}
 
     @staticmethod
     def _stamp(info: os.stat_result, entry: ManifestEntry) -> list[int | str]:
@@ -166,8 +173,10 @@ class VerificationStamps:
 
     def _set(self, name: str, stamp: list[int | str]) -> None:
         if self._stored.get(name) != stamp:
-            self._stored[name] = stamp
-            self._dirty = True
+            self._updates[name] = stamp
+        else:
+            self._updates.pop(name, None)
+        self._removed.discard(name)
 
     def record(self, info: os.stat_result, entry: ManifestEntry) -> None:
         """Record the metadata of a file the downloader verified and published."""
@@ -177,7 +186,8 @@ class VerificationStamps:
         try:
             before = path.stat()
             stamp = self._stamp(before, entry)
-            if before.st_size != entry.bytes or self._stored.get(entry.name) != stamp:
+            expected = self._updates.get(entry.name) or self._stored.get(entry.name)
+            if before.st_size != entry.bytes or expected != stamp:
                 if not file_matches(path, entry) or self._stamp(path.stat(), entry) != stamp:
                     return False
                 self._set(entry.name, stamp)
@@ -186,13 +196,33 @@ class VerificationStamps:
             return False
 
     def keep(self, names: set[str]) -> None:
-        for name in self._stored.keys() - names:
-            del self._stored[name]
-            self._dirty = True
+        self._removed.update(self._stored.keys() - names)
+        for name in self._updates.keys() - names:
+            del self._updates[name]
 
     def save(self) -> None:
-        if not self._dirty:
+        if not self._updates and not self._removed:
             return
+        # Warm-up and download scan independently. Merge only their own changes,
+        # and never prune a stamp another writer just added or replaced.
+        with _stamp_write_lock:
+            latest = self._load()
+            for name in self._removed:
+                if latest.get(name) == self._stored[name]:
+                    latest.pop(name, None)
+            for name, stamp in self._updates.items():
+                try:
+                    info = (self._path.parent / name).stat()
+                except OSError:
+                    continue
+                if stamp[0] == info.st_size and stamp[1] == info.st_mtime_ns:
+                    latest[name] = stamp
+            self._write(latest)
+            self._stored = latest
+            self._updates.clear()
+            self._removed.clear()
+
+    def _write(self, stamps: dict[str, object]) -> None:
         temporary = None
         try:
             with NamedTemporaryFile(
@@ -204,9 +234,8 @@ class VerificationStamps:
                 delete=False,
             ) as target:
                 temporary = Path(target.name)
-                json.dump(self._stored, target, sort_keys=True)
+                json.dump(stamps, target, sort_keys=True)
             os.replace(temporary, self._path)
-            self._dirty = False
         finally:
             if temporary is not None:
                 temporary.unlink(missing_ok=True)

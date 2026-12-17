@@ -334,6 +334,35 @@ def test_removal_and_startup_clean_only_manifest_targets(make_job: MakeJob, tmp_
     assert json.loads((directory / "verified.json").read_text()) == {}
 
 
+def test_stamp_saves_keep_files_verified_by_concurrent_writers(tmp_path: Path) -> None:
+    manifest = tablebase.load_manifest()
+    installed, first, second = (tmp_path / name for name in NAMES[:3])
+    installed.write_bytes((SOURCE / installed.name).read_bytes())
+
+    warmup = tablebase.VerificationStamps(tmp_path)
+    download_stamps = tablebase.VerificationStamps(tmp_path)
+    assert warmup.verify(installed, manifest[installed.name])
+
+    first.write_bytes((SOURCE / first.name).read_bytes())
+    download_stamps.record(first.stat(), manifest[first.name])
+    download_stamps.save()
+    warmup.keep({installed.name})
+    warmup.save()
+    assert json.loads((tmp_path / "verified.json").read_text()).keys() == {
+        installed.name,
+        first.name,
+    }
+
+    second.write_bytes((SOURCE / second.name).read_bytes())
+    download_stamps.record(second.stat(), manifest[second.name])
+    download_stamps.save()
+    assert json.loads((tmp_path / "verified.json").read_text()).keys() == {
+        installed.name,
+        first.name,
+        second.name,
+    }
+
+
 @pytest.mark.parametrize("change", ["mtime", "size", "pin"])
 def test_stamps_skip_unchanged_files_and_recheck_changed_files(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: str
