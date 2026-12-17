@@ -75,18 +75,18 @@ The schema checks the envelope, the sections and each record's fields and JSON t
 
 | Version | Written by | What it changed |
 |---|---|---|
-| 0 | 0.1.0 to 0.3.5 | No `archive_version`. 0.1.0 has no `uncounted_content_attempts`. Lesson opportunities written before 0.3.4 have no `explanation_*` fields. 0.1.0 and 0.2.0 write times without a time zone, meaning UTC. |
+| 0 | 0.1.0 to 0.3.5 | No `archive_version`. 0.1.0 has no `uncounted_content_attempts`. Lesson opportunities gained their `explanation_*` fields in three steps: none before 0.3.2, only `explanation_digest` in 0.3.2 and 0.3.3, all but `explanation_sentence_proofs` in 0.3.4. 0.1.0 and 0.2.0 write times without a time zone, meaning UTC. |
 | 1 | 0.3.6 to 0.3.8 | Adds `archive_version`. A lesson may record a request too large for its model (`request_too_large`), which earlier versions cannot read. |
 | 2 | 0.3.9 | Adds `checkpoint_attempts` and `checkpoint_positions`. |
 | 3 | Releases after 0.3.9 | Adds `format`. |
 
 Import restores an older archive with what its version could not have written filled in:
 
-- **0 → 1:** `uncounted_content_attempts` becomes empty when absent (0.1.0 recorded no repeat answers). Lesson opportunities without `explanation_*` fields get them as `null`: no outcome was recorded, which is different from `not_attempted`.
+- **0 → 1:** `uncounted_content_attempts` becomes empty when absent (0.1.0 recorded no repeat answers). Each `explanation_*` field a lesson opportunity lacks is added as `null`: it was not recorded, which for the outcome is different from `not_attempted`.
 - **1 → 2:** `checkpoint_attempts` and `checkpoint_positions` become empty; no checkpoint progress existed.
 - **2 → 3:** nothing to add.
 
-`tests/fixtures/player_archives` holds archives written by the code of 0.1.0, 0.2.0, 0.3.0, 0.3.5, 0.3.8 and 0.3.9, and a test restores each one.
+`tests/fixtures/player_archives` holds archives written by the code of 0.1.0, 0.2.0, 0.3.0, 0.3.2, 0.3.4, 0.3.5, 0.3.8 and 0.3.9, and a test restores each one.
 
 ## What import changes on purpose
 
