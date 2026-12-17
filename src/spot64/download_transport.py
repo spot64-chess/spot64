@@ -1,25 +1,72 @@
-"""Synchronous HTTP transport with cancellation during stalled reads."""
+"""Synchronous HTTP transport with cancellation during connection setup and reads."""
 
 from __future__ import annotations
 
 import ssl
 import threading
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from concurrent.futures import Future
 
 import httpcore
 import httpx
 
-# The longest a stalled body read waits before the worker checks for a cancel.
+# The longest the request worker waits before checking for a cancel.
 _CANCEL_POLL_SECONDS = 0.1
+
+
+def _setup_connection(
+    cancel: threading.Event,
+    setup: Callable[[], httpcore.NetworkStream],
+    *,
+    close_unstarted: Callable[[], None] | None = None,
+) -> httpcore.NetworkStream:
+    if cancel.is_set():
+        if close_unstarted is not None:
+            close_unstarted()
+        raise httpcore.ConnectError("Download cancelled")
+
+    # Keep the original connection timeout and handshake. Rolling short TCP
+    # attempts would never connect on a slow link, and closing a socket while
+    # another thread is setting it up is unsafe on Windows.
+    result: Future[httpcore.NetworkStream] = Future()
+
+    def connect() -> None:
+        try:
+            stream = setup()
+        except Exception as error:
+            result.set_exception(error)
+        else:
+            result.set_result(stream)
+
+    threading.Thread(target=connect, daemon=True).start()
+    while not cancel.is_set():
+        try:
+            stream = result.result(timeout=_CANCEL_POLL_SECONDS)
+        except TimeoutError:
+            if result.done():
+                stream = result.result()
+            else:
+                continue
+        if not cancel.is_set():
+            return stream
+        break
+
+    def close_abandoned(done: Future[httpcore.NetworkStream]) -> None:
+        if done.exception() is None:
+            done.result().close()
+
+    # The setup thread owns the socket until completion. If the request leaves
+    # first, dispose of any late stream instead of handing it to httpcore.
+    result.add_done_callback(close_abandoned)
+    raise httpcore.ConnectError("Download cancelled")
 
 
 class _CancellableStream(httpcore.NetworkStream):
     """Read in short slices so the worker itself sees a cancel and stops.
 
-    Only the worker thread calls the socket. A cancel sets an event and never
-    touches the socket from another thread; Winsock forbids a closesocket() that
-    runs at the same time as another call on that socket.
+    Once connected, only the request worker calls the socket. A cancel sets
+    an event and never closes it while another call is in progress.
     """
 
     def __init__(self, stream: httpcore.NetworkStream, cancel: threading.Event) -> None:
@@ -56,7 +103,11 @@ class _CancellableStream(httpcore.NetworkStream):
         server_hostname: str | None = None,
         timeout: float | None = None,
     ) -> httpcore.NetworkStream:
-        stream = self._stream.start_tls(ssl_context, server_hostname, timeout)
+        stream = _setup_connection(
+            self._cancel,
+            lambda: self._stream.start_tls(ssl_context, server_hostname, timeout),
+            close_unstarted=self._stream.close,
+        )
         return _CancellableStream(stream, self._cancel)
 
     def get_extra_info(self, info: str) -> object:
@@ -75,12 +126,16 @@ class _CancellableBackend(httpcore.SyncBackend):
         local_address: str | None = None,
         socket_options: Iterable[httpcore.SOCKET_OPTION] | None = None,
     ) -> httpcore.NetworkStream:
-        stream = super().connect_tcp(host, port, timeout, local_address, socket_options)
+        connect_tcp = super().connect_tcp
+        stream = _setup_connection(
+            self._cancel,
+            lambda: connect_tcp(host, port, timeout, local_address, socket_options),
+        )
         return _CancellableStream(stream, self._cancel)
 
 
 class DownloadTransport(httpx.HTTPTransport):
-    """Stop even a stalled response body, not just the next progress callback."""
+    """Stop even during connection setup or a stalled response body."""
 
     def __init__(self, cancel: threading.Event) -> None:
         super().__init__()

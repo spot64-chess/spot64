@@ -12,6 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import chess
+import httpcore
 import httpx
 import pytest
 from fastapi import FastAPI
@@ -206,6 +207,46 @@ def test_cancel_during_read_keeps_verified_files_and_rejects_competing_mutations
     assert client.post(ENDPOINT).status_code == 202
     assert _finished(job).status == "succeeded"
     assert requests == [*NAMES[:3], *NAMES[2:]]
+
+
+@pytest.mark.parametrize("phase", ["tcp", "tls"])
+def test_cancel_does_not_wait_for_connection_setup(
+    make_job: MakeJob, monkeypatch: pytest.MonkeyPatch, phase: str
+) -> None:
+    connecting = threading.Event()
+    release = threading.Event()
+    closed = threading.Event()
+
+    class Connection(httpcore.NetworkStream):
+        def start_tls(self, *_args, **_kwargs) -> httpcore.NetworkStream:
+            return stalled_setup()
+
+        def close(self) -> None:
+            closed.set()
+
+    def stalled_setup() -> httpcore.NetworkStream:
+        connecting.set()
+        release.wait(5)
+        return Connection()
+
+    def connect_tcp(*_args, **_kwargs) -> httpcore.NetworkStream:
+        return stalled_setup() if phase == "tcp" else Connection()
+
+    monkeypatch.setattr(httpcore.SyncBackend, "connect_tcp", connect_tcp)
+    job, client = make_job(lambda request, _: _real_bytes(request))
+    job._transport = download.DownloadTransport
+    assert client.post(ENDPOINT).status_code == 202
+    try:
+        assert connecting.wait(3)
+        assert client.delete(ENDPOINT).json()["status"] == "cancelling"
+        assert job._thread is not None
+        job._thread.join(timeout=0.75)
+        assert not job._thread.is_alive()
+        assert job.state().status == "cancelled"
+        assert job.state().error is None
+    finally:
+        release.set()
+    assert closed.wait(3)
 
 
 def test_stalled_body_delivers_its_last_in_flight_progress(

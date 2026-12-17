@@ -308,8 +308,8 @@ class TableDownloadJob:
             os.replace(part, self.directory / entry.name)
             stamps.record(verified_info, entry)
             stamps.save()
-        except httpx.ReadError:
-            # The shared transport wakes a stalled read by raising a read error.
+        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadError):
+            # The transport interrupts setup or a stalled read with an HTTP error.
             self._check_cancel()
             raise
         finally:
