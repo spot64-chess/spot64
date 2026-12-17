@@ -57,7 +57,7 @@ def lookup_online(board: chess.Board, client: httpx.Client) -> Probe:
                 if len(raw) > ONLINE_MAX_BODY_BYTES:
                     return NoExactResult("lookup_failed")
         body = json.loads(raw)
-    except (httpx.HTTPError, ValueError):
+    except (httpx.HTTPError, ValueError, RecursionError):
         return NoExactResult("lookup_failed")
     if not isinstance(body, dict):
         return NoExactResult("lookup_failed")
