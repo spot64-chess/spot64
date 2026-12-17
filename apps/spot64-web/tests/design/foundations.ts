@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
@@ -49,14 +49,15 @@ export function designFoundations(request: APIRequestContext, seedPlayer: Player
 }
 
 async function prepare(request: APIRequestContext): Promise<FoundationsData> {
-  const player = { id: randomUUID(), token: randomBytes(32).toString('base64url') };
-  async function api<T>(path: string, data?: unknown): Promise<T> {
+  const player = { id: randomUUID(), token: '' };
+  async function api<T>(path: string, data?: unknown, method = data === undefined ? 'GET' : 'POST'): Promise<T> {
     const response = await request.fetch(`/v1${path}`, {
-      method: data === undefined ? 'GET' : 'POST', data, headers: { Authorization: `Bearer ${player.token}` },
+      method, data, headers: player.token ? { Authorization: `Bearer ${player.token}` } : {},
     });
     if (!response.ok()) throw new Error(`${path}: ${response.status()} ${await response.text()}`);
     return await response.json() as T;
   }
+  player.token = (await api<{ access_token: string }>('/players', { id: player.id, display_name: 'Foundations' })).access_token;
 
   // Import completed history for the spent unit rather than making the suite wait through retries.
   // The other three states are reached by playing real attempts against the shipped pack below.
@@ -83,9 +84,11 @@ async function prepare(request: APIRequestContext): Promise<FoundationsData> {
       served_at: then, answered_at: null, move: null, verdict: null,
     })));
   }
+  // Import accepts only a complete archive, so restore the new player's own export with that history added.
+  const archive = await api<{ player: Record<string, unknown> }>('/exports', { player_id: player.id });
+  await api(`/players/${player.id}/data`, { dry_run: false, confirmation: `delete-${player.id}` }, 'DELETE');
   await api('/imports', {
-    archive_version: 2, player: { id: player.id, created_at: then },
-    credential_hash: createHash('sha256').update(player.token).digest('hex'), checkpoint_attempts: attempts, checkpoint_positions: shown,
+    ...archive, player: { ...archive.player, created_at: then }, checkpoint_attempts: attempts, checkpoint_positions: shown,
   });
   await api<PathRead>('/foundations', {});
   await expect.poll(async () => (await api<PathRead>('/foundations')).state, { timeout: PATH_CHECK_MS, intervals: [1500] }).toBe('verified');
