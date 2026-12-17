@@ -316,6 +316,8 @@ for (const screen of SCREENS) {
   const { setup, path, foundations } = screen;
   if (setup) {
     test(screen.name, async ({ browser, request }) => {
+      // Seeding analyses a game before the four sizes are checked.
+      test.slow();
       const seeded = await setup(request);
       await check(browser, seeded.player, page => page.goto(seeded.path));
     });
