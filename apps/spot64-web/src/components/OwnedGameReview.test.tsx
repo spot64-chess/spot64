@@ -104,7 +104,7 @@ describe('owned move-by-move review', () => {
     });
     render(<AnalysisScreen gameId="game-1" initialPly={1} />);
     const button = await screen.findByRole('button', { name: 'Look up the exact result online' });
-    expect(screen.getByText(/Sends this position to a public endgame table service/)).toBeVisible();
+    expect(screen.getByText(/Sends the positions before and after this move to a public endgame table service/)).toBeVisible();
     expect(lookUp).not.toHaveBeenCalled();
     fireEvent.click(button);
     expect(await screen.findByText('Exact (online): winning → drawn')).toBeVisible();

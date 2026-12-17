@@ -374,7 +374,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
                       <button type="button" disabled={lookingUp !== null} onClick={() => void lookUpOnline(selectedMove.ply)}>
                         {lookingUp === selectedMove.ply ? 'Looking up…' : 'Look up the exact result online'}
                       </button>{' '}
-                      Sends this position to a public endgame table service.
+                      Sends the positions before and after this move to a public endgame table service.
                     </p>}
                     {online && 'error' in online && online.error}
                     <p aria-hidden="true">{selectedMove
