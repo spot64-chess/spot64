@@ -3478,6 +3478,8 @@ export interface components {
             grading_status: string;
             /** Id */
             id: string;
+            /** Judged By */
+            judged_by: ("exact" | "engine") | null;
             /** Profile Update Result */
             profile_update_result: string;
             /** Reply Uci */

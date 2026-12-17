@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from chess_lesson_spec import (
     SPEC_VERSION,
     AcceptedMove,
@@ -10,6 +12,7 @@ from chess_lesson_spec import (
     Verification,
 )
 
+from spot64.chess.analysis.exact_lesson_moves import EXACT_MOVE_REASON
 from spot64.providers.engine.config import active_engine_profile
 
 
@@ -20,6 +23,7 @@ async def generate_exact_replay_exercise(
     accepted_moves_san: list[str],
     hints: list[Hint] | None = None,
     *,
+    exact: bool = False,
     engine: str | None = None,
 ) -> LessonSpec:
     """
@@ -35,18 +39,23 @@ async def generate_exact_replay_exercise(
     objective = Objective(
         type="exact_replay",
         instruction=(
-            "Find a sound move that does not allow mate."
+            # With the tables, every best-result move avoids a forced mate.
+            (
+                "Find a move that does not allow mate."
+                if exact
+                else "Find a sound move that does not allow mate."
+            )
             if diagnosis.primary == "threat_processing.allowed_mate"
+            else "Find a move that keeps the best endgame result."
+            if exact
             else "Find a sound move."
         ),
     )
-    accepted_moves = [
-        AcceptedMove(san=san, reason="Within the engine soundness tolerance")
-        for san in accepted_moves_san
-    ]
+    reason = EXACT_MOVE_REASON if exact else "Within the engine soundness tolerance"
+    accepted_moves = [AcceptedMove(san=san, reason=reason) for san in accepted_moves_san]
     interaction = Interaction(input="move", maximum_attempts=3, accepted_moves=accepted_moves)
 
-    # Unverified until verify_lesson checks it against the engine's search.
+    # Unverified until verify_lesson checks the accepted moves.
     verification = Verification(
         status="unverified",
         engine=engine if engine is not None else active_engine_profile().name,

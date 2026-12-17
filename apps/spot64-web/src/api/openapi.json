@@ -4697,6 +4697,21 @@
             "title": "Id",
             "type": "string"
           },
+          "judged_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "exact",
+                  "engine"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judged By"
+          },
           "profile_update_result": {
             "title": "Profile Update Result",
             "type": "string"
@@ -4730,6 +4745,7 @@
           "grading_status",
           "profile_update_result",
           "attempts_used",
+          "judged_by",
           "reply_uci"
         ],
         "title": "LessonAttemptRead",

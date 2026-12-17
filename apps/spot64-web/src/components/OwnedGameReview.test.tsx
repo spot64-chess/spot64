@@ -542,7 +542,7 @@ describe('owned move-by-move review', () => {
     review.key_moments[0].attempts_used = 2;
     review.key_moments[0].attempts_remaining = 1;
     vi.mocked(ApiClient.getGameReview).mockResolvedValue(review);
-    const record = vi.spyOn(ApiClient, 'recordLessonAttempt').mockResolvedValue({ id: 'attempt', success: false, grading_status: 'verified', profile_update_result: 'applied', attempts_used: 3, reply_uci: null });
+    const record = vi.spyOn(ApiClient, 'recordLessonAttempt').mockResolvedValue({ id: 'attempt', success: false, grading_status: 'verified', profile_update_result: 'applied', attempts_used: 3, judged_by: 'engine', reply_uci: null });
     render(<AnalysisScreen gameId="game-1" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Retry this moment' }));
     const retry = screen.getByTestId('critical-moment-review');
@@ -568,7 +568,7 @@ describe('owned move-by-move review', () => {
     review.key_moments[0].attempts_remaining = 1;
     vi.mocked(ApiClient.getGameReview).mockResolvedValue(review);
     const record = vi.spyOn(ApiClient, 'recordLessonAttempt').mockResolvedValue({
-      id: 'last-attempt', success: true, grading_status: 'verified', profile_update_result: 'applied',
+      id: 'last-attempt', success: true, grading_status: 'verified', profile_update_result: 'applied', judged_by: 'engine',
       attempts_used: 3,
       reply_uci: null,
     });

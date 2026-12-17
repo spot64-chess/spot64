@@ -13,6 +13,7 @@ from chess_lesson_spec import (
     VisualizationCommand,
 )
 
+from spot64.chess.analysis.exact_lesson_moves import EXACT_MOVE_REASON, exact_lesson_moves
 from spot64.chess.analysis.models import EngineAnalysis
 from spot64.content.validate import validate_solution_line
 from spot64.learning.exercises.sound_moves import sound_moves
@@ -20,6 +21,45 @@ from spot64.learning.exercises.sound_moves import sound_moves
 
 class LessonVerificationError(Exception):
     pass
+
+
+class ExactProofUnavailable(LessonVerificationError):
+    """The endgame tables proved this lesson's answers but cannot be read now.
+
+    The lesson is not wrong: it waits for the tables instead of being judged
+    by the engine, whose tolerance its proved answers need not meet.
+    """
+
+
+def _verify_accepted_moves(
+    spec: LessonSpec, board: chess.Board, moves: list[chess.Move], *, criterion: str
+) -> None:
+    if not spec.interaction.accepted_moves:
+        raise LessonVerificationError("Lesson must define at least one accepted move")
+    for accepted_move in spec.interaction.accepted_moves:
+        try:
+            move = board.parse_san(accepted_move.san)
+        except ValueError:
+            raise LessonVerificationError(
+                f"Accepted move {accepted_move.san} is illegal in the given position"
+            ) from None
+        if move not in moves:
+            raise LessonVerificationError(
+                f"Accepted move {accepted_move.san} does not match {criterion}"
+            )
+
+
+def verify_exact_lesson(spec: LessonSpec, board: chess.Board) -> list[chess.Move] | None:
+    """Reject contradicted game lessons and return the current exact answers, if known."""
+    if spec.source.kind != "player_game":
+        return None
+    moves = exact_lesson_moves(board)
+    if moves is None:
+        if any(move.reason == EXACT_MOVE_REASON for move in spec.interaction.accepted_moves):
+            raise ExactProofUnavailable("The endgame tables that proved this lesson are missing")
+        return None
+    _verify_accepted_moves(spec, board, moves, criterion="the best exact endgame result")
+    return moves
 
 
 def verify_lesson(spec: LessonSpec, objective_analysis: EngineAnalysis | None = None) -> None:
@@ -54,10 +94,9 @@ def verify_lesson(spec: LessonSpec, objective_analysis: EngineAnalysis | None = 
             raise LessonVerificationError(error)
         if len(spec.interaction.solution) % 2 != 1:
             raise LessonVerificationError("Solution line must end on a solver move")
-    else:
+    elif verify_exact_lesson(spec, board) is None:
         if objective_analysis is None:
             raise LessonVerificationError("Engine verification requires objective analysis")
-        # Every accepted move must be engine-proved within the shared tolerance.
         if not spec.interaction.accepted_moves:
             raise LessonVerificationError("Lesson must define at least one accepted move")
         try:
@@ -71,18 +110,9 @@ def verify_lesson(spec: LessonSpec, objective_analysis: EngineAnalysis | None = 
             )
         except ValueError as error:
             raise LessonVerificationError(str(error)) from error
-        for accepted_move in spec.interaction.accepted_moves:
-            try:
-                submitted_move = board.parse_san(accepted_move.san)
-            except ValueError:
-                raise LessonVerificationError(
-                    f"Accepted move {accepted_move.san} is illegal in the given position"
-                ) from None
-            if submitted_move not in objective_moves:
-                raise LessonVerificationError(
-                    f"Accepted move {accepted_move.san} does not match "
-                    "an engine-confirmed sound move"
-                )
+        _verify_accepted_moves(
+            spec, board, objective_moves, criterion="an engine-confirmed sound move"
+        )
 
     if spec.source.kind == "player_game" and (spec.diagnosis is None or not spec.diagnosis.primary):
         raise LessonVerificationError("Lesson must retain source FEN and primary diagnosis")

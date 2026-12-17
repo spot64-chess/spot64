@@ -24,6 +24,7 @@ from spot64.learning.evaluation.deep_reference import reference_labels
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.plugins.interfaces import PatternDetector
 from spot64.learning.plugins.registry import PluginKind, PluginRegistry
+from spot64.providers.engine import tablebase
 
 
 class CandidateFixture(TypedDict):
@@ -40,6 +41,14 @@ class LiveFixture(TypedDict):
     moves: list[str]
     candidate: CandidateFixture
     expected_labels: list[str]
+
+
+@pytest.fixture(autouse=True)
+def no_endgame_tables(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The synthetic corpus uses positions of three to five pieces to isolate one
+    detector; there the endgame tables, not the detector, would decide whether a
+    lesson exists (docs/endgame-tables.md). These tests measure the detectors."""
+    monkeypatch.setattr(tablebase, "_tables", tablebase.EndgameTables(()))
 
 
 def _load_fixtures() -> list[LiveFixture]:

@@ -112,6 +112,19 @@ describe('DailyTrainingScreen', () => {
     vi.resetAllMocks();
   });
 
+  it.each([
+    [true, 'Correct. The endgame tables show this keeps the best result.'],
+    [false, 'The endgame tables show another move keeps a better result.'],
+  ])('explains exact grades when success is %s', async (success, wording) => {
+    vi.spyOn(ApiClient, 'recordLessonAttempt').mockResolvedValue({
+      id: 'exact-attempt', attempts_used: 1, success, grading_status: 'verified',
+      profile_update_result: 'applied', judged_by: 'exact', reply_uci: null,
+    });
+    render(<DailyTrainingScreen />);
+    fireEvent.click(await screen.findByTestId('submit-daily-move'));
+    expect(await screen.findByTestId('lesson-feedback')).toHaveTextContent(wording);
+  });
+
   it('shows loading indicator initially', () => {
     render(<DailyTrainingScreen />);
     expect(screen.getByTestId('loading-indicator')).toBeInTheDocument();
@@ -129,7 +142,7 @@ describe('DailyTrainingScreen', () => {
     });
     vi.mocked(ApiClient.recordLessonAttempt).mockResolvedValueOnce({
       id: 'evidence-attempt', success: true, attempts_used: 1,
-      grading_status: 'verified', profile_update_result: 'applied', reply_uci: null,
+      grading_status: 'verified', profile_update_result: 'applied', judged_by: 'engine', reply_uci: null,
     });
     render(<DailyTrainingScreen />);
     const board = await screen.findByTestId('submit-daily-move');
@@ -242,7 +255,7 @@ describe('DailyTrainingScreen', () => {
       attempts_used: 1,
       success: true,
       grading_status: 'verified',
-      profile_update_result: 'not_applicable', reply_uci: null,
+      profile_update_result: 'not_applicable', judged_by: null, reply_uci: null,
     });
 
     render(<DailyTrainingScreen />);
@@ -300,14 +313,14 @@ describe('DailyTrainingScreen', () => {
         attempts_used: 1,
         success: false,
         grading_status: 'verified',
-        profile_update_result: 'applied', reply_uci: null,
+        profile_update_result: 'applied', judged_by: 'engine', reply_uci: null,
       })
       .mockResolvedValueOnce({
         id: 'attempt-2',
         attempts_used: 2,
         success: false,
         grading_status: 'verified',
-        profile_update_result: 'applied', reply_uci: null,
+        profile_update_result: 'applied', judged_by: 'engine', reply_uci: null,
       });
 
     render(<DailyTrainingScreen />);
@@ -351,7 +364,7 @@ describe('DailyTrainingScreen', () => {
       attempts_used: 1,
       success: false,
       grading_status: 'verified',
-      profile_update_result: 'applied', reply_uci: null,
+      profile_update_result: 'applied', judged_by: 'engine', reply_uci: null,
     });
     render(<DailyTrainingScreen />);
 
@@ -392,7 +405,7 @@ describe('DailyTrainingScreen', () => {
       attempts_used: 1,
       success: true,
       grading_status: 'verified',
-      profile_update_result: 'applied', reply_uci: null,
+      profile_update_result: 'applied', judged_by: 'engine', reply_uci: null,
     });
 
     render(<DailyTrainingScreen />);
@@ -428,7 +441,7 @@ describe('DailyTrainingScreen', () => {
       contexts: {}, move_choices: {},
       attempts_used: { 'lesson-1': 0 },
     });
-    const result = { id: 'attempt', attempts_used: 1, success: false, grading_status: 'verified', profile_update_result: 'applied', reply_uci: null };
+    const result: LessonAttemptRead = { id: 'attempt', attempts_used: 1, success: false, grading_status: 'verified', profile_update_result: 'applied', judged_by: 'engine', reply_uci: null };
     vi.mocked(ApiClient.recordLessonAttempt)
       .mockResolvedValueOnce(result).mockResolvedValueOnce({ ...result, attempts_used: 2 })
       .mockResolvedValueOnce({ ...result, attempts_used: 3, success });
@@ -518,7 +531,7 @@ describe('DailyTrainingScreen', () => {
     });
     vi.mocked(ApiClient.recordLessonAttempt).mockResolvedValueOnce({
       id: 'wrong-choice', attempts_used: 1, success: false,
-      grading_status: 'verified', profile_update_result: 'applied', reply_uci: null,
+      grading_status: 'verified', profile_update_result: 'applied', judged_by: 'engine', reply_uci: null,
     });
     render(<DailyTrainingScreen />);
     await screen.findByRole('heading', { name: 'Train' });
@@ -588,7 +601,7 @@ describe('DailyTrainingScreen', () => {
       vi.mocked(ApiClient.getTrainingSession).mockResolvedValue(session);
       vi.mocked(ApiClient.recordLessonAttempt).mockResolvedValueOnce({
         id: 'last-wrong-attempt', attempts_used: 3, success: false,
-        grading_status: 'verified', profile_update_result: 'applied', reply_uci: null,
+        grading_status: 'verified', profile_update_result: 'applied', judged_by: 'engine', reply_uci: null,
       });
       render(<DailyTrainingScreen />);
       await screen.findByRole('heading', { name: 'Train' });
@@ -662,7 +675,7 @@ describe('DailyTrainingScreen', () => {
     });
     vi.mocked(ApiClient.recordLessonAttempt).mockResolvedValueOnce({
       id: 'third-server-attempt', attempts_used: 3, success: false,
-      grading_status: 'verified', profile_update_result: 'applied', reply_uci: null,
+      grading_status: 'verified', profile_update_result: 'applied', judged_by: 'engine', reply_uci: null,
     });
     render(<DailyTrainingScreen />);
     fireEvent.click(await screen.findByTestId('submit-daily-move'));
@@ -772,7 +785,7 @@ describe('DailyTrainingScreen', () => {
         if (outcome === 'error') pending.reject(new Error('Attempt transport failed'));
         else pending.resolve({
           id: 'first-lesson-attempt', attempts_used: 3, success: outcome === 'success',
-          grading_status: 'verified', profile_update_result: 'applied', reply_uci: null,
+          grading_status: 'verified', profile_update_result: 'applied', judged_by: 'engine', reply_uci: null,
         });
       });
       expect(screen.getByTestId('lesson-feedback')).toHaveTextContent(
@@ -820,7 +833,7 @@ describe('DailyTrainingScreen', () => {
       session_id: 'held-session', lessons: [mockLesson], move_choices: {}, contexts: {}, attempts_used: { 'lesson-1': 0 },
     });
     vi.mocked(ApiClient.recordLessonAttempt).mockResolvedValueOnce({
-      id: 'wrong', attempts_used: 1, success: false, grading_status: 'verified', profile_update_result: 'applied', reply_uci: null,
+      id: 'wrong', attempts_used: 1, success: false, grading_status: 'verified', profile_update_result: 'applied', judged_by: 'engine', reply_uci: null,
     });
     render(<DailyTrainingScreen />);
     const board = await screen.findByTestId('submit-daily-move');
@@ -844,7 +857,7 @@ describe('DailyTrainingScreen', () => {
       session_id: 'reply-session', lessons: [mockLesson], move_choices: {}, contexts: {}, attempts_used: { 'lesson-1': 0 },
     });
     vi.mocked(ApiClient.recordLessonAttempt).mockResolvedValueOnce({
-      id: 'right', attempts_used: 1, success: true, grading_status: 'verified', profile_update_result: 'applied', reply_uci: 'e7e5',
+      id: 'right', attempts_used: 1, success: true, grading_status: 'verified', profile_update_result: 'applied', judged_by: 'engine', reply_uci: 'e7e5',
     });
     render(<DailyTrainingScreen />);
     const board = await screen.findByTestId('submit-daily-move');
@@ -864,7 +877,7 @@ describe('DailyTrainingScreen', () => {
       session_id: 'last-try', lessons: [mockLesson], move_choices: {}, contexts: {}, attempts_used: { 'lesson-1': 2 },
     });
     vi.mocked(ApiClient.recordLessonAttempt).mockResolvedValueOnce({
-      id: 'last', attempts_used: 3, success: false, grading_status: 'verified', profile_update_result: 'applied', reply_uci: null,
+      id: 'last', attempts_used: 3, success: false, grading_status: 'verified', profile_update_result: 'applied', judged_by: 'engine', reply_uci: null,
     });
     render(<DailyTrainingScreen />);
     const board = await screen.findByTestId('submit-daily-move');
@@ -907,8 +920,8 @@ describe('DailyTrainingScreen', () => {
       attempts_used: { solved: 0, missed: 2, skipped: 0 },
     });
     vi.mocked(ApiClient.recordLessonAttempt)
-      .mockResolvedValueOnce({ id: 'a', attempts_used: 1, success: true, grading_status: 'verified', profile_update_result: 'applied', reply_uci: null })
-      .mockResolvedValueOnce({ id: 'b', attempts_used: 3, success: false, grading_status: 'verified', profile_update_result: 'applied', reply_uci: null });
+      .mockResolvedValueOnce({ id: 'a', attempts_used: 1, success: true, grading_status: 'verified', profile_update_result: 'applied', judged_by: 'engine', reply_uci: null })
+      .mockResolvedValueOnce({ id: 'b', attempts_used: 3, success: false, grading_status: 'verified', profile_update_result: 'applied', judged_by: 'engine', reply_uci: null });
     render(<DailyTrainingScreen />);
     fireEvent.click(await screen.findByTestId('submit-daily-move'));
     fireEvent.click(await screen.findByRole('button', { name: 'Next lesson' }));
@@ -931,7 +944,7 @@ describe('DailyTrainingScreen', () => {
       contexts: { 'lesson-1': { game_id: 'game-1', ply: 1, played_san: 'd4', opponent: 'Sparring Bot' } },
     });
     vi.mocked(ApiClient.recordLessonAttempt).mockResolvedValueOnce({
-      id: 'drill', attempts_used: 1, success: true, grading_status: 'verified', profile_update_result: 'applied', reply_uci: null,
+      id: 'drill', attempts_used: 1, success: true, grading_status: 'verified', profile_update_result: 'applied', judged_by: 'engine', reply_uci: null,
     });
     render(<DailyTrainingScreen />);
     await screen.findByTestId('lesson-instruction');

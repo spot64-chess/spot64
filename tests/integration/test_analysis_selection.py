@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import io
 import math
 from pathlib import Path
@@ -28,13 +30,11 @@ from tests.integration.test_analysis_reuse import IdentifiedAdapter
 
 
 def _install_candidates(
-    db: Session, monkeypatch: pytest.MonkeyPatch
+    db: Session, monkeypatch: pytest.MonkeyPatch, *, pgn: str | None = None
 ) -> tuple[Game, list[CandidatePosition], list[str]]:
-    parsed = chess.pgn.read_game(
-        io.StringIO(
-            (Path(__file__).parents[1] / "fixtures" / "reference_amateur_game.pgn").read_text()
-        )
-    )
+    if pgn is None:
+        pgn = (Path(__file__).parents[1] / "fixtures" / "reference_amateur_game.pgn").read_text()
+    parsed = chess.pgn.read_game(io.StringIO(pgn))
     assert parsed is not None
     moves = list(parsed.mainline_moves())[:16]
     game = Game(
@@ -42,10 +42,11 @@ def _install_candidates(
         moves=[move.uci() for move in moves],
         owner_player_id="selection-owner",
         owner_color="white",
+        headers=dict(parsed.headers),
     )
     db.add(game)
     db.commit()
-    board = chess.Board()
+    board = parsed.board()
     candidates = []
     sources = []
     for index, move in enumerate(moves):
@@ -115,6 +116,55 @@ def _install_candidates(
     monkeypatch.setattr(jobs, "_resolve_pattern_detectors", lambda _: (Detector(),))
     monkeypatch.setattr(jobs, "resolve_explanation", explanation)
     return game, candidates, sources
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("played", "has_lesson"), [("Rg6", False), ("Rb8+", True)])
+async def test_exact_endgame_result_decides_lesson_creation(
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    played: str,
+    has_lesson: bool,
+) -> None:
+    game, _candidates, _sources = _install_candidates(
+        db_session,
+        monkeypatch,
+        pgn=f'[SetUp "1"]\n[FEN "k7/8/1R6/8/8/8/8/7K w - - 0 1"]\n\n1. {played} *',
+    )
+
+    async def source_analysis(_self: object, _fen: str, **_: object) -> EngineAnalysis:
+        # The engine favors the draw (Rb8+) and didn't mention any winning move.
+        return EngineAnalysis(raw_result=[{"pv": ["b6b8", "a8b8"], "score_cp": 450}])
+
+    monkeypatch.setattr(jobs.StockfishAdapter, "analyze_position", source_analysis)
+    await jobs.run_analysis_for_game(game, db_session)
+
+    lessons = db_session.exec(select(PersistedLessonOpportunity)).all()
+    if not has_lesson:
+        assert lessons == []
+    else:
+        (opportunity,) = lessons
+        spec = LessonSpec.model_validate(opportunity.lesson_spec)
+        accepted = {move.san for move in spec.interaction.accepted_moves}
+        assert accepted == {
+            "Rh6",
+            "Rg6",
+            "Rf6",
+            "Re6",
+            "Rd6",
+            "Rc6",
+            "Ra6+",
+            "Rb5",
+            "Rb4",
+            "Rb3",
+            "Rb2",
+            "Rb1",
+            "Kh2",
+            "Kg2",
+            "Kg1",
+        }
+        # The hint ladder still gives a winning answer without a saved engine line.
+        assert spec.hints[2].text.removeprefix("One good move is ").removesuffix(".") in accepted
 
 
 def _visible_existing_lesson(db: Session, game: Game, fen: str) -> PersistedLessonOpportunity:

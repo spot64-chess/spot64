@@ -6,6 +6,7 @@ from uuid import uuid4
 import chess
 from chess_lesson_spec import Diagnosis, LessonSpec
 
+from spot64.chess.analysis.exact_lesson_moves import exact_lesson_moves
 from spot64.chess.analysis.orchestration import FastPassConfig, FastPassOrchestrator
 from spot64.chess.boards import board_from, uci_moves_to_san
 from spot64.chess.games.ingestion import InvalidGameError, ingest_pgn
@@ -124,14 +125,19 @@ async def analyse_command(file_patterns: list[str], report: bool = False) -> Non
             best, _secondary = selection
 
             board_before = chess.Board(fen_before)
+            exact_moves = exact_lesson_moves(board_before)
             try:
                 source_analysis = await analyze_lesson_source(
                     adapter, fen_before, initial_analysis=mate_source_analysis
                 )
-                accepted = sound_moves(
-                    board_before,
-                    source_analysis,
-                    avoid_mate=best.skill_id == "threat_processing.allowed_mate",
+                accepted = (
+                    exact_moves
+                    if exact_moves is not None
+                    else sound_moves(
+                        board_before,
+                        source_analysis,
+                        avoid_mate=best.skill_id == "threat_processing.allowed_mate",
+                    )
                 )
             except ValueError as exc:
                 print(f"Rejected lesson from {file_path.name}: {exc}")
@@ -151,6 +157,7 @@ async def analyse_command(file_patterns: list[str], report: bool = False) -> Non
                 fen=fen_before,
                 lesson_id=f"les_{uuid4()}",
                 accepted_moves_san=[board_before.san(move) for move in accepted],
+                exact=exact_moves is not None,
                 engine=engine_config.name,
             )
             lesson.explanation, _ = await resolve_explanation(

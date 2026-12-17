@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- In lessons from your games, small endgames now use the endgame tables to check your move. Any move that keeps the best result counts, and the feedback tells you when the tables checked it ([user guide](docs/user-guide.md#train-from-diagnosed-positions)).
 - **Game review** shows the **Exact** result before and after a move when local endgame tables cover both positions. It explains when the tables and the engine's estimate disagree, without changing your scores or accuracy ([user guide](docs/user-guide.md#move-by-move-game-review)).
 - In the desktop app, **Settings → Endgame tables** offers an optional download for exact results in positions with five pieces. Cancel and resume the download, or remove the tables to free disk space ([user guide](docs/user-guide.md#endgame-tables)).
 - For contributors, Spot64 ships every Syzygy endgame table for three and four pieces (4.1 MiB) and gives the exact result of such positions through one provider, `src/spot64/providers/engine/tablebase.py`: win, draw or loss for the side to move, with the fifty-move rule applied from the board's halfmove clock, or the reason there is no exact result. A table is opened only after its size, SHA-256 and embedded checksum match the pinned manifest, which also pins the five-piece set; the curated endgame check now uses the provider ([endgame tables](docs/endgame-tables.md)).

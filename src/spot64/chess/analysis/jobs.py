@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import asyncio
 from collections import Counter
 from dataclasses import dataclass
@@ -13,6 +15,7 @@ from sqlmodel import Session, col, select
 from spot64.api.models import PlayerProfile
 from spot64.chess.analysis.admission import admission_controller
 from spot64.chess.analysis.credit import apply_positive_move_credits
+from spot64.chess.analysis.exact_lesson_moves import exact_lesson_moves
 from spot64.chess.analysis.line_scoring import score_verified_lines
 from spot64.chess.analysis.models import (
     AnalysisJob,
@@ -324,20 +327,26 @@ async def run_analysis_for_game(
         source_position = item.source
         fen_before = source_position.fen
         board_before = chess.Board(fen_before)
+        exact_moves = exact_lesson_moves(board_before)
+        if exact_moves is not None and item.played_move in exact_moves:
+            continue
         try:
             source_analysis = await analyze_lesson_source(
                 adapter, fen_before, initial_analysis=item.mate_source_analysis
             )
-            accepted = sound_moves(
-                board_before,
-                source_analysis,
-                avoid_mate=item.diagnosis.skill_id == "threat_processing.allowed_mate",
+            accepted = (
+                exact_moves
+                if exact_moves is not None
+                else sound_moves(
+                    board_before,
+                    source_analysis,
+                    avoid_mate=item.diagnosis.skill_id == "threat_processing.allowed_mate",
+                )
             )
         except ValueError:
             continue
         if item.played_move in accepted:
-            # A shallow swing is not a teachable mistake if the deeper source
-            # search proves the actual move sound under the shared A2 policy.
+            # The engine swing did not hold up in the deeper source search.
             continue
         diagnosis = Diagnosis(
             primary=item.diagnosis.skill_id,
@@ -350,6 +359,7 @@ async def run_analysis_for_game(
             fen=fen_before,
             lesson_id=f"les_{uuid4()}",
             accepted_moves_san=[board_before.san(move) for move in accepted],
+            exact=exact_moves is not None,
             # The pool's engine searched the position; without a pool, the
             # per-call adapter runs the active profile, the default here.
             engine=pool_manager.config.name if pool_manager is not None else None,

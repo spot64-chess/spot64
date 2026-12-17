@@ -164,6 +164,7 @@ describe('CriticalMomentReview', () => {
       grading_status: 'verified',
       profile_update_result: 'applied',
       attempts_used: 1,
+      judged_by: 'engine',
       reply_uci: null,
     });
     render(
@@ -210,7 +211,7 @@ describe('CriticalMomentReview', () => {
       })),
       explanation: { text: 'Final explanation', claims: [], deterministic_text: null, visualizations: drawings[2] },
     };
-    const result = { id: 'attempt', success: false, grading_status: 'verified', profile_update_result: 'applied', attempts_used: 1, reply_uci: null };
+    const result = { id: 'attempt', success: false, grading_status: 'verified', profile_update_result: 'applied', attempts_used: 1, judged_by: 'engine' as const, reply_uci: null };
     const record = vi.spyOn(ApiClient, 'recordLessonAttempt')
       .mockResolvedValueOnce(result).mockResolvedValueOnce({ ...result, attempts_used: 2 })
       .mockResolvedValueOnce({ ...result, success, attempts_used: 3 });

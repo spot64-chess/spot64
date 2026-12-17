@@ -107,6 +107,8 @@ test.describe('Coach interruption interaction', () => {
           success: true,
           grading_status: 'verified',
           profile_update_result: 'applied',
+          judged_by: 'engine',
+          reply_uci: null,
           attempts_used: 1,
         },
       });
