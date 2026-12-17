@@ -56,7 +56,7 @@ Lesson answers are checked on the server before they update skills and matching 
 Spot64 uses semantic versioning. From the first release, these are the compatibility commitments:
 
 - **Saved data:** database upgrades preserve player progress. The desktop app automatically copies the database before a version upgrade migrates it; source and Docker users keep their own copy.
-- **Player export archives:** tests cover restoring games, completed analysis, lesson and puzzle progress, skill state and review schedules from an exported player archive. Archives remain importable across compatible releases.
+- **Player export archives:** tests cover restoring games, completed analysis, lesson and puzzle progress, skill state and review schedules from an exported player archive. Archives written by 0.1.0 or later remain importable ([player archive](player-archive.md)).
 - **In-app updates:** updates are verified with the committed Tauri updater public key. This is separate from operating-system installer signing.
 
 The internal HTTP API, CLI flags and UI layout are not stable interfaces.
