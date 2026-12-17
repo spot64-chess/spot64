@@ -70,3 +70,9 @@ Each move in `GET /v1/games/{game_id}/review` has an `exact` field with `before`
 For the verdict, both claimable outcomes count as draws with best play: a player who would lose can save the draw by claiming it. The `before` and `after` outcomes still distinguish a claimable draw from an outright draw. An unchanged result is `kept`, a better one is `improved`, and a worse one is `win_to_draw`, `draw_to_loss` or `win_to_loss`. In particular, giving the defender a draw claim changes a win to a draw for the verdict, even if the defender did not claim it in the game.
 
 Review computes this field on read. It describes what the tables prove about the positions, not how the game was adjudicated. It does not change stored scores, move bands, accuracy, band counts or reports.
+
+## Drills from your games
+
+A game lesson still needs a supported diagnosis. When the source position and every legal move have exact results, the best result available to the mover replaces the engine tolerance for the lesson. The order is win, win with a claimable draw, draw, loss with a claimable draw, then loss. Moves with the same result are equally good, regardless of the distance to the next capture or pawn move. If any result is unknown, Spot64 keeps the existing engine rules for the whole position.
+
+Lesson creation skips a move that keeps the best result and accepts every move that keeps it in a lesson made for a mistake. A worse result counts as a mistake even if the engine would accept the move. An existing lesson is withdrawn if any of its saved answers gets a worse result. A move that keeps the result is accepted even if it was not among the saved answers, and the feedback says the endgame tables checked it. The engine still supplies evidence and lines for explanations; saved review scores, puzzles and course checkpoints do not change.
