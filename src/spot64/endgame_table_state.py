@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 TableDownloadStatus = Literal["idle", "running", "cancelling", "cancelled", "succeeded", "failed"]
+TableDownloadErrorCode = Literal["endgame_table_files", "endgame_table_space"]
 
 
 class TableInstallation(BaseModel):
@@ -31,4 +32,5 @@ class TableDownloadState(BaseModel):
     bytes_total: int
     bytes_per_second: float | None
     error: str | None
+    error_code: TableDownloadErrorCode | None
     installed: TableInstallation

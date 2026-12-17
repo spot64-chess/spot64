@@ -5,6 +5,7 @@ import os
 import runpy
 import threading
 from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -95,7 +96,6 @@ def test_download_uses_correct_urls_resumes_and_reloads_verified_tables(make_job
     )
     response = client.post(ENDPOINT)
     assert response.status_code == 202
-    assert response.json()["files_done"] == 1
     state = _finished(job)
     assert state.status == "succeeded"
     assert state.files_done == state.files_total == len(NAMES)
@@ -211,6 +211,41 @@ def test_cancel_after_last_verified_file_does_not_hide_success(
     assert len(checked) == 1
 
 
+def test_start_and_cancel_do_not_wait_for_installed_file_verification(
+    make_job: MakeJob, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    job, client = make_job(lambda request, _: _real_bytes(request))
+    job.directory.mkdir(parents=True)
+    existing = job.directory / NAMES[0]
+    existing.write_bytes((SOURCE / existing.name).read_bytes())
+    verifying = threading.Event()
+    allow_verify = threading.Event()
+    verify = tablebase.VerificationStamps.verify
+
+    def slow_verify(
+        stamps: tablebase.VerificationStamps, path: Path, entry: tablebase.ManifestEntry
+    ) -> bool:
+        if path == existing:
+            verifying.set()
+            allow_verify.wait(5)
+        return verify(stamps, path, entry)
+
+    monkeypatch.setattr(tablebase.VerificationStamps, "verify", slow_verify)
+    with ThreadPoolExecutor() as executor:
+        started = executor.submit(client.post, ENDPOINT)
+        try:
+            assert verifying.wait(3)
+            assert started.result(timeout=2).status_code == 202
+            assert client.get(ENDPOINT).json()["status"] == "running"
+            assert client.delete(ENDPOINT).json()["status"] == "cancelling"
+        finally:
+            allow_verify.set()
+
+    state = _finished(job)
+    assert state.status == "cancelled"
+    assert state.installed.files_on_disk == 1
+
+
 def test_disk_space_refusal_uses_only_remaining_bytes(
     make_job: MakeJob, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -231,10 +266,13 @@ def test_disk_space_refusal_uses_only_remaining_bytes(
         return SimpleNamespace(free=free)
 
     monkeypatch.setattr(download.shutil, "disk_usage", disk_usage)
-    refusal = client.post(ENDPOINT)
-    assert refusal.status_code == 422 and "Not enough free space" in refusal.text
+    assert client.post(ENDPOINT).status_code == 202
+    refusal = _finished(job)
+    assert refusal.status == "failed"
+    assert refusal.error == "Not enough free space. Free some disk space and try again."
     assert not requests
-    assert client.get(ENDPOINT).json()["status"] == "idle"
+    events = client.get(ENDPOINT + "/events")
+    assert json.loads(events.text)["error_code"] == "endgame_table_space"
     free = sufficient
     assert client.post(ENDPOINT).status_code == 202
     assert _finished(job).status == "succeeded"

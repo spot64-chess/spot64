@@ -16,7 +16,7 @@ import chess
 import httpx
 
 from spot64.download_transport import DownloadTransport
-from spot64.endgame_table_state import TableDownloadState, TableInstallation
+from spot64.endgame_table_state import TableDownloadErrorCode, TableDownloadState, TableInstallation
 from spot64.providers.engine import tablebase
 
 logger = logging.getLogger(__name__)
@@ -37,7 +37,7 @@ class TableDownloadRunning(Exception):
 class TableOperationError(Exception):
     """An error with words safe to show to the player."""
 
-    def __init__(self, message: str, code: str = "endgame_table_files") -> None:
+    def __init__(self, message: str, code: TableDownloadErrorCode = "endgame_table_files") -> None:
         super().__init__(message)
         self.code = code
 
@@ -99,7 +99,6 @@ class TableDownloadJob:
         self._cancel = threading.Event()
         self._thread: threading.Thread | None = None
         self._listeners: set[TableDownloadSubscription] = set()
-        self._initialized = False
         self._state = TableDownloadState(
             revision=0,
             status="idle",
@@ -109,6 +108,7 @@ class TableDownloadJob:
             bytes_total=sum(e.bytes for e in self._entries),
             bytes_per_second=None,
             error=None,
+            error_code=None,
             installed=TableInstallation(
                 complete=False,
                 materials_covered=0,
@@ -163,22 +163,17 @@ class TableDownloadJob:
             listener._notify_locked()
         return self._state
 
-    def _initialize(self) -> None:
-        # Called with the commands lock, before the job can have a worker.
-        if not self._initialized:
-            snapshot = self._refresh(tablebase.installed_tables())
-            with self._lock:
-                self._publish_locked(snapshot)
-                self._initialized = True
-
     def state(self) -> TableDownloadState:
         with self._lock:
-            if self._initialized:
+            if self._state.revision:
                 return self._state
-        with self._commands:
-            self._initialize()
+        # Initial inspection does not hold up an explicit start. If a command
+        # published while we inspected the files, keep its newer snapshot.
+        snapshot = self._refresh(tablebase.installed_tables())
         with self._lock:
-            return self._state
+            if self._state.revision:
+                return self._state
+            return self._publish_locked(snapshot)
 
     def subscribe(self) -> tuple[TableDownloadState, TableDownloadSubscription]:
         with self._lock:
@@ -196,48 +191,32 @@ class TableDownloadJob:
     def start(self) -> TableDownloadState:
         with self._commands:
             self._check_not_running()
-            self._initialize()
-            try:
-                self.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
-                stamps = tablebase.VerificationStamps(self.directory)
-                missing = [
-                    e for e in self._entries if not stamps.verify(self.directory / e.name, e)
-                ]
-                remaining = sum(e.bytes for e in missing)
-                if (
-                    remaining
-                    and shutil.disk_usage(self.directory).free < remaining + _FREE_SPACE_MARGIN
-                ):
-                    raise TableOperationError(
-                        "Not enough free space. Free some disk space and try again.",
-                        "endgame_table_space",
-                    )
-                stamps.save()
-            except OSError as error:
-                raise TableOperationError("Could not prepare the endgame tables folder.") from error
             self._cancel.clear()
             with self._lock:
                 running = self._publish_locked(
                     self._state.model_copy(
                         update={
                             "status": "running",
-                            "files_done": len(self._entries) - len(missing),
-                            "bytes_done": self._state.bytes_total - remaining,
                             "bytes_per_second": None,
                             "error": None,
+                            "error_code": None,
                         }
                     )
                 )
-                self._thread = threading.Thread(
-                    target=self._run, args=(missing, stamps), daemon=True
-                )
+                self._thread = threading.Thread(target=self._run, daemon=True)
                 try:
                     self._thread.start()
                 except RuntimeError as error:
                     self._thread = None
                     message = "Could not start the endgame table download. Try again."
                     self._publish_locked(
-                        running.model_copy(update={"status": "failed", "error": message})
+                        running.model_copy(
+                            update={
+                                "status": "failed",
+                                "error": message,
+                                "error_code": "endgame_table_files",
+                            }
+                        )
                     )
                     raise TableOperationError(message) from error
                 return running
@@ -263,13 +242,13 @@ class TableDownloadJob:
                 )
             snapshot = self._refresh(tablebase.installed_tables())
             with self._lock:
-                self._initialized = True
                 result = self._publish_locked(
                     snapshot.model_copy(
                         update={
                             "status": "failed" if message else "idle",
                             "bytes_per_second": None,
                             "error": message,
+                            "error_code": "endgame_table_files" if message else None,
                         }
                     )
                 )
@@ -332,38 +311,60 @@ class TableDownloadJob:
         finally:
             part.unlink(missing_ok=True)
 
-    def _run(
-        self, missing: list[tablebase.ManifestEntry], stamps: tablebase.VerificationStamps
-    ) -> None:
-        started = time.monotonic()
-        last_report = started
-        files_done = self._state.files_done
-        bytes_done = self._state.bytes_done
-        resumed_bytes = bytes_done
+    def _prepare(
+        self,
+    ) -> tuple[list[tablebase.ManifestEntry], tablebase.VerificationStamps, int]:
+        self._check_cancel()
+        self.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+        stamps = tablebase.VerificationStamps(self.directory)
+        missing = []
+        remaining = 0
+        for entry in self._entries:
+            self._check_cancel()
+            if not stamps.verify(self.directory / entry.name, entry):
+                missing.append(entry)
+                remaining += entry.bytes
+        self._check_cancel()
+        if remaining and shutil.disk_usage(self.directory).free < remaining + _FREE_SPACE_MARGIN:
+            raise TableOperationError(
+                "Not enough free space. Free some disk space and try again.",
+                "endgame_table_space",
+            )
+        stamps.save()
+        return missing, stamps, remaining
+
+    def _run(self) -> None:
         message = None
+        error_code: TableDownloadErrorCode | None = None
         cancelled = False
 
-        def report(in_flight: int, *, force: bool = False) -> None:
-            nonlocal last_report
-            now = time.monotonic()
-            if not force and now - last_report < 0.1:
-                return
-            last_report = now
-            done = bytes_done + in_flight
-            with self._lock:
-                self._publish_locked(
-                    self._state.model_copy(
-                        update={
-                            "files_done": files_done,
-                            "bytes_done": done,
-                            "bytes_per_second": (done - resumed_bytes) / (now - started)
-                            if now > started
-                            else None,
-                        }
-                    )
-                )
-
         try:
+            missing, stamps, remaining = self._prepare()
+            started = last_report = time.monotonic()
+            files_done = len(self._entries) - len(missing)
+            bytes_done = resumed_bytes = self._state.bytes_total - remaining
+
+            def report(in_flight: int, *, force: bool = False) -> None:
+                nonlocal last_report
+                now = time.monotonic()
+                if not force and now - last_report < 0.1:
+                    return
+                last_report = now
+                done = bytes_done + in_flight
+                with self._lock:
+                    self._publish_locked(
+                        self._state.model_copy(
+                            update={
+                                "files_done": files_done,
+                                "bytes_done": done,
+                                "bytes_per_second": (done - resumed_bytes) / (now - started)
+                                if done > resumed_bytes and now > started
+                                else None,
+                            }
+                        )
+                    )
+
+            report(0, force=True)
             if missing:
                 with httpx.Client(transport=self._transport(self._cancel), timeout=15) as client:
                     for entry in missing:
@@ -376,6 +377,7 @@ class TableDownloadJob:
             cancelled = True
         except TableOperationError as error:
             message = str(error)
+            error_code = error.code
         except httpx.HTTPError:
             message = "The endgame table download stopped. Check your connection and try again."
         except OSError:
@@ -400,6 +402,7 @@ class TableDownloadJob:
             logger.exception("Could not reopen the endgame tables after downloading.")
             snapshot = self._state
             message = "Could not check the five-piece tables. Restart Spot64 and try again."
+            error_code = None
         with self._lock:
             self._publish_locked(
                 snapshot.model_copy(
@@ -410,6 +413,7 @@ class TableDownloadJob:
                         if message
                         else "succeeded",
                         "error": None if cancelled else message,
+                        "error_code": None if cancelled else error_code,
                         "bytes_per_second": None,
                     }
                 )

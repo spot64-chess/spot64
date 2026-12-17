@@ -70,7 +70,15 @@ async def endgame_table_events(request: Request) -> StreamingResponse:
     )
 
 
-@router.post("", status_code=202, responses=_MUTATION_ERRORS)
+@router.post(
+    "",
+    status_code=202,
+    responses={
+        **_MUTATION_ERRORS,
+        202: {"description": "Download accepted; progress includes file and free-space checks"},
+        422: {"description": "The download worker could not be started"},
+    },
+)
 def start_endgame_table_download(request: Request) -> TableDownloadState:
     try:
         return _job(request).start()

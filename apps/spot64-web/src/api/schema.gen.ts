@@ -5476,6 +5476,8 @@ export interface components {
             bytes_total: number;
             /** Error */
             error: string | null;
+            /** Error Code */
+            error_code: ("endgame_table_files" | "endgame_table_space") | null;
             /** Files Done */
             files_done: number;
             /** Files Total */
@@ -5996,7 +5998,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description Download accepted; progress includes file and free-space checks */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -6012,7 +6014,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The table files cannot be changed */
+            /** @description The download worker could not be started */
             422: {
                 headers: {
                     [name: string]: unknown;

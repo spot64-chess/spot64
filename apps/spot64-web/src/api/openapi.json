@@ -10479,6 +10479,21 @@
             ],
             "title": "Error"
           },
+          "error_code": {
+            "anyOf": [
+              {
+                "enum": [
+                  "endgame_table_files",
+                  "endgame_table_space"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
           "files_done": {
             "title": "Files Done",
             "type": "integer"
@@ -10516,6 +10531,7 @@
           "bytes_total",
           "bytes_per_second",
           "error",
+          "error_code",
           "installed"
         ],
         "title": "TableDownloadState",
@@ -11697,13 +11713,13 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Download accepted; progress includes file and free-space checks"
           },
           "409": {
             "description": "A download is already running"
           },
           "422": {
-            "description": "The table files cannot be changed"
+            "description": "The download worker could not be started"
           }
         },
         "summary": "Start Endgame Table Download",

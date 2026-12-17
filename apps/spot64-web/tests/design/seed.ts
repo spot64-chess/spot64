@@ -100,7 +100,7 @@ export async function asDesktopApp(page: Page, options: { update?: object; failu
     ? { contentType: 'application/x-ndjson', body: `${JSON.stringify(done)}\n` } : { json: done }));
   const tables = {
     revision: 1, status: 'idle', files_done: 36, files_total: 220, bytes_done: 16_000_000, bytes_total: 979_000_000,
-    bytes_per_second: null, error: null, installed: {
+    bytes_per_second: null, error: null, error_code: null, installed: {
       complete: false, materials_covered: 16, materials_total: 110, files_on_disk: 36, bytes_on_disk: 16_000_000, rejected_files: [],
     },
   };

@@ -8,7 +8,7 @@ vi.mock('../platform', () => ({ apiBase: () => '/v1', apiFetch: vi.fn(), isDeskt
 const url = '/v1/app/endgame-tables';
 const initial: EndgameTableState = {
   revision: 1, status: 'idle', files_done: 0, files_total: 220, bytes_done: 0, bytes_total: 979_000_000,
-  bytes_per_second: null, error: null, installed: {
+  bytes_per_second: null, error: null, error_code: null, installed: {
     complete: false, materials_covered: 0, materials_total: 110, files_on_disk: 0, bytes_on_disk: 0, rejected_files: [],
   },
 };
@@ -76,11 +76,16 @@ it('keeps files when confirmation is dismissed and removes them only after confi
   expect(screen.queryByRole('button', { name: 'Remove five-piece tables' })).toBeNull();
 });
 
-it('suggests freeing space when the download is refused', async () => {
+it('shows a worker’s free-space refusal and allows another download', async () => {
   vi.mocked(apiFetch).mockResolvedValueOnce(new Response(record(initial)))
-    .mockResolvedValueOnce(Response.json({ detail: { code: 'endgame_table_space' } }, { status: 422 }));
+    .mockResolvedValueOnce(Response.json({ ...initial, revision: 2, status: 'running' }, { status: 202 }))
+    .mockResolvedValueOnce(new Response(record({
+      ...initial, revision: 3, status: 'failed',
+      error: 'Not enough free space. Free some disk space and try again.',
+      error_code: 'endgame_table_space',
+    })));
   render(<EndgameTablesPanel />);
   fireEvent.click(await screen.findByRole('button', { name: 'Download five-piece tables' }));
-  expect(await screen.findByText(/There is not enough free space/)).toBeVisible();
+  expect(await screen.findByRole('alert')).toHaveTextContent('Not enough free space. Free some disk space and try again.');
   expect(screen.getByRole('button', { name: 'Download five-piece tables' })).toBeEnabled();
 });
