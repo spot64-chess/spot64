@@ -55,14 +55,13 @@ def record_release(release: str) -> list[Path]:
     tag = f"v{release}"
     commit = _git("rev-parse", f"{tag}^{{commit}}")
     target = FIXTURES / release
-    if target.exists():
-        shutil.rmtree(target)
-    target.mkdir(parents=True)
-    written: list[Path] = []
     with tempfile.TemporaryDirectory(prefix=f"spot64-archive-{release}-") as scratch:
         checkout = Path(scratch) / "checkout"
         plugins = Path(scratch) / "plugins"
         plugins.mkdir()
+        # The committed files are replaced only once every test file has recorded.
+        staged = Path(scratch) / "archives"
+        staged.mkdir()
         shutil.copy(PLUGIN, plugins / PLUGIN.name)
         _git("worktree", "add", "--detach", str(checkout), commit)
         try:
@@ -100,7 +99,7 @@ def record_release(release: str) -> list[Path]:
                 if not capture.exists():
                     raise RuntimeError(f"{tag} {test} exported no player archive")
                 record = json.loads(capture.read_text(encoding="utf-8"))
-                fixture = target / f"{Path(test_file).stem}.json"
+                fixture = staged / f"{Path(test_file).stem}.json"
                 fixture.write_text(
                     json.dumps(
                         {"release": release, "commit": commit, **record},
@@ -112,10 +111,12 @@ def record_release(release: str) -> list[Path]:
                     encoding="utf-8",
                     newline="\n",
                 )
-                written.append(fixture)
         finally:
             _git("worktree", "remove", "--force", str(checkout))
-    return written
+        if target.exists():
+            shutil.rmtree(target)
+        shutil.copytree(staged, target)
+    return sorted(target.iterdir())
 
 
 def main(releases: list[str]) -> None:
