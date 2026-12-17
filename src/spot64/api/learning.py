@@ -101,6 +101,7 @@ class LessonAttemptRead(BaseModel):
     grading_status: str
     profile_update_result: str
     attempts_used: int
+    judged_by: Literal["exact", "engine"] | None = None
     # The engine's reply to an accepted move, from the lesson's verified source search.
     reply_uci: str | None = None
 
