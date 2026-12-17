@@ -40,7 +40,7 @@ Otherwise the probe says why there is no exact result:
 | `not_covered` | No verified table holds this material, including every position with more pieces than the installed tables. |
 | `unverified` | A file for this material is present but does not match the manifest. |
 | `missing_table` | This material verified, but a table it can lead to did not. |
-| `unreadable` | A verified file could no longer be read. |
+| `unreadable` | A verified file could no longer be read, or another program changed it after it verified. |
 | `near_fifty_move_limit` | The outcome depends on one ply the tables round away (below). |
 
 ### The fifty-move rule

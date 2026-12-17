@@ -205,7 +205,10 @@ class EndgameTables:
             dtz = self._tablebase.probe_dtz(board) if wdl else 0
         except chess.syzygy.MissingTableError:
             return NoExactResult("missing_table")
-        except OSError:
+        except (OSError, IndexError, ValueError, RecursionError):
+            # A file changed on disk after it verified: python-chess maps it on
+            # first use. Spot64 replaces files atomically and reopens, so only
+            # another program writing into a table file reaches this.
             return NoExactResult("unreadable")
         if wdl == 2 and board.halfmove_clock and _mates_in_one(board):
             return ExactResult("win", 1)

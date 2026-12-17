@@ -1,3 +1,4 @@
+import random
 import shutil
 from collections.abc import Iterator
 from pathlib import Path
@@ -156,6 +157,23 @@ def test_a_damaged_table_is_never_opened(tmp_path: Path, damage: str) -> None:
     assert tables.rejected == {"KRvK.rtbw"}
     assert tables.coverage == frozenset()
     assert tables.probe(chess.Board(ROOK_WIN)) == NoExactResult("unverified")
+
+
+# Fixed scramblings of the pinned KRvK file that make python-chess raise
+# IndexError (seeds 0 and 7) and RecursionError (seed 2).
+@pytest.mark.parametrize("seed", [0, 2, 7])
+def test_a_table_changed_after_it_verified_gives_no_result(tmp_path: Path, seed: int) -> None:
+    copy_tables(tmp_path, "KRvK")
+    tables = open_tables([tmp_path])
+    assert tables.coverage == {"KRvK"}
+    # python-chess maps a file on its first probe, after verification.
+    table = tmp_path / "KRvK.rtbw"
+    data = bytearray(table.read_bytes())
+    scramble = random.Random(seed)
+    for _ in range(50):
+        data[scramble.randrange(len(data))] = scramble.randrange(256)
+    table.write_bytes(bytes(data))
+    assert tables.probe(chess.Board(ROOK_WIN)) == NoExactResult("unreadable")
 
 
 def test_a_table_needing_a_missing_table_gives_no_result(tmp_path: Path) -> None:
