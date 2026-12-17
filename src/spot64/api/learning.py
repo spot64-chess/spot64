@@ -780,6 +780,11 @@ def record_lesson_attempt(
         exact_moves = (
             verify_game_lesson_result(opportunity, spec, board, db) if board is not None else None
         )
+    except ExactProofUnavailable as error:
+        opportunity.verification_status = "unavailable"
+        opportunity.verification_error = str(error)
+        db.commit()
+        raise HTTPException(status_code=409, detail="Persisted lesson is not verified") from error
     except LessonVerificationError as error:
         opportunity.verification_status = "invalid"
         opportunity.verification_error = str(error)

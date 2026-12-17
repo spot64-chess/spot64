@@ -54,8 +54,11 @@ def verify_exact_lesson(spec: LessonSpec, board: chess.Board) -> list[chess.Move
     if spec.source.kind != "player_game":
         return None
     moves = exact_lesson_moves(board)
-    if moves is not None:
-        _verify_accepted_moves(spec, board, moves, criterion="the best exact endgame result")
+    if moves is None:
+        if any(move.reason == EXACT_MOVE_REASON for move in spec.interaction.accepted_moves):
+            raise ExactProofUnavailable("The endgame tables that proved this lesson are missing")
+        return None
+    _verify_accepted_moves(spec, board, moves, criterion="the best exact endgame result")
     return moves
 
 
@@ -92,8 +95,6 @@ def verify_lesson(spec: LessonSpec, objective_analysis: EngineAnalysis | None = 
         if len(spec.interaction.solution) % 2 != 1:
             raise LessonVerificationError("Solution line must end on a solver move")
     elif verify_exact_lesson(spec, board) is None:
-        if any(move.reason == EXACT_MOVE_REASON for move in spec.interaction.accepted_moves):
-            raise ExactProofUnavailable("The endgame tables that proved this lesson are missing")
         if objective_analysis is None:
             raise LessonVerificationError("Engine verification requires objective analysis")
         if not spec.interaction.accepted_moves:

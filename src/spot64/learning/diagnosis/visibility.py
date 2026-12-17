@@ -16,7 +16,11 @@ from spot64.learning.diagnosis.trust import TRUSTED_CODES
 from spot64.learning.evidence.composer import hanging_piece_proof, is_compensated_recapture
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.evidence.support import supports_saved_diagnosis
-from spot64.learning.verification.verifier import LessonVerificationError, verify_exact_lesson
+from spot64.learning.verification.verifier import (
+    ExactProofUnavailable,
+    LessonVerificationError,
+    verify_exact_lesson,
+)
 
 
 def verify_game_lesson_result(
@@ -129,6 +133,13 @@ def visible_game_lesson(
     if not counting_mistakes and spec.source.kind == "player_game":
         try:
             verify_game_lesson_result(opportunity, spec, chess.Board(spec.source.fen), session)
+        except ExactProofUnavailable as error:
+            # Paused, not withdrawn: a later read with the tables checks it again.
+            if mark_invalid:
+                opportunity.verification_status = "unavailable"
+                opportunity.verification_error = str(error)
+                session.add(opportunity)
+            return None
         except (LessonVerificationError, ValueError) as error:
             if mark_invalid:
                 opportunity.verification_status = "invalid"
