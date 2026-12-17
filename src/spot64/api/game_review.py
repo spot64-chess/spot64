@@ -346,6 +346,9 @@ def exact_move_online(game: Game, ply: int, client: httpx.Client) -> ReviewExact
     """
     if not 1 <= ply <= len(game.moves):
         raise ExactLookupUnavailable("not_found")
+    # Review gives no exact result from a null move on, so neither does this.
+    if not all(chess.Move.from_uci(uci) for uci in game.moves[:ply]):
+        raise ExactLookupUnavailable("not_covered")
     board = board_from(game.headers.get("FEN"))
     for uci in game.moves[: ply - 1]:
         board.push_uci(uci)

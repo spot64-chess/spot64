@@ -173,6 +173,20 @@ def test_an_unusable_answer_shows_no_result(
     assert response.json()["detail"]["code"].startswith("exact_online_")
 
 
+def test_a_null_move_and_the_moves_after_it_are_never_sent(
+    client: TestClient, db_session: Session, service: Callable[[Handler], Service]
+) -> None:
+    recorder = service(answer("win", 1))
+    game, auth = _game(client, db_session, SIX_PIECES, ["a1a2", "0000", "e1d1"])
+    review = client.get(f"/v1/games/{game.id}/review", headers=auth)
+    assert [move["exact"] for move in review.json()["moves"][1:]] == [None, None]
+    for ply in (2, 3):
+        response = client.post(f"/v1/games/{game.id}/review/{ply}/exact-online", headers=auth)
+        assert response.status_code == 422
+        assert response.json()["detail"]["code"] == "exact_online_not_covered"
+    assert recorder.fens == []
+
+
 def test_positions_with_more_than_seven_pieces_are_never_sent(
     client: TestClient, db_session: Session, service: Callable[[Handler], Service]
 ) -> None:
