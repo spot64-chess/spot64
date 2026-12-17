@@ -1,0 +1,294 @@
+from __future__ import annotations
+
+import json
+import os
+import runpy
+import threading
+from collections.abc import Callable, Iterator
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
+
+import chess
+import httpx
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from spot64 import endgame_table_job as download
+from spot64.api.desktop_security import SHELL_TOKEN_HEADER, add_desktop_security
+from spot64.api.endgame_tables import router
+from spot64.endgame_table_job import TableDownloadJob
+from spot64.endgame_table_state import TableDownloadState
+from spot64.providers.engine import tablebase
+
+ENDPOINT = "/v1/app/endgame-tables"
+SOURCE = tablebase.BUNDLED_DIRECTORY
+NAMES = ("KRvK.rtbw", "KRvK.rtbz", "KQvK.rtbw", "KQvK.rtbz")
+WIN = "4k3/8/8/8/8/8/8/R3K3 w - - 0 1"
+DRAW = "k7/8/1QK5/8/8/8/8/8 b - - 0 1"
+Reply = Callable[[httpx.Request, threading.Event], httpx.Response]
+MakeJob = Callable[[Reply], tuple[TableDownloadJob, TestClient]]
+
+
+@pytest.fixture
+def make_job(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[MakeJob]:
+    manifest = tablebase.load_manifest()
+    entries = {name: replace(manifest[name], set="download") for name in NAMES}
+    entries.update({name: manifest[name] for name in ("KBvK.rtbw", "KBvK.rtbz")})
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    for name in entries.keys() - set(NAMES):
+        (bundle / name).write_bytes((SOURCE / name).read_bytes())
+    data = tmp_path / "data"
+    monkeypatch.setenv("SPOT64_DATA_DIR", str(data))
+    monkeypatch.setattr(tablebase, "BUNDLED_DIRECTORY", bundle)
+    monkeypatch.setattr(tablebase, "load_manifest", lambda: entries)
+    monkeypatch.setattr(tablebase, "_tables", None)
+    monkeypatch.setattr(download, "_INSTALL_CHECKS", ((WIN, "win"), (DRAW, "draw")))
+    jobs: list[TableDownloadJob] = []
+
+    def make(reply: Reply) -> tuple[TableDownloadJob, TestClient]:
+        job = TableDownloadJob(
+            data, transport=lambda cancel: httpx.MockTransport(lambda req: reply(req, cancel))
+        )
+        jobs.append(job)
+        app = FastAPI()
+        add_desktop_security(app, "fixture-shell-token")
+        app.include_router(router)
+        app.state.endgame_table_job = job
+        return job, TestClient(app, headers={SHELL_TOKEN_HEADER: "fixture-shell-token"})
+
+    yield make
+    for job in jobs:
+        job.close()
+    if tablebase._tables is not None:
+        tablebase._tables.close()
+
+
+def _real_bytes(request: httpx.Request) -> httpx.Response:
+    name = request.url.path.rsplit("/", 1)[-1]
+    return httpx.Response(200, stream=httpx.ByteStream((SOURCE / name).read_bytes()))
+
+
+def _finished(job: TableDownloadJob) -> TableDownloadState:
+    assert job._thread is not None
+    job._thread.join(timeout=3)
+    assert not job._thread.is_alive()
+    return job.state()
+
+
+def test_download_uses_correct_urls_resumes_and_reloads_verified_tables(make_job: MakeJob) -> None:
+    requests = []
+
+    def reply(request: httpx.Request, _: threading.Event) -> httpx.Response:
+        requests.append(str(request.url))
+        return _real_bytes(request)
+
+    job, client = make_job(reply)
+    job.directory.mkdir(parents=True)
+    existing = job.directory / NAMES[0]
+    existing.write_bytes((SOURCE / existing.name).read_bytes())
+    existing_time = existing.stat().st_mtime_ns
+    assert tablebase.installed_tables().probe(chess.Board(WIN)) == tablebase.NoExactResult(
+        "not_covered"
+    )
+    response = client.post(ENDPOINT)
+    assert response.status_code == 202
+    assert response.json()["files_done"] == 1
+    state = _finished(job)
+    assert state.status == "succeeded"
+    assert state.files_done == state.files_total == len(NAMES)
+    assert state.bytes_done == state.bytes_total == state.installed.bytes_on_disk
+    assert state.installed.complete and state.installed.materials_covered == 2
+    assert existing.stat().st_mtime_ns == existing_time
+    assert requests == [
+        "https://tablebase.lichess.ovh/tables/standard/3-4-5-dtz/KRvK.rtbz",
+        "https://tablebase.lichess.ovh/tables/standard/3-4-5-wdl/KQvK.rtbw",
+        "https://tablebase.lichess.ovh/tables/standard/3-4-5-dtz/KQvK.rtbz",
+    ]
+    assert set(json.loads((job.directory / "verified.json").read_text())) == set(NAMES)
+    assert isinstance(tablebase.installed_tables().probe(chess.Board(WIN)), tablebase.ExactResult)
+    stream = client.get(ENDPOINT + "/events")
+    assert stream.headers["content-type"] == "application/x-ndjson"
+    assert stream.text.splitlines() == [state.model_dump_json()]
+
+
+def test_checksum_mismatch_discards_part_and_leaves_good_file(make_job: MakeJob) -> None:
+    def reply(request: httpx.Request, _: threading.Event) -> httpx.Response:
+        if request.url.path.endswith(NAMES[0]):
+            return _real_bytes(request)
+        valid = (SOURCE / NAMES[1]).read_bytes()
+        bad = bytes([valid[0] ^ 1]) + valid[1:]
+        return httpx.Response(200, stream=httpx.ByteStream(bad))
+
+    job, client = make_job(reply)
+    assert client.post(ENDPOINT).status_code == 202
+    state = _finished(job)
+    assert state.status == "failed"
+    assert state.error == "A downloaded table did not pass its check. Try downloading again."
+    assert state.files_done == state.installed.files_on_disk == 1
+    assert (job.directory / NAMES[0]).is_file()
+    assert not (job.directory / NAMES[1]).exists()
+    assert not list(job.directory.glob("*.part"))
+    assert isinstance(tablebase.installed_tables().probe(chess.Board(WIN)), tablebase.NoExactResult)
+
+
+def test_cancel_during_read_keeps_verified_files_and_rejects_competing_mutations(
+    make_job: MakeJob,
+) -> None:
+    reading = threading.Event()
+    unblocked = threading.Event()
+    requests = []
+
+    class Stalled(httpx.SyncByteStream):
+        def __init__(self, cancel: threading.Event) -> None:
+            self.cancel = cancel
+
+        def __iter__(self) -> Iterator[bytes]:
+            yield b"unfinished"
+            reading.set()
+            if self.cancel.wait(3):
+                unblocked.set()
+                raise httpx.ReadError("Cancelled")
+
+    def reply(request: httpx.Request, cancel: threading.Event) -> httpx.Response:
+        name = request.url.path.rsplit("/", 1)[-1]
+        requests.append(name)
+        if name == NAMES[2] and requests.count(name) == 1:
+            return httpx.Response(200, stream=Stalled(cancel))
+        return _real_bytes(request)
+
+    job, client = make_job(reply)
+    assert client.post(ENDPOINT).status_code == 202
+    assert reading.wait(3)
+    assert list(job.directory.glob("*.part")) == [job.directory / (NAMES[2] + ".part")]
+    assert client.get(ENDPOINT).json()["files_done"] == 2
+    assert client.post(ENDPOINT).status_code == 409
+    assert client.delete(ENDPOINT + "/files").status_code == 409
+    assert client.delete(ENDPOINT).json()["status"] == "cancelling"
+    state = _finished(job)
+    assert unblocked.is_set() and state.status == "cancelled"
+    assert state.installed.materials_covered == 1 and not state.installed.complete
+    assert not list(job.directory.glob("*.part"))
+    assert client.post(ENDPOINT).status_code == 202
+    assert _finished(job).status == "succeeded"
+    assert requests == [*NAMES[:3], *NAMES[2:]]
+
+
+def test_disk_space_refusal_uses_only_remaining_bytes(
+    make_job: MakeJob, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    requests = []
+
+    def reply(request: httpx.Request, _: threading.Event) -> httpx.Response:
+        requests.append(request.url.path)
+        return _real_bytes(request)
+
+    job, client = make_job(reply)
+    job.directory.mkdir(parents=True)
+    (job.directory / NAMES[0]).write_bytes((SOURCE / NAMES[0]).read_bytes())
+    remaining = sum(tablebase.load_manifest()[name].bytes for name in NAMES[1:])
+    sufficient = download._FREE_SPACE_MARGIN + remaining
+    free = sufficient - 1
+
+    def disk_usage(_path: Path) -> SimpleNamespace:
+        return SimpleNamespace(free=free)
+
+    monkeypatch.setattr(download.shutil, "disk_usage", disk_usage)
+    refusal = client.post(ENDPOINT)
+    assert refusal.status_code == 422 and "Not enough free space" in refusal.text
+    assert not requests
+    assert client.get(ENDPOINT).json()["status"] == "idle"
+    free = sufficient
+    assert client.post(ENDPOINT).status_code == 202
+    assert _finished(job).status == "succeeded"
+    assert len(requests) == 3
+
+
+def test_removal_and_startup_clean_only_manifest_targets(make_job: MakeJob, tmp_path: Path) -> None:
+    directory = tmp_path / "data" / tablebase.DATA_DIRECTORY_NAME
+    directory.mkdir(parents=True)
+    stale = directory / (NAMES[0] + ".part")
+    stale.write_bytes(b"unfinished")
+    keep = (directory / "unrelated.part", directory / "KBvK.rtbw", directory / "KQQQQvK.rtbw")
+    for path in keep:
+        path.write_bytes(b"not from the five-piece job")
+    job, client = make_job(lambda request, _: _real_bytes(request))
+    assert not stale.exists()
+    assert client.post(ENDPOINT).status_code == 202
+    assert _finished(job).installed.rejected_files == ("KQQQQvK.rtbw",)
+    stale.write_bytes(b"unfinished")
+    assert isinstance(tablebase.installed_tables().probe(chess.Board(WIN)), tablebase.ExactResult)
+    result = client.delete(ENDPOINT + "/files")
+    assert result.status_code == 200
+    assert result.json()["installed"]["files_on_disk"] == 0
+    assert not any((directory / name).exists() for name in NAMES)
+    assert not stale.exists()
+    assert all(path.is_file() for path in keep)
+    assert tablebase.installed_tables().coverage == {"KBvK"}
+    assert json.loads((directory / "verified.json").read_text()) == {}
+
+
+@pytest.mark.parametrize("change", ["mtime", "size", "pin"])
+def test_stamps_skip_unchanged_files_and_recheck_changed_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: str
+) -> None:
+    name = NAMES[0]
+    added = tmp_path / name
+    added.write_bytes((SOURCE / name).read_bytes())
+    tablebase.open_tables([tmp_path], stamp_directory=tmp_path).close()
+    checked = []
+    real_check = tablebase.file_matches
+
+    def verify(path: Path, entry: tablebase.ManifestEntry) -> bool:
+        checked.append(path.name)
+        return real_check(path, entry)
+
+    monkeypatch.setattr(tablebase, "file_matches", verify)
+    unchanged = tablebase.open_tables([tmp_path], stamp_directory=tmp_path)
+    assert name in unchanged.verified and not checked
+    unchanged.close()
+    if change == "mtime":
+        info = added.stat()
+        os.utime(added, ns=(info.st_atime_ns, info.st_mtime_ns + 2_000_000_000))
+    elif change == "size":
+        added.write_bytes(b"truncated")
+    else:
+        entry = replace(tablebase.load_manifest()[name], sha256="0" * 64)
+        monkeypatch.setattr(tablebase, "load_manifest", lambda: {name: entry})
+    changed = tablebase.open_tables([tmp_path], stamp_directory=tmp_path)
+    assert checked == [name]
+    assert changed.rejected == (frozenset() if change == "mtime" else {name})
+    changed.close()
+
+
+def test_browser_has_no_table_job_routes(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("SPOT64_SHELL_TOKEN", raising=False)
+    monkeypatch.setenv("SPOT64_WEB_DIST", "/nonexistent-test-client")
+    app = runpy.run_module("spot64.api.app")["app"]
+    assert not {ENDPOINT, ENDPOINT + "/events", ENDPOINT + "/files"} & app.openapi()["paths"].keys()
+    client = TestClient(app)
+    for method, suffix in (
+        ("GET", ""),
+        ("POST", ""),
+        ("DELETE", ""),
+        ("GET", "/events"),
+        ("DELETE", "/files"),
+    ):
+        assert client.request(method, ENDPOINT + suffix).status_code == 404
+
+
+def test_all_desktop_table_routes_require_the_shell_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SPOT64_SHELL_TOKEN", "fixture-shell-token")
+    app = runpy.run_module("spot64.api.app")["app"]
+    assert app.openapi()["paths"].keys() >= {ENDPOINT, ENDPOINT + "/events", ENDPOINT + "/files"}
+    client = TestClient(app)
+    for method, suffix in (
+        ("GET", ""),
+        ("POST", ""),
+        ("DELETE", ""),
+        ("GET", "/events"),
+        ("DELETE", "/files"),
+    ):
+        assert client.request(method, ENDPOINT + suffix).status_code == 401

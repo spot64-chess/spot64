@@ -6,7 +6,7 @@ import { movePiece } from '../e2e/board';
 import { addDesignCourse, addExamplePack } from './course';
 import { designFoundations, FOUNDATIONS_TEST_MS, foundationsScreens, visitFoundations } from './foundations';
 import { settle } from './photo';
-import { seed, signIn, type Seed } from './seed';
+import { asDesktopApp, seed, signIn, type Seed } from './seed';
 
 const test = base.extend<object, { data: Seed }>({
   data: [async ({ playwright }, use, info) => {
@@ -142,6 +142,29 @@ for (const [name, path] of SCREENS) {
     expect(problems).toEqual([]);
   });
 }
+
+test('settings endgame tables', async ({ page, data }) => {
+  test.slow();
+  await signIn(page, data.player);
+  await asDesktopApp(page);
+  await page.goto('/settings');
+  const remove = page.getByRole('button', { name: 'Remove five-piece tables' });
+  await expect(remove).toBeVisible();
+  await settle(page);
+  expect([...await motion(page), ...await lowContrast(page), ...await keyboard(page)]).toEqual([]);
+
+  await remove.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Remove five-piece tables?' });
+  await expect(dialog.getByRole('button', { name: 'Close dialog' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Keep tables' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Remove tables' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(remove).toBeFocused();
+});
 
 for (const screen of foundationsScreens) {
   test(screen.name, async ({ page, data }) => {

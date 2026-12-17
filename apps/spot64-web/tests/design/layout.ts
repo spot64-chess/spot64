@@ -21,7 +21,7 @@ import { PROPER_NAMES } from '../../src/labels';
 import { addDesignCourse } from './course';
 import { designFoundations, FOUNDATIONS_TEST_MS, foundationsScreens, visitFoundations } from './foundations';
 import { settle } from './photo';
-import { seed, signIn, type Player, type Seed } from './seed';
+import { asDesktopApp, seed, signIn, type Player, type Seed } from './seed';
 
 const test = base.extend<object, { data: Seed }>({
   data: [async ({ playwright }, use, info) => {
@@ -138,6 +138,12 @@ const SCREENS: Screen[] = [
   { name: 'famous', path: () => '/famous' },
   { name: 'famous game', path: () => '/famous', board: true, open: openFamousGame },
   { name: 'settings', path: () => '/settings' },
+  { name: 'settings endgame tables confirmation', path: () => '/settings', open: async page => {
+    await asDesktopApp(page);
+    await page.reload();
+    await page.getByRole('button', { name: 'Remove five-piece tables' }).click();
+    await expect(page.getByRole('dialog', { name: 'Remove five-piece tables?' })).toBeVisible();
+  } },
   { name: 'repertoires', path: () => '/repertoires' },
   { name: 'coach', path: () => '/coach', as: data => data.coach },
   ...foundationsScreens.map(screen => ({

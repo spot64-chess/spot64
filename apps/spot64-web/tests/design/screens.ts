@@ -448,7 +448,7 @@ test.describe('desktop app', () => {
     await signIn(page, data.player);
     await asDesktopApp(page);
     await page.goto('/settings');
-    await shows(page, 'Download');
+    await shows(page, 'Download five-piece tables');
     await photograph(page, info, 'desktop-settings');
   });
 
