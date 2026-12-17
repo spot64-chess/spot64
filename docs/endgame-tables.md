@@ -17,6 +17,8 @@ Each material has a results file (`.rtbw`, win, draw or loss) and a distance fil
 
 `src/spot64/providers/engine/tablebase.py` is the only code that reads tables. `open_tables(directories)` opens each file whose size, SHA-256 and embedded checksum all match the manifest; any other file is never opened, because probing a damaged file is undefined behaviour. A material is covered when its own files and every table it can lead to, by captures and promotions, verified.
 
+Verification checks the bytes on disk when the tables are opened. python-chess reads a file at its first probe, so it reads whatever is on disk then. Spot64 changes table files only by writing a new file, renaming it into place and reopening the tables. Another program that rewrites a table file in Spot64's data folder after it verified is not detected, and a probe of that file can fail or not return.
+
 Review, drills and detectors share one instance per process, `installed_tables()`, so they always agree on what is installed. It reads the bundled directory first, then `tablebases/` inside `SPOT64_DATA_DIR` when that is set; a bundled table is never replaced by a copy there. `reload_installed_tables()` opens them again after tables are added or removed.
 
 `probe(board)` gives, for the side to move, one of:
@@ -40,7 +42,7 @@ Otherwise the probe says why there is no exact result:
 | `not_covered` | No verified table holds this material, including every position with more pieces than the installed tables. |
 | `unverified` | A file for this material is present but does not match the manifest. |
 | `missing_table` | This material verified, but a table it can lead to did not. |
-| `unreadable` | A verified file could no longer be read, or another program changed it after it verified. |
+| `unreadable` | A verified file could no longer be read at its first probe. |
 | `near_fifty_move_limit` | The outcome depends on one ply the tables round away (below). |
 
 ### The fifty-move rule

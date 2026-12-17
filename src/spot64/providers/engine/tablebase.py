@@ -3,7 +3,9 @@
 Spot64 opens a table file only after its size, SHA-256 and the checksum the
 generator embedded in its last 16 bytes all match ``manifest.json`` beside the
 bundled files. Probing a damaged file is undefined behaviour in python-chess, so
-an unverified file is never handed to it.
+a file that failed verification is never handed to it. python-chess reads a
+file at its first probe; a file another program rewrites after it verified is
+not detected.
 
 A result is either exact, for the side to move, or explicitly absent with a
 reason; it is never an estimate. The tables assume the fifty-move counter is
@@ -206,9 +208,9 @@ class EndgameTables:
         except chess.syzygy.MissingTableError:
             return NoExactResult("missing_table")
         except (OSError, IndexError, ValueError, RecursionError):
-            # A file changed on disk after it verified: python-chess maps it on
-            # first use. Spot64 replaces files atomically and reopens, so only
-            # another program writing into a table file reaches this.
+            # A file that could not be read at its first probe: python-chess
+            # maps it then. Spot64 replaces files atomically and reopens, so
+            # only another program writing into a table file reaches this.
             return NoExactResult("unreadable")
         if wdl == 2 and board.halfmove_clock and _mates_in_one(board):
             return ExactResult("win", 1)
