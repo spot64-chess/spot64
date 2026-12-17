@@ -1122,6 +1122,53 @@ def test_exact_drill_offers_a_blunder_the_engine_tolerance_accepts(
     assert response.json()["judged_by"] == "exact"
 
 
+def test_a_proved_answer_waits_for_the_tables_instead_of_failing_the_engine(
+    client: TestClient, db_session: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    player_id = "exact-tables-removed"
+    db_session.add(Player(id=player_id))
+    db_session.add(PlayerProfile(player_id=player_id, rating=1500))
+    db_session.commit()
+    opportunity, _ = _rook_endgame_lesson(db_session, player_id, "Rc6")
+    study = create_study_session(db_session, player_id)
+    authorize(client, db_session, player_id)
+    # Rg6 keeps the win, but the saved search does not rate it sound.
+    saved = client.post(
+        "/v1/learning/lesson-attempts",
+        json={
+            "session_id": study.id,
+            "lesson_id": str(opportunity.id),
+            "source_kind": "persisted_opportunity",
+            "submitted_move": "b6g6",
+            "elapsed_ms": 1500,
+            "hints_used": 0,
+        },
+    )
+    assert saved.status_code == 200 and saved.json()["success"], saved.text
+    # Rb8+ gave the win away, so review rechecks the lesson as a key moment.
+    review = db_session.exec(
+        select(GameMoveReview).where(GameMoveReview.game_id == opportunity.game_id)
+    ).one()
+    # Each probability is for its position's side to move: Black is now drawing.
+    review.before_probability, review.after_probability = 0.9, 0.5
+    db_session.add(review)
+    db_session.commit()
+    installed = tablebase.installed_tables()
+
+    # As after the tables are removed: the lesson waits instead of failing.
+    monkeypatch.setattr(tablebase, "_tables", tablebase.open_tables([tmp_path]))
+    assert client.get(f"/v1/games/{opportunity.game_id}/review").status_code == 200
+    db_session.refresh(opportunity)
+    assert opportunity.verification_status == "unavailable"
+
+    monkeypatch.setattr(tablebase, "_tables", installed)
+    assert client.get(f"/v1/games/{opportunity.game_id}/review").status_code == 200
+    db_session.refresh(opportunity)
+    assert opportunity.verification_status == "verified"
+    served = client.get("/v1/learning/session", params={"player_id": player_id})
+    assert [lesson["lesson_id"] for lesson in served.json()["lessons"]] == [str(opportunity.id)]
+
+
 def test_exact_attempt_with_a_stale_lesson_preserves_both_proved_answers(
     client: TestClient, db_session: Session
 ) -> None:
