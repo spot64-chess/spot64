@@ -8,6 +8,8 @@ halfmove clock, as the local tables do.
 
 from __future__ import annotations
 
+import json
+
 import chess
 import httpx
 
@@ -16,6 +18,8 @@ from spot64.providers.engine.tablebase import ExactOutcome, ExactResult, NoExact
 ONLINE_TABLES_URL = "https://tablebase.lichess.ovh/standard"
 ONLINE_MAX_PIECES = 7
 ONLINE_TIMEOUT_SECONDS = 10.0
+# An answer for one position, with its moves, is a few kilobytes.
+ONLINE_MAX_BODY_BYTES = 256 * 1024
 
 # The service's categories, for the side to move. "maybe-" categories depend on
 # a ply the tables round away; "unknown" means the position is not in its tables.
@@ -45,9 +49,14 @@ def lookup_online(board: chess.Board, client: httpx.Client) -> Probe:
     if not online_lookup_possible(board):
         return NoExactResult("not_covered")
     try:
-        response = client.get(ONLINE_TABLES_URL, params={"fen": board.fen()})
-        response.raise_for_status()
-        body = response.json()
+        with client.stream("GET", ONLINE_TABLES_URL, params={"fen": board.fen()}) as response:
+            response.raise_for_status()
+            raw = bytearray()
+            for chunk in response.iter_bytes():
+                raw += chunk
+                if len(raw) > ONLINE_MAX_BODY_BYTES:
+                    return NoExactResult("lookup_failed")
+        body = json.loads(raw)
     except (httpx.HTTPError, ValueError):
         return NoExactResult("lookup_failed")
     if not isinstance(body, dict):
@@ -63,8 +72,10 @@ def lookup_online(board: chess.Board, client: httpx.Client) -> Probe:
     if outcome == "draw":
         return ExactResult("draw", None)
     dtz = body.get("dtz")
-    distance = abs(dtz) if isinstance(dtz, int) and not isinstance(dtz, bool) else None
-    return ExactResult(outcome, distance)
+    # A decisive answer always carries its distance; one without it is not trusted.
+    if not isinstance(dtz, int) or isinstance(dtz, bool):
+        return NoExactResult("lookup_failed")
+    return ExactResult(outcome, abs(dtz))
 
 
 def online_tables_client() -> httpx.Client:

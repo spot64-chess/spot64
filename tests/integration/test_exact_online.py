@@ -150,6 +150,9 @@ def test_positions_the_bundled_tables_cover_are_not_sent(
         (answer("surprise"), 502),
         (answer("maybe-win", 99), 422),
         (answer("unknown"), 422),
+        # A decisive answer without its distance, and an oversized answer.
+        (answer("win"), 502),
+        (lambda _request: httpx.Response(200, content=b" " * 300_000 + b"{}"), 502),
     ],
 )
 def test_an_unusable_answer_shows_no_result(
