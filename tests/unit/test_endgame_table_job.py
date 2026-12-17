@@ -130,6 +130,21 @@ def test_download_uses_correct_urls_resumes_and_reloads_verified_tables(make_job
     assert stream.text.splitlines() == [state.model_dump_json()]
 
 
+def test_linked_tables_report_verified_target_size(make_job: MakeJob, tmp_path: Path) -> None:
+    job, client = make_job(lambda request, _: _real_bytes(request))
+    job.directory.mkdir(parents=True)
+    target = tmp_path / "linked-table"
+    target.write_bytes((SOURCE / NAMES[0]).read_bytes())
+    (job.directory / NAMES[0]).symlink_to(target)
+
+    state = client.get(ENDPOINT).json()
+    assert state["files_done"] == state["installed"]["files_on_disk"] == 1
+    assert state["installed"]["bytes_on_disk"] == target.stat().st_size
+
+    assert client.delete(ENDPOINT + "/files").json()["installed"]["bytes_on_disk"] == 0
+    assert target.is_file()
+
+
 def test_checksum_mismatch_discards_part_and_leaves_good_file(make_job: MakeJob) -> None:
     def reply(request: httpx.Request, _: threading.Event) -> httpx.Response:
         if request.url.path.endswith(NAMES[0]):

@@ -130,11 +130,14 @@ class TableDownloadJob:
     def _installation(self, tables: tablebase.EndgameTables) -> TableInstallation:
         count = size = 0
         for entry in self._entries:
+            path = self.directory / entry.name
             try:
-                info = (self.directory / entry.name).lstat()
-            except FileNotFoundError:
+                info = path.stat()
+            except OSError:
+                # An unresolvable link can still be removed, but has no table bytes.
+                count += path.is_symlink()
                 continue
-            if stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode):
+            if stat.S_ISREG(info.st_mode):
                 count += 1
                 size += info.st_size
         covered = len(self._materials & tables.coverage)
