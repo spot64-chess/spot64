@@ -21,7 +21,7 @@ import { PROPER_NAMES } from '../../src/labels';
 import { addDesignCourse } from './course';
 import { designFoundations, FOUNDATIONS_TEST_MS, foundationsScreens, visitFoundations } from './foundations';
 import { settle } from './photo';
-import { asDesktopApp, seed, seedEndgameReview, signIn, type Player, type Seed } from './seed';
+import { asDesktopApp, seed, seedEndgameReview, seedOnlineLookupReview, signIn, type Player, type Seed } from './seed';
 
 const test = base.extend<object, { data: Seed }>({
   data: [async ({ playwright }, use, info) => {
@@ -122,6 +122,8 @@ const SCREENS: Screen[] = [
   { name: 'review', path: data => `/games/${data.games[0]}/analysis?ply=20`, board: true, open: healthRows },
   { name: 'review exact endgame', setup: seedEndgameReview, board: true,
     open: page => expect(page.getByText('Exact: winning → drawn')).toBeVisible() },
+  { name: 'review online lookup', setup: seedOnlineLookupReview, board: true,
+    open: page => expect(page.getByRole('button', { name: 'Look up the exact result online' })).toBeVisible() },
   { name: 'review retry', path: data => `/games/${data.games[0]}/analysis?ply=20`, board: true, opensBoard: true, open: openReviewRetry },
   { name: 'analysis', path: () => '/analysis', board: true, open: showFactors },
   { name: 'import', path: () => '/import' },

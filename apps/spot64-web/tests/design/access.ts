@@ -6,7 +6,7 @@ import { movePiece } from '../e2e/board';
 import { addDesignCourse, addExamplePack } from './course';
 import { designFoundations, FOUNDATIONS_TEST_MS, foundationsScreens, visitFoundations } from './foundations';
 import { settle } from './photo';
-import { asDesktopApp, seed, seedEndgameReview, signIn, type Seed } from './seed';
+import { asDesktopApp, seed, seedEndgameReview, seedOnlineLookupReview, signIn, type Seed } from './seed';
 
 const test = base.extend<object, { data: Seed }>({
   data: [async ({ playwright }, use, info) => {
@@ -171,6 +171,15 @@ test('review exact endgame', async ({ page }) => {
   await signIn(page, player);
   await page.goto(path);
   await expect(page.getByText('Exact: winning → drawn')).toBeVisible();
+  await settle(page);
+  expect([...await motion(page), ...await lowContrast(page), ...await keyboard(page)]).toEqual([]);
+});
+
+test('review online lookup', async ({ page }) => {
+  const { player, path } = await seedOnlineLookupReview(page.request);
+  await signIn(page, player);
+  await page.goto(path);
+  await expect(page.getByRole('button', { name: 'Look up the exact result online' })).toBeVisible();
   await settle(page);
   expect([...await motion(page), ...await lowContrast(page), ...await keyboard(page)]).toEqual([]);
 });
