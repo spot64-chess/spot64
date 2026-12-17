@@ -3108,6 +3108,9 @@ def import_player_data(
             existing_analysis = session.get(EngineAnalysis, analysis_id)
             if existing_analysis is not None and existing_analysis.position_id != position_id:
                 raise HTTPException(status_code=400, detail="Invalid archive: conflicting analysis")
+        existing_move = session.get(GameMoveReview, move.id)
+        if existing_move is not None and existing_move.model_dump() != move.model_dump():
+            raise HTTPException(status_code=400, detail="Invalid archive: conflicting review move")
 
     try:
         for data in archive.play_clocks:
@@ -3209,10 +3212,7 @@ def import_player_data(
             session.add(analysis)
     session.flush()
     for move in review_moves:
-        existing_move = session.get(GameMoveReview, move.id)
-        if existing_move is not None and existing_move.model_dump() != move.model_dump():
-            raise HTTPException(status_code=400, detail="Invalid archive: conflicting review move")
-        if existing_move is None:
+        if session.get(GameMoveReview, move.id) is None:
             session.add(move)
     session.flush()
 
