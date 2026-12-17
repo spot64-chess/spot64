@@ -116,7 +116,8 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   const [preview, setPreview] = useState<{ id: number; from?: number; moves: string[]; claim?: PositionExplanationClaim; marks?: Visualization[]; sentence?: SentenceEvidence } | null>(null);
   const [retryLessonId, setRetryLessonId] = useState<string | null>(null);
   // Online answers by ply, or the error a lookup gave; only filled when the player asks.
-  const [onlineExact, setOnlineExact] = useState<{ gameId: string; byPly: Record<number, ReviewExactRead | { error: ReactNode }> }>({ gameId, byPly: {} });
+  // AnalysisScreen keys this component by game, so a new game starts empty.
+  const [onlineExact, setOnlineExact] = useState<Record<number, ReviewExactRead | { error: ReactNode }>>({});
   const [lookingUp, setLookingUp] = useState<number | null>(null);
   const [openedRetries, setOpenedRetries] = useState<string[]>([]);
   const [busy, setBusy] = useState<'load' | 'refresh' | 'analysis' | 'backfill' | 'play' | 'sparring' | 'delete-title' | null>('load');
@@ -228,7 +229,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   };
 
   const selectedMove = review?.moves.find(move => move.ply === selected);
-  const online = selectedMove && onlineExact.gameId === gameId ? onlineExact.byPly[selectedMove.ply] : undefined;
+  const online = selectedMove ? onlineExact[selectedMove.ply] : undefined;
   const exact = selectedMove?.exact ?? (online && 'verdict' in online ? online : undefined);
   const exactDifference = exact ? exactReviewDisagreement(exact, selectedMove!.band) : null;
   const canLookUpOnline = !!selectedMove && !exact
@@ -241,7 +242,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     } catch (caught) {
       answer = { error: errorNotice(caught, 'look up the exact result online') };
     }
-    setOnlineExact(current => ({ gameId, byPly: { ...(current.gameId === gameId ? current.byPly : {}), [ply]: answer } }));
+    setOnlineExact(current => ({ ...current, [ply]: answer }));
     setLookingUp(null);
   };
   const node = tree?.nodes[selected];
