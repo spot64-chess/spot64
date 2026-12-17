@@ -1,13 +1,17 @@
 import argparse
-import hashlib
 import sys
 from pathlib import Path
 
 import chess
-import chess.syzygy
 
 from spot64.content.famous_games.curated import FAMOUS_GAMES
 from spot64.content.famous_games.models import FamousGameDefinition
+from spot64.providers.engine.tablebase import (
+    BUNDLED_DIRECTORY,
+    NoExactResult,
+    open_tables,
+    other_side,
+)
 
 CONTENT_KEYS = (
     "id",
@@ -80,19 +84,10 @@ def validate_solution_line(fen: object, solution: object) -> str | None:
     return None
 
 
-TABLEBASE_DIRECTORY = Path(__file__).with_name("tablebases")
-TABLEBASE_FILE_HASHES = (
-    ("KQvK.rtbw", "517667dff787162dbb1ed9d5d6484d30ee854e686ee0675c08d99ecf045d2d50"),
-    ("KQvK.rtbz", "71ea9444fa5bd42897d781a0c356975ea6f23e0f65a4254e470897031c161c8c"),
-    ("KPvK.rtbw", "02fd2bdcd92821c869458f019f63524def1c9e7a2862ca8d2b16dc7712b16183"),
-    ("KPvK.rtbz", "ad01af2076183c90ccee662ca6c5d74da3222ff1fee47c01b5d4e56ed01938de"),
-)
-
-
 def validate_tablebase_solution(
     fen: object,
     solution: object,
-    tablebase_directory: Path = TABLEBASE_DIRECTORY,
+    tablebase_directory: Path = BUNDLED_DIRECTORY,
 ) -> str | None:
     error = validate_solution_line(fen, solution)
     if error is not None:
@@ -103,30 +98,23 @@ def validate_tablebase_solution(
     moves = tuple(move for move in solution if isinstance(move, str))
     assert len(moves) == len(solution)
 
-    for filename, expected_hash in TABLEBASE_FILE_HASHES:
-        table_file = tablebase_directory / filename
-        if not table_file.is_file():
-            return f"missing Syzygy tablebase file: {filename}"
-        with table_file.open("rb") as stream:
-            actual_hash = hashlib.file_digest(stream, "sha256").hexdigest()
-        if actual_hash != expected_hash:
-            return f"unexpected checksum for Syzygy tablebase file: {filename}"
-
     board = chess.Board(fen)
+    tables = open_tables([tablebase_directory])
     try:
-        with chess.syzygy.open_tablebase(str(tablebase_directory)) as tablebase:
-            root_wdl = tablebase.probe_wdl_table(board)
-            for uci in moves:
-                board.push_uci(uci)
-            final_wdl = tablebase.probe_wdl_table(board)
-    except chess.syzygy.MissingTableError as error:
-        return f"Syzygy tablebase does not cover solution: {error}"
-    except OSError as error:
-        return f"could not read Syzygy tablebase: {error}"
-
-    solution_wdl = final_wdl if len(moves) % 2 == 0 else -final_wdl
-    if solution_wdl != root_wdl:
-        return "solution changes the tablebase WDL outcome"
+        root = tables.probe(board)
+        for uci in moves:
+            board.push_uci(uci)
+        final = tables.probe(board)
+    finally:
+        tables.close()
+    if len(moves) % 2 == 1:
+        final = other_side(final)
+    if isinstance(root, NoExactResult):
+        return f"no exact tablebase result at the solution's start: {root.reason}"
+    if isinstance(final, NoExactResult):
+        return f"no exact tablebase result at the solution's end: {final.reason}"
+    if final.outcome != root.outcome:
+        return "solution changes the tablebase outcome"
 
     return None
 

@@ -312,11 +312,10 @@ def test_lists_every_shipped_part_with_its_licence_version_and_digest(root: Path
     assert named(document, "Fathom")["version"] == "c9c6fef0"
     assert named(document, "CPython")["purl"].endswith("?build=20261201")
     tables = [part for part in document["components"] if part["name"].startswith("Syzygy ")]
-    assert {part["name"] for part in tables} == {
-        "Syzygy KPvK.rtbw",
-        "Syzygy KPvK.rtbz",
-        "Syzygy KQvK.rtbw",
-        "Syzygy KQvK.rtbz",
+    # Every 3- and 4-piece table, results and distances: 35 materials.
+    assert len(tables) == 70
+    assert {"Syzygy KQvK.rtbw", "Syzygy KRvKP.rtbz", "Syzygy KPvKP.rtbw"} <= {
+        part["name"] for part in tables
     }
     for part in tables:
         name = part["name"].removeprefix("Syzygy ")
