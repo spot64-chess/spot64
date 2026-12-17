@@ -26,7 +26,7 @@ from spot64.content.models import LessonAttempt, StudySession
 from spot64.content.puzzle_practice import lock_puzzle_player
 from spot64.explanations.assembly import ExplanationOutcome
 from spot64.explanations.sentence_evidence import SentenceEvidence
-from spot64.learning.diagnosis.visibility import visible_game_lesson
+from spot64.learning.diagnosis.visibility import verify_game_lesson_result, visible_game_lesson
 from spot64.learning.evaluation.transfer_measurement import (
     PRODUCTION_TRANSFER_LIFECYCLE_PREFIX,
     TransferMeasurement,
@@ -769,7 +769,9 @@ def record_lesson_attempt(
         )
     try:
         board = _lesson_board(spec) if spec.source.kind == "player_game" else None
-        exact_moves = verify_exact_lesson(spec, board) if board is not None else None
+        exact_moves = (
+            verify_game_lesson_result(opportunity, spec, board, db) if board is not None else None
+        )
     except LessonVerificationError as error:
         opportunity.verification_status = "invalid"
         opportunity.verification_error = str(error)

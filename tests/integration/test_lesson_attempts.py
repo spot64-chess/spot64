@@ -951,7 +951,7 @@ def test_non_best_sound_attempt_records_success_and_updates_profile(
 
 
 def _rook_endgame_lesson(
-    db_session: Session, player_id: str, accepted_san: str
+    db_session: Session, player_id: str, accepted_san: str, *, played_uci: str = "b6b8"
 ) -> tuple[PersistedLessonOpportunity, EngineAnalysis]:
     opportunity = create_persisted_lesson(db_session, player_id)
     game = db_session.get(Game, opportunity.game_id)
@@ -962,8 +962,9 @@ def _rook_endgame_lesson(
     source.canonical_id = board.epd()
     game.owner_color = "white"
     game.headers = {"SetUp": "1", "FEN": source.fen, "Result": "*"}
-    game.moves = ["b6b8"]
-    game.pgn = f'[SetUp "1"]\n[FEN "{source.fen}"]\n\n1. Rb8+ *'
+    game.moves = [played_uci]
+    played_san = board.san(board.parse_uci(played_uci))
+    game.pgn = f'[SetUp "1"]\n[FEN "{source.fen}"]\n\n1. {played_san} *'
     analysis = EngineAnalysis(
         position_id=source.id,
         raw_result=[
@@ -985,7 +986,10 @@ def _rook_endgame_lesson(
     }
     positions = {source.fen: source}
     analyses = {}
-    reply = EngineAnalysis(raw_result=[{"pv": ["a8b8"], "score_cp": -250}])
+    board.push_uci(played_uci)
+    reply = EngineAnalysis(
+        raw_result=[{"pv": [next(iter(board.legal_moves)).uci()], "score_cp": -250}]
+    )
     review = stage_game_review(game, [analysis, reply], positions, analyses, set())
     evidence = db_session.get(Evidence, opportunity.lesson_spec["diagnosis"]["evidence_refs"][0])
     assert evidence is not None
@@ -1013,6 +1017,41 @@ def test_engine_accepted_draw_withdraws_a_winning_endgame_lesson(
     assert opportunity.verification_status == "invalid"
     with pytest.raises(LessonVerificationError, match="best exact endgame result"):
         verify_lesson(LessonSpec.model_validate(opportunity.lesson_spec), analysis)
+
+
+@pytest.mark.parametrize("route", ["offer", "attempt"])
+def test_saved_lesson_is_withdrawn_when_the_game_move_keeps_the_win(
+    client: TestClient, db_session: Session, route: str
+) -> None:
+    player_id = "exact-no-mistake"
+    db_session.add(Player(id=player_id))
+    db_session.add(PlayerProfile(player_id=player_id, rating=1500))
+    db_session.commit()
+    opportunity, _ = _rook_endgame_lesson(db_session, player_id, "Rb5", played_uci="b6g6")
+    authorize(client, db_session, player_id)
+
+    if route == "offer":
+        response = client.get("/v1/learning/session", params={"player_id": player_id})
+        assert response.status_code == 200, response.text
+        assert response.json()["lessons"] == []
+    else:
+        # A session from before withdrawal must not still award progress.
+        study = create_study_session(db_session, player_id)
+        response = client.post(
+            "/v1/learning/lesson-attempts",
+            json={
+                "session_id": study.id,
+                "lesson_id": str(opportunity.id),
+                "source_kind": "persisted_opportunity",
+                "submitted_move": "b6g6",
+                "elapsed_ms": 1500,
+                "hints_used": 0,
+            },
+        )
+        assert response.status_code == 409, response.text
+        assert db_session.exec(select(LessonAttempt)).first() is None
+    db_session.refresh(opportunity)
+    assert opportunity.verification_status == "invalid"
 
 
 @pytest.mark.parametrize(("submitted_move", "accepted"), [("b6g6", True), ("b6b8", False)])

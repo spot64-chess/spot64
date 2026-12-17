@@ -8,6 +8,8 @@ from sqlmodel import Session
 
 from spot64.chess.analysis.models import PersistedLessonOpportunity
 from spot64.chess.analysis.stored_lesson import read_stored_lesson
+from spot64.chess.boards import board_from
+from spot64.chess.games.models import Game
 from spot64.explanations.citations import check_saved_replays
 from spot64.explanations.sentence_evidence import SentenceEvidence
 from spot64.learning.diagnosis.trust import TRUSTED_CODES
@@ -15,6 +17,38 @@ from spot64.learning.evidence.composer import hanging_piece_proof, is_compensate
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.evidence.support import supports_saved_diagnosis
 from spot64.learning.verification.verifier import LessonVerificationError, verify_exact_lesson
+
+
+def verify_game_lesson_result(
+    opportunity: PersistedLessonOpportunity, spec: LessonSpec, board: chess.Board, session: Session
+) -> list[chess.Move] | None:
+    """Verify the answers and that the owned game move was an exact mistake."""
+    moves = verify_exact_lesson(spec, board)
+    if moves is None:
+        return None
+    game = session.get(Game, opportunity.game_id)
+    if (
+        game is None
+        or game.owner_player_id != opportunity.player_id
+        or game.owner_color != ("white" if board.turn else "black")
+    ):
+        return moves
+    try:
+        replay = board_from(game.headers.get("FEN"))
+        index = board.ply() - replay.ply()
+        if not 0 <= index < len(game.moves):
+            return moves
+        for ply in range(index):
+            replay.push_uci(game.moves[ply])
+        if replay.fen() != spec.source.fen:
+            return moves
+        played = replay.parse_uci(game.moves[index])
+    except ValueError:
+        # A legacy game whose occurrence cannot be replayed proves no result for its move.
+        return moves
+    if played in moves:
+        raise LessonVerificationError("The game move keeps the best exact endgame result")
+    return moves
 
 
 def visible_game_lesson(
@@ -94,7 +128,7 @@ def visible_game_lesson(
             return None
     if not counting_mistakes and spec.source.kind == "player_game":
         try:
-            verify_exact_lesson(spec, chess.Board(spec.source.fen))
+            verify_game_lesson_result(opportunity, spec, chess.Board(spec.source.fen), session)
         except (LessonVerificationError, ValueError) as error:
             if mark_invalid:
                 opportunity.verification_status = "invalid"
