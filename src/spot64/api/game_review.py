@@ -1,5 +1,7 @@
 """Engine-free review projection; policy is computed from immutable fast inputs."""
 
+from __future__ import annotations
+
 from typing import Any, Literal
 from uuid import UUID
 
@@ -32,6 +34,7 @@ from spot64.learning.tolerance import (
     review_loss,
     win_probability,
 )
+from spot64.providers.engine.tablebase import ExactResult
 
 # A move is an only-move when it is the best line's first move and the second
 # line's win probability is lower by at least this much, both from the side to
@@ -39,6 +42,14 @@ from spot64.learning.tolerance import (
 # 40 real games (Stockfish 18, 10,000 nodes, MultiPV 2): 64 found only-moves,
 # 1.6 per game; a gap of 0.15 gave 3.1 per game and 0.50 gave 0.35.
 ONLY_MOVE_GAP = REVIEW_MISTAKE_LOSS
+
+
+class ReviewExactRead(BaseModel):
+    """Table results from the mover's side, before and after the move."""
+
+    before: ExactResult
+    after: ExactResult
+    verdict: Literal["kept", "improved", "win_to_draw", "draw_to_loss", "win_to_loss"]
 
 
 class ReviewMoveRead(BaseModel):
@@ -53,6 +64,7 @@ class ReviewMoveRead(BaseModel):
     white_probability: float | None
     loss: float | None
     band: ReviewBand | None
+    exact: ReviewExactRead | None
     # Win probability of the best move minus the second-best, at the position
     # before this move; ``None`` when no second-line search exists.
     best_gap: float | None = None
@@ -378,6 +390,7 @@ def build_game_review(
                 else None,
                 loss=loss,
                 band=band,
+                exact=None,
                 best_gap=best_gap,
                 only_move=is_only_move,
                 is_owner_move=is_owner,
