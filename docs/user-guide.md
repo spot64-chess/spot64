@@ -44,6 +44,8 @@ The desktop app opens one window containing Spot64, not a browser tab. Closing i
 
 Puzzles and **Settings → Puzzle library** offer **Download puzzles** and **Choose a file…**. Progress and Cancel stay available while navigating. Puzzle downloads always require a click.
 
+**Settings → Endgame tables** offers an optional [five-piece download](#endgame-tables). Positions with up to four pieces are already included.
+
 The desktop window cannot shrink below 960 logical pixels wide. Navigation stays on the left, including when zooming; bottom navigation is reserved for narrow browser windows. The chevron button under the Spot64 logo toggles the sidebar: **Expand sidebar** reveals button labels and **Collapse sidebar** returns to icons; hovering shows which one it does. In compact windows, labels open over the content without shrinking the board; Escape, the backdrop, or a navigation selection closes the drawer. Wide windows remember your expanded/collapsed preference.
 
 An empty puzzle library shows setup across the main content area instead of reserving space for a board. During practice, the board and current-puzzle controls share a bounded workspace; results and hints stay beside the board. **Daily puzzle practice** shows daily progress with the solve streak as one line in it; selection, streak and rating explanations are in expandable sections. Import and update activity icons in the compact sidebar open the corresponding Settings panel.
@@ -96,6 +98,14 @@ In every set, each piece's visible outline sits centred in its square while keep
 - **Your annotations:** right-drag on any board for a purple arrow; right-click a square for a purple circle. Click the board to clear your drawings. These unnumbered marks stay on your device and are separate from numbered coach/hint arrows; clearing them does not remove server annotations.
 - **Flip board:** Play, Review, Analysis and Puzzles each have a **Flip board** button. It reverses the pieces and coordinates for that board without changing the position, your playing colour or legal moves. **Read board position** reports the same position and viewing side.
 - **Move sounds:** **Settings → Sound and position health → Move sounds** is off by default. Moves, captures, checks and game endings use quiet, locally synthesised sounds, with no audio files or downloads. Sound starts after a keyboard or pointer interaction. Turn it on to hear them; the setting survives restarts.
+
+### Endgame tables
+
+Endgame tables give the exact result of positions with few pieces. Spot64 includes positions with up to four pieces. In the desktop app, go to **Settings → Endgame tables** to add positions with five pieces. The download is 934 MiB and needs a little extra free space. It only starts when you choose **Download five-piece tables**.
+
+You can leave Settings while it downloads. **Cancel** keeps the files that passed the check; choosing **Download five-piece tables** again picks up from there. Use **Remove five-piece tables** and confirm to free the space. This does not remove the included tables, and resetting learning progress or deleting player data does not remove the download.
+
+If you use Spot64 in a browser, whoever runs it can [place the files in the data folder](endgame-tables.md#install-and-remove-the-five-piece-set). Spot64 checks the files before using them.
 
 ### Reset learning progress
 

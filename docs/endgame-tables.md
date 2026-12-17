@@ -7,15 +7,23 @@ Spot64 gives the exact result of a position with few pieces from Syzygy endgame 
 | Set | Materials | Files | Size | How Spot64 gets them |
 |---|---|---|---|---|
 | Three and four pieces | 35 | 70 | 4.1 MiB | Bundled with Spot64 |
-| Five pieces | 110 | 220 | 934 MiB | Not yet available |
+| Five pieces | 110 | 220 | 934 MiB | Optional desktop download or manual install |
 
 Each material has a results file (`.rtbw`, win, draw or loss) and a distance file (`.rtbz`, plies to the next capture or pawn move). Both are needed: the distance is what applies the fifty-move rule.
 
 `src/spot64/content/tablebases/manifest.json` pins every file of both sets: its name, number of pieces, size, SHA-256, the checksum the generator embedded in its last 16 bytes, and its set. Licence, source and verification are recorded in [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md#syzygy-3--and-4-piece-tablebase-data).
 
+## Install and remove the five-piece set
+
+In the desktop app, choose **Settings → Endgame tables → Download five-piece tables**. Spot64 checks free space for the remaining files plus 64 MiB. It gets results and distances over HTTPS from the [Lichess tablebase mirror](https://tablebase.lichess.ovh/tables/standard/). Each file goes to a temporary `.part` file and is checked against the manifest before it replaces the final file. Cancel keeps the verified files; starting again skips them. Spot64 cleans up unfinished parts on the next desktop start.
+
+On browser and container servers, put the files in `tablebases/` inside `SPOT64_DATA_DIR` (the mounted data directory for a container), then restart the server. Nothing downloads automatically. **Remove five-piece tables** in the desktop app deletes only the named five-piece files and their unfinished parts. The bundled tables stay in place, and resetting learning progress or deleting player data does not affect the download.
+
 ## Results
 
-`src/spot64/providers/engine/tablebase.py` is the only code that reads tables. `open_tables(directories)` opens each file whose size, SHA-256 and embedded checksum all match the manifest; any other file is never opened, because probing a damaged file is undefined behaviour. A material is covered when its own files and every table it can lead to, by captures and promotions, verified.
+`src/spot64/providers/engine/tablebase.py` is the only code that probes tables. A material is covered when its own files and every table it can lead to, by captures and promotions, verified. An unchecked file is never opened, because probing a damaged file is undefined behaviour.
+
+Bundled files are always hashed. In the data folder, `verified.json` records a checked file's size and nanosecond modification time, tied to the pinned SHA-256. If the stamp still matches, startup skips hashing that file. A missing stamp, changed file or changed pin requires a fresh check of the size, SHA-256 and embedded checksum. The stamp is a local performance cache, not a signature; delete it to force rechecking. The server starts warming the provider in a background thread during startup.
 
 Verification checks the bytes on disk when the tables are opened. python-chess reads a file at its first probe, so it reads whatever is on disk then. Spot64 changes table files only by writing a new file, renaming it into place and reopening the tables. Another program that rewrites a table file in Spot64's data folder after it verified is not detected, and a probe of that file can fail or not return.
 
