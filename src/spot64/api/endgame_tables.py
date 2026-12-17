@@ -17,7 +17,14 @@ from spot64.endgame_table_job import (
 )
 from spot64.endgame_table_state import TableDownloadState
 
-router = APIRouter(prefix="/v1/app/endgame-tables", tags=["app"])
+router = APIRouter(
+    prefix="/v1/app/endgame-tables",
+    tags=["app"],
+    responses={
+        401: {"description": "Invalid or missing desktop shell token"},
+        404: {"description": "The desktop table job is unavailable"},
+    },
+)
 _MUTATION_ERRORS: dict[int | str, dict[str, str]] = {
     409: {"description": "A download is already running"},
     422: {"description": "The table files cannot be changed"},
@@ -36,7 +43,17 @@ def endgame_table_state(request: Request) -> TableDownloadState:
     return _job(request).state()
 
 
-@router.get("/events")
+@router.get(
+    "/events",
+    response_class=StreamingResponse,
+    responses={
+        200: {
+            "description": "Newline-delimited table download snapshots",
+            "content": {"application/x-ndjson": {"schema": {"type": "string"}}},
+        },
+        429: {"description": "Too many endgame table streams"},
+    },
+)
 async def endgame_table_events(request: Request) -> StreamingResponse:
     job = _job(request)
     await run_in_threadpool(job.state)

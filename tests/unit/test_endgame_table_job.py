@@ -67,6 +67,22 @@ def make_job(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[MakeJo
         tablebase._tables.close()
 
 
+def test_endgame_schema_documents_guard_and_event_responses(make_job: MakeJob) -> None:
+    _, client = make_job(lambda request, _: _real_bytes(request))
+    paths = client.get("/openapi.json").json()["paths"]
+    for path, method in (
+        (ENDPOINT, "get"),
+        (ENDPOINT, "post"),
+        (ENDPOINT, "delete"),
+        (ENDPOINT + "/files", "delete"),
+        (ENDPOINT + "/events", "get"),
+    ):
+        assert paths[path][method]["responses"].keys() >= {"401", "404"}
+    events = paths[ENDPOINT + "/events"]["get"]["responses"]
+    assert "429" in events
+    assert "application/x-ndjson" in events["200"]["content"]
+
+
 def _real_bytes(request: httpx.Request) -> httpx.Response:
     name = request.url.path.rsplit("/", 1)[-1]
     return httpx.Response(200, stream=httpx.ByteStream((SOURCE / name).read_bytes()))

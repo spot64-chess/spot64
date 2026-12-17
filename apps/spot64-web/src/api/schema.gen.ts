@@ -5987,6 +5987,20 @@ export interface operations {
                     "application/json": components["schemas"]["TableDownloadState"];
                 };
             };
+            /** @description Invalid or missing desktop shell token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The desktop table job is unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     start_endgame_table_download_v1_app_endgame_tables_post: {
@@ -6006,6 +6020,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TableDownloadState"];
                 };
+            };
+            /** @description Invalid or missing desktop shell token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The desktop table job is unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description A download is already running */
             409: {
@@ -6041,6 +6069,20 @@ export interface operations {
                     "application/json": components["schemas"]["TableDownloadState"];
                 };
             };
+            /** @description Invalid or missing desktop shell token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The desktop table job is unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     endgame_table_events_v1_app_endgame_tables_events_get: {
@@ -6052,14 +6094,35 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description Newline-delimited table download snapshots */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/x-ndjson": string;
                 };
+            };
+            /** @description Invalid or missing desktop shell token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The desktop table job is unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many endgame table streams */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -6080,6 +6143,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TableDownloadState"];
                 };
+            };
+            /** @description Invalid or missing desktop shell token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The desktop table job is unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description A download is already running */
             409: {

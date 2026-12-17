@@ -11676,6 +11676,12 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "description": "Invalid or missing desktop shell token"
+          },
+          "404": {
+            "description": "The desktop table job is unavailable"
           }
         },
         "summary": "Cancel Endgame Table Download",
@@ -11695,6 +11701,12 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "description": "Invalid or missing desktop shell token"
+          },
+          "404": {
+            "description": "The desktop table job is unavailable"
           }
         },
         "summary": "Endgame Table State",
@@ -11715,6 +11727,12 @@
             },
             "description": "Download accepted; progress includes file and free-space checks"
           },
+          "401": {
+            "description": "Invalid or missing desktop shell token"
+          },
+          "404": {
+            "description": "The desktop table job is unavailable"
+          },
           "409": {
             "description": "A download is already running"
           },
@@ -11734,11 +11752,22 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/x-ndjson": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": "Newline-delimited table download snapshots"
+          },
+          "401": {
+            "description": "Invalid or missing desktop shell token"
+          },
+          "404": {
+            "description": "The desktop table job is unavailable"
+          },
+          "429": {
+            "description": "Too many endgame table streams"
           }
         },
         "summary": "Endgame Table Events",
@@ -11760,6 +11789,12 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "description": "Invalid or missing desktop shell token"
+          },
+          "404": {
+            "description": "The desktop table job is unavailable"
           },
           "409": {
             "description": "A download is already running"
