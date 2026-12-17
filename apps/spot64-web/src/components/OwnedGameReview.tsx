@@ -14,7 +14,7 @@ import { PositionHealthPanel } from './PositionHealthPanel';
 import { readHealthPanel } from '../healthPanel';
 import { ApiClient, ApiRequestError, ensurePlayerAuthorization, getActivePlayerId } from '../api/client';
 import { DEFAULT_BOT_LEVEL } from '../api/opponent';
-import type { BotRead, GameAnalysisStatusRead, GameReviewRead, PlaySessionRead, PositionExplanationClaim, ReviewBand, SentenceEvidence, Visualization } from '../api/types';
+import type { BotRead, GameAnalysisStatusRead, GameReviewRead, PlaySessionRead, PositionExplanationClaim, ReviewBand, ReviewExactRead, SentenceEvidence, Visualization } from '../api/types';
 import { CoachBoard } from './CoachBoard';
 import { CriticalMomentReview } from './CriticalMomentReview';
 import { openBoardAnchor } from './useBoardFit';
@@ -43,6 +43,12 @@ const BAND_MARKS: Partial<Record<ReviewBand, string>> = { inaccuracy: '?!', mist
 const ONLY_MOVE_MARK = '□';
 
 type ReviewMove = GameReviewRead['moves'][number];
+
+/** Positions the public endgame table service can hold: up to seven pieces, no castling rights. */
+function onlineTablesHold(fen: string): boolean {
+  const [placement, , castling] = fen.split(' ');
+  return castling === '-' && [...placement].filter(char => /[a-z]/i.test(char)).length <= 7;
+}
 
 function moveRole(review: GameReviewRead, move: ReviewMove): string {
   const only = move.only_move ? ' · Only move' : '';
@@ -109,6 +115,9 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   const [explored, setExplored] = useState<{ base: AnalysisTree; tree: AnalysisTree } | null>(null);
   const [preview, setPreview] = useState<{ id: number; from?: number; moves: string[]; claim?: PositionExplanationClaim; marks?: Visualization[]; sentence?: SentenceEvidence } | null>(null);
   const [retryLessonId, setRetryLessonId] = useState<string | null>(null);
+  // Online answers by ply, or the error a lookup gave; only filled when the player asks.
+  const [onlineExact, setOnlineExact] = useState<{ gameId: string; byPly: Record<number, ReviewExactRead | { error: ReactNode }> }>({ gameId, byPly: {} });
+  const [lookingUp, setLookingUp] = useState<number | null>(null);
   const [openedRetries, setOpenedRetries] = useState<string[]>([]);
   const [busy, setBusy] = useState<'load' | 'refresh' | 'analysis' | 'backfill' | 'play' | 'sparring' | 'delete-title' | null>('load');
   const [bots, setBots] = useState<BotRead[]>([]);
@@ -219,8 +228,25 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   };
 
   const selectedMove = review?.moves.find(move => move.ply === selected);
-  const exact = selectedMove?.exact;
-  const exactDifference = exact ? exactReviewDisagreement(exact, selectedMove.band) : null;
+  const online = selectedMove && onlineExact.gameId === gameId ? onlineExact.byPly[selectedMove.ply] : undefined;
+  const exact = selectedMove?.exact ?? (online && 'verdict' in online ? online : undefined);
+  const exactDifference = exact ? exactReviewDisagreement(exact, selectedMove!.band) : null;
+  const canLookUpOnline = !!selectedMove && !exact
+    && onlineTablesHold(selectedMove.source_fen) && onlineTablesHold(selectedMove.fen);
+  const lookUpOnline = async (ply: number) => {
+    setLookingUp(ply);
+    let answer: ReviewExactRead | { error: ReactNode };
+    try {
+      answer = await ApiClient.lookUpExactMoveOnline(gameId, ply);
+    } catch (caught) {
+      // 422: the service holds no exact result for this move; anything else is a failed lookup.
+      answer = { error: caught instanceof ApiRequestError && caught.status === 422
+        ? <span>The online tables have no exact result for this move.</span>
+        : errorNotice(caught, 'look up the exact result online') };
+    }
+    setOnlineExact(current => ({ gameId, byPly: { ...(current.gameId === gameId ? current.byPly : {}), [ply]: answer } }));
+    setLookingUp(null);
+  };
   const node = tree?.nodes[selected];
   const selectedFen = selectedMove?.fen ?? (selected === 0 ? review?.initial_fen : node?.fen);
   // The engine waits for the player: a review is read first, and its answers are found in the retry.
@@ -346,6 +372,13 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
                   foot={<div className="review-move-note meta">
                     {exact && <p className="review-move-note__exact">{exactResultWords(exact)}</p>}
                     {exactDifference && <p>{exactDifference}</p>}
+                    {canLookUpOnline && <p className="review-move-note__online">
+                      <button type="button" disabled={lookingUp !== null} onClick={() => void lookUpOnline(selectedMove.ply)}>
+                        {lookingUp === selectedMove.ply ? 'Looking up…' : 'Look up the exact result online'}
+                      </button>{' '}
+                      Sends this position to a public endgame table service.
+                    </p>}
+                    {online && 'error' in online && online.error}
                     <p aria-hidden="true">{selectedMove
                       ? `${moveRole(review, selectedMove)}${selectedMove.is_owner_move ? `. ${creditText(selectedMove)}` : ''}`
                       : onGame ? `?! inaccuracy, ? mistake, ?? blunder, ${ONLY_MOVE_MARK} only move, ★ key moment` : 'A variation. Press ↑ to return to the game.'}</p>

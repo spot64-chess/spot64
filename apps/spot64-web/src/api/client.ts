@@ -37,6 +37,7 @@ import type {
   GameLearningSessionRead,
   GameReviewRead,
   ReviewComparisonRead,
+  ReviewExactRead,
   ProfileInsightsRead,
   LessonAttemptCreate,
   LessonAttemptRead,
@@ -643,6 +644,15 @@ export class ApiClient {
     });
     if (!response.ok) throw await requestFailure(response, 'explain this move');
     return await response.json() as ReviewComparisonRead | null;
+  }
+
+  /** Sends the move's positions to the public endgame table service; only on the player's request. */
+  static async lookUpExactMoveOnline(gameId: string, ply: number): Promise<ReviewExactRead> {
+    const response = await apiFetch(`${apiBase()}/games/${encodeURIComponent(gameId)}/review/${ply}/exact-online`, {
+      method: 'POST', headers: getActivePlayerAuthorizationHeader(),
+    });
+    if (!response.ok) throw await requestFailure(response, 'look up the exact result online');
+    return await response.json() as ReviewExactRead;
   }
 
   static async backfillGameReview(gameId: string): Promise<GameReviewRead> {
