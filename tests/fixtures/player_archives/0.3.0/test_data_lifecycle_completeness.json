@@ -1,0 +1,813 @@
+{
+ "access_token": "eBh5WWK7rLR3T6mhPLqfddWLlmOwDaqB8i0uREKpHFY",
+ "archive": {
+  "analysis_jobs": [
+   {
+    "completed_at": null,
+    "created_at": "2026-12-17T21:24:41.980568Z",
+    "error": null,
+    "game_id": "ea874375-4ddb-4e25-a0ca-5f4f74d567b2",
+    "id": "3a522973-03f6-4920-bc66-2209cf08caef",
+    "status": "pending"
+   }
+  ],
+  "coach_student_links": [
+   {
+    "coach_id": "lifecycle-lifecycle-coach",
+    "created_at": "2026-12-17T21:24:41.980858Z",
+    "student_id": "lifecycle-lifecycle-player"
+   }
+  ],
+  "content_attempts": [
+   {
+    "completed_at": null,
+    "hint_assisted": false,
+    "id": "lifecycle-content-attempt",
+    "item_id": "lifecycle-content-item",
+    "player_id": "lifecycle-lifecycle-player",
+    "response_payload": {},
+    "session_id": "lifecycle-study-session",
+    "started_at": "2026-12-17T21:24:41.985357Z",
+    "success": false
+   },
+   {
+    "completed_at": "2026-12-17T21:24:41.989531Z",
+    "hint_assisted": false,
+    "id": "8e4aa4fc-ae74-4fd4-bdb4-45e7dd42c4e0",
+    "item_id": "lichess:lifecycle",
+    "player_id": "lifecycle-lifecycle-player",
+    "response_payload": {
+     "run_id": "8e4aa4fc-ae74-4fd4-bdb4-45e7dd42c4e0"
+    },
+    "session_id": "6fac9a25-6f69-4f2e-a27d-e70aab127b17",
+    "started_at": "2026-12-17T21:24:41.990585Z",
+    "success": true
+   },
+   {
+    "completed_at": "2026-12-17T21:24:41.989531Z",
+    "hint_assisted": false,
+    "id": "5c488dee-6960-48a3-9b63-629df6065881",
+    "item_id": "lichess:mode-lifecycle",
+    "player_id": "lifecycle-lifecycle-player",
+    "response_payload": {
+     "run_id": "5c488dee-6960-48a3-9b63-629df6065881"
+    },
+    "session_id": "d7fd162c-1a34-4d59-bf57-0d5150fbb2e4",
+    "started_at": "2026-12-17T21:24:41.995991Z",
+    "success": true
+   }
+  ],
+  "credential_hash": "16f19619d363b7a7d2dac0e9120c0e77ae5272b094dbc962f182659fef8c6e29",
+  "engine_analyses": [
+   {
+    "config": {},
+    "created_at": "2026-12-17T21:24:41.979247Z",
+    "id": "b190fde0-84f5-401d-bdc4-68c41eae7582",
+    "position_id": "3723a42e-6abd-4f12-93fd-255b93d56b08",
+    "raw_result": []
+   },
+   {
+    "config": {},
+    "created_at": "2026-12-17T21:24:41.980081Z",
+    "id": "f7d6ad51-2430-40b0-9d20-369d077d7db4",
+    "position_id": "6a945dd9-3462-44b0-a479-447922133875",
+    "raw_result": []
+   },
+   {
+    "config": {},
+    "created_at": "2026-12-17T21:24:42.002704Z",
+    "id": "71dd4c2a-c02c-4a53-9d44-cf7b81f2fa55",
+    "position_id": "438f2c9e-7231-4e3f-9f0b-9b197bb87d75",
+    "raw_result": [
+     {
+      "pv": [],
+      "score_cp": 0
+     }
+    ]
+   },
+   {
+    "config": {},
+    "created_at": "2026-12-17T21:24:42.002750Z",
+    "id": "3bacd31b-b26f-45e8-962a-d8a338414268",
+    "position_id": "4e82d12e-d404-49e1-939d-0b2e97098a85",
+    "raw_result": [
+     {
+      "pv": [],
+      "score_cp": 0
+     }
+    ]
+   }
+  ],
+  "evidence": [
+   {
+    "claim": "tactics.hanging_piece",
+    "engine_analysis_id": "b190fde0-84f5-401d-bdc4-68c41eae7582",
+    "evidence_id": "lifecycle-evidence",
+    "kind": "diagnosis",
+    "payload": {
+     "confidence": 0.9
+    },
+    "position_id": "3723a42e-6abd-4f12-93fd-255b93d56b08",
+    "producer": {
+     "name": "test",
+     "version": "1"
+    }
+   }
+  ],
+  "games": [
+   {
+    "black": "Unknown",
+    "created_at": "2026-12-17T21:24:41.978044Z",
+    "date": null,
+    "headers": {},
+    "id": "ea874375-4ddb-4e25-a0ca-5f4f74d567b2",
+    "moves": [],
+    "owner_color": null,
+    "owner_player_id": "lifecycle-lifecycle-player",
+    "pgn": "1. e4 e5",
+    "result": "*",
+    "white": "Unknown"
+   },
+   {
+    "black": "Unknown",
+    "created_at": "2026-01-01T00:00:00Z",
+    "date": null,
+    "headers": {},
+    "id": "7f0c03b7-aa63-442b-b59c-5ba6cf461aab",
+    "moves": [
+     "f2f3",
+     "e7e5",
+     "g2g4",
+     "d8h4"
+    ],
+    "owner_color": "black",
+    "owner_player_id": "lifecycle-lifecycle-player",
+    "pgn": "[Event \"Spot64 play session\"]\n[Site \"Spot64\"]\n[Date \"2026.01.01\"]\n[Round \"-\"]\n[White \"Unknown\"]\n[Black \"Unknown\"]\n[Result \"0-1\"]\n\n1. f3 e5 2. g4 Qh4# 0-1",
+    "result": "0-1",
+    "white": "Unknown"
+   },
+   {
+    "black": "Unknown",
+    "created_at": "2026-01-01T00:00:00Z",
+    "date": null,
+    "headers": {
+     "FEN": "rnbqkbnr/pppppppp/8/8/8/5P2/PPPPP1PP/RNBQKBNR b KQkq - 0 1"
+    },
+    "id": "afc1942d-08fa-4aac-a465-f694a0931c85",
+    "moves": [
+     "e7e5",
+     "g2g4",
+     "d8h4"
+    ],
+    "owner_color": "black",
+    "owner_player_id": "lifecycle-lifecycle-player",
+    "pgn": "[Event \"Spot64 play session\"]\n[Site \"Spot64\"]\n[Date \"2026.01.01\"]\n[Round \"-\"]\n[White \"Unknown\"]\n[Black \"Unknown\"]\n[Result \"0-1\"]\n[FEN \"rnbqkbnr/pppppppp/8/8/8/5P2/PPPPP1PP/RNBQKBNR b KQkq - 0 1\"]\n[SetUp \"1\"]\n\n1... e5 2. g4 Qh4# 0-1",
+    "result": "0-1",
+    "white": "Unknown"
+   }
+  ],
+  "habit_credits": [],
+  "habit_days": [],
+  "habit_goals": [],
+  "habit_policy": {
+   "effective_at": "2026-12-17T21:24:41.971172Z",
+   "player_id": "lifecycle-lifecycle-player",
+   "policy_version": "habit-v1"
+  },
+  "lesson_attempts": [
+   {
+    "completed_at": "2026-12-17T21:24:41.985505Z",
+    "elapsed_ms": 250,
+    "grading_status": "graded",
+    "hints_used": 0,
+    "id": "c6b16705-6e9e-47c8-8b6e-17d825001f35",
+    "lesson_id": "lesson-lifecycle",
+    "opportunity_id": "c88c8f55-3b45-4f83-b2c9-4b9accd37157",
+    "player_id": "lifecycle-lifecycle-player",
+    "profile_update_result": "applied",
+    "session_id": "lifecycle-study-session",
+    "source_kind": "generated",
+    "submitted_move": null,
+    "success": true
+   }
+  ],
+  "lesson_opportunities": [
+   {
+    "created_at": "2026-12-17T21:24:41.980393Z",
+    "game_id": "ea874375-4ddb-4e25-a0ca-5f4f74d567b2",
+    "id": "c88c8f55-3b45-4f83-b2c9-4b9accd37157",
+    "lesson_spec": {
+     "diagnosis": {
+      "confidence": 0.9,
+      "primary": "tactics.hanging_piece",
+      "secondary": []
+     }
+    },
+    "player_id": "lifecycle-lifecycle-player",
+    "source_position_id": "3723a42e-6abd-4f12-93fd-255b93d56b08",
+    "verification_analysis_id": null,
+    "verification_error": null,
+    "verification_status": "unverified"
+   }
+  ],
+  "lesson_pack_notice": "Lesson packs are not included. Keep the original pack files and reinstall them to verify them locally again.",
+  "onboarding": {
+   "completed_at": null,
+   "declared_level": null,
+   "intro_started_at": null,
+   "mapping_version": null,
+   "player_id": "lifecycle-lifecycle-player",
+   "skipped_at": null,
+   "status": "pending",
+   "suggested_bot_level": null
+  },
+  "pattern_award_evidence": [],
+  "pattern_awards": [],
+  "pattern_targets": [],
+  "play_clocks": [],
+  "play_sessions": [
+   {
+    "assistance_tracking_version": null,
+    "clock_config": null,
+    "coach_mode": false,
+    "credit_analysis_status": null,
+    "game_id": "ea874375-4ddb-4e25-a0ca-5f4f74d567b2",
+    "id": "117dcc28-2e26-45c0-b4d2-11150120ba65",
+    "opponent_config": {},
+    "player_id": "lifecycle-lifecycle-player",
+    "status": "active"
+   },
+   {
+    "assistance_tracking_version": 1,
+    "clock_config": null,
+    "coach_mode": false,
+    "credit_analysis_status": null,
+    "game_id": "afc1942d-08fa-4aac-a465-f694a0931c85",
+    "id": "627de8fb-f696-4fca-80c2-02f2c0e2d77c",
+    "opponent_config": {
+     "bot_level": "3",
+     "custom_start": "true",
+     "initial_ply": "0",
+     "player_color": "black",
+     "provider": "stockfish",
+     "seed": "12345678"
+    },
+    "player_id": "lifecycle-lifecycle-player",
+    "status": "completed"
+   }
+  ],
+  "player": {
+   "created_at": "2026-12-17T21:24:41.971004Z",
+   "id": "lifecycle-lifecycle-player",
+   "preferences": {}
+  },
+  "positions": [
+   {
+    "canonical_id": "initial-position",
+    "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "full_move_number": 1,
+    "game_id": "ea874375-4ddb-4e25-a0ca-5f4f74d567b2",
+    "half_move_clock": 0,
+    "id": "3723a42e-6abd-4f12-93fd-255b93d56b08",
+    "side_to_move": "w"
+   },
+   {
+    "canonical_id": "after-e4",
+    "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+    "full_move_number": 1,
+    "game_id": "ea874375-4ddb-4e25-a0ca-5f4f74d567b2",
+    "half_move_clock": 0,
+    "id": "6a945dd9-3462-44b0-a479-447922133875",
+    "side_to_move": "b"
+   },
+   {
+    "canonical_id": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -",
+    "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "full_move_number": 1,
+    "game_id": "7f0c03b7-aa63-442b-b59c-5ba6cf461aab",
+    "half_move_clock": 0,
+    "id": "438f2c9e-7231-4e3f-9f0b-9b197bb87d75",
+    "side_to_move": "w"
+   },
+   {
+    "canonical_id": "rnbqkbnr/pppppppp/8/8/8/5P2/PPPPP1PP/RNBQKBNR b KQkq -",
+    "fen": "rnbqkbnr/pppppppp/8/8/8/5P2/PPPPP1PP/RNBQKBNR b KQkq - 0 1",
+    "full_move_number": 1,
+    "game_id": "7f0c03b7-aa63-442b-b59c-5ba6cf461aab",
+    "half_move_clock": 0,
+    "id": "4e82d12e-d404-49e1-939d-0b2e97098a85",
+    "side_to_move": "b"
+   }
+  ],
+  "positive_move_credits": [],
+  "profile": {
+   "display_name": "Lifecycle Player",
+   "player_id": "lifecycle-lifecycle-player",
+   "rating": 1500
+  },
+  "profile_observations": [
+   {
+    "game_id": "ea874375-4ddb-4e25-a0ca-5f4f74d567b2",
+    "observed_at": "2026-12-17T21:24:41.980633Z",
+    "player_id": "lifecycle-lifecycle-player",
+    "position_id": "3723a42e-6abd-4f12-93fd-255b93d56b08",
+    "retired_at": null,
+    "retirement_reason": null,
+    "skill_id": "tactics.hanging_piece"
+   }
+  ],
+  "puzzle_content_items": [
+   {
+    "difficulty_estimate": 1500.0,
+    "domain": "puzzles",
+    "id": "lichess:lifecycle",
+    "licence": "CC0-1.0",
+    "payload": {
+     "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+     "import_sequence": 1,
+     "lesson": {
+      "interaction": {
+       "input": "move",
+       "maximum_attempts": 3,
+       "solution": [
+        "e7e5"
+       ]
+      },
+      "lesson_id": "lichess:lifecycle",
+      "objective": {
+       "instruction": "Find the move",
+       "type": "puzzle"
+      },
+      "schema_version": "0.2.0",
+      "source": {
+       "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+       "kind": "external"
+      },
+      "verification": {
+       "status": "source_verified"
+      }
+     },
+     "moves": [
+      "e2e4",
+      "e7e5"
+     ],
+     "puzzle_id": "lifecycle",
+     "setup": "e2e4"
+    },
+    "provenance": "Lichess puzzle database",
+    "skill_mapping": {},
+    "version": "0.2.0"
+   },
+   {
+    "difficulty_estimate": 1500.0,
+    "domain": "puzzles",
+    "id": "lichess:mode-lifecycle",
+    "licence": "CC0-1.0",
+    "payload": {
+     "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+     "import_sequence": 1,
+     "lesson": {
+      "interaction": {
+       "input": "move",
+       "maximum_attempts": 3,
+       "solution": [
+        "e7e5"
+       ]
+      },
+      "lesson_id": "lichess:mode-lifecycle",
+      "objective": {
+       "instruction": "Find the move",
+       "type": "puzzle"
+      },
+      "schema_version": "0.2.0",
+      "source": {
+       "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+       "kind": "external"
+      },
+      "verification": {
+       "status": "source_verified"
+      }
+     },
+     "moves": [
+      "e2e4",
+      "e7e5"
+     ],
+     "puzzle_id": "mode-lifecycle",
+     "setup": "e2e4",
+     "themes": [
+      "fork"
+     ]
+    },
+    "provenance": "Lichess puzzle database",
+    "skill_mapping": {},
+    "version": "0.2.0"
+   }
+  ],
+  "puzzle_daily_sets": [
+   {
+    "created_at": "2026-12-17T21:24:41.989531Z",
+    "id": "a0d52922-8a33-44cc-bbe4-97db281f868b",
+    "player_id": "lifecycle-lifecycle-player",
+    "player_rating": 1200.0,
+    "policy_version": "puzzle-elo-v1",
+    "theme_map_version": "puzzle-theme-heuristic-v1",
+    "utc_day": "2026-12-17"
+   }
+  ],
+  "puzzle_daily_slots": [
+   {
+    "closed_at": "2026-12-17T21:24:41.989531Z",
+    "first_exposure": true,
+    "id": "a4450017-fa78-4b46-bd12-2e2df29ca4c5",
+    "item_id": "lichess:lifecycle",
+    "item_rating": 1200.0,
+    "player_id": "lifecycle-lifecycle-player",
+    "position": 0,
+    "reason": "exploration",
+    "run_id": "8e4aa4fc-ae74-4fd4-bdb4-45e7dd42c4e0",
+    "set_id": "a0d52922-8a33-44cc-bbe4-97db281f868b",
+    "widening": "200"
+   }
+  ],
+  "puzzle_mode_bindings": [
+   {
+    "mode": "theme",
+    "player_id": "lifecycle-lifecycle-player",
+    "run_id": "5c488dee-6960-48a3-9b63-629df6065881",
+    "theme": "fork",
+    "widening": "200"
+   }
+  ],
+  "puzzle_rating": {
+   "player_id": "lifecycle-lifecycle-player",
+   "rated_count": 1,
+   "rating": 1216.0
+  },
+  "puzzle_rating_events": [
+   {
+    "after": 1216.0,
+    "before": 1200.0,
+    "created_at": "2026-12-17T21:24:41.989531Z",
+    "item_id": "lichess:lifecycle",
+    "item_rating": 1200.0,
+    "player_id": "lifecycle-lifecycle-player",
+    "policy_version": "puzzle-elo-v1",
+    "run_id": "8e4aa4fc-ae74-4fd4-bdb4-45e7dd42c4e0",
+    "score": 1,
+    "sequence": 1,
+    "slot_id": "a4450017-fa78-4b46-bd12-2e2df29ca4c5"
+   }
+  ],
+  "puzzle_runs": [
+   {
+    "completed_at": "2026-12-17T21:24:41.989531Z",
+    "cursor": 1,
+    "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+    "hint_steps": {},
+    "id": "8e4aa4fc-ae74-4fd4-bdb4-45e7dd42c4e0",
+    "item_id": "lichess:lifecycle",
+    "played_moves": [
+     "e7e5"
+    ],
+    "player_id": "lifecycle-lifecycle-player",
+    "revision": 1,
+    "session_id": "6fac9a25-6f69-4f2e-a27d-e70aab127b17",
+    "started_at": "2026-12-17T21:24:41.989531Z",
+    "state": "solved",
+    "wrong_attempts": 0
+   },
+   {
+    "completed_at": "2026-12-17T21:24:41.989531Z",
+    "cursor": 1,
+    "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+    "hint_steps": {},
+    "id": "5c488dee-6960-48a3-9b63-629df6065881",
+    "item_id": "lichess:mode-lifecycle",
+    "played_moves": [
+     "e7e5"
+    ],
+    "player_id": "lifecycle-lifecycle-player",
+    "revision": 1,
+    "session_id": "d7fd162c-1a34-4d59-bf57-0d5150fbb2e4",
+    "started_at": "2026-12-17T21:24:41.989531Z",
+    "state": "solved",
+    "wrong_attempts": 0
+   }
+  ],
+  "repertoire_attempts": [],
+  "repertoires": [],
+  "review_moves": [
+   {
+    "after_analysis_id": "3bacd31b-b26f-45e8-962a-d8a338414268",
+    "after_probability": null,
+    "after_terminal": null,
+    "before_analysis_id": "71dd4c2a-c02c-4a53-9d44-cf7b81f2fa55",
+    "before_probability": null,
+    "before_terminal": null,
+    "game_id": "7f0c03b7-aa63-442b-b59c-5ba6cf461aab",
+    "id": "c7c2af58-c3d3-46ca-8138-1aed57310988",
+    "move_uci": "f2f3",
+    "mover": "white",
+    "ply": 1,
+    "reached_position_id": "4e82d12e-d404-49e1-939d-0b2e97098a85",
+    "san": "f3",
+    "source_position_id": "438f2c9e-7231-4e3f-9f0b-9b197bb87d75"
+   },
+   {
+    "after_analysis_id": "f7d6ad51-2430-40b0-9d20-369d077d7db4",
+    "after_probability": 0.46,
+    "after_terminal": null,
+    "before_analysis_id": "b190fde0-84f5-401d-bdc4-68c41eae7582",
+    "before_probability": 0.55,
+    "before_terminal": null,
+    "game_id": "ea874375-4ddb-4e25-a0ca-5f4f74d567b2",
+    "id": "d99f172d-e749-4a58-a91c-d5e3c11ad745",
+    "move_uci": "e2e4",
+    "mover": "white",
+    "ply": 1,
+    "reached_position_id": "6a945dd9-3462-44b0-a479-447922133875",
+    "san": "e4",
+    "source_position_id": "3723a42e-6abd-4f12-93fd-255b93d56b08"
+   }
+  ],
+  "review_schedules": [
+   {
+    "fsrs_difficulty": 1.0,
+    "fsrs_stability": 8.2956,
+    "fsrs_state": 2,
+    "fsrs_step": null,
+    "item_id": "lichess:lifecycle",
+    "last_reviewed_at": "2026-12-17T21:24:41.989531Z",
+    "legacy_ease_factor": null,
+    "legacy_interval_days": null,
+    "next_review_at": "2026-12-25T21:24:41.989531Z",
+    "player_id": "lifecycle-lifecycle-player",
+    "retired_at": null,
+    "retirement_reason": null,
+    "skill_id": null
+   },
+   {
+    "fsrs_difficulty": 2.118103970459016,
+    "fsrs_stability": 2.3065,
+    "fsrs_state": 1,
+    "fsrs_step": 1,
+    "item_id": "sparring:c7c2af58-c3d3-46ca-8138-1aed57310988:4e82d12e-d404-49e1-939d-0b2e97098a85",
+    "last_reviewed_at": "2026-01-01T00:10:00Z",
+    "legacy_ease_factor": 2.7,
+    "legacy_interval_days": 17.0,
+    "next_review_at": "2026-01-01T00:20:00Z",
+    "player_id": "lifecycle-lifecycle-player",
+    "retired_at": null,
+    "retirement_reason": null,
+    "skill_id": null
+   },
+   {
+    "fsrs_difficulty": null,
+    "fsrs_stability": null,
+    "fsrs_state": 1,
+    "fsrs_step": 0,
+    "item_id": "tactics.hanging_piece",
+    "last_reviewed_at": null,
+    "legacy_ease_factor": null,
+    "legacy_interval_days": null,
+    "next_review_at": "2026-12-17T21:24:41.980707Z",
+    "player_id": "lifecycle-lifecycle-player",
+    "retired_at": null,
+    "retirement_reason": null,
+    "skill_id": null
+   }
+  ],
+  "schedule_review_observations": [
+   {
+    "elapsed_ms": 0,
+    "hints_used": 0,
+    "id": "c467325c-6b2f-4580-a006-2f2a0c0b6cfc",
+    "input_provenance": "server_recorded",
+    "item_id": "lichess:lifecycle",
+    "player_id": "lifecycle-lifecycle-player",
+    "rating": 4,
+    "reviewed_at": "2026-12-17T21:24:41.989531Z",
+    "source_id": "8e4aa4fc-ae74-4fd4-bdb4-45e7dd42c4e0",
+    "source_kind": "puzzle",
+    "success": true,
+    "verification_status": "verified"
+   },
+   {
+    "elapsed_ms": null,
+    "hints_used": null,
+    "id": "fa2c35f6-449f-48f3-abb0-ba2abc136b49",
+    "input_provenance": "server_recorded",
+    "item_id": "sparring:c7c2af58-c3d3-46ca-8138-1aed57310988:4e82d12e-d404-49e1-939d-0b2e97098a85",
+    "player_id": "lifecycle-lifecycle-player",
+    "rating": 3,
+    "reviewed_at": "2026-01-01T00:10:00Z",
+    "source_id": "bec0d829-4f19-4d21-b35c-a26098bc90b2",
+    "source_kind": "sparring",
+    "success": true,
+    "verification_status": "verified"
+   }
+  ],
+  "session_hint_reveals": [],
+  "skill_states": [
+   {
+    "alpha": 1.0,
+    "beta": 1.0,
+    "concept_code": "tactics.hanging_piece",
+    "last_updated": null,
+    "player_id": "lifecycle-lifecycle-player",
+    "prior_alpha": 1.0,
+    "prior_beta": 1.0,
+    "retired_at": null,
+    "retirement_reason": null
+   },
+   {
+    "alpha": 7.0,
+    "beta": 3.0,
+    "concept_code": "tactics.mate",
+    "last_updated": null,
+    "player_id": "lifecycle-lifecycle-player",
+    "prior_alpha": 1.0,
+    "prior_beta": 1.0,
+    "retired_at": null,
+    "retirement_reason": null
+   }
+  ],
+  "sparring_attempts": [
+   {
+    "completed_at": "2026-01-01T00:10:00Z",
+    "created_at": "2026-01-01T00:00:00Z",
+    "id": "bec0d829-4f19-4d21-b35c-a26098bc90b2",
+    "outcome": "win",
+    "play_session_id": "627de8fb-f696-4fca-80c2-02f2c0e2d77c",
+    "player_id": "lifecycle-lifecycle-player",
+    "result": "0-1",
+    "source_analysis_id": "3bacd31b-b26f-45e8-962a-d8a338414268",
+    "source_ply": 1,
+    "source_position_id": "4e82d12e-d404-49e1-939d-0b2e97098a85",
+    "source_review_id": "c7c2af58-c3d3-46ca-8138-1aed57310988",
+    "verification_status": "verified"
+   }
+  ],
+  "study_sessions": [
+   {
+    "completed_at": null,
+    "domain": "tactics",
+    "id": "lifecycle-study-session",
+    "player_id": "lifecycle-lifecycle-player",
+    "started_at": "2026-12-17T21:24:41.980784Z"
+   },
+   {
+    "completed_at": null,
+    "domain": "puzzles",
+    "id": "6fac9a25-6f69-4f2e-a27d-e70aab127b17",
+    "player_id": "lifecycle-lifecycle-player",
+    "started_at": "2026-12-17T21:24:41.989179Z"
+   },
+   {
+    "completed_at": null,
+    "domain": "puzzles",
+    "id": "d7fd162c-1a34-4d59-bf57-0d5150fbb2e4",
+    "player_id": "lifecycle-lifecycle-player",
+    "started_at": "2026-12-17T21:24:41.995516Z"
+   }
+  ],
+  "timed_session_ids": [],
+  "transfer_measurements": [
+   {
+    "cohort_id": "lifecycle-cohort",
+    "completed_at": null,
+    "id": "3f6fa50b-3169-4e4a-a8d3-13d026453b59",
+    "measurement_point": "pre_test",
+    "player_id": "lifecycle-lifecycle-player",
+    "scheduled_for": null,
+    "skill_id": "tactics.hanging_piece",
+    "source_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "source_position_id": "cba1eea4-8881-4d99-94d9-e60a68c38005",
+    "succeeded": null,
+    "target_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "target_move_uci": null,
+    "target_position_id": null,
+    "transfer_kind": "near"
+   }
+  ],
+  "transfer_positions": [
+   {
+    "attacking_piece": "queen",
+    "board_side": "white",
+    "difficulty": 1200.0,
+    "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "id": "cba1eea4-8881-4d99-94d9-e60a68c38005",
+    "material_count": 32,
+    "move_number": 1,
+    "opening": "Open Game",
+    "skill_id": "tactics.hanging_piece",
+    "solution_uci": null
+   }
+  ],
+  "uncounted_content_attempts": [
+   {
+    "attempt_id": "lifecycle-content-attempt",
+    "player_id": "lifecycle-lifecycle-player"
+   }
+  ]
+ },
+ "commit": "d41173781f938a05343d1ae6097a9459a63635d6",
+ "player_id": "lifecycle-lifecycle-player",
+ "referenced_rows": {
+  "contentitem": {
+   "columns": [
+    "id",
+    "domain",
+    "version",
+    "payload",
+    "provenance",
+    "licence",
+    "skill_mapping",
+    "difficulty_estimate"
+   ],
+   "rows": [
+    [
+     "lifecycle-content-item",
+     "tactics",
+     "1.0",
+     "{\"fen\": \"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1\"}",
+     "test",
+     "CC0-1.0",
+     "{}",
+     1500.0
+    ],
+    [
+     "lichess:lifecycle",
+     "puzzles",
+     "0.2.0",
+     "{\"puzzle_id\": \"lifecycle\", \"fen\": \"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1\", \"moves\": [\"e2e4\", \"e7e5\"], \"setup\": \"e2e4\", \"import_sequence\": 1, \"lesson\": {\"schema_version\": \"0.2.0\", \"lesson_id\": \"lichess:lifecycle\", \"source\": {\"kind\": \"external\", \"fen\": \"rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1\"}, \"objective\": {\"type\": \"puzzle\", \"instruction\": \"Find the move\"}, \"interaction\": {\"input\": \"move\", \"maximum_attempts\": 3, \"solution\": [\"e7e5\"]}, \"verification\": {\"status\": \"source_verified\"}}}",
+     "Lichess puzzle database",
+     "CC0-1.0",
+     "{}",
+     1500.0
+    ],
+    [
+     "lichess:mode-lifecycle",
+     "puzzles",
+     "0.2.0",
+     "{\"puzzle_id\": \"mode-lifecycle\", \"fen\": \"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1\", \"moves\": [\"e2e4\", \"e7e5\"], \"setup\": \"e2e4\", \"import_sequence\": 1, \"lesson\": {\"schema_version\": \"0.2.0\", \"lesson_id\": \"lichess:mode-lifecycle\", \"source\": {\"kind\": \"external\", \"fen\": \"rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1\"}, \"objective\": {\"type\": \"puzzle\", \"instruction\": \"Find the move\"}, \"interaction\": {\"input\": \"move\", \"maximum_attempts\": 3, \"solution\": [\"e7e5\"]}, \"verification\": {\"status\": \"source_verified\"}}, \"themes\": [\"fork\"]}",
+     "Lichess puzzle database",
+     "CC0-1.0",
+     "{}",
+     1500.0
+    ]
+   ]
+  },
+  "player": {
+   "columns": [
+    "id",
+    "created_at",
+    "preferences"
+   ],
+   "rows": [
+    [
+     "lifecycle-lifecycle-coach",
+     "2026-12-17 21:24:41.976470",
+     "{}"
+    ]
+   ]
+  },
+  "puzzletheme": {
+   "columns": [
+    "item_id",
+    "theme"
+   ],
+   "rows": []
+  },
+  "transferposition": {
+   "columns": [
+    "id",
+    "skill_id",
+    "difficulty",
+    "fen",
+    "opening",
+    "board_side",
+    "attacking_piece",
+    "material_count",
+    "move_number",
+    "solution_uci"
+   ],
+   "rows": [
+    [
+     "cba1eea4-8881-4d99-94d9-e60a68c38005",
+     "tactics.hanging_piece",
+     1200.0,
+     "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+     "Open Game",
+     "white",
+     "queen",
+     32,
+     1,
+     null
+    ]
+   ]
+  }
+ },
+ "release": "0.3.0",
+ "test": "tests/integration/test_data_lifecycle_completeness.py::test_complete_lifecycle_roundtrip_has_no_player_residual_rows"
+}

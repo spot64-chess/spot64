@@ -1,0 +1,177 @@
+{
+ "access_token": "F7gQ5PptlaktwHwL2d0WYGW0-JlHHEiFTupLfX1_UWk",
+ "archive": {
+  "analysis_jobs": [],
+  "coach_student_links": [],
+  "content_attempts": [],
+  "credential_hash": "de8cadc5d18054df38495254e4cd2630994ce753e6656e8922f23f902b604e19",
+  "engine_analyses": [],
+  "evidence": [],
+  "games": [
+   {
+    "black": "Stockfish",
+    "created_at": "2026-12-17T21:23:48.643508Z",
+    "date": null,
+    "headers": {
+     "TimeControl": "600+5"
+    },
+    "id": "76a30980-6cf8-4b85-aefa-51d2fc828ed8",
+    "moves": [
+     "e2e4",
+     "e7e5"
+    ],
+    "owner_color": "white",
+    "owner_player_id": "clock-lifecycle-owner",
+    "pgn": "[Event \"Spot64 play session\"]\n[Site \"Spot64\"]\n[Date \"2026.12.17\"]\n[Round \"-\"]\n[White \"clock-lifecycle-owner\"]\n[Black \"Stockfish\"]\n[Result \"*\"]\n[TimeControl \"600+5\"]\n\n1. e4 e5 *",
+    "result": "*",
+    "white": "clock-lifecycle-owner"
+   }
+  ],
+  "habit_credits": [],
+  "habit_days": [],
+  "habit_goals": [],
+  "habit_policy": {
+   "effective_at": "2026-12-17T21:24:48.637769Z",
+   "player_id": "clock-lifecycle-owner",
+   "policy_version": "habit-v1"
+  },
+  "lesson_attempts": [],
+  "lesson_opportunities": [],
+  "lesson_pack_notice": "Lesson packs are not included. Keep the original pack files and reinstall them to verify them locally again.",
+  "onboarding": {
+   "completed_at": null,
+   "declared_level": null,
+   "intro_started_at": null,
+   "mapping_version": null,
+   "player_id": "clock-lifecycle-owner",
+   "skipped_at": null,
+   "status": "pending",
+   "suggested_bot_level": null
+  },
+  "pattern_award_evidence": [],
+  "pattern_awards": [],
+  "pattern_targets": [],
+  "play_clocks": [
+   {
+    "active_color": "white",
+    "black_remaining_ms": 590000,
+    "deadline_at": "2026-12-17T21:34:38.644871Z",
+    "flagged_color": null,
+    "increment_seconds": 5,
+    "initial_seconds": 600,
+    "session_id": "d87b6ecc-7d78-48a8-9536-2ebb53966278",
+    "terminal_reason": null,
+    "version": 2,
+    "white_remaining_ms": 600000
+   }
+  ],
+  "play_sessions": [
+   {
+    "assistance_tracking_version": 1,
+    "clock_config": {
+     "increment_seconds": "5",
+     "initial_seconds": "600"
+    },
+    "coach_mode": false,
+    "credit_analysis_status": null,
+    "game_id": "76a30980-6cf8-4b85-aefa-51d2fc828ed8",
+    "id": "d87b6ecc-7d78-48a8-9536-2ebb53966278",
+    "opponent_config": {
+     "assistance_generation": "2",
+     "bot_level": "2",
+     "bot_policy_version": "stockfish-error-budget-v1",
+     "custom_start": "false",
+     "initial_ply": "0",
+     "player_color": "white",
+     "provider": "stockfish"
+    },
+    "player_id": "clock-lifecycle-owner",
+    "status": "active"
+   }
+  ],
+  "player": {
+   "created_at": "2026-12-17T21:24:48.637599Z",
+   "id": "clock-lifecycle-owner",
+   "preferences": {}
+  },
+  "positions": [],
+  "positive_move_credits": [],
+  "profile": {
+   "display_name": "clock-lifecycle-owner",
+   "player_id": "clock-lifecycle-owner",
+   "rating": 1500
+  },
+  "profile_observations": [],
+  "puzzle_content_items": [],
+  "puzzle_daily_sets": [],
+  "puzzle_daily_slots": [],
+  "puzzle_mode_bindings": [],
+  "puzzle_rating": null,
+  "puzzle_rating_events": [],
+  "puzzle_runs": [],
+  "repertoire_attempts": [],
+  "repertoires": [],
+  "review_moves": [],
+  "review_schedules": [],
+  "schedule_review_observations": [],
+  "session_hint_reveals": [],
+  "skill_states": [],
+  "sparring_attempts": [],
+  "study_sessions": [],
+  "timed_session_ids": [
+   "d87b6ecc-7d78-48a8-9536-2ebb53966278"
+  ],
+  "transfer_measurements": [],
+  "transfer_positions": [],
+  "uncounted_content_attempts": []
+ },
+ "commit": "d41173781f938a05343d1ae6097a9459a63635d6",
+ "player_id": "clock-lifecycle-owner",
+ "referenced_rows": {
+  "contentitem": {
+   "columns": [
+    "id",
+    "domain",
+    "version",
+    "payload",
+    "provenance",
+    "licence",
+    "skill_mapping",
+    "difficulty_estimate"
+   ],
+   "rows": []
+  },
+  "player": {
+   "columns": [
+    "id",
+    "created_at",
+    "preferences"
+   ],
+   "rows": []
+  },
+  "puzzletheme": {
+   "columns": [
+    "item_id",
+    "theme"
+   ],
+   "rows": []
+  },
+  "transferposition": {
+   "columns": [
+    "id",
+    "skill_id",
+    "difficulty",
+    "fen",
+    "opening",
+    "board_side",
+    "attacking_piece",
+    "material_count",
+    "move_number",
+    "solution_uci"
+   ],
+   "rows": []
+  }
+ },
+ "release": "0.3.0",
+ "test": "tests/integration/test_play_clock_lifecycle.py::test_owned_clock_roundtrip_and_reset_preserve_time_and_other_player[False]"
+}

@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- For contributors, `tests/fixtures/player_archives` holds player archives exported by the code of released versions 0.1.0, 0.2.0, 0.3.0, 0.3.2, 0.3.4, 0.3.5, 0.3.8 and 0.3.9, recorded by `tests/fixtures/record_player_archives.py`; a test imports each into a fresh database and checks that exporting again gives the same records ([fixtures](tests/fixtures/player_archives/README.md)).
 - **Game review** offers **Look up the exact result online** for a move whose positions have at most seven pieces and that the local endgame tables do not cover. Only that button sends the positions to a public endgame table service; the answer shows as **Exact (online)** and is not saved ([user guide](docs/user-guide.md#move-by-move-game-review), [privacy](docs/user-guide.md#data-and-privacy)).
 - In lessons from your games, small endgames now use the endgame tables to check your move. Any move that keeps the best result counts, and the feedback tells you when the tables checked it ([user guide](docs/user-guide.md#train-from-diagnosed-positions)).
 - **Game review** shows the **Exact** result before and after a move when local endgame tables cover both positions. It explains when the tables and the engine's estimate disagree, without changing your scores or accuracy ([user guide](docs/user-guide.md#move-by-move-game-review)).
