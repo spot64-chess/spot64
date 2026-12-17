@@ -57,6 +57,8 @@ NoExactReason = Literal[
     "unreadable",
     # The outcome depends on a ply the tables round away.
     "near_fifty_move_limit",
+    # An online lookup the player asked for got no usable answer.
+    "lookup_failed",
 ]
 TableSet = Literal["bundled", "download"]
 

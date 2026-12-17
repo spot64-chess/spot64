@@ -1,8 +1,9 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
+import httpx
 from chess_lesson_spec import LessonSpec
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
@@ -18,7 +19,13 @@ from spot64.api.game_deletion import (
     invalidate_deleted_game_cache,
     publish_game_deletion,
 )
-from spot64.api.game_review import GameReviewRead, build_game_review
+from spot64.api.game_review import (
+    ExactLookupUnavailable,
+    GameReviewRead,
+    ReviewExactRead,
+    build_game_review,
+    exact_move_online,
+)
 from spot64.api.learning import _reverify_persisted_lesson
 from spot64.api.lesson_explanations import saved_explanation_outcome
 from spot64.api.pagination import PaginatedResponse, decode_timestamp_uuid_cursor, encode_cursor
@@ -67,6 +74,7 @@ from spot64.explanations.settings import (
 from spot64.learning.diagnosis.visibility import visible_game_lesson
 from spot64.learning.scheduling.spaced_repetition import ReviewSchedule
 from spot64.persistence.database import get_session
+from spot64.providers.engine.tablebase_remote import online_tables_client
 
 router = APIRouter(tags=["games"])
 
@@ -745,6 +753,46 @@ async def explain_review_move(
         provider = await read_local_explanation_provider(session, player_id, generation)
         session.close()
         return await calls.run(player_id, ticket, explain_review_comparison(comparison, provider))
+
+
+def online_tables() -> Iterator[httpx.Client]:
+    """The HTTP client for online table lookups; tests replace this dependency."""
+    with online_tables_client() as client:
+        yield client
+
+
+_ONLINE_ERRORS = {
+    "not_found": (404, "Move not found"),
+    "not_covered": (422, "The online tables have no exact result for this move."),
+    "near_fifty_move_limit": (
+        422,
+        "The exact result depends on the fifty-move rule by one move, so it is not shown.",
+    ),
+    "lookup_failed": (502, "The online endgame tables did not answer. Try again later."),
+}
+
+
+@router.post("/v1/games/{game_id}/review/{ply:int}/exact-online", response_model=ReviewExactRead)
+def look_up_exact_move_online(
+    game_id: UUID,
+    ply: int,
+    request: Request,
+    session: Session = Depends(get_session),
+    client: httpx.Client = Depends(online_tables),
+) -> ReviewExactRead:
+    """Only this route sends a position off the machine, and only when the player asks."""
+    game = _get_owned_game(game_id, request, session)
+    require_standard(game, "game review")
+    # No database connection waits on the network.
+    session.expunge(game)
+    session.close()
+    try:
+        return exact_move_online(game, ply, client)
+    except ExactLookupUnavailable as error:
+        status, detail = _ONLINE_ERRORS.get(
+            error.reason, (422, "The online tables have no exact result for this move.")
+        )
+        raise HTTPException(status_code=status, detail=detail) from error
 
 
 @router.post("/v1/games/{game_id}/review/backfill", response_model=GameReviewRead)

@@ -1,0 +1,75 @@
+"""Exact results of six- and seven-piece positions from a public table service.
+
+A lookup sends one position off the player's machine, so it is made only for a
+request the player made by pressing a button; nothing calls this ahead of time,
+stores the answer or retries on its own. The service applies the position's
+halfmove clock, as the local tables do.
+"""
+
+from __future__ import annotations
+
+import chess
+import httpx
+
+from spot64.providers.engine.tablebase import ExactOutcome, ExactResult, NoExactResult, Probe
+
+ONLINE_TABLES_URL = "https://tablebase.lichess.ovh/standard"
+ONLINE_MAX_PIECES = 7
+ONLINE_TIMEOUT_SECONDS = 10.0
+
+# The service's categories, for the side to move. "maybe-" categories depend on
+# a ply the tables round away; "unknown" means the position is not in its tables.
+_OUTCOMES: dict[str, ExactOutcome] = {
+    "win": "win",
+    "syzygy-win": "win",
+    "cursed-win": "win_but_claimable_draw",
+    "draw": "draw",
+    "blessed-loss": "loss_but_claimable_draw",
+    "syzygy-loss": "loss",
+    "loss": "loss",
+}
+
+
+def online_lookup_possible(board: chess.Board) -> bool:
+    """Whether the service could hold the position at all."""
+    return (
+        board.uci_variant == "chess"
+        and board.is_valid()
+        and not board.castling_rights
+        and chess.popcount(board.occupied) <= ONLINE_MAX_PIECES
+    )
+
+
+def lookup_online(board: chess.Board, client: httpx.Client) -> Probe:
+    """The service's exact result for the side to move, or why there is none."""
+    if not online_lookup_possible(board):
+        return NoExactResult("not_covered")
+    try:
+        response = client.get(ONLINE_TABLES_URL, params={"fen": board.fen()})
+        response.raise_for_status()
+        body = response.json()
+    except (httpx.HTTPError, ValueError):
+        return NoExactResult("lookup_failed")
+    if not isinstance(body, dict):
+        return NoExactResult("lookup_failed")
+    category = body.get("category")
+    if category in {"maybe-win", "maybe-loss"}:
+        return NoExactResult("near_fifty_move_limit")
+    if category == "unknown":
+        return NoExactResult("not_covered")
+    if not isinstance(category, str) or category not in _OUTCOMES:
+        return NoExactResult("lookup_failed")
+    outcome = _OUTCOMES[category]
+    if outcome == "draw":
+        return ExactResult("draw", None)
+    dtz = body.get("dtz")
+    distance = abs(dtz) if isinstance(dtz, int) and not isinstance(dtz, bool) else None
+    return ExactResult(outcome, distance)
+
+
+def online_tables_client() -> httpx.Client:
+    return httpx.Client(
+        timeout=ONLINE_TIMEOUT_SECONDS,
+        follow_redirects=False,
+        headers={"User-Agent": "Spot64 (https://github.com/spot64-chess/spot64)"},
+    )

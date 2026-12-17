@@ -547,6 +547,7 @@ def test_review_reads_exact_endgame_results_without_rescoring(
         "before": {"outcome": "win", "plies_to_zeroing": 23},
         "after": {"outcome": "draw", "plies_to_zeroing": None},
         "verdict": "win_to_draw",
+        "source": "tables",
     }
     assert giveaway["band"] == "sound"
     assert giveaway["loss"] == pytest.approx(0)
@@ -583,6 +584,7 @@ def test_review_counts_granting_a_fifty_move_claim_as_giving_away_a_win(
         "before": {"outcome": "win", "plies_to_zeroing": 23},
         "after": {"outcome": "win_but_claimable_draw", "plies_to_zeroing": 28},
         "verdict": "win_to_draw",
+        "source": "tables",
     }
 
 

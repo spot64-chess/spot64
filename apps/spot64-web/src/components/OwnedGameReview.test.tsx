@@ -69,6 +69,7 @@ describe('owned move-by-move review', () => {
       before: { outcome: before, plies_to_zeroing: 23 },
       after: { outcome: after, plies_to_zeroing: after === 'draw' ? null : 28 },
       verdict,
+      source: 'tables',
     };
     vi.mocked(ApiClient.getGameReview).mockResolvedValue(review);
     render(<AnalysisScreen gameId="game-1" initialPly={1} />);

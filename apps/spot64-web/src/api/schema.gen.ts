@@ -642,6 +642,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/games/{game_id}/review/{ply}/exact-online": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look Up Exact Move Online
+         * @description Only this route sends a position off the machine, and only when the player asks.
+         */
+        post: operations["look_up_exact_move_online_v1_games__game_id__review__ply__exact_online_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/games/{game_id}/review/{ply}/explanation": {
         parameters: {
             query?: never;
@@ -5194,6 +5214,12 @@ export interface components {
             after: components["schemas"]["ExactResult"];
             before: components["schemas"]["ExactResult"];
             /**
+             * Source
+             * @default tables
+             * @enum {string}
+             */
+            source: "tables" | "online";
+            /**
              * Verdict
              * @enum {string}
              */
@@ -7160,6 +7186,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GameReviewRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    look_up_exact_move_online_v1_games__game_id__review__ply__exact_online_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+                ply: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewExactRead"];
                 };
             };
             /** @description Validation Error */
