@@ -2552,6 +2552,16 @@ export interface components {
             /** Player Id */
             player_id: string;
         };
+        /** ExactResult */
+        ExactResult: {
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "win" | "win_but_claimable_draw" | "draw" | "loss_but_claimable_draw" | "loss";
+            /** Plies To Zeroing */
+            plies_to_zeroing: number | null;
+        };
         /** ExpectedPuzzleState */
         ExpectedPuzzleState: {
             /** Expected Cursor */
@@ -5174,6 +5184,19 @@ export interface components {
             /** Source Fen */
             source_fen: string;
         };
+        /**
+         * ReviewExactRead
+         * @description Table results from the mover's side, before and after the move.
+         */
+        ReviewExactRead: {
+            after: components["schemas"]["ExactResult"];
+            before: components["schemas"]["ExactResult"];
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "kept" | "improved" | "win_to_draw" | "draw_to_loss" | "win_to_loss";
+        };
         /** ReviewGoodMomentRead */
         ReviewGoodMomentRead: {
             /** Explanation */
@@ -5218,6 +5241,7 @@ export interface components {
             } | null;
             /** Credit Exclusion */
             credit_exclusion: string | null;
+            exact: components["schemas"]["ReviewExactRead"] | null;
             /** Fen */
             fen: string;
             /** Is Owner Move */

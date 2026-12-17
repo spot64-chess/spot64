@@ -27,6 +27,7 @@
 .review-move__star { color: var(--meter-fair); }
 .review-move-note { flex: none; padding: 4px 12px; border-top: 1px solid var(--line); background: var(--surface) var(--tex-grain); }
 .review-move-note > p { max-width: 80ch; margin: 0; overflow-wrap: anywhere; }
+.review-move-note__exact { color: var(--ink); font-weight: 600; }
 
 .review-key-moments { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); align-items: stretch; gap: var(--space-4); }
 .review-key-moments > :is(h3, p, details) { grid-column: 1 / -1; margin: 0; }

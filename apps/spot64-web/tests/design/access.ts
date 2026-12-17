@@ -6,7 +6,7 @@ import { movePiece } from '../e2e/board';
 import { addDesignCourse, addExamplePack } from './course';
 import { designFoundations, FOUNDATIONS_TEST_MS, foundationsScreens, visitFoundations } from './foundations';
 import { settle } from './photo';
-import { asDesktopApp, seed, signIn, type Seed } from './seed';
+import { asDesktopApp, seed, seedEndgameReview, signIn, type Seed } from './seed';
 
 const test = base.extend<object, { data: Seed }>({
   data: [async ({ playwright }, use, info) => {
@@ -164,6 +164,15 @@ test('settings endgame tables', async ({ page, data }) => {
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(remove).toBeFocused();
+});
+
+test('review exact endgame', async ({ page }) => {
+  const { player, path } = await seedEndgameReview(page.request);
+  await signIn(page, player);
+  await page.goto(path);
+  await expect(page.getByText('Exact: winning → drawn')).toBeVisible();
+  await settle(page);
+  expect([...await motion(page), ...await lowContrast(page), ...await keyboard(page)]).toEqual([]);
 });
 
 for (const screen of foundationsScreens) {

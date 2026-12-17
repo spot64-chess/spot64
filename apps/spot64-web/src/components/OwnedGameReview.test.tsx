@@ -45,6 +45,48 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); localStorage.clear(); });
 
 describe('owned move-by-move review', () => {
+  it.each([
+    {
+      band: 'sound', before: 'win', after: 'draw', verdict: 'win_to_draw',
+      label: 'Exact: winning → drawn',
+      difference: "The endgame tables show this move gave away the win; the engine's estimate rated it sound.",
+    },
+    {
+      band: 'blunder', before: 'win', after: 'win', verdict: 'kept',
+      label: 'Exact: still winning',
+      difference: "The endgame tables show this move kept the result; the engine's estimate rated it a blunder.",
+    },
+    {
+      band: 'unscored', before: 'win', after: 'win_but_claimable_draw', verdict: 'win_to_draw',
+      label: 'Exact: winning → winning, but drawn if the fifty-move rule is claimed',
+      difference: null,
+    },
+  ] as const)('shows the exact $verdict verdict alongside a $band estimate', async ({ band, before, after, verdict, label, difference }) => {
+    const review = makeGameReview();
+    const move = review.moves[0];
+    move.band = band;
+    move.exact = {
+      before: { outcome: before, plies_to_zeroing: 23 },
+      after: { outcome: after, plies_to_zeroing: after === 'draw' ? null : 28 },
+      verdict,
+    };
+    vi.mocked(ApiClient.getGameReview).mockResolvedValue(review);
+    render(<AnalysisScreen gameId="game-1" initialPly={1} />);
+    const exact = await screen.findByText(label);
+    expect(exact).toBeVisible();
+    expect(screen.getByTestId('review-move-1')).toHaveAttribute('data-band', band);
+    if (difference) {
+      const sentence = screen.getByText(difference);
+      expect(sentence).toBeVisible();
+      expect(exact.compareDocumentPosition(sentence)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    } else {
+      expect(screen.queryByText(/The endgame tables show this move/)).not.toBeInTheDocument();
+    }
+    fireEvent.click(screen.getByTestId('review-move-2'));
+    expect(screen.queryByText(label)).not.toBeInTheDocument();
+    expect(screen.queryByText(/The endgame tables show this move/)).not.toBeInTheDocument();
+  });
+
   it('replays only the chosen sentence from before the move and restores the selected game ply', async () => {
     const review = makeGameReview();
     const move = review.moves[2];

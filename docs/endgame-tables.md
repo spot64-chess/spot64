@@ -62,3 +62,11 @@ The tables assume the halfmove clock is zero. Spot64 applies the board's clock a
 A capture or pawn move that keeps the win, and checkmate, end the count before the defender moves again, so the clock never changes them: a checkmated position is a `loss` with 0 plies, and a position with such a move or a mate in one is a `win` with 1 ply, whatever the clock.
 
 The result after a move is the result of the position it leads to, so an exact result never contradicts its moves: no move does better than it, and it is a win whenever a move wins. With every move settled, the best move's result is the position's, except that with the clock at 99 or more the player to move can claim instead of moving, so a lost position can be a claimable draw while every move loses. A position near the limit can still have no exact result while a move from it has one, when that move's result needed a further ply; Spot64 looks only one ply ahead, so a probe stays within one set of table lookups per legal move.
+
+## Game review
+
+Each move in `GET /v1/games/{game_id}/review` has an `exact` field with `before` and `after` results (both from the mover's side) and a `verdict`. Each result includes `outcome` and `plies_to_zeroing`. The field is `null` unless verified local tables can give both results. Review only probes positions with at most five pieces and no castling rights.
+
+For the verdict, both claimable outcomes count as draws with best play: a player who would lose can save the draw by claiming it. The `before` and `after` outcomes still distinguish a claimable draw from an outright draw. An unchanged result is `kept`, a better one is `improved`, and a worse one is `win_to_draw`, `draw_to_loss` or `win_to_loss`. In particular, giving the defender a draw claim changes a win to a draw for the verdict, even if the defender did not claim it in the game.
+
+Review computes this field on read. It describes what the tables prove about the positions, not how the game was adjudicated. It does not change stored scores, move bands, accuracy, band counts or reports.

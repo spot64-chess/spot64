@@ -2194,6 +2194,38 @@
         "title": "EvidenceReport",
         "type": "object"
       },
+      "ExactResult": {
+        "properties": {
+          "outcome": {
+            "enum": [
+              "win",
+              "win_but_claimable_draw",
+              "draw",
+              "loss_but_claimable_draw",
+              "loss"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "plies_to_zeroing": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plies To Zeroing"
+          }
+        },
+        "required": [
+          "outcome",
+          "plies_to_zeroing"
+        ],
+        "title": "ExactResult",
+        "type": "object"
+      },
       "ExpectedPuzzleState": {
         "additionalProperties": false,
         "properties": {
@@ -9616,6 +9648,35 @@
         "title": "ReviewComparisonRead",
         "type": "object"
       },
+      "ReviewExactRead": {
+        "description": "Table results from the mover's side, before and after the move.",
+        "properties": {
+          "after": {
+            "$ref": "#/components/schemas/ExactResult"
+          },
+          "before": {
+            "$ref": "#/components/schemas/ExactResult"
+          },
+          "verdict": {
+            "enum": [
+              "kept",
+              "improved",
+              "win_to_draw",
+              "draw_to_loss",
+              "win_to_loss"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "before",
+          "after",
+          "verdict"
+        ],
+        "title": "ReviewExactRead",
+        "type": "object"
+      },
       "ReviewGoodMomentRead": {
         "properties": {
           "explanation": {
@@ -9779,6 +9840,16 @@
             ],
             "title": "Credit Exclusion"
           },
+          "exact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewExactRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "fen": {
             "title": "Fen",
             "type": "string"
@@ -9868,6 +9939,7 @@
           "white_probability",
           "loss",
           "band",
+          "exact",
           "best_gap",
           "only_move",
           "is_owner_move",

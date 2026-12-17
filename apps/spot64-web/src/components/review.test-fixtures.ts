@@ -31,6 +31,7 @@ export function makeGameReview(overrides: Partial<GameReviewRead> = {}): GameRev
       before_probability: index === 4 ? null : 0.55,
       after_probability: index === 4 ? null : 0.5,
       white_probability: probabilities[index], loss: losses[index], band: bands[index], is_owner_move: played.color === 'w',
+      exact: null,
       best_gap: null, credit: null, credit_exclusion: null, only_move: null, sparring: null, sparring_eligible: false,
     };
   });

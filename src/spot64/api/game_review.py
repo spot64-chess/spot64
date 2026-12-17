@@ -1,5 +1,7 @@
 """Engine-free review projection; policy is computed from immutable fast inputs."""
 
+from __future__ import annotations
+
 from typing import Any, Literal
 from uuid import UUID
 
@@ -32,6 +34,14 @@ from spot64.learning.tolerance import (
     review_loss,
     win_probability,
 )
+from spot64.providers.engine.tablebase import (
+    EndgameTables,
+    ExactOutcome,
+    ExactResult,
+    Probe,
+    installed_tables,
+    other_side,
+)
 
 # A move is an only-move when it is the best line's first move and the second
 # line's win probability is lower by at least this much, both from the side to
@@ -39,6 +49,24 @@ from spot64.learning.tolerance import (
 # 40 real games (Stockfish 18, 10,000 nodes, MultiPV 2): 64 found only-moves,
 # 1.6 per game; a gap of 0.15 gave 3.1 per game and 0.50 gave 0.35.
 ONLY_MOVE_GAP = REVIEW_MISTAKE_LOSS
+
+ReviewExactVerdict = Literal["kept", "improved", "win_to_draw", "draw_to_loss", "win_to_loss"]
+# With best play the player facing defeat exercises any draw claim.
+_EXACT_RANK: dict[ExactOutcome, int] = {
+    "win": 1,
+    "win_but_claimable_draw": 0,
+    "draw": 0,
+    "loss_but_claimable_draw": 0,
+    "loss": -1,
+}
+
+
+class ReviewExactRead(BaseModel):
+    """Table results from the mover's side, before and after the move."""
+
+    before: ExactResult
+    after: ExactResult
+    verdict: ReviewExactVerdict
 
 
 class ReviewMoveRead(BaseModel):
@@ -53,6 +81,7 @@ class ReviewMoveRead(BaseModel):
     white_probability: float | None
     loss: float | None
     band: ReviewBand | None
+    exact: ReviewExactRead | None
     # Win probability of the best move minus the second-best, at the position
     # before this move; ``None`` when no second-line search exists.
     best_gap: float | None = None
@@ -275,6 +304,27 @@ def _good_moments(
     return [moment for _, moment in sorted(candidates, key=lambda item: item[0])[:3]]
 
 
+def _exact_move(before: Probe | None, reached: Probe | None) -> ReviewExactRead | None:
+    if not isinstance(before, ExactResult) or not isinstance(reached, ExactResult):
+        return None
+    after = other_side(reached)
+    assert isinstance(after, ExactResult)
+
+    start, end = _EXACT_RANK[before.outcome], _EXACT_RANK[after.outcome]
+    verdict: ReviewExactVerdict
+    if end == start:
+        verdict = "kept"
+    elif end > start:
+        verdict = "improved"
+    elif end == 0:
+        verdict = "win_to_draw"
+    elif start == 0:
+        verdict = "draw_to_loss"
+    else:
+        verdict = "win_to_loss"
+    return ReviewExactRead(before=before, after=after, verdict=verdict)
+
+
 def build_game_review(
     game: Game, session: Session, *, include_key_moments: bool = True
 ) -> GameReviewRead:
@@ -305,6 +355,18 @@ def build_game_review(
     initial_sparring_eligible = False
     credit_projection = project_move_credits(game, session)
     board = board_from(game.headers.get("FEN"))
+    tables: EndgameTables | None = None
+
+    def probe_position() -> Probe | None:
+        nonlocal tables
+        if board.occupied.bit_count() > 5 or board.castling_rights:
+            return None
+        if tables is None:
+            tables = installed_tables()
+        return tables.probe(board)
+
+    # The reached position of one ply is the source of the next.
+    before_probe = probe_position() if game.moves else None
     initial_fen = board.fen()
     initial_probability = rows[1].before_probability if 1 in rows else None
     initial_white_probability = (
@@ -325,6 +387,9 @@ def build_game_review(
         legal_history = legal_history and bool(move)
         san = board.san(move)
         board.push(move)
+        reached_probe = probe_position() if legal_history else None
+        exact = _exact_move(before_probe, reached_probe)
+        before_probe = reached_probe
         row = rows.get(ply)
         source = positions.get(row.source_position_id) if row else None
         reached = positions.get(row.reached_position_id) if row else None
@@ -378,6 +443,7 @@ def build_game_review(
                 else None,
                 loss=loss,
                 band=band,
+                exact=exact,
                 best_gap=best_gap,
                 only_move=is_only_move,
                 is_owner_move=is_owner,
