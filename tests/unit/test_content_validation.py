@@ -56,14 +56,14 @@ def test_endgame_catalog_is_tablebase_verified() -> None:
 def test_tablebase_validation_rejects_wdl_regression() -> None:
     assert (
         validate_tablebase_solution("k7/8/1QK5/8/8/8/8/8 w - - 0 1", ["b6c7"])
-        == "solution changes the tablebase WDL outcome"
+        == "solution changes the tablebase outcome"
     )
 
 
 def test_tablebase_validation_rejects_missing_data(tmp_path: Path) -> None:
     assert (
         validate_tablebase_solution("7k/8/8/8/8/8/Q3K3/8 w - - 0 1", ["e2e3"], tmp_path)
-        == "missing Syzygy tablebase file: KQvK.rtbw"
+        == "no exact tablebase result at the solution's start: not_covered"
     )
 
 
@@ -72,5 +72,5 @@ def test_tablebase_validation_rejects_corrupt_data(tmp_path: Path) -> None:
 
     assert (
         validate_tablebase_solution("7k/8/8/8/8/8/Q3K3/8 w - - 0 1", ["e2e3"], tmp_path)
-        == "unexpected checksum for Syzygy tablebase file: KQvK.rtbw"
+        == "no exact tablebase result at the solution's start: unverified"
     )
