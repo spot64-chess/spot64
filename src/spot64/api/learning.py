@@ -54,6 +54,7 @@ from spot64.learning.scheduling.session_state import load_player_session_state
 from spot64.learning.scheduling.spaced_repetition import ReviewSchedule
 from spot64.learning.tolerance import SOUND_MOVE_WIN_PROBABILITY_LOSS, review_loss, win_probability
 from spot64.learning.verification.verifier import (
+    ExactProofUnavailable,
     LessonVerificationError,
     verify_exact_lesson,
     verify_lesson,
@@ -200,6 +201,11 @@ def _reverify_persisted_lesson(
         verify_lesson(spec, analysis)
     except ObjectiveAnalysisUnavailable as error:
         used_fallback = error.used_fallback
+        opportunity.verification_status = "unavailable"
+        opportunity.verification_error = str(error)
+        return None, used_fallback
+    except ExactProofUnavailable as error:
+        # Checked again on a later read, once the tables are back.
         opportunity.verification_status = "unavailable"
         opportunity.verification_error = str(error)
         return None, used_fallback

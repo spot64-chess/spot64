@@ -13,7 +13,7 @@ from chess_lesson_spec import (
     VisualizationCommand,
 )
 
-from spot64.chess.analysis.exact_lesson_moves import exact_lesson_moves
+from spot64.chess.analysis.exact_lesson_moves import EXACT_MOVE_REASON, exact_lesson_moves
 from spot64.chess.analysis.models import EngineAnalysis
 from spot64.content.validate import validate_solution_line
 from spot64.learning.exercises.sound_moves import sound_moves
@@ -21,6 +21,14 @@ from spot64.learning.exercises.sound_moves import sound_moves
 
 class LessonVerificationError(Exception):
     pass
+
+
+class ExactProofUnavailable(LessonVerificationError):
+    """The endgame tables proved this lesson's answers but cannot be read now.
+
+    The lesson is not wrong: it waits for the tables instead of being judged
+    by the engine, whose tolerance its proved answers need not meet.
+    """
 
 
 def _verify_accepted_moves(
@@ -84,6 +92,8 @@ def verify_lesson(spec: LessonSpec, objective_analysis: EngineAnalysis | None = 
         if len(spec.interaction.solution) % 2 != 1:
             raise LessonVerificationError("Solution line must end on a solver move")
     elif verify_exact_lesson(spec, board) is None:
+        if any(move.reason == EXACT_MOVE_REASON for move in spec.interaction.accepted_moves):
+            raise ExactProofUnavailable("The endgame tables that proved this lesson are missing")
         if objective_analysis is None:
             raise LessonVerificationError("Engine verification requires objective analysis")
         if not spec.interaction.accepted_moves:
