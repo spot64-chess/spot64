@@ -46,3 +46,5 @@ Otherwise the probe says why there is no exact result:
 ### The fifty-move rule
 
 The tables assume the halfmove clock is zero. Spot64 applies the board's clock: a win stands only when the next capture or pawn move comes before the clock reaches 100 plies, when a draw can be claimed. The stored distance can be one ply shorter than the true one, so a win stands when the distance, one ply and the clock together are at most 100, becomes a claimable draw when the distance and the clock alone pass 100, and otherwise has no exact result. With a clock of zero the tables' own rounding never changes the outcome. A claimable draw is a draw only if a player claims it, as with every draw by the fifty-move rule.
+
+Checkmate ends the game before a draw can be claimed, so the clock never changes it: a checkmated position is a `loss` with 0 plies, and a position with mate in one is a `win` with 1 ply, whatever the clock.

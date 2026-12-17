@@ -92,6 +92,18 @@ def test_the_halfmove_clock_turns_a_win_into_a_claimable_draw(tables: EndgameTab
     assert isinstance(saved, ExactResult) and saved.outcome == "loss_but_claimable_draw"
 
 
+@pytest.mark.parametrize("clock", [0, 98, 99, 100])
+def test_mate_ends_the_game_before_any_draw_claim(tables: EndgameTables, clock: int) -> None:
+    # White mates with Qh8; nothing the clock says lets Black claim a draw first.
+    board = at_clock("k7/8/1K6/8/8/8/7Q/8 w - - 0 1", clock)
+    assert tables.probe(board) == ExactResult("win", 1)
+    mate = chess.Move.from_uci("h2h8")
+    assert tables.probe_moves(board)[mate] == ExactResult("win", 0)
+    board.push(mate)
+    assert board.is_checkmate()
+    assert tables.probe(board) == ExactResult("loss", 0)
+
+
 def test_the_tables_own_fifty_move_results_and_zero_clock() -> None:
     assert apply_halfmove_clock(1, 120, 0) == ExactResult("win_but_claimable_draw", 120)
     assert apply_halfmove_clock(-1, -105, 0) == ExactResult("loss_but_claimable_draw", 105)

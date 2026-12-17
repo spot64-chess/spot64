@@ -131,6 +131,16 @@ def file_matches(path: Path, entry: ManifestEntry) -> bool:
     return digest.hexdigest() == entry.sha256 and tail.hex() == entry.checksum
 
 
+def _mates_in_one(board: chess.Board) -> bool:
+    for move in board.legal_moves:
+        board.push(move)
+        mate = board.is_checkmate()
+        board.pop()
+        if mate:
+            return True
+    return False
+
+
 def _material(board: chess.Board) -> str:
     return chess.syzygy.normalize_tablename(chess.syzygy.calc_key(board))
 
@@ -173,6 +183,9 @@ class EndgameTables:
         """The exact result for the side to move, or why there is none."""
         if board.uci_variant != "chess" or not board.is_valid():
             return NoExactResult("not_standard")
+        # Mate ends the game before any draw claim, whatever the clock says.
+        if board.is_checkmate():
+            return ExactResult("loss", 0)
         if board.castling_rights:
             return NoExactResult("castling_rights")
         if board.occupied == board.kings:
@@ -194,6 +207,8 @@ class EndgameTables:
             return NoExactResult("missing_table")
         except OSError:
             return NoExactResult("unreadable")
+        if wdl == 2 and board.halfmove_clock and _mates_in_one(board):
+            return ExactResult("win", 1)
         return apply_halfmove_clock(wdl, dtz, board.halfmove_clock)
 
     def probe_moves(self, board: chess.Board) -> dict[chess.Move, Probe]:
