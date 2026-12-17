@@ -1,6 +1,33 @@
 // The one place that turns codes into words. Components call these instead of
 // formatting codes themselves; the spot64-ui/no-code-words lint rule enforces it.
 
+import type { GameMoveReviewRead } from './api/types';
+
+type ReviewExact = NonNullable<GameMoveReviewRead['exact']>;
+
+export const exactOutcomeWords: Record<ReviewExact['before']['outcome'], string> = {
+  win: 'winning',
+  win_but_claimable_draw: 'winning, but drawn if the fifty-move rule is claimed',
+  draw: 'drawn',
+  loss_but_claimable_draw: 'losing, but drawn if the fifty-move rule is claimed',
+  loss: 'losing',
+};
+
+export function exactReviewDisagreement(exact: ReviewExact, band: GameMoveReviewRead['band']): string | null {
+  if (exact.verdict === 'kept' && (band === 'mistake' || band === 'blunder')) {
+    return `The endgame tables show this move kept the result; the engine's estimate rated it a ${band === 'mistake' ? 'mistake' : 'blunder'}.`;
+  }
+  if (band !== 'sound') return null;
+  const change = exact.verdict === 'win_to_draw'
+    ? exact.after.outcome === 'win_but_claimable_draw'
+      ? 'let the defender claim a draw under the fifty-move rule'
+      : 'gave away the win'
+    : exact.verdict === 'draw_to_loss' ? 'gave away the draw'
+      : exact.verdict === 'win_to_loss' ? 'turned a win into a loss'
+        : null;
+  return change ? `The endgame tables show this move ${change}; the engine's estimate rated it sound.` : null;
+}
+
 export const FOUNDATIONS_TITLE = 'Foundations';
 export const FOUNDATIONS_DESCRIPTION = 'Learn basic chess ideas and test what you know';
 export const BUILTIN_PATH_LABEL = 'Spot64 foundations path';

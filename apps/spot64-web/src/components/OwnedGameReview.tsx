@@ -21,7 +21,7 @@ import { openBoardAnchor } from './useBoardFit';
 import { ReviewProbabilityGraph } from './ReviewProbabilityGraph';
 import { ReviewMoveExplanation } from './ReviewMoveExplanation';
 import { reviewTurningPoints } from './turningPoints';
-import { skillLabel } from '../labels';
+import { exactOutcomeWords, exactReviewDisagreement, skillLabel } from '../labels';
 import { gamePlayers } from './gameLabel';
 import { GameDeletionDialog } from './GameDeletionDialog';
 import './OwnedGameReview.css';
@@ -219,6 +219,8 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   };
 
   const selectedMove = review?.moves.find(move => move.ply === selected);
+  const exact = selectedMove?.exact;
+  const exactDifference = exact ? exactReviewDisagreement(exact, selectedMove.band) : null;
   const node = tree?.nodes[selected];
   const selectedFen = selectedMove?.fen ?? (selected === 0 ? review?.initial_fen : node?.fen);
   // The engine waits for the player: a review is read first, and its answers are found in the retry.
@@ -341,9 +343,15 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
           <section aria-label="Every game move" className="analysis-notation review-moves">
             <h3 className="visually-hidden">Move by move</h3>
             <NotationFrame fen={selectedFen!} showDisplayControls={false}
-              foot={<div className="review-move-note meta" aria-hidden="true"><p>{selectedMove
-              ? `${moveRole(review, selectedMove)}${selectedMove.is_owner_move ? `. ${creditText(selectedMove)}` : ''}`
-              : onGame ? `?! inaccuracy, ? mistake, ?? blunder, ${ONLY_MOVE_MARK} only move, ★ key moment` : 'A variation. Press ↑ to return to the game.'}</p></div>}>
+                  foot={<div className="review-move-note meta">
+                    {exact && <p className="review-move-note__exact">Exact: {exact.before.outcome === exact.after.outcome
+                      ? `still ${exactOutcomeWords[exact.after.outcome]}`
+                      : `${exactOutcomeWords[exact.before.outcome]} → ${exactOutcomeWords[exact.after.outcome]}`}</p>}
+                    {exactDifference && <p>{exactDifference}</p>}
+                    <p aria-hidden="true">{selectedMove
+                      ? `${moveRole(review, selectedMove)}${selectedMove.is_owner_move ? `. ${creditText(selectedMove)}` : ''}`
+                      : onGame ? `?! inaccuracy, ? mistake, ?? blunder, ${ONLY_MOVE_MARK} only move, ★ key moment` : 'A variation. Press ↑ to return to the game.'}</p>
+                  </div>}>
             <NotationPane tree={tree} selected={selected} onSelect={select} data-testid="review-move-list" aria-label="Game moves"
               extras={ply => {
                 const move = review.moves[ply - 1];
