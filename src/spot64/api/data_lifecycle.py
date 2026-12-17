@@ -2518,32 +2518,15 @@ def export_player_data(
 
 
 def _archive_review_schedule(data: dict[str, Any]) -> ReviewSchedule:
-    fsrs_fields = {"fsrs_state", "fsrs_step", "fsrs_stability", "fsrs_difficulty"}
-    legacy_fields = {"interval_days", "ease_factor"}
-    modern_fields = fsrs_fields | {"legacy_interval_days", "legacy_ease_factor"}
-    if modern_fields.intersection(data):
-        if not fsrs_fields.issubset(data) or legacy_fields.intersection(data):
-            raise ValueError("Incomplete or mixed FSRS schedule state")
-        if type(data["fsrs_state"]) is not int or (
-            data["fsrs_step"] is not None and type(data["fsrs_step"]) is not int
-        ):
-            raise ValueError("Invalid FSRS state or step")
-        values = dict(data)
-    else:
-        if not legacy_fields.issubset(data):
-            raise ValueError("Missing legacy schedule state")
-        values = {key: value for key, value in data.items() if key not in legacy_fields}
-        # No historical ratings can be inferred from an SM-2 interval/ease pair.
-        values.update(
-            fsrs_state=1,
-            fsrs_step=0,
-            fsrs_stability=None,
-            fsrs_difficulty=None,
-            legacy_interval_days=data["interval_days"],
-            legacy_ease_factor=data["ease_factor"],
-        )
-    if set(values) - set(ReviewSchedule.model_fields):
-        raise ValueError("Unknown schedule fields")
+    # Every released archive has scheduling state; the interval-and-ease rows of
+    # development builds before 0.1.0 are refused by read_archive as unknown fields.
+    if set(data) != set(ReviewSchedule.model_fields):
+        raise ValueError("Incomplete or unknown schedule fields")
+    if type(data["fsrs_state"]) is not int or (
+        data["fsrs_step"] is not None and type(data["fsrs_step"]) is not int
+    ):
+        raise ValueError("Invalid FSRS state or step")
+    values = dict(data)
     for key in (
         "fsrs_stability",
         "fsrs_difficulty",
