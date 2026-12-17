@@ -134,7 +134,7 @@ def test_composed_post_move_habit_evidence_roundtrips(
 ) -> None:
     archive, headers = _composed_archive(client, db_session)
     if not include_review_moves:
-        archive.pop("review_moves")
+        archive["review_moves"] = []
     if legacy:
         for proof in archive["evidence"]:
             proof["payload"].pop("before_fen", None)

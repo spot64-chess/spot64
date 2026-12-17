@@ -14,7 +14,6 @@ from sqlalchemy import event
 from sqlmodel import Session, SQLModel, select
 
 from spot64.api.app import app
-from spot64.api.data_lifecycle import ExportArchive
 from spot64.api.models import Player
 from spot64.chess.analysis.models import EngineAnalysis, GameMoveReview
 from spot64.chess.analysis.review import stage_game_review
@@ -619,22 +618,6 @@ def test_existing_foreign_or_conflicting_identity_is_never_overwritten(
     assert snapshot(db_session) == before
 
 
-def test_legacy_omission_never_synthesizes_attempts_from_custom_sessions(
-    client: TestClient, db_session: Session
-) -> None:
-    assert ExportArchive().sparring_attempts == []
-    headers = register(client, OWNER)
-    seed_graph(db_session)
-    archive = export(client, headers)
-    delete_owner(client, headers)
-    del archive["sparring_attempts"]
-    response = client.post("/v1/imports", json=archive, headers=headers)
-    assert response.status_code == 200, response.text
-    assert db_session.exec(select(SparringAttempt)).all() == []
-    assert len(db_session.exec(select(PlaySession)).all()) == 1
-    assert export(client, headers)["review_schedules"] == archive["review_schedules"]
-
-
 @pytest.mark.parametrize("completed", [False, True])
 def test_owned_export_delete_counts_and_reset_preserve_source_closure(
     client: TestClient, db_session: Session, completed: bool
@@ -730,7 +713,8 @@ def test_historical_declared_results_are_preserved_without_requalification(
         completed_at=(CREATED + timedelta(minutes=10)).isoformat(),
         result=result,
         outcome=outcome,
-        verification_status="externally-claimed-verification",
+        # An archive's claim of server verification is never trusted.
+        verification_status="verified",
     )
     play = archive["play_sessions"][0]
     play["status"] = "completed"

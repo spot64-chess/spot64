@@ -172,14 +172,6 @@ def test_tampered_resume_is_rejected(
     assert db_session.get(Player, "puzzle-owner") is None
 
 
-def test_old_archive_without_puzzle_fields(client: TestClient, db_session: Session) -> None:
-    archive, headers = _archive(client, db_session)
-    archive.pop("puzzle_runs")
-    archive.pop("puzzle_content_items")
-    archive["content_attempts"] = []
-    assert client.post("/v1/imports", json=archive, headers=headers).status_code == 200
-
-
 def test_export_and_delete_preserve_other_players_shared_puzzle(
     client: TestClient, db_session: Session
 ) -> None:

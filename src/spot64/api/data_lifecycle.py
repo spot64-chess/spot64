@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 from collections import Counter
 from datetime import UTC, date, datetime
+from json import JSONDecodeError
 from math import isclose, isfinite
 from sqlite3 import Connection as SQLiteConnection
 from typing import Any
@@ -12,7 +13,7 @@ import chess
 from anyio import from_thread
 from chess_lesson_spec import LessonSpec
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field, StrictInt, StrictStr, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, ValidationError
 from sqlalchemy import update
 from sqlmodel import Session, SQLModel, col, delete, select
 
@@ -39,7 +40,7 @@ from spot64.api.player_archive import (
     ARCHIVE_FORMAT,
     ARCHIVE_VERSION,
     ArchiveRefused,
-    check_envelope,
+    read_archive,
 )
 from spot64.chess.analysis.credit import MAX_POSITIVE_CREDITS_PER_GAME_SKILL, positive_move_proof
 from spot64.chess.analysis.credit_models import PositiveMoveCredit
@@ -131,8 +132,10 @@ class ExportRequest(BaseModel):
 
 class ExportArchive(BaseModel):
     # The format name and version, and the sections below, are described in
-    # spot64.api.player_archive. Archives from before format names (versions 0 to 2)
-    # omit `format`.
+    # spot64.api.player_archive. Import first upgrades an older archive to the
+    # current version there and refuses unknown or missing fields.
+    model_config = ConfigDict(extra="forbid")
+
     format: StrictStr | None = None
     # Archives from before versioning omit this and read as 0. Strict: an imported
     # `true` or `"2"` is rejected, not coerced (guardrail 19).
@@ -2692,27 +2695,57 @@ def _validate_schedule_review_archive(
                     raise ValueError("Schedule review does not match recorded transfer inputs")
 
 
-@router.post("/v1/imports")
+async def _archive_document(request: Request) -> dict[str, Any]:
+    """The import body as plain JSON.
+
+    A newer archive's sections may have changed shape, so the body is not parsed as
+    this version's archive before its version is read.
+    """
+    try:
+        document = await request.json()
+    except (JSONDecodeError, UnicodeDecodeError) as error:
+        raise HTTPException(status_code=400, detail="Invalid archive: not JSON") from error
+    if not isinstance(document, dict):
+        raise HTTPException(status_code=400, detail="Invalid archive: not a JSON object")
+    return document
+
+
+@router.post(
+    "/v1/imports",
+    # The documented shape is still the archive this version writes.
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "application/json": {"schema": {"$ref": "#/components/schemas/ExportArchive"}}
+            },
+        }
+    },
+)
 def import_player_data(
-    request: Request, archive: ExportArchive, session: Session = Depends(get_session)
+    request: Request,
+    document: dict[str, Any] = Depends(_archive_document),
+    session: Session = Depends(get_session),
 ) -> dict[str, str]:
-    if not archive.player:
+    player_data = document.get("player")
+    if not isinstance(player_data, dict) or not player_data:
         raise HTTPException(status_code=400, detail="Invalid archive: missing player data")
 
-    player_id = archive.player.get("id")
+    player_id = player_data.get("id")
     if not isinstance(player_id, str) or not player_id:
         raise HTTPException(status_code=400, detail="Invalid archive: missing player id")
-    if archive.credential_hash is None:
+    credential_hash = document.get("credential_hash")
+    if not isinstance(credential_hash, str):
         raise HTTPException(status_code=400, detail="Invalid archive: missing credential hash")
 
     token_hash = require_player_token(
         request,
         player_id,
         session,
-        expected_token_hash=archive.credential_hash,
+        expected_token_hash=credential_hash,
     )
     try:
-        check_envelope(archive.format, archive.archive_version)
+        archive = ExportArchive.model_validate(read_archive(document))
     except ArchiveRefused as error:
         raise HTTPException(status_code=400, detail=f"Invalid archive: {error}") from error
     existing = session.get(Player, player_id)

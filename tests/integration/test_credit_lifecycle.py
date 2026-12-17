@@ -13,7 +13,7 @@ from sqlalchemy import text
 from sqlmodel import Session, SQLModel, create_engine, select
 from starlette.requests import Request
 
-from spot64.api.data_lifecycle import ExportArchive, import_player_data
+from spot64.api.data_lifecycle import import_player_data
 from spot64.api.models import Player
 from spot64.chess.analysis.credit import CHECK_SKILL, positive_move_proof
 from spot64.chess.analysis.credit_models import PositiveMoveCredit
@@ -194,26 +194,6 @@ def test_credit_restore_preserves_evidence_without_reapplying_alpha(
     assert state.alpha == 3.0
 
 
-def test_old_archive_restores_unknown_assistance(
-    client: TestClient,
-    db_session: Session,
-    credit_archive: tuple[dict[str, Any], str],
-) -> None:
-    archive, token = credit_archive
-    archive.pop("positive_move_credits")
-    archive.pop("session_hint_reveals")
-    for play in archive["play_sessions"]:
-        play.pop("assistance_tracking_version")
-        play.pop("credit_analysis_status")
-    response = client.post("/v1/imports", json=archive, headers=_authorization(token))
-    assert response.status_code == 200
-    restored = db_session.get(PlaySession, UUID(archive["play_sessions"][0]["id"]))
-    assert restored is not None
-    assert restored.assistance_tracking_version is None
-    assert restored.credit_analysis_status is None
-    assert db_session.exec(select(PositiveMoveCredit)).all() == []
-
-
 @pytest.mark.parametrize(
     "field",
     [
@@ -335,19 +315,11 @@ def test_archive_cannot_attach_hints_to_another_players_session(
     assert db_session.exec(select(SessionHintReveal)).all() == []
 
 
-@pytest.mark.parametrize("legacy", [False, True])
 def test_credit_archive_restores_into_a_fresh_database(
     tmp_path: Path,
     credit_archive: tuple[dict[str, Any], str],
-    legacy: bool,
 ) -> None:
     archive, token = credit_archive
-    if legacy:
-        archive.pop("positive_move_credits")
-        archive.pop("session_hint_reveals")
-        for play in archive["play_sessions"]:
-            play.pop("assistance_tracking_version")
-            play.pop("credit_analysis_status")
     engine = create_engine(f"sqlite:///{tmp_path / 'fresh-restore.db'}")
     SQLModel.metadata.create_all(engine)
     request = Request(
@@ -357,16 +329,12 @@ def test_credit_archive_restores_into_a_fresh_database(
         }
     )
     with Session(engine) as session:
-        assert import_player_data(
-            request,
-            ExportArchive.model_validate(archive),
-            session=session,
-        ) == {"status": "imported"}
-        assert len(session.exec(select(PositiveMoveCredit)).all()) == (0 if legacy else 1)
-        assert len(session.exec(select(SessionHintReveal)).all()) == (0 if legacy else 1)
+        assert import_player_data(request, archive, session=session) == {"status": "imported"}
+        assert len(session.exec(select(PositiveMoveCredit)).all()) == 1
+        assert len(session.exec(select(SessionHintReveal)).all()) == 1
         play = session.get(PlaySession, UUID(archive["play_sessions"][0]["id"]))
         assert play is not None
-        assert play.assistance_tracking_version == (None if legacy else 1)
+        assert play.assistance_tracking_version == 1
         state = session.get(SkillState, (archive["player"]["id"], CHECK_SKILL))
         assert state is not None and state.alpha == 3.0
     engine.dispose()

@@ -15,6 +15,7 @@ from spot64.api.player_archive import (
     ARCHIVE_VERSION,
     FIRST_NAMED_VERSION,
     SCHEMA_PATH,
+    UPGRADES,
     ArchiveRefused,
     check_envelope,
     player_archive_schema,
@@ -108,3 +109,7 @@ def test_an_unsupported_envelope_is_refused_by_name(
 ) -> None:
     with pytest.raises(ArchiveRefused, match=re.escape(reason)):
         check_envelope(archive_format, version)
+
+
+def test_every_earlier_version_has_one_upgrade_step() -> None:
+    assert sorted(UPGRADES) == list(range(ARCHIVE_VERSION))

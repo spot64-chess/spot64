@@ -24,7 +24,7 @@ from spot64.content.puzzle_practice_models import (
 from spot64.content.puzzle_runs import PuzzleRun
 from spot64.learning.scheduling.spaced_repetition import ReviewSchedule
 from spot64.persistence.database import _migration_config
-from tests.integration.test_puzzle_lifecycle import _archive, puzzle_item, seed_puzzle_run
+from tests.integration.test_puzzle_lifecycle import puzzle_item, seed_puzzle_run
 from tests.integration.test_puzzle_practice_archive import _practice_archive
 
 PLAYER_ID = "mode-archive-owner"
@@ -164,34 +164,6 @@ def test_mode_archive_roundtrip_preserves_snapshots_and_unrated_history(
     assert db_session.exec(select(ReviewSchedule)).all() == []
     rating = db_session.get(PuzzleRating, PLAYER_ID)
     assert rating is not None and rating.rating == 1200 and rating.rated_count == 0
-
-
-@pytest.mark.parametrize("daily_history", [False, True])
-@pytest.mark.parametrize("fresh_catalog", [False, True])
-def test_archives_before_mode_table_restore_without_inventing_bindings(
-    client: TestClient,
-    db_session: Session,
-    daily_history: bool,
-    fresh_catalog: bool,
-) -> None:
-    archive, headers = (
-        _practice_archive(client, db_session) if daily_history else _archive(client, db_session)
-    )
-    archive.pop("puzzle_mode_bindings")
-    if fresh_catalog:
-        for data in archive["puzzle_content_items"]:
-            item = db_session.get(ContentItem, data["id"])
-            assert item is not None
-            db_session.delete(item)
-        db_session.commit()
-    response = client.post("/v1/imports", json=archive, headers=headers)
-    assert response.status_code == 200, response.text
-    db_session.expire_all()
-    assert db_session.exec(select(PuzzleModeBinding)).all() == []
-    assert len(db_session.exec(select(PuzzleRun)).all()) == len(archive["puzzle_runs"])
-    assert len(db_session.exec(select(PuzzleRatingEvent)).all()) == len(
-        archive["puzzle_rating_events"]
-    )
 
 
 @pytest.mark.parametrize("state", ["hinted", "failed", "abandoned", "active"])
