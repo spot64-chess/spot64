@@ -325,6 +325,10 @@ class TableDownloadJob:
             os.replace(part, self.directory / entry.name)
             stamps.record(verified_info, entry)
             stamps.save()
+        except httpx.ReadError:
+            # The shared transport wakes a stalled read by raising a read error.
+            self._check_cancel()
+            raise
         finally:
             part.unlink(missing_ok=True)
 
@@ -337,6 +341,7 @@ class TableDownloadJob:
         bytes_done = self._state.bytes_done
         resumed_bytes = bytes_done
         message = None
+        cancelled = False
 
         def report(in_flight: int, *, force: bool = False) -> None:
             nonlocal last_report
@@ -368,7 +373,7 @@ class TableDownloadJob:
                         bytes_done += entry.bytes
                         report(0, force=True)
         except _Cancelled:
-            pass
+            cancelled = True
         except TableOperationError as error:
             message = str(error)
         except httpx.HTTPError:
@@ -381,7 +386,7 @@ class TableDownloadJob:
         try:
             tables = tablebase.reload_installed_tables()
             snapshot = self._refresh(tables)
-            if message is None and not self._cancel.is_set():
+            if message is None and not cancelled:
                 if not snapshot.installed.complete or not self._check_installation(tables):
                     message = (
                         "The five-piece tables did not pass their check. Remove them and try again."
@@ -396,7 +401,6 @@ class TableDownloadJob:
             snapshot = self._state
             message = "Could not check the five-piece tables. Restart Spot64 and try again."
         with self._lock:
-            cancelled = self._cancel.is_set()
             self._publish_locked(
                 snapshot.model_copy(
                     update={

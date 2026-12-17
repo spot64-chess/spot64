@@ -176,6 +176,41 @@ def test_cancel_during_read_keeps_verified_files_and_rejects_competing_mutations
     assert requests == [*NAMES[:3], *NAMES[2:]]
 
 
+def test_cancel_after_last_verified_file_does_not_hide_success(
+    make_job: MakeJob, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    job, client = make_job(lambda request, _: _real_bytes(request))
+    reloading = threading.Event()
+    allow_reload = threading.Event()
+    reload_tables = tablebase.reload_installed_tables
+    check_installation = job._check_installation
+    checked = []
+
+    def reload_after_cancel() -> tablebase.EndgameTables:
+        reloading.set()
+        allow_reload.wait(3)
+        return reload_tables()
+
+    def check(tables: tablebase.EndgameTables) -> bool:
+        checked.append(tables.coverage)
+        return check_installation(tables)
+
+    monkeypatch.setattr(tablebase, "reload_installed_tables", reload_after_cancel)
+    monkeypatch.setattr(job, "_check_installation", check)
+    assert client.post(ENDPOINT).status_code == 202
+    try:
+        assert reloading.wait(3)
+        assert client.get(ENDPOINT).json()["files_done"] == len(NAMES)
+        assert client.delete(ENDPOINT).json()["status"] == "cancelling"
+    finally:
+        allow_reload.set()
+
+    state = _finished(job)
+    assert state.status == "succeeded"
+    assert state.installed.complete
+    assert len(checked) == 1
+
+
 def test_disk_space_refusal_uses_only_remaining_bytes(
     make_job: MakeJob, monkeypatch: pytest.MonkeyPatch
 ) -> None:
