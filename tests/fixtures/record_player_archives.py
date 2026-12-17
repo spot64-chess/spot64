@@ -1,0 +1,128 @@
+"""Record player archives written by the code of released Spot64 versions.
+
+Run from the repository root with:
+    uv run python tests/fixtures/record_player_archives.py [RELEASE ...]
+
+For each release (default: all of ``RELEASES``) it checks out the release tag in a
+temporary worktree, and runs that release's own lifecycle tests in its own locked
+environment with the ``player_archive_capture`` plugin. The plugin saves the first
+archive each test run exports, so every archive is written by the release's own
+code, from data the release's own tests seed. The files go to
+``tests/fixtures/player_archives/<release>/<test file>.json``; tests never run the
+old releases.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+FIXTURES = ROOT / "tests/fixtures/player_archives"
+PLUGIN = Path(__file__).with_name("player_archive_capture.py")
+REGENERATE = "uv run python tests/fixtures/record_player_archives.py"
+
+# 0.1.0, 0.2.0 and 0.3.0 write version 0 (no `archive_version`): the first release,
+# the first Stable and the latest Stable. 0.3.5 is the last version 0, 0.3.8 the
+# last version 1 and 0.3.9 the first version 2.
+RELEASES = ("0.1.0", "0.2.0", "0.3.0", "0.3.5", "0.3.8", "0.3.9")
+# Between them these fill every archive section; a test file a release does not
+# have is skipped for that release.
+TESTS = (
+    "tests/integration/test_data_lifecycle_completeness.py::"
+    "test_complete_lifecycle_roundtrip_has_no_player_residual_rows",
+    "tests/integration/test_habit_archive.py",
+    "tests/integration/test_habit_evidence_archive.py",
+    "tests/integration/test_play_clock_lifecycle.py",
+    "tests/integration/test_credit_lifecycle.py",
+    "tests/integration/test_repertoire.py",
+    "tests/integration/test_checkpoint_progress_lifecycle.py",
+)
+
+
+def _git(*args: str, cwd: Path = ROOT) -> str:
+    return subprocess.run(
+        ["git", *args], cwd=cwd, check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+def record_release(release: str) -> list[Path]:
+    tag = f"v{release}"
+    commit = _git("rev-parse", f"{tag}^{{commit}}")
+    target = FIXTURES / release
+    if target.exists():
+        shutil.rmtree(target)
+    target.mkdir(parents=True)
+    written: list[Path] = []
+    with tempfile.TemporaryDirectory(prefix=f"spot64-archive-{release}-") as scratch:
+        checkout = Path(scratch) / "checkout"
+        plugins = Path(scratch) / "plugins"
+        plugins.mkdir()
+        shutil.copy(PLUGIN, plugins / PLUGIN.name)
+        _git("worktree", "add", "--detach", str(checkout), commit)
+        try:
+            for test in TESTS:
+                test_file = test.split("::", 1)[0]
+                if not (checkout / test_file).exists():
+                    continue
+                capture = Path(scratch) / "capture.json"
+                capture.unlink(missing_ok=True)
+                env = {
+                    key: value
+                    for key, value in os.environ.items()
+                    if key not in {"VIRTUAL_ENV", "PYTHONPATH"} and not key.startswith("SPOT64_")
+                }
+                env |= {"PYTHONPATH": str(plugins), "SPOT64_ARCHIVE_FIXTURE": str(capture)}
+                subprocess.run(
+                    [
+                        "uv",
+                        "run",
+                        "--frozen",
+                        "--quiet",
+                        "pytest",
+                        "-q",
+                        "-p",
+                        "no:cacheprovider",
+                        "-p",
+                        PLUGIN.stem,
+                        test,
+                    ],
+                    cwd=checkout,
+                    env=env,
+                    check=True,
+                    stdout=subprocess.DEVNULL,
+                )
+                if not capture.exists():
+                    raise RuntimeError(f"{tag} {test} exported no player archive")
+                record = json.loads(capture.read_text(encoding="utf-8"))
+                fixture = target / f"{Path(test_file).stem}.json"
+                fixture.write_text(
+                    json.dumps(
+                        {"release": release, "commit": commit, **record},
+                        indent=1,
+                        sort_keys=True,
+                        ensure_ascii=False,
+                    )
+                    + "\n",
+                    encoding="utf-8",
+                    newline="\n",
+                )
+                written.append(fixture)
+        finally:
+            _git("worktree", "remove", "--force", str(checkout))
+    return written
+
+
+def main(releases: list[str]) -> None:
+    for release in releases or RELEASES:
+        for fixture in record_release(release):
+            print(fixture.relative_to(ROOT))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
