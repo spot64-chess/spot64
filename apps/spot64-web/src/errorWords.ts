@@ -47,6 +47,8 @@ export function startupDetails(failure: StartupFailure): string {
 
 const codeAdvice: Record<string, string> = {
   duplicate_game: 'Open the copy already in your games.',
+  endgame_table_files: 'Check that Spot64 can change files in its data folder and try again.',
+  endgame_table_space: 'There is not enough free space. Free some disk space and try again.',
   engine_capability_unavailable: 'Choose an engine profile that supports this feature.',
   lesson_attempt_limit_reached: 'Review the lesson or choose another one.',
   variant_not_covered: 'Choose a game with standard chess rules.',

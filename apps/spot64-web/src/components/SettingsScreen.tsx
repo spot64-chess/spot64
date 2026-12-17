@@ -1,5 +1,6 @@
 import { FeedbackPanel } from './FeedbackPanel';
 import { PuzzleLibraryPanel } from './PuzzleImport';
+import { EndgameTablesPanel } from './EndgameTables';
 import { UpdatesPanel } from './Updates';
 import { ProgressReset } from './ProgressReset';
 import { LocalExplanationSettings } from './LocalExplanationSettings';
@@ -45,7 +46,7 @@ const STONE_BOARDS = BOARD_THEMES.filter((option) => option.material === 'stone'
 // Each label is its section's heading, so the index and the page use the same words.
 const SECTIONS: [group: string, links: [label: string, id: string][]][] = [
   ['Your table', [['Appearance', 'settings-appearance'], ['Chessboard', 'settings-chessboard'], ['Moves and notation', 'settings-moves'], ['Sound and position health', 'settings-play']]],
-  ['The app', [['Puzzle library', 'puzzle-library'], ['Updates', 'app-updates'], ['Explanations', 'settings-explanations']]],
+  ['The app', [['Puzzle library', 'puzzle-library'], ['Endgame tables', 'endgame-tables'], ['Updates', 'app-updates'], ['Explanations', 'settings-explanations']]],
   ['Your record', [['Display name', 'settings-name'], ['Share with a coach', 'settings-coach-sharing'], ['Reset learning progress', 'settings-reset'], ['Send feedback', 'settings-feedback'], ['About and licences', 'settings-about']]],
 ];
 
@@ -210,6 +211,7 @@ export function SettingsScreen() {
         </div>
       </Panel>
       <PuzzleLibraryPanel />
+      <EndgameTablesPanel />
       <UpdatesPanel />
       <LocalExplanationSettings />
       <PlayerNameSettings />
