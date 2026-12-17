@@ -162,7 +162,8 @@ ARCHIVE_SECTIONS: dict[str, ArchiveSection] = {
 ENVELOPE_FIELDS = ("format", "archive_version", "timed_session_ids", "credential_hash")
 # Written by every version for people reading the file; import ignores its text.
 NOTICE_FIELD = "lesson_pack_notice"
-# Lesson opportunities written before 0.3.4 have no recorded explanation outcome.
+# Lesson opportunities gained these in 0.3.2 (digest), 0.3.4 (outcome, reason and
+# model) and 0.3.5 (sentence proofs).
 EXPLANATION_FIELDS = (
     "explanation_digest",
     "explanation_sentence_proofs",
@@ -199,9 +200,11 @@ def _upgrade_0_to_1(archive: dict[str, Any]) -> None:
     opportunities = archive.get("lesson_opportunities")
     if isinstance(opportunities, list):
         for opportunity in opportunities:
-            # Before 0.3.4 no outcome was recorded, which is not `not_attempted`.
-            if isinstance(opportunity, dict) and opportunity.keys().isdisjoint(EXPLANATION_FIELDS):
-                opportunity.update(dict.fromkeys(EXPLANATION_FIELDS))
+            # The fields arrived in 0.3.2, 0.3.4 and 0.3.5; one an archive lacks was
+            # not recorded, which for the outcome is not `not_attempted`.
+            if isinstance(opportunity, dict):
+                for field in EXPLANATION_FIELDS:
+                    opportunity.setdefault(field, None)
 
 
 def _upgrade_1_to_2(archive: dict[str, Any]) -> None:
@@ -280,13 +283,8 @@ def _check_complete(archive: dict[str, Any]) -> None:
             _check_record(name, section, value)
 
 
-def read_archive(document: dict[str, Any]) -> dict[str, Any]:
-    """Check the envelope, upgrade an older archive in place and check it is complete.
-
-    The result is an archive of the current version. Only the upgrade steps fill in
-    anything; a field or section they do not add must be present, and an unknown one
-    is refused.
-    """
+def check_document_envelope(document: dict[str, Any]) -> int:
+    """Refuse a document by its format name and version alone; return the version."""
     archive_format = document.get("format")
     if archive_format is not None and not isinstance(archive_format, str):
         raise ArchiveRefused("format must be text")
@@ -294,6 +292,17 @@ def read_archive(document: dict[str, Any]) -> dict[str, Any]:
     if type(version) is not int or version < 0:
         raise ArchiveRefused("archive_version must be a whole number")
     check_envelope(archive_format, version)
+    return version
+
+
+def read_archive(document: dict[str, Any]) -> dict[str, Any]:
+    """Check the envelope, upgrade an older archive in place and check it is complete.
+
+    The result is an archive of the current version. Only the upgrade steps fill in
+    anything; a field or section they do not add must be present, and an unknown one
+    is refused.
+    """
+    version = check_document_envelope(document)
     for step in range(version, ARCHIVE_VERSION):
         UPGRADES[step](document)
         document["archive_version"] = step + 1
