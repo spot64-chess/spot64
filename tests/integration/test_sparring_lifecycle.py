@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from collections.abc import Generator
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
@@ -33,6 +32,7 @@ from spot64.learning.scheduling.spaced_repetition import (
 from spot64.learning.sparring import SparringAttempt, source_item_id
 from spot64.persistence.database import create_database_engine, get_session
 from spot64.providers.stockfish.adapter import StockfishConfig
+from tests.integration.database_snapshot import snapshot
 
 OWNER = "sparring-lifecycle-owner"
 OTHER = "sparring-lifecycle-other"
@@ -184,17 +184,6 @@ def delete_owner(client: TestClient, headers: dict[str, str]) -> dict[str, Any]:
     )
     assert response.status_code == 200, response.text
     return response.json()["affected_rows"]
-
-
-def snapshot(session: Session) -> dict[str, list[str]]:
-    session.expire_all()
-    return {
-        str(table): sorted(
-            json.dumps(dict(row), sort_keys=True, default=str)
-            for row in session.connection().execute(table.select()).mappings()
-        )
-        for table in SQLModel.metadata.sorted_tables
-    }
 
 
 @pytest.mark.parametrize("ordinary_resigned", [False, True])

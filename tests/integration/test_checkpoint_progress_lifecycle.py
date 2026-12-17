@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session, col, select
 
 from spot64.api.models import Player, PlayerCredential
+from spot64.api.player_archive import ARCHIVE_VERSION
 from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosition
 
 OWNER = "checkpoint-owner"
@@ -116,7 +117,7 @@ def test_checkpoint_export_delete_restore_and_reset(
     expected = _records(db_session, OWNER)
     other = _records(db_session, OTHER)
     archive = _export(client, seeded)
-    assert archive["archive_version"] == 2
+    assert archive["archive_version"] == ARCHIVE_VERSION
     for field in (ATTEMPTS, POSITIONS):
         assert len(expected[field]) == 4
         assert archive[field] == expected[field]
@@ -154,7 +155,9 @@ def test_version_one_archive_without_checkpoint_fields_still_imports(
     headers = _register(client, OWNER)
     archive = _export(client, headers)
     assert _delete(client, headers, dry_run=False)["player"] == 1
+    # Version 1 archives have no format name and no checkpoint sections.
     archive["archive_version"] = 1
+    del archive["format"]
     del archive[ATTEMPTS], archive[POSITIONS]
     response = client.post("/v1/imports", json=archive, headers=headers)
     assert response.status_code == 200, response.text
@@ -165,7 +168,11 @@ def test_version_one_archive_without_checkpoint_fields_still_imports(
 @pytest.mark.parametrize(
     ("table", "change", "message"),
     [
-        (None, {"archive_version": 3}, "newer version of Spot64 (archive format 3)"),
+        (
+            None,
+            {"archive_version": ARCHIVE_VERSION + 1},
+            f"newer version of Spot64 (archive format {ARCHIVE_VERSION + 1})",
+        ),
         (ATTEMPTS, {"extra": True}, "malformed checkpoint fields"),
         (POSITIONS, {"extra": True}, "malformed checkpoint fields"),
         (ATTEMPTS, "retry_from", "malformed checkpoint fields"),

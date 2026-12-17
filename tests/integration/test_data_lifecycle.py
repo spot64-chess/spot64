@@ -4,12 +4,13 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
-from spot64.api.data_lifecycle import ARCHIVE_VERSION
 from spot64.api.models import DeletionAudit, Player, PlayerCredential, PlayerProfile
+from spot64.api.player_archive import ARCHIVE_FORMAT, ARCHIVE_VERSION
 from spot64.chess.analysis.models import AnalysisJob, EngineAnalysis, PersistedLessonOpportunity
 from spot64.chess.games.models import Game, PlaySession
 from spot64.chess.positions.models import Position
 from spot64.coach.models import CoachStudentLink
+from tests.integration.database_snapshot import snapshot
 
 
 def create_game_records(
@@ -222,6 +223,40 @@ def test_import_refuses_an_archive_from_a_newer_format(
     assert db_session.get(Player, player_id) is None
 
 
+def test_export_names_the_player_archive_format(client: TestClient, db_session: Session) -> None:
+    archive, _ = export_then_delete_player_data(client, db_session, "named-archive-format")
+
+    assert archive["format"] == ARCHIVE_FORMAT
+    assert archive["archive_version"] == ARCHIVE_VERSION
+
+
+@pytest.mark.parametrize(
+    ("change", "detail"),
+    [
+        ({"format": "spot64-lesson-pack"}, "this file is not a Spot64 player archive"),
+        (
+            {"format": None},
+            f"archive format {ARCHIVE_VERSION} must name its format",
+        ),
+        ({"archive_version": 2}, "archive format 2 has no format name"),
+    ],
+)
+def test_import_refuses_a_file_whose_format_name_does_not_fit(
+    client: TestClient, db_session: Session, change: dict[str, object], detail: str
+) -> None:
+    player_id = "unfitting-archive-format"
+    archive, access_token = export_then_delete_player_data(client, db_session, player_id)
+    archive.update(change)
+    before = snapshot(db_session)
+
+    response = client.post("/v1/imports", json=archive, headers=authorization_header(access_token))
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == f"Invalid archive: {detail}"
+    assert snapshot(db_session) == before
+    assert db_session.get(Player, player_id) is None
+
+
 @pytest.mark.parametrize("version", [True, "2", 1.0, -1])
 def test_import_rejects_an_archive_format_that_is_not_a_whole_number(
     client: TestClient, db_session: Session, version: object
@@ -255,11 +290,14 @@ def test_import_accepts_an_archive_up_to_its_own_format(
 ) -> None:
     player_id = f"archive-format-{version}"
     archive, access_token = export_then_delete_player_data(client, db_session, player_id)
-    # An archive from before versioning has no archive_version at all.
+    # An archive from before versioning has no archive_version at all, and archives
+    # from before format names have no format.
     if version is None:
         archive.pop("archive_version")
     else:
         archive["archive_version"] = version
+    if version != ARCHIVE_VERSION:
+        archive.pop("format")
 
     response = client.post("/v1/imports", json=archive, headers=authorization_header(access_token))
 

@@ -2696,6 +2696,17 @@
             "title": "Evidence",
             "type": "array"
           },
+          "format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
+          },
           "games": {
             "items": {
               "additionalProperties": true,

@@ -1,0 +1,3631 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "AnalysisJob": {
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "game_id": {
+          "format": "uuid",
+          "title": "Game Id",
+          "type": "string"
+        },
+        "status": {
+          "default": "pending",
+          "title": "Status",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "completed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Completed At"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        }
+      },
+      "required": [
+        "id",
+        "game_id",
+        "status",
+        "created_at",
+        "completed_at",
+        "error"
+      ],
+      "title": "AnalysisJob",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "CheckpointAttempt": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "pack_id": {
+          "title": "Pack Id",
+          "type": "string"
+        },
+        "pack_version": {
+          "title": "Pack Version",
+          "type": "string"
+        },
+        "pack_sha256": {
+          "title": "Pack Sha256",
+          "type": "string"
+        },
+        "unit_id": {
+          "title": "Unit Id",
+          "type": "string"
+        },
+        "state": {
+          "default": "open",
+          "title": "State",
+          "type": "string"
+        },
+        "positions": {
+          "title": "Positions",
+          "type": "integer"
+        },
+        "review": {
+          "title": "Review",
+          "type": "integer"
+        },
+        "pass_mark": {
+          "title": "Pass Mark",
+          "type": "integer"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Finished At"
+        },
+        "retry_from": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retry From"
+        }
+      },
+      "required": [
+        "id",
+        "player_id",
+        "pack_id",
+        "pack_version",
+        "pack_sha256",
+        "unit_id",
+        "state",
+        "positions",
+        "review",
+        "pass_mark",
+        "started_at",
+        "finished_at",
+        "retry_from"
+      ],
+      "title": "CheckpointAttempt",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "CheckpointPosition": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "attempt_id": {
+          "title": "Attempt Id",
+          "type": "string"
+        },
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "position": {
+          "title": "Position",
+          "type": "integer"
+        },
+        "page_id": {
+          "title": "Page Id",
+          "type": "string"
+        },
+        "review": {
+          "title": "Review",
+          "type": "boolean"
+        },
+        "position_key": {
+          "title": "Position Key",
+          "type": "string"
+        },
+        "concepts": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Concepts",
+          "type": "array"
+        },
+        "served_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Served At"
+        },
+        "answered_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Answered At"
+        },
+        "move": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Move"
+        },
+        "verdict": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Verdict"
+        }
+      },
+      "required": [
+        "id",
+        "attempt_id",
+        "player_id",
+        "position",
+        "page_id",
+        "review",
+        "position_key",
+        "concepts",
+        "served_at",
+        "answered_at",
+        "move",
+        "verdict"
+      ],
+      "title": "CheckpointPosition",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "CoachStudentLink": {
+      "properties": {
+        "coach_id": {
+          "title": "Coach Id",
+          "type": "string"
+        },
+        "student_id": {
+          "title": "Student Id",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "coach_id",
+        "student_id",
+        "created_at"
+      ],
+      "title": "CoachStudentLink",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "ContentAttempt": {
+      "description": "Learner response to a content item decision.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Session Id"
+        },
+        "item_id": {
+          "title": "Item Id",
+          "type": "string"
+        },
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        },
+        "completed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Completed At"
+        },
+        "success": {
+          "default": false,
+          "title": "Success",
+          "type": "boolean"
+        },
+        "hint_assisted": {
+          "default": false,
+          "title": "Hint Assisted",
+          "type": "boolean"
+        },
+        "response_payload": {
+          "additionalProperties": true,
+          "title": "Response Payload",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "session_id",
+        "item_id",
+        "player_id",
+        "started_at",
+        "completed_at",
+        "success",
+        "hint_assisted",
+        "response_payload"
+      ],
+      "title": "ContentAttempt",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "ContentItem": {
+      "description": "Structured chess content (opening, tactic, endgame, famous game)\nwith versioning, provenance, licence, and skill-mapping metadata.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "domain": {
+          "title": "Domain",
+          "type": "string"
+        },
+        "version": {
+          "default": "1.0",
+          "title": "Version",
+          "type": "string"
+        },
+        "payload": {
+          "additionalProperties": true,
+          "title": "Payload",
+          "type": "object"
+        },
+        "provenance": {
+          "description": "Source of the content (e.g., Lichess puzzle DB, specific game, author)",
+          "title": "Provenance",
+          "type": "string"
+        },
+        "licence": {
+          "description": "Licence of the content (e.g., CC0, CC BY-SA 4.0)",
+          "title": "Licence",
+          "type": "string"
+        },
+        "skill_mapping": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "Mapping of skill codes to their importance/weight in this item",
+          "title": "Skill Mapping",
+          "type": "object"
+        },
+        "difficulty_estimate": {
+          "default": 1500.0,
+          "title": "Difficulty Estimate",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "domain",
+        "version",
+        "payload",
+        "provenance",
+        "licence",
+        "skill_mapping",
+        "difficulty_estimate"
+      ],
+      "title": "ContentItem",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "EngineAnalysis": {
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "position_id": {
+          "format": "uuid",
+          "title": "Position Id",
+          "type": "string"
+        },
+        "config": {
+          "additionalProperties": true,
+          "title": "Config",
+          "type": "object"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "raw_result": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Raw Result",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "position_id",
+        "config",
+        "created_at",
+        "raw_result"
+      ],
+      "title": "EngineAnalysis",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "Evidence": {
+      "properties": {
+        "evidence_id": {
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "position_id": {
+          "title": "Position Id",
+          "type": "string"
+        },
+        "engine_analysis_id": {
+          "title": "Engine Analysis Id",
+          "type": "string"
+        },
+        "claim": {
+          "title": "Claim",
+          "type": "string"
+        },
+        "payload": {
+          "additionalProperties": true,
+          "title": "Payload",
+          "type": "object"
+        },
+        "producer": {
+          "additionalProperties": true,
+          "title": "Producer",
+          "type": "object"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "kind",
+        "position_id",
+        "engine_analysis_id",
+        "claim",
+        "payload",
+        "producer"
+      ],
+      "title": "Evidence",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "Game": {
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "pgn": {
+          "title": "Pgn",
+          "type": "string"
+        },
+        "headers": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Headers",
+          "type": "object"
+        },
+        "moves": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Moves",
+          "type": "array"
+        },
+        "white": {
+          "default": "Unknown",
+          "title": "White",
+          "type": "string"
+        },
+        "black": {
+          "default": "Unknown",
+          "title": "Black",
+          "type": "string"
+        },
+        "result": {
+          "default": "*",
+          "title": "Result",
+          "type": "string"
+        },
+        "date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Date"
+        },
+        "owner_color": {
+          "anyOf": [
+            {
+              "enum": [
+                "white",
+                "black"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Owner Color"
+        },
+        "owner_player_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Owner Player Id"
+        }
+      },
+      "required": [
+        "id",
+        "created_at",
+        "pgn",
+        "headers",
+        "moves",
+        "white",
+        "black",
+        "result",
+        "date",
+        "owner_color",
+        "owner_player_id"
+      ],
+      "title": "Game",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "GameMoveReview": {
+      "description": "Immutable fast-pass inputs, identified by occurrence rather than FEN.",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "game_id": {
+          "format": "uuid",
+          "title": "Game Id",
+          "type": "string"
+        },
+        "ply": {
+          "title": "Ply",
+          "type": "integer"
+        },
+        "source_position_id": {
+          "format": "uuid",
+          "title": "Source Position Id",
+          "type": "string"
+        },
+        "reached_position_id": {
+          "format": "uuid",
+          "title": "Reached Position Id",
+          "type": "string"
+        },
+        "before_analysis_id": {
+          "format": "uuid",
+          "title": "Before Analysis Id",
+          "type": "string"
+        },
+        "after_analysis_id": {
+          "format": "uuid",
+          "title": "After Analysis Id",
+          "type": "string"
+        },
+        "move_uci": {
+          "title": "Move Uci",
+          "type": "string"
+        },
+        "san": {
+          "title": "San",
+          "type": "string"
+        },
+        "mover": {
+          "title": "Mover",
+          "type": "string"
+        },
+        "before_probability": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Before Probability"
+        },
+        "after_probability": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "After Probability"
+        },
+        "before_terminal": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Before Terminal"
+        },
+        "after_terminal": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "After Terminal"
+        }
+      },
+      "required": [
+        "id",
+        "game_id",
+        "ply",
+        "source_position_id",
+        "reached_position_id",
+        "before_analysis_id",
+        "after_analysis_id",
+        "move_uci",
+        "san",
+        "mover",
+        "before_probability",
+        "after_probability",
+        "before_terminal",
+        "after_terminal"
+      ],
+      "title": "GameMoveReview",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "HabitCredit": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "utc_day": {
+          "title": "Utc Day",
+          "type": "string"
+        },
+        "source_kind": {
+          "title": "Source Kind",
+          "type": "string"
+        },
+        "source_id": {
+          "title": "Source Id",
+          "type": "string"
+        },
+        "source_key": {
+          "title": "Source Key",
+          "type": "string"
+        },
+        "source_epd": {
+          "title": "Source Epd",
+          "type": "string"
+        },
+        "completed_at": {
+          "format": "date-time",
+          "title": "Completed At",
+          "type": "string"
+        },
+        "policy_version": {
+          "default": "habit-v1",
+          "title": "Policy Version",
+          "type": "string"
+        },
+        "trust_snapshot": {
+          "additionalProperties": true,
+          "title": "Trust Snapshot",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "player_id",
+        "utc_day",
+        "source_kind",
+        "source_id",
+        "source_key",
+        "source_epd",
+        "completed_at",
+        "policy_version",
+        "trust_snapshot"
+      ],
+      "title": "HabitCredit",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "HabitDay": {
+      "properties": {
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "utc_day": {
+          "title": "Utc Day",
+          "type": "string"
+        },
+        "goal": {
+          "title": "Goal",
+          "type": "integer"
+        },
+        "policy_version": {
+          "default": "habit-v1",
+          "title": "Policy Version",
+          "type": "string"
+        },
+        "met_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Met At"
+        }
+      },
+      "required": [
+        "player_id",
+        "utc_day",
+        "goal",
+        "policy_version",
+        "met_at"
+      ],
+      "title": "HabitDay",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "HabitGoal": {
+      "properties": {
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "effective_day": {
+          "title": "Effective Day",
+          "type": "string"
+        },
+        "goal": {
+          "minimum": 1,
+          "title": "Goal",
+          "type": "integer"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "player_id",
+        "effective_day",
+        "goal",
+        "created_at"
+      ],
+      "title": "HabitGoal",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "HabitPolicy": {
+      "properties": {
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "policy_version": {
+          "default": "habit-v1",
+          "title": "Policy Version",
+          "type": "string"
+        },
+        "effective_at": {
+          "format": "date-time",
+          "title": "Effective At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "player_id",
+        "policy_version",
+        "effective_at"
+      ],
+      "title": "HabitPolicy",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "LessonAttempt": {
+      "description": "A player submission against a generated lesson or local opening mission.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "session_id": {
+          "title": "Session Id",
+          "type": "string"
+        },
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "lesson_id": {
+          "title": "Lesson Id",
+          "type": "string"
+        },
+        "source_kind": {
+          "title": "Source Kind",
+          "type": "string"
+        },
+        "opportunity_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Opportunity Id"
+        },
+        "submitted_move": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Submitted Move"
+        },
+        "elapsed_ms": {
+          "minimum": 0,
+          "title": "Elapsed Ms",
+          "type": "integer"
+        },
+        "hints_used": {
+          "minimum": 0,
+          "title": "Hints Used",
+          "type": "integer"
+        },
+        "success": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Success"
+        },
+        "grading_status": {
+          "title": "Grading Status",
+          "type": "string"
+        },
+        "profile_update_result": {
+          "title": "Profile Update Result",
+          "type": "string"
+        },
+        "completed_at": {
+          "format": "date-time",
+          "title": "Completed At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "session_id",
+        "player_id",
+        "lesson_id",
+        "source_kind",
+        "opportunity_id",
+        "submitted_move",
+        "elapsed_ms",
+        "hints_used",
+        "success",
+        "grading_status",
+        "profile_update_result",
+        "completed_at"
+      ],
+      "title": "LessonAttempt",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "MeasurementPoint": {
+      "description": "The three observations needed to distinguish transfer from memorization.",
+      "enum": [
+        "pre_test",
+        "immediate_post_test",
+        "delayed_test"
+      ],
+      "title": "MeasurementPoint",
+      "type": "string"
+    },
+    "PatternAward": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "target_id": {
+          "title": "Target Id",
+          "type": "string"
+        },
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "policy_version": {
+          "default": "habit-v1",
+          "title": "Policy Version",
+          "type": "string"
+        },
+        "window_start": {
+          "title": "Window Start",
+          "type": "string"
+        },
+        "game_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Game Ids",
+          "type": "array"
+        },
+        "awarded_at": {
+          "format": "date-time",
+          "title": "Awarded At",
+          "type": "string"
+        },
+        "barrier_game_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Barrier Game Id"
+        },
+        "barrier_analysis_job_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Barrier Analysis Job Id"
+        }
+      },
+      "required": [
+        "id",
+        "player_id",
+        "target_id",
+        "code",
+        "policy_version",
+        "window_start",
+        "game_ids",
+        "awarded_at",
+        "barrier_game_id",
+        "barrier_analysis_job_id"
+      ],
+      "title": "PatternAward",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "PatternAwardEvidence": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "award_id": {
+          "title": "Award Id",
+          "type": "string"
+        },
+        "ordinal": {
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Ordinal",
+          "type": "integer"
+        },
+        "game_id": {
+          "format": "uuid",
+          "title": "Game Id",
+          "type": "string"
+        },
+        "analysis_job_id": {
+          "format": "uuid",
+          "title": "Analysis Job Id",
+          "type": "string"
+        },
+        "game_created_at": {
+          "format": "date-time",
+          "title": "Game Created At",
+          "type": "string"
+        },
+        "job_completed_at": {
+          "format": "date-time",
+          "title": "Job Completed At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "player_id",
+        "award_id",
+        "ordinal",
+        "game_id",
+        "analysis_job_id",
+        "game_created_at",
+        "job_completed_at"
+      ],
+      "title": "PatternAwardEvidence",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "PatternTarget": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "policy_version": {
+          "default": "habit-v1",
+          "title": "Policy Version",
+          "type": "string"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        },
+        "pattern_snapshot": {
+          "additionalProperties": true,
+          "title": "Pattern Snapshot",
+          "type": "object"
+        },
+        "practice": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Practice",
+          "type": "array"
+        },
+        "practice_completed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Practice Completed At"
+        },
+        "window_game_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Window Game Ids",
+          "type": "array"
+        },
+        "invalidated_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Invalidated At"
+        },
+        "invalidation_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Invalidation Reason"
+        }
+      },
+      "required": [
+        "id",
+        "player_id",
+        "code",
+        "policy_version",
+        "started_at",
+        "pattern_snapshot",
+        "practice",
+        "practice_completed_at",
+        "window_game_ids",
+        "invalidated_at",
+        "invalidation_reason"
+      ],
+      "title": "PatternTarget",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "PersistedLessonOpportunity": {
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "game_id": {
+          "format": "uuid",
+          "title": "Game Id",
+          "type": "string"
+        },
+        "source_position_id": {
+          "format": "uuid",
+          "title": "Source Position Id",
+          "type": "string"
+        },
+        "player_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Player Id"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "lesson_spec": {
+          "additionalProperties": true,
+          "title": "Lesson Spec",
+          "type": "object"
+        },
+        "verification_status": {
+          "default": "unverified",
+          "title": "Verification Status",
+          "type": "string"
+        },
+        "verification_analysis_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Verification Analysis Id"
+        },
+        "verification_error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Verification Error"
+        },
+        "explanation_digest": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Explanation Digest"
+        },
+        "explanation_sentence_proofs": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StoredSentenceProofs"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "explanation_outcome": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Explanation Outcome"
+        },
+        "explanation_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Explanation Reason"
+        },
+        "explanation_model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Explanation Model"
+        }
+      },
+      "required": [
+        "id",
+        "game_id",
+        "source_position_id",
+        "player_id",
+        "created_at",
+        "lesson_spec",
+        "verification_status",
+        "verification_analysis_id",
+        "verification_error",
+        "explanation_digest",
+        "explanation_sentence_proofs",
+        "explanation_outcome",
+        "explanation_reason",
+        "explanation_model"
+      ],
+      "title": "PersistedLessonOpportunity",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "PlayClock": {
+      "properties": {
+        "session_id": {
+          "format": "uuid",
+          "title": "Session Id",
+          "type": "string"
+        },
+        "initial_seconds": {
+          "maximum": 86400,
+          "minimum": 1,
+          "title": "Initial Seconds",
+          "type": "integer"
+        },
+        "increment_seconds": {
+          "maximum": 60,
+          "minimum": 0,
+          "title": "Increment Seconds",
+          "type": "integer"
+        },
+        "white_remaining_ms": {
+          "minimum": 0,
+          "title": "White Remaining Ms",
+          "type": "integer"
+        },
+        "black_remaining_ms": {
+          "minimum": 0,
+          "title": "Black Remaining Ms",
+          "type": "integer"
+        },
+        "active_color": {
+          "anyOf": [
+            {
+              "enum": [
+                "white",
+                "black"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Active Color"
+        },
+        "deadline_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Deadline At"
+        },
+        "version": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Version",
+          "type": "integer"
+        },
+        "terminal_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "flag",
+                "board",
+                "resignation"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Terminal Reason"
+        },
+        "flagged_color": {
+          "anyOf": [
+            {
+              "enum": [
+                "white",
+                "black"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Flagged Color"
+        }
+      },
+      "required": [
+        "session_id",
+        "initial_seconds",
+        "increment_seconds",
+        "white_remaining_ms",
+        "black_remaining_ms",
+        "active_color",
+        "deadline_at",
+        "version",
+        "terminal_reason",
+        "flagged_color"
+      ],
+      "title": "PlayClock",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "PlaySession": {
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "game_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Game Id"
+        },
+        "opponent_config": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Opponent Config",
+          "type": "object"
+        },
+        "clock_config": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Clock Config"
+        },
+        "coach_mode": {
+          "default": false,
+          "title": "Coach Mode",
+          "type": "boolean"
+        },
+        "status": {
+          "default": "active",
+          "title": "Status",
+          "type": "string"
+        },
+        "assistance_tracking_version": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Assistance Tracking Version"
+        },
+        "credit_analysis_status": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Credit Analysis Status"
+        }
+      },
+      "required": [
+        "id",
+        "player_id",
+        "game_id",
+        "opponent_config",
+        "clock_config",
+        "coach_mode",
+        "status",
+        "assistance_tracking_version",
+        "credit_analysis_status"
+      ],
+      "title": "PlaySession",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "Player": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "preferences": {
+          "additionalProperties": true,
+          "title": "Preferences",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "created_at",
+        "preferences"
+      ],
+      "title": "Player",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "PlayerOnboarding": {
+      "properties": {
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "status": {
+          "default": "pending",
+          "title": "Status",
+          "type": "string"
+        },
+        "declared_level": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Declared Level"
+        },
+        "suggested_bot_level": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Suggested Bot Level"
+        },
+        "mapping_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mapping Version"
+        },
+        "intro_started_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intro Started At"
+        },
+        "skipped_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Skipped At"
+        },
+        "completed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Completed At"
+        }
+      },
+      "required": [
+        "player_id",
+        "status",
+        "declared_level",
+        "suggested_bot_level",
+        "mapping_version",
+        "intro_started_at",
+        "skipped_at",
+        "completed_at"
+      ],
+      "title": "PlayerOnboarding",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "PlayerProfile": {
+      "properties": {
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "rating": {
+          "default": 1500,
+          "title": "Rating",
+          "type": "integer"
+        },
+        "display_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Display Name"
+        }
+      },
+      "required": [
+        "player_id",
+        "rating",
+        "display_name"
+      ],
+      "title": "PlayerProfile",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "Position": {
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "game_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Game Id"
+        },
+        "fen": {
+          "title": "Fen",
+          "type": "string"
+        },
+        "half_move_clock": {
+          "default": 0,
+          "title": "Half Move Clock",
+          "type": "integer"
+        },
+        "full_move_number": {
+          "default": 1,
+          "title": "Full Move Number",
+          "type": "integer"
+        },
+        "side_to_move": {
+          "title": "Side To Move",
+          "type": "string"
+        },
+        "canonical_id": {
+          "title": "Canonical Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "game_id",
+        "fen",
+        "half_move_clock",
+        "full_move_number",
+        "side_to_move",
+        "canonical_id"
+      ],
+      "title": "Position",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "PositiveMoveCredit": {
+      "properties": {
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "game_id": {
+          "format": "uuid",
+          "title": "Game Id",
+          "type": "string"
+        },
+        "canonical_id": {
+          "title": "Canonical Id",
+          "type": "string"
+        },
+        "skill_id": {
+          "title": "Skill Id",
+          "type": "string"
+        },
+        "ply": {
+          "title": "Ply",
+          "type": "integer"
+        },
+        "source_analysis_id": {
+          "format": "uuid",
+          "title": "Source Analysis Id",
+          "type": "string"
+        },
+        "reached_analysis_id": {
+          "format": "uuid",
+          "title": "Reached Analysis Id",
+          "type": "string"
+        },
+        "proof": {
+          "additionalProperties": true,
+          "title": "Proof",
+          "type": "object"
+        },
+        "proof_version": {
+          "default": 1,
+          "title": "Proof Version",
+          "type": "integer"
+        },
+        "credited_at": {
+          "format": "date-time",
+          "title": "Credited At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "player_id",
+        "game_id",
+        "canonical_id",
+        "skill_id",
+        "ply",
+        "source_analysis_id",
+        "reached_analysis_id",
+        "proof",
+        "proof_version",
+        "credited_at"
+      ],
+      "title": "PositiveMoveCredit",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "ProfileObservation": {
+      "description": "A deduplicated diagnosis observation applied to a player profile.",
+      "properties": {
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "game_id": {
+          "title": "Game Id",
+          "type": "string"
+        },
+        "position_id": {
+          "title": "Position Id",
+          "type": "string"
+        },
+        "skill_id": {
+          "title": "Skill Id",
+          "type": "string"
+        },
+        "observed_at": {
+          "format": "date-time",
+          "title": "Observed At",
+          "type": "string"
+        },
+        "retired_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retired At"
+        },
+        "retirement_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retirement Reason"
+        }
+      },
+      "required": [
+        "player_id",
+        "game_id",
+        "position_id",
+        "skill_id",
+        "observed_at",
+        "retired_at",
+        "retirement_reason"
+      ],
+      "title": "ProfileObservation",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "PuzzleDailySet": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "utc_day": {
+          "title": "Utc Day",
+          "type": "string"
+        },
+        "policy_version": {
+          "default": "puzzle-elo-v1",
+          "title": "Policy Version",
+          "type": "string"
+        },
+        "theme_map_version": {
+          "default": "puzzle-theme-heuristic-v1",
+          "title": "Theme Map Version",
+          "type": "string"
+        },
+        "player_rating": {
+          "default": 1200.0,
+          "title": "Player Rating",
+          "type": "number"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "player_id",
+        "utc_day",
+        "policy_version",
+        "theme_map_version",
+        "player_rating",
+        "created_at"
+      ],
+      "title": "PuzzleDailySet",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "PuzzleDailySlot": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "set_id": {
+          "title": "Set Id",
+          "type": "string"
+        },
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "position": {
+          "title": "Position",
+          "type": "integer"
+        },
+        "item_id": {
+          "title": "Item Id",
+          "type": "string"
+        },
+        "item_rating": {
+          "title": "Item Rating",
+          "type": "number"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "widening": {
+          "title": "Widening",
+          "type": "string"
+        },
+        "first_exposure": {
+          "title": "First Exposure",
+          "type": "boolean"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Run Id"
+        },
+        "closed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Closed At"
+        }
+      },
+      "required": [
+        "id",
+        "set_id",
+        "player_id",
+        "position",
+        "item_id",
+        "item_rating",
+        "reason",
+        "widening",
+        "first_exposure",
+        "run_id",
+        "closed_at"
+      ],
+      "title": "PuzzleDailySlot",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "PuzzleModeBinding": {
+      "properties": {
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "mode": {
+          "title": "Mode",
+          "type": "string"
+        },
+        "theme": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Theme"
+        },
+        "widening": {
+          "title": "Widening",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "player_id",
+        "mode",
+        "theme",
+        "widening"
+      ],
+      "title": "PuzzleModeBinding",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "PuzzleRating": {
+      "properties": {
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "rating": {
+          "default": 1200.0,
+          "title": "Rating",
+          "type": "number"
+        },
+        "rated_count": {
+          "default": 0,
+          "title": "Rated Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "player_id",
+        "rating",
+        "rated_count"
+      ],
+      "title": "PuzzleRating",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "PuzzleRatingEvent": {
+      "properties": {
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "slot_id": {
+          "title": "Slot Id",
+          "type": "string"
+        },
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "item_id": {
+          "title": "Item Id",
+          "type": "string"
+        },
+        "sequence": {
+          "title": "Sequence",
+          "type": "integer"
+        },
+        "policy_version": {
+          "default": "puzzle-elo-v1",
+          "title": "Policy Version",
+          "type": "string"
+        },
+        "item_rating": {
+          "title": "Item Rating",
+          "type": "number"
+        },
+        "before": {
+          "title": "Before",
+          "type": "number"
+        },
+        "after": {
+          "title": "After",
+          "type": "number"
+        },
+        "score": {
+          "title": "Score",
+          "type": "integer"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "slot_id",
+        "player_id",
+        "item_id",
+        "sequence",
+        "policy_version",
+        "item_rating",
+        "before",
+        "after",
+        "score",
+        "created_at"
+      ],
+      "title": "PuzzleRatingEvent",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "PuzzleRun": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "item_id": {
+          "title": "Item Id",
+          "type": "string"
+        },
+        "session_id": {
+          "title": "Session Id",
+          "type": "string"
+        },
+        "state": {
+          "default": "active",
+          "title": "State",
+          "type": "string"
+        },
+        "fen": {
+          "title": "Fen",
+          "type": "string"
+        },
+        "cursor": {
+          "default": 0,
+          "title": "Cursor",
+          "type": "integer"
+        },
+        "revision": {
+          "default": 0,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "wrong_attempts": {
+          "default": 0,
+          "title": "Wrong Attempts",
+          "type": "integer"
+        },
+        "played_moves": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Played Moves",
+          "type": "array"
+        },
+        "hint_steps": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Hint Steps",
+          "type": "object"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        },
+        "completed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Completed At"
+        }
+      },
+      "required": [
+        "id",
+        "player_id",
+        "item_id",
+        "session_id",
+        "state",
+        "fen",
+        "cursor",
+        "revision",
+        "wrong_attempts",
+        "played_moves",
+        "hint_steps",
+        "started_at",
+        "completed_at"
+      ],
+      "title": "PuzzleRun",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "Repertoire": {
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "pgn": {
+          "title": "Pgn",
+          "type": "string"
+        },
+        "tree": {
+          "additionalProperties": true,
+          "title": "Tree",
+          "type": "object"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "player_id",
+        "title",
+        "pgn",
+        "tree",
+        "created_at"
+      ],
+      "title": "Repertoire",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "RepertoireAttempt": {
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "repertoire_id": {
+          "format": "uuid",
+          "title": "Repertoire Id",
+          "type": "string"
+        },
+        "node_id": {
+          "minimum": 0,
+          "title": "Node Id",
+          "type": "integer"
+        },
+        "sequence": {
+          "minimum": 1,
+          "title": "Sequence",
+          "type": "integer"
+        },
+        "submitted_move": {
+          "title": "Submitted Move",
+          "type": "string"
+        },
+        "success": {
+          "title": "Success",
+          "type": "boolean"
+        },
+        "completed_at": {
+          "format": "date-time",
+          "title": "Completed At",
+          "type": "string"
+        },
+        "verification_status": {
+          "default": "verified",
+          "enum": [
+            "verified",
+            "historical"
+          ],
+          "title": "Verification Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "player_id",
+        "repertoire_id",
+        "node_id",
+        "sequence",
+        "submitted_move",
+        "success",
+        "completed_at",
+        "verification_status"
+      ],
+      "title": "RepertoireAttempt",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "ReviewSchedule": {
+      "description": "FSRS state and due date for a player-owned scheduled item.",
+      "properties": {
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "item_id": {
+          "title": "Item Id",
+          "type": "string"
+        },
+        "next_review_at": {
+          "format": "date-time",
+          "title": "Next Review At",
+          "type": "string"
+        },
+        "last_reviewed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Reviewed At"
+        },
+        "fsrs_state": {
+          "default": 1,
+          "maximum": 3,
+          "minimum": 1,
+          "title": "Fsrs State",
+          "type": "integer"
+        },
+        "fsrs_step": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0,
+          "title": "Fsrs Step"
+        },
+        "fsrs_stability": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fsrs Stability"
+        },
+        "fsrs_difficulty": {
+          "anyOf": [
+            {
+              "maximum": 10,
+              "minimum": 1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fsrs Difficulty"
+        },
+        "legacy_interval_days": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Legacy Interval Days"
+        },
+        "legacy_ease_factor": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Legacy Ease Factor"
+        },
+        "skill_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Skill Id"
+        },
+        "retired_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retired At"
+        },
+        "retirement_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retirement Reason"
+        }
+      },
+      "required": [
+        "player_id",
+        "item_id",
+        "next_review_at",
+        "last_reviewed_at",
+        "fsrs_state",
+        "fsrs_step",
+        "fsrs_stability",
+        "fsrs_difficulty",
+        "legacy_interval_days",
+        "legacy_ease_factor",
+        "skill_id",
+        "retired_at",
+        "retirement_reason"
+      ],
+      "title": "ReviewSchedule",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "ScheduleReviewObservation": {
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "item_id": {
+          "title": "Item Id",
+          "type": "string"
+        },
+        "source_kind": {
+          "enum": [
+            "lesson",
+            "puzzle",
+            "transfer",
+            "sparring",
+            "repertoire"
+          ],
+          "title": "Source Kind",
+          "type": "string"
+        },
+        "source_id": {
+          "title": "Source Id",
+          "type": "string"
+        },
+        "success": {
+          "title": "Success",
+          "type": "boolean"
+        },
+        "hints_used": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Hints Used"
+        },
+        "elapsed_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Elapsed Ms"
+        },
+        "rating": {
+          "maximum": 4,
+          "minimum": 1,
+          "title": "Rating",
+          "type": "integer"
+        },
+        "reviewed_at": {
+          "format": "date-time",
+          "title": "Reviewed At",
+          "type": "string"
+        },
+        "input_provenance": {
+          "enum": [
+            "app_reported",
+            "server_recorded"
+          ],
+          "title": "Input Provenance",
+          "type": "string"
+        },
+        "verification_status": {
+          "default": "verified",
+          "enum": [
+            "verified",
+            "historical"
+          ],
+          "title": "Verification Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "player_id",
+        "item_id",
+        "source_kind",
+        "source_id",
+        "success",
+        "hints_used",
+        "elapsed_ms",
+        "rating",
+        "reviewed_at",
+        "input_provenance",
+        "verification_status"
+      ],
+      "title": "ScheduleReviewObservation",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "SessionHintReveal": {
+      "description": "Per-prefix hint steps and explicit Play disclosures, retained across takebacks.",
+      "properties": {
+        "session_id": {
+          "format": "uuid",
+          "title": "Session Id",
+          "type": "string"
+        },
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "prefix_hash": {
+          "title": "Prefix Hash",
+          "type": "string"
+        },
+        "canonical_id": {
+          "title": "Canonical Id",
+          "type": "string"
+        },
+        "ply": {
+          "title": "Ply",
+          "type": "integer"
+        },
+        "initial_fen": {
+          "title": "Initial Fen",
+          "type": "string"
+        },
+        "moves": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Moves",
+          "type": "array"
+        },
+        "highest_step": {
+          "title": "Highest Step",
+          "type": "integer"
+        },
+        "candidate_used": {
+          "default": false,
+          "title": "Candidate Used",
+          "type": "boolean"
+        },
+        "guard_used": {
+          "default": false,
+          "title": "Guard Used",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "session_id",
+        "player_id",
+        "prefix_hash",
+        "canonical_id",
+        "ply",
+        "initial_fen",
+        "moves",
+        "highest_step",
+        "candidate_used",
+        "guard_used"
+      ],
+      "title": "SessionHintReveal",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "SkillState": {
+      "description": "Represents a player's mastery of a specific skill concept.\nUses a Beta distribution (alpha, beta) for Bayesian knowledge tracing.",
+      "properties": {
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "concept_code": {
+          "title": "Concept Code",
+          "type": "string"
+        },
+        "alpha": {
+          "default": 1.0,
+          "title": "Alpha",
+          "type": "number"
+        },
+        "beta": {
+          "default": 1.0,
+          "title": "Beta",
+          "type": "number"
+        },
+        "prior_alpha": {
+          "default": 1.0,
+          "title": "Prior Alpha",
+          "type": "number"
+        },
+        "prior_beta": {
+          "default": 1.0,
+          "title": "Prior Beta",
+          "type": "number"
+        },
+        "last_updated": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Updated"
+        },
+        "retired_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retired At"
+        },
+        "retirement_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retirement Reason"
+        }
+      },
+      "required": [
+        "player_id",
+        "concept_code",
+        "alpha",
+        "beta",
+        "prior_alpha",
+        "prior_beta",
+        "last_updated",
+        "retired_at",
+        "retirement_reason"
+      ],
+      "title": "SkillState",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "SparringAttempt": {
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "source_review_id": {
+          "format": "uuid",
+          "title": "Source Review Id",
+          "type": "string"
+        },
+        "source_position_id": {
+          "format": "uuid",
+          "title": "Source Position Id",
+          "type": "string"
+        },
+        "source_analysis_id": {
+          "format": "uuid",
+          "title": "Source Analysis Id",
+          "type": "string"
+        },
+        "play_session_id": {
+          "format": "uuid",
+          "title": "Play Session Id",
+          "type": "string"
+        },
+        "source_ply": {
+          "minimum": 0,
+          "title": "Source Ply",
+          "type": "integer"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "completed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Completed At"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Result"
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "enum": [
+                "win",
+                "draw",
+                "loss"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Outcome"
+        },
+        "verification_status": {
+          "default": "verified",
+          "enum": [
+            "verified",
+            "historical"
+          ],
+          "title": "Verification Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "player_id",
+        "source_review_id",
+        "source_position_id",
+        "source_analysis_id",
+        "play_session_id",
+        "source_ply",
+        "created_at",
+        "completed_at",
+        "result",
+        "outcome",
+        "verification_status"
+      ],
+      "title": "SparringAttempt",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "StoredSentenceProofs": {
+      "items": {
+        "items": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "const": "advice",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          ],
+          "type": "array"
+        },
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "StudySession": {
+      "description": "A conventional or adaptive sequence over content items for a specific learner.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "domain": {
+          "title": "Domain",
+          "type": "string"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        },
+        "completed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Completed At"
+        }
+      },
+      "required": [
+        "id",
+        "player_id",
+        "domain",
+        "started_at",
+        "completed_at"
+      ],
+      "title": "StudySession",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "TransferKind": {
+      "description": "The pedagogical distance between a source and target exercise.",
+      "enum": [
+        "near",
+        "far"
+      ],
+      "title": "TransferKind",
+      "type": "string"
+    },
+    "TransferMeasurement": {
+      "description": "One assigned unseen transfer exercise for a cohort member and skill.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "cohort_id": {
+          "title": "Cohort Id",
+          "type": "string"
+        },
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "skill_id": {
+          "title": "Skill Id",
+          "type": "string"
+        },
+        "measurement_point": {
+          "$ref": "#/$defs/MeasurementPoint"
+        },
+        "source_position_id": {
+          "title": "Source Position Id",
+          "type": "string"
+        },
+        "target_position_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Position Id"
+        },
+        "source_fen": {
+          "title": "Source Fen",
+          "type": "string"
+        },
+        "target_fen": {
+          "title": "Target Fen",
+          "type": "string"
+        },
+        "transfer_kind": {
+          "$ref": "#/$defs/TransferKind"
+        },
+        "scheduled_for": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scheduled For"
+        },
+        "completed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Completed At"
+        },
+        "target_move_uci": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Move Uci"
+        },
+        "succeeded": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Succeeded"
+        }
+      },
+      "required": [
+        "id",
+        "cohort_id",
+        "player_id",
+        "skill_id",
+        "measurement_point",
+        "source_position_id",
+        "target_position_id",
+        "source_fen",
+        "target_fen",
+        "transfer_kind",
+        "scheduled_for",
+        "completed_at",
+        "target_move_uci",
+        "succeeded"
+      ],
+      "title": "TransferMeasurement",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "TransferPosition": {
+      "description": "A curated position retrievable as transfer practice for one skill.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "skill_id": {
+          "title": "Skill Id",
+          "type": "string"
+        },
+        "difficulty": {
+          "title": "Difficulty",
+          "type": "number"
+        },
+        "fen": {
+          "title": "Fen",
+          "type": "string"
+        },
+        "opening": {
+          "title": "Opening",
+          "type": "string"
+        },
+        "board_side": {
+          "title": "Board Side",
+          "type": "string"
+        },
+        "attacking_piece": {
+          "title": "Attacking Piece",
+          "type": "string"
+        },
+        "material_count": {
+          "title": "Material Count",
+          "type": "integer"
+        },
+        "move_number": {
+          "title": "Move Number",
+          "type": "integer"
+        },
+        "solution_uci": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Solution Uci"
+        }
+      },
+      "required": [
+        "id",
+        "skill_id",
+        "difficulty",
+        "fen",
+        "opening",
+        "board_side",
+        "attacking_piece",
+        "material_count",
+        "move_number",
+        "solution_uci"
+      ],
+      "title": "TransferPosition",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "UncountedContentAttempt": {
+      "description": "A repeat answer: recorded, but not counted towards skills.\n\nEvery attempt without a row here counted, including all attempts saved before\nthis table existed.",
+      "properties": {
+        "attempt_id": {
+          "title": "Attempt Id",
+          "type": "string"
+        },
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "attempt_id",
+        "player_id"
+      ],
+      "title": "UncountedContentAttempt",
+      "type": "object",
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "spot64-player-archive",
+      "title": "Format",
+      "type": "string"
+    },
+    "archive_version": {
+      "const": 3,
+      "title": "Archive Version",
+      "type": "integer"
+    },
+    "player": {
+      "$ref": "#/$defs/Player"
+    },
+    "profile": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PlayerProfile"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "onboarding": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PlayerOnboarding"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "play_sessions": {
+      "items": {
+        "$ref": "#/$defs/PlaySession"
+      },
+      "title": "Play Sessions",
+      "type": "array"
+    },
+    "play_clocks": {
+      "items": {
+        "$ref": "#/$defs/PlayClock"
+      },
+      "title": "Play Clocks",
+      "type": "array"
+    },
+    "session_hint_reveals": {
+      "items": {
+        "$ref": "#/$defs/SessionHintReveal"
+      },
+      "title": "Session Hint Reveals",
+      "type": "array"
+    },
+    "positive_move_credits": {
+      "items": {
+        "$ref": "#/$defs/PositiveMoveCredit"
+      },
+      "title": "Positive Move Credits",
+      "type": "array"
+    },
+    "sparring_attempts": {
+      "items": {
+        "$ref": "#/$defs/SparringAttempt"
+      },
+      "title": "Sparring Attempts",
+      "type": "array"
+    },
+    "checkpoint_attempts": {
+      "items": {
+        "$ref": "#/$defs/CheckpointAttempt"
+      },
+      "title": "Checkpoint Attempts",
+      "type": "array"
+    },
+    "checkpoint_positions": {
+      "items": {
+        "$ref": "#/$defs/CheckpointPosition"
+      },
+      "title": "Checkpoint Positions",
+      "type": "array"
+    },
+    "repertoires": {
+      "items": {
+        "$ref": "#/$defs/Repertoire"
+      },
+      "title": "Repertoires",
+      "type": "array"
+    },
+    "repertoire_attempts": {
+      "items": {
+        "$ref": "#/$defs/RepertoireAttempt"
+      },
+      "title": "Repertoire Attempts",
+      "type": "array"
+    },
+    "games": {
+      "items": {
+        "$ref": "#/$defs/Game"
+      },
+      "title": "Games",
+      "type": "array"
+    },
+    "positions": {
+      "items": {
+        "$ref": "#/$defs/Position"
+      },
+      "title": "Positions",
+      "type": "array"
+    },
+    "engine_analyses": {
+      "items": {
+        "$ref": "#/$defs/EngineAnalysis"
+      },
+      "title": "Engine Analyses",
+      "type": "array"
+    },
+    "review_moves": {
+      "items": {
+        "$ref": "#/$defs/GameMoveReview"
+      },
+      "title": "Review Moves",
+      "type": "array"
+    },
+    "analysis_jobs": {
+      "items": {
+        "$ref": "#/$defs/AnalysisJob"
+      },
+      "title": "Analysis Jobs",
+      "type": "array"
+    },
+    "lesson_opportunities": {
+      "items": {
+        "$ref": "#/$defs/PersistedLessonOpportunity"
+      },
+      "title": "Lesson Opportunities",
+      "type": "array"
+    },
+    "evidence": {
+      "items": {
+        "$ref": "#/$defs/Evidence"
+      },
+      "title": "Evidence",
+      "type": "array"
+    },
+    "profile_observations": {
+      "items": {
+        "$ref": "#/$defs/ProfileObservation"
+      },
+      "title": "Profile Observations",
+      "type": "array"
+    },
+    "lesson_attempts": {
+      "items": {
+        "$ref": "#/$defs/LessonAttempt"
+      },
+      "title": "Lesson Attempts",
+      "type": "array"
+    },
+    "transfer_positions": {
+      "items": {
+        "$ref": "#/$defs/TransferPosition"
+      },
+      "title": "Transfer Positions",
+      "type": "array"
+    },
+    "transfer_measurements": {
+      "items": {
+        "$ref": "#/$defs/TransferMeasurement"
+      },
+      "title": "Transfer Measurements",
+      "type": "array"
+    },
+    "coach_student_links": {
+      "items": {
+        "$ref": "#/$defs/CoachStudentLink"
+      },
+      "title": "Coach Student Links",
+      "type": "array"
+    },
+    "skill_states": {
+      "items": {
+        "$ref": "#/$defs/SkillState"
+      },
+      "title": "Skill States",
+      "type": "array"
+    },
+    "review_schedules": {
+      "items": {
+        "$ref": "#/$defs/ReviewSchedule"
+      },
+      "title": "Review Schedules",
+      "type": "array"
+    },
+    "schedule_review_observations": {
+      "items": {
+        "$ref": "#/$defs/ScheduleReviewObservation"
+      },
+      "title": "Schedule Review Observations",
+      "type": "array"
+    },
+    "study_sessions": {
+      "items": {
+        "$ref": "#/$defs/StudySession"
+      },
+      "title": "Study Sessions",
+      "type": "array"
+    },
+    "content_attempts": {
+      "items": {
+        "$ref": "#/$defs/ContentAttempt"
+      },
+      "title": "Content Attempts",
+      "type": "array"
+    },
+    "uncounted_content_attempts": {
+      "items": {
+        "$ref": "#/$defs/UncountedContentAttempt"
+      },
+      "title": "Uncounted Content Attempts",
+      "type": "array"
+    },
+    "puzzle_runs": {
+      "items": {
+        "$ref": "#/$defs/PuzzleRun"
+      },
+      "title": "Puzzle Runs",
+      "type": "array"
+    },
+    "puzzle_mode_bindings": {
+      "items": {
+        "$ref": "#/$defs/PuzzleModeBinding"
+      },
+      "title": "Puzzle Mode Bindings",
+      "type": "array"
+    },
+    "puzzle_content_items": {
+      "items": {
+        "$ref": "#/$defs/ContentItem"
+      },
+      "title": "Puzzle Content Items",
+      "type": "array"
+    },
+    "puzzle_rating": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PuzzleRating"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "puzzle_daily_sets": {
+      "items": {
+        "$ref": "#/$defs/PuzzleDailySet"
+      },
+      "title": "Puzzle Daily Sets",
+      "type": "array"
+    },
+    "puzzle_daily_slots": {
+      "items": {
+        "$ref": "#/$defs/PuzzleDailySlot"
+      },
+      "title": "Puzzle Daily Slots",
+      "type": "array"
+    },
+    "puzzle_rating_events": {
+      "items": {
+        "$ref": "#/$defs/PuzzleRatingEvent"
+      },
+      "title": "Puzzle Rating Events",
+      "type": "array"
+    },
+    "habit_policy": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HabitPolicy"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "habit_goals": {
+      "items": {
+        "$ref": "#/$defs/HabitGoal"
+      },
+      "title": "Habit Goals",
+      "type": "array"
+    },
+    "habit_days": {
+      "items": {
+        "$ref": "#/$defs/HabitDay"
+      },
+      "title": "Habit Days",
+      "type": "array"
+    },
+    "habit_credits": {
+      "items": {
+        "$ref": "#/$defs/HabitCredit"
+      },
+      "title": "Habit Credits",
+      "type": "array"
+    },
+    "pattern_targets": {
+      "items": {
+        "$ref": "#/$defs/PatternTarget"
+      },
+      "title": "Pattern Targets",
+      "type": "array"
+    },
+    "pattern_awards": {
+      "items": {
+        "$ref": "#/$defs/PatternAward"
+      },
+      "title": "Pattern Awards",
+      "type": "array"
+    },
+    "pattern_award_evidence": {
+      "items": {
+        "$ref": "#/$defs/PatternAwardEvidence"
+      },
+      "title": "Pattern Award Evidence",
+      "type": "array"
+    },
+    "timed_session_ids": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "title": "Timed Session Ids",
+      "type": "array"
+    },
+    "credential_hash": {
+      "title": "Credential Hash",
+      "type": "string"
+    },
+    "lesson_pack_notice": {
+      "title": "Lesson Pack Notice",
+      "type": "string"
+    }
+  },
+  "required": [
+    "format",
+    "archive_version",
+    "player",
+    "profile",
+    "onboarding",
+    "play_sessions",
+    "play_clocks",
+    "session_hint_reveals",
+    "positive_move_credits",
+    "sparring_attempts",
+    "checkpoint_attempts",
+    "checkpoint_positions",
+    "repertoires",
+    "repertoire_attempts",
+    "games",
+    "positions",
+    "engine_analyses",
+    "review_moves",
+    "analysis_jobs",
+    "lesson_opportunities",
+    "evidence",
+    "profile_observations",
+    "lesson_attempts",
+    "transfer_positions",
+    "transfer_measurements",
+    "coach_student_links",
+    "skill_states",
+    "review_schedules",
+    "schedule_review_observations",
+    "study_sessions",
+    "content_attempts",
+    "uncounted_content_attempts",
+    "puzzle_runs",
+    "puzzle_mode_bindings",
+    "puzzle_content_items",
+    "puzzle_rating",
+    "puzzle_daily_sets",
+    "puzzle_daily_slots",
+    "puzzle_rating_events",
+    "habit_policy",
+    "habit_goals",
+    "habit_days",
+    "habit_credits",
+    "pattern_targets",
+    "pattern_awards",
+    "pattern_award_evidence",
+    "timed_session_ids",
+    "credential_hash",
+    "lesson_pack_notice"
+  ],
+  "title": "Spot64 player archive",
+  "type": "object",
+  "$id": "https://github.com/spot64-chess/spot64/schemas/player-archive.schema.json",
+  "description": "A Spot64 player archive, format version 3: every record a player owns, written by POST /v1/exports and restored by POST /v1/imports. Every field is present and null means not recorded. Rules that span records (ownership, references between records, replayed moves and schedules) and earlier versions are in docs/player-archive.md."
+}

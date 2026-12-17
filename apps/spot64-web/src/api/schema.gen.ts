@@ -2721,6 +2721,8 @@ export interface components {
             evidence?: {
                 [key: string]: unknown;
             }[];
+            /** Format */
+            format?: string | null;
             /** Games */
             games?: {
                 [key: string]: unknown;
