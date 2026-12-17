@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import runpy
@@ -205,6 +206,51 @@ def test_cancel_during_read_keeps_verified_files_and_rejects_competing_mutations
     assert client.post(ENDPOINT).status_code == 202
     assert _finished(job).status == "succeeded"
     assert requests == [*NAMES[:3], *NAMES[2:]]
+
+
+def test_stalled_body_delivers_its_last_in_flight_progress(
+    make_job: MakeJob, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stalled = threading.Event()
+    release = threading.Event()
+    data = (SOURCE / NAMES[0]).read_bytes()
+    chunk_size = len(data) // 2
+
+    class OneChunk(httpx.SyncByteStream):
+        def __iter__(self) -> Iterator[bytes]:
+            yield data[:chunk_size]
+            stalled.set()
+            release.wait(3)
+            yield data[chunk_size:]
+
+    def reply(request: httpx.Request, _: threading.Event) -> httpx.Response:
+        if request.url.path.endswith(NAMES[0]):
+            return httpx.Response(200, stream=OneChunk())
+        return _real_bytes(request)
+
+    async def receive() -> TableDownloadState:
+        state, listener = job.subscribe()
+        try:
+            while state.bytes_done != chunk_size:
+                update = await listener.next_state()
+                assert update is not None
+                state = update
+            return state
+        finally:
+            listener.close()
+
+    # Force the chunk into the same throttle interval as the initial progress.
+    monkeypatch.setattr(download, "time", SimpleNamespace(monotonic=lambda: 1.0))
+    job, client = make_job(reply)
+    assert client.post(ENDPOINT).status_code == 202
+    try:
+        assert stalled.wait(3)
+        progress = asyncio.run(asyncio.wait_for(receive(), timeout=0.75))
+        assert progress.status == "running"
+        assert progress.files_done == 0
+    finally:
+        release.set()
+    assert _finished(job).status == "succeeded"
 
 
 def test_cancel_after_last_verified_file_does_not_hide_success(

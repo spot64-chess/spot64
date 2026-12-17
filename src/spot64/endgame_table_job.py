@@ -22,6 +22,7 @@ from spot64.providers.engine import tablebase
 logger = logging.getLogger(__name__)
 _MIRROR = "https://tablebase.lichess.ovh/tables/standard"
 _FREE_SPACE_MARGIN = 64 * 1024 * 1024
+_PROGRESS_INTERVAL = 0.1
 _MAX_SUBSCRIPTIONS = 8
 _ACTIVE = {"running", "cancelling"}
 _INSTALL_CHECKS: tuple[tuple[str, tablebase.ExactOutcome], ...] = (
@@ -336,6 +337,73 @@ class TableDownloadJob:
         stamps.save()
         return missing, stamps, remaining
 
+    def _transfer(
+        self,
+        missing: list[tablebase.ManifestEntry],
+        stamps: tablebase.VerificationStamps,
+        remaining: int,
+    ) -> None:
+        started = time.monotonic()
+        files_done = len(self._entries) - len(missing)
+        bytes_done = resumed_bytes = self._state.bytes_total - remaining
+        pending: int | None = None
+        changed = threading.Event()
+        stop = threading.Event()
+
+        def publish_locked(size: int) -> None:
+            elapsed = time.monotonic() - started
+            self._publish_locked(
+                self._state.model_copy(
+                    update={
+                        "files_done": files_done,
+                        "bytes_done": size,
+                        "bytes_per_second": (size - resumed_bytes) / elapsed
+                        if size > resumed_bytes and elapsed > 0
+                        else None,
+                    }
+                )
+            )
+
+        def report(in_flight: int) -> None:
+            nonlocal pending
+            with self._lock:
+                if pending is None:
+                    changed.set()
+                pending = bytes_done + in_flight
+
+        def flush() -> None:
+            nonlocal pending
+            # A stalled socket won't call report again. Send its last chunk
+            # after one interval, coalescing any other chunks received meanwhile.
+            while True:
+                changed.wait()
+                if stop.wait(_PROGRESS_INTERVAL):
+                    return
+                with self._lock:
+                    changed.clear()
+                    if pending is not None:
+                        publish_locked(pending)
+                        pending = None
+
+        with self._lock:
+            publish_locked(bytes_done)
+        reporter = threading.Thread(target=flush, daemon=True)
+        reporter.start()
+        try:
+            with httpx.Client(transport=self._transport(self._cancel), timeout=15) as client:
+                for entry in missing:
+                    self._check_cancel()
+                    self._download(client, entry, stamps, report)
+                    with self._lock:
+                        files_done += 1
+                        bytes_done += entry.bytes
+                        pending = None
+                        publish_locked(bytes_done)
+        finally:
+            stop.set()
+            changed.set()
+            reporter.join()
+
     def _run(self) -> None:
         message = None
         error_code: TableDownloadErrorCode | None = None
@@ -343,39 +411,8 @@ class TableDownloadJob:
 
         try:
             missing, stamps, remaining = self._prepare()
-            started = last_report = time.monotonic()
-            files_done = len(self._entries) - len(missing)
-            bytes_done = resumed_bytes = self._state.bytes_total - remaining
-
-            def report(in_flight: int, *, force: bool = False) -> None:
-                nonlocal last_report
-                now = time.monotonic()
-                if not force and now - last_report < 0.1:
-                    return
-                last_report = now
-                done = bytes_done + in_flight
-                with self._lock:
-                    self._publish_locked(
-                        self._state.model_copy(
-                            update={
-                                "files_done": files_done,
-                                "bytes_done": done,
-                                "bytes_per_second": (done - resumed_bytes) / (now - started)
-                                if done > resumed_bytes and now > started
-                                else None,
-                            }
-                        )
-                    )
-
-            report(0, force=True)
             if missing:
-                with httpx.Client(transport=self._transport(self._cancel), timeout=15) as client:
-                    for entry in missing:
-                        self._check_cancel()
-                        self._download(client, entry, stamps, report)
-                        files_done += 1
-                        bytes_done += entry.bytes
-                        report(0, force=True)
+                self._transfer(missing, stamps, remaining)
         except _Cancelled:
             cancelled = True
         except TableOperationError as error:
