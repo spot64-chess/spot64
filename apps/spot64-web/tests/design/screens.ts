@@ -11,7 +11,7 @@ import { attemptMovePiece, movePiece } from '../e2e/board';
 import { addDesignCourse, addExamplePack } from './course';
 import { designFoundations, FOUNDATIONS_TEST_MS, foundationsScreens, visitFoundations } from './foundations';
 import { photograph, settle } from './photo';
-import { asDesktopApp, seed, signIn, type Seed } from './seed';
+import { asDesktopApp, seed, seedEndgameReview, signIn, type Seed } from './seed';
 
 const test = base.extend<object, { data: Seed }>({
   data: [async ({ playwright }, use, info) => {
@@ -189,6 +189,14 @@ test.describe('play', () => {
     await expect(page.getByTestId('critical-moment-review')).toBeVisible();
     await photograph(page, info, 'play-coach-review');
   });
+});
+
+test('review exact endgame', async ({ page }, info) => {
+  const { player, path } = await seedEndgameReview(page.request);
+  await signIn(page, player);
+  await page.goto(path);
+  await shows(page, 'Exact: winning → drawn');
+  await photograph(page, info, 'review-exact-endgame');
 });
 
 test.describe('review and analysis', () => {

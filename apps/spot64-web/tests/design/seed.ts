@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import type { APIRequestContext, Page } from '@playwright/test';
 import type { StartupFailure } from '../../src/errorWords';
 
@@ -39,6 +40,32 @@ async function createPlayer(request: APIRequestContext, name: string): Promise<P
   return { id, token };
 }
 
+async function analysedGame(request: APIRequestContext, player: Player, pgn: string, owner_color: 'white' | 'black'): Promise<string> {
+  const game = await send<{ id: string }>(request, '/games', player.token, { pgn, player_id: player.id, owner_color });
+  const job = await send<{ id: string; status: string }>(request, `/games/${game.id}/analysis-jobs`, player.token);
+  for (let state = job.status; state !== 'completed';) {
+    if (state === 'failed') throw new Error(`Analysis of game ${game.id} failed`);
+    await delay(500);
+    state = (await send<{ status: string }>(request, `/analysis-jobs/${job.id}`, player.token, undefined, 'GET')).status;
+  }
+  return game.id;
+}
+
+/** White has a rook win but gives it away on the selected move. */
+export async function seedEndgameReview(request: APIRequestContext): Promise<{ player: Player; path: string }> {
+  const player = await createPlayer(request, 'Anna');
+  await send(request, `/players/${player.id}/onboarding`, player.token, { action: 'skip' });
+  const id = await analysedGame(request, player, `[Event "Rook ending"]
+[White "Anna"]
+[Black "Opponent"]
+[SetUp "1"]
+[FEN "4k3/r7/P7/8/8/8/p7/R3K3 w - - 0 1"]
+[Result "*"]
+
+1. Rxa2 Rxa6 2. Rxa6 Kd7 3. Rd6+ *`, 'white');
+  return { player, path: `/games/${id}/analysis?ply=5` };
+}
+
 /** Real data through the real API: analysed games, a coach link, and a new player with nothing. */
 export async function seed(request: APIRequestContext): Promise<Seed> {
   const player = await createPlayer(request, 'Anna');
@@ -46,16 +73,7 @@ export async function seed(request: APIRequestContext): Promise<Seed> {
   const coach = await createPlayer(request, 'Coach');
   await send(request, `/players/${player.id}/onboarding`, player.token, { action: 'skip' });
   const games: string[] = [];
-  for (const [pgn, color] of GAMES) {
-    const game = await send<{ id: string }>(request, '/games', player.token, { pgn, player_id: player.id, owner_color: color });
-    games.push(game.id);
-    const job = await send<{ id: string; status: string }>(request, `/games/${game.id}/analysis-jobs`, player.token);
-    for (let state = job.status; state !== 'completed';) {
-      if (state === 'failed') throw new Error(`Analysis of game ${game.id} failed`);
-      await new Promise(done => setTimeout(done, 500));
-      state = (await send<{ status: string }>(request, `/analysis-jobs/${job.id}`, player.token, undefined, 'GET')).status;
-    }
-  }
+  for (const [pgn, color] of GAMES) games.push(await analysedGame(request, player, pgn, color));
   // One game stays without analysis, so the review screen's first state can be photographed.
   const plain = await send<{ id: string }>(request, '/games', player.token, { pgn: GAMES[1][0].replace('"Paris"', '"Paris, replay"'), player_id: player.id, owner_color: 'white' });
   games.push(plain.id);

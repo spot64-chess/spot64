@@ -517,6 +517,75 @@ def test_recorded_scores_owner_accuracy_graph_and_engine_free_get(
         )
 
 
+def test_review_reads_exact_endgame_results_without_rescoring(
+    client: TestClient, db_session: Session
+) -> None:
+    auth = _register(client)
+    game = Game(
+        pgn="",
+        headers={"FEN": "4k3/r7/P7/8/8/8/p7/R3K3 w - - 0 1"},
+        moves=["a1a2", "a7a6", "a2a6", "e8d7", "a6d6"],
+        owner_color="white",
+        owner_player_id="review-owner",
+    )
+    # Keep the recorded estimate winning for White even when Rd6+ hangs the rook.
+    rows = _stage(
+        db_session,
+        game,
+        [EngineAnalysis(raw_result=[{"score_cp": cp}]) for cp in [600, -600] * 3],
+    )
+    saved = {row.id: row.model_dump() for row in rows}
+    response = client.get(f"/v1/games/{game.id}/review", headers=auth)
+    assert response.status_code == 200
+    review = response.json()
+    first, _, capture, reply, giveaway = review["moves"]
+    assert first["exact"] is None  # Six pieces before the first capture.
+    assert capture["exact"]["verdict"] == "kept"
+    assert capture["exact"]["before"]["outcome"] == capture["exact"]["after"]["outcome"] == "win"
+    assert reply["exact"]["after"]["outcome"] == "loss"  # From Black's side.
+    assert giveaway["exact"] == {
+        "before": {"outcome": "win", "plies_to_zeroing": 23},
+        "after": {"outcome": "draw", "plies_to_zeroing": None},
+        "verdict": "win_to_draw",
+    }
+    assert giveaway["band"] == "sound"
+    assert giveaway["loss"] == pytest.approx(0)
+    assert review["accuracy"] == pytest.approx(100)
+    assert review["band_counts"] == {
+        "sound": 3,
+        "inaccuracy": 0,
+        "mistake": 0,
+        "blunder": 0,
+        "unscored": 0,
+    }
+    db_session.expire_all()
+    reread = db_session.exec(select(GameMoveReview).where(GameMoveReview.game_id == game.id))
+    assert {row.id: row.model_dump() for row in reread} == saved
+
+
+def test_review_counts_granting_a_fifty_move_claim_as_giving_away_a_win(
+    client: TestClient, db_session: Session
+) -> None:
+    auth = _register(client)
+    game = Game(
+        pgn="",
+        headers={"FEN": "4k3/8/8/8/8/8/8/R3K3 w - - 72 1"},
+        moves=["e1f1"],
+        owner_color="white",
+        owner_player_id="review-owner",
+    )
+    _stage(db_session, game, [EngineAnalysis(raw_result=[]) for _ in range(2)])
+    response = client.get(f"/v1/games/{game.id}/review", headers=auth)
+    assert response.status_code == 200
+    move = response.json()["moves"][0]
+    assert move["band"] == "unscored"
+    assert move["exact"] == {
+        "before": {"outcome": "win", "plies_to_zeroing": 23},
+        "after": {"outcome": "win_but_claimable_draw", "plies_to_zeroing": 28},
+        "verdict": "win_to_draw",
+    }
+
+
 def test_missing_scores_and_custom_black_fen_are_explicit(
     client: TestClient, db_session: Session
 ) -> None:

@@ -16,12 +16,12 @@
    A known failure is listed in KNOWN with the issue that fixes it, for the sizes where it happens. A listed
    failure that no longer happens at one of its sizes fails too, so a fix removes the entry or that size.
    Each size with an unexpected failure attaches a picture of the screen at that size. */
-import { expect, test as base, type Browser, type Page } from '@playwright/test';
+import { expect, test as base, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { PROPER_NAMES } from '../../src/labels';
 import { addDesignCourse } from './course';
 import { designFoundations, FOUNDATIONS_TEST_MS, foundationsScreens, visitFoundations } from './foundations';
 import { settle } from './photo';
-import { asDesktopApp, seed, signIn, type Player, type Seed } from './seed';
+import { asDesktopApp, seed, seedEndgameReview, signIn, type Player, type Seed } from './seed';
 
 const test = base.extend<object, { data: Seed }>({
   data: [async ({ playwright }, use, info) => {
@@ -55,9 +55,8 @@ const MEASURE = 80;
 const BOARD_FLOOR = 400;
 const UNUSED = 48;
 
-interface Screen {
+type Screen = {
   name: string;
-  path: (data: Seed) => string;
   board?: boolean;
   /** `open` opens a board below other content, in a board anchor that takes the focus (useBoardFit). */
   opensBoard?: boolean;
@@ -65,7 +64,10 @@ interface Screen {
   foundations?: typeof foundationsScreens[number];
   /** Opens what the screen hides behind a button, so its labels are checked too. */
   open?: (page: Page) => Promise<void>;
-}
+} & (
+  { path: (data: Seed) => string; setup?: never }
+  | { setup: (request: APIRequestContext) => Promise<{ player: Player; path: string }>; path?: never }
+);
 
 const healthRows = (page: Page) => expect(page.getByTestId('position-health').getByRole('rowheader').first()).toBeVisible({ timeout: 30_000 });
 const showFactors = async (page: Page) => {
@@ -118,6 +120,8 @@ const SCREENS: Screen[] = [
   { name: 'play', path: () => '/play', board: true },
   { name: 'games', path: () => '/games' },
   { name: 'review', path: data => `/games/${data.games[0]}/analysis?ply=20`, board: true, open: healthRows },
+  { name: 'review exact endgame', setup: seedEndgameReview, board: true,
+    open: page => expect(page.getByText('Exact: winning → drawn')).toBeVisible() },
   { name: 'review retry', path: data => `/games/${data.games[0]}/analysis?ply=20`, board: true, opensBoard: true, open: openReviewRetry },
   { name: 'analysis', path: () => '/analysis', board: true, open: showFactors },
   { name: 'import', path: () => '/import' },
@@ -238,19 +242,15 @@ async function open(browser: Browser, size: (typeof SIZES)[number], player: Play
 }
 
 for (const screen of SCREENS) {
-  test(screen.name, async ({ browser, data, request }) => {
-    if (screen.foundations) test.setTimeout(FOUNDATIONS_TEST_MS);
-    else test.slow();
+  const check = async (browser: Browser, player: Player, visit: (page: Page) => Promise<unknown>) => {
     const known = KNOWN.filter(entry => entry.screen === screen.name);
     const listed = (problem: Problem, size: Size) => known.find(entry =>
       entry.check === problem.check && entry.sizes.includes(size) && entry.detail.test(problem.detail));
     const failures: string[] = [];
-    const foundations = screen.foundations && await designFoundations(request, data.player);
     for (const size of SIZES) {
-      const page = await open(browser, size, foundations?.player ?? screen.as?.(data) ?? data.player);
+      const page = await open(browser, size, player);
       try {
-        if (screen.foundations && foundations) await visitFoundations(page, screen.foundations, foundations);
-        else await page.goto(screen.path(data));
+        await visit(page);
         await settle(page);
         await screen.open?.(page);
         const problems: Problem[] = await page.evaluate(inspect, { emptyBlock: EMPTY_BLOCK, measure: MEASURE, properNames: [...PROPER_NAMES] });
@@ -311,5 +311,24 @@ for (const screen of SCREENS) {
       }
     }
     expect(failures).toEqual([]);
-  });
+  };
+
+  const { setup, path, foundations } = screen;
+  if (setup) {
+    test(screen.name, async ({ browser, request }) => {
+      const seeded = await setup(request);
+      await check(browser, seeded.player, page => page.goto(seeded.path));
+    });
+  } else {
+    test(screen.name, async ({ browser, data, request }) => {
+      if (foundations) {
+        test.setTimeout(FOUNDATIONS_TEST_MS);
+        const seeded = await designFoundations(request, data.player);
+        await check(browser, seeded.player, page => visitFoundations(page, foundations, seeded));
+      } else {
+        test.slow();
+        await check(browser, screen.as?.(data) ?? data.player, page => page.goto(path(data)));
+      }
+    });
+  }
 }
