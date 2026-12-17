@@ -261,8 +261,9 @@ def _check_record(name: str, section: ArchiveSection, record: object) -> None:
 
 
 def _check_complete(archive: dict[str, Any]) -> None:
-    expected = {*ENVELOPE_FIELDS, NOTICE_FIELD, *ARCHIVE_SECTIONS}
-    if unknown := sorted(set(archive) - expected):
+    # In archive order, so a refusal names the same field every time.
+    expected = (*ENVELOPE_FIELDS, NOTICE_FIELD, *ARCHIVE_SECTIONS)
+    if unknown := sorted(set(archive).difference(expected)):
         raise ArchiveRefused(f"unknown field {unknown[0]}")
     if missing := [field for field in expected if field not in archive]:
         raise ArchiveRefused(f"missing field {missing[0]}")
