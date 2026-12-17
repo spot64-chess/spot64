@@ -7220,14 +7220,26 @@ export interface operations {
                     "application/json": components["schemas"]["ReviewExactRead"];
                 };
             };
-            /** @description Validation Error */
+            /** @description No such game or move */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No exact result online for this move */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                content?: never;
+            };
+            /** @description The online table service did not answer usably */
+            502: {
+                headers: {
+                    [name: string]: unknown;
                 };
+                content?: never;
             };
         };
     };

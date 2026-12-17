@@ -782,7 +782,15 @@ _ONLINE_ERRORS = {
 }
 
 
-@router.post("/v1/games/{game_id}/review/{ply:int}/exact-online", response_model=ReviewExactRead)
+@router.post(
+    "/v1/games/{game_id}/review/{ply:int}/exact-online",
+    response_model=ReviewExactRead,
+    responses={
+        404: {"description": "No such game or move"},
+        422: {"description": "No exact result online for this move"},
+        502: {"description": "The online table service did not answer usably"},
+    },
+)
 def look_up_exact_move_online(
     game_id: UUID,
     ply: int,

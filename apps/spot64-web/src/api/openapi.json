@@ -13284,15 +13284,14 @@
             },
             "description": "Successful Response"
           },
+          "404": {
+            "description": "No such game or move"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "No exact result online for this move"
+          },
+          "502": {
+            "description": "The online table service did not answer usably"
           }
         },
         "summary": "Look Up Exact Move Online",
