@@ -106,6 +106,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/app/endgame-tables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Endgame Table State */
+        get: operations["endgame_table_state_v1_app_endgame_tables_get"];
+        put?: never;
+        /** Start Endgame Table Download */
+        post: operations["start_endgame_table_download_v1_app_endgame_tables_post"];
+        /** Cancel Endgame Table Download */
+        delete: operations["cancel_endgame_table_download_v1_app_endgame_tables_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/app/endgame-tables/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Endgame Table Events */
+        get: operations["endgame_table_events_v1_app_endgame_tables_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/app/endgame-tables/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Endgame Table Files */
+        delete: operations["remove_endgame_table_files_v1_app_endgame_tables_files_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/app/info": {
         parameters: {
             query?: never;
@@ -5413,6 +5466,44 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** TableDownloadState */
+        TableDownloadState: {
+            /** Bytes Done */
+            bytes_done: number;
+            /** Bytes Per Second */
+            bytes_per_second: number | null;
+            /** Bytes Total */
+            bytes_total: number;
+            /** Error */
+            error: string | null;
+            /** Files Done */
+            files_done: number;
+            /** Files Total */
+            files_total: number;
+            installed: components["schemas"]["TableInstallation"];
+            /** Revision */
+            revision: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "idle" | "running" | "cancelling" | "cancelled" | "succeeded" | "failed";
+        };
+        /** TableInstallation */
+        TableInstallation: {
+            /** Bytes On Disk */
+            bytes_on_disk: number;
+            /** Complete */
+            complete: boolean;
+            /** Files On Disk */
+            files_on_disk: number;
+            /** Materials Covered */
+            materials_covered: number;
+            /** Materials Total */
+            materials_total: number;
+            /** Rejected Files */
+            rejected_files: string[];
+        };
         /** TargetRefresh */
         TargetRefresh: Record<string, never>;
         /** TargetStart */
@@ -5873,6 +5964,134 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    endgame_table_state_v1_app_endgame_tables_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableDownloadState"];
+                };
+            };
+        };
+    };
+    start_endgame_table_download_v1_app_endgame_tables_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableDownloadState"];
+                };
+            };
+            /** @description A download is already running */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The table files cannot be changed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cancel_endgame_table_download_v1_app_endgame_tables_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableDownloadState"];
+                };
+            };
+        };
+    };
+    endgame_table_events_v1_app_endgame_tables_events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    remove_endgame_table_files_v1_app_endgame_tables_files_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableDownloadState"];
+                };
+            };
+            /** @description A download is already running */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The table files cannot be changed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

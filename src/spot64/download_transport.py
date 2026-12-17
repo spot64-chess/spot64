@@ -10,7 +10,6 @@ from collections.abc import Iterable
 import httpcore
 import httpx
 
-
 # The longest a stalled body read waits before the worker checks for a cancel.
 _CANCEL_POLL_SECONDS = 0.1
 

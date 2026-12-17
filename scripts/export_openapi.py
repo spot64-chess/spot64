@@ -5,8 +5,8 @@ Run from the repository root after changing an API model or route:
     uv run python scripts/export_openapi.py
     pnpm --dir apps/spot64-web run gen:api
 
-The snapshot describes the desktop app's API, which adds the puzzle import
-routes to the web server's. ``--check`` exits 1 when the snapshot is stale.
+The snapshot describes the desktop app's API, including its desktop-only routes.
+``--check`` exits 1 when the snapshot is stale.
 """
 
 from __future__ import annotations

@@ -52,6 +52,7 @@ from spot64.content.transfer_catalog import seed_transfer_positions
 from spot64.learning.plugins.host_registry import clear_host_registry, initialize_host_registry
 from spot64.lesson_packs.service import fail_interrupted_packs
 from spot64.persistence.database import create_db_and_tables, get_session
+from spot64.providers.engine.tablebase import installed_tables
 from spot64.providers.llm.startup import check_llm_settings
 from spot64.providers.stockfish.adapter import StockfishConfig
 from spot64.providers.stockfish.pool import EnginePoolManager, engine_pool_enabled
@@ -92,15 +93,19 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     )
     if shell_token is not None:
         from spot64.content.puzzle_import import DEFAULT_PUZZLE_URL
+        from spot64.endgame_table_job import TableDownloadJob
         from spot64.puzzle_import_job import PuzzleImportJob
 
+        data_dir = Path(os.environ["SPOT64_DATA_DIR"])
+        app.state.endgame_table_job = TableDownloadJob(data_dir)
         app.state.puzzle_import_job = PuzzleImportJob(
             database.engine,
-            Path(os.environ["SPOT64_DATA_DIR"]),
+            data_dir,
             # The shell forwards this local-fixture seam only in debug builds;
             # its cleared release environment always uses the pinned URL.
             download_url=os.environ.get("SPOT64_DEBUG_PUZZLE_URL", DEFAULT_PUZZLE_URL),
         )
+    warm_tables = asyncio.create_task(asyncio.to_thread(installed_tables))
     try:
         app.state.play_clock_runtime = PlayClockRuntime(
             database.engine, app.state.engine_pool_manager
@@ -122,8 +127,13 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             del app.state.play_clock_runtime
             close_analysis_subscriptions(database.engine)
             if shell_token is not None:
-                await asyncio.to_thread(app.state.puzzle_import_job.close)
+                await asyncio.gather(
+                    asyncio.to_thread(app.state.puzzle_import_job.close),
+                    asyncio.to_thread(app.state.endgame_table_job.close),
+                )
                 del app.state.puzzle_import_job
+                del app.state.endgame_table_job
+            await asyncio.gather(warm_tables, return_exceptions=True)
             await admission_controller.stop()
             if app.state.engine_pool_manager is not None:
                 await app.state.engine_pool_manager.close()
@@ -173,8 +183,10 @@ app.include_router(habit_router)
 shell_token = os.environ.get("SPOT64_SHELL_TOKEN")
 add_desktop_security(app, shell_token)
 if shell_token is not None:
+    from spot64.api.endgame_tables import router as endgame_tables_router
     from spot64.api.puzzle_import import router as puzzle_import_router
 
+    app.include_router(endgame_tables_router)
     app.include_router(puzzle_import_router)
 
 
