@@ -21,7 +21,7 @@ import { openBoardAnchor } from './useBoardFit';
 import { ReviewProbabilityGraph } from './ReviewProbabilityGraph';
 import { ReviewMoveExplanation } from './ReviewMoveExplanation';
 import { reviewTurningPoints } from './turningPoints';
-import { exactOutcomeWords, exactReviewDisagreement, skillLabel } from '../labels';
+import { exactResultWords, exactReviewDisagreement, skillLabel } from '../labels';
 import { gamePlayers } from './gameLabel';
 import { GameDeletionDialog } from './GameDeletionDialog';
 import './OwnedGameReview.css';
@@ -344,9 +344,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
             <h3 className="visually-hidden">Move by move</h3>
             <NotationFrame fen={selectedFen!} showDisplayControls={false}
                   foot={<div className="review-move-note meta">
-                    {exact && <p className="review-move-note__exact">Exact: {exact.before.outcome === exact.after.outcome
-                      ? `still ${exactOutcomeWords[exact.after.outcome]}`
-                      : `${exactOutcomeWords[exact.before.outcome]} → ${exactOutcomeWords[exact.after.outcome]}`}</p>}
+                    {exact && <p className="review-move-note__exact">{exactResultWords(exact)}</p>}
                     {exactDifference && <p>{exactDifference}</p>}
                     <p aria-hidden="true">{selectedMove
                       ? `${moveRole(review, selectedMove)}${selectedMove.is_owner_move ? `. ${creditText(selectedMove)}` : ''}`

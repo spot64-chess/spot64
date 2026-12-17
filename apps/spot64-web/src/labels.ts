@@ -5,13 +5,21 @@ import type { GameMoveReviewRead } from './api/types';
 
 type ReviewExact = NonNullable<GameMoveReviewRead['exact']>;
 
-export const exactOutcomeWords: Record<ReviewExact['before']['outcome'], string> = {
+const exactOutcomeWords: Record<ReviewExact['before']['outcome'], string> = {
   win: 'winning',
   win_but_claimable_draw: 'winning, but drawn if the fifty-move rule is claimed',
   draw: 'drawn',
   loss_but_claimable_draw: 'losing, but drawn if the fifty-move rule is claimed',
   loss: 'losing',
 };
+
+/** The move note's line, such as "Exact: winning → drawn" or "Exact: still winning". */
+export function exactResultWords(exact: ReviewExact): string {
+  const { before, after } = exact;
+  return before.outcome === after.outcome
+    ? `Exact: still ${exactOutcomeWords[after.outcome]}`
+    : `Exact: ${exactOutcomeWords[before.outcome]} → ${exactOutcomeWords[after.outcome]}`;
+}
 
 export function exactReviewDisagreement(exact: ReviewExact, band: GameMoveReviewRead['band']): string | null {
   if (exact.verdict === 'kept' && (band === 'mistake' || band === 'blunder')) {
