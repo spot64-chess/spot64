@@ -140,6 +140,8 @@ export type ProfileInsightsRead = Schemas['ProfileInsightsRead'];
 
 export type GameReviewRead = Schemas['GameReviewRead'];
 
+export type ReviewExactRead = Schemas['ReviewExactRead'];
+
 export type LessonAttemptCreate = Schemas['LessonAttemptCreate'];
 
 export type LessonAttemptRead = Schemas['LessonAttemptRead'];

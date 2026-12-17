@@ -6,6 +6,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 import chess
+import httpx
 from chess_lesson_spec import LessonSpec
 from pydantic import BaseModel, Field
 from sqlalchemy import func
@@ -38,10 +39,12 @@ from spot64.providers.engine.tablebase import (
     EndgameTables,
     ExactOutcome,
     ExactResult,
+    NoExactResult,
     Probe,
     installed_tables,
     other_side,
 )
+from spot64.providers.engine.tablebase_remote import lookup_online, online_lookup_possible
 
 # A move is an only-move when it is the best line's first move and the second
 # line's win probability is lower by at least this much, both from the side to
@@ -67,6 +70,16 @@ class ReviewExactRead(BaseModel):
     before: ExactResult
     after: ExactResult
     verdict: ReviewExactVerdict
+    # "online" when a lookup the player asked for supplied either result.
+    source: Literal["tables", "online"] = "tables"
+
+
+class ExactLookupUnavailable(Exception):
+    """No exact result for the move, even online; ``reason`` says why."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
 
 
 class ReviewMoveRead(BaseModel):
@@ -323,6 +336,40 @@ def _exact_move(before: Probe | None, reached: Probe | None) -> ReviewExactRead 
     else:
         verdict = "win_to_loss"
     return ReviewExactRead(before=before, after=after, verdict=verdict)
+
+
+def exact_move_online(game: Game, ply: int, client: httpx.Client) -> ReviewExactRead:
+    """The move's exact result, looking up online what the local tables lack.
+
+    Only for a request the player made: each position the local tables cannot
+    answer is sent to the public table service once, and nothing is stored.
+    """
+    if not 1 <= ply <= len(game.moves):
+        raise ExactLookupUnavailable("not_found")
+    # Review gives no exact result from a null move on, so neither does this.
+    if not all(chess.Move.from_uci(uci) for uci in game.moves[:ply]):
+        raise ExactLookupUnavailable("not_covered")
+    board = board_from(game.headers.get("FEN"))
+    for uci in game.moves[: ply - 1]:
+        board.push_uci(uci)
+    before_board = board.copy(stack=False)
+    board.push_uci(game.moves[ply - 1])
+    tables = installed_tables()
+    probes: list[Probe] = []
+    online = False
+    for position in (before_board, board):
+        probe = tables.probe(position)
+        if isinstance(probe, NoExactResult):
+            if not online_lookup_possible(position):
+                raise ExactLookupUnavailable("not_covered")
+            probe = lookup_online(position, client)
+            online = True
+        if isinstance(probe, NoExactResult):
+            raise ExactLookupUnavailable(probe.reason)
+        probes.append(probe)
+    exact = _exact_move(probes[0], probes[1])
+    assert exact is not None
+    return exact.model_copy(update={"source": "online" if online else "tables"})
 
 
 def build_game_review(

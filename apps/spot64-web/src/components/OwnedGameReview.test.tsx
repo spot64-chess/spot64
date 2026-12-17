@@ -69,6 +69,7 @@ describe('owned move-by-move review', () => {
       before: { outcome: before, plies_to_zeroing: 23 },
       after: { outcome: after, plies_to_zeroing: after === 'draw' ? null : 28 },
       verdict,
+      source: 'tables',
     };
     vi.mocked(ApiClient.getGameReview).mockResolvedValue(review);
     render(<AnalysisScreen gameId="game-1" initialPly={1} />);
@@ -85,6 +86,54 @@ describe('owned move-by-move review', () => {
     fireEvent.click(screen.getByTestId('review-move-2'));
     expect(screen.queryByText(label)).not.toBeInTheDocument();
     expect(screen.queryByText(/The endgame tables show this move/)).not.toBeInTheDocument();
+  });
+
+  it('looks a six-piece move up online only when asked', async () => {
+    const review = makeGameReview();
+    const move = review.moves[0];
+    move.source_fen = '4k3/r7/P7/8/8/8/p7/R3K3 w - - 0 1';
+    move.fen = '4k3/r7/P7/8/8/8/R7/4K3 b - - 0 1';
+    move.band = 'sound';
+    move.exact = null;
+    vi.mocked(ApiClient.getGameReview).mockResolvedValue(review);
+    const lookUp = vi.spyOn(ApiClient, 'lookUpExactMoveOnline').mockResolvedValue({
+      before: { outcome: 'win', plies_to_zeroing: 19 },
+      after: { outcome: 'draw', plies_to_zeroing: null },
+      verdict: 'win_to_draw',
+      source: 'online',
+    });
+    render(<AnalysisScreen gameId="game-1" initialPly={1} />);
+    const button = await screen.findByRole('button', { name: 'Look up the exact result online' });
+    expect(screen.getByText(/Sends the positions before and after this move to a public endgame table service/)).toBeVisible();
+    expect(lookUp).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    expect(await screen.findByText('Exact (online): winning → drawn')).toBeVisible();
+    expect(lookUp).toHaveBeenCalledExactlyOnceWith('game-1', 1);
+    expect(screen.getByText("The endgame tables show this move gave away the win; the engine's estimate rated it sound.")).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Look up the exact result online' })).not.toBeInTheDocument();
+    // A full board is never offered for lookup.
+    fireEvent.click(screen.getByTestId('review-move-2'));
+    expect(screen.queryByRole('button', { name: 'Look up the exact result online' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [502, 'exact_online_failed', "Couldn't look up the exact result online. The online endgame tables did not answer. Try again later."],
+    [422, 'exact_online_not_covered', "Couldn't look up the exact result online. The online tables have no exact result for this move."],
+    [422, 'exact_online_near_fifty_move_limit', "Couldn't look up the exact result online. The result depends on the fifty-move rule by a single move, so it is not shown."],
+  ])('shows why an online lookup gave no result (%i %s)', async (status, code, words) => {
+    const review = makeGameReview();
+    const move = review.moves[0];
+    move.source_fen = '4k3/r7/P7/8/8/8/p7/R3K3 w - - 0 1';
+    move.fen = '4k3/r7/P7/8/8/8/R7/4K3 b - - 0 1';
+    move.exact = null;
+    vi.mocked(ApiClient.getGameReview).mockResolvedValue(review);
+    vi.spyOn(ApiClient, 'lookUpExactMoveOnline').mockRejectedValue(new ApiRequestError('lookup refused', status, code));
+    render(<AnalysisScreen gameId="game-1" initialPly={1} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Look up the exact result online' }));
+    expect(await screen.findByText(words)).toBeVisible();
+    expect(screen.queryByText(/^Exact/)).not.toBeInTheDocument();
+    // The player may try again; nothing is retried without a click.
+    expect(screen.getByRole('button', { name: 'Look up the exact result online' })).toBeEnabled();
   });
 
   it('replays only the chosen sentence from before the move and restores the selected game ply', async () => {

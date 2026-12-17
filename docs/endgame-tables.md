@@ -54,6 +54,7 @@ Otherwise the probe says why there is no exact result:
 | `missing_table` | This material verified, but a table it can lead to did not. |
 | `unreadable` | A verified file could no longer be read at its first probe. |
 | `near_fifty_move_limit` | The outcome depends on one ply the tables round away, and the moves from the position do not settle it (below). |
+| `lookup_failed` | An online lookup the player asked for got no usable answer (below). |
 
 ### The fifty-move rule
 
@@ -70,6 +71,12 @@ Each move in `GET /v1/games/{game_id}/review` has an `exact` field with `before`
 For the verdict, both claimable outcomes count as draws with best play: a player who would lose can save the draw by claiming it. The `before` and `after` outcomes still distinguish a claimable draw from an outright draw. An unchanged result is `kept`, a better one is `improved`, and a worse one is `win_to_draw`, `draw_to_loss` or `win_to_loss`. In particular, giving the defender a draw claim changes a win to a draw for the verdict, even if the defender did not claim it in the game.
 
 Review computes this field on read. It describes what the tables prove about the positions, not how the game was adjudicated. It does not change stored scores, move bands, accuracy, band counts or reports.
+
+## Online lookup
+
+Positions with six or seven pieces, and any the installed tables do not cover, can be looked up on the public table service at `https://tablebase.lichess.ovh/standard` (`src/spot64/providers/engine/tablebase_remote.py`). Only `POST /v1/games/{game_id}/review/{ply}/exact-online` does it, and only the review's **Look up the exact result online** button calls it. The route sends each of the move's two positions the local tables cannot answer, once, with its halfmove clock; nothing is stored, cached or retried. Reading a review never contacts the service.
+
+The service's categories map to the results above: `win` and `syzygy-win` to `win`, `cursed-win` to `win_but_claimable_draw`, `draw` to `draw`, `blessed-loss` to `loss_but_claimable_draw`, `loss` and `syzygy-loss` to `loss`. `maybe-win` and `maybe-loss` depend on a rounded ply and give no result (`near_fifty_move_limit`, 422), `unknown` gives `not_covered` (422), and a failed request, an unexpected category or a non-JSON answer gives `lookup_failed` (502). A position with more than seven pieces or castling rights is never sent. The answer has `source: "online"`; results from the local tables have `source: "tables"`.
 
 ## Drills from your games
 

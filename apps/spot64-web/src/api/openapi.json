@@ -9673,6 +9673,15 @@
           "before": {
             "$ref": "#/components/schemas/ExactResult"
           },
+          "source": {
+            "default": "tables",
+            "enum": [
+              "tables",
+              "online"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
           "verdict": {
             "enum": [
               "kept",
@@ -9688,7 +9697,8 @@
         "required": [
           "before",
           "after",
-          "verdict"
+          "verdict",
+          "source"
         ],
         "title": "ReviewExactRead",
         "type": "object"
@@ -13233,6 +13243,58 @@
           }
         },
         "summary": "Backfill Review",
+        "tags": [
+          "games"
+        ]
+      }
+    },
+    "/v1/games/{game_id}/review/{ply}/exact-online": {
+      "post": {
+        "description": "Only this route sends a position off the machine, and only when the player asks.",
+        "operationId": "look_up_exact_move_online_v1_games__game_id__review__ply__exact_online_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Game Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "ply",
+            "required": true,
+            "schema": {
+              "title": "Ply",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewExactRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such game or move"
+          },
+          "422": {
+            "description": "No exact result online for this move"
+          },
+          "502": {
+            "description": "The online table service did not answer usably"
+          }
+        },
+        "summary": "Look Up Exact Move Online",
         "tags": [
           "games"
         ]

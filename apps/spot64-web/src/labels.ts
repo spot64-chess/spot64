@@ -13,12 +13,13 @@ const exactOutcomeWords: Record<ReviewExact['before']['outcome'], string> = {
   loss: 'losing',
 };
 
-/** The move note's line, such as "Exact: winning → drawn" or "Exact: still winning". */
+/** The move note's line, such as "Exact: winning → drawn" or "Exact (online): still winning". */
 export function exactResultWords(exact: ReviewExact): string {
   const { before, after } = exact;
+  const label = exact.source === 'online' ? 'Exact (online)' : 'Exact';
   return before.outcome === after.outcome
-    ? `Exact: still ${exactOutcomeWords[after.outcome]}`
-    : `Exact: ${exactOutcomeWords[before.outcome]} → ${exactOutcomeWords[after.outcome]}`;
+    ? `${label}: still ${exactOutcomeWords[after.outcome]}`
+    : `${label}: ${exactOutcomeWords[before.outcome]} → ${exactOutcomeWords[after.outcome]}`;
 }
 
 export function exactReviewDisagreement(exact: ReviewExact, band: GameMoveReviewRead['band']): string | null {

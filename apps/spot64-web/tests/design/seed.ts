@@ -66,6 +66,12 @@ export async function seedEndgameReview(request: APIRequestContext): Promise<{ p
   return { player, path: `/games/${id}/analysis?ply=5` };
 }
 
+/** The same game at its first move, six pieces: review offers the online lookup. */
+export async function seedOnlineLookupReview(request: APIRequestContext): Promise<{ player: Player; path: string }> {
+  const seeded = await seedEndgameReview(request);
+  return { ...seeded, path: seeded.path.replace('ply=5', 'ply=1') };
+}
+
 /** Real data through the real API: analysed games, a coach link, and a new player with nothing. */
 export async function seed(request: APIRequestContext): Promise<Seed> {
   const player = await createPlayer(request, 'Anna');
