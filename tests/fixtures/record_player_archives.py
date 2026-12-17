@@ -28,9 +28,11 @@ PLUGIN = Path(__file__).with_name("player_archive_capture.py")
 REGENERATE = "uv run python tests/fixtures/record_player_archives.py"
 
 # 0.1.0, 0.2.0 and 0.3.0 write version 0 (no `archive_version`): the first release,
-# the first Stable and the latest Stable. 0.3.5 is the last version 0, 0.3.8 the
-# last version 1 and 0.3.9 the first version 2.
-RELEASES = ("0.1.0", "0.2.0", "0.3.0", "0.3.5", "0.3.8", "0.3.9")
+# the first Stable and the latest Stable. Lesson opportunities gained their
+# explanation fields in three steps: 0.3.2 writes only `explanation_digest`, 0.3.4
+# all but `explanation_sentence_proofs`, 0.3.5 all five. 0.3.5 is the last version
+# 0, 0.3.8 the last version 1 and 0.3.9 the first version 2.
+RELEASES = ("0.1.0", "0.2.0", "0.3.0", "0.3.2", "0.3.4", "0.3.5", "0.3.8", "0.3.9")
 # Between them these fill every archive section; a test file a release does not
 # have is skipped for that release.
 TESTS = (

@@ -34,6 +34,8 @@ RELEASE_VERSIONS = {
     "0.1.0": None,
     "0.2.0": None,
     "0.3.0": None,
+    "0.3.2": None,
+    "0.3.4": None,
     "0.3.5": None,
     "0.3.8": 1,
     "0.3.9": 2,
@@ -43,11 +45,14 @@ SECTIONS_ADDED_SINCE = {
     "0.1.0": {"uncounted_content_attempts", "checkpoint_attempts", "checkpoint_positions"},
     "0.2.0": {"checkpoint_attempts", "checkpoint_positions"},
     "0.3.0": {"checkpoint_attempts", "checkpoint_positions"},
+    "0.3.2": {"checkpoint_attempts", "checkpoint_positions"},
+    "0.3.4": {"checkpoint_attempts", "checkpoint_positions"},
     "0.3.5": {"checkpoint_attempts", "checkpoint_positions"},
     "0.3.8": {"checkpoint_attempts", "checkpoint_positions"},
     "0.3.9": set(),
 }
-# Lesson opportunities written before 0.3.4 have no recorded explanation outcome.
+# Lesson opportunities gained these in three steps (0.3.2 only the digest, 0.3.4 all
+# but the sentence proofs, 0.3.5 all five); a missing one was not recorded.
 EXPLANATION_FIELDS = (
     "explanation_digest",
     "explanation_sentence_proofs",

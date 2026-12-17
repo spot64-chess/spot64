@@ -7,6 +7,8 @@ Each file here is a player archive exported by the code of a released Spot64 ver
 | 0.1.0 | `v0.1.0` | 0 (no `archive_version`) |
 | 0.2.0 | `v0.2.0` | 0 |
 | 0.3.0 | `v0.3.0` | 0 |
+| 0.3.2 | `v0.3.2` | 0, lesson opportunities with only `explanation_digest` |
+| 0.3.4 | `v0.3.4` | 0, lesson opportunities without `explanation_sentence_proofs` |
 | 0.3.5 | `v0.3.5` | 0 |
 | 0.3.8 | `v0.3.8` | 1 |
 | 0.3.9 | `v0.3.9` | 2 |
