@@ -124,9 +124,10 @@ def test_a_newer_archive_or_another_file_is_refused_by_name_whatever_its_shape(
 ) -> None:
     archive = current_archive[2]
     archive.update(envelope)
-    # A later version may change what a section holds.
+    # A later version may change what a section holds, the player's included.
     archive["games"] = {"changed": "shape"}
     archive["records"] = []
+    archive["player"] = [archive["player"]]
     _assert_refused_before_writing(monkeypatch, current_archive, detail)
 
 

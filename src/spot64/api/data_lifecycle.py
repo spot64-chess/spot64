@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime
 from json import JSONDecodeError
 from math import isclose, isfinite
 from sqlite3 import Connection as SQLiteConnection
-from typing import Any
+from typing import Any, NoReturn
 from uuid import UUID, uuid4
 
 import chess
@@ -40,6 +40,7 @@ from spot64.api.player_archive import (
     ARCHIVE_FORMAT,
     ARCHIVE_VERSION,
     ArchiveRefused,
+    check_document_envelope,
     read_archive,
 )
 from spot64.chess.analysis.credit import MAX_POSITIVE_CREDITS_PER_GAME_SKILL, positive_move_proof
@@ -2693,6 +2694,19 @@ async def _archive_document(request: Request) -> dict[str, Any]:
     return document
 
 
+def _refuse_unreadable(document: dict[str, Any], reason: str) -> NoReturn:
+    """Name a newer archive or another file before saying what is missing.
+
+    Without the player and credential the token cannot be checked, and a later version
+    may have changed those sections; asking to update Spot64 is the useful answer.
+    """
+    try:
+        check_document_envelope(document)
+    except ArchiveRefused as error:
+        raise HTTPException(status_code=400, detail=f"Invalid archive: {error}") from error
+    raise HTTPException(status_code=400, detail=f"Invalid archive: {reason}")
+
+
 @router.post(
     "/v1/imports",
     # The documented shape is still the archive this version writes.
@@ -2712,14 +2726,14 @@ def import_player_data(
 ) -> dict[str, str]:
     player_data = document.get("player")
     if not isinstance(player_data, dict) or not player_data:
-        raise HTTPException(status_code=400, detail="Invalid archive: missing player data")
+        _refuse_unreadable(document, "missing player data")
 
     player_id = player_data.get("id")
     if not isinstance(player_id, str) or not player_id:
-        raise HTTPException(status_code=400, detail="Invalid archive: missing player id")
+        _refuse_unreadable(document, "missing player id")
     credential_hash = document.get("credential_hash")
     if not isinstance(credential_hash, str):
-        raise HTTPException(status_code=400, detail="Invalid archive: missing credential hash")
+        _refuse_unreadable(document, "missing credential hash")
 
     token_hash = require_player_token(
         request,
