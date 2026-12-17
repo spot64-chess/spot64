@@ -718,7 +718,9 @@ def record_lesson_attempt(
         opportunity_id = UUID(attempt_in.lesson_id)
     except ValueError as error:
         raise HTTPException(status_code=422, detail="Persisted lesson id must be a UUID") from error
-    opportunity = db.get(PersistedLessonOpportunity, opportunity_id)
+    # Read the saved answers under the owner lock, not from a cached row:
+    # another attempt may have appended an exact answer before we acquired it.
+    opportunity = db.get(PersistedLessonOpportunity, opportunity_id, populate_existing=True)
     if opportunity is None or opportunity.player_id != study_session.player_id:
         raise HTTPException(status_code=404, detail="Persisted lesson opportunity not found")
     schedule = db.get(ReviewSchedule, (study_session.player_id, str(opportunity.id)))

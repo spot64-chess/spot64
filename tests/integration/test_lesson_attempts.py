@@ -7,6 +7,7 @@ from pathlib import Path
 import chess
 import pytest
 from chess_lesson_spec import LessonSpec, check_lesson
+from fastapi import Request
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
@@ -1119,6 +1120,53 @@ def test_exact_drill_offers_a_blunder_the_engine_tolerance_accepts(
     assert response.status_code == 200
     assert response.json()["success"] is False
     assert response.json()["judged_by"] == "exact"
+
+
+def test_exact_attempt_with_a_stale_lesson_preserves_both_proved_answers(
+    client: TestClient, db_session: Session
+) -> None:
+    player_id = "exact-overlapping-attempts"
+    db_session.add(Player(id=player_id))
+    db_session.add(PlayerProfile(player_id=player_id, rating=1500))
+    db_session.commit()
+    opportunity, _ = _rook_endgame_lesson(db_session, player_id, "Rc6")
+    study = create_study_session(db_session, player_id)
+    authorize(client, db_session, player_id)
+    opportunity_id = opportunity.id
+    attempt = {
+        "session_id": study.id,
+        "lesson_id": str(opportunity_id),
+        "source_kind": "persisted_opportunity",
+        "elapsed_ms": 1500,
+        "hints_used": 0,
+    }
+    request = Request(
+        {
+            "type": "http",
+            "headers": [(b"authorization", client.headers["Authorization"].encode())],
+        }
+    )
+
+    with Session(db_session.get_bind(), expire_on_commit=False) as waiting:
+        # Load before the other attempt commits, retaining the identity-map row
+        # without holding a database transaction or using timing to order writes.
+        stale = waiting.get(PersistedLessonOpportunity, opportunity_id)
+        assert stale is not None
+        waiting.commit()
+        first = client.post(
+            "/v1/learning/lesson-attempts", json={**attempt, "submitted_move": "b6g6"}
+        )
+        assert first.status_code == 200 and first.json()["success"], first.text
+        second = learning_api.record_lesson_attempt(
+            learning_api.LessonAttemptCreate.model_validate({**attempt, "submitted_move": "b6h6"}),
+            request,
+            waiting,
+        )
+        assert second.success is True and second.attempts_used == 2
+
+    db_session.refresh(opportunity)
+    saved = LessonSpec.model_validate(opportunity.lesson_spec)
+    assert [move.san for move in saved.interaction.accepted_moves] == ["Rc6", "Rg6", "Rh6"]
 
 
 def test_exact_alternative_stays_verified_and_its_credit_survives_archive_restore(
