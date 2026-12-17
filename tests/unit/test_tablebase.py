@@ -18,6 +18,7 @@ from spot64.providers.engine.tablebase import (
     installed_tables,
     load_manifest,
     open_tables,
+    other_side,
     reload_installed_tables,
     table_directories,
 )
@@ -103,6 +104,97 @@ def test_mate_ends_the_game_before_any_draw_claim(tables: EndgameTables, clock: 
     board.push(mate)
     assert board.is_checkmate()
     assert tables.probe(board) == ExactResult("loss", 0)
+
+
+@pytest.mark.parametrize(
+    ("fen", "move"),
+    [
+        # White takes the bishop, or promotes, and Black never moves with the clock at 100.
+        ("8/3k2K1/8/8/8/2Q5/8/b7 w - - 0 1", "c3a1"),
+        ("8/1P4K1/3p4/k7/8/8/8/8 w - - 0 1", "b7b8q"),
+    ],
+)
+@pytest.mark.parametrize("clock", [98, 99, 100, 101])
+def test_a_winning_capture_or_pawn_move_wins_whatever_the_clock(
+    tables: EndgameTables, fen: str, move: str, clock: int
+) -> None:
+    board = at_clock(fen, clock)
+    assert tables.probe(board) == ExactResult("win", 1)
+    result = tables.probe_moves(board)[chess.Move.from_uci(move)]
+    assert isinstance(result, ExactResult) and result.outcome == "win"
+
+
+def test_the_defender_can_claim_instead_of_moving(tables: EndgameTables) -> None:
+    # Every Black move lets White promote at once, or pushes Black's own pawn.
+    fen = "8/6KP/8/1p6/8/8/8/7k b - - 0 1"
+    lost = at_clock(fen, 98)
+    assert tables.probe(lost) == ExactResult("loss", 1)
+    assert set(tables.probe_moves(lost).values()) == {ExactResult("loss", 1)}
+    # With 99 plies played Black claims with a king move instead of playing it.
+    saved = tables.probe(at_clock(fen, 99))
+    assert isinstance(saved, ExactResult) and saved.outcome == "loss_but_claimable_draw"
+    assert set(tables.probe_moves(at_clock(fen, 99)).values()) == {ExactResult("loss", 1)}
+
+
+def test_a_result_near_the_limit_is_worked_out_from_the_moves(tables: EndgameTables) -> None:
+    # The tables' distance is 1 and may be 2: at clock 99 that decides the outcome.
+    board = at_clock("8/8/Q7/K5k1/3R4/8/8/8 w - - 0 1", 99)
+    assert apply_halfmove_clock(2, 1, 99) == NoExactResult("near_fifty_move_limit")
+    moves = tables.probe_moves(board)
+    assert {result.outcome for result in moves.values() if isinstance(result, ExactResult)} == {
+        "win_but_claimable_draw"
+    }
+    assert len(moves) == len(list(board.legal_moves))
+    result = tables.probe(board)
+    assert isinstance(result, ExactResult) and result.outcome == "win_but_claimable_draw"
+
+
+_RANK = {"loss": 0, "loss_but_claimable_draw": 1, "draw": 2, "win_but_claimable_draw": 3, "win": 4}
+
+
+def test_exact_results_near_the_limit_never_contradict_their_moves(
+    tables: EndgameTables,
+) -> None:
+    pieces = "QRBNPqrbnp"
+    sample = random.Random(484)
+    checked = 0
+    while checked < 40:
+        board = chess.Board(None)
+        squares = sample.sample(range(64), 4)
+        board.set_piece_at(squares[0], chess.Piece(chess.KING, chess.WHITE))
+        board.set_piece_at(squares[1], chess.Piece(chess.KING, chess.BLACK))
+        for square in squares[2:]:
+            board.set_piece_at(square, chess.Piece.from_symbol(sample.choice(pieces)))
+        board.turn = sample.choice([chess.WHITE, chess.BLACK])
+        if not board.is_valid() or board.is_game_over():
+            continue
+        start = tables.probe(board)
+        if not isinstance(start, ExactResult) or start.plies_to_zeroing is None:
+            continue
+        # Clocks around the one where the tables' rounding decides the outcome.
+        distance = start.plies_to_zeroing
+        board.halfmove_clock = max(
+            1,
+            sample.choice(
+                [FIFTY_MOVE_PLIES - distance + shift for shift in (-1, 0, 1)] + [99, 100]
+            ),
+        )
+        checked += 1
+        result = tables.probe(board)
+        moves = tables.probe_moves(board)
+        for move, after_move in moves.items():
+            after = board.copy(stack=False)
+            after.push(move)
+            assert after_move == other_side(tables.probe(after))
+        if not isinstance(result, ExactResult):
+            continue
+        known = [_RANK[each.outcome] for each in moves.values() if isinstance(each, ExactResult)]
+        # No move does better than the position, so a winning move makes it a win.
+        assert max(known, default=0) <= _RANK[result.outcome], board.fen()
+        # With every move settled, the best one is the position's result, unless
+        # the player to move can claim the draw instead of moving.
+        if len(known) == len(moves) and board.halfmove_clock < FIFTY_MOVE_PLIES - 1:
+            assert max(known) == _RANK[result.outcome], board.fen()
 
 
 def test_the_tables_own_fifty_move_results_and_zero_clock() -> None:
