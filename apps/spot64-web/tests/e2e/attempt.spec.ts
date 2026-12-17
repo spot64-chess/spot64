@@ -31,7 +31,7 @@ test('records an accepted daily-training move from real board pointer input', as
   });
   await page.route('**/v1/learning/lesson-attempts', async route => {
     attempt = route.request().postDataJSON() as Record<string, unknown>;
-    await route.fulfill({ json: { id: 'attempt-1', success: true, grading_status: 'verified', profile_update_result: 'applied', attempts_used: 1 } });
+    await route.fulfill({ json: { id: 'attempt-1', success: true, grading_status: 'verified', profile_update_result: 'applied', attempts_used: 1, judged_by: 'engine', reply_uci: null } });
   });
 
   await page.goto('/');
@@ -75,7 +75,7 @@ test('phone: after a move the feedback and the next step are on screen together'
     attempts_used: { [lesson.lesson_id]: 0, '00000000-0000-0000-0000-000000000002': 0 }, explanation_outcomes: {}, explanation_sentences: {},
   } }));
   await page.route('**/v1/learning/lesson-attempts', route => route.fulfill({ json: {
-    ...results.shift(), grading_status: 'verified', profile_update_result: 'applied',
+    reply_uci: null, ...results.shift(), grading_status: 'verified', profile_update_result: 'applied', judged_by: 'engine',
   } }));
 
   await page.goto('/training');
@@ -114,7 +114,7 @@ for (const phone of [false, true]) {
       } }));
       await page.route('**/v1/learning/lesson-attempts', route => {
         attempts++;
-        return route.fulfill({ json: { id: 'correct', success: true, attempts_used: 1, reply_uci: 'e7e5' } });
+        return route.fulfill({ json: { id: 'correct', success: true, attempts_used: 1, grading_status: 'verified', profile_update_result: 'applied', judged_by: 'engine', reply_uci: 'e7e5' } });
       });
       await page.goto('/training');
       const board = page.getByTestId('lesson-board');

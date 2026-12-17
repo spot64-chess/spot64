@@ -6,13 +6,14 @@ from pathlib import Path
 
 import chess
 import pytest
-from chess_lesson_spec import check_lesson
+from chess_lesson_spec import LessonSpec, check_lesson
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
 import spot64.api.learning as learning_api
 from spot64.api.models import Player, PlayerCredential, PlayerProfile, issue_player_token
 from spot64.chess.analysis.models import EngineAnalysis, GameMoveReview, PersistedLessonOpportunity
+from spot64.chess.analysis.review import stage_game_review
 from spot64.chess.games.models import Game
 from spot64.chess.positions.models import Position
 from spot64.content.models import LessonAttempt, StudySession
@@ -28,6 +29,10 @@ from spot64.learning.evidence.models import Evidence
 from spot64.learning.exercises.transfer import TransferKind
 from spot64.learning.profiling.models import SkillState
 from spot64.learning.scheduling.spaced_repetition import ReviewSchedule, ScheduleReviewObservation
+from spot64.learning.verification.verifier import LessonVerificationError, verify_lesson
+from spot64.providers.engine import tablebase
+from tests.integration.test_habit_archive import PLAYER as ARCHIVE_PLAYER
+from tests.integration.test_habit_archive import _delete, _export, _register
 
 
 def lesson_spec() -> dict[str, object]:
@@ -162,6 +167,7 @@ def test_served_session_and_verified_lesson_attempt_update_profile_and_schedule(
         "grading_status": "verified",
         "profile_update_result": "applied",
         "attempts_used": 1,
+        "judged_by": "engine",
         "reply_uci": "e7e5",
     }
 
@@ -942,6 +948,179 @@ def test_non_best_sound_attempt_records_success_and_updates_profile(
     assert attempt is not None and attempt.success is True
     skill = db_session.get(SkillState, (player_id, "threat_processing.missed_capture"))
     assert skill is not None and skill.alpha == skill.prior_alpha + 1
+
+
+def _rook_endgame_lesson(
+    db_session: Session, player_id: str, accepted_san: str
+) -> tuple[PersistedLessonOpportunity, EngineAnalysis]:
+    opportunity = create_persisted_lesson(db_session, player_id)
+    game = db_session.get(Game, opportunity.game_id)
+    source = db_session.get(Position, opportunity.source_position_id)
+    assert game is not None and source is not None
+    board = chess.Board("k7/8/1R6/8/8/8/8/7K w - - 0 1")
+    source.fen = board.fen()
+    source.canonical_id = board.epd()
+    game.owner_color = "white"
+    game.headers = {"SetUp": "1", "FEN": source.fen, "Result": "*"}
+    game.moves = ["b6b8"]
+    game.pgn = f'[SetUp "1"]\n[FEN "{source.fen}"]\n\n1. Rb8+ *'
+    analysis = EngineAnalysis(
+        position_id=source.id,
+        raw_result=[
+            {"pv": ["b6c6", "a8b7"], "score_cp": 250},
+            {"pv": ["b6b8", "a8b8"], "score_cp": 249},
+        ],
+    )
+    opportunity.verification_status = "verified"
+    opportunity.verification_analysis_id = analysis.id
+    opportunity.lesson_spec = {
+        **opportunity.lesson_spec,
+        "source": {"kind": "player_game", "fen": source.fen},
+        "hints": [{"level": 1, "kind": "nudge", "text": "Consider the rook."}],
+        "interaction": {
+            "input": "move",
+            "maximum_attempts": 3,
+            "accepted_moves": [{"san": accepted_san}],
+        },
+    }
+    positions = {source.fen: source}
+    analyses = {}
+    reply = EngineAnalysis(raw_result=[{"pv": ["a8b8"], "score_cp": -250}])
+    review = stage_game_review(game, [analysis, reply], positions, analyses, set())
+    evidence = db_session.get(Evidence, opportunity.lesson_spec["diagnosis"]["evidence_refs"][0])
+    assert evidence is not None
+    evidence.engine_analysis_id = str(analysis.id)
+    db_session.add_all(
+        [game, opportunity, evidence, *positions.values(), *analyses.values(), *review]
+    )
+    db_session.commit()
+    return opportunity, analysis
+
+
+def test_engine_accepted_draw_withdraws_a_winning_endgame_lesson(
+    client: TestClient, db_session: Session
+) -> None:
+    player_id = "exact-invalid"
+    db_session.add(Player(id=player_id))
+    db_session.commit()
+    opportunity, analysis = _rook_endgame_lesson(db_session, player_id, "Rb8+")
+    authorize(client, db_session, player_id)
+
+    served = client.get("/v1/learning/session", params={"player_id": player_id})
+    assert served.status_code == 200
+    assert served.json()["lessons"] == []
+    db_session.refresh(opportunity)
+    assert opportunity.verification_status == "invalid"
+    with pytest.raises(LessonVerificationError, match="best exact endgame result"):
+        verify_lesson(LessonSpec.model_validate(opportunity.lesson_spec), analysis)
+
+
+@pytest.mark.parametrize(("submitted_move", "accepted"), [("b6g6", True), ("b6b8", False)])
+def test_exact_drill_attempts_do_not_use_stored_answers_or_engine_tolerance(
+    client: TestClient, db_session: Session, submitted_move: str, accepted: bool
+) -> None:
+    player_id = "exact-attempt"
+    db_session.add(Player(id=player_id))
+    db_session.add(PlayerProfile(player_id=player_id, rating=1500))
+    db_session.commit()
+    opportunity, _ = _rook_endgame_lesson(db_session, player_id, "Rc6")
+    authorize(client, db_session, player_id)
+
+    served = client.get("/v1/learning/session", params={"player_id": player_id})
+    assert served.status_code == 200
+    assert [lesson["lesson_id"] for lesson in served.json()["lessons"]] == [str(opportunity.id)]
+    response = client.post(
+        "/v1/learning/lesson-attempts",
+        json={
+            "session_id": served.json()["session_id"],
+            "lesson_id": str(opportunity.id),
+            "source_kind": "persisted_opportunity",
+            "submitted_move": submitted_move,
+            "elapsed_ms": 1500,
+            "hints_used": 0,
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["success"] is accepted
+    assert response.json()["judged_by"] == "exact"
+    attempt = db_session.get(LessonAttempt, response.json()["id"])
+    assert attempt is not None and attempt.success is accepted
+
+
+def test_exact_drill_offers_a_blunder_the_engine_tolerance_accepts(
+    client: TestClient, db_session: Session
+) -> None:
+    player_id = "exact-blunder"
+    db_session.add(Player(id=player_id))
+    db_session.add(PlayerProfile(player_id=player_id, rating=1500))
+    db_session.commit()
+    opportunity, _ = _rook_endgame_lesson(db_session, player_id, "Rc6")
+    authorize(client, db_session, player_id)
+
+    served = client.get(
+        "/v1/learning/session", params={"player_id": player_id, "mode": "safe_or_blunder"}
+    )
+    assert served.status_code == 200
+    assert {choice["uci"] for choice in served.json()["move_choices"][str(opportunity.id)]} == {
+        "b6b8",
+        "b6c6",
+    }
+    # Rb8+ gives up the win despite being inside the saved search's tolerance.
+    response = client.post(
+        "/v1/learning/lesson-attempts",
+        json={
+            "session_id": served.json()["session_id"],
+            "lesson_id": str(opportunity.id),
+            "source_kind": "persisted_opportunity",
+            "submitted_move": "b6b8",
+            "elapsed_ms": 1500,
+            "hints_used": 0,
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["success"] is False
+    assert response.json()["judged_by"] == "exact"
+
+
+def test_exact_alternative_stays_verified_and_its_credit_survives_archive_restore(
+    client: TestClient, db_session: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Use just the bundled files, as on a new install without data-directory tables.
+    monkeypatch.setenv("SPOT64_DATA_DIR", str(tmp_path / "without-tables"))
+    monkeypatch.setattr(tablebase, "_tables", None)
+    headers = _register(client)
+    opportunity, analysis = _rook_endgame_lesson(db_session, ARCHIVE_PLAYER, "Rc6")
+    study = create_study_session(db_session, ARCHIVE_PLAYER)
+    response = client.post(
+        "/v1/learning/lesson-attempts",
+        headers=headers,
+        json={
+            "session_id": study.id,
+            "lesson_id": str(opportunity.id),
+            "source_kind": "persisted_opportunity",
+            "submitted_move": "b6g6",
+            "elapsed_ms": 1500,
+            "hints_used": 0,
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["success"] is True
+    db_session.refresh(opportunity)
+    saved = LessonSpec.model_validate(opportunity.lesson_spec)
+    verify_lesson(saved, analysis)
+    assert saved.verification.status == "verified"
+
+    archive = _export(client, headers)
+    (credit,) = archive["habit_credits"]
+    assert credit["source_kind"] == "lesson"
+    assert credit["source_id"] == response.json()["id"]
+    _delete(client, headers)
+    restored = client.post("/v1/imports", json=archive, headers=headers)
+    assert restored.status_code == 200, restored.text
+    exported = _export(client, headers)
+    assert exported["habit_credits"] == archive["habit_credits"]
+    assert exported["lesson_attempts"] == archive["lesson_attempts"]
+    assert [move.san for move in saved.interaction.accepted_moves] == ["Rc6", "Rg6"]
 
 
 @pytest.mark.parametrize(("accepted_move", "scored"), [("e4", False), ("e4", True), ("d4", True)])
