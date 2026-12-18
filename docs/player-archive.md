@@ -80,11 +80,19 @@ The schema checks the envelope, the sections and each record's fields and JSON t
 | 2 | 0.3.9 | Adds `checkpoint_attempts` and `checkpoint_positions`. |
 | 3 | Releases after 0.3.9 | Adds `format`. |
 
-Import restores an older archive with what its version could not have written filled in:
+Import upgrades an older archive one version at a time before checking it, and fills in only what that version could not have written:
 
 - **0 → 1:** `uncounted_content_attempts` becomes empty when absent (0.1.0 recorded no repeat answers). Each `explanation_*` field a lesson opportunity lacks is added as `null`: it was not recorded, which for the outcome is different from `not_attempted`.
 - **1 → 2:** `checkpoint_attempts` and `checkpoint_positions` become empty; no checkpoint progress existed.
-- **2 → 3:** nothing to add.
+- **2 → 3:** the format name.
+
+After these steps the archive must be complete. Import refuses, naming the section and field:
+
+- a missing section, or a record missing a field, that the steps above do not add: no released version left one out, and filling it in would invent a value;
+- an unknown section or field;
+- a value of the wrong JSON type, such as a number written as text or a number where `true` or `false` belongs.
+
+Files from development builds before 0.1.0, such as review schedules with an interval and ease instead of scheduling state, are refused.
 
 `tests/fixtures/player_archives` holds archives written by the code of 0.1.0, 0.2.0, 0.3.0, 0.3.2, 0.3.4, 0.3.5, 0.3.8 and 0.3.9, and a test restores each one.
 
@@ -101,7 +109,7 @@ Import restores an older archive with what its version could not have written fi
 - **When the version rises:** with any change to what an archive may contain: a section, a field, or a value an earlier Spot64 does not accept. The schema of each version has a recorded digest, and a test fails when the generated schema changes while the version does not.
 - **Older Spot64, newer archive:** Spot64 refuses an archive of a newer version, or a file that is not a player archive, before reading its records, and changes nothing. 0.3.6 to 0.3.9 refuse a newer archive by its version. 0.3.5 and earlier read no version: they import the parts they recognise and drop the rest, or report records they cannot read as malformed. Update Spot64 before importing an archive from a newer version.
 - **How long versions stay importable:** every archive written by a released build (Stable or Preview) from 0.1.0 on, with no end date. Withdrawing a version would be a breaking change, announced in the change log with a route through a release that still reads it. Files from development builds before 0.1.0 are not covered.
-- **All or nothing:** an import either restores the whole archive or changes nothing. It needs the player's own access token and refuses a player who already exists.
+- **All or nothing:** an import either restores the whole archive or changes nothing. Every refusal happens before anything is written, and the whole import is one database transaction. It needs the player's own access token and refuses a player who already exists.
 
 ## Related formats
 

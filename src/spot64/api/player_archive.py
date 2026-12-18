@@ -10,12 +10,21 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import ConfigDict, create_model
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    StrictStr,
+    TypeAdapter,
+    ValidationError,
+    create_model,
+)
 from sqlmodel import SQLModel
 
 from spot64.api.models import Player, PlayerOnboarding, PlayerProfile
@@ -149,6 +158,23 @@ ARCHIVE_SECTIONS: dict[str, ArchiveSection] = {
 }
 
 
+# Fields of the archive itself rather than of a record section.
+ENVELOPE_FIELDS = ("format", "archive_version", "timed_session_ids", "credential_hash")
+# Written by every version for people reading the file; import ignores its text.
+NOTICE_FIELD = "lesson_pack_notice"
+# Lesson opportunities gained these in 0.3.2 (digest), 0.3.4 (outcome, reason and
+# model) and 0.3.5 (sentence proofs).
+EXPLANATION_FIELDS = (
+    "explanation_digest",
+    "explanation_sentence_proofs",
+    "explanation_outcome",
+    "explanation_reason",
+    "explanation_model",
+)
+_TIMED_SESSION_IDS: TypeAdapter[list[UUID]] = TypeAdapter(list[UUID])
+_TEXT: TypeAdapter[str] = TypeAdapter(StrictStr)
+
+
 class ArchiveRefused(ValueError):
     """An archive this version of Spot64 does not restore, with the reason."""
 
@@ -166,6 +192,123 @@ def check_envelope(archive_format: str | None, version: int) -> None:
         raise ArchiveRefused(f"archive format {version} must name its format")
     if archive_format is not None and version < FIRST_NAMED_VERSION:
         raise ArchiveRefused(f"archive format {version} cannot name its format")
+
+
+def _upgrade_0_to_1(archive: dict[str, Any]) -> None:
+    # 0.1.0 recorded no repeat answers, so every attempt counted.
+    archive.setdefault("uncounted_content_attempts", [])
+    opportunities = archive.get("lesson_opportunities")
+    if isinstance(opportunities, list):
+        for opportunity in opportunities:
+            # The fields arrived in 0.3.2, 0.3.4 and 0.3.5; one an archive lacks was
+            # not recorded, which for the outcome is not `not_attempted`.
+            if isinstance(opportunity, dict):
+                for field in EXPLANATION_FIELDS:
+                    opportunity.setdefault(field, None)
+
+
+def _upgrade_1_to_2(archive: dict[str, Any]) -> None:
+    # No checkpoint progress existed before version 2.
+    archive.setdefault("checkpoint_attempts", [])
+    archive.setdefault("checkpoint_positions", [])
+
+
+def _upgrade_2_to_3(archive: dict[str, Any]) -> None:
+    archive["format"] = ARCHIVE_FORMAT
+
+
+# The step that turns each version into the next; nothing else is ever filled in.
+UPGRADES: dict[int, Callable[[dict[str, Any]], None]] = {
+    0: _upgrade_0_to_1,
+    1: _upgrade_1_to_2,
+    2: _upgrade_2_to_3,
+}
+
+
+@cache
+def _strict_record(model: type[SQLModel]) -> type[BaseModel]:
+    """The record's fields and types, checked strictly.
+
+    Table models do not validate on their own, so a plain model with the same field
+    types does it; the table model then validates values as before.
+    """
+    fields: dict[str, Any] = {
+        name: (field.annotation, ...) for name, field in model.model_fields.items()
+    }
+    return create_model(
+        f"Archived{model.__name__}",
+        __config__=ConfigDict(extra="forbid", strict=True),
+        **fields,
+    )
+
+
+def _check_record(name: str, section: ArchiveSection, record: object) -> None:
+    if not isinstance(record, dict):
+        raise ArchiveRefused(f"{name} must hold records")
+    fields = section.model.model_fields
+    if unknown := sorted(set(record) - set(fields)):
+        raise ArchiveRefused(f"unknown field {unknown[0]} in {name}")
+    if missing := [field for field in fields if field not in record]:
+        raise ArchiveRefused(f"missing field {missing[0]} in {name}")
+    try:
+        # JSON rules, strictly: a number written as text, or a number where
+        # true/false belongs, is refused rather than converted.
+        _strict_record(section.model).model_validate_json(json.dumps(record))
+    except ValidationError as error:
+        location = error.errors()[0]["loc"]
+        field = location[0] if location else "record"
+        raise ArchiveRefused(f"malformed field {field} in {name}") from error
+
+
+def _check_complete(archive: dict[str, Any]) -> None:
+    # In archive order, so a refusal names the same field every time.
+    expected = (*ENVELOPE_FIELDS, NOTICE_FIELD, *ARCHIVE_SECTIONS)
+    if unknown := sorted(set(archive).difference(expected)):
+        raise ArchiveRefused(f"unknown field {unknown[0]}")
+    if missing := [field for field in expected if field not in archive]:
+        raise ArchiveRefused(f"missing field {missing[0]}")
+    try:
+        _TIMED_SESSION_IDS.validate_json(json.dumps(archive["timed_session_ids"]), strict=True)
+        _TEXT.validate_python(archive["credential_hash"])
+        _TEXT.validate_python(archive[NOTICE_FIELD])
+    except ValidationError as error:
+        raise ArchiveRefused("malformed archive envelope") from error
+    for name, section in ARCHIVE_SECTIONS.items():
+        value = archive[name]
+        if section.shape == "many":
+            if not isinstance(value, list):
+                raise ArchiveRefused(f"{name} must be a list")
+            for record in value:
+                _check_record(name, section, record)
+        elif value is not None or section.shape == "one":
+            _check_record(name, section, value)
+
+
+def check_document_envelope(document: dict[str, Any]) -> int:
+    """Refuse a document by its format name and version alone; return the version."""
+    archive_format = document.get("format")
+    if archive_format is not None and not isinstance(archive_format, str):
+        raise ArchiveRefused("format must be text")
+    version = document.get("archive_version", 0)
+    if type(version) is not int or version < 0:
+        raise ArchiveRefused("archive_version must be a whole number")
+    check_envelope(archive_format, version)
+    return version
+
+
+def read_archive(document: dict[str, Any]) -> dict[str, Any]:
+    """Check the envelope, upgrade an older archive in place and check it is complete.
+
+    The result is an archive of the current version. Only the upgrade steps fill in
+    anything; a field or section they do not add must be present, and an unknown one
+    is refused.
+    """
+    version = check_document_envelope(document)
+    for step in range(version, ARCHIVE_VERSION):
+        UPGRADES[step](document)
+        document["archive_version"] = step + 1
+    _check_complete(document)
+    return document
 
 
 def _section_type(section: ArchiveSection) -> Any:

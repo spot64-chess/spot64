@@ -141,7 +141,6 @@ def test_owned_clock_roundtrip_and_reset_preserve_time_and_other_player(
     assert _retained_clock(db_session, other_id) == other_before
 
 
-@pytest.mark.parametrize("omit_timed_declaration", [False, True])
 @pytest.mark.parametrize(
     "legacy_config",
     [
@@ -155,7 +154,6 @@ def test_legacy_string_clock_config_roundtrips_without_a_running_clock(
     client: TestClient,
     db_session: Session,
     legacy_config: dict[str, str],
-    omit_timed_declaration: bool,
 ) -> None:
     owner = "legacy-clock-lifecycle-owner"
     headers = authorization_header(create_player_token(client, owner, owner))
@@ -187,8 +185,6 @@ def test_legacy_string_clock_config_roundtrips_without_a_running_clock(
     assert archive["play_clocks"] == []
     assert archive["timed_session_ids"] == []
     assert archive["play_sessions"][0]["clock_config"] == legacy_config
-    if omit_timed_declaration:
-        archive.pop("timed_session_ids")
     deleted = client.request(
         "DELETE",
         f"/v1/players/{owner}/data",

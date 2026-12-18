@@ -706,7 +706,7 @@ def test_habit_archive_preserves_withdrawn_historical_day_and_award(
     assert restored["pattern_targets"][0]["invalidation_reason"] == target["invalidation_reason"]
 
 
-def test_legacy_archive_missing_habit_fields_gets_fresh_cutover_without_backcredit(
+def test_archive_without_a_habit_ledger_gets_fresh_cutover_without_backcredit(
     client: TestClient,
     db_session: Session,
 ) -> None:
@@ -716,8 +716,9 @@ def test_legacy_archive_missing_habit_fields_gets_fresh_cutover_without_backcred
     old_completed = run.completed_at
     assert old_completed is not None
     _delete(client, headers)
+    # A player who never had a habit ledger exports none.
     for field in HABIT_FIELDS:
-        archive.pop(field)
+        archive[field] = None if field == "habit_policy" else []
     before = datetime.now(UTC)
     response = client.post("/v1/imports", json=archive, headers=headers)
     assert response.status_code == 200, response.text

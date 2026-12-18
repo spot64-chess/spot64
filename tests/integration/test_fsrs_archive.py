@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -116,59 +116,6 @@ def test_modern_archive_restores_state_without_replaying_reviews(
     again = client.post("/v1/exports", json={"player_id": OWNER}, headers=headers).json()
     assert again["review_schedules"] == restored["review_schedules"]
     assert again["schedule_review_observations"] == restored["schedule_review_observations"]
-
-
-def test_pre_fsrs_archive_preserves_due_retirement_and_unknown_history(
-    client: TestClient, db_session: Session
-) -> None:
-    archive, headers = _archive(client, db_session)
-    archive.pop("schedule_review_observations")
-    legacy = {
-        "player_id": OWNER,
-        "item_id": "legacy-due",
-        "next_review_at": "2026-01-02T03:04:05.123456",
-        "last_reviewed_at": "2025-12-25T03:04:05.654321",
-        "interval_days": 7.25,
-        "ease_factor": 2.65,
-        "skill_id": "tactics.hanging_piece",
-        "retired_at": None,
-        "retirement_reason": None,
-    }
-    retired = {
-        **legacy,
-        "item_id": "legacy-retired",
-        "retired_at": "2026-01-03T03:04:05.000001",
-        "retirement_reason": "legacy_completed",
-    }
-    archive["review_schedules"] = [legacy, retired]
-    response = client.post("/v1/imports", json=archive, headers=headers)
-    assert response.status_code == 200, response.text
-    restored = client.post("/v1/exports", json={"player_id": OWNER}, headers=headers).json()
-    assert restored["schedule_review_observations"] == []
-    schedules = {row["item_id"]: row for row in restored["review_schedules"]}
-    for original in (legacy, retired):
-        row = schedules[original["item_id"]]
-        assert row == {
-            # The old archive's naive UTC times come back with their offset.
-            **{
-                key: f"{value}Z" if key.endswith("_at") and value is not None else value
-                for key, value in original.items()
-                if key not in {"interval_days", "ease_factor"}
-            },
-            "fsrs_state": 1,
-            "fsrs_step": 0,
-            "fsrs_stability": None,
-            "fsrs_difficulty": None,
-            "legacy_interval_days": 7.25,
-            "legacy_ease_factor": 2.65,
-        }
-    due = db_session.get(ReviewSchedule, (OWNER, "legacy-due"))
-    assert due is not None and due.is_due(datetime(2026, 1, 2, 3, 4, 6, tzinfo=UTC))
-    _delete(client, headers)
-    assert client.post("/v1/imports", json=restored, headers=headers).status_code == 200
-    again = client.post("/v1/exports", json={"player_id": OWNER}, headers=headers).json()
-    assert again["review_schedules"] == restored["review_schedules"]
-    assert again["schedule_review_observations"] == []
 
 
 @pytest.mark.parametrize(
@@ -561,42 +508,3 @@ def test_existing_foreign_sparring_review_source_is_never_overwritten(
     after = client.post("/v1/exports", json={"player_id": foreign_id}, headers=foreign_headers)
     assert after.status_code == 200, after.text
     assert after.json() == before.json()
-
-
-def test_pre_fsrs_sparring_archive_preserves_due_state_without_inventing_reviews(
-    client: TestClient, db_session: Session, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    archive, headers = _sparring_archive(client, db_session, with_observation=False)
-    del archive["schedule_review_observations"]
-    schedule = archive["review_schedules"][0]
-    for field in ("fsrs_state", "fsrs_step", "fsrs_stability", "fsrs_difficulty"):
-        del schedule[field]
-    schedule["interval_days"] = schedule.pop("legacy_interval_days")
-    schedule["ease_factor"] = schedule.pop("legacy_ease_factor")
-    expected = {
-        key: value for key, value in schedule.items() if key not in {"interval_days", "ease_factor"}
-    }
-    expected.update(
-        fsrs_state=1,
-        fsrs_step=0,
-        fsrs_stability=None,
-        fsrs_difficulty=None,
-        legacy_interval_days=17.0,
-        legacy_ease_factor=2.7,
-    )
-
-    def no_replay(*args: Any, **kwargs: Any) -> None:
-        raise AssertionError("Legacy terminal attempts carry no recoverable FSRS grade")
-
-    monkeypatch.setattr(ReviewSchedule, "update", no_replay)
-    response = client.post("/v1/imports", json=archive, headers=headers)
-    assert response.status_code == 200, response.text
-    play_id = archive["sparring_attempts"][0]["play_session_id"]
-    repeated = client.post(f"/v1/play-sessions/{play_id}/resign", headers=headers)
-    assert repeated.status_code == 409, repeated.text
-    restored = client.post("/v1/exports", json={"player_id": OWNER}, headers=headers).json()
-    assert restored["review_schedules"] == [expected]
-    assert restored["schedule_review_observations"] == []
-    assert restored["sparring_attempts"] == [
-        {**archive["sparring_attempts"][0], "verification_status": "historical"}
-    ]

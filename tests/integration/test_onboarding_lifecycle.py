@@ -234,11 +234,15 @@ def _delete(client: TestClient, headers: dict[str, str]) -> dict[str, Any]:
 
 
 def _reject(
-    client: TestClient, session: Session, archive: dict[str, Any], headers: dict[str, str]
+    client: TestClient,
+    session: Session,
+    archive: dict[str, Any],
+    headers: dict[str, str],
+    detail: str = "malformed onboarding",
 ) -> None:
     response = client.post("/v1/imports", json=archive, headers=headers)
     assert response.status_code == 400, response.text
-    assert "malformed onboarding" in response.json()["detail"]
+    assert detail in response.json()["detail"]
     session.expire_all()
     assert session.get(Player, PLAYER_ID) is None
     assert session.get(PlayerOnboarding, PLAYER_ID) is None
@@ -288,20 +292,16 @@ def test_onboarding_roundtrip_derives_first_five_without_replaying_measured_hist
     assert profile is not None and profile.rating == 1500
 
 
-@pytest.mark.parametrize("onboarding_field", ["missing", "null"])
 @pytest.mark.parametrize("fresh_catalog", [False, True])
 def test_old_archives_restore_unplaced_without_trusting_preferences(
     client: TestClient,
     db_session: Session,
-    onboarding_field: str,
     fresh_catalog: bool,
 ) -> None:
     archive, headers = _owner_archive(client, db_session)
     _delete(client, headers)
-    if onboarding_field == "missing":
-        archive.pop("onboarding")
-    else:
-        archive["onboarding"] = None
+    # A player who never saw onboarding exports none.
+    archive["onboarding"] = None
     archive["player"]["preferences"].update(
         {
             "onboarding": {
@@ -389,8 +389,16 @@ def test_restore_rejects_raw_onboarding_tampering_atomically(
 ) -> None:
     archive, headers = _owner_archive(client, db_session, active_index=4)
     _delete(client, headers)
+    known = field in archive["onboarding"]
     archive["onboarding"][field] = value
-    _reject(client, db_session, archive, headers)
+    # A value of the wrong type is refused by name before the onboarding rules run.
+    _reject(
+        client,
+        db_session,
+        archive,
+        headers,
+        "onboarding" if known else f"unknown field {field} in onboarding",
+    )
 
 
 @pytest.mark.parametrize(
@@ -414,7 +422,7 @@ def test_restore_rejects_partial_onboarding_records(
     archive, headers = _owner_archive(client, db_session, active_index=4)
     _delete(client, headers)
     archive["onboarding"].pop(field)
-    _reject(client, db_session, archive, headers)
+    _reject(client, db_session, archive, headers, f"missing field {field} in onboarding")
 
 
 @pytest.mark.parametrize(

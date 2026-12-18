@@ -3,16 +3,17 @@ from __future__ import annotations
 import hashlib
 from collections import Counter
 from datetime import UTC, date, datetime
+from json import JSONDecodeError
 from math import isclose, isfinite
 from sqlite3 import Connection as SQLiteConnection
-from typing import Any
+from typing import Any, NoReturn
 from uuid import UUID, uuid4
 
 import chess
 from anyio import from_thread
 from chess_lesson_spec import LessonSpec
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field, StrictInt, StrictStr, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, ValidationError
 from sqlalchemy import update
 from sqlmodel import Session, SQLModel, col, delete, select
 
@@ -39,7 +40,8 @@ from spot64.api.player_archive import (
     ARCHIVE_FORMAT,
     ARCHIVE_VERSION,
     ArchiveRefused,
-    check_envelope,
+    check_document_envelope,
+    read_archive,
 )
 from spot64.chess.analysis.credit import MAX_POSITIVE_CREDITS_PER_GAME_SKILL, positive_move_proof
 from spot64.chess.analysis.credit_models import PositiveMoveCredit
@@ -131,11 +133,13 @@ class ExportRequest(BaseModel):
 
 class ExportArchive(BaseModel):
     # The format name and version, and the sections below, are described in
-    # spot64.api.player_archive. Archives from before format names (versions 0 to 2)
-    # omit `format`.
+    # spot64.api.player_archive. Import first upgrades an older archive to the
+    # current version there and refuses unknown or missing fields.
+    model_config = ConfigDict(extra="forbid")
+
     format: StrictStr | None = None
-    # Archives from before versioning omit this and read as 0. Strict: an imported
-    # `true` or `"2"` is rejected, not coerced (guardrail 19).
+    # read_archive sets this on an older archive before import builds this model.
+    # Strict: an imported `true` or `"2"` is rejected, not coerced (guardrail 19).
     archive_version: StrictInt = Field(default=0, ge=0)
     player: dict[str, Any] | None = None
     profile: dict[str, Any] | None = None
@@ -168,7 +172,8 @@ class ExportArchive(BaseModel):
     schedule_review_observations: list[dict[str, Any]] = Field(default_factory=list)
     study_sessions: list[dict[str, Any]] = Field(default_factory=list)
     content_attempts: list[dict[str, Any]] = Field(default_factory=list)
-    # Archives from before repeat answers were recorded omit this: every attempt counted.
+    # read_archive adds this, empty, to an archive from before repeat answers were
+    # recorded: every attempt counted.
     uncounted_content_attempts: list[dict[str, Any]] = Field(default_factory=list)
     puzzle_runs: list[dict[str, Any]] = Field(default_factory=list)
     puzzle_mode_bindings: list[dict[str, Any]] = Field(default_factory=list)
@@ -2515,32 +2520,9 @@ def export_player_data(
 
 
 def _archive_review_schedule(data: dict[str, Any]) -> ReviewSchedule:
-    fsrs_fields = {"fsrs_state", "fsrs_step", "fsrs_stability", "fsrs_difficulty"}
-    legacy_fields = {"interval_days", "ease_factor"}
-    modern_fields = fsrs_fields | {"legacy_interval_days", "legacy_ease_factor"}
-    if modern_fields.intersection(data):
-        if not fsrs_fields.issubset(data) or legacy_fields.intersection(data):
-            raise ValueError("Incomplete or mixed FSRS schedule state")
-        if type(data["fsrs_state"]) is not int or (
-            data["fsrs_step"] is not None and type(data["fsrs_step"]) is not int
-        ):
-            raise ValueError("Invalid FSRS state or step")
-        values = dict(data)
-    else:
-        if not legacy_fields.issubset(data):
-            raise ValueError("Missing legacy schedule state")
-        values = {key: value for key, value in data.items() if key not in legacy_fields}
-        # No historical ratings can be inferred from an SM-2 interval/ease pair.
-        values.update(
-            fsrs_state=1,
-            fsrs_step=0,
-            fsrs_stability=None,
-            fsrs_difficulty=None,
-            legacy_interval_days=data["interval_days"],
-            legacy_ease_factor=data["ease_factor"],
-        )
-    if set(values) - set(ReviewSchedule.model_fields):
-        raise ValueError("Unknown schedule fields")
+    # read_archive has checked the fields and their types; the interval-and-ease
+    # rows of development builds before 0.1.0 it refuses as unknown fields.
+    values = dict(data)
     for key in (
         "fsrs_stability",
         "fsrs_difficulty",
@@ -2556,13 +2538,7 @@ def _archive_review_schedule(data: dict[str, Any]) -> ReviewSchedule:
 
 
 def _archive_review_observation(data: dict[str, Any]) -> ScheduleReviewObservation:
-    if set(data) != set(ScheduleReviewObservation.model_fields):
-        raise ValueError("Incomplete or unknown schedule review fields")
-    if type(data["success"]) is not bool or type(data["rating"]) is not int:
-        raise ValueError("Invalid schedule review result or rating")
-    for key in ("hints_used", "elapsed_ms"):
-        if data[key] is not None and type(data[key]) is not int:
-            raise ValueError("Invalid schedule review inputs")
+    # read_archive has checked the fields and their types; an identity must not be empty.
     if any(
         not isinstance(data[key], str) or not data[key]
         for key in ("player_id", "item_id", "source_id")
@@ -2692,27 +2668,70 @@ def _validate_schedule_review_archive(
                     raise ValueError("Schedule review does not match recorded transfer inputs")
 
 
-@router.post("/v1/imports")
-def import_player_data(
-    request: Request, archive: ExportArchive, session: Session = Depends(get_session)
-) -> dict[str, str]:
-    if not archive.player:
-        raise HTTPException(status_code=400, detail="Invalid archive: missing player data")
+async def _archive_document(request: Request) -> dict[str, Any]:
+    """The import body as plain JSON.
 
-    player_id = archive.player.get("id")
+    A newer archive's sections may have changed shape, so the body is not parsed as
+    this version's archive before its version is read.
+    """
+    try:
+        document = await request.json()
+    except (JSONDecodeError, UnicodeDecodeError) as error:
+        raise HTTPException(status_code=400, detail="Invalid archive: not JSON") from error
+    if not isinstance(document, dict):
+        raise HTTPException(status_code=400, detail="Invalid archive: not a JSON object")
+    return document
+
+
+def _refuse_unreadable(document: dict[str, Any], reason: str) -> NoReturn:
+    """Name a newer archive or another file before saying what is missing.
+
+    Without the player and credential the token cannot be checked, and a later version
+    may have changed those sections; asking to update Spot64 is the useful answer.
+    """
+    try:
+        check_document_envelope(document)
+    except ArchiveRefused as error:
+        raise HTTPException(status_code=400, detail=f"Invalid archive: {error}") from error
+    raise HTTPException(status_code=400, detail=f"Invalid archive: {reason}")
+
+
+@router.post(
+    "/v1/imports",
+    # The documented shape is still the archive this version writes.
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "application/json": {"schema": {"$ref": "#/components/schemas/ExportArchive"}}
+            },
+        }
+    },
+)
+def import_player_data(
+    request: Request,
+    document: dict[str, Any] = Depends(_archive_document),
+    session: Session = Depends(get_session),
+) -> dict[str, str]:
+    player_data = document.get("player")
+    if not isinstance(player_data, dict) or not player_data:
+        _refuse_unreadable(document, "missing player data")
+
+    player_id = player_data.get("id")
     if not isinstance(player_id, str) or not player_id:
-        raise HTTPException(status_code=400, detail="Invalid archive: missing player id")
-    if archive.credential_hash is None:
-        raise HTTPException(status_code=400, detail="Invalid archive: missing credential hash")
+        _refuse_unreadable(document, "missing player id")
+    credential_hash = document.get("credential_hash")
+    if not isinstance(credential_hash, str):
+        _refuse_unreadable(document, "missing credential hash")
 
     token_hash = require_player_token(
         request,
         player_id,
         session,
-        expected_token_hash=archive.credential_hash,
+        expected_token_hash=credential_hash,
     )
     try:
-        check_envelope(archive.format, archive.archive_version)
+        archive = ExportArchive.model_validate(read_archive(document))
     except ArchiveRefused as error:
         raise HTTPException(status_code=400, detail=f"Invalid archive: {error}") from error
     existing = session.get(Player, player_id)
@@ -3092,6 +3111,9 @@ def import_player_data(
             existing_analysis = session.get(EngineAnalysis, analysis_id)
             if existing_analysis is not None and existing_analysis.position_id != position_id:
                 raise HTTPException(status_code=400, detail="Invalid archive: conflicting analysis")
+        existing_move = session.get(GameMoveReview, move.id)
+        if existing_move is not None and existing_move.model_dump() != move.model_dump():
+            raise HTTPException(status_code=400, detail="Invalid archive: conflicting review move")
 
     try:
         for data in archive.play_clocks:
@@ -3193,10 +3215,7 @@ def import_player_data(
             session.add(analysis)
     session.flush()
     for move in review_moves:
-        existing_move = session.get(GameMoveReview, move.id)
-        if existing_move is not None and existing_move.model_dump() != move.model_dump():
-            raise HTTPException(status_code=400, detail="Invalid archive: conflicting review move")
-        if existing_move is None:
+        if session.get(GameMoveReview, move.id) is None:
             session.add(move)
     session.flush()
 

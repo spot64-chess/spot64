@@ -876,32 +876,3 @@ def test_deletion_preserves_shared_game_for_its_other_participant(
         headers=_authorization(participant_token),
     )
     assert participant_restore.status_code == 200
-
-
-def test_old_archive_without_review_moves_imports(client: TestClient, db_session: Session) -> None:
-    player_id = "legacy-archive"
-    coach_id = "legacy-coach"
-    token = _create_player_token(client, player_id)
-    _create_player_token(client, coach_id)
-    _seed_player_lifecycle_records(db_session, player_id, coach_id)
-    exported = client.post(
-        "/v1/exports", json={"player_id": player_id}, headers=_authorization(token)
-    )
-    assert exported.status_code == 200
-    archive = exported.json()
-    del archive["review_moves"]
-    assert ExportArchive.model_validate(archive).review_moves == []
-    deleted = client.request(
-        "DELETE",
-        f"/v1/players/{player_id}/data",
-        json={"dry_run": False, "confirmation": f"delete-{player_id}"},
-        headers=_authorization(token),
-    )
-    assert deleted.status_code == 200
-    restored = client.post("/v1/imports", json=archive, headers=_authorization(token))
-    assert restored.status_code == 200
-    reexported = client.post(
-        "/v1/exports", json={"player_id": player_id}, headers=_authorization(token)
-    )
-    assert reexported.status_code == 200
-    assert reexported.json()["review_moves"] == []

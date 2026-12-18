@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session
 
 from spot64.api.models import DeletionAudit, Player, PlayerCredential, PlayerProfile
-from spot64.api.player_archive import ARCHIVE_FORMAT, ARCHIVE_VERSION
+from spot64.api.player_archive import ARCHIVE_FORMAT, ARCHIVE_VERSION, EXPLANATION_FIELDS
 from spot64.chess.analysis.models import AnalysisJob, EngineAnalysis, PersistedLessonOpportunity
 from spot64.chess.games.models import Game, PlaySession
 from spot64.chess.positions.models import Position
@@ -120,8 +120,11 @@ def test_export_import_roundtrip(client: TestClient, db_session: Session, legacy
     lesson_archive = archive["lesson_opportunities"][0]
     assert {column: lesson_archive[column] for column in outcome} == outcome
     if legacy_archive:
-        archive["games"][0].pop("owner_color")
-        for column in outcome:
+        # The shape of an archive written before 0.3.4: no format name, version,
+        # checkpoint sections or recorded explanation outcome.
+        for field in ("format", "archive_version", "checkpoint_attempts", "checkpoint_positions"):
+            archive.pop(field)
+        for column in EXPLANATION_FIELDS:
             lesson_archive.pop(column)
     assert archive["player"]["id"] == player_id
     assert archive["credential_hash"] != access_token
@@ -158,7 +161,7 @@ def test_export_import_roundtrip(client: TestClient, db_session: Session, legacy
     assert db_session.get(PlayerProfile, player_id).display_name == "Test User"
     restored = db_session.get(Game, record_ids["game"])
     assert restored is not None
-    assert restored.owner_color == (None if legacy_archive else "black")
+    assert restored.owner_color == "black"
     assert db_session.get(PlaySession, record_ids["play_session"]) is not None
     assert db_session.get(Position, record_ids["position"]) is not None
     assert db_session.get(EngineAnalysis, record_ids["engine_analysis"]) is not None
@@ -166,6 +169,7 @@ def test_export_import_roundtrip(client: TestClient, db_session: Session, legacy
     restored_lesson = db_session.get(PersistedLessonOpportunity, record_ids["lesson_opportunity"])
     assert restored_lesson is not None
     restored_fields = restored_lesson.model_dump()
+    # An outcome the exporting version never recorded stays not recorded.
     assert {column: restored_fields[column] for column in outcome} == (
         dict.fromkeys(outcome) if legacy_archive else outcome
     )
@@ -267,7 +271,8 @@ def test_import_rejects_an_archive_format_that_is_not_a_whole_number(
 
     response = client.post("/v1/imports", json=archive, headers=authorization_header(access_token))
 
-    assert response.status_code == 422
+    assert response.status_code == 400
+    assert response.json()["detail"] == ("Invalid archive: archive_version must be a whole number")
     assert db_session.get(Player, player_id) is None
 
 
@@ -315,7 +320,9 @@ def test_import_rejects_missing_diagnosis_source_position(
     response = client.post("/v1/imports", json=archive, headers=authorization_header(access_token))
 
     assert response.status_code == 400
-    assert response.json()["detail"] == "Invalid archive: malformed records"
+    assert response.json()["detail"] == (
+        "Invalid archive: missing field source_position_id in lesson_opportunities"
+    )
 
 
 def test_import_rejects_malformed_diagnosis_payload(
@@ -759,4 +766,4 @@ def test_import_rejects_invalid_game_owner_color(client: TestClient, db_session:
     archive["games"][0]["owner_color"] = "purple"
     response = client.post("/v1/imports", json=archive, headers=authorization_header(access_token))
     assert response.status_code == 400
-    assert response.json()["detail"] == "Invalid archive: malformed records"
+    assert response.json()["detail"] == "Invalid archive: malformed field owner_color in games"

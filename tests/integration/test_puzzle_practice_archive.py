@@ -202,24 +202,6 @@ def test_practice_restore_preserves_ledger_and_unplayed_dependencies_without_awa
     assert not db_session.exec(select(ReviewSchedule)).all()
 
 
-def test_old_puzzle_archive_imports_without_inventing_rating_history(
-    client: TestClient,
-    db_session: Session,
-) -> None:
-    archive, headers = _practice_archive(client, db_session)
-    for field in PRACTICE_FIELDS:
-        archive.pop(field)
-    # Old exports cannot include a dependency referenced only by a puzzle practice slot.
-    archive["puzzle_content_items"] = [
-        row for row in archive["puzzle_content_items"] if row["id"] != "lichess:practice-4"
-    ]
-    response = client.post("/v1/imports", json=archive, headers=headers)
-    assert response.status_code == 200, response.text
-    assert db_session.get(PuzzleRating, PLAYER_ID) is None
-    assert not db_session.exec(select(PuzzleRatingEvent)).all()
-    assert len(db_session.exec(select(PuzzleRun)).all()) == 4
-
-
 @pytest.mark.parametrize(
     "collection,field,value",
     [
