@@ -52,6 +52,6 @@ Checkpoint records never update a skill estimate. The unit, page and pack IDs re
 
 ## Export and archive version 2
 
-Player exports from this version have `archive_version` 2 and include `checkpoint_attempts` and `checkpoint_positions`. Earlier versions that check the archive format refuse format 2 by name instead of silently dropping checkpoint progress. Version 1 archives still import. The path file itself is not included in the archive, just as lesson pack files are not included.
+Player exports from archive version 2 on include `checkpoint_attempts` and `checkpoint_positions`. Earlier versions that check the archive format refuse format 2 and later by name instead of silently dropping checkpoint progress. Earlier archives still import ([player archive versions](player-archive.md#versions)). The path file itself is not included in the archive, just as lesson pack files are not included.
 
 Deleting your player data or using **Reset learning progress** removes both kinds of checkpoint records.

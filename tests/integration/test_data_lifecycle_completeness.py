@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable
 from copy import deepcopy
 from datetime import UTC, datetime
@@ -7,6 +8,7 @@ from hashlib import sha256
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
+from jsonschema import Draft202012Validator
 from sqlalchemy import Column, MetaData, String, Table
 from sqlmodel import Session, SQLModel, col, select
 
@@ -19,6 +21,7 @@ from spot64.api.models import (
     PlayerOnboarding,
     PlayerProfile,
 )
+from spot64.api.player_archive import ARCHIVE_SECTIONS, SCHEMA_PATH
 from spot64.chess.analysis.credit_models import PositiveMoveCredit
 from spot64.chess.analysis.models import (
     AnalysisJob,
@@ -139,52 +142,7 @@ INSTALLATION_LOCAL_TABLES = frozenset(
     {OwnerExplanationSettings.__tablename__, LessonPack.__tablename__, PackLesson.__tablename__}
 )
 
-ARCHIVE_FIELDS = {
-    Player.__tablename__: "player",
-    PlayerProfile.__tablename__: "profile",
-    PlayerOnboarding.__tablename__: "onboarding",
-    PlaySession.__tablename__: "play_sessions",
-    PlayClock.__tablename__: "play_clocks",
-    SessionHintReveal.__tablename__: "session_hint_reveals",
-    PositiveMoveCredit.__tablename__: "positive_move_credits",
-    SparringAttempt.__tablename__: "sparring_attempts",
-    CheckpointAttempt.__tablename__: "checkpoint_attempts",
-    CheckpointPosition.__tablename__: "checkpoint_positions",
-    Repertoire.__tablename__: "repertoires",
-    RepertoireAttempt.__tablename__: "repertoire_attempts",
-    Game.__tablename__: "games",
-    Position.__tablename__: "positions",
-    EngineAnalysis.__tablename__: "engine_analyses",
-    GameMoveReview.__tablename__: "review_moves",
-    AnalysisJob.__tablename__: "analysis_jobs",
-    PersistedLessonOpportunity.__tablename__: "lesson_opportunities",
-    Evidence.__tablename__: "evidence",
-    ProfileObservation.__tablename__: "profile_observations",
-    SkillState.__tablename__: "skill_states",
-    ReviewSchedule.__tablename__: "review_schedules",
-    ScheduleReviewObservation.__tablename__: "schedule_review_observations",
-    StudySession.__tablename__: "study_sessions",
-    ContentAttempt.__tablename__: "content_attempts",
-    UncountedContentAttempt.__tablename__: "uncounted_content_attempts",
-    PuzzleRun.__tablename__: "puzzle_runs",
-    PuzzleModeBinding.__tablename__: "puzzle_mode_bindings",
-    PuzzleRating.__tablename__: "puzzle_rating",
-    PuzzleDailySet.__tablename__: "puzzle_daily_sets",
-    PuzzleDailySlot.__tablename__: "puzzle_daily_slots",
-    PuzzleRatingEvent.__tablename__: "puzzle_rating_events",
-    ContentItem.__tablename__: "puzzle_content_items",
-    LessonAttempt.__tablename__: "lesson_attempts",
-    TransferMeasurement.__tablename__: "transfer_measurements",
-    TransferPosition.__tablename__: "transfer_positions",
-    CoachStudentLink.__tablename__: "coach_student_links",
-    HabitPolicy.__tablename__: "habit_policy",
-    HabitGoal.__tablename__: "habit_goals",
-    HabitDay.__tablename__: "habit_days",
-    HabitCredit.__tablename__: "habit_credits",
-    PatternTarget.__tablename__: "pattern_targets",
-    PatternAward.__tablename__: "pattern_awards",
-    PatternAwardEvidence.__tablename__: "pattern_award_evidence",
-}
+ARCHIVE_FIELDS = {section.model.__tablename__: name for name, section in ARCHIVE_SECTIONS.items()}
 
 
 # A new table with any of these columns must be assigned lifecycle semantics.
@@ -235,8 +193,16 @@ def test_new_player_scoped_table_requires_lifecycle_registration() -> None:
 
 def test_export_archive_has_a_field_for_every_lifecycle_record() -> None:
     missing_fields = set(ARCHIVE_FIELDS.values()) - set(ExportArchive.model_fields)
+    # The credential travels as `credential_hash`, not as a section.
+    unarchived = PLAYER_LIFECYCLE_TABLES - {PlayerCredential.__tablename__} - set(ARCHIVE_FIELDS)
+    references = {
+        section.model.__tablename__ for section in ARCHIVE_SECTIONS.values() if section.reference
+    }
 
     assert not missing_fields
+    assert not unarchived
+    assert set(ARCHIVE_FIELDS) - PLAYER_LIFECYCLE_TABLES == references
+    assert references <= GLOBAL_REFERENCE_TABLES
 
 
 def _create_player_token(client: TestClient, player_id: str) -> str:
@@ -526,6 +492,7 @@ def test_complete_lifecycle_roundtrip_has_no_player_residual_rows(
     )
     assert export.status_code == 200
     archive = export.json()
+    Draft202012Validator(json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))).validate(archive)
     for field in ARCHIVE_FIELDS.values():
         assert field in archive
     assert archive["games"][0]["owner_player_id"] == player_id

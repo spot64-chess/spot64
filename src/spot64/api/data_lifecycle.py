@@ -12,7 +12,7 @@ import chess
 from anyio import from_thread
 from chess_lesson_spec import LessonSpec
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field, StrictInt, ValidationError
+from pydantic import BaseModel, Field, StrictInt, StrictStr, ValidationError
 from sqlalchemy import update
 from sqlmodel import Session, SQLModel, col, delete, select
 
@@ -34,6 +34,12 @@ from spot64.api.onboarding import (
     intro_runs,
     onboarding_completion,
     utc,
+)
+from spot64.api.player_archive import (
+    ARCHIVE_FORMAT,
+    ARCHIVE_VERSION,
+    ArchiveRefused,
+    check_envelope,
 )
 from spot64.chess.analysis.credit import MAX_POSITIVE_CREDITS_PER_GAME_SKILL, positive_move_proof
 from spot64.chess.analysis.credit_models import PositiveMoveCredit
@@ -118,19 +124,16 @@ from spot64.persistence.database import get_session
 
 router = APIRouter(tags=["data_lifecycle"])
 
-# The archive format this version writes and the newest it imports. Raise it when
-# an archive gains a value an earlier version cannot read, so that version
-# refuses the archive by name instead of as malformed records.
-# 1: lessons may record a request too large for their model (`request_too_large`).
-# 2: archives carry the player's foundations checkpoint attempts and positions.
-ARCHIVE_VERSION = 2
-
 
 class ExportRequest(BaseModel):
     player_id: str
 
 
 class ExportArchive(BaseModel):
+    # The format name and version, and the sections below, are described in
+    # spot64.api.player_archive. Archives from before format names (versions 0 to 2)
+    # omit `format`.
+    format: StrictStr | None = None
     # Archives from before versioning omit this and read as 0. Strict: an imported
     # `true` or `"2"` is rejected, not coerced (guardrail 19).
     archive_version: StrictInt = Field(default=0, ge=0)
@@ -2399,6 +2402,7 @@ def export_player_data(
     ).all()
 
     return ExportArchive(
+        format=ARCHIVE_FORMAT,
         archive_version=ARCHIVE_VERSION,
         player=player.model_dump(mode="json"),
         profile=profile.model_dump(mode="json") if profile else None,
@@ -2707,14 +2711,10 @@ def import_player_data(
         session,
         expected_token_hash=archive.credential_hash,
     )
-    if archive.archive_version > ARCHIVE_VERSION:
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "Invalid archive: made by a newer version of Spot64 "
-                f"(archive format {archive.archive_version}); update Spot64 to import it"
-            ),
-        )
+    try:
+        check_envelope(archive.format, archive.archive_version)
+    except ArchiveRefused as error:
+        raise HTTPException(status_code=400, detail=f"Invalid archive: {error}") from error
     existing = session.get(Player, player_id)
     if existing:
         raise HTTPException(status_code=409, detail="Player already exists")

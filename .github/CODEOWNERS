@@ -9,6 +9,7 @@
 /src/spot64/api/middleware.py       @spot64-chess/maintainers
 /src/spot64/api/desktop_security.py @spot64-chess/maintainers
 /src/spot64/api/data_lifecycle.py   @spot64-chess/maintainers
+/src/spot64/api/player_archive.py   @spot64-chess/maintainers
 /src/spot64/api/progress.py         @spot64-chess/maintainers
 /src/spot64/desktop_backups.py      @spot64-chess/maintainers
 /src/spot64/desktop_import.py       @spot64-chess/maintainers

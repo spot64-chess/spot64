@@ -29,6 +29,7 @@ EVERY_AREA = {"python", "macos", "web", "ui", "desktop"}
         # Tests hash the evaluation reports, so they are not prose.
         (["docs/evaluation/real-game-diagnosis.md"], {"python"}),
         (["docs/content-examples.json"], {"python"}),
+        (["docs/player-archive.md"], {"python"}),
         # Fixture READMEs belong to the tests that read them.
         (["tests/fixtures/engine_traces/README.md"], {"python"}),
         # The design suites load these files, so the UI suites run for them.

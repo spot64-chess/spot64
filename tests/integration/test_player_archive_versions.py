@@ -18,12 +18,14 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from jsonschema import Draft202012Validator, ValidationError
 from sqlalchemy import Engine
 from sqlmodel import Session, SQLModel
 
 import spot64.persistence.database as db_module
 from spot64.api.app import app
 from spot64.api.data_lifecycle import ExportArchive
+from spot64.api.player_archive import SCHEMA_PATH
 from spot64.content.transfer_catalog import seed_transfer_positions
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "player_archives"
@@ -62,8 +64,8 @@ EXPLANATION_FIELDS = (
 )
 # An archive is historical evidence, never a new server-verified attempt.
 HISTORICAL_SECTIONS = ("sparring_attempts", "repertoire_attempts", "schedule_review_observations")
-# Not player data: the version and the notice the exporting release wrote.
-ENVELOPE = {"archive_version", "lesson_pack_notice"}
+# Not player data: the format name, version and notice the exporting release wrote.
+ENVELOPE = {"format", "archive_version", "lesson_pack_notice"}
 TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?")
 
 
@@ -180,8 +182,48 @@ def test_archive_written_by_a_release_restores_the_same_records(
     exported = client.post("/v1/exports", json={"player_id": fixture["player_id"]}, headers=headers)
     assert exported.status_code == 200, exported.text
 
+    # What this version writes from restored data matches the published schema.
+    Draft202012Validator(json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))).validate(
+        exported.json()
+    )
     actual = _sections(exported.json())
     expected = _expected_restore(release, archive)
     assert sorted(actual) == sorted(expected)
     for name in expected:
         assert actual[name] == expected[name], name
+
+
+def _published_schema() -> Draft202012Validator:
+    return Draft202012Validator(json.loads(SCHEMA_PATH.read_text(encoding="utf-8")))
+
+
+@pytest.mark.parametrize(
+    "change",
+    ["no format", "unknown section", "unknown record field", "missing record field", "text number"],
+)
+def test_an_export_that_breaks_the_format_fails_the_published_schema(
+    fresh_database: tuple[TestClient, Engine], change: str
+) -> None:
+    client, engine = fresh_database
+    fixture = json.loads((FIXTURES / "0.3.9/test_data_lifecycle_completeness.json").read_text())
+    _insert_referenced_rows(engine, fixture["referenced_rows"])
+    headers = {"Authorization": f"Bearer {fixture['access_token']}"}
+    assert client.post("/v1/imports", json=fixture["archive"], headers=headers).status_code == 200
+    archive = client.post(
+        "/v1/exports", json={"player_id": fixture["player_id"]}, headers=headers
+    ).json()
+    _published_schema().validate(archive)
+
+    if change == "no format":
+        del archive["format"]
+    elif change == "unknown section":
+        archive["notes"] = []
+    elif change == "unknown record field":
+        archive["games"][0]["rating"] = 1500
+    elif change == "missing record field":
+        del archive["review_moves"][0]["ply"]
+    else:
+        archive["review_moves"][0]["ply"] = str(archive["review_moves"][0]["ply"])
+
+    with pytest.raises(ValidationError):
+        _published_schema().validate(archive)

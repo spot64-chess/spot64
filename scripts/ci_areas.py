@@ -105,6 +105,8 @@ RULES: tuple[tuple[str, frozenset[str]], ...] = (
     # Tests read these reports and examples.
     ("docs/evaluation/*", PYTHON),
     ("docs/*.json", PYTHON),
+    # A test checks that it lists every player archive section.
+    ("docs/player-archive.md", PYTHON),
     # Prose and images that no check reads.
     ("docs/*.md", NONE),
     ("assets/*", NONE),
