@@ -12,7 +12,13 @@ def load_models() -> None:
     from spot64.content import models as content_models
     from spot64.content import puzzle_mode_models, puzzle_practice_models, puzzle_runs
     from spot64.explanations import settings as explanation_settings
-    from spot64.learning import curriculum_models, habit_models, repertoire, sparring
+    from spot64.learning import (
+        curriculum_models,
+        foreign_reviews,
+        habit_models,
+        repertoire,
+        sparring,
+    )
     from spot64.learning.evaluation import transfer_measurement
     from spot64.learning.evidence import models as evidence_models
     from spot64.learning.exercises import transfer
@@ -39,6 +45,7 @@ def load_models() -> None:
         habit_models,
         repertoire,
         sparring,
+        foreign_reviews,
         transfer_measurement,
         evidence_models,
         transfer,
