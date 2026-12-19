@@ -1458,6 +1458,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/players/{player_id}/training-record/foreign-review-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Convert Foreign Review Log
+         * @description A training record holding the log's rows as foreign reviews; nothing is written.
+         */
+        post: operations["convert_foreign_review_log_v1_players__player_id__training_record_foreign_review_log_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/puzzles/active": {
         parameters: {
             query?: never;
@@ -8974,6 +8994,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrainingRecordImport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    convert_foreign_review_log_v1_players__player_id__training_record_foreign_review_log_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                player_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Rows of another app's review log, each with its nine whole-number fields as written: id, cid, usn, ease, ivl, lastIvl, factor, time and type. */
+                    review_log: Record<string, never>[];
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingRecord"];
                 };
             };
             /** @description Validation Error */
