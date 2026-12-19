@@ -108,6 +108,18 @@ def test_an_archive_written_before_foreign_reviews_restores_none(
     assert read_archive(archive)["foreign_reviews"] == []
 
 
+def test_progress_reset_clears_foreign_reviews(
+    client: TestClient, db_session: Session, archived: tuple[dict[str, Any], str]
+) -> None:
+    _, token = archived
+    response = client.post(
+        f"/v1/players/{PLAYER}/progress/reset",
+        json={"confirmation": "RESET PROGRESS"},
+        headers=authorization_header(token),
+    )
+    assert response.status_code == 200, response.text
+    assert db_session.exec(select(ForeignReview)).all() == []
+
 
 @pytest.mark.parametrize(
     ("change", "detail"),
