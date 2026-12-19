@@ -117,8 +117,14 @@ from spot64.learning.scheduling.spaced_repetition import (
     ReviewSchedule,
     ScheduleReviewObservation,
 )
-from spot64.learning.sparring import SparringAttempt, source_item_id
+from spot64.learning.sparring import SparringAttempt
 from spot64.learning.tolerance import review_loss, review_probability
+from spot64.learning.training_record_import import (
+    lesson_review_matches,
+    puzzle_review_matches,
+    sparring_review_matches,
+    transfer_review_matches,
+)
 from spot64.learning.verification.verifier import LessonVerificationError, verify_lesson
 from spot64.lesson_packs.models import LessonPack, PackLesson
 from spot64.lesson_packs.schema import MAX_CHECKPOINT_POSITIONS
@@ -2609,16 +2615,7 @@ def _validate_schedule_review_archive(
             attempt = lessons.get(observation.source_id)
             if (
                 attempt is None
-                or attempt.player_id != player_id
-                or attempt.source_kind != "persisted_opportunity"
-                or attempt.grading_status != "verified"
-                or attempt.opportunity_id is None
-                or str(attempt.opportunity_id) != observation.item_id
-                or attempt.lesson_id != observation.item_id
-                or attempt.success is not observation.success
-                or attempt.hints_used != observation.hints_used
-                or attempt.elapsed_ms != observation.elapsed_ms
-                or utc(attempt.completed_at) != utc(observation.reviewed_at)
+                or not lesson_review_matches(observation, attempt)
                 or session.get(LessonAttempt, attempt.id) is not None
             ):
                 raise ValueError("Schedule review does not match its lesson attempt")
@@ -2626,15 +2623,7 @@ def _validate_schedule_review_archive(
             run = puzzles.get(observation.source_id)
             if (
                 run is None
-                or run.player_id != player_id
-                or run.item_id != observation.item_id
-                or run.state not in {"solved", "failed"}
-                or run.completed_at is None
-                or (run.state == "solved") is not observation.success
-                or sum(run.hint_steps.values()) != observation.hints_used
-                or int((utc(run.completed_at) - utc(run.started_at)).total_seconds() * 1000)
-                != observation.elapsed_ms
-                or utc(run.completed_at) != utc(observation.reviewed_at)
+                or not puzzle_review_matches(observation, run)
                 or session.get(PuzzleRun, run.id) is not None
             ):
                 raise ValueError("Schedule review does not match its puzzle run")
@@ -2642,18 +2631,7 @@ def _validate_schedule_review_archive(
             sparring_attempt = sparring.get(observation.source_id)
             if (
                 sparring_attempt is None
-                or sparring_attempt.player_id != player_id
-                or source_item_id(
-                    sparring_attempt.source_review_id, sparring_attempt.source_position_id
-                )
-                != observation.item_id
-                or sparring_attempt.completed_at is None
-                or sparring_attempt.outcome not in {"win", "draw", "loss"}
-                or (sparring_attempt.outcome == "win") is not observation.success
-                or observation.hints_used is not None
-                or observation.elapsed_ms is not None
-                or observation.input_provenance != "server_recorded"
-                or utc(sparring_attempt.completed_at) != utc(observation.reviewed_at)
+                or not sparring_review_matches(observation, sparring_attempt)
                 or session.get(SparringAttempt, sparring_attempt.id) is not None
             ):
                 raise ValueError("Schedule review does not match its sparring attempt")
@@ -2661,11 +2639,7 @@ def _validate_schedule_review_archive(
             measurement = transfers.get(observation.source_id)
             if (
                 measurement is None
-                or measurement.player_id != player_id
-                or measurement.id != observation.item_id
-                or measurement.completed_at is None
-                or measurement.succeeded is not observation.success
-                or utc(measurement.completed_at) != utc(observation.reviewed_at)
+                or not transfer_review_matches(observation, measurement)
                 or session.get(TransferMeasurement, measurement.id) is not None
             ):
                 raise ValueError("Schedule review does not match its transfer measurement")
@@ -2693,6 +2667,11 @@ async def _archive_document(request: Request) -> dict[str, Any]:
         document = await request.json()
     except (JSONDecodeError, UnicodeDecodeError) as error:
         raise HTTPException(status_code=400, detail="Invalid archive: not JSON") from error
+    except (ValueError, RecursionError) as error:
+        # A number past Python's digit limit, or nesting past its recursion limit.
+        raise HTTPException(
+            status_code=400, detail="Invalid archive: a number or nesting too large to read"
+        ) from error
     if not isinstance(document, dict):
         raise HTTPException(status_code=400, detail="Invalid archive: not a JSON object")
     return document

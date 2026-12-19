@@ -32,7 +32,10 @@ def _uncached_owner_route(path: str) -> bool:
         or path.startswith("/v1/lesson-packs/")
         or path in {"/v1/exports", "/v1/imports"}
         or path == "/v1/games/delete"
-        or re.fullmatch(r"/v1/players/[^/]+/(?:data|profile|progress/reset)", path) is not None
+        or re.fullmatch(
+            r"/v1/players/[^/]+/(?:data|profile|progress/reset|training-record(?:/.*)?)", path
+        )
+        is not None
     )
 
 

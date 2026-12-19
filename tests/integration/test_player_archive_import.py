@@ -179,6 +179,20 @@ def test_a_failure_at_the_last_write_leaves_nothing_behind(
     assert client.post("/v1/imports", json=archive, headers=headers).status_code == 200
 
 
+@pytest.mark.parametrize(
+    "body",
+    [b'{"archive_version": ' + b"1" * 5000 + b"}", b"[" * 100_000 + b"]" * 100_000],
+    ids=["number past the digit limit", "nesting past the recursion limit"],
+)
+def test_a_body_too_deep_or_long_to_read_is_refused(current_archive: Restore, body: bytes) -> None:
+    client, engine, _, headers = current_archive
+    before = _database(engine)
+    response = client.post("/v1/imports", content=body, headers=headers)
+    assert response.status_code == 400, response.text
+    assert response.json()["detail"] == "Invalid archive: a number or nesting too large to read"
+    assert _database(engine) == before
+
+
 @pytest.mark.parametrize("rating", [2**63, -(2**63) - 1])
 def test_a_whole_number_too_large_to_store_is_refused_not_failed_on(
     monkeypatch: pytest.MonkeyPatch, current_archive: Restore, rating: int
