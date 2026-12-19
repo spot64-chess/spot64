@@ -670,6 +670,23 @@ def test_an_unauthorised_request_is_refused_before_its_body_is_read(
     assert response.status_code == 403
 
 
+@pytest.mark.parametrize(
+    "body",
+    [b'{"format": ' + b"1" * 5000 + b"}", b"[" * 100_000 + b"]" * 100_000],
+    ids=["number past the digit limit", "nesting past the recursion limit"],
+)
+def test_a_body_too_deep_or_long_to_read_is_refused(
+    client: TestClient, db_session: Session, seed: TrainingSeed, body: bytes
+) -> None:
+    before = snapshot(db_session)
+    response = client.post(path(seed), content=body, headers=seed.headers)
+    assert response.status_code == 400, response.text
+    assert response.json()["detail"] == (
+        "Invalid training record: a number or nesting too large to read"
+    )
+    assert snapshot(db_session) == before
+
+
 def test_a_declared_length_past_the_limit_is_refused_before_reading(
     monkeypatch: pytest.MonkeyPatch, client: TestClient, seed: TrainingSeed
 ) -> None:
