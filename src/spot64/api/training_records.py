@@ -1,6 +1,7 @@
-"""Export and import a player's training record (``spot64.learning.training_record``).
+"""Export and import a player's training record (``spot64.learning.training_record``),
+and turn another app's review log into one.
 
-Both run on the local server for the authenticated player only; nothing is sent
+All run on the local server for the authenticated player only; nothing is sent
 anywhere else. ``docs/training-record.md`` documents the file and the import rules.
 """
 
@@ -16,7 +17,11 @@ from sqlmodel import Session
 
 from spot64.api.auth import require_player_token
 from spot64.api.models import Player
+from spot64.learning.foreign_reviews import ReviewLogRefused, convert_review_log
 from spot64.learning.training_record import (
+    FORMAT_VERSION,
+    SECTIONS,
+    TRAINING_RECORD_FORMAT,
     TrainingRecordRefused,
     build_training_record,
     training_record_document,
@@ -87,6 +92,10 @@ async def _training_record_body(request: Request) -> dict[str, Any]:
     return await read_bounded_json(request, "training record")
 
 
+async def _review_log_body(request: Request) -> dict[str, Any]:
+    return await read_bounded_json(request, "review log")
+
+
 @router.get(
     "/v1/players/{player_id}/training-record",
     response_model=TrainingRecordDocument,
@@ -131,3 +140,58 @@ def import_training_record(
     apply_import(session, plan)
     session.commit()
     return TrainingRecordImport.model_validate(plan.summary())
+
+
+@router.post(
+    "/v1/players/{player_id}/training-record/foreign-review-log",
+    response_model=TrainingRecordDocument,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "application/json": {
+                    "schema": {
+                        "type": "object",
+                        "required": ["review_log"],
+                        "additionalProperties": False,
+                        "properties": {
+                            "review_log": {
+                                "type": "array",
+                                "description": (
+                                    "Rows of another app's review log, each with its nine "
+                                    "whole-number fields as written: id, cid, usn, ease, ivl, "
+                                    "lastIvl, factor, time and type."
+                                ),
+                                "items": {"type": "object"},
+                            }
+                        },
+                    }
+                }
+            },
+        }
+    },
+)
+def convert_foreign_review_log(
+    player_id: str,
+    request: Request,
+    body: dict[str, Any] = Depends(_review_log_body),
+    session: Session = Depends(get_session),
+) -> dict[str, Any]:
+    """A training record holding the log's rows as foreign reviews; nothing is written."""
+    require_player_token(request, player_id, session)
+    if session.get(Player, player_id) is None:
+        raise HTTPException(status_code=404, detail="Player not found")
+    if set(body) != {"review_log"}:
+        raise HTTPException(status_code=400, detail="Invalid review log: expected review_log")
+    try:
+        reviews = convert_review_log(player_id, body["review_log"])
+    except ReviewLogRefused as error:
+        raise HTTPException(status_code=400, detail=f"Invalid review log: {error}") from error
+    record: dict[str, Any] = {
+        "format": TRAINING_RECORD_FORMAT,
+        "format_version": FORMAT_VERSION,
+        "player_id": player_id,
+        **{name: [] for name in SECTIONS},
+    }
+    record["foreign_reviews"] = [review.model_dump(mode="json") for review in reviews]
+    return record
