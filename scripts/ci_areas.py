@@ -107,6 +107,8 @@ RULES: tuple[tuple[str, frozenset[str]], ...] = (
     ("docs/*.json", PYTHON),
     # A test checks that it lists every player archive section.
     ("docs/player-archive.md", PYTHON),
+    # A test checks that it lists every training record section.
+    ("docs/training-record.md", PYTHON),
     # Prose and images that no check reads.
     ("docs/*.md", NONE),
     ("assets/*", NONE),

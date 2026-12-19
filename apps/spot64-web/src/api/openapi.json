@@ -10825,6 +10825,122 @@
         "title": "TimePressureFigure",
         "type": "object"
       },
+      "TrainingRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "content_attempts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Content Attempts",
+            "type": "array"
+          },
+          "foreign_reviews": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Foreign Reviews",
+            "type": "array"
+          },
+          "format": {
+            "const": "spot64-training-record",
+            "title": "Format",
+            "type": "string"
+          },
+          "format_version": {
+            "const": 1,
+            "title": "Format Version",
+            "type": "integer"
+          },
+          "lesson_attempts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Lesson Attempts",
+            "type": "array"
+          },
+          "player_id": {
+            "title": "Player Id",
+            "type": "string"
+          },
+          "puzzle_runs": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Puzzle Runs",
+            "type": "array"
+          },
+          "repertoire_attempts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Repertoire Attempts",
+            "type": "array"
+          },
+          "review_schedules": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Review Schedules",
+            "type": "array"
+          },
+          "schedule_review_observations": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Schedule Review Observations",
+            "type": "array"
+          },
+          "sparring_attempts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Sparring Attempts",
+            "type": "array"
+          },
+          "study_sessions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Study Sessions",
+            "type": "array"
+          },
+          "transfer_measurements": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Transfer Measurements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "format",
+          "format_version",
+          "player_id",
+          "review_schedules",
+          "schedule_review_observations",
+          "lesson_attempts",
+          "puzzle_runs",
+          "content_attempts",
+          "sparring_attempts",
+          "repertoire_attempts",
+          "transfer_measurements",
+          "study_sessions",
+          "foreign_reviews"
+        ],
+        "title": "TrainingRecord",
+        "type": "object"
+      },
       "TrainingSessionRead": {
         "properties": {
           "attempts_used": {
@@ -15609,6 +15725,48 @@
         "summary": "Get Strength",
         "tags": [
           "strength"
+        ]
+      }
+    },
+    "/v1/players/{player_id}/training-record": {
+      "get": {
+        "operationId": "export_training_record_v1_players__player_id__training_record_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "player_id",
+            "required": true,
+            "schema": {
+              "title": "Player Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Training Record",
+        "tags": [
+          "training records"
         ]
       }
     },

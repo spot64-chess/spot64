@@ -30,6 +30,7 @@ EVERY_AREA = {"python", "macos", "web", "ui", "desktop"}
         (["docs/evaluation/real-game-diagnosis.md"], {"python"}),
         (["docs/content-examples.json"], {"python"}),
         (["docs/player-archive.md"], {"python"}),
+        (["docs/training-record.md"], {"python"}),
         # Fixture READMEs belong to the tests that read them.
         (["tests/fixtures/engine_traces/README.md"], {"python"}),
         # The design suites load these files, so the UI suites run for them.
