@@ -10,6 +10,11 @@
 /src/spot64/api/desktop_security.py @spot64-chess/maintainers
 /src/spot64/api/data_lifecycle.py   @spot64-chess/maintainers
 /src/spot64/api/player_archive.py   @spot64-chess/maintainers
+/src/spot64/api/training_records.py @spot64-chess/maintainers
+/src/spot64/learning/exchange_records.py @spot64-chess/maintainers
+/src/spot64/learning/training_record.py @spot64-chess/maintainers
+/src/spot64/learning/training_record_import.py @spot64-chess/maintainers
+/src/spot64/learning/foreign_reviews.py @spot64-chess/maintainers
 /src/spot64/api/progress.py         @spot64-chess/maintainers
 /src/spot64/desktop_backups.py      @spot64-chess/maintainers
 /src/spot64/desktop_import.py       @spot64-chess/maintainers

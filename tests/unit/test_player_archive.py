@@ -19,8 +19,8 @@ from spot64.api.player_archive import (
     ArchiveRefused,
     check_envelope,
     player_archive_schema,
-    schema_digest,
 )
+from spot64.learning.exchange_records import schema_digest
 
 DOCUMENT = Path(__file__).resolve().parents[2] / "docs" / "player-archive.md"
 ENVELOPE = {

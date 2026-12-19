@@ -5,7 +5,6 @@ from collections import Counter
 from datetime import UTC, date, datetime
 from json import JSONDecodeError
 from math import isclose, isfinite
-from sqlite3 import Connection as SQLiteConnection
 from typing import Any, NoReturn
 from uuid import UUID, uuid4
 
@@ -123,7 +122,7 @@ from spot64.learning.tolerance import review_loss, review_probability
 from spot64.learning.verification.verifier import LessonVerificationError, verify_lesson
 from spot64.lesson_packs.models import LessonPack, PackLesson
 from spot64.lesson_packs.schema import MAX_CHECKPOINT_POSITIONS
-from spot64.persistence.database import get_session
+from spot64.persistence.database import begin_read_snapshot, get_session
 
 router = APIRouter(tags=["data_lifecycle"])
 
@@ -2215,11 +2214,7 @@ def _validate_sparring_archive(
 def export_player_data(
     request: Request, req: ExportRequest, session: Session = Depends(get_session)
 ) -> ExportArchive:
-    connection = session.connection()
-    driver_connection = connection.connection.driver_connection
-    if isinstance(driver_connection, SQLiteConnection) and not driver_connection.in_transaction:
-        # sqlite3's legacy SELECT mode otherwise observes a new WAL snapshot per query.
-        connection.exec_driver_sql("BEGIN")
+    begin_read_snapshot(session)
     player_id = req.player_id
     credential_hash = require_player_token(request, player_id, session)
     player = session.get(Player, player_id)

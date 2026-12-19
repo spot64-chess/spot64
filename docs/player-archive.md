@@ -66,7 +66,7 @@ Every section is present in an archive this version writes, even when it is empt
 | `pattern_targets` | Patterns the player is working on |
 | `pattern_awards` | Patterns the player has shown |
 | `pattern_award_evidence` | The games behind each pattern award |
-| `foreign_reviews` | Reviews brought in from another app's review log: the source's values as written, and `null` for every Spot64 review field the source cannot supply. They are kept apart from the reviews Spot64 observed and change no schedule |
+| `foreign_reviews` | Reviews brought in from another app's review log: the source's values as written, and `null` for every Spot64 review field the source cannot supply. They are kept apart from the reviews Spot64 observed and change no schedule ([training record](training-record.md)) |
 
 Not included: lesson and course pack files (save each from **Library → Community lesson packs**), the foundations path file, explanation settings (they belong to the installation), and the built-in catalogue, which archives refer to by ID. An archive whose records refer to a built-in item that a later Spot64 no longer has is refused.
 
@@ -116,4 +116,4 @@ Files from development builds before 0.1.0, such as review schedules with an int
 
 ## Related formats
 
-Other Spot64 files follow the same convention: a `format` name and a whole-number version, read before anything else, with unknown ones refused by name. Lesson pack files use `format: "spot64-lesson-pack"` with `format_version` ([lesson packs](lesson-packs.md)). The player archive keeps the name `archive_version` because released versions of Spot64 read that field.
+Other Spot64 files follow the same convention: a `format` name and a whole-number version, read before anything else, with unknown ones refused by name. Lesson pack files use `format: "spot64-lesson-pack"` with `format_version` ([lesson packs](lesson-packs.md)), and so do training records, `format: "spot64-training-record"` ([training record](training-record.md)). The player archive keeps the name `archive_version` because released versions of Spot64 read that field.

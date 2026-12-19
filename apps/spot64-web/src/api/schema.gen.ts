@@ -1440,6 +1440,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/players/{player_id}/training-record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Training Record */
+        get: operations["export_training_record_v1_players__player_id__training_record_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/puzzles/active": {
         parameters: {
             query?: never;
@@ -5614,6 +5631,61 @@ export interface components {
             /** Valid Clock Moves */
             valid_clock_moves: number;
         };
+        /** TrainingRecord */
+        TrainingRecord: {
+            /** Content Attempts */
+            content_attempts: {
+                [key: string]: unknown;
+            }[];
+            /** Foreign Reviews */
+            foreign_reviews: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Format
+             * @constant
+             */
+            format: "spot64-training-record";
+            /**
+             * Format Version
+             * @constant
+             */
+            format_version: 1;
+            /** Lesson Attempts */
+            lesson_attempts: {
+                [key: string]: unknown;
+            }[];
+            /** Player Id */
+            player_id: string;
+            /** Puzzle Runs */
+            puzzle_runs: {
+                [key: string]: unknown;
+            }[];
+            /** Repertoire Attempts */
+            repertoire_attempts: {
+                [key: string]: unknown;
+            }[];
+            /** Review Schedules */
+            review_schedules: {
+                [key: string]: unknown;
+            }[];
+            /** Schedule Review Observations */
+            schedule_review_observations: {
+                [key: string]: unknown;
+            }[];
+            /** Sparring Attempts */
+            sparring_attempts: {
+                [key: string]: unknown;
+            }[];
+            /** Study Sessions */
+            study_sessions: {
+                [key: string]: unknown;
+            }[];
+            /** Transfer Measurements */
+            transfer_measurements: {
+                [key: string]: unknown;
+            }[];
+        };
         /** TrainingSessionRead */
         TrainingSessionRead: {
             /** Attempts Used */
@@ -8813,6 +8885,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StrengthRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_training_record_v1_players__player_id__training_record_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                player_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingRecord"];
                 };
             };
             /** @description Validation Error */

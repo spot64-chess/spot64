@@ -42,6 +42,7 @@ from spot64.api.repertoire import router as repertoire_router
 from spot64.api.repertoire_body import RepertoireBodyLimitMiddleware
 from spot64.api.reports import router as reports_router
 from spot64.api.strength import router as strength_router
+from spot64.api.training_records import router as training_records_router
 from spot64.api.variants import router as variants_router
 from spot64.api.web import mount_web_client, web_dist_directory
 from spot64.chess.analysis.admission import admission_controller
@@ -172,6 +173,7 @@ app.include_router(coach_linkage_router)
 app.include_router(coach_router)
 app.include_router(players_router)
 app.include_router(data_lifecycle_router)
+app.include_router(training_records_router)
 app.include_router(progress_router)
 app.include_router(onboarding_router)
 app.include_router(explanation_settings_router)

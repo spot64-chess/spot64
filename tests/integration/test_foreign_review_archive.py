@@ -137,6 +137,8 @@ def test_progress_reset_clears_foreign_reviews(
         ({"success": True}, "malformed field success in foreign_reviews"),
         ({"rating": 3}, "malformed field rating in foreign_reviews"),
         ({"source_answer_ms": "8200"}, "malformed field source_answer_ms in foreign_reviews"),
+        ({"source_card_id": 2**63}, "malformed field source_card_id in foreign_reviews"),
+        ({"source_interval": -(2**63) - 1}, "malformed field source_interval in foreign_reviews"),
     ],
 )
 def test_a_malformed_foreign_review_is_refused_and_changes_nothing(
