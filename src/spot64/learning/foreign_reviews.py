@@ -1,7 +1,8 @@
 """Reviews recorded by another app, kept apart from the reviews Spot64 observed.
 
-A review log from a widely used flashcard app can be brought into Spot64
-(``docs/training-record.md`` maps its fields). Each of its rows becomes one
+A review log from a widely used flashcard app can be brought into Spot64:
+``convert_review_log`` maps its rows (``docs/training-record.md`` maps each field) and
+the training record import stores them. Each of its rows becomes one
 ``ForeignReview``: the source's own values are kept as written, under their source
 meaning, and every Spot64 review field the source cannot supply is ``null``, not
 recorded. A foreign review is never a ``ScheduleReviewObservation``: it moves no
@@ -14,7 +15,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Literal, Self
 from uuid import UUID, uuid5
 
-from pydantic import model_validator
+from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
+from pydantic import Field as PydanticField
 from sqlalchemy import Boolean, CheckConstraint, Column, Integer, String, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
@@ -106,3 +108,74 @@ class ForeignReview(SQLModel, table=True):
         if _utc(self.reviewed_at) != foreign_review_time(self.source_review_id):
             raise ValueError("Foreign review time does not match its source review ID")
         return self
+
+
+# The source writes its review type as a number.
+_REVIEW_TYPES: dict[int, ForeignReviewType] = dict(enumerate(FOREIGN_REVIEW_TYPES))
+
+
+class ReviewLogRow(BaseModel):
+    """One row of the source's review log, its nine whole-number fields, as written."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, populate_by_name=False)
+
+    # The review time in milliseconds since 1970, which is also the review's identity.
+    id: int = PydanticField(ge=1)
+    # The card's identity in the source.
+    cid: int = PydanticField(ge=1)
+    # The source's sync counter: meaningless outside the source, and dropped.
+    usn: int
+    # The button pressed: 1 to 4, or 0 when the row records no answer.
+    ease: int = PydanticField(ge=0, le=4)
+    # The new and the previous interval: days when positive, seconds when negative.
+    ivl: int
+    last_ivl: int = PydanticField(alias="lastIvl")
+    # An ease or an encoded difficulty, depending on the source's scheduler.
+    factor: int = PydanticField(ge=0)
+    # The answer time in milliseconds, capped by a source setting.
+    time: int = PydanticField(ge=0)
+    # 0 learning, 1 review, 2 relearning, 3 filtered, 4 manual, 5 rescheduled.
+    type: int = PydanticField(ge=0, le=5)
+
+
+class ReviewLogRefused(ValueError):
+    """A review log row this version of Spot64 does not map, with the reason."""
+
+
+def convert_review_log(player_id: str, rows: object) -> list[ForeignReview]:
+    """Map the source's review log rows to foreign reviews, inventing nothing.
+
+    Each source value is kept as written under its source meaning; every Spot64 review
+    field the source cannot supply stays null. A row with an unknown, missing or
+    wrongly typed field, or a value outside the source's own range, refuses the log.
+    """
+    if not isinstance(rows, list):
+        raise ReviewLogRefused("review_log must be a list of rows")
+    reviews: list[ForeignReview] = []
+    seen: set[tuple[int, int]] = set()
+    for index, data in enumerate(rows):
+        try:
+            row = ReviewLogRow.model_validate(data)
+        except ValidationError as error:
+            location = error.errors()[0]["loc"]
+            field = location[0] if location else "row"
+            raise ReviewLogRefused(f"row {index}: malformed field {field}") from error
+        if (row.cid, row.id) in seen:
+            raise ReviewLogRefused(f"row {index}: the same review appears twice")
+        seen.add((row.cid, row.id))
+        reviews.append(
+            ForeignReview(
+                id=foreign_review_id(player_id, row.cid, row.id),
+                player_id=player_id,
+                source_card_id=row.cid,
+                source_review_id=row.id,
+                reviewed_at=foreign_review_time(row.id),
+                source_review_type=_REVIEW_TYPES[row.type],
+                source_grade=row.ease or None,
+                source_interval=row.ivl,
+                source_previous_interval=row.last_ivl,
+                source_factor=row.factor,
+                source_answer_ms=row.time,
+            )
+        )
+    return sorted(reviews, key=lambda review: (review.source_review_id, review.source_card_id))
