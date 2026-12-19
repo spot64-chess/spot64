@@ -15861,6 +15861,72 @@
         ]
       }
     },
+    "/v1/players/{player_id}/training-record/foreign-review-log": {
+      "post": {
+        "description": "A training record holding the log's rows as foreign reviews; nothing is written.",
+        "operationId": "convert_foreign_review_log_v1_players__player_id__training_record_foreign_review_log_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "player_id",
+            "required": true,
+            "schema": {
+              "title": "Player Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "review_log": {
+                    "description": "Rows of another app's review log, each with its nine whole-number fields as written: id, cid, usn, ease, ivl, lastIvl, factor, time and type.",
+                    "items": {
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "review_log"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Convert Foreign Review Log",
+        "tags": [
+          "training records"
+        ]
+      }
+    },
     "/v1/puzzles/active": {
       "get": {
         "operationId": "resume_puzzle_run_v1_puzzles_active_get",
