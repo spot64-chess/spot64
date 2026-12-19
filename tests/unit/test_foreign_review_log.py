@@ -61,6 +61,11 @@ def test_converting_the_same_log_twice_gives_the_same_reviews() -> None:
         ({"time": "8400"}, "row 0: malformed field time"),
         ({"factor": 2.5}, "row 0: malformed field factor"),
         ({"id": 0}, "row 0: malformed field id"),
+        ({"id": 10**16}, "row 0: malformed field id"),
+        ({"cid": 2**63}, "row 0: malformed field cid"),
+        ({"ivl": 2**70}, "row 0: malformed field ivl"),
+        ({"lastIvl": -(2**63) - 1}, "row 0: malformed field lastIvl"),
+        ({"usn": 2**63}, "row 0: malformed field usn"),
         ({"due": 3}, "row 0: malformed field due"),
     ],
 )
