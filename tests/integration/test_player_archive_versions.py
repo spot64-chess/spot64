@@ -41,6 +41,7 @@ RELEASE_VERSIONS = {
     "0.3.5": None,
     "0.3.8": 1,
     "0.3.9": 2,
+    "0.3.11": 3,
 }
 # Sections a release did not write yet; import restores them as empty.
 SECTIONS_ADDED_SINCE = {
@@ -52,6 +53,7 @@ SECTIONS_ADDED_SINCE = {
     "0.3.5": {"checkpoint_attempts", "checkpoint_positions"},
     "0.3.8": {"checkpoint_attempts", "checkpoint_positions"},
     "0.3.9": set(),
+    "0.3.11": set(),
 }
 # Lesson opportunities gained these in three steps (0.3.2 only the digest, 0.3.4 all
 # but the sentence proofs, 0.3.5 all five); a missing one was not recorded.

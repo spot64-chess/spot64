@@ -12,6 +12,7 @@ Each file here is a player archive exported by the code of a released Spot64 ver
 | 0.3.5 | `v0.3.5` | 0 |
 | 0.3.8 | `v0.3.8` | 1 |
 | 0.3.9 | `v0.3.9` | 2 |
+| 0.3.11 | `v0.3.11` | 3 |
 
 `tests/fixtures/record_player_archives.py` made them: it checks out each release tag in a temporary worktree, runs that release's own tests in its own locked environment with the `player_archive_capture.py` plugin, and keeps the first archive each test file exported. File names are the test files that exported them. Each file also records:
 
