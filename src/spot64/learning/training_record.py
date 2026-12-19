@@ -22,6 +22,7 @@ from sqlmodel import Session, col, select
 
 from spot64.content.models import ContentAttempt, LessonAttempt, StudySession
 from spot64.content.puzzle_runs import PuzzleRun
+from spot64.core.batches import select_in
 from spot64.learning.evaluation.transfer_measurement import TransferMeasurement
 from spot64.learning.exchange_records import (
     ExchangeRefused,
@@ -38,7 +39,6 @@ from spot64.learning.scheduling.spaced_repetition import (
     ScheduleReviewObservation,
 )
 from spot64.learning.sparring import SparringAttempt
-from spot64.persistence.batches import select_in
 
 TRAINING_RECORD_FORMAT = "spot64-training-record"
 

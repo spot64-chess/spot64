@@ -27,6 +27,7 @@ from spot64.chess.games.models import Game, PlaySession
 from spot64.chess.positions.models import Position
 from spot64.content.models import ContentAttempt, LessonAttempt, StudySession
 from spot64.content.puzzle_runs import PuzzleRun
+from spot64.core.batches import execute_in, select_in
 from spot64.learning.evaluation.transfer_measurement import TransferMeasurement
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.habit import advance_targets, remove_game_habit_evidence
@@ -34,7 +35,6 @@ from spot64.learning.profiling.models import ProfileObservation
 from spot64.learning.progress import RESET_GENERATION_KEY, progress_generation
 from spot64.learning.scheduling.spaced_repetition import ReviewSchedule, ScheduleReviewObservation
 from spot64.learning.sparring import SparringAttempt, source_item_id
-from spot64.persistence.batches import execute_in, select_in
 
 
 @dataclass

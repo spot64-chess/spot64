@@ -83,6 +83,7 @@ from spot64.content.puzzle_practice_models import (
 from spot64.content.puzzle_runs import PuzzleRun, matches_completed_solution
 from spot64.content.puzzle_themes import replace_puzzle_themes
 from spot64.content.validate import validate_solution_line
+from spot64.core.batches import select_in
 from spot64.explanations.settings import OwnerExplanationSettings
 from spot64.learning.curriculum_models import (
     ATTEMPT_STATES,
@@ -128,7 +129,6 @@ from spot64.learning.training_record_import import (
 from spot64.learning.verification.verifier import LessonVerificationError, verify_lesson
 from spot64.lesson_packs.models import LessonPack, PackLesson
 from spot64.lesson_packs.schema import MAX_CHECKPOINT_POSITIONS
-from spot64.persistence.batches import select_in
 from spot64.persistence.database import begin_read_snapshot, get_session
 
 router = APIRouter(tags=["data_lifecycle"])
