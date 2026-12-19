@@ -45,15 +45,20 @@ RELEASE_VERSIONS = {
 }
 # Sections a release did not write yet; import restores them as empty.
 SECTIONS_ADDED_SINCE = {
-    "0.1.0": {"uncounted_content_attempts", "checkpoint_attempts", "checkpoint_positions"},
-    "0.2.0": {"checkpoint_attempts", "checkpoint_positions"},
-    "0.3.0": {"checkpoint_attempts", "checkpoint_positions"},
-    "0.3.2": {"checkpoint_attempts", "checkpoint_positions"},
-    "0.3.4": {"checkpoint_attempts", "checkpoint_positions"},
-    "0.3.5": {"checkpoint_attempts", "checkpoint_positions"},
-    "0.3.8": {"checkpoint_attempts", "checkpoint_positions"},
-    "0.3.9": set(),
-    "0.3.11": set(),
+    "0.1.0": {
+        "uncounted_content_attempts",
+        "checkpoint_attempts",
+        "checkpoint_positions",
+        "foreign_reviews",
+    },
+    "0.2.0": {"checkpoint_attempts", "checkpoint_positions", "foreign_reviews"},
+    "0.3.0": {"checkpoint_attempts", "checkpoint_positions", "foreign_reviews"},
+    "0.3.2": {"checkpoint_attempts", "checkpoint_positions", "foreign_reviews"},
+    "0.3.4": {"checkpoint_attempts", "checkpoint_positions", "foreign_reviews"},
+    "0.3.5": {"checkpoint_attempts", "checkpoint_positions", "foreign_reviews"},
+    "0.3.8": {"checkpoint_attempts", "checkpoint_positions", "foreign_reviews"},
+    "0.3.9": {"foreign_reviews"},
+    "0.3.11": {"foreign_reviews"},
 }
 # Lesson opportunities gained these in three steps (0.3.2 only the digest, 0.3.4 all
 # but the sentence proofs, 0.3.5 all five); a missing one was not recorded.

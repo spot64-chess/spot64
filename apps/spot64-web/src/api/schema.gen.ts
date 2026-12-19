@@ -2721,6 +2721,10 @@ export interface components {
             evidence?: {
                 [key: string]: unknown;
             }[];
+            /** Foreign Reviews */
+            foreign_reviews?: {
+                [key: string]: unknown;
+            }[];
             /** Format */
             format?: string | null;
             /** Games */

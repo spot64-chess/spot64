@@ -59,6 +59,7 @@ from spot64.learning.evaluation.transfer_measurement import (
 )
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.exercises.transfer import TransferKind, TransferPosition
+from spot64.learning.foreign_reviews import ForeignReview
 from spot64.learning.habit_models import (
     HabitCredit,
     HabitDay,
@@ -124,6 +125,7 @@ PLAYER_LIFECYCLE_TABLES = frozenset(
         PatternTarget.__tablename__,
         PatternAward.__tablename__,
         PatternAwardEvidence.__tablename__,
+        ForeignReview.__tablename__,
     }
 )
 
@@ -542,6 +544,7 @@ def test_complete_lifecycle_roundtrip_has_no_player_residual_rows(
         "pattern_targets": 0,
         "pattern_awards": 0,
         "pattern_award_evidence": 0,
+        "foreign_reviews": 0,
         "play_sessions": 2,
         "play_clocks": 0,
         "session_hint_reveals": 0,
