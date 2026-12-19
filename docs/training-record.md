@@ -53,7 +53,7 @@ The schema checks the envelope, the sections and each record's fields and JSON t
 - **Every other difference** refuses the import, naming the first conflict and the number of conflicts.
 - **What it changes:** imported reviews move schedules only. Competency, puzzle ratings and habit credits are not recomputed, and no reward runs. Foreign reviews change nothing else.
 
-A refused import changes nothing: every check, and every replay, runs before the first write, and the import is one database transaction. A file that is not JSON, not a training record, of a newer version, or with an unknown, missing or wrongly typed field is refused with 400; a file that conflicts with this Spot64's records, or names records it does not have, is refused with 409. Files over 64 MiB are refused with 413 before they are read.
+A refused import changes nothing: every check, and every replay, runs before the first write, and the import is one database transaction. A file that is not JSON, not a training record, of a newer version, or with an unknown, missing or wrongly typed field is refused with 400; a file that conflicts with this Spot64's records, or names records it does not have, is refused with 409. The player's token is checked before the file is read. A file over 64 MiB is refused with 413: before anything is read when its declared length is over the limit, and otherwise as soon as it passes the limit.
 
 ### What import changes on purpose
 

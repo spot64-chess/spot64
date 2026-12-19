@@ -659,3 +659,21 @@ def test_an_unfinished_transfer_test_is_finished_from_the_file(
     assert summary["finished"]["transfer_measurements"] == 1
     assert summary["brought_forward"]["review_schedules"] == 1
     assert canonical(export(client, seed)) == canonical(taken, historical=True)
+
+
+def test_an_unauthorised_request_is_refused_before_its_body_is_read(
+    client: TestClient, seed: TrainingSeed
+) -> None:
+    response = client.post(
+        path(seed), content=b"not json", headers={"Authorization": "Bearer nope"}
+    )
+    assert response.status_code == 403
+
+
+def test_a_declared_length_past_the_limit_is_refused_before_reading(
+    monkeypatch: pytest.MonkeyPatch, client: TestClient, seed: TrainingSeed
+) -> None:
+    monkeypatch.setattr(training_records_api, "MAX_TRAINING_RECORD_BYTES", 10)
+    response = client.post(path(seed), content=b"{" + b" " * 20 + b"}", headers=seed.headers)
+    assert response.status_code == 413
+
