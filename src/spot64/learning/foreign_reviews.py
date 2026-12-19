@@ -110,6 +110,12 @@ class ForeignReview(SQLModel, table=True):
         return self
 
 
+# The source and the database hold whole numbers in 64 bits.
+_INT64_MIN = -(2**63)
+_INT64_MAX = 2**63 - 1
+_LATEST_REVIEW_MS = (datetime(9999, 12, 31, 23, 59, 59, 999000, tzinfo=UTC) - _EPOCH) // timedelta(
+    milliseconds=1
+)
 # The source writes its review type as a number.
 _REVIEW_TYPES: dict[int, ForeignReviewType] = dict(enumerate(FOREIGN_REVIEW_TYPES))
 
@@ -119,21 +125,22 @@ class ReviewLogRow(BaseModel):
 
     model_config = ConfigDict(extra="forbid", strict=True, populate_by_name=False)
 
-    # The review time in milliseconds since 1970, which is also the review's identity.
-    id: int = PydanticField(ge=1)
+    # The review time in milliseconds since 1970, which is also the review's identity;
+    # at most the last millisecond of the year 9999, the latest time Spot64 holds.
+    id: int = PydanticField(ge=1, le=_LATEST_REVIEW_MS)
     # The card's identity in the source.
-    cid: int = PydanticField(ge=1)
+    cid: int = PydanticField(ge=1, le=_INT64_MAX)
     # The source's sync counter: meaningless outside the source, and dropped.
-    usn: int
+    usn: int = PydanticField(ge=_INT64_MIN, le=_INT64_MAX)
     # The button pressed: 1 to 4, or 0 when the row records no answer.
     ease: int = PydanticField(ge=0, le=4)
     # The new and the previous interval: days when positive, seconds when negative.
-    ivl: int
-    last_ivl: int = PydanticField(alias="lastIvl")
+    ivl: int = PydanticField(ge=_INT64_MIN, le=_INT64_MAX)
+    last_ivl: int = PydanticField(alias="lastIvl", ge=_INT64_MIN, le=_INT64_MAX)
     # An ease or an encoded difficulty, depending on the source's scheduler.
-    factor: int = PydanticField(ge=0)
+    factor: int = PydanticField(ge=0, le=_INT64_MAX)
     # The answer time in milliseconds, capped by a source setting.
-    time: int = PydanticField(ge=0)
+    time: int = PydanticField(ge=0, le=_INT64_MAX)
     # 0 learning, 1 review, 2 relearning, 3 filtered, 4 manual, 5 rescheduled.
     type: int = PydanticField(ge=0, le=5)
 

@@ -92,6 +92,24 @@ def test_converting_and_importing_the_same_log_again_adds_nothing(
         ({"rows": []}, "Invalid review log: expected review_log"),
         ({"review_log": {}}, "Invalid review log: review_log must be a list of rows"),
         ({"review_log": [{"id": 1}]}, "Invalid review log: row 0: malformed field cid"),
+        (
+            {
+                "review_log": [
+                    {
+                        "id": 10**16,
+                        "cid": 1,
+                        "usn": 0,
+                        "ease": 3,
+                        "ivl": 1,
+                        "lastIvl": 0,
+                        "factor": 0,
+                        "time": 0,
+                        "type": 1,
+                    }
+                ]
+            },
+            "Invalid review log: row 0: malformed field id",
+        ),
     ],
 )
 def test_a_log_outside_the_source_layout_is_refused(
@@ -122,3 +140,4 @@ def test_conversion_opens_no_network_connection(
     monkeypatch.setattr(socket.socket, "connect", refuse)
     monkeypatch.setattr(socket, "create_connection", refuse)
     assert convert(client, seed, log).status_code == 200
+
