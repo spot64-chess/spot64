@@ -16,6 +16,7 @@ from sqlmodel import Session, col, select
 
 from spot64.content.models import ContentAttempt, ContentItem, LessonAttempt, StudySession
 from spot64.content.puzzle_runs import PuzzleRun
+from spot64.content.transfer_catalog import TRANSFER_POSITION_CATALOG, seed_transfer_positions
 from spot64.learning.evaluation.transfer_measurement import MeasurementPoint, TransferMeasurement
 from spot64.learning.exercises.transfer import TransferKind
 from spot64.learning.foreign_reviews import ForeignReview, foreign_review_id, foreign_review_time
@@ -269,12 +270,15 @@ def seed_training(client: TestClient, session: Session, player_id: str) -> Train
     session.commit()
     review_repertoire(session, player_id, repertoire.id, 0, at=BASE + timedelta(hours=4))
 
+    # Transfer tests name catalogue positions, which every Spot64 seeds.
+    seed_transfer_positions(session)
+    transfer_position = TRANSFER_POSITION_CATALOG[0].to_transfer_position().id
     taken = TransferMeasurement(
         cohort_id="training-cohort",
         player_id=player_id,
         skill_id="tactics.hanging_piece",
         measurement_point=MeasurementPoint.IMMEDIATE_POST_TEST,
-        source_position_id="source-position",
+        source_position_id=transfer_position,
         source_fen=START_FEN,
         target_fen=START_FEN,
         transfer_kind=TransferKind.NEAR,
@@ -288,7 +292,7 @@ def seed_training(client: TestClient, session: Session, player_id: str) -> Train
         player_id=player_id,
         skill_id="tactics.hanging_piece",
         measurement_point=MeasurementPoint.DELAYED_TEST,
-        source_position_id="source-position",
+        source_position_id=transfer_position,
         source_fen=START_FEN,
         target_fen=START_FEN,
         transfer_kind=TransferKind.FAR,
