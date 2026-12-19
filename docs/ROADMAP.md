@@ -273,7 +273,7 @@ The checks between engine facts and generated wording.
 
 Where a player meets explanations.
 
-- [x] **P4.M2.F01** Evidence behind every sentence: Each sentence of an explanation links to its evidence, and cited lines play on the board. · Depends on: P4.M1.F01 (required) · Size: M
+- [x] **P4.M2.F01** Evidence behind every sentence: Each sentence of an explanation links to its evidence, and cited lines play on the board. · Depends on: P4.M1.F01 (helpful) · Size: M
 - [ ] **P4.M2.F02** Explain any position: On the Analysis Board a player asks for an explanation that compares the top engine lines. · Depends on: P4.M1.F01 (required), P4.M1.F02 (required) · Size: M
 - [ ] **P4.M2.F03** Why not my move: Every lesson shows the refutation of the move that was played next to the best line. · Depends on: P1.M1.F02 (required), P4.M1.F02 (helpful) · Size: M
 - [ ] **P4.M2.F04** Ask the coach: Free-form questions about a position are answered only through engine and board lookups, checked, and refused when they cannot be grounded. · Depends on: P4.M1.F01 (required), P4.M1.F02 (required), P4.M3.F02 (required) · Size: L
