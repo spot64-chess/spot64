@@ -46,11 +46,11 @@ flowchart TB
     end
     subgraph core["Learning loop"]
         loop["Analysis, diagnosis, lessons, scheduling"]:::today
-        expl["Grounded explanations with evidence links<br/>P4.M1.F02, P4.M2.F01"]:::planned
+        expl["Explanations from fact sheets, with evidence links<br/>P4.M1.F02, P4.M2.F01"]:::today
         report["Trainer report and study plan<br/>P3.M3.F01, P5.M1.F01"]:::planned
     end
     subgraph providers["Providers"]
-        eng["Any configured analysis engine, exact endings<br/>P1.M1.F01, P1.M1.F04"]:::planned
+        eng["Any configured analysis engine, exact endings<br/>P1.M1.F01, P1.M1.F04"]:::today
         llm["Optional local language model"]:::today
         human["Human-move model<br/>P1.M1.F05"]:::waiting
         plug["Plugins and third-party detectors<br/>P6.M2.F02, P6.M2.F03"]:::planned
@@ -100,13 +100,13 @@ flowchart LR
     wVe --> wUp
     wInp0["Bulk file import, saved accounts<br/>P2.M1.F01, P2.M1.F02"]:::planned
     wIn -.- wInp0
-    wAnp0["Full engine output, line provenance<br/>P1.M1.F01, P1.M1.F02"]:::planned
+    wAnp0["Background analysis queue, expected score<br/>P1.M2.F02, P1.M1.F03"]:::planned
     wAn -.- wAnp0
     wEvp0["Replayable evidence check<br/>P1.M2.F03"]:::planned
     wEv -.- wEvp0
     wDxp0["Public benchmark, more trusted types<br/>P3.M1.F01, P3.M2.F01"]:::planned
     wDx -.- wDxp0
-    wExp0["Fact sheets, evidence behind every sentence<br/>P4.M1.F02, P4.M2.F01"]:::planned
+    wExp0["Grounded claim text, explain any position<br/>P4.M1.F01, P4.M2.F02"]:::planned
     wEx -.- wExp0
     wLep0["Daily and weekly plan<br/>P5.M1.F01"]:::planned
     wLe -.- wLep0
@@ -120,11 +120,11 @@ Waves order the work by dependency and by how much can be done at once: no featu
 
 | Wave | Theme | When it is complete | Items |
 |---:|---|---|---|
-| 1 | Replayable lines and verifiable builds | Stored lines can be traced to their original search and position, evaluation results sit beside their methods, releases publish attestations and a component list, every screen is checked in the build, and the full server test suite runs on all three operating systems. | P1.M1.F02, P3.M1.F03, P7.M1.F01, P7.M5.F01, P7.M5.F02 |
-| 2 | Checked evidence and reproducible diagnosis | Stored analysis is held to written invariants, anyone can re-run the diagnosis benchmark, and every chess statement in generated wording is checked. | P1.M3.F01, P3.M1.F01, P4.M1.F01 |
-| 3 | More trustworthy diagnosis and wording | Losses are expressed as expected score, generated-input tests guard the validator and detectors, more tactical patterns become lessons once measured, and the wording model works from structured fact sheets. | P1.M1.F03, P1.M3.F02, P3.M2.F01, P4.M1.F02 |
-| 4 | Background analysis, linked explanations and open contracts | Long analysis jobs can be resumed and controlled, each explanation sentence links to its evidence, client types follow the server's schema, and licences, project marks and specification changes have documented rules. | P1.M2.F02, P4.M2.F01, P6.M2.F04, P6.M4.F01 |
-| Later | Not yet placed in a wave | Ordered by dependency only | 70 items |
+| 1 | Reproducible measurement and verifiable builds | Anyone can re-run the diagnosis benchmark, evaluation results sit beside their methods, releases publish attestations and a component list, every screen is checked in the build, and the full server test suite runs on all three operating systems. | P3.M1.F01, P3.M1.F03, P7.M1.F01, P7.M5.F01, P7.M5.F02 |
+| 2 | Checked evidence in a common unit | Losses are expressed as expected score, stored analysis is held to written invariants, and every chess statement in generated wording is checked. | P1.M1.F03, P1.M3.F01, P4.M1.F01 |
+| 3 | Bounded storage, more patterns and documented rules | Stored engine output follows a retention policy, more tactical patterns become lessons once measured, and licences, project marks and specification changes have documented rules. | P1.M2.F01, P3.M2.F01, P6.M4.F01 |
+| 4 | Background analysis, bulk import and open interfaces | Long analysis jobs can be resumed and controlled, large game files import in the background, other tools on the same machine reach a player's data through a versioned interface, and provider plugins load from installed packages. | P1.M2.F02, P2.M1.F01, P6.M2.F01, P6.M2.F02 |
+| Later | Not yet placed in a wave | Ordered by dependency only | 59 items |
 
 ### The longest dependency chain
 
@@ -133,12 +133,15 @@ These items form the longest chain of required dependencies still to be built. A
 ```mermaid
 flowchart LR
     classDef crit fill:#ffe8d6,stroke:#c2410c,color:#111111,stroke-width:2px
-    P5_M1_F03["P5.M1.F03<br/>Foundations path with checkpoint tests"]:::crit
-    P6_M1_F03["P6.M1.F03<br/>Course pack format"]:::crit
-    P6_M1_F05["P6.M1.F05<br/>Concept ontology"]:::crit
-    P6_M1_F03 --> P5_M1_F03
-    P6_M1_F05 --> P5_M1_F03
-    P6_M1_F05 --> P6_M1_F03
+    P1_M2_F02["P1.M2.F02<br/>Background analysis queue"]:::crit
+    P2_M1_F01["P2.M1.F01<br/>Bulk game file import"]:::crit
+    P3_M3_F01["P3.M3.F01<br/>Recurring-weakness report"]:::crit
+    P3_M3_F02["P3.M3.F02<br/>Focus areas by cost, context and time"]:::crit
+    P5_M1_F02["P5.M1.F02<br/>Plan from report and curriculum"]:::crit
+    P1_M2_F02 --> P2_M1_F01
+    P2_M1_F01 --> P3_M3_F01
+    P3_M3_F01 --> P3_M3_F02
+    P3_M3_F02 --> P5_M1_F02
 ```
 
 ### Items that unblock the most work
@@ -146,11 +149,11 @@ flowchart LR
 | Item | Unblocks directly | Unblocks in total | Status |
 |---|---:|---:|---|
 | P1.M1.F01 Full engine output from any configured engine | 9 | 32 | Done |
-| P1.M1.F02 Line provenance and replay | 6 | 16 | Ready |
+| P1.M1.F02 Line provenance and replay | 6 | 16 | Done |
 | P1.M2.F02 Background analysis queue | 4 | 13 | Ready |
 | P1.M1.F03 Expected score as the common unit | 5 | 12 | Ready |
-| P4.M1.F02 Fact sheets | 6 | 10 | Needs earlier items |
-| P6.M1.F05 Concept ontology | 4 | 9 | Ready |
+| P4.M1.F02 Fact sheets | 6 | 10 | Done |
+| P6.M1.F05 Concept ontology | 4 | 9 | Done |
 | P4.M1.F01 Grounded claim text | 4 | 8 | Ready |
 | P3.M1.F01 Public diagnosis benchmark | 5 | 7 | Ready |
 | P6.M1.F02 Lesson specification 1.0 | 1 | 6 | Done |
@@ -169,9 +172,9 @@ Engine output, stored evidence and the checks that keep both correct.
 What the app asks of an analysis engine and what it stores from the answer.
 
 - [x] **P1.M1.F01** Full engine output from any configured engine: Every stored line keeps its complete variation, score, depth, node count and line index, whichever engine the profile selects, so later features can cite exactly what the engine found. · Depends on: none · Size: M
-- [ ] **P1.M1.F02** Line provenance and replay: Each stored line records the position it starts from and the search that produced it, and the validator replays it from there, so any line can be cited and checked. · Depends on: P1.M1.F01 (required) · Size: M
+- [x] **P1.M1.F02** Line provenance and replay: Each stored line records the position it starts from and the search that produced it, and the validator replays it from there, so any line can be cited and checked. · Depends on: P1.M1.F01 (required) · Size: M
 - [ ] **P1.M1.F03** Expected score as the common unit: Review, hints, accuracy and reports express a loss as expected score instead of raw engine units, using the engine's own win, draw and loss estimate where it reports one. · Depends on: P1.M1.F01 (required) · Size: M
-- [ ] **P1.M1.F04** Exact endgame results: An optional tablebase download gives review, drills and detectors the exact result of positions with few pieces. · Depends on: none · Size: M
+- [x] **P1.M1.F04** Exact endgame results: An optional tablebase download gives review, drills and detectors the exact result of positions with few pieces. · Depends on: none · Size: M
 - [ ] **P1.M1.F05** Human-move model provider: An optional pack supplies how often players in a rating band choose each move, for opponents and difficulty estimates. · Depends on: none · Size: L · Waiting on a decision: a licence for the model weights
 
 #### P1.M2 · Evidence store and scale
@@ -187,7 +190,7 @@ Keeping stored analysis bounded, resumable and re-checkable as game counts grow.
 Written invariants and automated tests that make the deterministic core hard to get wrong.
 
 - [ ] **P1.M3.F01** Evidence invariants and conformance suite: The rules every stored analysis must satisfy are written down and shipped as a test suite that any engine profile or build can be run against. · Depends on: P1.M1.F01 (required), P1.M1.F02 (helpful) · Size: M
-- [ ] **P1.M3.F02** Generated-input tests for the validator and detectors: Randomly generated positions, lines and claims exercise the explanation validator and every detector, so whole classes of error are caught before release. · Depends on: none · Size: M
+- [x] **P1.M3.F02** Generated-input tests for the validator and detectors: Randomly generated positions, lines and claims exercise the explanation validator and every detector, so whole classes of error are caught before release. · Depends on: none · Size: M
 - [ ] **P1.M3.F03** Cross-engine and cross-platform agreement checks: The same positions run through several engines on all three operating systems, and a report shows where verdicts differ. · Depends on: P1.M1.F01 (required), P1.M3.F01 (helpful) · Size: M
 
 ### P2 · Review and analysis
@@ -262,15 +265,15 @@ Explaining positions in words, with every claim traceable to evidence.
 The checks between engine facts and generated wording.
 
 - [ ] **P4.M1.F01** Grounded claim text: Every piece, square, move, evaluation and material statement in generated wording is checked against the evidence or the board. · Depends on: none · Size: M
-- [ ] **P4.M1.F02** Fact sheets: The wording model receives a structured fact sheet for each move, with an explicit size budget, instead of raw engine text. · Depends on: P1.M1.F01 (required), P1.M1.F02 (required) · Size: M
-- [ ] **P4.M1.F03** Explanation source and acceptance rate: Each explanation records where its wording came from and why a fallback happened, and the acceptance rate shows in Settings. · Depends on: none · Size: S
+- [x] **P4.M1.F02** Fact sheets: The wording model receives a structured fact sheet for each move, with an explicit size budget, instead of raw engine text. · Depends on: P1.M1.F01 (required), P1.M1.F02 (required) · Size: M
+- [x] **P4.M1.F03** Explanation source and acceptance rate: Each explanation records where its wording came from and why a fallback happened, and the acceptance rate shows in Settings. · Depends on: none · Size: S
 - [ ] **P4.M1.F04** Verified concept facts: Deterministic, engine-checked facts about piece roles, lasting threats, pawn structure and king safety are available to explanations. · Depends on: P6.M1.F05 (required), P1.M1.F02 (required) · Size: L
 
 #### P4.M2 · Explanation surfaces
 
 Where a player meets explanations.
 
-- [ ] **P4.M2.F01** Evidence behind every sentence: Each sentence of an explanation links to its evidence, and cited lines play on the board. · Depends on: P4.M1.F01 (required) · Size: M
+- [x] **P4.M2.F01** Evidence behind every sentence: Each sentence of an explanation links to its evidence, and cited lines play on the board. · Depends on: P4.M1.F01 (helpful) · Size: M
 - [ ] **P4.M2.F02** Explain any position: On the Analysis Board a player asks for an explanation that compares the top engine lines. · Depends on: P4.M1.F01 (required), P4.M1.F02 (required) · Size: M
 - [ ] **P4.M2.F03** Why not my move: Every lesson shows the refutation of the move that was played next to the best line. · Depends on: P1.M1.F02 (required), P4.M1.F02 (helpful) · Size: M
 - [ ] **P4.M2.F04** Ask the coach: Free-form questions about a position are answered only through engine and board lookups, checked, and refused when they cannot be grounded. · Depends on: P4.M1.F01 (required), P4.M1.F02 (required), P4.M3.F02 (required) · Size: L
@@ -295,7 +298,7 @@ What to work on today, this week and next.
 
 - [ ] **P5.M1.F01** Daily and weekly plan: A time-boxed session mixes due reviews, weakness drills, new material and play, gives a reason for each item, and rolls up into weekly targets with no backlog penalty. · Depends on: none · Size: L
 - [ ] **P5.M1.F02** Plan from report and curriculum: The plan draws from cost-ranked focus areas and curriculum units. · Depends on: P5.M1.F01 (required), P3.M3.F02 (required), P5.M1.F03 (helpful) · Size: M
-- [ ] **P5.M1.F03** Foundations path with checkpoint tests: Concept units with introductions, guided examples and mixed tests on unseen positions form a path for developing players, and a diagnosed weakness opens its unit. · Depends on: P6.M1.F03 (required), P6.M1.F05 (required) · Size: XL
+- [x] **P5.M1.F03** Foundations path with checkpoint tests: Concept units with introductions, guided examples and mixed tests on unseen positions form a path for developing players, and a diagnosed weakness opens its unit. · Depends on: P6.M1.F03 (required), P6.M1.F05 (required) · Size: XL
 
 #### P5.M2 · Practice modes
 
@@ -344,11 +347,11 @@ Documented formats and interfaces that let other people build on a player's data
 
 Versioned, documented formats for everything a player or author creates.
 
-- [ ] **P6.M1.F01** Versioned player archive: The export archive carries a format name and schema version with a published schema, and earlier archives keep importing. · Depends on: none · Size: M
+- [x] **P6.M1.F01** Versioned player archive: The export archive carries a format name and schema version with a published schema, and earlier archives keep importing. · Depends on: none · Size: M
 - [x] **P6.M1.F02** Lesson specification 1.0: A public specification, schema, conformance fixtures and versioning policy let other boards and tools render Spot64 lessons. · Depends on: none · Size: M
-- [ ] **P6.M1.F03** Course pack format: Packs carry chapters, prose pages, branching solutions with several accepted answers, concept IDs, prerequisites and a licence per asset. · Depends on: P6.M1.F02 (required), P6.M1.F05 (required) · Size: L
-- [ ] **P6.M1.F04** Portable training record: Review logs, attempts and schedules export and import in a documented schema. · Depends on: P6.M1.F01 (required) · Size: M
-- [ ] **P6.M1.F05** Concept ontology: A public, versioned concept graph gives every concept an ID, a definition, prerequisites and a mapping to diagnosis codes and puzzle themes. · Depends on: none · Size: M
+- [x] **P6.M1.F03** Course pack format: Packs carry chapters, prose pages, branching solutions with several accepted answers, concept IDs, prerequisites and a licence per asset. · Depends on: P6.M1.F02 (required), P6.M1.F05 (required) · Size: L
+- [x] **P6.M1.F04** Portable training record: Review logs, attempts and schedules export and import in a documented schema. · Depends on: P6.M1.F01 (required) · Size: M
+- [x] **P6.M1.F05** Concept ontology: A public, versioned concept graph gives every concept an ID, a definition, prerequisites and a mapping to diagnosis codes and puzzle themes. · Depends on: none · Size: M
 
 #### P6.M2 · Interfaces
 
@@ -357,7 +360,7 @@ Stable ways for other software to connect.
 - [ ] **P6.M2.F01** Stable local API: A versioned, contract-tested local interface with scoped tokens lets other tools on the same machine use a player's data. · Depends on: P6.M2.F04 (helpful) · Size: M
 - [ ] **P6.M2.F02** External plugin loading: The existing provider kinds load from installed packages, off by default and limited in what they may do. · Depends on: none · Size: M
 - [ ] **P6.M2.F03** Third-party detectors held to the benchmark: Detector packages written by others load as plugins and reach trusted status only by passing the public benchmark. · Depends on: P3.M1.F01 (required), P6.M2.F02 (required) · Size: M
-- [ ] **P6.M2.F04** Client types generated from the server schema: The client's data types are generated from the server's published schema, so the two cannot drift apart. · Depends on: none · Size: S
+- [x] **P6.M2.F04** Client types generated from the server schema: The client's data types are generated from the server's published schema, so the two cannot drift apart. · Depends on: none · Size: S
 
 #### P6.M3 · Community content
 
