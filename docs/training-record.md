@@ -47,7 +47,8 @@ The schema checks the envelope, the sections and each record's fields and JSON t
   - an item this Spot64 has no schedule for gets the file's schedule as written;
   - when the file brings no review this Spot64 lacks, this Spot64's schedule stays, unless both hold exactly the same reviews with different scheduling state, which is refused;
   - when the file holds every review this Spot64 has for the item, plus later ones, the later reviews are replayed onto this Spot64's schedule in order of time, then source. The file's schedule is accepted only when the replay gives exactly its state, step, stability, difficulty, due date and last review; it is then written as the file holds it;
-  - when each side holds reviews of the item the other lacks, the import is refused.
+  - when each side holds reviews of the item the other lacks, the import is refused;
+  - a schedule's retirement and topic are not compared, because they can change without a review (a taxonomy update retires schedules or renames their topics). A schedule brought forward takes the file's retirement and topic; otherwise this Spot64's stay.
 - **References:** every item, lesson opportunity, puzzle, repertoire, move review, position, engine analysis and play session a record names must already exist here and, apart from catalogue puzzles, be the player's. One that is missing refuses the import. Import never adds catalogue rows.
 - **Every other difference** refuses the import, naming the first conflict and the number of conflicts.
 - **What it changes:** imported reviews move schedules only. Competency, puzzle ratings and habit credits are not recomputed, and no reward runs. Foreign reviews change nothing else.
