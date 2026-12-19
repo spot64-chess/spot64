@@ -2667,6 +2667,11 @@ async def _archive_document(request: Request) -> dict[str, Any]:
         document = await request.json()
     except (JSONDecodeError, UnicodeDecodeError) as error:
         raise HTTPException(status_code=400, detail="Invalid archive: not JSON") from error
+    except (ValueError, RecursionError) as error:
+        # A number past Python's digit limit, or nesting past its recursion limit.
+        raise HTTPException(
+            status_code=400, detail="Invalid archive: a number or nesting too large to read"
+        ) from error
     if not isinstance(document, dict):
         raise HTTPException(status_code=400, detail="Invalid archive: not a JSON object")
     return document
