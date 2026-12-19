@@ -1,6 +1,3 @@
-import sqlite3
-from collections.abc import Iterator
-from contextlib import contextmanager
 from uuid import uuid4
 
 import pytest
@@ -15,6 +12,7 @@ from spot64.chess.games.models import Game, PlaySession
 from spot64.chess.positions.models import Position
 from spot64.coach.models import CoachStudentLink
 from tests.integration.database_snapshot import snapshot
+from tests.integration.sqlite_limit import SQLITE_VARIABLE_LIMIT, sqlite_variable_limit
 
 
 def create_game_records(
@@ -77,25 +75,6 @@ def create_player_token(client: TestClient, player_id: str, display_name: str) -
 
 def authorization_header(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
-
-
-# SQLite's default limit on the variables of one statement.
-SQLITE_VARIABLE_LIMIT = 32_766
-
-
-@contextmanager
-def sqlite_variable_limit(session: Session) -> Iterator[None]:
-    """Hold the session's connection to SQLite's default limit.
-
-    Some SQLite builds raise the limit, which would hide an unbounded ``IN`` list.
-    """
-    connection = session.connection().connection.driver_connection
-    assert isinstance(connection, sqlite3.Connection)
-    previous = connection.setlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER, SQLITE_VARIABLE_LIMIT)
-    try:
-        yield
-    finally:
-        connection.setlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER, previous)
 
 
 def export_then_delete_player_data(

@@ -24,7 +24,7 @@ from spot64.learning.training_record import (
     TRAINING_RECORD_FORMAT,
     read_training_record,
 )
-from tests.integration.test_data_lifecycle import SQLITE_VARIABLE_LIMIT, sqlite_variable_limit
+from tests.integration.sqlite_limit import SQLITE_VARIABLE_LIMIT, sqlite_variable_limit
 from tests.integration.training_record_seed import TrainingSeed, seed_training
 
 OWNER = "training-owner"
