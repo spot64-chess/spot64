@@ -382,7 +382,7 @@ def test_bulk_delete_rolls_back_all_game_rows_on_failure(
     records = [create_game_records(db_session, OWNER) for _ in range(2)]
     ids = [str(record["game"]) for record in records]
     engine = db_session.get_bind()
-    monkeypatch.setattr("spot64.api.game_deletion._DELETE_BATCH_SIZE", 1)
+    monkeypatch.setattr("spot64.persistence.batches.IN_BATCH_SIZE", 1)
     game_deletes = 0
 
     def fail_after_game_delete(
