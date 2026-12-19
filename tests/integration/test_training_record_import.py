@@ -385,6 +385,30 @@ def test_a_record_naming_a_play_session_this_spot64_lacks_is_refused(
     )
 
 
+@pytest.mark.parametrize("field", ["source_position_id", "target_position_id"])
+def test_a_record_naming_a_transfer_position_this_spot64_lacks_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+    client: TestClient,
+    db_session: Session,
+    seed: TrainingSeed,
+    field: str,
+) -> None:
+    record = export(client, seed)
+    reset_progress(client, seed)
+    measurement = record["transfer_measurements"][0]
+    measurement[field] = "missing-position"
+    assert_refused_before_writing(
+        monkeypatch,
+        client,
+        db_session,
+        seed,
+        record,
+        409,
+        "Training record conflicts with this Spot64: it names the transfer position "
+        f"missing-position of transfer test {measurement['id']}, which this Spot64 does not have",
+    )
+
+
 @pytest.mark.parametrize(
     ("change", "detail"),
     [

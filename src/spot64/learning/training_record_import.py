@@ -38,6 +38,7 @@ from spot64.chess.positions.models import Position
 from spot64.content.models import ContentAttempt, ContentItem, LessonAttempt, StudySession
 from spot64.content.puzzle_runs import PuzzleRun
 from spot64.learning.evaluation.transfer_measurement import TransferMeasurement
+from spot64.learning.exercises.transfer import TransferPosition
 from spot64.learning.repertoire import Repertoire, RepertoireAttempt, repertoire_item_id
 from spot64.learning.scheduling.spaced_repetition import (
     ReviewSchedule,
@@ -338,6 +339,10 @@ class _References:
     def puzzle(self, item_id: str) -> bool:
         return self.session.get(ContentItem, item_id) is not None
 
+    def transfer_position(self, position_id: str) -> bool:
+        # Transfer positions are catalogue rows, shared by every player.
+        return self.session.get(TransferPosition, position_id) is not None
+
     def repertoire(self, repertoire_id: UUID) -> bool:
         repertoire = self.session.get(Repertoire, repertoire_id)
         return repertoire is not None and repertoire.player_id == self.player_id
@@ -424,6 +429,12 @@ def _check_references(session: Session, player_id: str, records: dict[str, list[
     for repertoire in cast(list[RepertoireAttempt], records["repertoire_attempts"]):
         if not references.repertoire(repertoire.repertoire_id):
             missing.append(f"the repertoire of repertoire attempt {repertoire.id}")
+    for measurement in cast(list[TransferMeasurement], records["transfer_measurements"]):
+        for position_id in (measurement.source_position_id, measurement.target_position_id):
+            if position_id is not None and not references.transfer_position(position_id):
+                missing.append(
+                    f"the transfer position {position_id} of transfer test {measurement.id}"
+                )
     if missing:
         raise TrainingImportConflict(
             f"it names {missing[0]}, which this Spot64 does not have"
