@@ -122,3 +122,12 @@ def create_db_and_tables() -> None:
 def get_session() -> Generator[Session, None, None]:
     with Session(engine) as session:
         yield session
+
+
+def begin_read_snapshot(session: Session) -> None:
+    """Make every following read of the session see one snapshot of the database."""
+    connection = session.connection()
+    driver_connection = connection.connection.driver_connection
+    if isinstance(driver_connection, SQLiteConnection) and not driver_connection.in_transaction:
+        # sqlite3's legacy SELECT mode otherwise observes a new WAL snapshot per query.
+        connection.exec_driver_sql("BEGIN")
