@@ -3,17 +3,12 @@
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Iterable
 from dataclasses import dataclass, field
-from itertools import batched
-from typing import Any
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException, Request
-from sqlalchemy import Delete, Update, update
-from sqlalchemy.orm import Mapped
+from sqlalchemy import update
 from sqlmodel import Session, col, delete, select
-from sqlmodel.sql.expression import SelectOfScalar
 
 from spot64.api.game_profile_rebuild import rebuild_game_profile
 from spot64.api.middleware import LEARNING_CACHE_PREFIXES, IdempotencyRecord
@@ -32,6 +27,7 @@ from spot64.chess.games.models import Game, PlaySession
 from spot64.chess.positions.models import Position
 from spot64.content.models import ContentAttempt, LessonAttempt, StudySession
 from spot64.content.puzzle_runs import PuzzleRun
+from spot64.core.batches import execute_in, select_in
 from spot64.learning.evaluation.transfer_measurement import TransferMeasurement
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.habit import advance_targets, remove_game_habit_evidence
@@ -47,34 +43,6 @@ class DeletedGames:
     session_ids: list[UUID] = field(default_factory=list)
     job_ids: list[UUID] = field(default_factory=list)
     cache_keys: set[str] = field(default_factory=set)
-
-
-# Keep individual statements below even older SQLite's 999-variable limit.
-# Batches stay within the caller's single transaction; no helper commits.
-_DELETE_BATCH_SIZE = 500
-
-
-def _select_in[T](
-    session: Session,
-    statement: SelectOfScalar[T],
-    column: Mapped[Any],
-    values: Iterable[str | UUID],
-) -> list[T]:
-    return [
-        value
-        for batch in batched(values, _DELETE_BATCH_SIZE)
-        for value in session.exec(statement.where(column.in_(batch))).all()
-    ]
-
-
-def _execute_in(
-    session: Session,
-    statement: Delete | Update,
-    column: Mapped[Any],
-    values: Iterable[str | UUID],
-) -> None:
-    for batch in batched(values, _DELETE_BATCH_SIZE):
-        session.execute(statement.where(column.in_(batch)))
 
 
 def delete_owned_games(
@@ -103,7 +71,7 @@ def delete_owned_games(
     # disown/redact the game rather than deleting another player's history.
     shared = {
         game_id
-        for game_id in _select_in(
+        for game_id in select_in(
             session,
             select(col(PlaySession.game_id)).where(PlaySession.player_id != player_id),
             col(PlaySession.game_id),
@@ -112,28 +80,28 @@ def delete_owned_games(
         if game_id is not None
     }
     physical_ids = selected - shared
-    session_ids = _select_in(
+    session_ids = select_in(
         session,
         select(PlaySession.id).where(PlaySession.player_id == player_id),
         col(PlaySession.game_id),
         game_ids,
     )
-    job_ids = _select_in(session, select(AnalysisJob.id), col(AnalysisJob.game_id), game_ids)
-    position_ids = _select_in(session, select(Position.id), col(Position.game_id), physical_ids)
+    job_ids = select_in(session, select(AnalysisJob.id), col(AnalysisJob.game_id), game_ids)
+    position_ids = select_in(session, select(Position.id), col(Position.game_id), physical_ids)
     position_keys = [str(position_id) for position_id in position_ids]
     shared_position_keys = {
         str(position_id)
-        for position_id in _select_in(session, select(Position.id), col(Position.game_id), shared)
+        for position_id in select_in(session, select(Position.id), col(Position.game_id), shared)
     }
     all_position_keys = set(position_keys) | shared_position_keys
-    opportunity_ids = _select_in(
+    opportunity_ids = select_in(
         session,
         select(PersistedLessonOpportunity.id),
         col(PersistedLessonOpportunity.game_id),
         physical_ids,
     )
     opportunity_ids.extend(
-        _select_in(
+        select_in(
             session,
             select(PersistedLessonOpportunity.id).where(
                 PersistedLessonOpportunity.player_id == player_id
@@ -145,11 +113,11 @@ def delete_owned_games(
     opportunity_keys = {str(item_id) for item_id in opportunity_ids}
     opportunity_keys.update(item_id.hex for item_id in opportunity_ids)
     owned_attempts = select(LessonAttempt).where(LessonAttempt.player_id == player_id)
-    attempts = _select_in(
+    attempts = select_in(
         session, owned_attempts, col(LessonAttempt.opportunity_id), opportunity_ids
     )
     attempts.extend(
-        _select_in(session, owned_attempts, col(LessonAttempt.lesson_id), opportunity_keys)
+        select_in(session, owned_attempts, col(LessonAttempt.lesson_id), opportunity_keys)
     )
     attempt_ids = {attempt.id for attempt in attempts}
     candidate_studies = {attempt.session_id for attempt in attempts}
@@ -157,7 +125,7 @@ def delete_owned_games(
     # Sparring schedules are per source occurrence, not per play session. A
     # deleted source drops its schedule; deleting a later play drops only that
     # attempt and replays surviving observations for the shared source schedule.
-    source_reviews = _select_in(
+    source_reviews = select_in(
         session, select(GameMoveReview), col(GameMoveReview.game_id), game_ids
     )
     source_review_ids = {review.id for review in source_reviews}
@@ -165,11 +133,11 @@ def delete_owned_games(
         source_item_id(review.id, review.source_position_id) for review in source_reviews
     }
     owned_sparring = select(SparringAttempt).where(SparringAttempt.player_id == player_id)
-    sparring_attempts = _select_in(
+    sparring_attempts = select_in(
         session, owned_sparring, col(SparringAttempt.source_review_id), source_review_ids
     )
     sparring_attempts.extend(
-        _select_in(session, owned_sparring, col(SparringAttempt.play_session_id), session_ids)
+        select_in(session, owned_sparring, col(SparringAttempt.play_session_id), session_ids)
     )
     sparring_ids = {attempt.id for attempt in sparring_attempts}
     shared_items = {
@@ -180,20 +148,20 @@ def delete_owned_games(
     owned_reviews = delete(ScheduleReviewObservation).where(
         col(ScheduleReviewObservation.player_id) == player_id
     )
-    _execute_in(session, owned_reviews, col(ScheduleReviewObservation.item_id), removed_items)
-    _execute_in(
+    execute_in(session, owned_reviews, col(ScheduleReviewObservation.item_id), removed_items)
+    execute_in(
         session,
         owned_reviews.where(col(ScheduleReviewObservation.source_kind) == "lesson"),
         col(ScheduleReviewObservation.source_id),
         attempt_ids,
     )
-    _execute_in(
+    execute_in(
         session,
         owned_reviews.where(col(ScheduleReviewObservation.source_kind) == "sparring"),
         col(ScheduleReviewObservation.source_id),
         (str(item_id) for item_id in sparring_ids),
     )
-    _execute_in(
+    execute_in(
         session,
         delete(ReviewSchedule).where(col(ReviewSchedule.player_id) == player_id),
         col(ReviewSchedule.item_id),
@@ -202,10 +170,10 @@ def delete_owned_games(
     for item_id in shared_items - removed_items:
         _rebuild_sparring_schedule(session, player_id, item_id)
     refresh_targets = remove_game_habit_evidence(session, player_id, game_keys, attempt_ids)
-    _execute_in(session, delete(LessonAttempt), col(LessonAttempt.id), attempt_ids)
+    execute_in(session, delete(LessonAttempt), col(LessonAttempt.id), attempt_ids)
     # Game-specific studies may have been opened without submitting a lesson.
     candidate_studies.update(
-        _select_in(
+        select_in(
             session,
             select(StudySession.id).where(StudySession.player_id == player_id),
             col(StudySession.domain),
@@ -216,7 +184,7 @@ def delete_owned_games(
             ),
         )
     )
-    _execute_in(
+    execute_in(
         session,
         delete(StudySession).where(
             col(StudySession.player_id) == player_id,
@@ -229,45 +197,45 @@ def delete_owned_games(
         col(StudySession.id),
         candidate_studies,
     )
-    _execute_in(session, delete(SparringAttempt), col(SparringAttempt.id), sparring_ids)
+    execute_in(session, delete(SparringAttempt), col(SparringAttempt.id), sparring_ids)
     owned_transfers = delete(TransferMeasurement).where(
         col(TransferMeasurement.player_id) == player_id
     )
-    _execute_in(
+    execute_in(
         session, owned_transfers, col(TransferMeasurement.source_position_id), all_position_keys
     )
-    _execute_in(
+    execute_in(
         session, owned_transfers, col(TransferMeasurement.target_position_id), all_position_keys
     )
-    _execute_in(
+    execute_in(
         session,
         delete(ProfileObservation).where(col(ProfileObservation.player_id) == player_id),
         col(ProfileObservation.game_id),
         game_keys,
     )
-    _execute_in(session, delete(PositiveMoveCredit), col(PositiveMoveCredit.game_id), physical_ids)
-    _execute_in(
+    execute_in(session, delete(PositiveMoveCredit), col(PositiveMoveCredit.game_id), physical_ids)
+    execute_in(
         session,
         delete(PositiveMoveCredit).where(col(PositiveMoveCredit.player_id) == player_id),
         col(PositiveMoveCredit.game_id),
         shared,
     )
-    _execute_in(session, delete(SessionHintReveal), col(SessionHintReveal.session_id), session_ids)
-    _execute_in(session, delete(GameMoveReview), col(GameMoveReview.game_id), physical_ids)
-    _execute_in(
+    execute_in(session, delete(SessionHintReveal), col(SessionHintReveal.session_id), session_ids)
+    execute_in(session, delete(GameMoveReview), col(GameMoveReview.game_id), physical_ids)
+    execute_in(
         session,
         delete(PersistedLessonOpportunity),
         col(PersistedLessonOpportunity.id),
         opportunity_ids,
     )
-    _execute_in(session, delete(Evidence), col(Evidence.position_id), position_keys)
-    _execute_in(session, delete(EngineAnalysis), col(EngineAnalysis.position_id), position_ids)
-    _execute_in(session, delete(AnalysisJob), col(AnalysisJob.game_id), physical_ids)
-    _execute_in(session, delete(Position), col(Position.id), position_ids)
-    _execute_in(session, delete(PlayClock), col(PlayClock.session_id), session_ids)
-    _execute_in(session, delete(PlaySession), col(PlaySession.id), session_ids)
-    _execute_in(session, delete(Game), col(Game.id), physical_ids)
-    _execute_in(
+    execute_in(session, delete(Evidence), col(Evidence.position_id), position_keys)
+    execute_in(session, delete(EngineAnalysis), col(EngineAnalysis.position_id), position_ids)
+    execute_in(session, delete(AnalysisJob), col(AnalysisJob.game_id), physical_ids)
+    execute_in(session, delete(Position), col(Position.id), position_ids)
+    execute_in(session, delete(PlayClock), col(PlayClock.session_id), session_ids)
+    execute_in(session, delete(PlaySession), col(PlaySession.id), session_ids)
+    execute_in(session, delete(Game), col(Game.id), physical_ids)
+    execute_in(
         session,
         update(Game).values(
             owner_player_id=None, pgn="", white="Anonymous", black="Anonymous", headers={}

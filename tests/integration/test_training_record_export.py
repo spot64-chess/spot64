@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import json
 import socket
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
+from sqlalchemy import insert
 from sqlmodel import Session, col, select
 
 from spot64.learning.scheduling.spaced_repetition import (
@@ -22,6 +24,7 @@ from spot64.learning.training_record import (
     TRAINING_RECORD_FORMAT,
     read_training_record,
 )
+from tests.integration.sqlite_limit import SQLITE_VARIABLE_LIMIT, sqlite_variable_limit
 from tests.integration.training_record_seed import TrainingSeed, seed_training
 
 OWNER = "training-owner"
@@ -103,6 +106,33 @@ def test_export_holds_the_players_schedules_reviews_and_the_attempts_they_cite(
     assert len(record["foreign_reviews"]) == 1
     # Nothing of the other player's.
     assert OTHER not in json.dumps(record)
+
+
+def test_export_holds_every_schedule_past_sqlites_variable_limit(
+    client: TestClient, db_session: Session, seeded: tuple[TrainingSeed, TrainingSeed]
+) -> None:
+    owner, _ = seeded
+    before = export(client, owner)
+    due = datetime(2026, 12, 20, 9, tzinfo=UTC)
+    items = [f"lesson:bulk-{index}" for index in range(SQLITE_VARIABLE_LIMIT + 234)]
+    db_session.execute(
+        insert(ReviewSchedule),
+        [
+            ReviewSchedule(player_id=owner.player_id, item_id=item, next_review_at=due).model_dump()
+            for item in items
+        ],
+    )
+    db_session.commit()
+
+    with sqlite_variable_limit(db_session):
+        record = export(client, owner)
+
+    assert sorted(row["item_id"] for row in record["review_schedules"]) == sorted(
+        [row["item_id"] for row in before["review_schedules"]] + items
+    )
+    # Every other section holds the same rows in the same order as before.
+    del record["review_schedules"], before["review_schedules"]
+    assert record == before
 
 
 def test_a_fresh_export_validates_against_the_published_schema(

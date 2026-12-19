@@ -22,6 +22,7 @@ from sqlmodel import Session, col, select
 
 from spot64.content.models import ContentAttempt, LessonAttempt, StudySession
 from spot64.content.puzzle_runs import PuzzleRun
+from spot64.core.batches import select_in
 from spot64.learning.evaluation.transfer_measurement import TransferMeasurement
 from spot64.learning.exchange_records import (
     ExchangeRefused,
@@ -180,65 +181,77 @@ def build_training_record(session: Session, player_id: str) -> dict[str, Any]:
     sources: dict[str, set[str]] = {}
     for observation in observations:
         sources.setdefault(observation.source_kind, set()).add(observation.source_id)
-    lesson_attempts = session.exec(
-        select(LessonAttempt)
-        .where(
-            col(LessonAttempt.player_id) == player_id,
-            col(LessonAttempt.id).in_(sources.get("lesson", set())),
-        )
-        .order_by(col(LessonAttempt.completed_at), col(LessonAttempt.id))
-    ).all()
-    puzzle_runs = session.exec(
-        select(PuzzleRun)
-        .where(
-            col(PuzzleRun.player_id) == player_id,
-            col(PuzzleRun.id).in_(sources.get("puzzle", set())),
-        )
-        .order_by(col(PuzzleRun.started_at), col(PuzzleRun.id))
-    ).all()
+    # These ID lists grow with the player's reviews and schedules, so they are read in
+    # batches and each section is sorted afterwards.
+    lesson_attempts = sorted(
+        select_in(
+            session,
+            select(LessonAttempt).where(col(LessonAttempt.player_id) == player_id),
+            col(LessonAttempt.id),
+            sources.get("lesson", set()),
+        ),
+        key=lambda attempt: (attempt.completed_at, attempt.id),
+    )
+    puzzle_runs = sorted(
+        select_in(
+            session,
+            select(PuzzleRun).where(col(PuzzleRun.player_id) == player_id),
+            col(PuzzleRun.id),
+            sources.get("puzzle", set()),
+        ),
+        key=lambda run: (run.started_at, run.id),
+    )
     # A finished puzzle run records a content attempt with the run's ID.
-    content_attempts = session.exec(
-        select(ContentAttempt)
-        .where(
-            col(ContentAttempt.player_id) == player_id,
-            col(ContentAttempt.id).in_({run.id for run in puzzle_runs}),
-        )
-        .order_by(col(ContentAttempt.id))
-    ).all()
-    sparring_attempts = session.exec(
-        select(SparringAttempt)
-        .where(
-            col(SparringAttempt.player_id) == player_id,
-            col(SparringAttempt.id).in_(_uuids(sources.get("sparring", set()))),
-        )
-        .order_by(col(SparringAttempt.created_at), col(SparringAttempt.id))
-    ).all()
-    repertoire_attempts = session.exec(
-        select(RepertoireAttempt)
-        .where(
-            col(RepertoireAttempt.player_id) == player_id,
-            col(RepertoireAttempt.id).in_(_uuids(sources.get("repertoire", set()))),
-        )
-        .order_by(col(RepertoireAttempt.completed_at), col(RepertoireAttempt.id))
-    ).all()
+    content_attempts = sorted(
+        select_in(
+            session,
+            select(ContentAttempt).where(col(ContentAttempt.player_id) == player_id),
+            col(ContentAttempt.id),
+            {run.id for run in puzzle_runs},
+        ),
+        key=lambda attempt: attempt.id,
+    )
+    sparring_attempts = sorted(
+        select_in(
+            session,
+            select(SparringAttempt).where(col(SparringAttempt.player_id) == player_id),
+            col(SparringAttempt.id),
+            _uuids(sources.get("sparring", set())),
+        ),
+        key=lambda attempt: (attempt.created_at, attempt.id),
+    )
+    repertoire_attempts = sorted(
+        select_in(
+            session,
+            select(RepertoireAttempt).where(col(RepertoireAttempt.player_id) == player_id),
+            col(RepertoireAttempt.id),
+            _uuids(sources.get("repertoire", set())),
+        ),
+        key=lambda attempt: (attempt.completed_at, attempt.id),
+    )
     # A transfer test is the item of its schedule as well as the source of its review.
     transfer_ids = sources.get("transfer", set()) | {schedule.item_id for schedule in schedules}
-    transfer_measurements = session.exec(
-        select(TransferMeasurement)
-        .where(
-            col(TransferMeasurement.player_id) == player_id,
-            col(TransferMeasurement.id).in_(transfer_ids),
-        )
-        .order_by(col(TransferMeasurement.id))
-    ).all()
+    transfer_measurements = sorted(
+        select_in(
+            session,
+            select(TransferMeasurement).where(col(TransferMeasurement.player_id) == player_id),
+            col(TransferMeasurement.id),
+            transfer_ids,
+        ),
+        key=lambda measurement: measurement.id,
+    )
     session_ids = {attempt.session_id for attempt in lesson_attempts} | {
         run.session_id for run in puzzle_runs
     }
-    study_sessions = session.exec(
-        select(StudySession)
-        .where(col(StudySession.player_id) == player_id, col(StudySession.id).in_(session_ids))
-        .order_by(col(StudySession.started_at), col(StudySession.id))
-    ).all()
+    study_sessions = sorted(
+        select_in(
+            session,
+            select(StudySession).where(col(StudySession.player_id) == player_id),
+            col(StudySession.id),
+            session_ids,
+        ),
+        key=lambda study: (study.started_at, study.id),
+    )
     foreign_reviews = session.exec(
         select(ForeignReview)
         .where(col(ForeignReview.player_id) == player_id)
