@@ -71,6 +71,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- The [roadmap](docs/ROADMAP.md) marks twelve finished features as done: line provenance and replay, exact endgame results, generated-input tests for the validator and detectors, fact sheets, explanation source and acceptance rate, evidence behind every sentence, the foundations path with checkpoint tests, the versioned player archive, the course pack format, the portable training record, the concept ontology, and client types generated from the server schema.
 - Importing a player archive now refuses one with a missing, unknown or wrongly typed field, naming it, instead of filling in a default or dropping it, and every refusal happens before anything is written. Archives written by 0.1.0 or later still import; files from development builds before 0.1.0 no longer do ([player archive](docs/player-archive.md#versions)).
 - Player archives are now `archive_version` 2: they carry the player's foundations checkpoint attempts and the positions each showed, so an earlier Spot64 refuses such an archive by name instead of dropping that progress. Version 1 archives still import. Deleting player data and **Reset learning progress** remove the checkpoint records ([foundations path](docs/foundations-path.md)).
 - For contributors, the built-in lesson grammar check covers every trusted lesson template, not only allowed mate, and splits sentences as saved-lesson replay does ([property tests](docs/property-testing.md)).
