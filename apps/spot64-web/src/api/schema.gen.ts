@@ -1450,7 +1450,8 @@ export interface paths {
         /** Export Training Record */
         get: operations["export_training_record_v1_players__player_id__training_record_get"];
         put?: never;
-        post?: never;
+        /** Import Training Record */
+        post: operations["import_training_record_v1_players__player_id__training_record_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5686,6 +5687,28 @@ export interface components {
                 [key: string]: unknown;
             }[];
         };
+        /**
+         * TrainingRecordImport
+         * @description What an import did, per section: every section is listed, zero included.
+         */
+        TrainingRecordImport: {
+            /** Added */
+            added: {
+                [key: string]: number;
+            };
+            /** Already Present */
+            already_present: {
+                [key: string]: number;
+            };
+            /** Brought Forward */
+            brought_forward: {
+                [key: string]: number;
+            };
+            /** Finished */
+            finished: {
+                [key: string]: number;
+            };
+        };
         /** TrainingSessionRead */
         TrainingSessionRead: {
             /** Attempts Used */
@@ -8916,6 +8939,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrainingRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_training_record_v1_players__player_id__training_record_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                player_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrainingRecord"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingRecordImport"];
                 };
             };
             /** @description Validation Error */

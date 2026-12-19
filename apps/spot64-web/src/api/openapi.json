@@ -10941,6 +10941,47 @@
         "title": "TrainingRecord",
         "type": "object"
       },
+      "TrainingRecordImport": {
+        "description": "What an import did, per section: every section is listed, zero included.",
+        "properties": {
+          "added": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Added",
+            "type": "object"
+          },
+          "already_present": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Already Present",
+            "type": "object"
+          },
+          "brought_forward": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Brought Forward",
+            "type": "object"
+          },
+          "finished": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Finished",
+            "type": "object"
+          }
+        },
+        "required": [
+          "added",
+          "already_present",
+          "finished",
+          "brought_forward"
+        ],
+        "title": "TrainingRecordImport",
+        "type": "object"
+      },
       "TrainingSessionRead": {
         "properties": {
           "attempts_used": {
@@ -15765,6 +15806,56 @@
           }
         },
         "summary": "Export Training Record",
+        "tags": [
+          "training records"
+        ]
+      },
+      "post": {
+        "operationId": "import_training_record_v1_players__player_id__training_record_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "player_id",
+            "required": true,
+            "schema": {
+              "title": "Player Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrainingRecord"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingRecordImport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Training Record",
         "tags": [
           "training records"
         ]
