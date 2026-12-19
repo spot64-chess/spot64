@@ -677,3 +677,19 @@ def test_a_declared_length_past_the_limit_is_refused_before_reading(
     response = client.post(path(seed), content=b"{" + b" " * 20 + b"}", headers=seed.headers)
     assert response.status_code == 413
 
+
+def test_a_whole_number_too_large_to_store_is_refused_and_changes_nothing(
+    monkeypatch: pytest.MonkeyPatch, client: TestClient, db_session: Session, seed: TrainingSeed
+) -> None:
+    record = export(client, seed)
+    reset_progress(client, seed)
+    record["foreign_reviews"][0]["source_interval"] = 2**70
+    assert_refused_before_writing(
+        monkeypatch,
+        client,
+        db_session,
+        seed,
+        record,
+        400,
+        "Invalid training record: malformed field source_interval in foreign_reviews",
+    )
