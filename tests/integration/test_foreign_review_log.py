@@ -141,3 +141,13 @@ def test_conversion_opens_no_network_connection(
     monkeypatch.setattr(socket, "create_connection", refuse)
     assert convert(client, seed, log).status_code == 200
 
+
+def test_an_unauthorised_conversion_is_refused_before_its_body_is_read(
+    client: TestClient, seed: TrainingSeed
+) -> None:
+    response = client.post(
+        f"/v1/players/{OWNER}/training-record/foreign-review-log",
+        content=b"not json",
+        headers={"Authorization": "Bearer nope"},
+    )
+    assert response.status_code == 403

@@ -172,15 +172,10 @@ def import_training_record(
     },
 )
 def convert_foreign_review_log(
-    player_id: str,
-    request: Request,
+    player_id: str = Depends(_authorised_player),
     body: dict[str, Any] = Depends(_review_log_body),
-    session: Session = Depends(get_session),
 ) -> dict[str, Any]:
     """A training record holding the log's rows as foreign reviews; nothing is written."""
-    require_player_token(request, player_id, session)
-    if session.get(Player, player_id) is None:
-        raise HTTPException(status_code=404, detail="Player not found")
     if set(body) != {"review_log"}:
         raise HTTPException(status_code=400, detail="Invalid review log: expected review_log")
     try:
