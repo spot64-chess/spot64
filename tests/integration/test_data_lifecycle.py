@@ -1,7 +1,11 @@
+import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import insert
 from sqlmodel import Session
 
 from spot64.api.models import DeletionAudit, Player, PlayerCredential, PlayerProfile
@@ -73,6 +77,25 @@ def create_player_token(client: TestClient, player_id: str, display_name: str) -
 
 def authorization_header(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
+
+
+# SQLite's default limit on the variables of one statement.
+SQLITE_VARIABLE_LIMIT = 32_766
+
+
+@contextmanager
+def sqlite_variable_limit(session: Session) -> Iterator[None]:
+    """Hold the session's connection to SQLite's default limit.
+
+    Some SQLite builds raise the limit, which would hide an unbounded ``IN`` list.
+    """
+    connection = session.connection().connection.driver_connection
+    assert isinstance(connection, sqlite3.Connection)
+    previous = connection.setlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER, SQLITE_VARIABLE_LIMIT)
+    try:
+        yield
+    finally:
+        connection.setlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER, previous)
 
 
 def export_then_delete_player_data(
@@ -238,6 +261,42 @@ def test_export_names_the_player_archive_format(client: TestClient, db_session: 
 
     assert archive["format"] == ARCHIVE_FORMAT
     assert archive["archive_version"] == ARCHIVE_VERSION
+
+
+def test_export_holds_every_position_past_sqlites_variable_limit(
+    client: TestClient, db_session: Session
+) -> None:
+    player_id = "many-positions"
+    token = create_player_token(client, player_id, "Many positions")
+    game = Game(pgn="1. e4 e5", owner_player_id=player_id, owner_color="white")
+    db_session.add(game)
+    db_session.commit()
+    fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+    position_ids = [uuid4() for _ in range(SQLITE_VARIABLE_LIMIT + 234)]
+    db_session.execute(
+        insert(Position),
+        [
+            {
+                "id": position_id,
+                "game_id": game.id,
+                "fen": fen,
+                "side_to_move": "w",
+                "canonical_id": fen,
+            }
+            for position_id in position_ids
+        ],
+    )
+    db_session.commit()
+
+    with sqlite_variable_limit(db_session):
+        response = client.post(
+            "/v1/exports", json={"player_id": player_id}, headers=authorization_header(token)
+        )
+
+    assert response.status_code == 200, response.text
+    positions = response.json()["positions"]
+    assert len(positions) == len(position_ids)
+    assert {row["id"] for row in positions} == {str(position_id) for position_id in position_ids}
 
 
 @pytest.mark.parametrize(

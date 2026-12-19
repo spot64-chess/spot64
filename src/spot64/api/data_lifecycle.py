@@ -128,6 +128,7 @@ from spot64.learning.training_record_import import (
 from spot64.learning.verification.verifier import LessonVerificationError, verify_lesson
 from spot64.lesson_packs.models import LessonPack, PackLesson
 from spot64.lesson_packs.schema import MAX_CHECKPOINT_POSITIONS
+from spot64.persistence.batches import select_in
 from spot64.persistence.database import begin_read_snapshot, get_session
 
 router = APIRouter(tags=["data_lifecycle"])
@@ -2271,60 +2272,34 @@ def export_player_data(
     games = session.exec(select(Game).where(col(Game.owner_player_id) == player_id)).all()
     game_ids = [game.id for game in games]
     archived_game_ids = set(game_ids)
-    positions = (
-        session.exec(select(Position).where(col(Position.game_id).in_(game_ids))).all()
-        if game_ids
-        else []
-    )
+    # A game stores a position per move, so these lists outgrow one statement's variables.
+    positions = select_in(session, select(Position), col(Position.game_id), game_ids)
     position_ids = [position.id for position in positions]
-    engine_analyses = (
-        session.exec(
-            select(EngineAnalysis).where(col(EngineAnalysis.position_id).in_(position_ids))
-        ).all()
-        if position_ids
-        else []
+    position_keys = [str(position_id) for position_id in position_ids]
+    engine_analyses = select_in(
+        session, select(EngineAnalysis), col(EngineAnalysis.position_id), position_ids
     )
-    review_moves = (
-        session.exec(select(GameMoveReview).where(col(GameMoveReview.game_id).in_(game_ids))).all()
-        if game_ids
-        else []
+    review_moves = select_in(session, select(GameMoveReview), col(GameMoveReview.game_id), game_ids)
+    evidence = select_in(session, select(Evidence), col(Evidence.position_id), position_keys)
+    analysis_jobs = select_in(session, select(AnalysisJob), col(AnalysisJob.game_id), game_ids)
+    lesson_opportunities = select_in(
+        session,
+        select(PersistedLessonOpportunity),
+        col(PersistedLessonOpportunity.game_id),
+        game_ids,
     )
-    evidence = (
-        session.exec(
-            select(Evidence).where(
-                col(Evidence.position_id).in_([str(position_id) for position_id in position_ids])
-            )
-        ).all()
-        if position_ids
-        else []
-    )
-    analysis_jobs = (
-        session.exec(select(AnalysisJob).where(col(AnalysisJob.game_id).in_(game_ids))).all()
-        if game_ids
-        else []
-    )
-    lesson_opportunities = (
-        session.exec(
-            select(PersistedLessonOpportunity).where(
-                col(PersistedLessonOpportunity.game_id).in_(game_ids)
-            )
-        ).all()
-        if game_ids
-        else []
-    )
-    profile_observations = (
-        session.exec(
-            select(ProfileObservation).where(
-                col(ProfileObservation.player_id) == player_id,
-                col(ProfileObservation.game_id).in_([str(game_id) for game_id in game_ids]),
-                col(ProfileObservation.position_id).in_(
-                    [str(position_id) for position_id in position_ids]
-                ),
-            )
-        ).all()
-        if game_ids and position_ids
-        else []
-    )
+    # Batched by position; an observation must also belong to one of the player's games.
+    game_keys = {str(game_id) for game_id in game_ids}
+    profile_observations = [
+        observation
+        for observation in select_in(
+            session,
+            select(ProfileObservation).where(col(ProfileObservation.player_id) == player_id),
+            col(ProfileObservation.position_id),
+            position_keys,
+        )
+        if observation.game_id in game_keys
+    ]
     skill_states = session.exec(
         select(SkillState).where(col(SkillState.player_id) == player_id)
     ).all()
@@ -2367,24 +2342,17 @@ def export_player_data(
         | {slot.item_id for slot in puzzle_daily_slots}
         | {attempt.item_id for attempt in content_attempts}
     )
-    puzzle_content_items = (
-        session.exec(
-            select(ContentItem).where(
-                col(ContentItem.id).in_(puzzle_item_ids), ContentItem.domain == "puzzles"
-            )
-        ).all()
-        if puzzle_item_ids
-        else []
+    puzzle_content_items = select_in(
+        session,
+        select(ContentItem).where(ContentItem.domain == "puzzles"),
+        col(ContentItem.id),
+        puzzle_item_ids,
     )
-    lesson_attempts = (
-        session.exec(
-            select(LessonAttempt).where(
-                col(LessonAttempt.player_id) == player_id,
-                col(LessonAttempt.session_id).in_(study_session_ids),
-            )
-        ).all()
-        if study_session_ids
-        else []
+    lesson_attempts = select_in(
+        session,
+        select(LessonAttempt).where(col(LessonAttempt.player_id) == player_id),
+        col(LessonAttempt.session_id),
+        study_session_ids,
     )
     transfer_measurements = session.exec(
         select(TransferMeasurement).where(col(TransferMeasurement.player_id) == player_id)
@@ -2395,12 +2363,8 @@ def export_player_data(
         for position_id in (measurement.source_position_id, measurement.target_position_id)
         if position_id is not None
     }
-    transfer_positions = (
-        session.exec(
-            select(TransferPosition).where(col(TransferPosition.id).in_(transfer_position_ids))
-        ).all()
-        if transfer_position_ids
-        else []
+    transfer_positions = select_in(
+        session, select(TransferPosition), col(TransferPosition.id), transfer_position_ids
     )
     coach_student_links = session.exec(
         select(CoachStudentLink).where(
