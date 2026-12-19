@@ -66,6 +66,7 @@ Every section is present in an archive this version writes, even when it is empt
 | `pattern_targets` | Patterns the player is working on |
 | `pattern_awards` | Patterns the player has shown |
 | `pattern_award_evidence` | The games behind each pattern award |
+| `foreign_reviews` | Reviews brought in from another app's review log: the source's values as written, and `null` for every Spot64 review field the source cannot supply. They are kept apart from the reviews Spot64 observed and change no schedule |
 
 Not included: lesson and course pack files (save each from **Library → Community lesson packs**), the foundations path file, explanation settings (they belong to the installation), and the built-in catalogue, which archives refer to by ID. An archive whose records refer to a built-in item that a later Spot64 no longer has is refused.
 
@@ -78,13 +79,15 @@ The schema checks the envelope, the sections and each record's fields and JSON t
 | 0 | 0.1.0 to 0.3.5 | No `archive_version`. 0.1.0 has no `uncounted_content_attempts`. Lesson opportunities gained their `explanation_*` fields in three steps: none before 0.3.2, only `explanation_digest` in 0.3.2 and 0.3.3, all but `explanation_sentence_proofs` in 0.3.4. 0.1.0 and 0.2.0 write times without a time zone, meaning UTC. |
 | 1 | 0.3.6 to 0.3.8 | Adds `archive_version`. A lesson may record a request too large for its model (`request_too_large`), which earlier versions cannot read. |
 | 2 | 0.3.9 | Adds `checkpoint_attempts` and `checkpoint_positions`. |
-| 3 | Releases after 0.3.9 | Adds `format`. |
+| 3 | 0.3.10 and 0.3.11 | Adds `format`. |
+| 4 | Releases after 0.3.11 | Adds `foreign_reviews`. |
 
 Import upgrades an older archive one version at a time before checking it, and fills in only what that version could not have written:
 
 - **0 → 1:** `uncounted_content_attempts` becomes empty when absent (0.1.0 recorded no repeat answers). Each `explanation_*` field a lesson opportunity lacks is added as `null`: it was not recorded, which for the outcome is different from `not_attempted`.
 - **1 → 2:** `checkpoint_attempts` and `checkpoint_positions` become empty; no checkpoint progress existed.
 - **2 → 3:** the format name.
+- **3 → 4:** `foreign_reviews` becomes empty; no foreign review could be brought in.
 
 After these steps the archive must be complete. Import refuses, naming the section and field:
 
@@ -94,7 +97,7 @@ After these steps the archive must be complete. Import refuses, naming the secti
 
 Files from development builds before 0.1.0, such as review schedules with an interval and ease instead of scheduling state, are refused.
 
-`tests/fixtures/player_archives` holds archives written by the code of 0.1.0, 0.2.0, 0.3.0, 0.3.2, 0.3.4, 0.3.5, 0.3.8 and 0.3.9, and a test restores each one.
+`tests/fixtures/player_archives` holds archives written by the code of 0.1.0, 0.2.0, 0.3.0, 0.3.2, 0.3.4, 0.3.5, 0.3.8, 0.3.9 and 0.3.11, and a test restores each one.
 
 ## What import changes on purpose
 

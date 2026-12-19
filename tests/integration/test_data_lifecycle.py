@@ -121,8 +121,14 @@ def test_export_import_roundtrip(client: TestClient, db_session: Session, legacy
     assert {column: lesson_archive[column] for column in outcome} == outcome
     if legacy_archive:
         # The shape of an archive written before 0.3.4: no format name, version,
-        # checkpoint sections or recorded explanation outcome.
-        for field in ("format", "archive_version", "checkpoint_attempts", "checkpoint_positions"):
+        # checkpoint or foreign review sections, or recorded explanation outcome.
+        for field in (
+            "format",
+            "archive_version",
+            "checkpoint_attempts",
+            "checkpoint_positions",
+            "foreign_reviews",
+        ):
             archive.pop(field)
         for column in EXPLANATION_FIELDS:
             lesson_archive.pop(column)
@@ -423,6 +429,7 @@ def test_deletion_dry_run_reports_complete_owned_data(client: TestClient, db_ses
         "pattern_targets": 0,
         "pattern_awards": 0,
         "pattern_award_evidence": 0,
+        "foreign_reviews": 0,
         "play_sessions": 1,
         "play_clocks": 0,
         "session_hint_reveals": 0,

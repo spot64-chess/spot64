@@ -59,6 +59,7 @@ from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosit
 from spot64.learning.evaluation.transfer_measurement import TransferMeasurement
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.exercises.transfer import TransferPosition
+from spot64.learning.foreign_reviews import ForeignReview
 from spot64.learning.habit_models import (
     HabitCredit,
     HabitDay,
@@ -87,12 +88,14 @@ ARCHIVE_FORMAT = "spot64-player-archive"
 # 1: lessons may record a request too large for their model (`request_too_large`).
 # 2: archives carry the player's foundations checkpoint attempts and positions.
 # 3: archives name their format (`format`).
-ARCHIVE_VERSION = 3
+# 4: archives carry reviews brought in from another app's review log (`foreign_reviews`).
+ARCHIVE_VERSION = 4
 # The first version whose archives name their format; earlier ones never do.
 FIRST_NAMED_VERSION = 3
 # SHA-256 of the generated schema of each version from the first published one.
 ARCHIVE_SCHEMA_DIGESTS = {
     3: "aa9a1da221697ba7c4063459649f715946dc156ca6704c1ff7c6bf6e74cf7873",
+    4: "39bc252938cb41cc90b33324f1e878808407de95cd33b6824059f241c9595018",
 }
 
 SCHEMA_PATH = Path(__file__).resolve().parents[3] / "schemas" / "player-archive.schema.json"
@@ -155,6 +158,7 @@ ARCHIVE_SECTIONS: dict[str, ArchiveSection] = {
     "pattern_targets": ArchiveSection(PatternTarget, "many"),
     "pattern_awards": ArchiveSection(PatternAward, "many"),
     "pattern_award_evidence": ArchiveSection(PatternAwardEvidence, "many"),
+    "foreign_reviews": ArchiveSection(ForeignReview, "many"),
 }
 
 
@@ -217,11 +221,17 @@ def _upgrade_2_to_3(archive: dict[str, Any]) -> None:
     archive["format"] = ARCHIVE_FORMAT
 
 
+def _upgrade_3_to_4(archive: dict[str, Any]) -> None:
+    # No foreign review could be brought in before version 4.
+    archive.setdefault("foreign_reviews", [])
+
+
 # The step that turns each version into the next; nothing else is ever filled in.
 UPGRADES: dict[int, Callable[[dict[str, Any]], None]] = {
     0: _upgrade_0_to_1,
     1: _upgrade_1_to_2,
     2: _upgrade_2_to_3,
+    3: _upgrade_3_to_4,
 }
 
 

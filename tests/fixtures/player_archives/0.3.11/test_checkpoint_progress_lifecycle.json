@@ -1,0 +1,250 @@
+{
+ "access_token": "mo1D1z8-Ul-nBgbBQnaaTABn5Qq1DmpjvNf9oBnizBo",
+ "archive": {
+  "analysis_jobs": [],
+  "archive_version": 3,
+  "checkpoint_attempts": [
+   {
+    "finished_at": "2026-12-16T10:05:00Z",
+    "id": "checkpoint-owner-3",
+    "pack_id": "foundations",
+    "pack_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "pack_version": "1.0.0",
+    "pass_mark": 1,
+    "player_id": "checkpoint-owner",
+    "positions": 2,
+    "retry_from": null,
+    "review": 1,
+    "started_at": "2026-12-16T10:00:00Z",
+    "state": "passed",
+    "unit_id": "forks"
+   },
+   {
+    "finished_at": "2026-12-17T10:05:00Z",
+    "id": "checkpoint-owner-2",
+    "pack_id": "foundations",
+    "pack_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "pack_version": "1.0.0",
+    "pass_mark": 1,
+    "player_id": "checkpoint-owner",
+    "positions": 2,
+    "retry_from": "2026-12-18T10:00:00Z",
+    "review": 1,
+    "started_at": "2026-12-17T10:00:00Z",
+    "state": "failed",
+    "unit_id": "forks"
+   },
+   {
+    "finished_at": null,
+    "id": "checkpoint-owner-1",
+    "pack_id": "foundations",
+    "pack_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "pack_version": "1.0.0",
+    "pass_mark": 1,
+    "player_id": "checkpoint-owner",
+    "positions": 2,
+    "retry_from": null,
+    "review": 1,
+    "started_at": "2026-12-18T10:00:00Z",
+    "state": "open",
+    "unit_id": "forks"
+   },
+   {
+    "finished_at": "2026-12-19T10:05:00Z",
+    "id": "checkpoint-owner-0",
+    "pack_id": "foundations",
+    "pack_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "pack_version": "1.0.0",
+    "pass_mark": 1,
+    "player_id": "checkpoint-owner",
+    "positions": 2,
+    "retry_from": null,
+    "review": 1,
+    "started_at": "2026-12-19T10:00:00Z",
+    "state": "interrupted",
+    "unit_id": "forks"
+   }
+  ],
+  "checkpoint_positions": [
+   {
+    "answered_at": null,
+    "attempt_id": "checkpoint-owner-1",
+    "concepts": [
+     "fork"
+    ],
+    "id": "checkpoint-owner-position-3",
+    "move": null,
+    "page_id": "fork-3",
+    "player_id": "checkpoint-owner",
+    "position": 0,
+    "position_key": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -",
+    "review": false,
+    "served_at": "2026-12-18T10:00:00Z",
+    "verdict": null
+   },
+   {
+    "answered_at": "2026-12-17T10:00:10Z",
+    "attempt_id": "checkpoint-owner-2",
+    "concepts": [
+     "fork"
+    ],
+    "id": "checkpoint-owner-position-2",
+    "move": "e2e4",
+    "page_id": "fork-2",
+    "player_id": "checkpoint-owner",
+    "position": 0,
+    "position_key": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -",
+    "review": false,
+    "served_at": "2026-12-17T10:00:00Z",
+    "verdict": "not_accepted"
+   },
+   {
+    "answered_at": "2026-12-16T10:00:10Z",
+    "attempt_id": "checkpoint-owner-3",
+    "concepts": [
+     "fork"
+    ],
+    "id": "checkpoint-owner-position-1",
+    "move": "e2e4",
+    "page_id": "fork-1",
+    "player_id": "checkpoint-owner",
+    "position": 0,
+    "position_key": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -",
+    "review": false,
+    "served_at": "2026-12-16T10:00:00Z",
+    "verdict": "sound"
+   },
+   {
+    "answered_at": "2026-12-16T10:00:10Z",
+    "attempt_id": "checkpoint-owner-3",
+    "concepts": [
+     "fork"
+    ],
+    "id": "checkpoint-owner-position-0",
+    "move": "e2e4",
+    "page_id": "fork-0",
+    "player_id": "checkpoint-owner",
+    "position": 1,
+    "position_key": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -",
+    "review": true,
+    "served_at": "2026-12-16T10:00:00Z",
+    "verdict": "accepted"
+   }
+  ],
+  "coach_student_links": [],
+  "content_attempts": [],
+  "credential_hash": "e58187a431d0f08152a3755c18173a5b6b91c5d05418162ac155aaa5d2e98dab",
+  "engine_analyses": [],
+  "evidence": [],
+  "format": "spot64-player-archive",
+  "games": [],
+  "habit_credits": [],
+  "habit_days": [],
+  "habit_goals": [],
+  "habit_policy": {
+   "effective_at": "2026-12-19T11:31:07.980349Z",
+   "player_id": "checkpoint-owner",
+   "policy_version": "habit-v1"
+  },
+  "lesson_attempts": [],
+  "lesson_opportunities": [],
+  "lesson_pack_notice": "Lesson packs are not included. Save each pack's file from Community lesson packs, or keep the original files, and add them again to verify them locally.",
+  "onboarding": {
+   "completed_at": null,
+   "declared_level": null,
+   "intro_started_at": null,
+   "mapping_version": null,
+   "player_id": "checkpoint-owner",
+   "skipped_at": null,
+   "status": "pending",
+   "suggested_bot_level": null
+  },
+  "pattern_award_evidence": [],
+  "pattern_awards": [],
+  "pattern_targets": [],
+  "play_clocks": [],
+  "play_sessions": [],
+  "player": {
+   "created_at": "2026-12-19T11:31:07.980165Z",
+   "id": "checkpoint-owner",
+   "preferences": {}
+  },
+  "positions": [],
+  "positive_move_credits": [],
+  "profile": {
+   "display_name": "checkpoint-owner",
+   "player_id": "checkpoint-owner",
+   "rating": 1500
+  },
+  "profile_observations": [],
+  "puzzle_content_items": [],
+  "puzzle_daily_sets": [],
+  "puzzle_daily_slots": [],
+  "puzzle_mode_bindings": [],
+  "puzzle_rating": null,
+  "puzzle_rating_events": [],
+  "puzzle_runs": [],
+  "repertoire_attempts": [],
+  "repertoires": [],
+  "review_moves": [],
+  "review_schedules": [],
+  "schedule_review_observations": [],
+  "session_hint_reveals": [],
+  "skill_states": [],
+  "sparring_attempts": [],
+  "study_sessions": [],
+  "timed_session_ids": [],
+  "transfer_measurements": [],
+  "transfer_positions": [],
+  "uncounted_content_attempts": []
+ },
+ "commit": "6cf1352b1ad47ddc54a3c4ebee05fed470119f11",
+ "player_id": "checkpoint-owner",
+ "referenced_rows": {
+  "contentitem": {
+   "columns": [
+    "id",
+    "domain",
+    "version",
+    "payload",
+    "provenance",
+    "licence",
+    "skill_mapping",
+    "difficulty_estimate"
+   ],
+   "rows": []
+  },
+  "player": {
+   "columns": [
+    "id",
+    "created_at",
+    "preferences"
+   ],
+   "rows": []
+  },
+  "puzzletheme": {
+   "columns": [
+    "item_id",
+    "theme"
+   ],
+   "rows": []
+  },
+  "transferposition": {
+   "columns": [
+    "id",
+    "skill_id",
+    "difficulty",
+    "fen",
+    "opening",
+    "board_side",
+    "attacking_piece",
+    "material_count",
+    "move_number",
+    "solution_uci"
+   ],
+   "rows": []
+  }
+ },
+ "release": "0.3.11",
+ "test": "tests/integration/test_checkpoint_progress_lifecycle.py::test_checkpoint_export_delete_restore_and_reset"
+}

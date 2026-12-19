@@ -136,7 +136,13 @@ def test_an_older_archive_missing_a_value_it_recorded_is_refused_not_filled_in(
 ) -> None:
     archive = current_archive[2]
     # A version 0 archive; every release wrote each game's creation time.
-    for field in ("format", "archive_version", "checkpoint_attempts", "checkpoint_positions"):
+    for field in (
+        "format",
+        "archive_version",
+        "checkpoint_attempts",
+        "checkpoint_positions",
+        "foreign_reviews",
+    ):
         del archive[field]
     del archive["games"][0]["created_at"]
     _assert_refused_before_writing(
