@@ -63,6 +63,11 @@ async def read_bounded_json(request: Request, what: str) -> dict[str, Any]:
         document = json.loads(body)
     except (JSONDecodeError, UnicodeDecodeError) as error:
         raise HTTPException(status_code=400, detail=f"Invalid {what}: not JSON") from error
+    except (ValueError, RecursionError) as error:
+        # A number past Python's digit limit, or nesting past its recursion limit.
+        raise HTTPException(
+            status_code=400, detail=f"Invalid {what}: a number or nesting too large to read"
+        ) from error
     if not isinstance(document, dict):
         raise HTTPException(status_code=400, detail=f"Invalid {what}: not a JSON object")
     return document
