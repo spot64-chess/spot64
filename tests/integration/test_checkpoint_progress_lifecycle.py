@@ -196,7 +196,8 @@ def test_version_one_archive_without_checkpoint_fields_still_imports(
         (ATTEMPTS, {"state": "open"}, "invalid checkpoint attempt"),
         (ATTEMPTS, {"state": "failed"}, "invalid checkpoint attempt"),
         (ATTEMPTS, {"retry_from": START.isoformat()}, "invalid checkpoint attempt"),
-        (ATTEMPTS, {"positions": 2**63}, "invalid checkpoint attempt"),
+        # A number no column can hold is refused before the checkpoint checks.
+        (ATTEMPTS, {"positions": 2**63}, "malformed field positions in checkpoint_attempts"),
         (ATTEMPTS, {"positions": 11}, "invalid checkpoint attempt"),
         (
             ATTEMPTS,
@@ -210,7 +211,7 @@ def test_version_one_archive_without_checkpoint_fields_still_imports(
         ),
         (POSITIONS, {"position": -5}, "order outside its attempt"),
         (POSITIONS, {"position": 2}, "order outside its attempt"),
-        (POSITIONS, {"position": 2**63}, "order outside its attempt"),
+        (POSITIONS, {"position": 2**63}, "malformed field position in checkpoint_positions"),
         (POSITIONS, {"position_key": "not a position"}, "malformed checkpoint position key"),
         (
             POSITIONS,

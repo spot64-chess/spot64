@@ -177,3 +177,13 @@ def test_a_failure_at_the_last_write_leaves_nothing_behind(
 
     assert _database(engine) == before
     assert client.post("/v1/imports", json=archive, headers=headers).status_code == 200
+
+
+@pytest.mark.parametrize("rating", [2**63, -(2**63) - 1])
+def test_a_whole_number_too_large_to_store_is_refused_not_failed_on(
+    monkeypatch: pytest.MonkeyPatch, current_archive: Restore, rating: int
+) -> None:
+    current_archive[2]["profile"]["rating"] = rating
+    _assert_refused_before_writing(
+        monkeypatch, current_archive, "malformed field rating in profile"
+    )

@@ -16,9 +16,10 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
-from typing import Any, Literal
+from types import UnionType
+from typing import Annotated, Any, Literal, Union, get_args, get_origin
 
-from pydantic import BaseModel, ConfigDict, ValidationError, create_model
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, create_model
 from sqlmodel import SQLModel
 
 
@@ -37,15 +38,30 @@ class RecordSection:
     reference: bool = False
 
 
+# The database stores a whole number in 64 bits; a larger one is refused, not stored.
+_INT64 = Annotated[int, Field(ge=-(2**63), le=2**63 - 1)]
+
+
+def _bounded(annotation: Any) -> Any:
+    """The annotation with each whole-number column bounded to 64 bits."""
+    if annotation is int:
+        return _INT64
+    if get_origin(annotation) in (Union, UnionType):
+        members = tuple(_bounded(member) for member in get_args(annotation))
+        return Union[members]  # noqa: UP007 - built from a runtime tuple of members
+    return annotation
+
+
 @cache
 def strict_record(model: type[SQLModel]) -> type[BaseModel]:
     """The record's fields and types, checked strictly.
 
     Table models do not validate on their own, so a plain model with the same field
-    types does it; the table model then validates values as before.
+    types does it; the table model then validates values as before. A whole number a
+    column cannot hold is refused like any other value of the wrong type.
     """
     fields: dict[str, Any] = {
-        name: (field.annotation, ...) for name, field in model.model_fields.items()
+        name: (_bounded(field.annotation), ...) for name, field in model.model_fields.items()
     }
     return create_model(
         f"Strict{model.__name__}",

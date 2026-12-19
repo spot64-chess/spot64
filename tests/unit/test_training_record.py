@@ -106,6 +106,10 @@ def test_an_empty_record_of_this_version_is_read() -> None:
         ),
         ({"review_schedules": [{**SCHEDULE, "fsrs_state": "1"}]}, "malformed field fsrs_state"),
         (
+            {"review_schedules": [{**SCHEDULE, "fsrs_step": 2**63}]},
+            "malformed field fsrs_step in review_schedules",
+        ),
+        (
             {"review_schedules": [{**SCHEDULE, "next_review_at": "2026-12-01T09:00:00"}]},
             "time without a time zone in next_review_at of review_schedules",
         ),
