@@ -119,8 +119,7 @@ def read_training_record(document: dict[str, Any]) -> dict[str, list[BaseModel]]
 def training_record_document() -> type[BaseModel]:
     """The file's fields for the API contract: every section required, records untyped.
 
-    The published schema types every record; the API route reads the raw body so a
-    newer file is refused by its version, not by its shape.
+    The published schema types every record.
     """
     fields: dict[str, Any] = {
         "format": (Literal[TRAINING_RECORD_FORMAT], ...),
