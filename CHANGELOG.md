@@ -107,6 +107,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- Deleting your data no longer fails once your games hold more than 32,766 positions (about 400 analysed games), in the preview of what would be deleted or in the deletion itself.
 - Exporting your player archive no longer fails once your games hold more than 32,766 positions (about 400 analysed games), and exporting your training record no longer fails past 32,766 review schedules. Both exports now hold every row.
 - A screen reader reads each piece's squares in a course diagram in board order, by file and then rank ("pawns a2, b2, c2, d2, e4, f2, g2, h2"), instead of from Black's back rank down.
 - On a course's text page, a screen reader names each diagram by the side to move and the pieces on their squares instead of reading out its FEN, and a course whose answers nest far beyond the line limit is refused with that limit instead of an internal error.
