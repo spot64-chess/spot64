@@ -71,6 +71,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- For contributors, the hint, position insight and puzzle move feedback responses publish each board mark command with its own fields, as lesson specifications already did, and the web client's board marks are the generated union plus the client's own several-square marks.
 - **Game review**'s **Look up the exact result online** runs one lookup at a time per player and at most ten a minute, and each server process at most four at once; a lookup past a limit asks you to wait a moment and sends nothing ([endgame tables](docs/endgame-tables.md#online-lookup)).
 - The [roadmap](docs/ROADMAP.md) marks twelve finished features as done: line provenance and replay, exact endgame results, generated-input tests for the validator and detectors, fact sheets, explanation source and acceptance rate, evidence behind every sentence, the foundations path with checkpoint tests, the versioned player archive, the course pack format, the portable training record, the concept ontology, and client types generated from the server schema.
 - Importing a player archive now refuses one with a missing, unknown or wrongly typed field, naming it, instead of filling in a default or dropping it, and every refusal happens before anything is written. Archives written by 0.1.0 or later still import; files from development builds before 0.1.0 no longer do ([player archive](docs/player-archive.md#versions)).
