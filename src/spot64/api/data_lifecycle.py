@@ -3,7 +3,6 @@ from __future__ import annotations
 import hashlib
 from collections import Counter
 from datetime import UTC, date, datetime
-from json import JSONDecodeError
 from math import isclose, isfinite
 from typing import Any, NoReturn
 from uuid import UUID, uuid4
@@ -17,6 +16,8 @@ from sqlalchemy import update
 from sqlmodel import Session, SQLModel, col, delete, select
 
 from spot64.api.auth import require_player_token
+from spot64.api.error_body import error_responses
+from spot64.api.json_body import read_bounded_json
 from spot64.api.lesson_explanations import saved_explanation_outcome
 from spot64.api.lesson_packs import cancel_pack_verifications
 from spot64.api.middleware import IdempotencyRecord
@@ -40,6 +41,7 @@ from spot64.api.player_archive import (
     ARCHIVE_VERSION,
     ArchiveRefused,
     check_document_envelope,
+    player_archive_document,
     read_archive,
 )
 from spot64.chess.analysis.credit import MAX_POSITIVE_CREDITS_PER_GAME_SKILL, positive_move_proof
@@ -202,6 +204,11 @@ class ExportArchive(BaseModel):
         "Lesson packs are not included. Save each pack's file from Community lesson packs, "
         "or keep the original files, and add them again to verify them locally."
     )
+
+
+# The archive as the API documents it, for the export's response and the import's body:
+# this version, every section required, so an export can be sent back as it is.
+PlayerArchiveDocument = player_archive_document()
 
 
 def _validate_clock_archive(
@@ -2217,7 +2224,7 @@ def _validate_sparring_archive(
         attempt.verification_status = "historical"
 
 
-@router.post("/v1/exports", response_model=ExportArchive)
+@router.post("/v1/exports", response_model=PlayerArchiveDocument)
 def export_player_data(
     request: Request, req: ExportRequest, session: Session = Depends(get_session)
 ) -> ExportArchive:
@@ -2621,24 +2628,17 @@ def _validate_schedule_review_archive(
                     raise ValueError("Schedule review does not match recorded transfer inputs")
 
 
+# About 2,000 analysed games; docs/player-archive.md states the limit and how it was sized.
+MAX_ARCHIVE_BYTES = 256 * 1024 * 1024
+
+
 async def _archive_document(request: Request) -> dict[str, Any]:
-    """The import body as plain JSON.
+    """The import body as plain JSON, refused with 413 past the size limit.
 
     A newer archive's sections may have changed shape, so the body is not parsed as
     this version's archive before its version is read.
     """
-    try:
-        document = await request.json()
-    except (JSONDecodeError, UnicodeDecodeError) as error:
-        raise HTTPException(status_code=400, detail="Invalid archive: not JSON") from error
-    except (ValueError, RecursionError) as error:
-        # A number past Python's digit limit, or nesting past its recursion limit.
-        raise HTTPException(
-            status_code=400, detail="Invalid archive: a number or nesting too large to read"
-        ) from error
-    if not isinstance(document, dict):
-        raise HTTPException(status_code=400, detail="Invalid archive: not a JSON object")
-    return document
+    return await read_bounded_json(request, "archive", MAX_ARCHIVE_BYTES)
 
 
 def _refuse_unreadable(document: dict[str, Any], reason: str) -> NoReturn:
@@ -2656,15 +2656,30 @@ def _refuse_unreadable(document: dict[str, Any], reason: str) -> NoReturn:
 
 @router.post(
     "/v1/imports",
-    # The documented shape is still the archive this version writes.
+    # Import reads the body itself, so an older archive is upgraded and a newer one
+    # refused by its version rather than by its shape.
     openapi_extra={
         "requestBody": {
             "required": True,
+            "description": (
+                "A player archive (schemas/player-archive.schema.json, "
+                "docs/player-archive.md). This is the version this Spot64 writes; an older "
+                "version may leave out only what its upgrade step adds."
+            ),
             "content": {
-                "application/json": {"schema": {"$ref": "#/components/schemas/ExportArchive"}}
+                "application/json": {"schema": {"$ref": "#/components/schemas/PlayerArchive"}}
             },
         }
     },
+    responses=error_responses(
+        {
+            400: "Not a player archive this Spot64 reads, or an archive that breaks its rules",
+            401: "No player bearer token",
+            403: "The token is not the one the archive's player holds",
+            409: "The player already exists in this Spot64",
+            413: "The archive is larger than the limit",
+        }
+    ),
 )
 def import_player_data(
     request: Request,

@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 from sqlmodel import Session
 
+from spot64.api import data_lifecycle
 from spot64.api.player_archive import ARCHIVE_SECTIONS, ARCHIVE_VERSION
 from spot64.chess.analysis.models import GameMoveReview
 from tests.integration.database_snapshot import snapshot
@@ -191,6 +192,27 @@ def test_a_body_too_deep_or_long_to_read_is_refused(current_archive: Restore, bo
     assert response.status_code == 400, response.text
     assert response.json()["detail"] == "Invalid archive: a number or nesting too large to read"
     assert _database(engine) == before
+
+
+@pytest.mark.parametrize("sent", ["declared length", "streamed"])
+def test_an_archive_past_the_size_limit_is_refused_before_it_is_parsed(
+    monkeypatch: pytest.MonkeyPatch, current_archive: Restore, sent: str
+) -> None:
+    client, engine, archive, headers = current_archive
+    body = json.dumps(archive).encode()
+    # Not JSON past the limit, so a body parsed before the check would be refused with 400.
+    over = body + b" not json"
+    monkeypatch.setattr(data_lifecycle, "MAX_ARCHIVE_BYTES", len(body))
+    before = _database(engine)
+
+    content = over if sent == "declared length" else iter([over[:1000], over[1000:]])
+    response = client.post("/v1/imports", content=content, headers=headers)
+
+    assert response.status_code == 413, response.text
+    assert response.json()["detail"] == f"archive exceeds the limit of {len(body)} bytes"
+    assert _database(engine) == before
+    # The same archive at exactly the limit imports.
+    assert client.post("/v1/imports", content=body, headers=headers).status_code == 200
 
 
 @pytest.mark.parametrize("rating", [2**63, -(2**63) - 1])

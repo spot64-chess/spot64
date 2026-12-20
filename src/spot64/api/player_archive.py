@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import ConfigDict, StrictStr, TypeAdapter, ValidationError, create_model
+from pydantic import BaseModel, ConfigDict, StrictStr, TypeAdapter, ValidationError, create_model
 
 from spot64.api.models import Player, PlayerOnboarding, PlayerProfile
 from spot64.chess.analysis.credit_models import PositiveMoveCredit
@@ -265,6 +265,30 @@ def read_archive(document: dict[str, Any]) -> dict[str, Any]:
         document["archive_version"] = step + 1
     _check_complete(document)
     return document
+
+
+def player_archive_document() -> type[BaseModel]:
+    """The archive's fields for the API contract: every section required, records untyped.
+
+    The published schema types every record.
+    """
+    shapes: dict[str, Any] = {
+        "one": dict[str, Any],
+        "optional": dict[str, Any] | None,
+        "many": list[dict[str, Any]],
+    }
+    fields: dict[str, Any] = {
+        "format": (Literal[ARCHIVE_FORMAT], ...),
+        "archive_version": (Literal[ARCHIVE_VERSION], ...),
+    }
+    for name, section in ARCHIVE_SECTIONS.items():
+        fields[name] = (shapes[section.shape], ...)
+    fields |= {
+        "timed_session_ids": (list[UUID], ...),
+        "credential_hash": (str, ...),
+        "lesson_pack_notice": (str, ...),
+    }
+    return create_model("PlayerArchive", __config__=ConfigDict(extra="forbid"), **fields)
 
 
 def player_archive_schema() -> dict[str, Any]:

@@ -7,17 +7,18 @@ anywhere else. ``docs/training-record.md`` documents the file and the import rul
 
 from __future__ import annotations
 
-import json
-from json import JSONDecodeError
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 from sqlmodel import Session
 
 from spot64.api.auth import require_player_token
+from spot64.api.error_body import error_responses
+from spot64.api.json_body import read_bounded_json
 from spot64.api.models import Player
-from spot64.learning.foreign_reviews import ReviewLogRefused, convert_review_log
+from spot64.api.openapi import hand_read_body
+from spot64.learning.foreign_reviews import ReviewLogRefused, ReviewLogRow, convert_review_log
 from spot64.learning.training_record import (
     FORMAT_VERSION,
     SECTIONS,
@@ -41,6 +42,26 @@ TrainingRecordDocument = training_record_document()
 MAX_TRAINING_RECORD_BYTES = 64 * 1024 * 1024
 
 
+# Documents the conversion route's body; the route reads and checks the body itself.
+class ReviewLogUpload(BaseModel):
+    """Another app's review log, to convert into a training record."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    review_log: list[ReviewLogRow] = Field(
+        description="Rows of another app's review log, each with its nine whole-number "
+        "fields as written."
+    )
+
+
+_ACCESS_ERRORS = {
+    401: "No player bearer token",
+    403: "The token is not this player's",
+    404: "No such player",
+    413: "The file is larger than the limit",
+}
+
+
 class TrainingRecordImport(BaseModel):
     """What an import did, per section: every section is listed, zero included."""
 
@@ -48,34 +69,6 @@ class TrainingRecordImport(BaseModel):
     already_present: dict[str, int]
     finished: dict[str, int]
     brought_forward: dict[str, int]
-
-
-async def read_bounded_json(request: Request, what: str) -> dict[str, Any]:
-    """The request body as a JSON object, refused with 413 past the byte limit.
-
-    A declared length past the limit is refused before anything is read; otherwise the
-    body is refused as soon as it passes the limit.
-    """
-    declared = request.headers.get("content-length")
-    if declared is not None and declared.isdecimal() and int(declared) > MAX_TRAINING_RECORD_BYTES:
-        raise HTTPException(status_code=413, detail=f"{what} exceeds the supported byte limit")
-    body = bytearray()
-    async for chunk in request.stream():
-        if len(chunk) > MAX_TRAINING_RECORD_BYTES - len(body):
-            raise HTTPException(status_code=413, detail=f"{what} exceeds the supported byte limit")
-        body.extend(chunk)
-    try:
-        document = json.loads(body)
-    except (JSONDecodeError, UnicodeDecodeError) as error:
-        raise HTTPException(status_code=400, detail=f"Invalid {what}: not JSON") from error
-    except (ValueError, RecursionError) as error:
-        # A number past Python's digit limit, or nesting past its recursion limit.
-        raise HTTPException(
-            status_code=400, detail=f"Invalid {what}: a number or nesting too large to read"
-        ) from error
-    if not isinstance(document, dict):
-        raise HTTPException(status_code=400, detail=f"Invalid {what}: not a JSON object")
-    return document
 
 
 def _authorised_player(
@@ -89,11 +82,11 @@ def _authorised_player(
 
 
 async def _training_record_body(request: Request) -> dict[str, Any]:
-    return await read_bounded_json(request, "training record")
+    return await read_bounded_json(request, "training record", MAX_TRAINING_RECORD_BYTES)
 
 
 async def _review_log_body(request: Request) -> dict[str, Any]:
-    return await read_bounded_json(request, "review log")
+    return await read_bounded_json(request, "review log", MAX_TRAINING_RECORD_BYTES)
 
 
 @router.get(
@@ -113,6 +106,13 @@ def export_training_record(
 @router.post(
     "/v1/players/{player_id}/training-record",
     response_model=TrainingRecordImport,
+    responses=error_responses(
+        {
+            400: "Not a training record this Spot64 reads, or a record that breaks its rules",
+            **_ACCESS_ERRORS,
+            409: "The record conflicts with this Spot64's records or names records it lacks",
+        }
+    ),
     # The documented shape is the file this version writes; the body is read raw so a
     # newer file is refused by its version rather than by its shape.
     openapi_extra={
@@ -145,31 +145,10 @@ def import_training_record(
 @router.post(
     "/v1/players/{player_id}/training-record/foreign-review-log",
     response_model=TrainingRecordDocument,
-    openapi_extra={
-        "requestBody": {
-            "required": True,
-            "content": {
-                "application/json": {
-                    "schema": {
-                        "type": "object",
-                        "required": ["review_log"],
-                        "additionalProperties": False,
-                        "properties": {
-                            "review_log": {
-                                "type": "array",
-                                "description": (
-                                    "Rows of another app's review log, each with its nine "
-                                    "whole-number fields as written: id, cid, usn, ease, ivl, "
-                                    "lastIvl, factor, time and type."
-                                ),
-                                "items": {"type": "object"},
-                            }
-                        },
-                    }
-                }
-            },
-        }
-    },
+    openapi_extra=hand_read_body(ReviewLogUpload),
+    responses=error_responses(
+        {400: "Not a review log, or a row outside the source's layout", **_ACCESS_ERRORS}
+    ),
 )
 def convert_foreign_review_log(
     player_id: str = Depends(_authorised_player),

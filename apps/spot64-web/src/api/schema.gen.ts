@@ -2584,6 +2584,14 @@ export interface components {
                 [key: string]: unknown;
             }[];
         };
+        /**
+         * ErrorDetail
+         * @description Why the request was refused.
+         */
+        ErrorDetail: {
+            /** Detail */
+            detail: string;
+        };
         /** EvidenceItemRead */
         EvidenceItemRead: {
             /** Claim */
@@ -2721,205 +2729,6 @@ export interface components {
             model: string | null;
             /** Voice */
             voice?: ("coach" | "terse" | "playful") | null;
-        };
-        /** ExportArchive */
-        ExportArchive: {
-            /** Analysis Jobs */
-            analysis_jobs?: {
-                [key: string]: unknown;
-            }[];
-            /**
-             * Archive Version
-             * @default 0
-             */
-            archive_version?: number;
-            /** Checkpoint Attempts */
-            checkpoint_attempts?: {
-                [key: string]: unknown;
-            }[];
-            /** Checkpoint Positions */
-            checkpoint_positions?: {
-                [key: string]: unknown;
-            }[];
-            /** Coach Student Links */
-            coach_student_links?: {
-                [key: string]: unknown;
-            }[];
-            /** Content Attempts */
-            content_attempts?: {
-                [key: string]: unknown;
-            }[];
-            /** Credential Hash */
-            credential_hash?: string | null;
-            /** Engine Analyses */
-            engine_analyses?: {
-                [key: string]: unknown;
-            }[];
-            /** Evidence */
-            evidence?: {
-                [key: string]: unknown;
-            }[];
-            /** Foreign Reviews */
-            foreign_reviews?: {
-                [key: string]: unknown;
-            }[];
-            /** Format */
-            format?: string | null;
-            /** Games */
-            games?: {
-                [key: string]: unknown;
-            }[];
-            /** Habit Credits */
-            habit_credits?: {
-                [key: string]: unknown;
-            }[];
-            /** Habit Days */
-            habit_days?: {
-                [key: string]: unknown;
-            }[];
-            /** Habit Goals */
-            habit_goals?: {
-                [key: string]: unknown;
-            }[];
-            /** Habit Policy */
-            habit_policy?: {
-                [key: string]: unknown;
-            } | null;
-            /** Lesson Attempts */
-            lesson_attempts?: {
-                [key: string]: unknown;
-            }[];
-            /** Lesson Opportunities */
-            lesson_opportunities?: {
-                [key: string]: unknown;
-            }[];
-            /**
-             * Lesson Pack Notice
-             * @default Lesson packs are not included. Save each pack's file from Community lesson packs, or keep the original files, and add them again to verify them locally.
-             */
-            lesson_pack_notice?: string;
-            /** Onboarding */
-            onboarding?: {
-                [key: string]: unknown;
-            } | null;
-            /** Pattern Award Evidence */
-            pattern_award_evidence?: {
-                [key: string]: unknown;
-            }[];
-            /** Pattern Awards */
-            pattern_awards?: {
-                [key: string]: unknown;
-            }[];
-            /** Pattern Targets */
-            pattern_targets?: {
-                [key: string]: unknown;
-            }[];
-            /** Play Clocks */
-            play_clocks?: {
-                [key: string]: unknown;
-            }[];
-            /** Play Sessions */
-            play_sessions?: {
-                [key: string]: unknown;
-            }[];
-            /** Player */
-            player?: {
-                [key: string]: unknown;
-            } | null;
-            /** Positions */
-            positions?: {
-                [key: string]: unknown;
-            }[];
-            /** Positive Move Credits */
-            positive_move_credits?: {
-                [key: string]: unknown;
-            }[];
-            /** Profile */
-            profile?: {
-                [key: string]: unknown;
-            } | null;
-            /** Profile Observations */
-            profile_observations?: {
-                [key: string]: unknown;
-            }[];
-            /** Puzzle Content Items */
-            puzzle_content_items?: {
-                [key: string]: unknown;
-            }[];
-            /** Puzzle Daily Sets */
-            puzzle_daily_sets?: {
-                [key: string]: unknown;
-            }[];
-            /** Puzzle Daily Slots */
-            puzzle_daily_slots?: {
-                [key: string]: unknown;
-            }[];
-            /** Puzzle Mode Bindings */
-            puzzle_mode_bindings?: {
-                [key: string]: unknown;
-            }[];
-            /** Puzzle Rating */
-            puzzle_rating?: {
-                [key: string]: unknown;
-            } | null;
-            /** Puzzle Rating Events */
-            puzzle_rating_events?: {
-                [key: string]: unknown;
-            }[];
-            /** Puzzle Runs */
-            puzzle_runs?: {
-                [key: string]: unknown;
-            }[];
-            /** Repertoire Attempts */
-            repertoire_attempts?: {
-                [key: string]: unknown;
-            }[];
-            /** Repertoires */
-            repertoires?: {
-                [key: string]: unknown;
-            }[];
-            /** Review Moves */
-            review_moves?: {
-                [key: string]: unknown;
-            }[];
-            /** Review Schedules */
-            review_schedules?: {
-                [key: string]: unknown;
-            }[];
-            /** Schedule Review Observations */
-            schedule_review_observations?: {
-                [key: string]: unknown;
-            }[];
-            /** Session Hint Reveals */
-            session_hint_reveals?: {
-                [key: string]: unknown;
-            }[];
-            /** Skill States */
-            skill_states?: {
-                [key: string]: unknown;
-            }[];
-            /** Sparring Attempts */
-            sparring_attempts?: {
-                [key: string]: unknown;
-            }[];
-            /** Study Sessions */
-            study_sessions?: {
-                [key: string]: unknown;
-            }[];
-            /** Timed Session Ids */
-            timed_session_ids?: string[];
-            /** Transfer Measurements */
-            transfer_measurements?: {
-                [key: string]: unknown;
-            }[];
-            /** Transfer Positions */
-            transfer_positions?: {
-                [key: string]: unknown;
-            }[];
-            /** Uncounted Content Attempts */
-            uncounted_content_attempts?: {
-                [key: string]: unknown;
-            }[];
         };
         /** ExportRequest */
         ExportRequest: {
@@ -4518,6 +4327,205 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** PlayerArchive */
+        PlayerArchive: {
+            /** Analysis Jobs */
+            analysis_jobs: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Archive Version
+             * @constant
+             */
+            archive_version: 4;
+            /** Checkpoint Attempts */
+            checkpoint_attempts: {
+                [key: string]: unknown;
+            }[];
+            /** Checkpoint Positions */
+            checkpoint_positions: {
+                [key: string]: unknown;
+            }[];
+            /** Coach Student Links */
+            coach_student_links: {
+                [key: string]: unknown;
+            }[];
+            /** Content Attempts */
+            content_attempts: {
+                [key: string]: unknown;
+            }[];
+            /** Credential Hash */
+            credential_hash: string;
+            /** Engine Analyses */
+            engine_analyses: {
+                [key: string]: unknown;
+            }[];
+            /** Evidence */
+            evidence: {
+                [key: string]: unknown;
+            }[];
+            /** Foreign Reviews */
+            foreign_reviews: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Format
+             * @constant
+             */
+            format: "spot64-player-archive";
+            /** Games */
+            games: {
+                [key: string]: unknown;
+            }[];
+            /** Habit Credits */
+            habit_credits: {
+                [key: string]: unknown;
+            }[];
+            /** Habit Days */
+            habit_days: {
+                [key: string]: unknown;
+            }[];
+            /** Habit Goals */
+            habit_goals: {
+                [key: string]: unknown;
+            }[];
+            /** Habit Policy */
+            habit_policy: {
+                [key: string]: unknown;
+            } | null;
+            /** Lesson Attempts */
+            lesson_attempts: {
+                [key: string]: unknown;
+            }[];
+            /** Lesson Opportunities */
+            lesson_opportunities: {
+                [key: string]: unknown;
+            }[];
+            /** Lesson Pack Notice */
+            lesson_pack_notice: string;
+            /** Onboarding */
+            onboarding: {
+                [key: string]: unknown;
+            } | null;
+            /** Pattern Award Evidence */
+            pattern_award_evidence: {
+                [key: string]: unknown;
+            }[];
+            /** Pattern Awards */
+            pattern_awards: {
+                [key: string]: unknown;
+            }[];
+            /** Pattern Targets */
+            pattern_targets: {
+                [key: string]: unknown;
+            }[];
+            /** Play Clocks */
+            play_clocks: {
+                [key: string]: unknown;
+            }[];
+            /** Play Sessions */
+            play_sessions: {
+                [key: string]: unknown;
+            }[];
+            /** Player */
+            player: {
+                [key: string]: unknown;
+            };
+            /** Positions */
+            positions: {
+                [key: string]: unknown;
+            }[];
+            /** Positive Move Credits */
+            positive_move_credits: {
+                [key: string]: unknown;
+            }[];
+            /** Profile */
+            profile: {
+                [key: string]: unknown;
+            } | null;
+            /** Profile Observations */
+            profile_observations: {
+                [key: string]: unknown;
+            }[];
+            /** Puzzle Content Items */
+            puzzle_content_items: {
+                [key: string]: unknown;
+            }[];
+            /** Puzzle Daily Sets */
+            puzzle_daily_sets: {
+                [key: string]: unknown;
+            }[];
+            /** Puzzle Daily Slots */
+            puzzle_daily_slots: {
+                [key: string]: unknown;
+            }[];
+            /** Puzzle Mode Bindings */
+            puzzle_mode_bindings: {
+                [key: string]: unknown;
+            }[];
+            /** Puzzle Rating */
+            puzzle_rating: {
+                [key: string]: unknown;
+            } | null;
+            /** Puzzle Rating Events */
+            puzzle_rating_events: {
+                [key: string]: unknown;
+            }[];
+            /** Puzzle Runs */
+            puzzle_runs: {
+                [key: string]: unknown;
+            }[];
+            /** Repertoire Attempts */
+            repertoire_attempts: {
+                [key: string]: unknown;
+            }[];
+            /** Repertoires */
+            repertoires: {
+                [key: string]: unknown;
+            }[];
+            /** Review Moves */
+            review_moves: {
+                [key: string]: unknown;
+            }[];
+            /** Review Schedules */
+            review_schedules: {
+                [key: string]: unknown;
+            }[];
+            /** Schedule Review Observations */
+            schedule_review_observations: {
+                [key: string]: unknown;
+            }[];
+            /** Session Hint Reveals */
+            session_hint_reveals: {
+                [key: string]: unknown;
+            }[];
+            /** Skill States */
+            skill_states: {
+                [key: string]: unknown;
+            }[];
+            /** Sparring Attempts */
+            sparring_attempts: {
+                [key: string]: unknown;
+            }[];
+            /** Study Sessions */
+            study_sessions: {
+                [key: string]: unknown;
+            }[];
+            /** Timed Session Ids */
+            timed_session_ids: string[];
+            /** Transfer Measurements */
+            transfer_measurements: {
+                [key: string]: unknown;
+            }[];
+            /** Transfer Positions */
+            transfer_positions: {
+                [key: string]: unknown;
+            }[];
+            /** Uncounted Content Attempts */
+            uncounted_content_attempts: {
+                [key: string]: unknown;
+            }[];
+        };
         /** PlayerCreate */
         PlayerCreate: {
             /** Display Name */
@@ -5296,6 +5304,41 @@ export interface components {
             lesson_id: string;
             /** Ply */
             ply: number;
+        };
+        /**
+         * ReviewLogRow
+         * @description One row of the source's review log, its nine whole-number fields, as written.
+         */
+        ReviewLogRow: {
+            /** Cid */
+            cid: number;
+            /** Ease */
+            ease: number;
+            /** Factor */
+            factor: number;
+            /** Id */
+            id: number;
+            /** Ivl */
+            ivl: number;
+            /** Lastivl */
+            lastIvl: number;
+            /** Time */
+            time: number;
+            /** Type */
+            type: number;
+            /** Usn */
+            usn: number;
+        };
+        /**
+         * ReviewLogUpload
+         * @description Another app's review log, to convert into a training record.
+         */
+        ReviewLogUpload: {
+            /**
+             * Review Log
+             * @description Rows of another app's review log, each with its nine whole-number fields as written.
+             */
+            review_log: components["schemas"]["ReviewLogRow"][];
         };
         /** ReviewMoveRead */
         ReviewMoveRead: {
@@ -6786,7 +6829,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ExportArchive"];
+                    "application/json": components["schemas"]["PlayerArchive"];
                 };
             };
             /** @description Validation Error */
@@ -7403,9 +7446,10 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
+        /** @description A player archive (schemas/player-archive.schema.json, docs/player-archive.md). This is the version this Spot64 writes; an older version may leave out only what its upgrade step adds. */
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ExportArchive"];
+                "application/json": components["schemas"]["PlayerArchive"];
             };
         };
         responses: {
@@ -7418,6 +7462,51 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+            /** @description Not a player archive this Spot64 reads, or an archive that breaks its rules */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description No player bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description The token is not the one the archive's player holds */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description The player already exists in this Spot64 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description The archive is larger than the limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
                 };
             };
         };
@@ -8996,6 +9085,60 @@ export interface operations {
                     "application/json": components["schemas"]["TrainingRecordImport"];
                 };
             };
+            /** @description Not a training record this Spot64 reads, or a record that breaks its rules */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description No player bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description The token is not this player's */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description No such player */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description The record conflicts with this Spot64's records or names records it lacks */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description The file is larger than the limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -9018,10 +9161,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    /** @description Rows of another app's review log, each with its nine whole-number fields as written: id, cid, usn, ease, ivl, lastIvl, factor, time and type. */
-                    review_log: Record<string, never>[];
-                };
+                "application/json": components["schemas"]["ReviewLogUpload"];
             };
         };
         responses: {
@@ -9032,6 +9172,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrainingRecord"];
+                };
+            };
+            /** @description Not a review log, or a row outside the source's layout */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description No player bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description The token is not this player's */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description No such player */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description The file is larger than the limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
                 };
             };
             /** @description Validation Error */

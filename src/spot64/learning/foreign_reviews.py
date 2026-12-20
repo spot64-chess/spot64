@@ -161,6 +161,8 @@ def convert_review_log(player_id: str, rows: object) -> list[ForeignReview]:
     reviews: list[ForeignReview] = []
     seen: set[tuple[int, int]] = set()
     for index, data in enumerate(rows):
+        if not isinstance(data, dict):
+            raise ReviewLogRefused(f"row {index}: not an object")
         try:
             row = ReviewLogRow.model_validate(data)
         except ValidationError as error:

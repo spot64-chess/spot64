@@ -580,7 +580,7 @@ def test_a_file_past_the_byte_limit_is_refused_before_it_is_read(
     monkeypatch.setattr(training_records_api, "MAX_TRAINING_RECORD_BYTES", 1024)
     response = import_record(client, seed, export(client, seed))
     assert response.status_code == 413
-    assert response.json()["detail"] == "training record exceeds the supported byte limit"
+    assert response.json()["detail"] == "training record exceeds the limit of 1024 bytes"
 
 
 def test_a_second_spot64_restored_from_an_archive_brings_each_schedule_forward(
