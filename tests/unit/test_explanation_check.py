@@ -34,6 +34,9 @@ TWO_PAWNS = "4k3/6p1/4p3/3n4/p1P1P3/P7/1P3P2/5K2 w - - 0 1"
             "Qxg1+ takes a rook and makes White answer check. After Kb2, Qf2+ drives the "
             "king back to a1 and Re1# ends the game.",
         ),
+        # Numbered moves stay in one sentence, so each follows the one before.
+        (CHASE, ["g2g1"], "1... Qxg1+ 2. Kb2 Qf2+ 3. Ka1 Re1# ends the game."),
+        (CHASE, ["g2g1"], "1...Qxg1+ 2.Kb2 Qf2+ 3.Ka1 Re1# ends the game."),
         # Pieces before the answer, and a pawn named by its square.
         (
             TWO_PAWNS,

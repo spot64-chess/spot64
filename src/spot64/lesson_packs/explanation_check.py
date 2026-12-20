@@ -24,7 +24,8 @@ import chess
 from spot64.explanations.move_text import SAN_TOKEN
 
 _MOVE = re.compile(SAN_TOKEN)
-_SENTENCE_END = re.compile(r"(?<=[.;!?])\s+")
+# A period after a move number ("2. Kd3", "1... Qxg1+") does not end a sentence.
+_SENTENCE_END = re.compile(r"(?<!\d\.)(?<!\d\.\.\.)(?<=[.;!?])\s+")
 _PIECES = {
     "king": chess.KING,
     "queen": chess.QUEEN,
