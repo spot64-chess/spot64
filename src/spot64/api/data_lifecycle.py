@@ -36,7 +36,6 @@ from spot64.api.onboarding import (
     onboarding_completion,
     utc,
 )
-from spot64.api.openapi import hand_read_body
 from spot64.api.player_archive import (
     ARCHIVE_FORMAT,
     ARCHIVE_VERSION,
@@ -207,15 +206,9 @@ class ExportArchive(BaseModel):
     )
 
 
-# The import body as the API documents it: the archive this version writes, every
-# section required. Import reads the body itself, so an older archive is upgraded and a
-# newer one refused by its version.
-_ARCHIVE_BODY = hand_read_body(player_archive_document())
-_ARCHIVE_BODY["requestBody"]["description"] = (
-    "A player archive (schemas/player-archive.schema.json, docs/player-archive.md). This "
-    "is the version this Spot64 writes; an older version may leave out only what its "
-    "upgrade step adds."
-)
+# The archive as the API documents it, for the export's response and the import's body:
+# this version, every section required, so an export can be sent back as it is.
+PlayerArchiveDocument = player_archive_document()
 
 
 def _validate_clock_archive(
@@ -2231,7 +2224,7 @@ def _validate_sparring_archive(
         attempt.verification_status = "historical"
 
 
-@router.post("/v1/exports", response_model=ExportArchive)
+@router.post("/v1/exports", response_model=PlayerArchiveDocument)
 def export_player_data(
     request: Request, req: ExportRequest, session: Session = Depends(get_session)
 ) -> ExportArchive:
@@ -2663,7 +2656,21 @@ def _refuse_unreadable(document: dict[str, Any], reason: str) -> NoReturn:
 
 @router.post(
     "/v1/imports",
-    openapi_extra=_ARCHIVE_BODY,
+    # Import reads the body itself, so an older archive is upgraded and a newer one
+    # refused by its version rather than by its shape.
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "description": (
+                "A player archive (schemas/player-archive.schema.json, "
+                "docs/player-archive.md). This is the version this Spot64 writes; an older "
+                "version may leave out only what its upgrade step adds."
+            ),
+            "content": {
+                "application/json": {"schema": {"$ref": "#/components/schemas/PlayerArchive"}}
+            },
+        }
+    },
     responses=error_responses(
         {
             400: "Not a player archive this Spot64 reads, or an archive that breaks its rules",

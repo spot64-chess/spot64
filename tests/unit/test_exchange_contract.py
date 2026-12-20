@@ -19,12 +19,14 @@ def _schema() -> dict[str, Any]:
     return schema
 
 
-def test_the_import_documents_every_section_of_this_version_as_required() -> None:
+def test_the_export_and_import_document_one_archive_with_every_section_required() -> None:
     schema = _schema()
     body = schema["paths"]["/v1/imports"]["post"]["requestBody"]
-    assert body["content"]["application/json"]["schema"] == {
-        "$ref": "#/components/schemas/PlayerArchive"
-    }
+    exported = schema["paths"]["/v1/exports"]["post"]["responses"]["200"]
+    reference = {"$ref": "#/components/schemas/PlayerArchive"}
+    # A typed client can send an export back to import as it is.
+    assert body["content"]["application/json"]["schema"] == reference
+    assert exported["content"]["application/json"]["schema"] == reference
     archive = schema["components"]["schemas"]["PlayerArchive"]
     expected = {*ENVELOPE_FIELDS, NOTICE_FIELD, *ARCHIVE_SECTIONS}
     assert set(archive["required"]) == set(archive["properties"]) == expected
