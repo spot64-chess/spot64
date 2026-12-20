@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Literal
 
 import chess
-from chess_lesson_spec.models import VisualizationCommand
-from pydantic import BaseModel, SerializeAsAny
+from chess_lesson_spec.models import VisualizationType
+from pydantic import BaseModel
 
 from spot64.learning.insights import position_insight
 from spot64.learning.tolerance import review_band, review_loss, win_probability
@@ -17,7 +17,7 @@ class PuzzleMoveFeedback(BaseModel):
     verdict: Literal["mistake", "alternative", "uncertain"]
     summary: str
     reply_line: list[str]
-    visualizations: list[SerializeAsAny[VisualizationCommand]]
+    visualizations: list[VisualizationType]
 
 
 async def explain_puzzle_move(
