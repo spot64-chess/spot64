@@ -112,6 +112,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- For contributors, parallel backend test runs no longer fail at random with `table … already exists`: each test process now uses its own temporary database instead of sharing `database.db` in the checkout, which tests no longer write to.
 - An imported foundations checkpoint position whose page the installed path has in another position opens on its own board instead of failing, and an open attempt holding such a position, or one whose page is gone, ends as interrupted when answered so the unit can start again ([foundations path](docs/foundations-path.md#export-and-archive-version-2)).
 - Importing a player archive whose checkpoint answer is not a legal move in its position, such as `e1e1`, is refused with a message naming the position, instead of importing an attempt whose page then fails to open ([player archive](docs/player-archive.md)).
 - A lesson pack's opponent reply that castles written king onto rook (`e8h8`) is verified again, and an answer written that way is rejected with a reason naming the form a player's move uses, `e1g1`, instead of "illegal" ([lesson packs](docs/lesson-packs.md#format-2-courses)).
