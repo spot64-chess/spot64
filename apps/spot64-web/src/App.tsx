@@ -367,7 +367,7 @@ function App() {
       screen = <RepertoireStudy />;
       break;
     case '/training':
-      screen = <DailyTrainingScreen />;
+      screen = <DailyTrainingScreen onNavigate={navigate} />;
       break;
     case FOUNDATIONS_ROUTE:
       screen = <FoundationsScreen search={search} onNavigate={navigate} onOpenPuzzleLibrary={() => openSettingsPanel('puzzle-library')} />;
