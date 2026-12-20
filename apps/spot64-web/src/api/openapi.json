@@ -2133,6 +2133,20 @@
         "title": "EngineAnalysisRead",
         "type": "object"
       },
+      "ErrorDetail": {
+        "description": "Why the request was refused.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorDetail",
+        "type": "object"
+      },
       "EvidenceItemRead": {
         "properties": {
           "claim": {
@@ -10320,6 +10334,98 @@
         "title": "ReviewKeyMomentRead",
         "type": "object"
       },
+      "ReviewLogRow": {
+        "additionalProperties": false,
+        "description": "One row of the source's review log, its nine whole-number fields, as written.",
+        "properties": {
+          "cid": {
+            "maximum": 9223372036854775807,
+            "minimum": 1,
+            "title": "Cid",
+            "type": "integer"
+          },
+          "ease": {
+            "maximum": 4,
+            "minimum": 0,
+            "title": "Ease",
+            "type": "integer"
+          },
+          "factor": {
+            "maximum": 9223372036854775807,
+            "minimum": 0,
+            "title": "Factor",
+            "type": "integer"
+          },
+          "id": {
+            "maximum": 253402300799999,
+            "minimum": 1,
+            "title": "Id",
+            "type": "integer"
+          },
+          "ivl": {
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
+            "title": "Ivl",
+            "type": "integer"
+          },
+          "lastIvl": {
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
+            "title": "Lastivl",
+            "type": "integer"
+          },
+          "time": {
+            "maximum": 9223372036854775807,
+            "minimum": 0,
+            "title": "Time",
+            "type": "integer"
+          },
+          "type": {
+            "maximum": 5,
+            "minimum": 0,
+            "title": "Type",
+            "type": "integer"
+          },
+          "usn": {
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
+            "title": "Usn",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "cid",
+          "usn",
+          "ease",
+          "ivl",
+          "lastIvl",
+          "factor",
+          "time",
+          "type"
+        ],
+        "title": "ReviewLogRow",
+        "type": "object"
+      },
+      "ReviewLogUpload": {
+        "additionalProperties": false,
+        "description": "Another app's review log, to convert into a training record.",
+        "properties": {
+          "review_log": {
+            "description": "Rows of another app's review log, each with its nine whole-number fields as written.",
+            "items": {
+              "$ref": "#/components/schemas/ReviewLogRow"
+            },
+            "title": "Review Log",
+            "type": "array"
+          }
+        },
+        "required": [
+          "review_log"
+        ],
+        "title": "ReviewLogUpload",
+        "type": "object"
+      },
       "ReviewMoveRead": {
         "properties": {
           "after_probability": {
@@ -14075,6 +14181,56 @@
               }
             },
             "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not a player archive this Spot64 reads, or an archive that breaks its rules"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "No player bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "The token is not the one the archive's player holds"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "The player already exists in this Spot64"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "The archive is larger than the limit"
           }
         },
         "summary": "Import Player Data",
@@ -16355,6 +16511,66 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not a training record this Spot64 reads, or a record that breaks its rules"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "No player bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "The token is not this player's"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "No such player"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "The record conflicts with this Spot64's records or names records it lacks"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "The file is larger than the limit"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -16391,20 +16607,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": false,
-                "properties": {
-                  "review_log": {
-                    "description": "Rows of another app's review log, each with its nine whole-number fields as written: id, cid, usn, ease, ivl, lastIvl, factor, time and type.",
-                    "items": {
-                      "type": "object"
-                    },
-                    "type": "array"
-                  }
-                },
-                "required": [
-                  "review_log"
-                ],
-                "type": "object"
+                "$ref": "#/components/schemas/ReviewLogUpload"
               }
             }
           },
@@ -16420,6 +16623,56 @@
               }
             },
             "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not a review log, or a row outside the source's layout"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "No player bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "The token is not this player's"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "No such player"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "The file is larger than the limit"
           },
           "422": {
             "content": {

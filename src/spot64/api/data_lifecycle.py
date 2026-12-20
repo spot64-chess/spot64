@@ -16,6 +16,7 @@ from sqlalchemy import update
 from sqlmodel import Session, SQLModel, col, delete, select
 
 from spot64.api.auth import require_player_token
+from spot64.api.error_body import error_responses
 from spot64.api.json_body import read_bounded_json
 from spot64.api.lesson_explanations import saved_explanation_outcome
 from spot64.api.lesson_packs import cancel_pack_verifications
@@ -2660,7 +2661,19 @@ def _refuse_unreadable(document: dict[str, Any], reason: str) -> NoReturn:
     raise HTTPException(status_code=400, detail=f"Invalid archive: {reason}")
 
 
-@router.post("/v1/imports", openapi_extra=_ARCHIVE_BODY)
+@router.post(
+    "/v1/imports",
+    openapi_extra=_ARCHIVE_BODY,
+    responses=error_responses(
+        {
+            400: "Not a player archive this Spot64 reads, or an archive that breaks its rules",
+            401: "No player bearer token",
+            403: "The token is not the one the archive's player holds",
+            409: "The player already exists in this Spot64",
+            413: "The archive is larger than the limit",
+        }
+    ),
+)
 def import_player_data(
     request: Request,
     document: dict[str, Any] = Depends(_archive_document),

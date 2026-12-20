@@ -92,6 +92,8 @@ def test_converting_and_importing_the_same_log_again_adds_nothing(
         ({"rows": []}, "Invalid review log: expected review_log"),
         ({"review_log": {}}, "Invalid review log: review_log must be a list of rows"),
         ({"review_log": [{"id": 1}]}, "Invalid review log: row 0: malformed field cid"),
+        ({"review_log": [None]}, "Invalid review log: row 0: not an object"),
+        ({"review_log": [[1, 2]]}, "Invalid review log: row 0: not an object"),
         (
             {
                 "review_log": [

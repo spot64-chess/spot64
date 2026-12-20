@@ -2584,6 +2584,14 @@ export interface components {
                 [key: string]: unknown;
             }[];
         };
+        /**
+         * ErrorDetail
+         * @description Why the request was refused.
+         */
+        ErrorDetail: {
+            /** Detail */
+            detail: string;
+        };
         /** EvidenceItemRead */
         EvidenceItemRead: {
             /** Claim */
@@ -5496,6 +5504,41 @@ export interface components {
             /** Ply */
             ply: number;
         };
+        /**
+         * ReviewLogRow
+         * @description One row of the source's review log, its nine whole-number fields, as written.
+         */
+        ReviewLogRow: {
+            /** Cid */
+            cid: number;
+            /** Ease */
+            ease: number;
+            /** Factor */
+            factor: number;
+            /** Id */
+            id: number;
+            /** Ivl */
+            ivl: number;
+            /** Lastivl */
+            lastIvl: number;
+            /** Time */
+            time: number;
+            /** Type */
+            type: number;
+            /** Usn */
+            usn: number;
+        };
+        /**
+         * ReviewLogUpload
+         * @description Another app's review log, to convert into a training record.
+         */
+        ReviewLogUpload: {
+            /**
+             * Review Log
+             * @description Rows of another app's review log, each with its nine whole-number fields as written.
+             */
+            review_log: components["schemas"]["ReviewLogRow"][];
+        };
         /** ReviewMoveRead */
         ReviewMoveRead: {
             /** After Probability */
@@ -7620,6 +7663,51 @@ export interface operations {
                     };
                 };
             };
+            /** @description Not a player archive this Spot64 reads, or an archive that breaks its rules */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description No player bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description The token is not the one the archive's player holds */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description The player already exists in this Spot64 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description The archive is larger than the limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
         };
     };
     insight_position_v1_insights_position_post: {
@@ -9196,6 +9284,60 @@ export interface operations {
                     "application/json": components["schemas"]["TrainingRecordImport"];
                 };
             };
+            /** @description Not a training record this Spot64 reads, or a record that breaks its rules */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description No player bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description The token is not this player's */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description No such player */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description The record conflicts with this Spot64's records or names records it lacks */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description The file is larger than the limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -9218,10 +9360,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    /** @description Rows of another app's review log, each with its nine whole-number fields as written: id, cid, usn, ease, ivl, lastIvl, factor, time and type. */
-                    review_log: Record<string, never>[];
-                };
+                "application/json": components["schemas"]["ReviewLogUpload"];
             };
         };
         responses: {
@@ -9232,6 +9371,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrainingRecord"];
+                };
+            };
+            /** @description Not a review log, or a row outside the source's layout */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description No player bearer token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description The token is not this player's */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description No such player */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description The file is larger than the limit */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
                 };
             };
             /** @description Validation Error */
