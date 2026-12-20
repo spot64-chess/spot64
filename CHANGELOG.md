@@ -71,6 +71,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- For contributors, the lesson pack guide says why a won mating position is usually rejected as a checkpoint (a move that keeps a large advantage counts as good, as every forced mate does) and records that this rule is kept ([checking checkpoint positions](docs/lesson-packs.md#format-3-units-and-checkpoints)).
 - A lesson pack's checkpoint position is rejected when its explanation names a move that is not legal or does not give the check or mate its mark says, or puts a piece on a square where it does not stand, in any position the sentence can mean. The reason names the move or the piece, and the position is rejected without an engine search ([lesson packs](docs/lesson-packs.md#format-3-units-and-checkpoints)).
 - In lessons worded by choosing offered sentences, **Show evidence** on a sentence that rests on more than one piece of evidence now lists each one, such as the mating line and the position before your move, and shows the one you choose on the board ([user guide](docs/user-guide.md#train-from-diagnosed-positions)).
 - A sentence that states a fact about the position now has **Show evidence** too, in lessons, on the Analysis Board and in Game Review: it puts the position the fact describes on the board, and marks the squares it names when Spot64 knows them ([user guide](docs/user-guide.md)).
