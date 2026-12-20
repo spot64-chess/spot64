@@ -172,11 +172,17 @@ test('existing picture contract includes measurement-only cases but not another 
   assert.equal(evidence['play-game'].measurement.sidewaysScroll, 0);
 });
 
+// In the full parallel run, the other workers compete with Chromium for the CPU: closing it
+// took 0.1-0.6 s normally and up to 26.5 s (17 full runs on a 10-core Mac, #483), past
+// Vitest's 10 s hook limit. Alone, the whole file takes about 4 s.
+const CHROMIUM_TEST_MS = 30_000;
+const CHROMIUM_CLOSE_MS = 60_000;
+
 test('real Chromium WebP pixel comparison, evidence states, regions and report links', async t => {
   const folder = mkdtempSync(join(tmpdir(), 'spot64-visual-'));
   t.onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
   const browser = await chromium.launch();
-  t.onTestFinished(() => browser.close());
+  t.onTestFinished(() => browser.close(), CHROMIUM_CLOSE_MS);
   const page = await browser.newPage();
   async function photo(filename, colour, width, height, patch = null) {
     const bytes = await page.evaluate(({ colour, width, height, patch }) => {
@@ -274,4 +280,4 @@ test('real Chromium WebP pixel comparison, evidence states, regions and report l
   const absent = await compare(base, side({}, false), [project], folder, page, 'same');
   assert.equal(absent[0].status, 'incomparable');
   assert.match(absent[0].reason, /unavailable/);
-});
+}, CHROMIUM_TEST_MS);
