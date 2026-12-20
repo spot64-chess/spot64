@@ -605,9 +605,9 @@ describe('AnalysisScreen', () => {
       outcome: { kind: 'not_attempted', model: null, reason: null },
       claims: [
         { text: '1.e4 places the pawn in the centre.', evidence_ref: 'line-1', line_id: 'line-1', moves: ['e2e4'],
-          sentences: [{ text: '1.e4 places the pawn in the centre.', kind: 'line', detail: 'e4', origin_fen: startFen, moves: ['e2e4'], squares: [] }] },
+          sentences: [{ text: '1.e4 places the pawn in the centre.', kind: 'line', detail: 'e4', origin_fen: startFen, moves: ['e2e4'], squares: [], premises: [] }] },
         { text: 'After 1.d4, Nf6 develops the knight.', evidence_ref: 'line-2', line_id: 'line-2', moves: ['d2d4', 'g8f6'],
-          sentences: [{ text: 'After 1.d4, Nf6 develops the knight.', kind: 'line', detail: 'd4 Nf6', origin_fen: startFen, moves: ['d2d4', 'g8f6'], squares: [] }] },
+          sentences: [{ text: 'After 1.d4, Nf6 develops the knight.', kind: 'line', detail: 'd4 Nf6', origin_fen: startFen, moves: ['d2d4', 'g8f6'], squares: [], premises: [] }] },
       ],
       facts: {
         schema_version: 'board-lines-facts/1',
@@ -664,10 +664,10 @@ describe('AnalysisScreen', () => {
     it('keeps the explanation wording and pins only a server-linked sentence until dismissed or the position changes', async () => {
       const sentences: SentenceEvidence[] = [
         explained.claims[1].sentences[0],
-        { text: 'After 1.d4, e5 wins a pawn.', kind: 'unavailable', detail: null, origin_fen: null, moves: [], squares: [] },
+        { text: 'After 1.d4, e5 wins a pawn.', kind: 'unavailable', detail: null, origin_fen: null, moves: [], squares: [], premises: [] },
         { text: 'There are four knights at the start.', kind: 'fact', detail: 'Two knights on each side.', origin_fen: startFen, moves: [],
-          squares: ['b1', 'g1', 'b8', 'g8'] },
-        { text: 'Look at the position after the move.', kind: 'advice', detail: null, origin_fen: null, moves: [], squares: [] },
+          squares: ['b1', 'g1', 'b8', 'g8'], premises: [] },
+        { text: 'Look at the position after the move.', kind: 'advice', detail: null, origin_fen: null, moves: [], squares: [], premises: [] },
       ];
       const text = sentences.map(sentence => sentence.text).join(' ');
       vi.mocked(ApiClient.explainPosition).mockResolvedValue({

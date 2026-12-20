@@ -20,6 +20,25 @@ class SentenceEvidence(BaseModel):
     moves: list[str]
     # Squares a fact marks on its position.
     squares: list[str] = Field(default_factory=list)
+    # Every line and fact behind the sentence, when it has more than its own proof.
+    premises: list["SentenceEvidence"] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_premises(self) -> Self:
+        if not self.premises:
+            return self
+        if self.kind not in ("line", "fact"):
+            raise ValueError("Only line and fact evidence have premises")
+        if len(self.premises) < 2:
+            raise ValueError("A sentence whose own proof is its only premise lists none")
+        for premise in self.premises:
+            if premise.kind not in ("line", "fact") or premise.premises:
+                raise ValueError("A premise is one line or one fact")
+            if premise.origin_fen != self.origin_fen:
+                raise ValueError("Premises start from the sentence's position")
+        if not any(premise.moves == self.moves for premise in self.premises):
+            raise ValueError("The sentence's own proof must be one of its premises")
+        return self
 
     @model_validator(mode="after")
     def validate_proof(self) -> Self:

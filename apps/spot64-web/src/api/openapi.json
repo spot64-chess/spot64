@@ -10483,6 +10483,13 @@
             ],
             "title": "Origin Fen"
           },
+          "premises": {
+            "items": {
+              "$ref": "#/components/schemas/SentenceEvidence"
+            },
+            "title": "Premises",
+            "type": "array"
+          },
           "squares": {
             "items": {
               "type": "string"
@@ -10501,7 +10508,8 @@
           "detail",
           "origin_fen",
           "moves",
-          "squares"
+          "squares",
+          "premises"
         ],
         "title": "SentenceEvidence",
         "type": "object"

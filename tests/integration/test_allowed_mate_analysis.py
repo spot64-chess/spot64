@@ -317,6 +317,14 @@ async def test_local_frames_keep_separate_replays_when_searches_share_a_move(
     assert mate["moves"] == mate_line
     assert (actual["text"], actual["moves"]) == (played_text, [played.uci()])
     assert (alternative["text"], alternative["moves"]) == (best_text, [best.uci()])
+    # The mate lead rests on the mating line and the position before the move,
+    # rebuilt from the saved searches although only the line was stored.
+    assert [(p["text"], p["kind"], p["moves"]) for p in mate["premises"]] == [
+        ("The mating line", "line", mate_line),
+        ("The position before your move", "fact", []),
+    ]
+    assert all(p["origin_fen"] == fen and not p["premises"] for p in mate["premises"])
+    assert actual["premises"] == [] and alternative["premises"] == []
 
     # The deeper mate-source search can share the move but cannot authenticate
     # the fast-pass move when the latter's original saved result is damaged.

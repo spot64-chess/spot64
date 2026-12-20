@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 import chess
@@ -49,6 +50,9 @@ from spot64.learning.evidence.composer import (
     mating_line_san,
 )
 from spot64.learning.evidence.models import Evidence
+
+if TYPE_CHECKING:
+    from spot64.explanations.lesson_frames import LessonFrameOffer
 
 
 def joined_claim_text(claims: Iterable[ExplanationClaim]) -> str:
@@ -639,12 +643,60 @@ def _check_saved_lines(
     accepted = opportunity.explanation_digest is not None and (
         opportunity.explanation_digest == explanation_digest(explanation)
     )
-    frame_menus = {}
-    local_frames = (
+    frame_menus: dict[bool, tuple[LessonFrameOffer, ...]] = {}
+    # Lessons worded by choosing offered sentences keep one proof per claim.
+    frame_wording = bool(
         accepted
         and opportunity.explanation_outcome == "accepted"
-        and (opportunity.explanation_model or "").startswith("ollama/")
+        and spec.diagnosis is not None
+        and stored_proofs
+        and len(stored_proofs) == len(claims)
     )
+    local_frames = frame_wording and (opportunity.explanation_model or "").startswith("ollama/")
+
+    def offered_frame(
+        index: int, claim: ExplanationClaim, saved: SavedLessonSources
+    ) -> LessonFrameOffer | None:
+        """The offered sentence a saved claim was chosen from, rebuilt from its evidence."""
+        assert board is not None and spec.diagnosis is not None and stored_proofs
+        from spot64.explanations.lesson_frames import (
+            build_lesson_frame_offers,
+            lesson_frame_menus,
+        )
+
+        proof = tuple(map(tuple, stored_proofs[index]))
+        if len(proof) != 1 or proof[0][0] != len(claim.text):
+            # A chosen sentence has one proof spanning its claim; prose never matches.
+            return None
+        # Try the original factor menu only if today's exact wording
+        # did not match. Neither path accepts arbitrary paraphrases.
+        for legacy_factor_wording in (False, True):
+            if legacy_factor_wording not in frame_menus:
+                if legacy_factor_wording:
+                    offered = build_lesson_frame_offers(
+                        spec.diagnosis, evidence, board.fen(), legacy_factor_wording=True
+                    ).frames
+                    frame_menus[True] = tuple(
+                        frame
+                        for frame in offered
+                        if frame.role in {"factor_change", "factor_contribution"}
+                    )
+                else:
+                    # A request over its prompt budget offered a trimmed menu.
+                    frame_menus[False] = tuple(
+                        frame
+                        for menu in lesson_frame_menus(spec.diagnosis, evidence, board.fen())
+                        for frame in menu.frames
+                    )
+            for frame in frame_menus[legacy_factor_wording]:
+                if (
+                    frame.claim == claim
+                    and proof == ((len(claim.text), frame.proof.through),)
+                    and frame.replays(saved.verified, board)
+                ):
+                    return frame
+        return None
+
     for index, claim in enumerate(claims):
         if not claim.line:
             continue
@@ -658,51 +710,11 @@ def _check_saved_lines(
                 summary="" if accepted else separate_summary,
             ):
                 continue
-            if (
-                local_frames
-                and spec.diagnosis is not None
-                and stored_proofs
-                and len(stored_proofs) == len(claims)
-            ):
+            if local_frames:
                 # A catalogue sentence can identify an exact original search even
                 # when the same prefix occurs in other searches. Do not grant this
                 # exception to arbitrary prose or an edited saved claim.
-                from spot64.explanations.lesson_frames import (
-                    build_lesson_frame_offers,
-                    lesson_frame_menus,
-                )
-
-                proof = tuple(map(tuple, stored_proofs[index]))
-                # Try the original factor menu only if today's exact wording
-                # did not match. Neither path accepts arbitrary paraphrases.
-                for legacy_factor_wording in (False, True):
-                    if legacy_factor_wording not in frame_menus:
-                        if legacy_factor_wording:
-                            offered = build_lesson_frame_offers(
-                                spec.diagnosis, evidence, board.fen(), legacy_factor_wording=True
-                            ).frames
-                            frame_menus[True] = tuple(
-                                frame
-                                for frame in offered
-                                if frame.role in {"factor_change", "factor_contribution"}
-                            )
-                        else:
-                            # A request over its prompt budget offered a trimmed menu.
-                            frame_menus[False] = tuple(
-                                frame
-                                for menu in lesson_frame_menus(
-                                    spec.diagnosis, evidence, board.fen()
-                                )
-                                for frame in menu.frames
-                            )
-                    if any(
-                        frame.claim == claim
-                        and proof == ((len(claim.text), frame.proof.through),)
-                        and frame.replays(saved.verified, board)
-                        for frame in frame_menus[legacy_factor_wording]
-                    ):
-                        break
-                else:
+                if offered_frame(index, claim, saved) is None:
                     claims[index] = claim.model_copy(update={"line": ()})
                 continue
         claims[index] = claim.model_copy(update={"line": ()})
@@ -717,9 +729,22 @@ def _check_saved_lines(
             saved = sources.get(claim.evidence_ref)
             if model_wording:
                 if accepted and stored_proofs and len(stored_proofs) == len(claims) and saved:
-                    sentences.extend(
-                        _model_sentences(claim, board, stored_proofs[index], saved.verified)
-                    )
+                    shown = _model_sentences(claim, board, stored_proofs[index], saved.verified)
+                    frame = offered_frame(index, claim, saved) if frame_wording else None
+                    premises = frame.proof.premise_evidence(board.fen()) if frame else []
+                    if (
+                        len(shown) == 1
+                        and shown[0].kind in ("line", "fact")
+                        and any(premise.moves == shown[0].moves for premise in premises)
+                    ):
+                        # Every premise of a chosen sentence, not only its display proof.
+                        shown = [
+                            SentenceEvidence.model_validate(
+                                shown[0].model_dump()
+                                | {"premises": [premise.model_dump() for premise in premises]}
+                            )
+                        ]
+                    sentences.extend(shown)
                 else:
                     sentences.extend(unavailable_sentences(claim.text))
             elif (

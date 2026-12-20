@@ -34,7 +34,7 @@ def test_no_other_kind_can_carry_replay_moves(kind: str) -> None:
         ({"kind": "fact", "detail": "A fact.", "moves": []}, "position they describe"),
         (
             {"kind": "fact", "detail": "A fact.", "origin_fen": "not a FEN", "moves": []},
-            "",
+            "fen",
         ),
         (
             {
@@ -44,7 +44,7 @@ def test_no_other_kind_can_carry_replay_moves(kind: str) -> None:
                 "moves": [],
                 "squares": ["e9"],
             },
-            "",
+            "'e9' is not in list",
         ),
         (
             {
@@ -111,3 +111,57 @@ def test_numbered_san_is_not_a_sentence_boundary() -> None:
     assert "1. Bd3" in observation.text and observation.moves == ["g6d3"]
     assert "1...dxc3" in consequence.text and consequence.moves == ["g6d3", "d4c3"]
     assert joined_sentence_text([observation, consequence]) == wording.claim.text
+
+
+_LINE = {"text": "The line.", "kind": "line", "origin_fen": chess.STARTING_FEN, "moves": ["e2e4"]}
+_FACT = {
+    "text": "The position.",
+    "kind": "fact",
+    "detail": "A fact.",
+    "origin_fen": chess.STARTING_FEN,
+    "moves": [],
+}
+_OTHER_FEN = chess.Board("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1").fen()
+
+
+def test_a_sentence_lists_its_line_and_fact_premises() -> None:
+    sentence = SentenceEvidence.model_validate(
+        {**_LINE, "text": "e4 takes the centre.", "premises": [_LINE, _FACT]}
+    )
+    assert [(p.kind, p.moves) for p in sentence.premises] == [("line", ["e2e4"]), ("fact", [])]
+    fact = SentenceEvidence.model_validate({**_FACT, "premises": [_LINE, _FACT]})
+    assert len(fact.premises) == 2
+
+
+@pytest.mark.parametrize(
+    ("sentence", "premises", "reason"),
+    [
+        (
+            {"text": "Look again.", "kind": "advice", "moves": []},
+            [_LINE, _FACT],
+            "Only line and fact evidence have premises",
+        ),
+        (_LINE, [_LINE], "only premise lists none"),
+        (
+            _LINE,
+            [_LINE, {"text": "Look again.", "kind": "advice", "moves": []}],
+            "one line or one fact",
+        ),
+        (_LINE, [_LINE, {**_FACT, "premises": [_LINE, _FACT]}], "one line or one fact"),
+        (
+            _LINE,
+            [_LINE, {**_FACT, "origin_fen": _OTHER_FEN}],
+            "start from the sentence's position",
+        ),
+        (
+            _LINE,
+            [{**_LINE, "moves": ["d2d4"]}, _FACT],
+            "own proof must be one of its premises",
+        ),
+    ],
+)
+def test_premises_are_lines_and_facts_from_the_sentence_position_including_its_proof(
+    sentence: dict[str, object], premises: list[dict[str, object]], reason: str
+) -> None:
+    with pytest.raises(ValidationError, match=reason):
+        SentenceEvidence.model_validate({**sentence, "premises": premises})
