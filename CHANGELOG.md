@@ -107,6 +107,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- Importing a player archive refuses a file over 256 MiB before reading it, and says so ([player archive](docs/player-archive.md)). For contributors, the archive and training record exchange routes publish every refusal with its body, the archive import documents every section as required, and the review log row names its nine fields in the generated client.
 - Deleting your data no longer fails once your games hold more than 32,766 positions (about 400 analysed games), in the preview of what would be deleted or in the deletion itself.
 - Exporting your player archive no longer fails once your games hold more than 32,766 positions (about 400 analysed games), and exporting your training record no longer fails past 32,766 review schedules. Both exports now hold every row.
 - A screen reader reads each piece's squares in a course diagram in board order, by file and then rank ("pawns a2, b2, c2, d2, e4, f2, g2, h2"), instead of from Black's back rank down.
