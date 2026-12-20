@@ -78,6 +78,28 @@ def test_a_unit_course_installs_checks_and_opens_its_pages(client: TestClient) -
     assert sha256(saved.content).hexdigest() == pack["sha256"]
 
 
+def test_a_checkpoint_explanation_the_board_contradicts_is_listed_by_number(
+    client: TestClient,
+) -> None:
+    owner = register(client, "unit-explainer")
+    value = course()
+    value["chapters"][0]["pages"][3]["explanation"] = "The queen on e1 steps up."
+    pack = install(client, owner, raw(value))
+    # The rejected position is counted with its number and reason, never its board.
+    assert pack["chapters"][0]["checkpoint"] == {
+        "positions": 3,
+        "confirmed": 2,
+        "rejected": [
+            {
+                "id": "check-c1",
+                "number": 2,
+                "reason": "The explanation puts a queen on e1, but no position it describes "
+                "has one there",
+            }
+        ],
+    }
+
+
 def test_checkpoint_positions_are_checked_but_never_listed_or_opened(client: TestClient) -> None:
     owner = register(client, "unit-hider")
     value = course()

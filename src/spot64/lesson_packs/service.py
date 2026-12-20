@@ -25,6 +25,7 @@ from spot64.learning.exercises.sound_moves import (
     sound_moves,
     sound_set_status,
 )
+from spot64.lesson_packs.explanation_check import explanation_problem
 from spot64.lesson_packs.models import LessonPack, LessonState, PackLesson, PackState
 from spot64.lesson_packs.schema import (
     Answer,
@@ -178,6 +179,8 @@ async def _check_course_lesson(
     ``confirmed`` caches each position's sound moves. A checkpoint position whose
     answers are all verified is still rejected when the engine rates a move it
     does not accept as good, or rates more moves as good than its search can list.
+    A checkpoint position whose explanation states a move or piece no position it
+    describes supports is rejected first, without an engine search.
     """
     results: list[dict[str, Any]] = []
 
@@ -220,8 +223,15 @@ async def _check_course_lesson(
                 await decide(after, answer.then, ply + 2, inherited)
 
     start = chess.Board(lesson.fen)
-    await decide(start, lesson.answers, 0, None)
     checkpoint = isinstance(lesson, UnitLessonPage) and lesson.role == "checkpoint"
+    problem = (
+        explanation_problem(
+            lesson.fen, (answer.move for answer in lesson.answers), lesson.explanation
+        )
+        if checkpoint
+        else None
+    )
+    await decide(start, lesson.answers, 0, None if problem is None else (1, problem))
     if not checkpoint or any(result["state"] == "rejected" for result in results):
         return results, None
     sound, status = confirmed[start.fen()]
