@@ -37,7 +37,7 @@ def read_course(sha256: str, original: bytes) -> CoursePackDocument:
         if sha256 in _cache:
             _cache.move_to_end(sha256)
             return _cache[sha256]
-    document = parse_pack(original)
+    document = parse_pack(original, kept=True)
     if not isinstance(document, CoursePackDocument):
         raise ValueError("The kept file of a course pack is not a course")
     with _cache_lock:

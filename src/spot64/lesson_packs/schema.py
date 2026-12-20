@@ -29,6 +29,7 @@ from pydantic import (
     Field,
     Tag,
     TypeAdapter,
+    ValidationInfo,
     field_validator,
     model_validator,
 )
@@ -219,8 +220,16 @@ def _spdx_expression(value: str) -> str:
     return value
 
 
+def _uci_move(value: str, info: ValidationInfo) -> str:
+    # The pattern lets this one shape through, and no board can read it as a move.
+    # A kept file was accepted before this rule and stays readable (see parse_pack).
+    if value[:2] == value[2:4] and not (info.context or {}).get("kept"):
+        raise ValueError(f"{value} is not a move: it starts and ends on the same square")
+    return value
+
+
 Licence = Annotated[Text, AfterValidator(_spdx_expression)]
-Uci = Annotated[str, Field(pattern=r"^[a-h][1-8][a-h][1-8][qrbn]?$")]
+Uci = Annotated[str, Field(pattern=r"^[a-h][1-8][a-h][1-8][qrbn]?$"), AfterValidator(_uci_move)]
 
 
 class _Strict(BaseModel):
@@ -722,8 +731,15 @@ def _invalid_constant(value: str) -> None:
     raise ValueError(f"Invalid JSON constant: {value}")
 
 
-def parse_pack(raw: bytes, graph: ConceptGraph | None = None) -> PackDocument:
-    """Read the format version first, then only that version's document."""
+def parse_pack(
+    raw: bytes, graph: ConceptGraph | None = None, *, kept: bool = False
+) -> PackDocument:
+    """Read the format version first, then only that version's document.
+
+    ``kept`` reads an installed pack's kept file: a file accepted once stays valid,
+    so a rule added since (a move that starts and ends on one square) applies only
+    to files being added.
+    """
     if len(raw) > MAX_PACK_BYTES:
         raise ValueError(f"Lesson pack exceeds {MAX_PACK_BYTES} bytes")
     # Decode explicitly: json.loads(bytes) otherwise also accepts UTF-16/32.
@@ -740,11 +756,12 @@ def parse_pack(raw: bytes, graph: ConceptGraph | None = None) -> PackDocument:
     version = document.get("format_version")
     if type(version) is not int:
         raise ValueError("format_version must be an integer")
+    context = {"kept": kept}
     if version == 1:
-        return LessonPackDocument.model_validate(document)
+        return LessonPackDocument.model_validate(document, context=context)
     if version in (2, 3):
         model = CoursePackDocument if version == 2 else UnitCoursePackDocument
-        course = model.model_validate(document)
+        course = model.model_validate(document, context=context)
         check_concepts(course, load_concept_graph() if graph is None else graph)
         return course
     raise ValueError(

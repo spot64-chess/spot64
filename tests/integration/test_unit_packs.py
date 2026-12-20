@@ -11,9 +11,11 @@ from typing import Any
 import chess
 import pytest
 from fastapi.testclient import TestClient
+from sqlmodel import Session, select
 
 from spot64.api.app import app
 from spot64.chess.analysis.models import EngineAnalysis
+from spot64.lesson_packs.models import LessonPack
 from tests.integration.test_course_packs import install, register
 from tests.unit.test_unit_packs import course, raw
 
@@ -98,6 +100,40 @@ def test_a_checkpoint_explanation_the_board_contradicts_is_listed_by_number(
             }
         ],
     }
+
+
+def test_a_pack_with_a_move_that_goes_nowhere_is_refused_naming_the_answer(
+    client: TestClient,
+) -> None:
+    owner = register(client, "unit-nowhere")
+    value = course()
+    value["chapters"][0]["pages"][2]["answers"] = [{"id": "up", "move": "e1e1"}]
+    response = client.post("/v1/lesson-packs", content=raw(value), headers=owner)
+    assert response.status_code == 422, response.text
+    detail = response.json()["detail"]
+    assert "chapters.0.pages.2.lesson.answers.0.move" in detail
+    assert "e1e1 is not a move: it starts and ends on the same square" in detail
+    assert client.get("/v1/lesson-packs", headers=owner).json() == []
+
+
+def test_a_kept_pack_added_before_the_rule_still_lists(
+    client: TestClient, db_session: Session
+) -> None:
+    owner = register(client, "unit-kept")
+    added = install(client, owner, raw(course()))
+    # The file as a Spot64 without the rule kept it: its check failed on e1e1.
+    value = course()
+    value["chapters"][0]["pages"][2]["answers"] = [{"id": "up", "move": "e1e1"}]
+    old = raw(value)
+    pack = db_session.exec(select(LessonPack).where(LessonPack.pack_id == "units")).one()
+    pack.original, pack.sha256, pack.state = old, sha256(old).hexdigest(), "failed"
+    db_session.commit()
+    listed = client.get("/v1/lesson-packs", headers=owner)
+    assert listed.status_code == 200, listed.text
+    assert [(p["id"], p["state"]) for p in listed.json()] == [(added["id"], "failed")]
+    opened = client.get(f"/v1/lesson-packs/{added['id']}", headers=owner)
+    assert opened.status_code == 200, opened.text
+    assert opened.json()["chapters"][0]["checkpoint"]["positions"] == 3
 
 
 def test_checkpoint_positions_are_checked_but_never_listed_or_opened(client: TestClient) -> None:

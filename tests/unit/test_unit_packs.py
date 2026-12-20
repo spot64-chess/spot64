@@ -241,6 +241,33 @@ def test_a_checkpoint_position_is_one_move_to_find_without_hints(
 
 
 @pytest.mark.parametrize(
+    ("page", "answer", "where"),
+    [
+        # A checkpoint answer, an example answer, and an opponent's reply.
+        (2, {"id": "up", "move": "e1e1"}, r"pages\.2\.lesson\.answers\.0\.move"),
+        (1, {"id": "check", "move": "a1a1"}, r"pages\.1\.lesson\.answers\.0\.move"),
+        (
+            1,
+            {
+                "id": "check",
+                "move": "a1a8",
+                "reply": "e8e8",
+                "then": [{"id": "on", "move": "a8b8"}],
+            },
+            r"pages\.1\.lesson\.answers\.0\.reply",
+        ),
+    ],
+)
+def test_a_move_that_starts_and_ends_on_one_square_is_refused(
+    page: int, answer: dict[str, Any], where: str
+) -> None:
+    value = course()
+    pages(value)[page]["answers"] = [answer]
+    move = answer.get("reply", answer["move"])
+    refuses(value, rf"{where}\n.*{move} is not a move: it starts and ends on the same square")
+
+
+@pytest.mark.parametrize(
     ("numbers", "match"),
     [
         ({"positions": 2, "review": 0, "pass": 2, "attempts": 1}, "greater than or equal to 3"),
