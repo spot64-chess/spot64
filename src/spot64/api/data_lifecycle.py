@@ -2635,7 +2635,7 @@ def _validate_schedule_review_archive(
                     raise ValueError("Schedule review does not match recorded transfer inputs")
 
 
-# About 2,500 analysed games; docs/player-archive.md states the limit.
+# About 2,000 analysed games; docs/player-archive.md states the limit and how it was sized.
 MAX_ARCHIVE_BYTES = 256 * 1024 * 1024
 
 
