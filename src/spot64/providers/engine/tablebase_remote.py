@@ -3,7 +3,8 @@
 A lookup sends one position off the player's machine, so it is made only for a
 request the player made by pressing a button; nothing calls this ahead of time,
 stores the answer or retries on its own. The service applies the position's
-halfmove clock, as the local tables do.
+halfmove clock to the fifty-move rule, as the local tables do; the
+seventy-five-move rule is applied here, from the service's distance.
 """
 
 from __future__ import annotations
@@ -13,7 +14,13 @@ import json
 import chess
 import httpx
 
-from spot64.providers.engine.tablebase import ExactOutcome, ExactResult, NoExactResult, Probe
+from spot64.providers.engine.tablebase import (
+    ExactOutcome,
+    ExactResult,
+    NoExactResult,
+    Probe,
+    seventy_five_move_limit,
+)
 
 ONLINE_TABLES_URL = "https://tablebase.lichess.ovh/standard"
 ONLINE_MAX_PIECES = 7
@@ -78,7 +85,18 @@ def lookup_online(board: chess.Board, client: httpx.Client) -> Probe:
         return NoExactResult("lookup_failed")
     if dtz <= 0 if outcome.startswith("win") else dtz > 0:
         return NoExactResult("lookup_failed")
-    return ExactResult(outcome, abs(dtz))
+    # The same distance when the service knows it is not rounded, else null.
+    precise = body.get("precise_dtz")
+    if precise is not None and (
+        not isinstance(precise, int) or isinstance(precise, bool) or (precise > 0) != (dtz > 0)
+    ):
+        return NoExactResult("lookup_failed")
+    limited = (
+        seventy_five_move_limit(dtz, board.halfmove_clock)
+        if precise is None
+        else seventy_five_move_limit(precise, board.halfmove_clock, rounded=False)
+    )
+    return limited or ExactResult(outcome, abs(dtz))
 
 
 def online_tables_client() -> httpx.Client:

@@ -108,6 +108,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- Exact endgame results apply the seventy-five-move rule: a position after 75 moves by each side without a capture or pawn move is a draw unless the last move mated, and so is a win whose next capture or pawn move cannot come by then, for example rook against king with 23 plies to mate after 65 moves by each side without one. Online lookups apply it too ([endgame tables](docs/endgame-tables.md#the-seventy-five-move-rule)).
 - A player archive export larger than import accepts (256 MiB) is still written in full and now says it cannot be restored as it is: the `Spot64-Archive-Notice` response header names its size and the limit ([player archive](docs/player-archive.md)).
 - For contributors, the visual report test's real Chromium no longer fails the full web test run when it closes slowly under the other workers: the browser gets up to 60 s to close and the test 30 s.
 - Importing a player archive refuses a file over 256 MiB before parsing it, and says so ([player archive](docs/player-archive.md)). For contributors, the archive and training record exchange routes publish every refusal with its body, the archive import documents every section as required, and the review log row names its nine fields in the generated client.

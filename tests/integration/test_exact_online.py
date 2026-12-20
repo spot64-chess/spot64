@@ -197,6 +197,64 @@ def test_an_unusable_answer_shows_no_result(
     assert response.json()["detail"]["code"].startswith("exact_online_")
 
 
+@pytest.mark.parametrize(
+    ("dtz", "precise", "status", "before"),
+    [
+        # 130 plies played: the win needs its next capture or pawn move by ply 150.
+        (19, None, 200, {"outcome": "win_but_claimable_draw", "plies_to_zeroing": 19}),
+        # A rounded 20 may be 21; an unrounded one lands on ply 150.
+        (20, None, 422, None),
+        (20, 20, 200, {"outcome": "win_but_claimable_draw", "plies_to_zeroing": 20}),
+        (20, 21, 200, {"outcome": "draw", "plies_to_zeroing": None}),
+        (21, None, 200, {"outcome": "draw", "plies_to_zeroing": None}),
+        # A distance with the wrong sign is not trusted.
+        (20, -20, 502, None),
+    ],
+)
+def test_an_online_answer_gets_the_seventy_five_move_rule(
+    client: TestClient,
+    db_session: Session,
+    service: Callable[[Handler], Service],
+    dtz: int,
+    precise: int | None,
+    status: int,
+    before: dict[str, object] | None,
+) -> None:
+    service(
+        lambda request: httpx.Response(
+            200,
+            json=(
+                {"category": "cursed-win", "dtz": dtz, "precise_dtz": precise}
+                if chess.Board(request.url.params["fen"]).turn == chess.WHITE
+                else {"category": "draw", "dtz": 0}
+            ),
+        )
+    )
+    fen = SIX_PIECES.replace(" 0 1", " 130 1")
+    game, auth = _game(client, db_session, fen, ["a1a2"])
+    response = client.post(f"/v1/games/{game.id}/review/1/exact-online", headers=auth)
+    assert response.status_code == status, response.text
+    if status == 422:
+        assert response.json()["detail"]["code"] == "exact_online_near_seventy_five_move_limit"
+    elif before is not None:
+        assert response.json()["before"] == before
+
+
+def test_a_game_drawn_by_seventy_five_moves_is_not_sent(
+    client: TestClient, db_session: Session, service: Callable[[Handler], Service]
+) -> None:
+    recorder = service(answer("draw", 0))
+    fen = SIX_PIECES.replace(" 0 1", " 150 1")
+    game, auth = _game(client, db_session, fen, ["a1a2"])
+    response = client.post(f"/v1/games/{game.id}/review/1/exact-online", headers=auth)
+    assert response.status_code == 200, response.text
+    assert response.json()["before"] == {"outcome": "draw", "plies_to_zeroing": None}
+    # The capture starts a new count, so only the position after it is looked up.
+    board = chess.Board(fen)
+    board.push_uci("a1a2")
+    assert recorder.fens == [board.fen()]
+
+
 def test_a_null_move_and_the_moves_after_it_are_never_sent(
     client: TestClient, db_session: Session, service: Callable[[Handler], Service]
 ) -> None:

@@ -37,7 +37,7 @@ Review, drills and detectors share one instance per process, `installed_tables()
 |---|---|
 | `win` | A win, whatever the defence. |
 | `win_but_claimable_draw` | Mate can be forced, but not before the defender can claim a draw under the fifty-move rule. |
-| `draw` | A draw with best play. |
+| `draw` | A draw with best play, or by the seventy-five-move rule (below). |
 | `loss_but_claimable_draw` | Lost, but the fifty-move rule lets the defender claim a draw first. |
 | `loss` | A loss, whatever the defence. |
 
@@ -53,16 +53,25 @@ Otherwise the probe says why there is no exact result:
 | `unverified` | A file for this material is present but does not match the manifest. |
 | `missing_table` | This material verified, but a table it can lead to did not. |
 | `unreadable` | A verified file could no longer be read at its first probe. |
-| `near_fifty_move_limit` | The outcome depends on one ply the tables round away, and the moves from the position do not settle it (below). |
+| `near_fifty_move_limit` | At the fifty-move limit, the outcome depends on one ply the tables round away, and the moves from the position do not settle it (below). |
+| `near_seventy_five_move_limit` | The same at the seventy-five-move limit (below). |
 | `lookup_failed` | An online lookup the player asked for got no usable answer (below). |
 
 ### The fifty-move rule
 
 The tables assume the halfmove clock is zero. Spot64 applies the board's clock as the FIDE rules do: the player to move may claim a draw once the clock reaches 100 plies, or at 99 with a move that is not a capture or pawn move. A win stands only when the next capture or pawn move comes before the defender can claim. The stored distance can be one ply shorter than the true one, so a win stands when the distance, one ply and the clock together are at most 100, and becomes a claimable draw when the distance and the clock alone pass 100. Between the two the outcome depends on the ply the tables round away, and Spot64 works it out from the moves instead: the position gets the best result any legal move gives, judging each move by the tables. When one of those moves is itself in that band and no other move already gives the best possible result, the position has no exact result. With a clock of zero the tables' own rounding never changes the outcome. A claimable draw is a draw only if a player claims it, as with every draw by the fifty-move rule.
 
-A capture or pawn move that keeps the win, and checkmate, end the count before the defender moves again, so the clock never changes them: a checkmated position is a `loss` with 0 plies, and a position with such a move or a mate in one is a `win` with 1 ply, whatever the clock.
+A capture or pawn move that keeps the win, and checkmate, end the count before the defender moves again, so the clock never changes them: a checkmated position is a `loss` with 0 plies, and a position with such a move or a mate in one is a `win` with 1 ply, at any clock below 150.
 
 The result after a move is the result of the position it leads to, so an exact result never contradicts its moves: no move does better than it, and it is a win whenever a move wins. With every move settled, the best move's result is the position's, except that with the clock at 99 or more the player to move can claim instead of moving, so a lost position can be a claimable draw while every move loses. A position near the limit can still have no exact result while a move from it has one, when that move's result needed a further ply; Spot64 looks only one ply ahead, so a probe stays within one set of table lookups per legal move.
+
+### The seventy-five-move rule
+
+After 75 moves by each side with no capture or pawn move, the game is drawn without a claim, unless the move that completed them gave mate (FIDE 9.6.2). Spot64 applies this too:
+
+- With the clock at 150 or more the game is over and the result is `draw`, whatever the material and whether or not the tables hold it, and every move from it is a `draw`. The exception is a mate given by the 150th ply, at a clock of exactly 150; a mate at a later clock came after the game was already drawn.
+- A win or loss needs its next capture or pawn move by ply 150. When the distance and the clock together pass 150, the result is `draw`. When they make exactly 150, the outcome depends on the ply the tables round away and is worked out from the moves, as at the fifty-move limit; when the moves do not settle it, the reason is `near_seventy_five_move_limit`. For example, rook against king with 23 plies to mate is a claimable draw at a clock of 126 and a `draw` at 128.
+- A win or loss the fifty-move rule already turns into a claimable draw has a stored distance past 100 that may count a later phase's 100 plies. It becomes a `draw` only when even the distance less 100, with the clock, passes 150. Otherwise it stays a claimable draw: the tables cannot tell whether its later phases could finish before ply 150.
 
 ## Game review
 
@@ -76,7 +85,7 @@ Review computes this field on read. It describes what the tables prove about the
 
 Positions with six or seven pieces, and any the installed tables do not cover, can be looked up on the public table service at `https://tablebase.lichess.ovh/standard` (`src/spot64/providers/engine/tablebase_remote.py`). Only `POST /v1/games/{game_id}/review/{ply}/exact-online` does it, and only the review's **Look up the exact result online** button calls it. The route sends each of the move's two positions the local tables cannot answer, once, with its halfmove clock; nothing is stored, cached or retried. Reading a review never contacts the service. Each player may have one lookup running at a time and start ten in any 60 seconds, and each server process runs at most four at a time (the counts are not shared between processes); a lookup over a limit is refused with 429 (`exact_online_busy`) before anything is sent.
 
-The service's categories map to the results above: `win` and `syzygy-win` to `win`, `cursed-win` to `win_but_claimable_draw`, `draw` to `draw`, `blessed-loss` to `loss_but_claimable_draw`, `loss` and `syzygy-loss` to `loss`. `maybe-win` and `maybe-loss` depend on a rounded ply and give no result (`near_fifty_move_limit`, 422), `unknown` gives `not_covered` (422), and a failed request, an unexpected category or a non-JSON answer gives `lookup_failed` (502). A position with more than seven pieces or castling rights is never sent. The answer has `source: "online"`; results from the local tables have `source: "tables"`.
+The service's categories map to the results above: `win` and `syzygy-win` to `win`, `cursed-win` to `win_but_claimable_draw`, `draw` to `draw`, `blessed-loss` to `loss_but_claimable_draw`, `loss` and `syzygy-loss` to `loss`. `maybe-win` and `maybe-loss` depend on a rounded ply and give no result (`near_fifty_move_limit`, 422). The service does not apply the seventy-five-move rule, so Spot64 applies it to the answer from the service's distance and the position's clock, as above, using the unrounded distance when the service gives one (`near_seventy_five_move_limit`, 422, when it depends on the rounded ply); a position at a clock of 150 or more is a `draw` from the local tables and is never sent. `unknown` gives `not_covered` (422), and a failed request, an unexpected category or a non-JSON answer gives `lookup_failed` (502). A position with more than seven pieces or castling rights is never sent. The answer has `source: "online"`; results from the local tables have `source: "tables"`.
 
 ## Drills from your games
 

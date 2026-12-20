@@ -51,6 +51,7 @@ const codeAdvice: Record<string, string> = {
   engine_capability_unavailable: 'Choose an engine profile that supports this feature.',
   exact_online_failed: 'The online endgame tables did not answer. Try again later.',
   exact_online_near_fifty_move_limit: 'The result depends on the fifty-move rule by a single move, so it is not shown.',
+  exact_online_near_seventy_five_move_limit: 'The result depends on the seventy-five-move rule by a single move, so it is not shown.',
   exact_online_no_move: 'Refresh the review and choose the move again.',
   exact_online_not_covered: 'The online tables have no exact result for this move.',
   lesson_attempt_limit_reached: 'Review the lesson or choose another one.',
