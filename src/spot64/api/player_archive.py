@@ -97,6 +97,9 @@ ARCHIVE_SCHEMA_DIGESTS = {
     4: "39bc252938cb41cc90b33324f1e878808407de95cd33b6824059f241c9595018",
 }
 
+# The export's response header naming a written archive that import would refuse as too large.
+ARCHIVE_NOTICE_HEADER = "Spot64-Archive-Notice"
+
 SCHEMA_PATH = Path(__file__).resolve().parents[3] / "schemas" / "player-archive.schema.json"
 SCHEMA_ID = "https://github.com/spot64-chess/spot64/schemas/player-archive.schema.json"
 

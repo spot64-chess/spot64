@@ -11,7 +11,7 @@ from sqlalchemy import Engine
 from sqlmodel import Session
 
 from spot64.api import data_lifecycle
-from spot64.api.player_archive import ARCHIVE_SECTIONS, ARCHIVE_VERSION
+from spot64.api.player_archive import ARCHIVE_NOTICE_HEADER, ARCHIVE_SECTIONS, ARCHIVE_VERSION
 from spot64.chess.analysis.models import GameMoveReview
 from tests.integration.database_snapshot import snapshot
 from tests.integration.test_player_archive_versions import (
@@ -213,6 +213,62 @@ def test_an_archive_past_the_size_limit_is_refused_before_it_is_parsed(
     assert _database(engine) == before
     # The same archive at exactly the limit imports.
     assert client.post("/v1/imports", content=body, headers=headers).status_code == 200
+
+
+def test_an_export_past_the_size_limit_is_written_with_a_notice(
+    monkeypatch: pytest.MonkeyPatch, current_archive: Restore
+) -> None:
+    client, _engine, archive, headers = current_archive
+    assert client.post("/v1/imports", json=archive, headers=headers).status_code == 200
+    export = {"player_id": archive["profile"]["player_id"]}
+    written = client.post("/v1/exports", json=export, headers=headers)
+    assert written.status_code == 200, written.text
+    assert ARCHIVE_NOTICE_HEADER not in written.headers
+    size = len(written.content)
+    assert size > 10 * 1024
+
+    # At exactly the limit the archive imports, so there is nothing to say.
+    monkeypatch.setattr(data_lifecycle, "MAX_ARCHIVE_BYTES", size)
+    at_limit = client.post("/v1/exports", json=export, headers=headers)
+    assert len(at_limit.content) == size
+    assert ARCHIVE_NOTICE_HEADER not in at_limit.headers
+
+    monkeypatch.setattr(data_lifecycle, "MAX_ARCHIVE_BYTES", 10 * 1024)
+    over = client.post("/v1/exports", json=export, headers=headers)
+
+    assert over.status_code == 200, over.text
+    notice = over.headers[ARCHIVE_NOTICE_HEADER]
+    assert notice.startswith("This archive is ")
+    assert notice.endswith(
+        " KiB; import accepts at most 10 KiB, so it cannot be restored into Spot64 as it is."
+    )
+    # The whole archive is still written, and imports where the limit allows it.
+    assert over.json() == written.json()
+    monkeypatch.setattr(data_lifecycle, "MAX_ARCHIVE_BYTES", size)
+    deleted = client.request(
+        "DELETE",
+        f"/v1/players/{export['player_id']}/data",
+        json={"dry_run": False, "confirmation": f"delete-{export['player_id']}"},
+        headers=headers,
+    )
+    assert deleted.status_code == 200, deleted.text
+    assert client.post("/v1/imports", content=over.content, headers=headers).status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("size", "round_up", "shown"),
+    [
+        (300 * 1024 * 1024, True, "300 MiB"),
+        (256 * 1024 * 1024 + 1, True, "256.1 MiB"),
+        (256 * 1024 * 1024, False, "256 MiB"),
+        (10 * 1024 + 1, True, "10.1 KiB"),
+        (10 * 1024, False, "10 KiB"),
+    ],
+)
+def test_an_archive_just_past_the_limit_never_reads_as_the_limit(
+    size: int, round_up: bool, shown: str
+) -> None:
+    assert data_lifecycle._size(size, round_up=round_up) == shown
 
 
 @pytest.mark.parametrize("rating", [2**63, -(2**63) - 1])

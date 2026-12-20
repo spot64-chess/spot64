@@ -108,6 +108,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- A player archive export larger than import accepts (256 MiB) is still written in full and now says it cannot be restored as it is: the `Spot64-Archive-Notice` response header names its size and the limit ([player archive](docs/player-archive.md)).
 - For contributors, the visual report test's real Chromium no longer fails the full web test run when it closes slowly under the other workers: the browser gets up to 60 s to close and the test 30 s.
 - Importing a player archive refuses a file over 256 MiB before parsing it, and says so ([player archive](docs/player-archive.md)). For contributors, the archive and training record exchange routes publish every refusal with its body, the archive import documents every section as required, and the review log row names its nine fields in the generated client.
 - Deleting your data no longer fails once your games hold more than 32,766 positions (about 400 analysed games), in the preview of what would be deleted or in the deletion itself.
