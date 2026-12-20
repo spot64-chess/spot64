@@ -28,6 +28,55 @@ def test_no_other_kind_can_carry_replay_moves(kind: str) -> None:
         SentenceEvidence.model_validate({"text": "A sentence.", "kind": kind, "moves": ["e2e4"]})
 
 
+@pytest.mark.parametrize(
+    ("evidence", "reason"),
+    [
+        ({"kind": "fact", "detail": "A fact.", "moves": []}, "position they describe"),
+        (
+            {"kind": "fact", "detail": "A fact.", "origin_fen": "not a FEN", "moves": []},
+            "",
+        ),
+        (
+            {
+                "kind": "fact",
+                "detail": "A fact.",
+                "origin_fen": chess.STARTING_FEN,
+                "moves": [],
+                "squares": ["e9"],
+            },
+            "",
+        ),
+        (
+            {
+                "kind": "line",
+                "origin_fen": chess.STARTING_FEN,
+                "moves": ["e2e4"],
+                "squares": ["e4"],
+            },
+            "Only fact evidence can mark squares",
+        ),
+        ({"kind": "advice", "origin_fen": chess.STARTING_FEN, "moves": []}, "cannot carry proof"),
+    ],
+)
+def test_a_fact_needs_its_position_and_only_a_fact_marks_squares(
+    evidence: dict[str, object], reason: str
+) -> None:
+    with pytest.raises(ValidationError, match=reason):
+        SentenceEvidence.model_validate({"text": "A sentence.", **evidence})
+
+
+def test_a_fact_marks_squares_on_its_position() -> None:
+    fact = SentenceEvidence(
+        text="The knight is on f3.",
+        kind="fact",
+        detail="White’s knight is on f3.",
+        origin_fen=chess.STARTING_FEN,
+        moves=[],
+        squares=["f3"],
+    )
+    assert fact.squares == ["f3"] and fact.origin_fen == chess.STARTING_FEN
+
+
 def test_a_root_fact_does_not_get_a_continuation() -> None:
     fen = "7k/8/8/8/3Pp3/8/8/K7 w - - 0 1"
     # A pawn's verified starting position is a fact, not a replay of the later capture.
@@ -35,7 +84,8 @@ def test_a_root_fact_does_not_get_a_continuation() -> None:
     claim = reviewed_claim(idea, "line-1")
     fact, consequence = claim.evidence(fen)
     assert fact.kind == "fact" and fact.detail == "White’s pawn is on d4."
-    assert fact.origin_fen is None and fact.moves == []
+    # The fact shows the position it describes, without moves or squares of its own.
+    assert fact.origin_fen == fen and fact.moves == [] and fact.squares == []
     assert consequence.detail == "d5" and consequence.moves == ["d4d5"]
     assert joined_sentence_text([fact, consequence]) == claim.claim.text
 

@@ -14,7 +14,7 @@ export function LessonExplanationText({ lesson, evidence, returnLabel = 'Return 
   if (lesson.source.kind !== 'player_game') return <p>{text}</p>;
   const supplied = evidence?.explanation_sentences;
   const sentences = supplied?.length ? supplied
-    : [{ text, kind: 'unavailable' as const, moves: [], detail: null, origin_fen: null }];
+    : [{ text, kind: 'unavailable' as const, moves: [], detail: null, origin_fen: null, squares: [] }];
   const outcome = evidence?.explanation_outcome;
   return <>
     <ExplanationSentences {...playback} sentences={sentences} label="Lesson evidence" returnLabel={returnLabel} />

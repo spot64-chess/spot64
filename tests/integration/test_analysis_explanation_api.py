@@ -274,6 +274,7 @@ def test_each_displayed_candidate_has_one_verified_claim(
             "detail": None,
             "origin_fen": None,
             "moves": [],
+            "squares": [],
         }
         assert [fact] == original["sentences"]
         assert " ".join(s["text"] for s in claim["sentences"]) == claim["text"]
