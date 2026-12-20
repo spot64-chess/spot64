@@ -7,8 +7,6 @@ anywhere else. ``docs/training-record.md`` documents the file and the import rul
 
 from __future__ import annotations
 
-import json
-from json import JSONDecodeError
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -16,6 +14,7 @@ from pydantic import BaseModel
 from sqlmodel import Session
 
 from spot64.api.auth import require_player_token
+from spot64.api.json_body import read_bounded_json
 from spot64.api.models import Player
 from spot64.learning.foreign_reviews import ReviewLogRefused, convert_review_log
 from spot64.learning.training_record import (
@@ -50,34 +49,6 @@ class TrainingRecordImport(BaseModel):
     brought_forward: dict[str, int]
 
 
-async def read_bounded_json(request: Request, what: str) -> dict[str, Any]:
-    """The request body as a JSON object, refused with 413 past the byte limit.
-
-    A declared length past the limit is refused before anything is read; otherwise the
-    body is refused as soon as it passes the limit.
-    """
-    declared = request.headers.get("content-length")
-    if declared is not None and declared.isdecimal() and int(declared) > MAX_TRAINING_RECORD_BYTES:
-        raise HTTPException(status_code=413, detail=f"{what} exceeds the supported byte limit")
-    body = bytearray()
-    async for chunk in request.stream():
-        if len(chunk) > MAX_TRAINING_RECORD_BYTES - len(body):
-            raise HTTPException(status_code=413, detail=f"{what} exceeds the supported byte limit")
-        body.extend(chunk)
-    try:
-        document = json.loads(body)
-    except (JSONDecodeError, UnicodeDecodeError) as error:
-        raise HTTPException(status_code=400, detail=f"Invalid {what}: not JSON") from error
-    except (ValueError, RecursionError) as error:
-        # A number past Python's digit limit, or nesting past its recursion limit.
-        raise HTTPException(
-            status_code=400, detail=f"Invalid {what}: a number or nesting too large to read"
-        ) from error
-    if not isinstance(document, dict):
-        raise HTTPException(status_code=400, detail=f"Invalid {what}: not a JSON object")
-    return document
-
-
 def _authorised_player(
     player_id: str, request: Request, session: Session = Depends(get_session)
 ) -> str:
@@ -89,11 +60,11 @@ def _authorised_player(
 
 
 async def _training_record_body(request: Request) -> dict[str, Any]:
-    return await read_bounded_json(request, "training record")
+    return await read_bounded_json(request, "training record", MAX_TRAINING_RECORD_BYTES)
 
 
 async def _review_log_body(request: Request) -> dict[str, Any]:
-    return await read_bounded_json(request, "review log")
+    return await read_bounded_json(request, "review log", MAX_TRAINING_RECORD_BYTES)
 
 
 @router.get(
