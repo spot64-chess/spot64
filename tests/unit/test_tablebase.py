@@ -305,6 +305,15 @@ def test_an_unrounded_distance_decides_the_ply_at_150() -> None:
     )
 
 
+def test_closed_tables_give_no_move_results_in_a_drawn_game(tmp_path: Path) -> None:
+    copy_tables(tmp_path, "KRvK")
+    closed = open_tables([tmp_path])
+    closed.close()
+    board = at_clock(ROOK_WIN, 150)
+    assert closed.probe(board) == NoExactResult("unreadable")
+    assert set(closed.probe_moves(board).values()) == {NoExactResult("unreadable")}
+
+
 def test_moves_are_judged_for_the_player_making_them(tables: EndgameTables) -> None:
     board = chess.Board(ROOK_EN_PRISE)
     results = tables.probe_moves(board)

@@ -346,7 +346,12 @@ class EndgameTables:
         """The exact result after each legal move, for the player making it."""
         results: dict[chess.Move, Probe] = {}
         with self._probe_lock:
-            if board.uci_variant == "chess" and board.is_valid() and seventy_five_move_draw(board):
+            if (
+                not self._closed
+                and board.uci_variant == "chess"
+                and board.is_valid()
+                and seventy_five_move_draw(board)
+            ):
                 # No move changes a game that is already drawn.
                 return dict.fromkeys(board.legal_moves, _DRAW)
             for move in board.legal_moves:
