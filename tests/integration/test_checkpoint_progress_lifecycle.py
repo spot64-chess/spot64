@@ -229,6 +229,9 @@ def test_version_one_archive_without_checkpoint_fields_still_imports(
         (POSITIONS, {"move": "e2e4"}, "invalid checkpoint position"),
         (POSITIONS, "unserved_answer", "invalid checkpoint position"),
         (POSITIONS, "duplicate_slot", "duplicate position order"),
+        (POSITIONS, "answer:e1e1", "checkpoint move 'e1e1' is not legal in position 1 of attempt"),
+        (POSITIONS, "answer:0000", "checkpoint move '0000' is not legal in position 1 of attempt"),
+        (POSITIONS, "answer:e2e5", "checkpoint move 'e2e5' is not legal in position 1 of attempt"),
     ],
 )
 def test_invalid_checkpoint_archive_leaves_data_unchanged(
@@ -261,6 +264,8 @@ def test_invalid_checkpoint_archive_leaves_data_unchanged(
         elif change == "duplicate_slot":
             row = next(row for row in rows if row["verdict"] == "accepted")
             rows.append({**row, "id": "duplicate-slot"})
+        elif change.startswith("answer:"):
+            next(row for row in rows if row["verdict"] == "accepted")["move"] = change[7:]
         else:
             del rows[0][change]
 

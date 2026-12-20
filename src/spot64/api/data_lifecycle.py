@@ -2050,6 +2050,20 @@ def _validate_checkpoint_archive(
             and position.served_at < owner.started_at
         ):
             raise ValueError("invalid checkpoint position verdict, answer state or timestamps")
+        if position.move is not None and not _is_legal(position.position_key, position.move):
+            raise ValueError(
+                f"checkpoint move {position.move!r} is not legal in position "
+                f"{position.position} of attempt {position.attempt_id}"
+            )
+
+
+def _is_legal(position_key: str, uci: str) -> bool:
+    """Whether ``uci`` is a move the answer route would store in this position."""
+    board, _ = chess.Board.from_epd(position_key)
+    try:
+        return chess.Move.from_uci(uci) in board.legal_moves
+    except ValueError:
+        return False
 
 
 def _is_position_key(key: str) -> bool:
