@@ -460,6 +460,66 @@ def test_a_path_update_interrupts_an_open_attempt_and_keeps_its_positions_seen(
     assert again["current"]["page_id"] == "check-c2"
 
 
+def stored(db_session: Session, attempt: dict[str, Any], position: int) -> CheckpointPosition:
+    return db_session.exec(
+        select(CheckpointPosition).where(
+            CheckpointPosition.attempt_id == attempt["id"],
+            CheckpointPosition.position == position,
+        )
+    ).one()
+
+
+def test_an_answer_stored_in_another_position_than_its_page_reads_on_its_own_board(
+    client: TestClient, manager: Manager, db_session: Session
+) -> None:
+    owner = register(client, "path-importer")
+    opened(client, owner)
+    attempt = start(client, owner, "check")
+    answer(client, owner, attempt, "e1e2")
+    # An imported archive can store a position other than its page's, with a move legal there.
+    row = stored(db_session, attempt, 0)
+    row.position_key, row.move = EXAMPLE.removesuffix(" 0 1"), "a1a8"
+    db_session.add(row)
+    db_session.commit()
+
+    response = client.get(f"{BASE}/attempts/{attempt['id']}", headers=owner)
+    assert response.status_code == 200, response.text
+    first = response.json()["answered"][0]
+    assert first["fen"] == EXAMPLE and first["title"] == "check-c0"
+    assert first["move"] == {"move": "a1a8", "san": "Ra8+"}
+    assert first["accepted"] == [] and first["explanation"] is None
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"position_key": EXAMPLE.removesuffix(" 0 1")}, {"page_id": "check-missing"}],
+    ids=["another position", "missing page"],
+)
+def test_an_open_attempt_whose_position_is_not_in_the_path_ends_as_interrupted(
+    client: TestClient, manager: Manager, db_session: Session, change: dict[str, str]
+) -> None:
+    owner = register(client, "path-importer")
+    opened(client, owner)
+    attempt = start(client, owner, "check")
+    row = stored(db_session, attempt, 0)
+    for field, value in change.items():
+        setattr(row, field, value)
+    db_session.add(row)
+    db_session.commit()
+
+    response = client.post(
+        f"{BASE}/attempts/{attempt['id']}/answers",
+        json={"position": 0, "move": "e1e2"},
+        headers=owner,
+    )
+    assert response.status_code == 409
+    assert "not in the installed path" in response.json()["detail"]
+    assert client.get(f"{BASE}/attempts/{attempt['id']}", headers=owner).json()["state"] == (
+        "interrupted"
+    )
+    assert start(client, owner, "check")["state"] == "open"
+
+
 def test_a_unit_with_too_few_confirmed_positions_cannot_start(
     client: TestClient, manager: Manager
 ) -> None:

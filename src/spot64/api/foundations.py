@@ -72,6 +72,9 @@ router = APIRouter(prefix="/v1/foundations", tags=["foundations"])
 JUDGE_TIMEOUT_S = 120
 REPLY_NODES = 1_000_000
 INTERRUPTED = "The path was updated while this checkpoint was open, so it ended without a result."
+NOT_IN_PATH = (
+    "This checkpoint's positions are not in the installed path, so it ended without a result."
+)
 NOT_OPENED = "Open the foundations path first."
 # A check that failed or could not run, such as one a restart interrupted, runs again on opening.
 RETRY_STATES = frozenset({"failed", "unavailable"})
@@ -530,12 +533,25 @@ def _san(board: chess.Board, uci: str) -> CheckpointMoveRead:
     return CheckpointMoveRead(move=uci, san=board.san(chess.Move.from_uci(uci)))
 
 
+def _page(
+    row: CheckpointPosition, document: UnitCoursePackDocument | None
+) -> UnitLessonPage | None:
+    """The row's page, while the path still has it in the position the row stored.
+
+    Spot64 stores the page's own position; a page in another position, which only an
+    imported archive can bring, is treated as one the path no longer has.
+    """
+    found = None if document is None else find_page(document, row.page_id)
+    if found is None or not isinstance(found[1], UnitLessonPage):
+        return None
+    return found[1] if position_key(found[1].fen) == row.position_key else None
+
+
 def _position_read(
     row: CheckpointPosition, document: UnitCoursePackDocument | None
 ) -> CheckpointPositionRead:
     """A stored position, with its page's text while the path still has that page."""
-    found = None if document is None else find_page(document, row.page_id)
-    page = found[1] if found is not None and isinstance(found[1], UnitLessonPage) else None
+    page = _page(row, document)
     fen = page.fen if page is not None else f"{row.position_key} 0 1"
     board = chess.Board(fen)
     answered = row.move is not None
@@ -799,10 +815,14 @@ async def answer_position(
     ):
         raise HTTPException(status_code=409, detail=INTERRUPTED)
     row = _current(attempt, body, session)
-    found = find_page(_document(pack), row.page_id)
-    if found is None or not isinstance(found[1], UnitLessonPage):
-        raise RuntimeError("A drawn position is always in the path it was drawn from")
-    page = found[1]
+    page = _page(row, _document(pack))
+    if page is None:
+        # Only an imported attempt can hold a position the path does not: it ends as a
+        # path update ends one, so the unit can start again.
+        attempt.state, attempt.finished_at = "interrupted", _now()
+        session.add(attempt)
+        session.commit()
+        raise HTTPException(status_code=409, detail=NOT_IN_PATH)
     board = chess.Board(page.fen)
     move = chess.Move.from_uci(body.move)
     if move not in board.legal_moves:

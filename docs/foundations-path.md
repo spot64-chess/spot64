@@ -54,4 +54,6 @@ Checkpoint records never update a skill estimate. The unit, page and pack IDs re
 
 Player exports from archive version 2 on include `checkpoint_attempts` and `checkpoint_positions`. Earlier versions that check the archive format refuse format 2 and later by name instead of silently dropping checkpoint progress. Earlier archives still import ([player archive versions](player-archive.md#versions)). The path file itself is not included in the archive, just as lesson pack files are not included.
 
+An imported position whose page the installed path no longer has, or has in another position, is shown on its own board, without the page's text, accepted moves or explanation. If an open attempt holds such a position, it ends as interrupted when you next answer, as it does after a path update, and you can start the unit again.
+
 Deleting your player data or using **Reset learning progress** removes both kinds of checkpoint records.
