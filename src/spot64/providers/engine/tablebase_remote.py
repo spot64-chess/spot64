@@ -85,7 +85,18 @@ def lookup_online(board: chess.Board, client: httpx.Client) -> Probe:
         return NoExactResult("lookup_failed")
     if dtz <= 0 if outcome.startswith("win") else dtz > 0:
         return NoExactResult("lookup_failed")
-    return seventy_five_move_limit(dtz, board.halfmove_clock) or ExactResult(outcome, abs(dtz))
+    # The same distance when the service knows it is not rounded, else null.
+    precise = body.get("precise_dtz")
+    if precise is not None and (
+        not isinstance(precise, int) or isinstance(precise, bool) or (precise > 0) != (dtz > 0)
+    ):
+        return NoExactResult("lookup_failed")
+    limited = (
+        seventy_five_move_limit(dtz, board.halfmove_clock)
+        if precise is None
+        else seventy_five_move_limit(precise, board.halfmove_clock, rounded=False)
+    )
+    return limited or ExactResult(outcome, abs(dtz))
 
 
 def online_tables_client() -> httpx.Client:

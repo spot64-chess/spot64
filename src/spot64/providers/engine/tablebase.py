@@ -117,18 +117,19 @@ def seventy_five_move_draw(board: chess.Board) -> bool:
     )
 
 
-def seventy_five_move_limit(dtz: int, clock: int) -> Probe | None:
+def seventy_five_move_limit(dtz: int, clock: int, *, rounded: bool = True) -> Probe | None:
     """The result when the seventy-five-move rule decides a win or loss, else None.
 
-    The next capture or pawn move must come by ply 150. The distance can be one
-    ply short; past 100 it may count a later phase's 100 plies, so its shortest
-    reading is 100 less.
+    The next capture or pawn move must come by ply 150. A rounded distance can
+    be one ply short; past 100 a distance may count a later phase's 100 plies,
+    so its shortest reading is 100 less and the longer one may still be meant.
     """
     distance = abs(dtz)
-    shortest = distance - FIFTY_MOVE_PLIES if distance > FIFTY_MOVE_PLIES else distance
+    later_phase = distance > FIFTY_MOVE_PLIES
+    shortest = distance - FIFTY_MOVE_PLIES if later_phase else distance
     if clock + shortest > SEVENTY_FIVE_MOVE_PLIES:
         return _DRAW
-    if clock + shortest == SEVENTY_FIVE_MOVE_PLIES:
+    if clock + shortest == SEVENTY_FIVE_MOVE_PLIES and (rounded or later_phase):
         return _NEAR_SEVENTY_FIVE
     return None
 

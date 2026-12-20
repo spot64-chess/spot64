@@ -22,6 +22,7 @@ from spot64.providers.engine.tablebase import (
     other_side,
     reload_installed_tables,
     seventy_five_move_draw,
+    seventy_five_move_limit,
     table_directories,
 )
 
@@ -293,6 +294,15 @@ def test_the_seventy_five_move_limit_by_distance_and_clock(
     wdl: int, dtz: int, clock: int, expected: ExactResult | NoExactResult
 ) -> None:
     assert apply_halfmove_clock(wdl, dtz, clock) == expected
+
+
+def test_an_unrounded_distance_decides_the_ply_at_150() -> None:
+    assert seventy_five_move_limit(1, 149, rounded=False) is None
+    assert seventy_five_move_limit(2, 149, rounded=False) == ExactResult("draw", None)
+    # Past 100 the distance may still mean a later phase's longer count.
+    assert seventy_five_move_limit(120, 130, rounded=False) == NoExactResult(
+        "near_seventy_five_move_limit"
+    )
 
 
 def test_moves_are_judged_for_the_player_making_them(tables: EndgameTables) -> None:

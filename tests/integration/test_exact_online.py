@@ -198,12 +198,17 @@ def test_an_unusable_answer_shows_no_result(
 
 
 @pytest.mark.parametrize(
-    ("dtz", "status", "before"),
+    ("dtz", "precise", "status", "before"),
     [
         # 130 plies played: the win needs its next capture or pawn move by ply 150.
-        (19, 200, {"outcome": "win_but_claimable_draw", "plies_to_zeroing": 19}),
-        (20, 422, None),
-        (21, 200, {"outcome": "draw", "plies_to_zeroing": None}),
+        (19, None, 200, {"outcome": "win_but_claimable_draw", "plies_to_zeroing": 19}),
+        # A rounded 20 may be 21; an unrounded one lands on ply 150.
+        (20, None, 422, None),
+        (20, 20, 200, {"outcome": "win_but_claimable_draw", "plies_to_zeroing": 20}),
+        (20, 21, 200, {"outcome": "draw", "plies_to_zeroing": None}),
+        (21, None, 200, {"outcome": "draw", "plies_to_zeroing": None}),
+        # A distance with the wrong sign is not trusted.
+        (20, -20, 502, None),
     ],
 )
 def test_an_online_answer_gets_the_seventy_five_move_rule(
@@ -211,6 +216,7 @@ def test_an_online_answer_gets_the_seventy_five_move_rule(
     db_session: Session,
     service: Callable[[Handler], Service],
     dtz: int,
+    precise: int | None,
     status: int,
     before: dict[str, object] | None,
 ) -> None:
@@ -218,7 +224,7 @@ def test_an_online_answer_gets_the_seventy_five_move_rule(
         lambda request: httpx.Response(
             200,
             json=(
-                {"category": "cursed-win", "dtz": dtz}
+                {"category": "cursed-win", "dtz": dtz, "precise_dtz": precise}
                 if chess.Board(request.url.params["fen"]).turn == chess.WHITE
                 else {"category": "draw", "dtz": 0}
             ),
@@ -228,9 +234,9 @@ def test_an_online_answer_gets_the_seventy_five_move_rule(
     game, auth = _game(client, db_session, fen, ["a1a2"])
     response = client.post(f"/v1/games/{game.id}/review/1/exact-online", headers=auth)
     assert response.status_code == status, response.text
-    if before is None:
+    if status == 422:
         assert response.json()["detail"]["code"] == "exact_online_near_seventy_five_move_limit"
-    else:
+    elif before is not None:
         assert response.json()["before"] == before
 
 
