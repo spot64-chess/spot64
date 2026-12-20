@@ -7,24 +7,18 @@ import type { components, paths } from './schema.gen';
 
 type Schemas = components['schemas'];
 
-/**
- * A mark the board draws. The server's presentation commands (SPEC.md section 5) are one kind; the client
- * also draws marks of its own, so the command is any string and every target field is optional.
- */
-export interface Visualization {
-  command: string;
-  description: string;
-  origin?: string;
-  target?: string;
-  square?: string;
-  squares?: string[];
-  moves?: string[];
-  piece?: string;
-  fen_a?: string;
-  fen_b?: string;
-  /** Client only: the mark pulses briefly when it appears, unless reduced motion is on. */
+/** A presentation command the server sends (SPEC.md section 5): one variant per `command`, with its own fields. */
+export type BoardCommand = Schemas['PositionInsight']['visualizations'][number];
+
+/** A mark the client builds itself: square highlights or piece rings on several squares at once, which may pulse. */
+export type ClientMark = Omit<Schemas['HighlightRegionCommand'], 'command'> & {
+  command: 'highlight_square' | 'highlight_piece';
+  /** The mark pulses briefly when it appears, unless reduced motion is on. */
   pulse?: boolean;
-}
+};
+
+/** A mark the board draws: a server command or one of the client's own. */
+export type Visualization = BoardCommand | ClientMark;
 
 export type PositionInsightRequest = Schemas['PositionInsightRequest'];
 

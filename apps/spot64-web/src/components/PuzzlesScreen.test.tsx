@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Chess } from 'chess.js';
 import { PuzzlesScreen } from './PuzzlesScreen';
 import { ApiClient, PuzzleConflictError } from '../api/client';
-import type { PuzzleDailyRead, PuzzleMoveExplanationRead, PuzzleRunRead, PuzzleStartRead, Visualization } from '../api/types';
+import type { BoardCommand, PuzzleDailyRead, PuzzleMoveExplanationRead, PuzzleRunRead, PuzzleStartRead, Visualization } from '../api/types';
 import type * as ClientModule from '../api/client';
 import type * as PuzzleImportModule from './PuzzleImport';
 import { VisualizationDescriptions } from './BoardVisualizations';
@@ -260,7 +260,7 @@ describe('PuzzlesScreen server-authoritative practice', () => {
   });
 
   it('keeps hint-three source annotations free of engine-quality claims', async () => {
-    const visualizations = [{ command: 'draw_arrow', description: 'Source continuation: e5.', origin: 'e7', target: 'e5' }];
+    const visualizations: BoardCommand[] = [{ command: 'draw_arrow', description: 'Source continuation: e5.', origin: 'e7', target: 'e5' }];
     await mount(run({ hint_step: 3, hints: [{
       step: 3, fen: SETUP,
       candidates: [{ number: 1, move: 'e7e5', san: 'e5', line: ['e7e5', 'g1f3'], reasons: [], fallback: false, visualizations }],
@@ -669,7 +669,7 @@ describe('interactive puzzle review', () => {
     await move('a7a6');
     const attempted = afterMove(SETUP, 'a7a6');
     expect(screen.getByText('Explaining the move counts as using a hint.')).toBeVisible();
-    const visualizations: Visualization[] = [{ command: 'draw_arrow', origin: 'g1', target: 'f3', description: 'Opponent reply: Nf3.' }];
+    const visualizations: BoardCommand[] = [{ command: 'draw_arrow', origin: 'g1', target: 'f3', description: 'Opponent reply: Nf3.' }];
     vi.mocked(ApiClient.explainPuzzleMove).mockResolvedValue({
       run: run({ wrong_attempts: 1, revision: 2, hint_step: 3 }), move: 'a7a6',
       fen_before: SETUP, fen_after: attempted, verdict: 'alternative',
@@ -747,7 +747,7 @@ describe('interactive puzzle review', () => {
     vi.mocked(ApiClient.submitPuzzleMove).mockResolvedValue(run({ wrong_attempts: 1, revision: 1 }));
     await move('a7a6');
     expectBoard(afterMove(SETUP, 'a7a6'), true);
-    const hint = { step: 1 as const, text: 'Inspect the central pawns.', visualizations: [{ command: 'highlight_square' as const, squares: ['e7'], description: 'Consider your pawn.' }] };
+    const hint = { step: 1 as const, text: 'Inspect the central pawns.', visualizations: [{ command: 'highlight_square' as const, square: 'e7', description: 'Consider your pawn.' }] };
     vi.mocked(ApiClient.revealPuzzleHint).mockResolvedValue(run({ wrong_attempts: 1, revision: 2, hint_step: 1, hints: [hint] }));
     fireEvent.click(screen.getByRole('button', { name: 'Show hint' }));
     await waitFor(() => expectBoard(SETUP));
