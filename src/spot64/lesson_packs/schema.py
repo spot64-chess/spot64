@@ -219,8 +219,15 @@ def _spdx_expression(value: str) -> str:
     return value
 
 
+def _uci_move(value: str) -> str:
+    # The pattern lets this one shape through, and no board can read it as a move.
+    if value[:2] == value[2:4]:
+        raise ValueError(f"{value} is not a move: it starts and ends on the same square")
+    return value
+
+
 Licence = Annotated[Text, AfterValidator(_spdx_expression)]
-Uci = Annotated[str, Field(pattern=r"^[a-h][1-8][a-h][1-8][qrbn]?$")]
+Uci = Annotated[str, Field(pattern=r"^[a-h][1-8][a-h][1-8][qrbn]?$"), AfterValidator(_uci_move)]
 
 
 class _Strict(BaseModel):

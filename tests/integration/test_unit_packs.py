@@ -100,6 +100,20 @@ def test_a_checkpoint_explanation_the_board_contradicts_is_listed_by_number(
     }
 
 
+def test_a_pack_with_a_move_that_goes_nowhere_is_refused_naming_the_answer(
+    client: TestClient,
+) -> None:
+    owner = register(client, "unit-nowhere")
+    value = course()
+    value["chapters"][0]["pages"][2]["answers"] = [{"id": "up", "move": "e1e1"}]
+    response = client.post("/v1/lesson-packs", content=raw(value), headers=owner)
+    assert response.status_code == 422, response.text
+    detail = response.json()["detail"]
+    assert "chapters.0.pages.2.lesson.answers.0.move" in detail
+    assert "e1e1 is not a move: it starts and ends on the same square" in detail
+    assert client.get("/v1/lesson-packs", headers=owner).json() == []
+
+
 def test_checkpoint_positions_are_checked_but_never_listed_or_opened(client: TestClient) -> None:
     owner = register(client, "unit-hider")
     value = course()
