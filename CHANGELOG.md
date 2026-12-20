@@ -112,6 +112,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- Importing a player archive whose checkpoint answer is not a legal move in its position, such as `e1e1`, is refused with a message naming the position, instead of importing an attempt whose page then fails to open ([player archive](docs/player-archive.md)).
 - A lesson pack's opponent reply that castles written king onto rook (`e8h8`) is verified again, and an answer written that way is rejected with a reason naming the form a player's move uses, `e1g1`, instead of "illegal" ([lesson packs](docs/lesson-packs.md#format-2-courses)).
 - A checkpoint answer posted as a move that starts and ends on the same square, such as `e1e1`, is refused with a message instead of an error, and the position can still be answered. A lesson pack added before such moves were refused, checked again, rejects only the lesson with that move instead of failing the whole pack.
 - A lesson pack with a move that starts and ends on the same square, such as `e1e1`, is refused when it is added, naming the answer, instead of being accepted and then failing the whole pack's check ([lesson packs](docs/lesson-packs.md#format-2-courses)).
