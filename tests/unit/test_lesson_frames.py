@@ -34,7 +34,6 @@ from spot64.explanations.factor_facts import (
 )
 from spot64.explanations.factors import evaluate_factors
 from spot64.explanations.facts import MAX_LINE_PLIES, build_narrator_facts
-from spot64.explanations.lesson_frame_proofs import LessonFrameEvidence, SentencePremise
 from spot64.explanations.lesson_frames import (
     LessonFrameOffer,
     LessonFrameOffers,
@@ -172,30 +171,42 @@ def test_score_and_factor_proofs_bind_their_sources_and_both_moments(capture) ->
     selected = [frames[key].id for key in ("D3", "M1", "M3", "E1", "E2b", "E4", "F1")]
     result = render_lesson_frame_choice({"frames": selected, "opener": None}, offers)
     proofs = result.evidence()
-    assert all(isinstance(proof, LessonFrameEvidence) for proof in proofs)
     _, played, best, change, after_score, best_score, before_factor = proofs
     assert played.moves == ["g1f3"] and best.moves == ["c1g5"]
-    assert isinstance(change, LessonFrameEvidence)
-    assert [(p.source, p.moment, p.moves) for p in change.premises] == [
+    frame_proofs = dict(zip(("change", "after", "best", "factor"), result.proofs[3:], strict=True))
+    assert [(p.source, p.moment, p.moves) for p in frame_proofs["change"].premises] == [
         ("reply_pass", "after", ("g1f3",)),
         ("fast_pass", "before", ()),
     ]
-    assert isinstance(after_score, LessonFrameEvidence)
-    assert isinstance(best_score, LessonFrameEvidence)
-    assert [(p.source, p.moves) for p in after_score.premises] == [("reply_pass", ("g1f3",))]
-    assert [(p.source, p.moves) for p in best_score.premises] == [("fast_pass", ("c1g5",))]
-    assert isinstance(before_factor, LessonFrameEvidence)
+    assert [(p.source, p.moves) for p in frame_proofs["after"].premises] == [
+        ("reply_pass", ("g1f3",))
+    ]
+    assert [(p.source, p.moves) for p in frame_proofs["best"].premises] == [
+        ("fast_pass", ("c1g5",))
+    ]
     assert "at ply 2" in before_factor.text.lower()
-    assert [(p.moment, p.moves) for p in before_factor.premises] == [
+    factor = frame_proofs["factor"].premises
+    assert [(p.moment, p.moves) for p in factor] == [
         ("played_quiet", ("g1f3", "g5g2")),
         ("before_quiet", ()),
     ]
-    assert before_factor.premises[0].source == before_factor.premises[1].source != "fast_pass"
-    assert LessonFrameEvidence.model_validate_json(best_score.model_dump_json()) == best_score
-    illegal = SentencePremise(source="played_move", moment="played", moves=("e8e7",))
-    with pytest.raises(ValidationError):
-        LessonFrameEvidence.model_validate(
-            best_score.model_dump() | {"premises": (best_score.premises[0], illegal)}
+    assert factor[0].source == factor[1].source != "fast_pass"
+    # A sentence with more than its own proof sends each premise as a line or a fact.
+    assert [(p.text, p.kind, p.moves) for p in change.premises] == [
+        ("The score after your move", "line", ["g1f3"]),
+        ("The score before your move", "fact", []),
+    ]
+    assert change.premises[1].detail == "The engine’s score before your move: +8.50 pawns."
+    assert [(p.text, p.moves) for p in before_factor.premises] == [
+        ("The factors after your move", ["g1f3", "g5g2"]),
+        ("The factors before your move", []),
+    ]
+    assert after_score.premises == [] and best_score.premises == []
+    assert SentenceEvidence.model_validate_json(change.model_dump_json()) == change
+    illegal = change.premises[0].model_dump() | {"moves": ["e8e7"]}
+    with pytest.raises(ValidationError, match="illegal uci"):
+        SentenceEvidence.model_validate(
+            change.model_dump() | {"premises": [illegal, change.premises[1].model_dump()]}
         )
 
 
@@ -706,14 +717,19 @@ async def test_all_fixture_sentences_have_replayable_or_non_chess_proofs() -> No
                 sentence_evidence = result.evidence()
                 assert sentence_evidence[0].kind == "advice" and sentence_evidence[0].moves == []
                 assert result.explanation.text == " ".join(p.text for p in sentence_evidence)
-                for claim, proof in zip(
-                    result.explanation.claims[1:], sentence_evidence[1:], strict=True
+                for claim, proof, frame_proof in zip(
+                    result.explanation.claims[1:],
+                    sentence_evidence[1:],
+                    result.proofs[1:],
+                    strict=True,
                 ):
-                    assert isinstance(proof, LessonFrameEvidence)
                     assert claim.text == proof.text
                     assert claim.evidence_ref in diagnosis.evidence_refs
                     assert claim.line[: len(proof.moves)] == tuple(proof.moves)
-                    for premise in proof.premises:
+                    assert len(proof.premises) == (len(frame_proof.premises) > 1) * len(
+                        frame_proof.premises
+                    )
+                    for premise in frame_proof.premises:
                         assert len(premise.moves) <= MAX_LINE_PLIES
                         assert claim.line[: len(premise.moves)] == premise.moves
                         replay = chess.Board(proof.origin_fen or board.fen())

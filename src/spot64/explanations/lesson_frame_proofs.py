@@ -1,11 +1,9 @@
-"""In-memory lesson frame witnesses; existing saved sentence evidence is unchanged."""
+"""In-memory lesson frame witnesses; saved lessons keep only the display proof."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal, Self
 
-import chess
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict
 
 from spot64.explanations.sentence_evidence import SentenceEvidence, SentenceProof
 
@@ -18,27 +16,41 @@ class SentencePremise(BaseModel):
     source: str
     moment: str
     moves: tuple[str, ...] = ()
+    # What a fact premise states, when its label alone does not say it.
+    detail: str | None = None
 
 
-class LessonFrameEvidence(SentenceEvidence):
-    """A usual display proof plus all premises (not a fabricated composite line)."""
+# Score premises come from the searches that scored a position.
+_SCORE_SOURCES = {"fast_pass", "reply_pass"}
+_SCORE_LABELS = {
+    "before": "The score before your move",
+    "after": "The score after your move",
+    "best": "The score after the engine’s preferred move",
+}
+_LABELS = {
+    "played": "Your move",
+    "best": "The engine’s preferred move",
+    "continuation": "The engine’s line",
+    "before": "The position before your move",
+    "played_quiet": "The factors after your move",
+    "before_quiet": "The factors before your move",
+    "best_quiet": "The factors after the engine’s preferred move",
+    "lesson": "The diagnosis",
+    "material_end": "The material at the end of the line",
+    "local_exchange": "The exchange",
+    "full_reply_material": "The full reply",
+    "opponent_mate": "The mating line",
+}
 
-    schema_version: Literal["lesson-frame-proof/2"] = "lesson-frame-proof/2"
-    premises: tuple[SentencePremise, ...]
 
-    @model_validator(mode="after")
-    def validate_premises(self) -> Self:
-        if not self.premises or self.kind not in ("line", "fact"):
-            raise ValueError("Frame evidence needs at least one factual premise")
-        primary = tuple(self.moves)
-        if not any(premise.moves == primary for premise in self.premises):
-            raise ValueError("The display proof must be one of the premises")
-        for prefix in {premise.moves for premise in self.premises} - {primary, ()}:
-            board = chess.Board(self.origin_fen)
-            for uci in prefix:
-                if not board.push_uci(uci):
-                    raise ValueError("Null moves cannot be replayed")
-        return self
+def premise_label(premise: SentencePremise) -> str:
+    """The plain name of a premise's moment; an unknown moment is an error."""
+    if premise.source in _SCORE_SOURCES and premise.moment in _SCORE_LABELS:
+        return _SCORE_LABELS[premise.moment]
+    _, _, ply = premise.moment.partition(":ply:")
+    if ply:
+        return f"The engine’s line to ply {ply}"
+    return _LABELS[premise.moment]
 
 
 @dataclass(frozen=True)
@@ -47,20 +59,42 @@ class LessonFrameProof(SentenceProof):
 
     premises: tuple[SentencePremise, ...] = ()
 
+    def premise_evidence(self, fen: str) -> list[SentenceEvidence]:
+        """Each premise as its own line or fact from the lesson's position.
+
+        None when the display proof is the only premise.
+        """
+        if len(self.premises) < 2:
+            return []
+        return [
+            SentenceEvidence(
+                text=premise_label(premise),
+                kind="line" if premise.moves else "fact",
+                detail=premise.detail
+                if premise.moves
+                else premise.detail or premise_label(premise),
+                origin_fen=fen,
+                moves=list(premise.moves),
+            )
+            for premise in self.premises
+        ]
+
     def evidence(self, fen: str, line: Sequence[str]) -> SentenceEvidence:
         if self.through == "advice":
             return SentenceEvidence.advice(self.text)
         if self.through is None or not 0 <= self.through <= len(line):
             raise ValueError("A frame's display proof must be a prefix of its claim line")
+        if not self.premises:
+            raise ValueError("Frame evidence needs at least one factual premise")
         if any(tuple(line[: len(p.moves)]) != p.moves for p in self.premises):
             raise ValueError("A frame's premises must share one replay")
         display = line[: self.through]
-        return LessonFrameEvidence(
+        return SentenceEvidence(
             text=self.text,
             kind="line" if display else "fact",
             detail=self.detail or (None if display else self.text),
             origin_fen=fen,
             moves=list(display),
             squares=[] if display else list(self.squares),
-            premises=self.premises,
+            premises=self.premise_evidence(fen),
         )

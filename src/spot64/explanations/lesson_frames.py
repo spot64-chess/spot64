@@ -197,8 +197,10 @@ class RenderedLessonFrames:
         ]
 
 
-def _premise(source: str, moment: str, moves: tuple[str, ...] = ()) -> SentencePremise:
-    return SentencePremise(source=source, moment=moment, moves=moves)
+def _premise(
+    source: str, moment: str, moves: tuple[str, ...] = (), *, detail: str | None = None
+) -> SentencePremise:
+    return SentencePremise(source=source, moment=moment, moves=moves, detail=detail)
 
 
 def _played(c: _Context) -> SentencePremise:
@@ -307,7 +309,9 @@ def _score(c: _Context, moment: _ScoreMoment) -> tuple[str, SentencePremise] | N
     value = evaluation_value(score, side="you", other="your opponent")
     if value is None or moment == "best" and score.source != "fast_pass":
         return None
-    return value, _premise(score.source, moment, prefix)
+    # The score before the move is a fact of the lesson's position, named with its value.
+    detail = f"The engine’s score before your move: {value}." if moment == "before" else None
+    return value, _premise(score.source, moment, prefix, detail=detail)
 
 
 def _score_at(c: _Context, moment: _ScoreMoment) -> Iterator[_Binding]:
