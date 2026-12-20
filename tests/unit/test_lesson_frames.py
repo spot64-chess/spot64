@@ -196,7 +196,10 @@ def test_score_and_factor_proofs_bind_their_sources_and_both_moments(capture) ->
         ("The score after your move", "line", ["g1f3"]),
         ("The score before your move", "fact", []),
     ]
-    assert change.premises[1].detail == "The engine’s score before your move: +8.50 pawns."
+    assert [p.detail for p in change.premises] == [
+        "The engine’s score after your move: -0.40 pawns.",
+        "The engine’s score before your move: +8.50 pawns.",
+    ]
     assert [(p.text, p.moves) for p in before_factor.premises] == [
         ("The factors after your move", ["g1f3", "g5g2"]),
         ("The factors before your move", []),
@@ -208,6 +211,47 @@ def test_score_and_factor_proofs_bind_their_sources_and_both_moments(capture) ->
         SentenceEvidence.model_validate(
             change.model_dump() | {"premises": [illegal, change.premises[1].model_dump()]}
         )
+
+
+@pytest.mark.parametrize(
+    ("updates", "source"),
+    [
+        # Without the reply score, a mate-source line starting with the move scores it.
+        (
+            {"mate_source_multipv": [{"pv": ["g1f3", "g5g2"], "score_mate": -1}]},
+            "mate_source_pass",
+        ),
+        # Without either source score, the line pass scores both positions.
+        ({"fast_score_cp": None, "fast_score_mate": None}, "line_pass"),
+    ],
+)
+def test_a_score_from_any_search_names_its_premise_as_a_score(
+    capture: tuple[Diagnosis, list[Evidence]], updates: dict[str, Any], source: str
+) -> None:
+    diagnosis, evidence = capture
+    after = chess.Board(_FEN)
+    after.push_uci("g1f3")
+    # Side-to-move scores: +8.50 for you before Nf3, +0.40 for your opponent after it.
+    line_scores = [{"fen": _FEN, "score_cp": 850}, {"fen": after.fen(), "score_cp": 40}]
+    evidence = _with_payload(
+        diagnosis,
+        evidence,
+        reply_score_cp=None,
+        reply_score_mate=None,
+        line_evaluations=line_scores,
+        **updates,
+    )
+    offers = build_lesson_frame_offers(diagnosis, evidence, _FEN, limit=100)
+    change = next(frame for frame in offers.frames if frame.code == "E1")
+    chosen = [offers.detector_lead_id, change.id]
+    result = render_lesson_frame_choice({"frames": chosen, "opener": None}, offers)
+    assert source in {p.source for p in result.proofs[-1].premises}
+    sentence = result.evidence()[-1]
+    assert [(p.text, p.kind) for p in sentence.premises] == [
+        ("The score after your move", "line"),
+        ("The score before your move", "fact"),
+    ]
+    assert all(p.detail and p.detail.startswith("The engine’s score ") for p in sentence.premises)
 
 
 def test_events_do_not_borrow_a_capture_or_mover(capture) -> None:

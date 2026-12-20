@@ -16,12 +16,12 @@ class SentencePremise(BaseModel):
     source: str
     moment: str
     moves: tuple[str, ...] = ()
-    # What a fact premise states, when its label alone does not say it.
+    # What a premise states, when its label alone does not say it.
     detail: str | None = None
+    # An engine score of a position, from whichever search scored it.
+    score: bool = False
 
 
-# Score premises come from the searches that scored a position.
-_SCORE_SOURCES = {"fast_pass", "reply_pass"}
 _SCORE_LABELS = {
     "before": "The score before your move",
     "after": "The score after your move",
@@ -45,7 +45,7 @@ _LABELS = {
 
 def premise_label(premise: SentencePremise) -> str:
     """The plain name of a premise's moment; an unknown moment is an error."""
-    if premise.source in _SCORE_SOURCES and premise.moment in _SCORE_LABELS:
+    if premise.score:
         return _SCORE_LABELS[premise.moment]
     _, _, ply = premise.moment.partition(":ply:")
     if ply:

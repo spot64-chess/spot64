@@ -198,9 +198,14 @@ class RenderedLessonFrames:
 
 
 def _premise(
-    source: str, moment: str, moves: tuple[str, ...] = (), *, detail: str | None = None
+    source: str,
+    moment: str,
+    moves: tuple[str, ...] = (),
+    *,
+    detail: str | None = None,
+    score: bool = False,
 ) -> SentencePremise:
-    return SentencePremise(source=source, moment=moment, moves=moves, detail=detail)
+    return SentencePremise(source=source, moment=moment, moves=moves, detail=detail, score=score)
 
 
 def _played(c: _Context) -> SentencePremise:
@@ -291,6 +296,11 @@ def _later_events(c: _Context, *, after_played: bool) -> Iterator[_Binding]:
 
 
 _ScoreMoment = Literal["before", "after", "best"]
+_SCORE_WHEN: dict[_ScoreMoment, str] = {
+    "before": "before your move",
+    "after": "after your move",
+    "best": "after the engine’s preferred move",
+}
 
 
 def _score(c: _Context, moment: _ScoreMoment) -> tuple[str, SentencePremise] | None:
@@ -309,9 +319,9 @@ def _score(c: _Context, moment: _ScoreMoment) -> tuple[str, SentencePremise] | N
     value = evaluation_value(score, side="you", other="your opponent")
     if value is None or moment == "best" and score.source != "fast_pass":
         return None
-    # The score before the move is a fact of the lesson's position, named with its value.
-    detail = f"The engine’s score before your move: {value}." if moment == "before" else None
-    return value, _premise(score.source, moment, prefix, detail=detail)
+    # A score premise states its value, whichever search scored the position.
+    detail = f"The engine’s score {_SCORE_WHEN[moment]}: {value}."
+    return value, _premise(score.source, moment, prefix, detail=detail, score=True)
 
 
 def _score_at(c: _Context, moment: _ScoreMoment) -> Iterator[_Binding]:
