@@ -13,7 +13,9 @@ zero, so the board's halfmove clock is applied here with the distance to the
 next capture or pawn move (DTZ). That distance can be one ply longer than the
 table says; when the outcome depends on that ply, the result is worked out
 from the results after each legal move instead, so a position and its moves
-always agree.
+always agree. The seventy-five-move rule draws the game outright, so a clock
+of 150 is a draw, and so is a win whose next capture or pawn move cannot come
+by then.
 """
 
 from __future__ import annotations
@@ -40,6 +42,8 @@ DATA_DIRECTORY_NAME = "tablebases"
 logger = logging.getLogger(__name__)
 # The halfmove clock at which a player may claim a draw (fifty moves by each side).
 FIFTY_MOVE_PLIES = 100
+# The halfmove clock that draws the game without a claim (75 moves by each side).
+SEVENTY_FIVE_MOVE_PLIES = 150
 
 ExactOutcome = Literal["win", "win_but_claimable_draw", "draw", "loss_but_claimable_draw", "loss"]
 NoExactReason = Literal[
@@ -55,8 +59,10 @@ NoExactReason = Literal[
     "missing_table",
     # A verified table could no longer be read.
     "unreadable",
-    # The outcome depends on a ply the tables round away.
+    # The outcome depends on a ply the tables round away, at the fifty-move
+    # limit or at the seventy-five-move limit.
     "near_fifty_move_limit",
+    "near_seventy_five_move_limit",
     # An online lookup the player asked for got no usable answer.
     "lookup_failed",
 ]
@@ -94,7 +100,37 @@ class NoExactResult:
 
 Probe = ExactResult | NoExactResult
 
-_NEAR_LIMIT = NoExactResult("near_fifty_move_limit")
+_NEAR_FIFTY = NoExactResult("near_fifty_move_limit")
+_NEAR_SEVENTY_FIVE = NoExactResult("near_seventy_five_move_limit")
+_DRAW = ExactResult("draw", None)
+
+
+def seventy_five_move_draw(board: chess.Board) -> bool:
+    """Whether 75 moves by each side without a capture or pawn move drew the game.
+
+    A mate given by the 150th ply stands (FIDE 9.6.2); one at a later clock came
+    after the game was already drawn.
+    """
+    clock = board.halfmove_clock
+    return clock > SEVENTY_FIVE_MOVE_PLIES or (
+        clock == SEVENTY_FIVE_MOVE_PLIES and not board.is_checkmate()
+    )
+
+
+def seventy_five_move_limit(dtz: int, clock: int) -> Probe | None:
+    """The result when the seventy-five-move rule decides a win or loss, else None.
+
+    The next capture or pawn move must come by ply 150. The distance can be one
+    ply short; past 100 it may count a later phase's 100 plies, so its shortest
+    reading is 100 less.
+    """
+    distance = abs(dtz)
+    shortest = distance - FIFTY_MOVE_PLIES if distance > FIFTY_MOVE_PLIES else distance
+    if clock + shortest > SEVENTY_FIVE_MOVE_PLIES:
+        return _DRAW
+    if clock + shortest == SEVENTY_FIVE_MOVE_PLIES:
+        return _NEAR_SEVENTY_FIVE
+    return None
 
 
 @dataclass(frozen=True)
@@ -297,29 +333,36 @@ class EndgameTables:
 
     def _probe(self, board: chess.Board) -> Probe:
         result, wdl = self._table_result(board)
-        if result == _NEAR_LIMIT:
-            return self._from_moves(board, wdl > 0)
+        if result == _NEAR_FIFTY:
+            # A lost position has no drawing move: the defender can at best claim.
+            return self._from_moves(board, "win" if wdl > 0 else "loss_but_claimable_draw", result)
+        if result == _NEAR_SEVENTY_FIVE:
+            # The seventy-five-move rule can draw a lost position outright.
+            return self._from_moves(board, "win" if wdl > 0 else "draw", result)
         return result
 
     def probe_moves(self, board: chess.Board) -> dict[chess.Move, Probe]:
         """The exact result after each legal move, for the player making it."""
-        results = {}
+        results: dict[chess.Move, Probe] = {}
         with self._probe_lock:
+            if board.uci_variant == "chess" and board.is_valid() and seventy_five_move_draw(board):
+                # No move changes a game that is already drawn.
+                return dict.fromkeys(board.legal_moves, _DRAW)
             for move in board.legal_moves:
                 after = board.copy(stack=False)
                 after.push(move)
                 results[move] = other_side(self._probe(after))
         return results
 
-    def _from_moves(self, board: chess.Board, winning: bool) -> Probe:
+    def _from_moves(
+        self, board: chess.Board, best_possible: ExactOutcome, unsettled: NoExactResult
+    ) -> Probe:
         """The best result a legal move gives the side to move, judging each
         move by the tables alone; absent when one of them cannot tell."""
-        # A lost position has no drawing move: the defender can at best claim.
-        best_possible: ExactOutcome = "win" if winning else "loss_but_claimable_draw"
         # With 99 plies played, the player to move may claim a draw with any
         # move that is not a capture or pawn move, instead of playing on.
         claim = (
-            not winning
+            best_possible != "win"
             and board.halfmove_clock >= FIFTY_MOVE_PLIES - 1
             and any(not board.is_zeroing(move) for move in board.legal_moves)
         )
@@ -344,10 +387,10 @@ class EndgameTables:
             if best is None or _better(candidate, best):
                 best = candidate
         if best is not None and missing is None:
-            if claim:
-                return ExactResult(best_possible, best.plies_to_zeroing)
+            if claim and _RANK[best.outcome] < _RANK["loss_but_claimable_draw"]:
+                return ExactResult("loss_but_claimable_draw", best.plies_to_zeroing)
             return best
-        return missing or _NEAR_LIMIT
+        return missing or unsettled
 
     def _table_result(self, board: chess.Board) -> tuple[Probe, int]:
         """The tables' result with the clock applied, and their raw win/draw/loss."""
@@ -355,7 +398,10 @@ class EndgameTables:
             return NoExactResult("unreadable"), 0
         if board.uci_variant != "chess" or not board.is_valid():
             return NoExactResult("not_standard"), 0
-        # Mate ends the game before any draw claim, whatever the clock says.
+        # A drawn game needs no table, whatever the material.
+        if seventy_five_move_draw(board):
+            return _DRAW, 0
+        # Mate ends the game before any draw claim.
         if board.is_checkmate():
             return ExactResult("loss", 0), -2
         if board.castling_rights:
@@ -415,7 +461,10 @@ def _better(candidate: ExactResult, best: ExactResult) -> bool:
 
 def apply_halfmove_clock(wdl: int, dtz: int, clock: int) -> Probe:
     if wdl == 0:
-        return ExactResult("draw", None)
+        return _DRAW
+    limited = seventy_five_move_limit(dtz, clock)
+    if limited is not None:
+        return limited
     distance = abs(dtz)
     claimable: ExactOutcome = "win_but_claimable_draw" if wdl > 0 else "loss_but_claimable_draw"
     if abs(wdl) == 1:
@@ -427,7 +476,7 @@ def apply_halfmove_clock(wdl: int, dtz: int, clock: int) -> Probe:
         return ExactResult("win" if wdl > 0 else "loss", distance)
     if distance + clock > FIFTY_MOVE_PLIES:
         return ExactResult(claimable, distance)
-    return NoExactResult("near_fifty_move_limit")
+    return _NEAR_FIFTY
 
 
 def open_tables(

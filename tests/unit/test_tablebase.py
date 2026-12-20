@@ -10,6 +10,7 @@ import pytest
 from spot64.providers.engine.tablebase import (
     BUNDLED_DIRECTORY,
     FIFTY_MOVE_PLIES,
+    SEVENTY_FIVE_MOVE_PLIES,
     EndgameTables,
     ExactResult,
     NoExactResult,
@@ -20,6 +21,7 @@ from spot64.providers.engine.tablebase import (
     open_tables,
     other_side,
     reload_installed_tables,
+    seventy_five_move_draw,
     table_directories,
 )
 
@@ -94,7 +96,60 @@ def test_the_halfmove_clock_turns_a_win_into_a_claimable_draw(tables: EndgameTab
     assert isinstance(saved, ExactResult) and saved.outcome == "loss_but_claimable_draw"
 
 
-@pytest.mark.parametrize("clock", [0, 98, 99, 100])
+def test_the_seventy_five_move_rule_draws_a_win_that_comes_too_late(
+    tables: EndgameTables,
+) -> None:
+    distance = 23
+    assert tables.probe(chess.Board(ROOK_WIN)) == ExactResult("win", distance)
+    # Room for the distance plus the one ply the tables may round away.
+    latest = SEVENTY_FIVE_MOVE_PLIES - distance - 1
+    assert tables.probe(at_clock(ROOK_WIN, latest)) == ExactResult(
+        "win_but_claimable_draw", distance
+    )
+    assert tables.probe(at_clock(ROOK_WIN, latest + 1)) == NoExactResult(
+        "near_seventy_five_move_limit"
+    )
+    assert tables.probe(at_clock(ROOK_WIN, latest + 2)) == ExactResult("draw", None)
+    assert tables.probe(at_clock(ROOK_WIN, 130)) == ExactResult("draw", None)
+    # The defender is drawn outright, which beats claiming.
+    defended = tables.probe(at_clock(ROOK_LOSS, 140))
+    assert defended == ExactResult("draw", None)
+
+
+@pytest.mark.parametrize(
+    "fen",
+    [
+        ROOK_WIN,
+        # Material the tables do not hold, and castling rights.
+        "4k3/8/8/8/8/8/2PPP3/R3K3 w - - 0 1",
+        "4k3/8/8/8/8/8/8/R3K3 w Q - 0 1",
+    ],
+)
+@pytest.mark.parametrize("clock", [150, 151, 400])
+def test_a_game_drawn_by_seventy_five_moves_stays_drawn(
+    tables: EndgameTables, fen: str, clock: int
+) -> None:
+    board = at_clock(fen, clock)
+    assert tables.probe(board) == ExactResult("draw", None)
+    moves = tables.probe_moves(board)
+    assert set(moves) == set(board.legal_moves)
+    assert set(moves.values()) == {ExactResult("draw", None)}
+
+
+def test_a_mate_by_the_150th_ply_stands_and_a_later_one_does_not(
+    tables: EndgameTables,
+) -> None:
+    mate = chess.Move.from_uci("h2h8")
+    mated = at_clock("k7/8/1K6/8/8/8/7Q/8 w - - 0 1", 149)
+    mated.push(mate)
+    assert mated.halfmove_clock == SEVENTY_FIVE_MOVE_PLIES and mated.is_checkmate()
+    assert not seventy_five_move_draw(mated)
+    assert tables.probe(mated) == ExactResult("loss", 0)
+    mated.halfmove_clock = SEVENTY_FIVE_MOVE_PLIES + 1
+    assert tables.probe(mated) == ExactResult("draw", None)
+
+
+@pytest.mark.parametrize("clock", [0, 98, 99, 100, 149])
 def test_mate_ends_the_game_before_any_draw_claim(tables: EndgameTables, clock: int) -> None:
     # White mates with Qh8; nothing the clock says lets Black claim a draw first.
     board = at_clock("k7/8/1K6/8/8/8/7Q/8 w - - 0 1", clock)
@@ -158,7 +213,7 @@ def test_exact_results_near_the_limit_never_contradict_their_moves(
     pieces = "QRBNPqrbnp"
     sample = random.Random(484)
     checked = 0
-    while checked < 40:
+    while checked < 80:
         board = chess.Board(None)
         squares = sample.sample(range(64), 4)
         board.set_piece_at(squares[0], chess.Piece(chess.KING, chess.WHITE))
@@ -171,17 +226,25 @@ def test_exact_results_near_the_limit_never_contradict_their_moves(
         start = tables.probe(board)
         if not isinstance(start, ExactResult) or start.plies_to_zeroing is None:
             continue
-        # Clocks around the one where the tables' rounding decides the outcome.
+        # Clocks around the ones where the tables' rounding decides the outcome.
         distance = start.plies_to_zeroing
+        shortest = distance - FIFTY_MOVE_PLIES if distance > FIFTY_MOVE_PLIES else distance
         board.halfmove_clock = max(
             1,
             sample.choice(
-                [FIFTY_MOVE_PLIES - distance + shift for shift in (-1, 0, 1)] + [99, 100]
+                [FIFTY_MOVE_PLIES - distance + shift for shift in (-1, 0, 1)]
+                + [SEVENTY_FIVE_MOVE_PLIES - shortest + shift for shift in (-1, 0, 1)]
+                + [99, 100, 148, 149]
             ),
         )
         checked += 1
         result = tables.probe(board)
         moves = tables.probe_moves(board)
+        if seventy_five_move_draw(board):
+            # A drawn game stays drawn, whatever move follows.
+            assert result == ExactResult("draw", None)
+            assert set(moves.values()) == {ExactResult("draw", None)}
+            continue
         for move, after_move in moves.items():
             after = board.copy(stack=False)
             after.push(move)
@@ -204,6 +267,32 @@ def test_the_tables_own_fifty_move_results_and_zero_clock() -> None:
     assert apply_halfmove_clock(2, 100, 0) == ExactResult("win", 100)
     assert apply_halfmove_clock(-2, -100, 0) == ExactResult("loss", 100)
     assert apply_halfmove_clock(0, 0, 60) == ExactResult("draw", None)
+
+
+@pytest.mark.parametrize(
+    ("wdl", "dtz", "clock", "expected"),
+    [
+        # The next capture or pawn move must come by ply 150; the distance may be one short.
+        (2, 23, 126, ExactResult("win_but_claimable_draw", 23)),
+        (2, 23, 127, NoExactResult("near_seventy_five_move_limit")),
+        (2, 23, 128, ExactResult("draw", None)),
+        (-2, -23, 128, ExactResult("draw", None)),
+        (2, 100, 49, ExactResult("win_but_claimable_draw", 100)),
+        (2, 100, 50, NoExactResult("near_seventy_five_move_limit")),
+        (2, 100, 51, ExactResult("draw", None)),
+        # A distance past 100 may count a later phase's 100 plies: only its
+        # shortest reading can prove the draw.
+        (1, 120, 129, ExactResult("win_but_claimable_draw", 120)),
+        (1, 120, 130, NoExactResult("near_seventy_five_move_limit")),
+        (-1, -120, 131, ExactResult("draw", None)),
+        (1, 250, 0, NoExactResult("near_seventy_five_move_limit")),
+        (1, 251, 0, ExactResult("draw", None)),
+    ],
+)
+def test_the_seventy_five_move_limit_by_distance_and_clock(
+    wdl: int, dtz: int, clock: int, expected: ExactResult | NoExactResult
+) -> None:
+    assert apply_halfmove_clock(wdl, dtz, clock) == expected
 
 
 def test_moves_are_judged_for_the_player_making_them(tables: EndgameTables) -> None:
