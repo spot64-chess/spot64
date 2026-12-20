@@ -7,6 +7,8 @@ from starlette.middleware.cors import CORSMiddleware
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from spot64.api.player_archive import ARCHIVE_NOTICE_HEADER
+
 SHELL_TOKEN_HEADER = "X-Spot64-Shell-Token"
 SHELL_ORIGINS = (
     "tauri://localhost",
@@ -64,5 +66,7 @@ def add_desktop_security(app: FastAPI, token: str | None) -> None:
             "Idempotency-Key",
             "client_move_id",
         ],
+        # Response headers the shell's pages read; browsers hide any other custom header.
+        expose_headers=[ARCHIVE_NOTICE_HEADER],
         allow_credentials=False,
     )

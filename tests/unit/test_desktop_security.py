@@ -15,6 +15,7 @@ from spot64.api.desktop_security import (
     ShellTokenMiddleware,
     add_desktop_security,
 )
+from spot64.api.player_archive import ARCHIVE_NOTICE_HEADER
 
 TOKEN = "unit-test-shell-token"
 METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
@@ -140,6 +141,15 @@ def test_cors_wraps_token_failures_and_successes(origin: str) -> None:
         response = client.get("/protected", headers={"Origin": origin, **headers})
         assert response.status_code == status
         assert response.headers["access-control-allow-origin"] == origin
+
+
+@pytest.mark.parametrize("origin", SHELL_ORIGINS)
+def test_shell_pages_can_read_the_archive_notice(origin: str) -> None:
+    response = TestClient(make_app()).get(
+        "/protected", headers={"Origin": origin, SHELL_TOKEN_HEADER: TOKEN}
+    )
+    exposed = response.headers["access-control-expose-headers"].lower().split(", ")
+    assert ARCHIVE_NOTICE_HEADER.lower() in exposed
 
 
 def test_disallowed_actual_origin_gets_neither_access_nor_cors_without_token() -> None:
