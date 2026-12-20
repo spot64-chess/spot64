@@ -161,6 +161,16 @@ class _Stopped(Exception):
     """The pack left the verifying state, for example by uninstall, mid-lesson."""
 
 
+def _unmatched(board: chess.Board, uci: str) -> str:
+    """Why an answer is not one of the position's moves as a player's move is written."""
+    try:
+        move = board.parse_uci(uci)
+    except ValueError:
+        return "This move is illegal in the lesson position"
+    # Legal but written another way, such as castling king onto rook (e1h1).
+    return f"Write this move as {move.uci()}"
+
+
 def _result(answer: Answer, failure: tuple[int, str] | None) -> dict[str, Any]:
     if failure is None:
         return {"id": answer.id, "state": "verified", "failing_ply": None, "reason": None}
@@ -202,19 +212,20 @@ async def _check_course_lesson(
             own = failure
             after = board.copy(stack=False)
             if own is None:
-                # Found by its text: a kept file may hold a move no board can read (e1e1).
+                # Found by its text, as a player's move is matched with an answer.
                 move = {legal.uci(): legal for legal in after.legal_moves}.get(answer.move)
                 if move is None:
-                    own = (ply + 1, "This move is illegal in the lesson position")
+                    own = (ply + 1, _unmatched(after, answer.move))
                 elif move not in sound:
                     own = (ply + 1, UNCONFIRMED)
                 else:
                     after.push(move)
                     if answer.reply is not None:
-                        reply = {legal.uci(): legal for legal in after.legal_moves}.get(
-                            answer.reply
-                        )
-                        if reply is None:
+                        # Spot64 plays the reply, so any form python-chess reads will do;
+                        # a kept file may hold one no board can read (e1e1).
+                        try:
+                            reply = after.parse_uci(answer.reply)
+                        except ValueError:
                             own = (ply + 2, "The opponent's reply is illegal")
                         else:
                             after.push(reply)

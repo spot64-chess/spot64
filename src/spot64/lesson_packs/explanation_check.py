@@ -48,13 +48,15 @@ def explanation_problem(fen: str, answers: Iterable[str], text: str) -> str | No
     """The first statement the explanation makes that no position it describes supports."""
     start = chess.Board(fen)
     roots = [start]
-    # Answers are found by their text: a kept file may hold one no board can read.
-    legal = {move.uci(): move for move in start.legal_moves}
     for uci in answers:
-        if (move := legal.get(uci)) is not None:
-            after = start.copy(stack=False)
-            after.push(move)
-            roots.append(after)
+        try:
+            move = start.parse_uci(uci)
+        except ValueError:
+            # The pack check rejects an answer that is not a legal move.
+            continue
+        after = start.copy(stack=False)
+        after.push(move)
+        roots.append(after)
     roots += [passed for board in list(roots) if (passed := _passed(board)) is not None]
     for sentence in _SENTENCE_END.split(text):
         described = list(roots)
