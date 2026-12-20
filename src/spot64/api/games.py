@@ -775,6 +775,11 @@ _ONLINE_ERRORS = {
         "exact_online_near_fifty_move_limit",
         "The exact result depends on the fifty-move rule by one move, so it is not shown.",
     ),
+    "near_seventy_five_move_limit": (
+        422,
+        "exact_online_near_seventy_five_move_limit",
+        "The exact result depends on the seventy-five-move rule by one move, so it is not shown.",
+    ),
     "lookup_failed": (
         502,
         "exact_online_failed",

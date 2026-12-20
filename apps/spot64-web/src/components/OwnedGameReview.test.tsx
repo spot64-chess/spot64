@@ -120,6 +120,7 @@ describe('owned move-by-move review', () => {
     [502, 'exact_online_failed', "Couldn't look up the exact result online. The online endgame tables did not answer. Try again later."],
     [422, 'exact_online_not_covered', "Couldn't look up the exact result online. The online tables have no exact result for this move."],
     [422, 'exact_online_near_fifty_move_limit', "Couldn't look up the exact result online. The result depends on the fifty-move rule by a single move, so it is not shown."],
+    [422, 'exact_online_near_seventy_five_move_limit', "Couldn't look up the exact result online. The result depends on the seventy-five-move rule by a single move, so it is not shown."],
   ])('shows why an online lookup gave no result (%i %s)', async (status, code, words) => {
     const review = makeGameReview();
     const move = review.moves[0];
