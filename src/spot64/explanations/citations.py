@@ -665,6 +665,9 @@ def _check_saved_lines(
         )
 
         proof = tuple(map(tuple, stored_proofs[index]))
+        if len(proof) != 1 or proof[0][0] != len(claim.text):
+            # A chosen sentence has one proof spanning its claim; prose never matches.
+            return None
         # Try the original factor menu only if today's exact wording
         # did not match. Neither path accepts arbitrary paraphrases.
         for legacy_factor_wording in (False, True):
