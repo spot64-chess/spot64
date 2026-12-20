@@ -35,16 +35,20 @@ class OnlineLookupLimit:
         """Hold one of the player's lookup slots, or raise ``LookupLimitReached``."""
         with self._lock:
             now = self._clock()
-            started = self._started.setdefault(player_id, deque())
-            while started and now - started[0] >= WINDOW_SECONDS:
-                started.popleft()
+            # Forget every start older than the window, so only players who started a
+            # lookup in the last minute are held.
+            for player, times in list(self._started.items()):
+                while times and now - times[0] >= WINDOW_SECONDS:
+                    times.popleft()
+                if not times:
+                    del self._started[player]
             if (
                 sum(self._running.values()) >= MAX_RUNNING
                 or self._running.get(player_id, 0) >= MAX_RUNNING_PER_PLAYER
-                or len(started) >= MAX_STARTED_PER_WINDOW
+                or len(self._started.get(player_id, ())) >= MAX_STARTED_PER_WINDOW
             ):
                 raise LookupLimitReached
-            started.append(now)
+            self._started.setdefault(player_id, deque()).append(now)
             self._running[player_id] = self._running.get(player_id, 0) + 1
         try:
             yield
