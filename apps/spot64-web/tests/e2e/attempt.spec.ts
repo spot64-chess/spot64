@@ -108,8 +108,8 @@ for (const phone of [false, true]) {
         move_choices: {}, contexts: {}, attempts_used: { [lesson.lesson_id]: 0, [historical.lesson_id]: 0 },
         explanation_outcomes: { [lesson.lesson_id]: { kind: 'accepted', model: 'fixture', reason: null } },
         explanation_sentences: {
-          [lesson.lesson_id]: [{ text, kind: 'line', detail: 'd4', origin_fen: lesson.source.fen, moves: ['d2d4'] }],
-          [historical.lesson_id]: [{ text: historical.explanation.text, kind: 'unavailable', moves: [] }],
+          [lesson.lesson_id]: [{ text, kind: 'line', detail: 'd4', origin_fen: lesson.source.fen, moves: ['d2d4'], squares: [] }],
+          [historical.lesson_id]: [{ text: historical.explanation.text, kind: 'unavailable', detail: null, origin_fen: null, moves: [], squares: [] }],
         },
       } }));
       await page.route('**/v1/learning/lesson-attempts', route => {
