@@ -1,8 +1,9 @@
 import { errorNotice } from './ErrorNotice';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import type { FormEvent, MouseEvent } from 'react';
+import type { FormEvent } from 'react';
 import { ApiClient, getActivePlayerId } from '../api/client';
+import { AppLink } from './AppLink';
 import { DECLARED_LEVEL_LABELS } from './OnboardingCard';
 import { StrengthSummary } from './StrengthSummary';
 import { HabitPanel } from './HabitPanel';
@@ -22,15 +23,6 @@ import type {
 
 function percent(share: number): string {
   return `${Math.round(share * 100)}%`;
-}
-
-/** A link that stays in the app shell when it can, like the other screens' move links. */
-function AppLink({ path, onNavigate, children }: { path: string; onNavigate?: (path: string) => void; children: string }) {
-  return <a href={path} onClick={(event: MouseEvent<HTMLAnchorElement>) => {
-    if (!onNavigate || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    onNavigate(path);
-  }}>{children}</a>;
 }
 
 function SkillsPanel({ progress, patterns, error, onRetry, onNavigate }: {
