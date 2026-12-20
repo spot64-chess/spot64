@@ -8,6 +8,14 @@ const fact: SentenceEvidence = {
   text: 'The knight on c6 guards e5.', kind: 'fact', detail: 'Black’s knight is on c6, and e5 is guarded.',
   origin_fen: FEN, moves: [], squares: ['c6', 'e5'], premises: [],
 };
+const before = 'The engine’s score before your move: +0.30 pawns.';
+const capture: SentenceEvidence = {
+  text: 'Nxe5 wins a pawn.', kind: 'line', detail: 'Nxe5 Nxe5', origin_fen: FEN, moves: ['f3e5', 'c6e5'], squares: [],
+  premises: [
+    { text: 'The engine’s line', kind: 'line', detail: null, origin_fen: FEN, moves: ['f3e5', 'c6e5'], squares: [], premises: [] },
+    { text: 'The engine’s score before your move', kind: 'fact', detail: before, origin_fen: FEN, moves: [], squares: [], premises: [] },
+  ],
+};
 
 describe('fact sentence evidence', () => {
   it('shows the position the fact describes, with its squares marked, and returns to the sentence', () => {
@@ -42,5 +50,41 @@ describe('fact sentence evidence', () => {
     expect(screen.getByRole('status')).toHaveTextContent('The position is shown.');
     fireEvent.click(screen.getByRole('button', { name: 'Hide evidence' }));
     expect(onPreview).toHaveBeenCalledWith(null);
+  });
+});
+
+describe('sentence premises', () => {
+  it('lists every piece of evidence behind a sentence and shows the one chosen', () => {
+    const onPreview = vi.fn();
+    render(<ExplanationSentences sentences={[capture]} selected={capture} label="Lesson evidence" returnLabel="Return to lesson"
+      onPreview={onPreview} />);
+    const premises = screen.getByRole('list', { name: 'Evidence behind this sentence' });
+    const line = screen.getByRole('button', { name: 'The engine’s line' });
+    const score = screen.getByRole('button', { name: 'The engine’s score before your move' });
+    expect(premises).toContainElement(score);
+    // The sentence's own replay is shown first.
+    expect(line).toHaveAttribute('aria-pressed', 'true');
+    expect(score).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText('Nxe5 Nxe5')).toBeVisible();
+    expect(screen.getByRole('group', { name: 'Example: Lesson evidence' })).toBeInTheDocument();
+
+    fireEvent.click(score);
+    expect(onPreview).toHaveBeenLastCalledWith([], capture, []);
+    expect(score).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(before)).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('The position is shown.');
+    expect(screen.queryByRole('group', { name: 'Example: Lesson evidence' })).not.toBeInTheDocument();
+
+    fireEvent.click(line);
+    expect(onPreview).toHaveBeenCalledWith([], capture);
+    expect(line).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText(before)).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Example: Lesson evidence' })).toBeInTheDocument();
+  });
+
+  it('shows no list for a sentence with a single piece of evidence', () => {
+    render(<ExplanationSentences sentences={[fact]} selected={fact} label="Lesson evidence" returnLabel="Return to lesson"
+      onPreview={vi.fn()} />);
+    expect(screen.queryByRole('list', { name: 'Evidence behind this sentence' })).not.toBeInTheDocument();
   });
 });

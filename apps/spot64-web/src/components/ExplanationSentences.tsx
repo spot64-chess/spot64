@@ -1,4 +1,4 @@
-import { Fragment, useId, useRef, type RefObject } from 'react';
+import { Fragment, useId, useRef, useState, type RefObject } from 'react';
 import type { SentenceEvidence, Visualization } from '../api/types';
 import { LinePlayback } from './LinePlayback';
 import { Button } from './Primitives';
@@ -14,6 +14,7 @@ interface Props {
 }
 
 const noMoves: string[] = [];
+const sameMoves = (a: string[], b: string[]) => a.length === b.length && a.every((move, index) => move === b[index]);
 
 function EvidenceDisclosure({ sentence, textId, open, label, returnLabel, board, onPreview }: Pick<Props, 'label' | 'returnLabel' | 'board' | 'onPreview'> & {
   sentence: SentenceEvidence;
@@ -24,25 +25,47 @@ function EvidenceDisclosure({ sentence, textId, open, label, returnLabel, board,
   const button = useRef<HTMLButtonElement>(null);
   const close = () => onPreview(null);
   const returnToText = () => { close(); button.current?.focus(); };
+  // A sentence chosen from offered wording lists every piece of evidence it rests on.
+  // The one that replays the sentence's own moves is shown first, as the sentence.
+  const premises = sentence.premises;
+  const own = Math.max(0, premises.findIndex(premise => sameMoves(premise.moves, sentence.moves)));
+  const [active, setActive] = useState(own);
+  const shownAt = (index: number) => index === own ? sentence : premises[index];
+  const shown = shownAt(active);
   // A fact shows the position it describes, with the squares it names marked.
-  const marks: Visualization[] = sentence.squares.map(square =>
-    ({ command: 'highlight_square', square, description: sentence.detail ?? sentence.text }));
+  const marksAt = (index: number): Visualization[] => {
+    const evidence = shownAt(index);
+    return evidence.squares.map(square =>
+      ({ command: 'highlight_square', square, description: evidence.detail ?? evidence.text }));
+  };
+  const show = (index: number) => {
+    setActive(index);
+    if (shownAt(index).kind === 'fact') onPreview(noMoves, sentence, marksAt(index));
+    else onPreview(noMoves, sentence);
+  };
   return <>
     {' '}<Button ref={button} className="sentence-evidence__button" aria-expanded={open} aria-controls={id} aria-describedby={textId}
-      onClick={() => open ? close() : sentence.kind === 'fact' ? onPreview(noMoves, sentence, marks) : onPreview(noMoves, sentence)}>
+      onClick={() => open ? close() : show(own)}>
       {open ? 'Hide evidence' : 'Show evidence'}
     </Button>
     <div id={id} className="sentence-evidence__detail" hidden={!open}>
-      {open && sentence.kind === 'line' && <>
-        <p>{sentence.detail}</p>
-        <LinePlayback fen={sentence.origin_fen!} moves={sentence.moves} label={label} board={board}
+      {open && premises.length > 0 &&
+        <ul className="sentence-evidence__premises" aria-label="Evidence behind this sentence">
+          {premises.map((premise, index) => <li key={index}>
+            <Button aria-pressed={index === active} onClick={() => show(index)}>{premise.text}</Button>
+          </li>)}
+        </ul>}
+      {open && shown.kind === 'line' && <>
+        {shown.detail && <p>{shown.detail}</p>}
+        <LinePlayback key={active} fen={shown.origin_fen!} moves={shown.moves} label={label} board={board}
           active initialStep={0} keepPlaceOnOpen stepOnlyWhenReducedMotion
           onFrame={frame => onPreview(frame.moves, sentence, frame.marks)} onStop={close}
           returnControl={{ label: returnLabel, onReturn: returnToText }} />
       </>}
-      {open && sentence.kind === 'fact' && <>
-        <p role="status">{sentence.squares.length
-          ? `The position is shown with ${sentence.squares.join(', ')} marked.` : 'The position is shown.'}</p>
+      {open && shown.kind === 'fact' && <>
+        {shown !== sentence && shown.detail !== shown.text && <p>{shown.detail}</p>}
+        <p role="status">{shown.squares.length
+          ? `The position is shown with ${shown.squares.join(', ')} marked.` : 'The position is shown.'}</p>
         <Button onClick={returnToText}>{returnLabel}</Button>
       </>}
     </div>

@@ -9,3 +9,17 @@
 }
 .sentence-evidence__detail > p { margin: 0; overflow-wrap: anywhere; }
 .sentence-evidence__detail .line-playback { margin-block-end: 0; }
+.sentence-evidence__premises {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-1);
+  padding: 0;
+  list-style: none;
+}
+.sentence-evidence__premises button[aria-pressed='true'] {
+  color: var(--mark-ink);
+  background: var(--maple) var(--tex-maple) center / 600px 300px;
+  border-color: var(--oak);
+  font-weight: 600;
+}
