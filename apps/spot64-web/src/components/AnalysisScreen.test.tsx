@@ -665,7 +665,8 @@ describe('AnalysisScreen', () => {
       const sentences: SentenceEvidence[] = [
         explained.claims[1].sentences[0],
         { text: 'After 1.d4, e5 wins a pawn.', kind: 'unavailable', detail: null, origin_fen: null, moves: [], squares: [] },
-        { text: 'There are four knights at the start.', kind: 'fact', detail: 'Two knights on each side.', origin_fen: startFen, moves: [], squares: [] },
+        { text: 'There are four knights at the start.', kind: 'fact', detail: 'Two knights on each side.', origin_fen: startFen, moves: [],
+          squares: ['b1', 'g1', 'b8', 'g8'] },
         { text: 'Look at the position after the move.', kind: 'advice', detail: null, origin_fen: null, moves: [], squares: [] },
       ];
       const text = sentences.map(sentence => sentence.text).join(' ');
@@ -683,7 +684,9 @@ describe('AnalysisScreen', () => {
       expect(within(row).getByText('Advice')).toBeVisible();
 
       const requests = vi.mocked(ApiClient.analyzePosition).mock.calls.length;
-      const disclosure = within(row).getByRole('button', { name: 'Show evidence' });
+      // The line sentence first; the fact sentence has its own button.
+      const [disclosure, fact] = within(row).getAllByRole('button', { name: 'Show evidence' });
+      expect(fact).toHaveAttribute('aria-expanded', 'false');
       vi.useFakeTimers();
       try {
         disclosure.focus();
