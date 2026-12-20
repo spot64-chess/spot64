@@ -3,15 +3,19 @@ import { Chess, type Square } from 'chess.js';
 import type { Visualization } from '../api/types';
 import { DRAWN_COMMANDS } from './boardCommands';
 
-function annotationKind(visualization: Visualization, game: Chess, arrow: number) {
+type Arrow = Extract<Visualization, { command: 'draw_arrow' }>;
+type SquareMark = Extract<Visualization, { command: 'highlight_square' | 'highlight_region' | 'highlight_piece' }>;
+
+function annotationKind(visualization: Arrow, game: Chess, arrow: number) {
   const origin = visualization.origin;
-  const piece = origin && /^[a-h][1-8]$/.test(origin) ? game.get(origin as Square) : undefined;
+  const piece = /^[a-h][1-8]$/.test(origin) ? game.get(origin as Square) : undefined;
   if (piece && piece.color !== game.turn()) return 'threat';
   return arrow > 1 ? 'alternative' : 'best';
 }
 
-const SQUARE_MARKS = ['highlight_square', 'highlight_region', 'highlight_piece'];
-const marked = (v: Visualization) => v.square ? [v.square] : v.squares ?? [];
+const SQUARE_MARKS: string[] = ['highlight_square', 'highlight_region', 'highlight_piece'];
+const isSquareMark = (v: Visualization): v is SquareMark => SQUARE_MARKS.includes(v.command);
+const marked = (v: Visualization): string[] => 'square' in v ? [v.square] : 'squares' in v ? v.squares : [];
 
 const annotationNames = { best: 'Main move', threat: 'Threat', alternative: 'Alternative' } as const;
 
@@ -40,11 +44,13 @@ export function VisualizationDescriptions({ visualizations, fen }: { visualizati
   const graphical = visualizations.filter(v => DRAWN_COMMANDS.includes(v.command))
     // Square marks that say the same thing read as one line naming every square.
     .reduce<Visualization[]>((merged, v) => {
-      const same = SQUARE_MARKS.includes(v.command)
-        ? merged.find(item => item.command === v.command && item.description === v.description) : undefined;
+      const same = isSquareMark(v)
+        ? merged.find((item): item is SquareMark => item.command === v.command && item.description === v.description) : undefined;
       if (!same) return [...merged, v];
       const squares = [...new Set([...marked(same), ...marked(v)])];
-      return merged.map(item => item === same ? { ...same, square: undefined, squares } : item);
+      const named: SquareMark = same.command === 'highlight_region'
+        ? { ...same, squares } : { command: same.command, description: same.description, squares };
+      return merged.map(item => item === same ? named : item);
     }, []);
   if (!graphical.length) return null;
   let arrow = 0;
@@ -102,11 +108,11 @@ export function BoardVisualizations({ visualizations, orientation, fen }: { visu
           });
         })}</g>;
       }
-      if (SQUARE_MARKS.includes(v.command)) {
+      if (isSquareMark(v)) {
         return <g key={index} aria-label={v.description}>{marked(v).map(square => {
           const p = point(square); if (!p) return null;
           // A pulse grows the ring and shrinks it back twice, so the piece stands out without relying on colour.
-          if (v.command === 'highlight_piece') return <g key={square} data-square={square} data-pulse={v.pulse || undefined}>
+          if (v.command === 'highlight_piece') return <g key={square} data-square={square} data-pulse={('pulse' in v && v.pulse) || undefined}>
             <circle data-ring="halo" cx={p[0]} cy={p[1]} r="5.2" stroke="var(--board-mark-halo)" strokeWidth="1.6" fill="var(--transparent)" />
             <circle data-ring="ring" cx={p[0]} cy={p[1]} r="5.2" stroke="var(--board-mark-ring)" strokeWidth="0.8" fill="var(--transparent)" />
           </g>;

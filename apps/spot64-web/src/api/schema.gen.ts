@@ -3227,7 +3227,7 @@ export interface components {
             /** San */
             san: string;
             /** Visualizations */
-            visualizations: components["schemas"]["VisualizationCommand"][];
+            visualizations: (components["schemas"]["HighlightSquareCommand"] | components["schemas"]["HighlightRegionCommand"] | components["schemas"]["HighlightPieceCommand"] | components["schemas"]["DimIrrelevantPiecesCommand"] | components["schemas"]["DrawArrowCommand"] | components["schemas"]["DrawAttackMapCommand"] | components["schemas"]["DrawDefenceMapCommand"] | components["schemas"]["ShowGhostPieceCommand"] | components["schemas"]["AnimateLineCommand"] | components["schemas"]["FlipBoardCommand"] | components["schemas"]["HideCoordinatesCommand"] | components["schemas"]["TemporarilyHidePiecesCommand"] | components["schemas"]["ComparePositionsCommand"])[];
         };
         /** HintReason */
         HintReason: {
@@ -3264,7 +3264,7 @@ export interface components {
             /** Text */
             text: string;
             /** Visualizations */
-            visualizations: components["schemas"]["VisualizationCommand"][];
+            visualizations: (components["schemas"]["HighlightSquareCommand"] | components["schemas"]["HighlightRegionCommand"] | components["schemas"]["HighlightPieceCommand"] | components["schemas"]["DimIrrelevantPiecesCommand"] | components["schemas"]["DrawArrowCommand"] | components["schemas"]["DrawAttackMapCommand"] | components["schemas"]["DrawDefenceMapCommand"] | components["schemas"]["ShowGhostPieceCommand"] | components["schemas"]["AnimateLineCommand"] | components["schemas"]["FlipBoardCommand"] | components["schemas"]["HideCoordinatesCommand"] | components["schemas"]["TemporarilyHidePiecesCommand"] | components["schemas"]["ComparePositionsCommand"])[];
         };
         /** ImportJobState */
         ImportJobState: {
@@ -3724,7 +3724,7 @@ export interface components {
             /** Text */
             text: string;
             /** Visualizations */
-            visualizations: components["schemas"]["VisualizationCommand"][];
+            visualizations: (components["schemas"]["HighlightSquareCommand"] | components["schemas"]["HighlightRegionCommand"] | components["schemas"]["HighlightPieceCommand"] | components["schemas"]["DimIrrelevantPiecesCommand"] | components["schemas"]["DrawArrowCommand"] | components["schemas"]["DrawAttackMapCommand"] | components["schemas"]["DrawDefenceMapCommand"] | components["schemas"]["ShowGhostPieceCommand"] | components["schemas"]["AnimateLineCommand"] | components["schemas"]["FlipBoardCommand"] | components["schemas"]["HideCoordinatesCommand"] | components["schemas"]["TemporarilyHidePiecesCommand"] | components["schemas"]["ComparePositionsCommand"])[];
         };
         /** Objective */
         Objective: {
@@ -4684,7 +4684,7 @@ export interface components {
              */
             step: 3;
             /** Visualizations */
-            visualizations: components["schemas"]["VisualizationCommand"][];
+            visualizations: (components["schemas"]["HighlightSquareCommand"] | components["schemas"]["HighlightRegionCommand"] | components["schemas"]["HighlightPieceCommand"] | components["schemas"]["DimIrrelevantPiecesCommand"] | components["schemas"]["DrawArrowCommand"] | components["schemas"]["DrawAttackMapCommand"] | components["schemas"]["DrawDefenceMapCommand"] | components["schemas"]["ShowGhostPieceCommand"] | components["schemas"]["AnimateLineCommand"] | components["schemas"]["FlipBoardCommand"] | components["schemas"]["HideCoordinatesCommand"] | components["schemas"]["TemporarilyHidePiecesCommand"] | components["schemas"]["ComparePositionsCommand"])[];
         };
         /** PositionInsightRequest */
         PositionInsightRequest: {
@@ -4970,7 +4970,7 @@ export interface components {
              */
             verdict: "mistake" | "alternative" | "uncertain";
             /** Visualizations */
-            visualizations: components["schemas"]["VisualizationCommand"][];
+            visualizations: (components["schemas"]["HighlightSquareCommand"] | components["schemas"]["HighlightRegionCommand"] | components["schemas"]["HighlightPieceCommand"] | components["schemas"]["DimIrrelevantPiecesCommand"] | components["schemas"]["DrawArrowCommand"] | components["schemas"]["DrawAttackMapCommand"] | components["schemas"]["DrawDefenceMapCommand"] | components["schemas"]["ShowGhostPieceCommand"] | components["schemas"]["AnimateLineCommand"] | components["schemas"]["FlipBoardCommand"] | components["schemas"]["HideCoordinatesCommand"] | components["schemas"]["TemporarilyHidePiecesCommand"] | components["schemas"]["ComparePositionsCommand"])[];
         };
         /** PuzzleReviewRead */
         PuzzleReviewRead: {
@@ -5967,19 +5967,6 @@ export interface components {
             explanation: string;
             /** San */
             san: string;
-        };
-        /**
-         * VisualizationCommand
-         * @description Base class for visualization commands.
-         */
-        VisualizationCommand: {
-            /** Command */
-            command: string;
-            /**
-             * Description
-             * @description Human-readable description for screen readers and text-only clients
-             */
-            description: string;
         };
         /** WeeklyReport */
         WeeklyReport: {

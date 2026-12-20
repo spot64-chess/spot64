@@ -6,9 +6,9 @@ import chess
 from chess_lesson_spec.models import (
     DrawArrowCommand,
     HighlightSquareCommand,
-    VisualizationCommand,
+    VisualizationType,
 )
-from pydantic import BaseModel, Field, SerializeAsAny
+from pydantic import BaseModel, Field
 
 from spot64.chess.analysis.models import EngineAnalysis
 from spot64.learning.exercises.sound_moves import sound_moves
@@ -49,20 +49,20 @@ class HintCandidate(BaseModel):
     line: list[str]
     reasons: list[HintReason]
     fallback: bool
-    visualizations: list[SerializeAsAny[VisualizationCommand]]
+    visualizations: list[VisualizationType]
 
 
 class PositionInsight(BaseModel):
     step: Literal[3] = 3
     fen: str
     candidates: list[HintCandidate]
-    visualizations: list[SerializeAsAny[VisualizationCommand]]
+    visualizations: list[VisualizationType]
 
 
 class NudgeInsight(BaseModel):
     step: Literal[1] = 1
     text: str
-    visualizations: list[SerializeAsAny[VisualizationCommand]]
+    visualizations: list[VisualizationType]
 
 
 class IdeaInsight(BaseModel):
@@ -72,7 +72,7 @@ class IdeaInsight(BaseModel):
     piece: str
     square: str
     targets: list[str]
-    visualizations: list[SerializeAsAny[VisualizationCommand]]
+    visualizations: list[VisualizationType]
 
 
 InsightStep = NudgeInsight | IdeaInsight | PositionInsight
@@ -371,7 +371,7 @@ def position_insight(board: chess.Board, analysis: EngineAnalysis) -> PositionIn
         reasons = extract_reasons(board, line, winning_mate=raw.get("score_mate", 0) > 0)
         move = chess.Move.from_uci(line[0])
         san = board.san(move)
-        drawings: list[VisualizationCommand] = [
+        drawings: list[VisualizationType] = [
             DrawArrowCommand(
                 origin=chess.square_name(move.from_square),
                 target=chess.square_name(move.to_square),

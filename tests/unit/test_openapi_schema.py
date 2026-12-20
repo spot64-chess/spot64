@@ -7,9 +7,10 @@ import subprocess
 import sys
 from enum import StrEnum
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 import pytest
+from chess_lesson_spec.models import VisualizationType
 from fastapi import APIRouter
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, Field, create_model
@@ -172,6 +173,30 @@ def test_a_failed_schema_is_never_cached() -> None:
         with pytest.raises(ValueError, match="both named Clash"):
             app.openapi()
     assert app.openapi_schema is None
+
+
+def test_every_board_mark_field_lists_each_command_and_its_fields() -> None:
+    (union, *_) = get_args(VisualizationType)
+    variants = {model.model_fields["command"].default: model for model in get_args(union)}
+    schemas = json.loads(SNAPSHOT.read_text(encoding="utf-8"))["components"]["schemas"]
+    fields = {
+        name: schema["properties"]["visualizations"]["items"]
+        for name, schema in schemas.items()
+        if "visualizations" in schema.get("properties", {})
+    }
+    # Hints, insights and puzzle feedback, as well as lesson specifications.
+    assert {"HintCandidate", "PositionInsight", "PuzzleMoveExplanationRead"} <= set(fields)
+    for name, items in fields.items():
+        mapping = items["discriminator"]["mapping"]
+        assert items["discriminator"]["propertyName"] == "command", name
+        assert set(mapping) == set(variants), name
+        for command, reference in mapping.items():
+            variant = schemas[reference.removeprefix("#/components/schemas/")]
+            assert set(variant["required"]) == {
+                field
+                for field, info in variants[command].model_fields.items()
+                if info.is_required()
+            } | {"command"}, (name, command)
 
 
 def test_every_reference_in_the_published_schema_resolves() -> None:

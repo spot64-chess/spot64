@@ -3925,7 +3925,65 @@
           },
           "visualizations": {
             "items": {
-              "$ref": "#/components/schemas/VisualizationCommand"
+              "discriminator": {
+                "mapping": {
+                  "animate_line": "#/components/schemas/AnimateLineCommand",
+                  "compare_positions": "#/components/schemas/ComparePositionsCommand",
+                  "dim_irrelevant_pieces": "#/components/schemas/DimIrrelevantPiecesCommand",
+                  "draw_arrow": "#/components/schemas/DrawArrowCommand",
+                  "draw_attack_map": "#/components/schemas/DrawAttackMapCommand",
+                  "draw_defence_map": "#/components/schemas/DrawDefenceMapCommand",
+                  "flip_board": "#/components/schemas/FlipBoardCommand",
+                  "hide_coordinates": "#/components/schemas/HideCoordinatesCommand",
+                  "highlight_piece": "#/components/schemas/HighlightPieceCommand",
+                  "highlight_region": "#/components/schemas/HighlightRegionCommand",
+                  "highlight_square": "#/components/schemas/HighlightSquareCommand",
+                  "show_ghost_piece": "#/components/schemas/ShowGhostPieceCommand",
+                  "temporarily_hide_pieces": "#/components/schemas/TemporarilyHidePiecesCommand"
+                },
+                "propertyName": "command"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/HighlightSquareCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/HighlightRegionCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/HighlightPieceCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/DimIrrelevantPiecesCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/DrawArrowCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/DrawAttackMapCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/DrawDefenceMapCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/ShowGhostPieceCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/AnimateLineCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/FlipBoardCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/HideCoordinatesCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/TemporarilyHidePiecesCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/ComparePositionsCommand"
+                }
+              ]
             },
             "title": "Visualizations",
             "type": "array"
@@ -4044,7 +4102,65 @@
           },
           "visualizations": {
             "items": {
-              "$ref": "#/components/schemas/VisualizationCommand"
+              "discriminator": {
+                "mapping": {
+                  "animate_line": "#/components/schemas/AnimateLineCommand",
+                  "compare_positions": "#/components/schemas/ComparePositionsCommand",
+                  "dim_irrelevant_pieces": "#/components/schemas/DimIrrelevantPiecesCommand",
+                  "draw_arrow": "#/components/schemas/DrawArrowCommand",
+                  "draw_attack_map": "#/components/schemas/DrawAttackMapCommand",
+                  "draw_defence_map": "#/components/schemas/DrawDefenceMapCommand",
+                  "flip_board": "#/components/schemas/FlipBoardCommand",
+                  "hide_coordinates": "#/components/schemas/HideCoordinatesCommand",
+                  "highlight_piece": "#/components/schemas/HighlightPieceCommand",
+                  "highlight_region": "#/components/schemas/HighlightRegionCommand",
+                  "highlight_square": "#/components/schemas/HighlightSquareCommand",
+                  "show_ghost_piece": "#/components/schemas/ShowGhostPieceCommand",
+                  "temporarily_hide_pieces": "#/components/schemas/TemporarilyHidePiecesCommand"
+                },
+                "propertyName": "command"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/HighlightSquareCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/HighlightRegionCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/HighlightPieceCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/DimIrrelevantPiecesCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/DrawArrowCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/DrawAttackMapCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/DrawDefenceMapCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/ShowGhostPieceCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/AnimateLineCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/FlipBoardCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/HideCoordinatesCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/TemporarilyHidePiecesCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/ComparePositionsCommand"
+                }
+              ]
             },
             "title": "Visualizations",
             "type": "array"
@@ -5470,7 +5586,65 @@
           },
           "visualizations": {
             "items": {
-              "$ref": "#/components/schemas/VisualizationCommand"
+              "discriminator": {
+                "mapping": {
+                  "animate_line": "#/components/schemas/AnimateLineCommand",
+                  "compare_positions": "#/components/schemas/ComparePositionsCommand",
+                  "dim_irrelevant_pieces": "#/components/schemas/DimIrrelevantPiecesCommand",
+                  "draw_arrow": "#/components/schemas/DrawArrowCommand",
+                  "draw_attack_map": "#/components/schemas/DrawAttackMapCommand",
+                  "draw_defence_map": "#/components/schemas/DrawDefenceMapCommand",
+                  "flip_board": "#/components/schemas/FlipBoardCommand",
+                  "hide_coordinates": "#/components/schemas/HideCoordinatesCommand",
+                  "highlight_piece": "#/components/schemas/HighlightPieceCommand",
+                  "highlight_region": "#/components/schemas/HighlightRegionCommand",
+                  "highlight_square": "#/components/schemas/HighlightSquareCommand",
+                  "show_ghost_piece": "#/components/schemas/ShowGhostPieceCommand",
+                  "temporarily_hide_pieces": "#/components/schemas/TemporarilyHidePiecesCommand"
+                },
+                "propertyName": "command"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/HighlightSquareCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/HighlightRegionCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/HighlightPieceCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/DimIrrelevantPiecesCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/DrawArrowCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/DrawAttackMapCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/DrawDefenceMapCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/ShowGhostPieceCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/AnimateLineCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/FlipBoardCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/HideCoordinatesCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/TemporarilyHidePiecesCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/ComparePositionsCommand"
+                }
+              ]
             },
             "title": "Visualizations",
             "type": "array"
@@ -8186,7 +8360,65 @@
           },
           "visualizations": {
             "items": {
-              "$ref": "#/components/schemas/VisualizationCommand"
+              "discriminator": {
+                "mapping": {
+                  "animate_line": "#/components/schemas/AnimateLineCommand",
+                  "compare_positions": "#/components/schemas/ComparePositionsCommand",
+                  "dim_irrelevant_pieces": "#/components/schemas/DimIrrelevantPiecesCommand",
+                  "draw_arrow": "#/components/schemas/DrawArrowCommand",
+                  "draw_attack_map": "#/components/schemas/DrawAttackMapCommand",
+                  "draw_defence_map": "#/components/schemas/DrawDefenceMapCommand",
+                  "flip_board": "#/components/schemas/FlipBoardCommand",
+                  "hide_coordinates": "#/components/schemas/HideCoordinatesCommand",
+                  "highlight_piece": "#/components/schemas/HighlightPieceCommand",
+                  "highlight_region": "#/components/schemas/HighlightRegionCommand",
+                  "highlight_square": "#/components/schemas/HighlightSquareCommand",
+                  "show_ghost_piece": "#/components/schemas/ShowGhostPieceCommand",
+                  "temporarily_hide_pieces": "#/components/schemas/TemporarilyHidePiecesCommand"
+                },
+                "propertyName": "command"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/HighlightSquareCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/HighlightRegionCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/HighlightPieceCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/DimIrrelevantPiecesCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/DrawArrowCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/DrawAttackMapCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/DrawDefenceMapCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/ShowGhostPieceCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/AnimateLineCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/FlipBoardCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/HideCoordinatesCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/TemporarilyHidePiecesCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/ComparePositionsCommand"
+                }
+              ]
             },
             "title": "Visualizations",
             "type": "array"
@@ -8928,7 +9160,65 @@
           },
           "visualizations": {
             "items": {
-              "$ref": "#/components/schemas/VisualizationCommand"
+              "discriminator": {
+                "mapping": {
+                  "animate_line": "#/components/schemas/AnimateLineCommand",
+                  "compare_positions": "#/components/schemas/ComparePositionsCommand",
+                  "dim_irrelevant_pieces": "#/components/schemas/DimIrrelevantPiecesCommand",
+                  "draw_arrow": "#/components/schemas/DrawArrowCommand",
+                  "draw_attack_map": "#/components/schemas/DrawAttackMapCommand",
+                  "draw_defence_map": "#/components/schemas/DrawDefenceMapCommand",
+                  "flip_board": "#/components/schemas/FlipBoardCommand",
+                  "hide_coordinates": "#/components/schemas/HideCoordinatesCommand",
+                  "highlight_piece": "#/components/schemas/HighlightPieceCommand",
+                  "highlight_region": "#/components/schemas/HighlightRegionCommand",
+                  "highlight_square": "#/components/schemas/HighlightSquareCommand",
+                  "show_ghost_piece": "#/components/schemas/ShowGhostPieceCommand",
+                  "temporarily_hide_pieces": "#/components/schemas/TemporarilyHidePiecesCommand"
+                },
+                "propertyName": "command"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/HighlightSquareCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/HighlightRegionCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/HighlightPieceCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/DimIrrelevantPiecesCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/DrawArrowCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/DrawAttackMapCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/DrawDefenceMapCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/ShowGhostPieceCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/AnimateLineCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/FlipBoardCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/HideCoordinatesCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/TemporarilyHidePiecesCommand"
+                },
+                {
+                  "$ref": "#/components/schemas/ComparePositionsCommand"
+                }
+              ]
             },
             "title": "Visualizations",
             "type": "array"
@@ -11774,28 +12064,6 @@
           "explanation"
         ],
         "title": "VerifiedAlternative",
-        "type": "object"
-      },
-      "VisualizationCommand": {
-        "additionalProperties": false,
-        "description": "Base class for visualization commands.",
-        "properties": {
-          "command": {
-            "title": "Command",
-            "type": "string"
-          },
-          "description": {
-            "description": "Human-readable description for screen readers and text-only clients",
-            "minLength": 1,
-            "title": "Description",
-            "type": "string"
-          }
-        },
-        "required": [
-          "command",
-          "description"
-        ],
-        "title": "VisualizationCommand",
         "type": "object"
       },
       "WeeklyReport": {
