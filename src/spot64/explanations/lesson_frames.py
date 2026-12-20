@@ -11,7 +11,6 @@ from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 from itertools import islice, zip_longest
-from typing import Literal
 
 import chess
 from chess_lesson_spec import Diagnosis, Explanation, ExplanationClaim
@@ -32,7 +31,13 @@ from spot64.explanations.facts import (
     Unavailable,
     build_narrator_facts,
 )
-from spot64.explanations.lesson_frame_proofs import LessonFrameProof, SentencePremise
+from spot64.explanations.lesson_frame_proofs import (
+    LessonFrameProof,
+    PremiseMoment,
+    ScoreMoment,
+    SentencePremise,
+    ply_moment,
+)
 from spot64.explanations.sentence_evidence import SentenceEvidence
 from spot64.explanations.slots import (
     evaluation_value,
@@ -199,13 +204,17 @@ class RenderedLessonFrames:
 
 def _premise(
     source: str,
-    moment: str,
+    moment: PremiseMoment | ScoreMoment,
     moves: tuple[str, ...] = (),
     *,
     detail: str | None = None,
     score: bool = False,
 ) -> SentencePremise:
     return SentencePremise(source=source, moment=moment, moves=moves, detail=detail, score=score)
+
+
+def _ply_premise(source: str, mover: str, ply: int, moves: tuple[str, ...]) -> SentencePremise:
+    return SentencePremise(source=source, moment=ply_moment(mover, ply), moves=moves)
 
 
 def _played(c: _Context) -> SentencePremise:
@@ -291,19 +300,18 @@ def _later_events(c: _Context, *, after_played: bool) -> Iterator[_Binding]:
             for slot in move_event_slots("ply", move, prefix):
                 yield _Binding(
                     (first, slot.value),
-                    (_premise(line.source, f"{move.mover}:ply:{move.ply}", prefix),),
+                    (_ply_premise(line.source, move.mover, move.ply, prefix),),
                 )
 
 
-_ScoreMoment = Literal["before", "after", "best"]
-_SCORE_WHEN: dict[_ScoreMoment, str] = {
+_SCORE_WHEN: dict[ScoreMoment, str] = {
     "before": "before your move",
     "after": "after your move",
     "best": "after the engine’s preferred move",
 }
 
 
-def _score(c: _Context, moment: _ScoreMoment) -> tuple[str, SentencePremise] | None:
+def _score(c: _Context, moment: ScoreMoment) -> tuple[str, SentencePremise] | None:
     position = c.sheet.position
     prefix: tuple[str, ...]
     if moment == "best":
@@ -324,7 +332,7 @@ def _score(c: _Context, moment: _ScoreMoment) -> tuple[str, SentencePremise] | N
     return value, _premise(score.source, moment, prefix, detail=detail, score=True)
 
 
-def _score_at(c: _Context, moment: _ScoreMoment) -> Iterator[_Binding]:
+def _score_at(c: _Context, moment: ScoreMoment) -> Iterator[_Binding]:
     score = _score(c, moment)
     if score is not None:
         value, premise = score
@@ -522,7 +530,7 @@ def _direct_threat(c: _Context) -> Iterator[_Binding]:
     ):
         yield _Binding(
             (c.played.san, reply.san, piece_phrase(reply.captures)),
-            (_premise("proving_line", "opponent:ply:2", pv[:2]),),
+            (_ply_premise("proving_line", "opponent", 2, pv[:2]),),
         )
 
 

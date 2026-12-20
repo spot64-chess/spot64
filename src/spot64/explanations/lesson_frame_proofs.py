@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -20,6 +21,29 @@ class SentencePremise(BaseModel):
     detail: str | None = None
     # An engine score of a position, from whichever search scored it.
     score: bool = False
+
+
+# Every moment a premise can be taken at, so each has a label; a line to a given
+# ply is named by its ply instead (``ply_moment``).
+PremiseMoment = Literal[
+    "played",
+    "best",
+    "continuation",
+    "before",
+    "played_quiet",
+    "before_quiet",
+    "best_quiet",
+    "lesson",
+    "material_end",
+    "local_exchange",
+    "full_reply_material",
+    "opponent_mate",
+]
+ScoreMoment = Literal["before", "after", "best"]
+
+
+def ply_moment(mover: str, ply: int) -> str:
+    return f"{mover}:ply:{ply}"
 
 
 _SCORE_LABELS = {

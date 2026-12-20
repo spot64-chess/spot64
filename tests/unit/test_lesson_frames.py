@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Any
+from typing import Any, get_args
 from unittest.mock import Mock
 from uuid import uuid4
 
@@ -34,6 +34,13 @@ from spot64.explanations.factor_facts import (
 )
 from spot64.explanations.factors import evaluate_factors
 from spot64.explanations.facts import MAX_LINE_PLIES, build_narrator_facts
+from spot64.explanations.lesson_frame_proofs import (
+    PremiseMoment,
+    ScoreMoment,
+    SentencePremise,
+    ply_moment,
+    premise_label,
+)
 from spot64.explanations.lesson_frames import (
     LessonFrameOffer,
     LessonFrameOffers,
@@ -252,6 +259,16 @@ def test_a_score_from_any_search_names_its_premise_as_a_score(
         ("The score before your move", "fact"),
     ]
     assert all(p.detail and p.detail.startswith("The engine’s score ") for p in sentence.premises)
+
+
+def test_every_premise_moment_has_a_label() -> None:
+    # A premise is built only from these moments, so reading a lesson never meets
+    # a premise without a name.
+    premises = [SentencePremise(source="any", moment=m) for m in get_args(PremiseMoment)]
+    premises += [SentencePremise(source="any", moment=m, score=True) for m in get_args(ScoreMoment)]
+    premises.append(SentencePremise(source="any", moment=ply_moment("opponent", 2)))
+    labels = [premise_label(premise) for premise in premises]
+    assert all(labels) and labels[-1] == "The engine’s line to ply 2"
 
 
 def test_events_do_not_borrow_a_capture_or_mover(capture) -> None:
