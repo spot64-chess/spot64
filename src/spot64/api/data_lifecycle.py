@@ -10,8 +10,16 @@ from uuid import UUID, uuid4
 import chess
 from anyio import from_thread
 from chess_lesson_spec import LessonSpec
-from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, ValidationError
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictInt,
+    StrictStr,
+    TypeAdapter,
+    ValidationError,
+)
 from sqlalchemy import update
 from sqlmodel import Session, SQLModel, col, delete, select
 
@@ -38,6 +46,7 @@ from spot64.api.onboarding import (
 )
 from spot64.api.player_archive import (
     ARCHIVE_FORMAT,
+    ARCHIVE_NOTICE_HEADER,
     ARCHIVE_VERSION,
     ArchiveRefused,
     check_document_envelope,
@@ -209,6 +218,32 @@ class ExportArchive(BaseModel):
 # The archive as the API documents it, for the export's response and the import's body:
 # this version, every section required, so an export can be sent back as it is.
 PlayerArchiveDocument = player_archive_document()
+_ARCHIVE_DOCUMENT: TypeAdapter[BaseModel] = TypeAdapter(PlayerArchiveDocument)
+
+
+def _size(size: int, *, round_up: bool = False) -> str:
+    """A byte count in KiB or MiB, rounded up when it must not read as smaller."""
+    unit, scale = ("MiB", 1024 * 1024) if size >= 1024 * 1024 else ("KiB", 1024)
+    tenths = -(-size * 10 // scale) if round_up else round(size * 10 / scale)
+    return f"{tenths / 10:g} {unit}"
+
+
+def _archive_response(archive: ExportArchive) -> Response:
+    """The archive as FastAPI would send it, with a notice when import would refuse it.
+
+    Checked against the documented archive and encoded as FastAPI's response model does,
+    then measured: the file is written in full either way, since it holds the player's data.
+    """
+    body = _ARCHIVE_DOCUMENT.dump_json(
+        _ARCHIVE_DOCUMENT.validate_python(archive, from_attributes=True), by_alias=True
+    )
+    headers = {}
+    if len(body) > MAX_ARCHIVE_BYTES:
+        headers[ARCHIVE_NOTICE_HEADER] = (
+            f"This archive is {_size(len(body), round_up=True)}; import accepts at most "
+            f"{_size(MAX_ARCHIVE_BYTES)}, so it cannot be restored into Spot64 as it is."
+        )
+    return Response(body, media_type="application/json", headers=headers)
 
 
 def _validate_clock_archive(
@@ -2224,10 +2259,26 @@ def _validate_sparring_archive(
         attempt.verification_status = "historical"
 
 
-@router.post("/v1/exports", response_model=PlayerArchiveDocument)
+@router.post(
+    "/v1/exports",
+    response_model=PlayerArchiveDocument,
+    responses={
+        200: {
+            "headers": {
+                ARCHIVE_NOTICE_HEADER: {
+                    "description": (
+                        "Present when the archive is larger than import accepts: names its "
+                        "size and the limit, for the client to show when it saves the file."
+                    ),
+                    "schema": {"type": "string"},
+                }
+            }
+        }
+    },
+)
 def export_player_data(
     request: Request, req: ExportRequest, session: Session = Depends(get_session)
-) -> ExportArchive:
+) -> Response:
     begin_read_snapshot(session)
     player_id = req.player_id
     credential_hash = require_player_token(request, player_id, session)
@@ -2380,7 +2431,7 @@ def export_player_data(
         )
     ).all()
 
-    return ExportArchive(
+    archive = ExportArchive(
         format=ARCHIVE_FORMAT,
         archive_version=ARCHIVE_VERSION,
         player=player.model_dump(mode="json"),
@@ -2499,6 +2550,7 @@ def export_player_data(
         puzzle_rating_events=[event.model_dump(mode="json") for event in puzzle_rating_events],
         credential_hash=credential_hash,
     )
+    return _archive_response(archive)
 
 
 def _validate_foreign_review_archive(archive: ExportArchive, player_id: str) -> list[ForeignReview]:

@@ -12798,7 +12798,15 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "Spot64-Archive-Notice": {
+                "description": "Present when the archive is larger than import accepts: names its size and the limit, for the client to show when it saves the file.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "422": {
             "content": {

@@ -6826,6 +6826,8 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
+                    /** @description Present when the archive is larger than import accepts: names its size and the limit, for the client to show when it saves the file. */
+                    "Spot64-Archive-Notice"?: string;
                     [name: string]: unknown;
                 };
                 content: {
