@@ -3,7 +3,6 @@ from __future__ import annotations
 import hashlib
 from collections import Counter
 from datetime import UTC, date, datetime
-from json import JSONDecodeError
 from math import isclose, isfinite
 from typing import Any, NoReturn
 from uuid import UUID, uuid4
@@ -17,6 +16,7 @@ from sqlalchemy import update
 from sqlmodel import Session, SQLModel, col, delete, select
 
 from spot64.api.auth import require_player_token
+from spot64.api.json_body import read_bounded_json
 from spot64.api.lesson_explanations import saved_explanation_outcome
 from spot64.api.lesson_packs import cancel_pack_verifications
 from spot64.api.middleware import IdempotencyRecord
@@ -2621,24 +2621,17 @@ def _validate_schedule_review_archive(
                     raise ValueError("Schedule review does not match recorded transfer inputs")
 
 
+# About 2,500 analysed games; docs/player-archive.md states the limit.
+MAX_ARCHIVE_BYTES = 256 * 1024 * 1024
+
+
 async def _archive_document(request: Request) -> dict[str, Any]:
-    """The import body as plain JSON.
+    """The import body as plain JSON, refused with 413 past the size limit.
 
     A newer archive's sections may have changed shape, so the body is not parsed as
     this version's archive before its version is read.
     """
-    try:
-        document = await request.json()
-    except (JSONDecodeError, UnicodeDecodeError) as error:
-        raise HTTPException(status_code=400, detail="Invalid archive: not JSON") from error
-    except (ValueError, RecursionError) as error:
-        # A number past Python's digit limit, or nesting past its recursion limit.
-        raise HTTPException(
-            status_code=400, detail="Invalid archive: a number or nesting too large to read"
-        ) from error
-    if not isinstance(document, dict):
-        raise HTTPException(status_code=400, detail="Invalid archive: not a JSON object")
-    return document
+    return await read_bounded_json(request, "archive", MAX_ARCHIVE_BYTES)
 
 
 def _refuse_unreadable(document: dict[str, Any], reason: str) -> NoReturn:
