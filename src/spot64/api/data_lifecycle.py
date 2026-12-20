@@ -83,7 +83,7 @@ from spot64.content.puzzle_practice_models import (
 from spot64.content.puzzle_runs import PuzzleRun, matches_completed_solution
 from spot64.content.puzzle_themes import replace_puzzle_themes
 from spot64.content.validate import validate_solution_line
-from spot64.core.batches import select_in
+from spot64.core.batches import execute_in, select_in
 from spot64.explanations.settings import OwnerExplanationSettings
 from spot64.learning.curriculum_models import (
     ATTEMPT_STATES,
@@ -3334,67 +3334,54 @@ def delete_player_data(
     game_ids = {
         play_session.game_id for play_session in play_sessions if play_session.game_id
     } | set(session.exec(select(Game.id).where(col(Game.owner_player_id) == player_id)).all())
-    shared_game_ids = (
-        set(
-            session.exec(
-                select(PlaySession.game_id).where(
-                    col(PlaySession.game_id).in_(game_ids),
-                    col(PlaySession.player_id) != player_id,
-                )
-            ).all()
+    # A game stores a position per move, so these lists outgrow one statement's variables.
+    shared_game_ids = {
+        game_id
+        for game_id in select_in(
+            session,
+            select(col(PlaySession.game_id)).where(col(PlaySession.player_id) != player_id),
+            col(PlaySession.game_id),
+            game_ids,
         )
-        if game_ids
-        else set()
-    )
+        if game_id is not None
+    }
     disowned_game_ids = set(
-        session.exec(
-            select(Game.id).where(
-                col(Game.id).in_(shared_game_ids),
-                col(Game.owner_player_id) == player_id,
-            )
-        ).all()
+        select_in(
+            session,
+            select(Game.id).where(col(Game.owner_player_id) == player_id),
+            col(Game.id),
+            shared_game_ids,
+        )
     )
     owned_game_ids = list(game_ids - shared_game_ids)
-    positions = (
-        session.exec(select(Position).where(col(Position.game_id).in_(owned_game_ids))).all()
-        if owned_game_ids
-        else []
-    )
+    positions = select_in(session, select(Position), col(Position.game_id), owned_game_ids)
     position_ids = [position.id for position in positions]
-    engine_analyses = (
-        session.exec(
-            select(EngineAnalysis).where(col(EngineAnalysis.position_id).in_(position_ids))
-        ).all()
-        if position_ids
-        else []
+    position_keys = [str(position_id) for position_id in position_ids]
+    engine_analyses = select_in(
+        session, select(EngineAnalysis), col(EngineAnalysis.position_id), position_ids
     )
-    analysis_jobs = (
-        session.exec(select(AnalysisJob).where(col(AnalysisJob.game_id).in_(owned_game_ids))).all()
-        if owned_game_ids
-        else []
+    analysis_jobs = select_in(
+        session, select(AnalysisJob), col(AnalysisJob.game_id), owned_game_ids
     )
-    review_moves = (
-        session.exec(
-            select(GameMoveReview).where(col(GameMoveReview.game_id).in_(owned_game_ids))
-        ).all()
-        if owned_game_ids
-        else []
+    review_moves = select_in(
+        session, select(GameMoveReview), col(GameMoveReview.game_id), owned_game_ids
     )
-    lesson_opportunities = session.exec(
-        select(PersistedLessonOpportunity).where(
-            (col(PersistedLessonOpportunity.game_id).in_(owned_game_ids))
-            | (col(PersistedLessonOpportunity.player_id) == player_id)
-        )
-    ).all()
-    evidence = (
+    # The player's own opportunities and those of their owned games; a row can be both.
+    lesson_opportunity_ids = set(
         session.exec(
-            select(Evidence).where(
-                col(Evidence.position_id).in_([str(position_id) for position_id in position_ids])
+            select(PersistedLessonOpportunity.id).where(
+                col(PersistedLessonOpportunity.player_id) == player_id
             )
         ).all()
-        if position_ids
-        else []
+    ) | set(
+        select_in(
+            session,
+            select(PersistedLessonOpportunity.id),
+            col(PersistedLessonOpportunity.game_id),
+            owned_game_ids,
+        )
     )
+    evidence = select_in(session, select(Evidence), col(Evidence.position_id), position_keys)
     profile_observations = session.exec(
         select(ProfileObservation).where(col(ProfileObservation.player_id) == player_id)
     ).all()
@@ -3428,7 +3415,7 @@ def delete_player_data(
         "engine_analyses": len(engine_analyses),
         "review_moves": len(review_moves),
         "analysis_jobs": len(analysis_jobs),
-        "lesson_opportunities": len(lesson_opportunities),
+        "lesson_opportunities": len(lesson_opportunity_ids),
         "evidence": len(evidence),
         "profile_observations": len(profile_observations),
         "lesson_attempts": len(lesson_attempts),
@@ -3577,33 +3564,29 @@ def delete_player_data(
     session.exec(delete(PuzzleDailySet).where(col(PuzzleDailySet.player_id) == player_id))
     session.exec(delete(PuzzleRating).where(col(PuzzleRating.player_id) == player_id))
 
-    if owned_game_ids:
-        session.exec(delete(GameMoveReview).where(col(GameMoveReview.game_id).in_(owned_game_ids)))
+    execute_in(session, delete(GameMoveReview), col(GameMoveReview.game_id), owned_game_ids)
     session.exec(delete(RepertoireAttempt).where(col(RepertoireAttempt.player_id) == player_id))
     session.exec(delete(Repertoire).where(col(Repertoire.player_id) == player_id))
     session.exec(delete(PackLesson).where(col(PackLesson.pack_id).in_(pack_ids)))
     session.exec(delete(LessonPack).where(col(LessonPack.player_id) == player_id))
-    if position_ids:
-        session.exec(
-            delete(Evidence).where(
-                col(Evidence.position_id).in_([str(position_id) for position_id in position_ids])
-            )
-        )
-        session.exec(
-            delete(EngineAnalysis).where(col(EngineAnalysis.position_id).in_(position_ids))
-        )
+    execute_in(session, delete(Evidence), col(Evidence.position_id), position_keys)
+    execute_in(session, delete(EngineAnalysis), col(EngineAnalysis.position_id), position_ids)
     session.exec(delete(ProfileObservation).where(col(ProfileObservation.player_id) == player_id))
     session.exec(delete(LessonAttempt).where(col(LessonAttempt.player_id) == player_id))
     session.exec(delete(TransferMeasurement).where(col(TransferMeasurement.player_id) == player_id))
     session.exec(
         delete(PersistedLessonOpportunity).where(
-            (col(PersistedLessonOpportunity.game_id).in_(owned_game_ids))
-            | (col(PersistedLessonOpportunity.player_id) == player_id)
+            col(PersistedLessonOpportunity.player_id) == player_id
         )
     )
-    if owned_game_ids:
-        session.exec(delete(AnalysisJob).where(col(AnalysisJob.game_id).in_(owned_game_ids)))
-        session.exec(delete(Position).where(col(Position.game_id).in_(owned_game_ids)))
+    execute_in(
+        session,
+        delete(PersistedLessonOpportunity),
+        col(PersistedLessonOpportunity.game_id),
+        owned_game_ids,
+    )
+    execute_in(session, delete(AnalysisJob), col(AnalysisJob.game_id), owned_game_ids)
+    execute_in(session, delete(Position), col(Position.game_id), owned_game_ids)
     session.exec(
         delete(UncountedContentAttempt).where(col(UncountedContentAttempt.player_id) == player_id)
     )
@@ -3626,20 +3609,19 @@ def delete_player_data(
         )
     )
     session.exec(delete(PlaySession).where(col(PlaySession.player_id) == player_id))
-    if owned_game_ids:
-        session.exec(delete(Game).where(col(Game.id).in_(owned_game_ids)))
-    if disowned_game_ids:
-        session.exec(
-            update(Game)
-            .where(col(Game.id).in_(disowned_game_ids))
-            .values(
-                owner_player_id=None,
-                pgn="",
-                white="Anonymous",
-                black="Anonymous",
-                headers={},
-            )
-        )
+    execute_in(session, delete(Game), col(Game.id), owned_game_ids)
+    execute_in(
+        session,
+        update(Game).values(
+            owner_player_id=None,
+            pgn="",
+            white="Anonymous",
+            black="Anonymous",
+            headers={},
+        ),
+        col(Game.id),
+        disowned_game_ids,
+    )
 
     profile = session.get(PlayerProfile, player_id)
     if profile:

@@ -1,9 +1,10 @@
+from typing import Any
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import insert
-from sqlmodel import Session
+from sqlalchemy import event, insert
+from sqlmodel import Session, col, func, select
 
 from spot64.api.models import DeletionAudit, Player, PlayerCredential, PlayerProfile
 from spot64.api.player_archive import ARCHIVE_FORMAT, ARCHIVE_VERSION, EXPLANATION_FIELDS
@@ -699,6 +700,124 @@ def test_lifecycle_rejects_requests_without_player_token(client: TestClient, db_
     )
 
     assert response.status_code == 401
+
+
+def test_deletion_past_sqlites_variable_limit_removes_every_owned_row(
+    client: TestClient, db_session: Session
+) -> None:
+    player_id, other_id = "many-positions-delete", "many-positions-keep"
+    token = create_player_token(client, player_id, "Many positions")
+    create_player_token(client, other_id, "Keeps playing")
+    records = create_game_records(db_session, player_id)
+    fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+    extra = [uuid4() for _ in range(SQLITE_VARIABLE_LIMIT + 233)]
+    db_session.execute(
+        insert(Position),
+        [
+            {
+                "id": position_id,
+                "game_id": records["game"],
+                "fen": fen,
+                "side_to_move": "w",
+                "canonical_id": fen,
+            }
+            for position_id in extra
+        ],
+    )
+    db_session.execute(insert(EngineAnalysis), [{"position_id": key} for key in extra])
+    shared = Game(pgn="1. d4 d5", owner_player_id=player_id, owner_color="white")
+    db_session.add(shared)
+    db_session.commit()
+    shared_session = PlaySession(player_id=other_id, game_id=shared.id)
+    shared_position = Position(game_id=shared.id, fen=fen, side_to_move="w", canonical_id=fen)
+    db_session.add_all([shared_session, shared_position])
+    db_session.commit()
+    other = create_game_records(db_session, other_id)
+    owned_positions = len(extra) + 1
+
+    with sqlite_variable_limit(db_session):
+        dry_run = client.request(
+            "DELETE",
+            f"/v1/players/{player_id}/data",
+            json={"dry_run": True},
+            headers=authorization_header(token),
+        )
+        assert dry_run.status_code == 200, dry_run.text
+        counts = dry_run.json()["affected_rows"]
+        assert counts["positions"] == counts["engine_analyses"] == owned_positions
+        assert (counts["games"], counts["games_disowned"]) == (1, 1)
+        assert (counts["analysis_jobs"], counts["lesson_opportunities"]) == (1, 1)
+
+        deletion = client.request(
+            "DELETE",
+            f"/v1/players/{player_id}/data",
+            json={"dry_run": False, "confirmation": f"delete-{player_id}"},
+            headers=authorization_header(token),
+        )
+        assert deletion.status_code == 200, deletion.text
+        assert deletion.json()["affected_rows"] == counts
+
+    db_session.expire_all()
+    assert db_session.get(Player, player_id) is None
+    assert db_session.get(Game, records["game"]) is None
+    count = select(func.count()).select_from(Position)
+    assert db_session.exec(count.where(col(Position.game_id) == records["game"])).one() == 0
+    # What remains is the other player's game graph and the shared game's position.
+    assert db_session.exec(count).one() == 2
+    assert db_session.exec(select(func.count()).select_from(EngineAnalysis)).one() == 1
+    for model, key in (
+        (Game, "game"),
+        (PlaySession, "play_session"),
+        (Position, "position"),
+        (EngineAnalysis, "engine_analysis"),
+        (AnalysisJob, "analysis_job"),
+        (PersistedLessonOpportunity, "lesson_opportunity"),
+    ):
+        assert db_session.get(model, other[key]) is not None, model
+    disowned = db_session.get(Game, shared.id)
+    assert disowned is not None
+    assert (disowned.owner_player_id, disowned.pgn, disowned.white) == (None, "", "Anonymous")
+    assert db_session.get(PlaySession, shared_session.id) is not None
+    assert db_session.get(Position, shared_position.id) is not None
+
+
+def test_deletion_failing_partway_through_its_batches_leaves_every_row(
+    client: TestClient, db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    player_id = "batched-delete-failure"
+    token = create_player_token(client, player_id, "Failure")
+    for _ in range(2):
+        create_game_records(db_session, player_id)
+    before = snapshot(db_session)
+    monkeypatch.setattr("spot64.core.batches.IN_BATCH_SIZE", 1)
+    position_deletes = 0
+
+    def fail_on_second_position_delete(
+        _conn: Any, _cursor: Any, statement: str, _parameters: Any, _context: Any, _many: bool
+    ) -> None:
+        nonlocal position_deletes
+        if statement.lstrip().lower().startswith("delete from position "):
+            position_deletes += 1
+            if position_deletes == 2:
+                raise RuntimeError("injected position deletion failure")
+
+    engine = db_session.get_bind()
+    event.listen(engine, "after_cursor_execute", fail_on_second_position_delete)
+    try:
+        with pytest.raises(RuntimeError, match="injected position deletion failure"):
+            client.request(
+                "DELETE",
+                f"/v1/players/{player_id}/data",
+                json={"dry_run": False, "confirmation": f"delete-{player_id}"},
+                headers=authorization_header(token),
+            )
+    finally:
+        event.remove(engine, "after_cursor_execute", fail_on_second_position_delete)
+    # The request's session closes without committing, as get_session's does.
+    db_session.rollback()
+
+    assert position_deletes == 2
+    assert snapshot(db_session) == before
 
 
 def test_lifecycle_rejects_other_player_token(client: TestClient, db_session: Session):
