@@ -113,6 +113,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- Links on the Foundations screens (units, pages, checkpoints, back links and practice links) and on Train (the Foundations card, games, puzzles and **Open the game**) open their screen inside the app instead of reloading it, so the path is not opened again; a link opened in a new tab or from its address still works.
 - For contributors, parallel backend test runs no longer fail at random with `table … already exists`: each test process now uses its own temporary database instead of sharing `database.db` in the checkout, which tests no longer write to.
 - An imported foundations checkpoint position whose page the installed path has in another position opens on its own board instead of failing, and an open attempt holding such a position, or one whose page is gone, ends as interrupted when answered so the unit can start again ([foundations path](docs/foundations-path.md#export-and-archive-version-2)).
 - Importing a player archive whose checkpoint answer is not a legal move in its position, such as `e1e1`, is refused with a message naming the position, instead of importing an attempt whose page then fails to open ([player archive](docs/player-archive.md)).
