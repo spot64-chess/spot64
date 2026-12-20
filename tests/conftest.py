@@ -2,16 +2,25 @@
 
 from __future__ import annotations
 
+import os
+import tempfile
 from collections.abc import Iterator
+from pathlib import Path
 
-import pytest
+# Each pytest process (each xdist worker) gets its own default database, set before any
+# spot64 import reads it. The default, database.db in the working directory, would be shared
+# by every worker, whose first migrations then race, and by the developer's own data.
+_DATABASE_DIR = tempfile.TemporaryDirectory(prefix="spot64-tests-", ignore_cleanup_errors=True)
+os.environ["SPOT64_DATABASE_URL"] = f"sqlite:///{Path(_DATABASE_DIR.name, 'spot64.db').as_posix()}"
 
-from spot64.providers.engine.config import (
+import pytest  # noqa: E402
+
+from spot64.providers.engine.config import (  # noqa: E402
     ENGINE_CONFIG_ENV,
     LADDER_ENGINE_CONFIG_ENV,
     STOCKFISH_PATH_ENV,
 )
-from tests.property.profiles import configure_property_settings
+from tests.property.profiles import configure_property_settings  # noqa: E402
 
 # The developer's engine selection. Without it every test starts from the
 # default engine profile (Stockfish on PATH), and bot moves use that engine. A
