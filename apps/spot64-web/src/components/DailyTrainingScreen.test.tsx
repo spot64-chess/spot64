@@ -136,7 +136,7 @@ describe('DailyTrainingScreen', () => {
       session_id: 'session-1', contexts: {}, move_choices: {}, attempts_used: { 'lesson-1': 0, 'lesson-2': 0 },
       lessons: [{ ...mockLesson, explanation: explanation(text) }, { ...mockLesson, lesson_id: 'lesson-2' }],
       explanation_sentences: { 'lesson-1': [{
-        text, kind: 'line', detail: 'd4', origin_fen: mockLesson.source.fen, moves: ['d2d4'], squares: [],
+        text, kind: 'line', detail: 'd4', origin_fen: mockLesson.source.fen, moves: ['d2d4'], squares: [], premises: [],
       }] },
       explanation_outcomes: { 'lesson-1': { kind: 'not_attempted', model: null, reason: null } },
     });

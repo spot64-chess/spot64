@@ -6,7 +6,7 @@ import { ExplanationSentences } from './ExplanationSentences';
 const FEN = 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3';
 const fact: SentenceEvidence = {
   text: 'The knight on c6 guards e5.', kind: 'fact', detail: 'Black’s knight is on c6, and e5 is guarded.',
-  origin_fen: FEN, moves: [], squares: ['c6', 'e5'],
+  origin_fen: FEN, moves: [], squares: ['c6', 'e5'], premises: [],
 };
 
 describe('fact sentence evidence', () => {

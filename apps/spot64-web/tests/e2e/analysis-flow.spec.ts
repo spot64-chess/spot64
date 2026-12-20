@@ -65,9 +65,9 @@ test('twenty moves stay readable beside the board with Annotate and Explain line
     const claims = lines.map(line => {
       const move = line.moves[0];
       const sentences = [
-        { kind: 'advice', text: 'Look at the position after the move.', detail: null, origin_fen: null, moves: [], squares: [] },
-        { kind: 'line', text: `${move.san} moves the piece to ${move.uci.slice(2)}.`, detail: move.san, origin_fen: fen, moves: [move.uci], squares: [] },
-        { kind: 'fact', text: 'The engine scores this candidate at +0.25 pawns.', detail: 'The engine scores this candidate at +0.25 pawns.', origin_fen: fen, moves: [], squares: [] },
+        { kind: 'advice', text: 'Look at the position after the move.', detail: null, origin_fen: null, moves: [], squares: [], premises: [] },
+        { kind: 'line', text: `${move.san} moves the piece to ${move.uci.slice(2)}.`, detail: move.san, origin_fen: fen, moves: [move.uci], squares: [], premises: [] },
+        { kind: 'fact', text: 'The engine scores this candidate at +0.25 pawns.', detail: 'The engine scores this candidate at +0.25 pawns.', origin_fen: fen, moves: [], squares: [], premises: [] },
       ];
       return { line_id: line.line_id, evidence_ref: line.line_id, moves: [move.uci],
         text: sentences.map(sentence => sentence.text).join(' '), sentences };

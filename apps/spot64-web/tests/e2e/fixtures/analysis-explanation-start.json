@@ -193,7 +193,8 @@
           "moves": [
             "e2e4"
           ],
-          "squares": []
+          "squares": [],
+          "premises": []
         }
       ]
     },
@@ -213,7 +214,8 @@
           "moves": [
             "g1f3"
           ],
-          "squares": []
+          "squares": [],
+          "premises": []
         }
       ]
     },
@@ -233,7 +235,8 @@
           "moves": [
             "d2d4"
           ],
-          "squares": []
+          "squares": [],
+          "premises": []
         }
       ]
     }

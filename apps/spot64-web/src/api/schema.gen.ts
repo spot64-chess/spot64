@@ -5404,6 +5404,8 @@ export interface components {
             moves: string[];
             /** Origin Fen */
             origin_fen: string | null;
+            /** Premises */
+            premises: components["schemas"]["SentenceEvidence"][];
             /** Squares */
             squares: string[];
             /** Text */

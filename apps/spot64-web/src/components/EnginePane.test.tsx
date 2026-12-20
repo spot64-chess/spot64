@@ -13,7 +13,7 @@ const LINE: PositionExplanationLine = { line_id: 'line-1', rank: 1, depth: 12, s
   moves: [{ uci: 'e2e4', san: 'e4' }, { uci: 'e7e5', san: 'e5' }, { uci: 'g1f3', san: 'Nf3' }] } as PositionExplanationLine;
 const CLAIM: PositionExplanationClaim = { text: '1.e4 takes the centre.', evidence_ref: 'line-1', line_id: 'line-1',
   moves: ['e2e4', 'e7e5', 'g1f3'],
-  sentences: [{ kind: 'line', text: '1.e4 takes the centre.', origin_fen: FEN, moves: ['e2e4'], detail: 'e4', squares: [] }] };
+  sentences: [{ kind: 'line', text: '1.e4 takes the centre.', origin_fen: FEN, moves: ['e2e4'], detail: 'e4', squares: [], premises: [] }] };
 
 const engine = {
   evaluation: { state: 'ready', lines: [LINE] },
