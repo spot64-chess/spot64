@@ -28,6 +28,7 @@ from spot64.api.game_review import (
 )
 from spot64.api.learning import _reverify_persisted_lesson
 from spot64.api.lesson_explanations import saved_explanation_outcome
+from spot64.api.online_lookup_limit import LookupLimitReached, online_lookups
 from spot64.api.pagination import PaginatedResponse, decode_timestamp_uuid_cursor, encode_cursor
 from spot64.api.review_move import (
     ReviewComparisonRead,
@@ -788,6 +789,7 @@ _ONLINE_ERRORS = {
     responses={
         404: {"description": "No such game or move"},
         422: {"description": "No exact result online for this move"},
+        429: {"description": "Another lookup is running, or too many were started"},
         502: {"description": "The online table service did not answer usably"},
     },
 )
@@ -804,8 +806,20 @@ def look_up_exact_move_online(
     # No database connection waits on the network.
     session.expunge(game)
     session.close()
+    # _get_owned_game matched the owner to the signed-in player.
+    assert game.owner_player_id is not None
     try:
-        return exact_move_online(game, ply, client)
+        with online_lookups.slot(game.owner_player_id):
+            return exact_move_online(game, ply, client)
+    except LookupLimitReached as error:
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "code": "exact_online_busy",
+                "message": "Another online lookup is running, or too many were made. "
+                "Wait a moment and try again.",
+            },
+        ) from error
     except ExactLookupUnavailable as error:
         status, code, message = _ONLINE_ERRORS.get(error.reason, _ONLINE_ERRORS["not_covered"])
         raise HTTPException(
