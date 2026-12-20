@@ -311,6 +311,23 @@ def test_a_move_the_engine_rates_as_good_counts_as_correct(
     assert "counts as correct" in result["feedback"]
 
 
+def test_a_move_no_board_can_read_is_refused_and_the_position_stays_open(
+    client: TestClient, manager: Manager
+) -> None:
+    owner = register(client, "path-nowhere")
+    opened(client, owner)
+    attempt = start(client, owner, "check")
+    refused = client.post(
+        f"{BASE}/attempts/{attempt['id']}/answers",
+        json={"position": 0, "move": "e1e1"},
+        headers=owner,
+    )
+    assert refused.status_code == 422, refused.text
+    assert "e1e1 is not a move: it starts and ends on the same square" in refused.text
+    # Nothing was saved: the same position can still be answered.
+    assert answer(client, owner, attempt, "e1e2")["result"]["verdict"] == "accepted"
+
+
 def test_without_an_engine_the_first_move_still_decides(
     client: TestClient, manager: Manager, monkeypatch: pytest.MonkeyPatch
 ) -> None:
