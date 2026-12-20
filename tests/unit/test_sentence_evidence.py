@@ -34,7 +34,7 @@ def test_no_other_kind_can_carry_replay_moves(kind: str) -> None:
         ({"kind": "fact", "detail": "A fact.", "moves": []}, "position they describe"),
         (
             {"kind": "fact", "detail": "A fact.", "origin_fen": "not a FEN", "moves": []},
-            "",
+            "fen",
         ),
         (
             {
@@ -44,7 +44,7 @@ def test_no_other_kind_can_carry_replay_moves(kind: str) -> None:
                 "moves": [],
                 "squares": ["e9"],
             },
-            "",
+            "'e9' is not in list",
         ),
         (
             {
