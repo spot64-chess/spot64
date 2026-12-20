@@ -2725,199 +2725,199 @@ export interface components {
         /** ExportArchive */
         ExportArchive: {
             /** Analysis Jobs */
-            analysis_jobs?: {
+            analysis_jobs: {
                 [key: string]: unknown;
             }[];
             /**
              * Archive Version
              * @default 0
              */
-            archive_version?: number;
+            archive_version: number;
             /** Checkpoint Attempts */
-            checkpoint_attempts?: {
+            checkpoint_attempts: {
                 [key: string]: unknown;
             }[];
             /** Checkpoint Positions */
-            checkpoint_positions?: {
+            checkpoint_positions: {
                 [key: string]: unknown;
             }[];
             /** Coach Student Links */
-            coach_student_links?: {
+            coach_student_links: {
                 [key: string]: unknown;
             }[];
             /** Content Attempts */
-            content_attempts?: {
+            content_attempts: {
                 [key: string]: unknown;
             }[];
             /** Credential Hash */
-            credential_hash?: string | null;
+            credential_hash: string | null;
             /** Engine Analyses */
-            engine_analyses?: {
+            engine_analyses: {
                 [key: string]: unknown;
             }[];
             /** Evidence */
-            evidence?: {
+            evidence: {
                 [key: string]: unknown;
             }[];
             /** Foreign Reviews */
-            foreign_reviews?: {
+            foreign_reviews: {
                 [key: string]: unknown;
             }[];
             /** Format */
-            format?: string | null;
+            format: string | null;
             /** Games */
-            games?: {
+            games: {
                 [key: string]: unknown;
             }[];
             /** Habit Credits */
-            habit_credits?: {
+            habit_credits: {
                 [key: string]: unknown;
             }[];
             /** Habit Days */
-            habit_days?: {
+            habit_days: {
                 [key: string]: unknown;
             }[];
             /** Habit Goals */
-            habit_goals?: {
+            habit_goals: {
                 [key: string]: unknown;
             }[];
             /** Habit Policy */
-            habit_policy?: {
+            habit_policy: {
                 [key: string]: unknown;
             } | null;
             /** Lesson Attempts */
-            lesson_attempts?: {
+            lesson_attempts: {
                 [key: string]: unknown;
             }[];
             /** Lesson Opportunities */
-            lesson_opportunities?: {
+            lesson_opportunities: {
                 [key: string]: unknown;
             }[];
             /**
              * Lesson Pack Notice
              * @default Lesson packs are not included. Save each pack's file from Community lesson packs, or keep the original files, and add them again to verify them locally.
              */
-            lesson_pack_notice?: string;
+            lesson_pack_notice: string;
             /** Onboarding */
-            onboarding?: {
+            onboarding: {
                 [key: string]: unknown;
             } | null;
             /** Pattern Award Evidence */
-            pattern_award_evidence?: {
+            pattern_award_evidence: {
                 [key: string]: unknown;
             }[];
             /** Pattern Awards */
-            pattern_awards?: {
+            pattern_awards: {
                 [key: string]: unknown;
             }[];
             /** Pattern Targets */
-            pattern_targets?: {
+            pattern_targets: {
                 [key: string]: unknown;
             }[];
             /** Play Clocks */
-            play_clocks?: {
+            play_clocks: {
                 [key: string]: unknown;
             }[];
             /** Play Sessions */
-            play_sessions?: {
+            play_sessions: {
                 [key: string]: unknown;
             }[];
             /** Player */
-            player?: {
+            player: {
                 [key: string]: unknown;
             } | null;
             /** Positions */
-            positions?: {
+            positions: {
                 [key: string]: unknown;
             }[];
             /** Positive Move Credits */
-            positive_move_credits?: {
+            positive_move_credits: {
                 [key: string]: unknown;
             }[];
             /** Profile */
-            profile?: {
+            profile: {
                 [key: string]: unknown;
             } | null;
             /** Profile Observations */
-            profile_observations?: {
+            profile_observations: {
                 [key: string]: unknown;
             }[];
             /** Puzzle Content Items */
-            puzzle_content_items?: {
+            puzzle_content_items: {
                 [key: string]: unknown;
             }[];
             /** Puzzle Daily Sets */
-            puzzle_daily_sets?: {
+            puzzle_daily_sets: {
                 [key: string]: unknown;
             }[];
             /** Puzzle Daily Slots */
-            puzzle_daily_slots?: {
+            puzzle_daily_slots: {
                 [key: string]: unknown;
             }[];
             /** Puzzle Mode Bindings */
-            puzzle_mode_bindings?: {
+            puzzle_mode_bindings: {
                 [key: string]: unknown;
             }[];
             /** Puzzle Rating */
-            puzzle_rating?: {
+            puzzle_rating: {
                 [key: string]: unknown;
             } | null;
             /** Puzzle Rating Events */
-            puzzle_rating_events?: {
+            puzzle_rating_events: {
                 [key: string]: unknown;
             }[];
             /** Puzzle Runs */
-            puzzle_runs?: {
+            puzzle_runs: {
                 [key: string]: unknown;
             }[];
             /** Repertoire Attempts */
-            repertoire_attempts?: {
+            repertoire_attempts: {
                 [key: string]: unknown;
             }[];
             /** Repertoires */
-            repertoires?: {
+            repertoires: {
                 [key: string]: unknown;
             }[];
             /** Review Moves */
-            review_moves?: {
+            review_moves: {
                 [key: string]: unknown;
             }[];
             /** Review Schedules */
-            review_schedules?: {
+            review_schedules: {
                 [key: string]: unknown;
             }[];
             /** Schedule Review Observations */
-            schedule_review_observations?: {
+            schedule_review_observations: {
                 [key: string]: unknown;
             }[];
             /** Session Hint Reveals */
-            session_hint_reveals?: {
+            session_hint_reveals: {
                 [key: string]: unknown;
             }[];
             /** Skill States */
-            skill_states?: {
+            skill_states: {
                 [key: string]: unknown;
             }[];
             /** Sparring Attempts */
-            sparring_attempts?: {
+            sparring_attempts: {
                 [key: string]: unknown;
             }[];
             /** Study Sessions */
-            study_sessions?: {
+            study_sessions: {
                 [key: string]: unknown;
             }[];
             /** Timed Session Ids */
-            timed_session_ids?: string[];
+            timed_session_ids: string[];
             /** Transfer Measurements */
-            transfer_measurements?: {
+            transfer_measurements: {
                 [key: string]: unknown;
             }[];
             /** Transfer Positions */
-            transfer_positions?: {
+            transfer_positions: {
                 [key: string]: unknown;
             }[];
             /** Uncounted Content Attempts */
-            uncounted_content_attempts?: {
+            uncounted_content_attempts: {
                 [key: string]: unknown;
             }[];
         };
@@ -4517,6 +4517,205 @@ export interface components {
             sparring: components["schemas"]["SparringAttemptRead"] | null;
             /** Status */
             status: string;
+        };
+        /** PlayerArchive */
+        PlayerArchive: {
+            /** Analysis Jobs */
+            analysis_jobs: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Archive Version
+             * @constant
+             */
+            archive_version: 4;
+            /** Checkpoint Attempts */
+            checkpoint_attempts: {
+                [key: string]: unknown;
+            }[];
+            /** Checkpoint Positions */
+            checkpoint_positions: {
+                [key: string]: unknown;
+            }[];
+            /** Coach Student Links */
+            coach_student_links: {
+                [key: string]: unknown;
+            }[];
+            /** Content Attempts */
+            content_attempts: {
+                [key: string]: unknown;
+            }[];
+            /** Credential Hash */
+            credential_hash: string;
+            /** Engine Analyses */
+            engine_analyses: {
+                [key: string]: unknown;
+            }[];
+            /** Evidence */
+            evidence: {
+                [key: string]: unknown;
+            }[];
+            /** Foreign Reviews */
+            foreign_reviews: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Format
+             * @constant
+             */
+            format: "spot64-player-archive";
+            /** Games */
+            games: {
+                [key: string]: unknown;
+            }[];
+            /** Habit Credits */
+            habit_credits: {
+                [key: string]: unknown;
+            }[];
+            /** Habit Days */
+            habit_days: {
+                [key: string]: unknown;
+            }[];
+            /** Habit Goals */
+            habit_goals: {
+                [key: string]: unknown;
+            }[];
+            /** Habit Policy */
+            habit_policy: {
+                [key: string]: unknown;
+            } | null;
+            /** Lesson Attempts */
+            lesson_attempts: {
+                [key: string]: unknown;
+            }[];
+            /** Lesson Opportunities */
+            lesson_opportunities: {
+                [key: string]: unknown;
+            }[];
+            /** Lesson Pack Notice */
+            lesson_pack_notice: string;
+            /** Onboarding */
+            onboarding: {
+                [key: string]: unknown;
+            } | null;
+            /** Pattern Award Evidence */
+            pattern_award_evidence: {
+                [key: string]: unknown;
+            }[];
+            /** Pattern Awards */
+            pattern_awards: {
+                [key: string]: unknown;
+            }[];
+            /** Pattern Targets */
+            pattern_targets: {
+                [key: string]: unknown;
+            }[];
+            /** Play Clocks */
+            play_clocks: {
+                [key: string]: unknown;
+            }[];
+            /** Play Sessions */
+            play_sessions: {
+                [key: string]: unknown;
+            }[];
+            /** Player */
+            player: {
+                [key: string]: unknown;
+            };
+            /** Positions */
+            positions: {
+                [key: string]: unknown;
+            }[];
+            /** Positive Move Credits */
+            positive_move_credits: {
+                [key: string]: unknown;
+            }[];
+            /** Profile */
+            profile: {
+                [key: string]: unknown;
+            } | null;
+            /** Profile Observations */
+            profile_observations: {
+                [key: string]: unknown;
+            }[];
+            /** Puzzle Content Items */
+            puzzle_content_items: {
+                [key: string]: unknown;
+            }[];
+            /** Puzzle Daily Sets */
+            puzzle_daily_sets: {
+                [key: string]: unknown;
+            }[];
+            /** Puzzle Daily Slots */
+            puzzle_daily_slots: {
+                [key: string]: unknown;
+            }[];
+            /** Puzzle Mode Bindings */
+            puzzle_mode_bindings: {
+                [key: string]: unknown;
+            }[];
+            /** Puzzle Rating */
+            puzzle_rating: {
+                [key: string]: unknown;
+            } | null;
+            /** Puzzle Rating Events */
+            puzzle_rating_events: {
+                [key: string]: unknown;
+            }[];
+            /** Puzzle Runs */
+            puzzle_runs: {
+                [key: string]: unknown;
+            }[];
+            /** Repertoire Attempts */
+            repertoire_attempts: {
+                [key: string]: unknown;
+            }[];
+            /** Repertoires */
+            repertoires: {
+                [key: string]: unknown;
+            }[];
+            /** Review Moves */
+            review_moves: {
+                [key: string]: unknown;
+            }[];
+            /** Review Schedules */
+            review_schedules: {
+                [key: string]: unknown;
+            }[];
+            /** Schedule Review Observations */
+            schedule_review_observations: {
+                [key: string]: unknown;
+            }[];
+            /** Session Hint Reveals */
+            session_hint_reveals: {
+                [key: string]: unknown;
+            }[];
+            /** Skill States */
+            skill_states: {
+                [key: string]: unknown;
+            }[];
+            /** Sparring Attempts */
+            sparring_attempts: {
+                [key: string]: unknown;
+            }[];
+            /** Study Sessions */
+            study_sessions: {
+                [key: string]: unknown;
+            }[];
+            /** Timed Session Ids */
+            timed_session_ids: string[];
+            /** Transfer Measurements */
+            transfer_measurements: {
+                [key: string]: unknown;
+            }[];
+            /** Transfer Positions */
+            transfer_positions: {
+                [key: string]: unknown;
+            }[];
+            /** Uncounted Content Attempts */
+            uncounted_content_attempts: {
+                [key: string]: unknown;
+            }[];
         };
         /** PlayerCreate */
         PlayerCreate: {
@@ -7403,9 +7602,10 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
+        /** @description A player archive (schemas/player-archive.schema.json, docs/player-archive.md). This is the version this Spot64 writes; an older version may leave out only what its upgrade step adds. */
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ExportArchive"];
+                "application/json": components["schemas"]["PlayerArchive"];
             };
         };
         responses: {

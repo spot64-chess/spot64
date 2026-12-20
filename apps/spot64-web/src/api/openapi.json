@@ -3046,6 +3046,58 @@
             "type": "array"
           }
         },
+        "required": [
+          "format",
+          "archive_version",
+          "player",
+          "profile",
+          "onboarding",
+          "play_sessions",
+          "play_clocks",
+          "timed_session_ids",
+          "session_hint_reveals",
+          "positive_move_credits",
+          "sparring_attempts",
+          "checkpoint_attempts",
+          "checkpoint_positions",
+          "repertoires",
+          "repertoire_attempts",
+          "games",
+          "positions",
+          "engine_analyses",
+          "review_moves",
+          "analysis_jobs",
+          "lesson_opportunities",
+          "evidence",
+          "profile_observations",
+          "lesson_attempts",
+          "transfer_positions",
+          "transfer_measurements",
+          "coach_student_links",
+          "skill_states",
+          "review_schedules",
+          "schedule_review_observations",
+          "study_sessions",
+          "content_attempts",
+          "uncounted_content_attempts",
+          "puzzle_runs",
+          "puzzle_mode_bindings",
+          "puzzle_content_items",
+          "puzzle_rating",
+          "puzzle_daily_sets",
+          "puzzle_daily_slots",
+          "puzzle_rating_events",
+          "habit_policy",
+          "habit_goals",
+          "habit_days",
+          "habit_credits",
+          "pattern_targets",
+          "pattern_awards",
+          "pattern_award_evidence",
+          "foreign_reviews",
+          "credential_hash",
+          "lesson_pack_notice"
+        ],
         "title": "ExportArchive",
         "type": "object"
       },
@@ -7718,6 +7770,464 @@
           "result"
         ],
         "title": "PlaySessionRead",
+        "type": "object"
+      },
+      "PlayerArchive": {
+        "additionalProperties": false,
+        "properties": {
+          "analysis_jobs": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Analysis Jobs",
+            "type": "array"
+          },
+          "archive_version": {
+            "const": 4,
+            "title": "Archive Version",
+            "type": "integer"
+          },
+          "checkpoint_attempts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Checkpoint Attempts",
+            "type": "array"
+          },
+          "checkpoint_positions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Checkpoint Positions",
+            "type": "array"
+          },
+          "coach_student_links": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Coach Student Links",
+            "type": "array"
+          },
+          "content_attempts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Content Attempts",
+            "type": "array"
+          },
+          "credential_hash": {
+            "title": "Credential Hash",
+            "type": "string"
+          },
+          "engine_analyses": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Engine Analyses",
+            "type": "array"
+          },
+          "evidence": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "foreign_reviews": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Foreign Reviews",
+            "type": "array"
+          },
+          "format": {
+            "const": "spot64-player-archive",
+            "title": "Format",
+            "type": "string"
+          },
+          "games": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Games",
+            "type": "array"
+          },
+          "habit_credits": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Habit Credits",
+            "type": "array"
+          },
+          "habit_days": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Habit Days",
+            "type": "array"
+          },
+          "habit_goals": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Habit Goals",
+            "type": "array"
+          },
+          "habit_policy": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Habit Policy"
+          },
+          "lesson_attempts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Lesson Attempts",
+            "type": "array"
+          },
+          "lesson_opportunities": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Lesson Opportunities",
+            "type": "array"
+          },
+          "lesson_pack_notice": {
+            "title": "Lesson Pack Notice",
+            "type": "string"
+          },
+          "onboarding": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Onboarding"
+          },
+          "pattern_award_evidence": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Pattern Award Evidence",
+            "type": "array"
+          },
+          "pattern_awards": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Pattern Awards",
+            "type": "array"
+          },
+          "pattern_targets": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Pattern Targets",
+            "type": "array"
+          },
+          "play_clocks": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Play Clocks",
+            "type": "array"
+          },
+          "play_sessions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Play Sessions",
+            "type": "array"
+          },
+          "player": {
+            "additionalProperties": true,
+            "title": "Player",
+            "type": "object"
+          },
+          "positions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Positions",
+            "type": "array"
+          },
+          "positive_move_credits": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Positive Move Credits",
+            "type": "array"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile"
+          },
+          "profile_observations": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Profile Observations",
+            "type": "array"
+          },
+          "puzzle_content_items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Puzzle Content Items",
+            "type": "array"
+          },
+          "puzzle_daily_sets": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Puzzle Daily Sets",
+            "type": "array"
+          },
+          "puzzle_daily_slots": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Puzzle Daily Slots",
+            "type": "array"
+          },
+          "puzzle_mode_bindings": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Puzzle Mode Bindings",
+            "type": "array"
+          },
+          "puzzle_rating": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Puzzle Rating"
+          },
+          "puzzle_rating_events": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Puzzle Rating Events",
+            "type": "array"
+          },
+          "puzzle_runs": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Puzzle Runs",
+            "type": "array"
+          },
+          "repertoire_attempts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Repertoire Attempts",
+            "type": "array"
+          },
+          "repertoires": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Repertoires",
+            "type": "array"
+          },
+          "review_moves": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Review Moves",
+            "type": "array"
+          },
+          "review_schedules": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Review Schedules",
+            "type": "array"
+          },
+          "schedule_review_observations": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Schedule Review Observations",
+            "type": "array"
+          },
+          "session_hint_reveals": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Session Hint Reveals",
+            "type": "array"
+          },
+          "skill_states": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Skill States",
+            "type": "array"
+          },
+          "sparring_attempts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Sparring Attempts",
+            "type": "array"
+          },
+          "study_sessions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Study Sessions",
+            "type": "array"
+          },
+          "timed_session_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Timed Session Ids",
+            "type": "array"
+          },
+          "transfer_measurements": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Transfer Measurements",
+            "type": "array"
+          },
+          "transfer_positions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Transfer Positions",
+            "type": "array"
+          },
+          "uncounted_content_attempts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Uncounted Content Attempts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "format",
+          "archive_version",
+          "player",
+          "profile",
+          "onboarding",
+          "play_sessions",
+          "play_clocks",
+          "session_hint_reveals",
+          "positive_move_credits",
+          "sparring_attempts",
+          "checkpoint_attempts",
+          "checkpoint_positions",
+          "repertoires",
+          "repertoire_attempts",
+          "games",
+          "positions",
+          "engine_analyses",
+          "review_moves",
+          "analysis_jobs",
+          "lesson_opportunities",
+          "evidence",
+          "profile_observations",
+          "lesson_attempts",
+          "transfer_positions",
+          "transfer_measurements",
+          "coach_student_links",
+          "skill_states",
+          "review_schedules",
+          "schedule_review_observations",
+          "study_sessions",
+          "content_attempts",
+          "uncounted_content_attempts",
+          "puzzle_runs",
+          "puzzle_mode_bindings",
+          "puzzle_content_items",
+          "puzzle_rating",
+          "puzzle_daily_sets",
+          "puzzle_daily_slots",
+          "puzzle_rating_events",
+          "habit_policy",
+          "habit_goals",
+          "habit_days",
+          "habit_credits",
+          "pattern_targets",
+          "pattern_awards",
+          "pattern_award_evidence",
+          "foreign_reviews",
+          "timed_session_ids",
+          "credential_hash",
+          "lesson_pack_notice"
+        ],
+        "title": "PlayerArchive",
         "type": "object"
       },
       "PlayerCreate": {
@@ -13544,10 +14054,11 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ExportArchive"
+                "$ref": "#/components/schemas/PlayerArchive"
               }
             }
           },
+          "description": "A player archive (schemas/player-archive.schema.json, docs/player-archive.md). This is the version this Spot64 writes; an older version may leave out only what its upgrade step adds.",
           "required": true
         },
         "responses": {

@@ -35,11 +35,13 @@ from spot64.api.onboarding import (
     onboarding_completion,
     utc,
 )
+from spot64.api.openapi import hand_read_body
 from spot64.api.player_archive import (
     ARCHIVE_FORMAT,
     ARCHIVE_VERSION,
     ArchiveRefused,
     check_document_envelope,
+    player_archive_document,
     read_archive,
 )
 from spot64.chess.analysis.credit import MAX_POSITIVE_CREDITS_PER_GAME_SKILL, positive_move_proof
@@ -202,6 +204,17 @@ class ExportArchive(BaseModel):
         "Lesson packs are not included. Save each pack's file from Community lesson packs, "
         "or keep the original files, and add them again to verify them locally."
     )
+
+
+# The import body as the API documents it: the archive this version writes, every
+# section required. Import reads the body itself, so an older archive is upgraded and a
+# newer one refused by its version.
+_ARCHIVE_BODY = hand_read_body(player_archive_document())
+_ARCHIVE_BODY["requestBody"]["description"] = (
+    "A player archive (schemas/player-archive.schema.json, docs/player-archive.md). This "
+    "is the version this Spot64 writes; an older version may leave out only what its "
+    "upgrade step adds."
+)
 
 
 def _validate_clock_archive(
@@ -2647,18 +2660,7 @@ def _refuse_unreadable(document: dict[str, Any], reason: str) -> NoReturn:
     raise HTTPException(status_code=400, detail=f"Invalid archive: {reason}")
 
 
-@router.post(
-    "/v1/imports",
-    # The documented shape is still the archive this version writes.
-    openapi_extra={
-        "requestBody": {
-            "required": True,
-            "content": {
-                "application/json": {"schema": {"$ref": "#/components/schemas/ExportArchive"}}
-            },
-        }
-    },
-)
+@router.post("/v1/imports", openapi_extra=_ARCHIVE_BODY)
 def import_player_data(
     request: Request,
     document: dict[str, Any] = Depends(_archive_document),
