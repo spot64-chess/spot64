@@ -57,6 +57,7 @@ from spot64.lesson_packs.course import find_page
 from spot64.lesson_packs.models import LessonPack, PackLesson
 from spot64.lesson_packs.schema import (
     LessonPage,
+    Uci,
     UnitChapter,
     UnitCoursePackDocument,
     UnitLessonPage,
@@ -209,7 +210,8 @@ class CheckpointAnswerCreate(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     position: int = Field(ge=0)
-    move: str = Field(pattern=r"^[a-h][1-8][a-h][1-8][qrbn]?$")
+    # A checkpoint answer is a pack move: a move no board can read is refused with 422.
+    move: Uci
 
 
 class CheckpointAnswerRead(BaseModel):

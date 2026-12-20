@@ -48,9 +48,10 @@ def explanation_problem(fen: str, answers: Iterable[str], text: str) -> str | No
     """The first statement the explanation makes that no position it describes supports."""
     start = chess.Board(fen)
     roots = [start]
+    # Answers are found by their text: a kept file may hold one no board can read.
+    legal = {move.uci(): move for move in start.legal_moves}
     for uci in answers:
-        move = chess.Move.from_uci(uci)
-        if move in start.legal_moves:
+        if (move := legal.get(uci)) is not None:
             after = start.copy(stack=False)
             after.push(move)
             roots.append(after)

@@ -698,11 +698,14 @@ PackDocument = LessonPackDocument | CoursePackDocument | UnitCoursePackDocument
 
 
 def course_lesson(payload: dict[str, Any], format_version: int) -> LessonPage:
-    """An installed course lesson as it was checked, read by its pack's format."""
+    """An installed course lesson as it was checked, read by its pack's format.
+
+    A stored lesson comes from a kept file, so it is read as kept (see parse_pack).
+    """
     if format_version == 3:
-        return UnitLessonPage.model_validate(payload)
+        return UnitLessonPage.model_validate(payload, context={"kept": True})
     if format_version == 2:
-        return LessonPage.model_validate(payload)
+        return LessonPage.model_validate(payload, context={"kept": True})
     raise ValueError(f"Format {format_version} has no course lessons")
 
 
