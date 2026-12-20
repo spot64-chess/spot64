@@ -765,7 +765,7 @@ historical awards under new policy or refreshed catalog ratings.
 
 ## Review games and content
 
-In **Key moments**, the same [lesson evidence controls](#train-from-diagnosed-positions) preview the example on the review board. **Return to game** restores the move you were reviewing.
+In **Key moments**, the same [lesson evidence controls](#train-from-diagnosed-positions) preview the example on the review board, including the list of evidence behind a sentence that rests on more than one piece. **Return to game** restores the move you were reviewing.
 
 - **Review** (Your Games) lists player-owned played and imported games. Every game has an analysis deep link.
 - **Review → Analysis Board** distinguishes a game that has not been analysed, an analysis in progress or failed, and an analysed game with per-move review. A move can have a review score without a trusted lesson.
