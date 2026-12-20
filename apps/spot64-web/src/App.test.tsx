@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import App from './App';
 import { ApiClient } from './api/client';
-import type { LessonSpec, PlaySessionRead, TrainingSessionRead } from './api/types';
+import { FoundationsApi } from './api/foundations';
+import type { LessonSpec, PlaySessionRead, TrainingSessionRead, UnitRead } from './api/types';
 import { makeGameReview } from './components/review.test-fixtures';
 import { onboardingFixture, strengthFixture } from './components/strength.test-fixtures';
 import { insightsFixture } from './components/profile.test-fixtures';
@@ -294,6 +295,23 @@ describe('App', () => {
     expect(screen.queryByRole('button', { name: 'Resign' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('session-info')).not.toBeInTheDocument();
     expect(localStorage.getItem('spot64_active_play_session_id')).toBeNull();
+  });
+
+  it('opens a Foundations unit from the path without reloading the app, and opens the path once', async () => {
+    const unit: UnitRead = { id: 'hanging', title: 'Hanging pieces', concepts: [], builds_on: [], pages: [],
+      checkpoint: { positions: 2, review: 0, pass_mark: 2, attempts: 3 }, state: 'ready', reason: null,
+      passed_version: null, retry_from: null, open_attempt: null, practice: [], suggested: [] };
+    const open = vi.spyOn(FoundationsApi, 'open').mockResolvedValue({ pack_id: 'spot64-foundations', title: 'Foundations',
+      version: '1.0', sha256: 'example', state: 'verified', reason: null, licence: 'CC0-1.0', attribution: null, units: [unit] });
+    window.history.replaceState({}, '', '/foundations');
+    render(<App />);
+    const link = await screen.findByRole('link', { name: unit.title });
+    expect(link).toHaveAttribute('href', '/foundations?unit=hanging');
+    // A plain click is handled by the app: the browser does not load the address again.
+    expect(fireEvent.click(link)).toBe(false);
+    expect(window.location.pathname + window.location.search).toBe('/foundations?unit=hanging');
+    expect(await screen.findByRole('heading', { level: 1, name: unit.title })).toBeInTheDocument();
+    expect(open).toHaveBeenCalledOnce();
   });
 
   it('does not add a history entry for same-path navigation', () => {
