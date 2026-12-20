@@ -53,6 +53,26 @@ async def test_a_weak_square_lead_replays_to_the_position_before_the_entry_move(
         assert sentence.kind != "fact"
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("index", [0, 1])
+async def test_a_weak_square_on_the_position_itself_marks_the_piece_and_the_square(
+    index: int,
+) -> None:
+    board = chess.Board(_BLACKBURNE)
+    board.push_uci("g4d1")
+    # The entry move is the first ply, so the queen on e5 and the weak e6 are facts of the
+    # position shown, not of one replayed later.
+    idea = replace(CheckedIdea(), line=("e5e6",))
+    # Coach frames name the piece or the square before the move; terse ones do not.
+    result = await generate_reviewed_claim(idea, "played", ChooseWording(index), "coach")
+    facts = [s for s in result.evidence(board.fen()) if s.kind == "fact"]
+    assert facts
+    for fact in facts:
+        assert fact.origin_fen == board.fen() and fact.moves == []
+        assert fact.squares == ["e5", "e6"]
+        assert fact.detail == "White’s queen is on e5, and the light square e6 is weak."
+
+
 class ChooseWording:
     def __init__(self, index: int = 0) -> None:
         self.index = index

@@ -206,7 +206,7 @@ describe('owned move-by-move review', () => {
         }],
       },
       claims: [{ line_id: line.line_id, evidence_ref: line.line_id, moves: [recapture.lan], text: 'White takes back.',
-        sentences: [{ kind: 'line', text: 'White takes back.', detail: recapture.san, origin_fen: capture.after, moves: [recapture.lan] }] }],
+        sentences: [{ kind: 'line', text: 'White takes back.', detail: recapture.san, origin_fen: capture.after, moves: [recapture.lan], squares: [] }] }],
       outcome: { kind: 'not_attempted', model: null, reason: null },
     });
     const explain = vi.spyOn(ApiClient, 'explainReviewMove').mockResolvedValue({
@@ -214,10 +214,10 @@ describe('owned move-by-move review', () => {
       played: { analysis_id: 'after', explanation: 'White takes back.', moves: [
         { uci: capture.lan, san: capture.san }, { uci: recapture.lan, san: recapture.san },
       ], outcome: { kind: 'not_attempted', model: null, reason: null },
-        sentences: [{ kind: 'line', text: 'White takes back.', detail: recapture.san, origin_fen: fen, moves: [capture.lan, recapture.lan] }] },
+        sentences: [{ kind: 'line', text: 'White takes back.', detail: recapture.san, origin_fen: fen, moves: [capture.lan, recapture.lan], squares: [] }] },
       preferred: { analysis_id: 'before', explanation: 'Black gives check.', moves: [{ uci: 'h4e4', san: 'Qe4+' }],
         outcome: { kind: 'not_attempted', model: null, reason: null },
-        sentences: [{ kind: 'line', text: 'Black gives check.', detail: 'Qe4+', origin_fen: fen, moves: ['h4e4'] }] },
+        sentences: [{ kind: 'line', text: 'Black gives check.', detail: 'Qe4+', origin_fen: fen, moves: ['h4e4'], squares: [] }] },
     });
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });

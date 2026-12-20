@@ -10483,6 +10483,13 @@
             ],
             "title": "Origin Fen"
           },
+          "squares": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Squares",
+            "type": "array"
+          },
           "text": {
             "title": "Text",
             "type": "string"
@@ -10493,7 +10500,8 @@
           "kind",
           "detail",
           "origin_fen",
-          "moves"
+          "moves",
+          "squares"
         ],
         "title": "SentenceEvidence",
         "type": "object"

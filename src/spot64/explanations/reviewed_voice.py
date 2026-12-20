@@ -179,6 +179,7 @@ async def generate_reviewed_claim(
             # can come after earlier plies of the line, so they replay to that position.
             through: int | Literal["advice"]
             detail: str | None = None
+            squares: tuple[str, ...] = ()
             if any(s in part for s in ("{move}", "{effect}", "{cover}")):
                 through = len(idea.line)
             elif any(s in part for s in ("{actor}", "{entry}")):
@@ -187,9 +188,12 @@ async def generate_reviewed_claim(
                     f"{idea.side}’s {idea.piece} is on {idea.origin}, and the {idea.colour} "
                     f"square {idea.square} is weak."
                 )
+                if through == 0:
+                    # Shown on the position itself: the piece and the square it can use.
+                    squares = (idea.origin, idea.square)
             else:
                 through = "advice"
-            proofs.append(SentenceProof(render(part, slot_values), through, detail))
+            proofs.append(SentenceProof(render(part, slot_values), through, detail, squares))
     return SentenceClaim(
         ExplanationClaim(text=text, evidence_ref=evidence_ref, line=idea.line, disclosure_level=1),
         tuple(proofs),

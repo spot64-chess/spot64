@@ -5404,6 +5404,8 @@ export interface components {
             moves: string[];
             /** Origin Fen */
             origin_fen: string | null;
+            /** Squares */
+            squares: string[];
             /** Text */
             text: string;
         };

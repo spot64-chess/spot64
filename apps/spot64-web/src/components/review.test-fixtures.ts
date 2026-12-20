@@ -60,8 +60,8 @@ export function reviewComparison(source_fen: string): ReviewComparisonRead {
       explanation: 'The bishop aims at f7. Look at what Black can do next.',
       moves: [{ uci: 'f1c4', san: 'Bc4' }, { uci: 'b8c6', san: 'Nc6' }],
       sentences: [
-        { kind: 'line', text: 'The bishop aims at f7.', detail: 'Bc4 attacks f7.', origin_fen: source_fen, moves: ['f1c4'] },
-        { kind: 'advice', text: 'Look at what Black can do next.', detail: null, origin_fen: null, moves: [] },
+        { kind: 'line', text: 'The bishop aims at f7.', detail: 'Bc4 attacks f7.', origin_fen: source_fen, moves: ['f1c4'], squares: [] },
+        { kind: 'advice', text: 'Look at what Black can do next.', detail: null, origin_fen: null, moves: [], squares: [] },
       ],
     },
     preferred: {
@@ -70,7 +70,7 @@ export function reviewComparison(source_fen: string): ReviewComparisonRead {
       explanation: 'The knight attacks e5.',
       moves: [{ uci: 'g1f3', san: 'Nf3' }, { uci: 'b8c6', san: 'Nc6' }],
       sentences: [
-        { kind: 'line', text: 'The knight attacks e5.', detail: 'Nf3 attacks e5.', origin_fen: source_fen, moves: ['g1f3'] },
+        { kind: 'line', text: 'The knight attacks e5.', detail: 'Nf3 attacks e5.', origin_fen: source_fen, moves: ['g1f3'], squares: [] },
       ],
     },
   };

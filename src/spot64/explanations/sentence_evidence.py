@@ -6,7 +6,7 @@ from typing import Literal, Self
 
 import chess
 from chess_lesson_spec import ExplanationClaim
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class SentenceEvidence(BaseModel):
@@ -15,22 +15,33 @@ class SentenceEvidence(BaseModel):
     text: str
     kind: Literal["line", "fact", "advice", "unavailable"]
     detail: str | None = None
+    # The position a line replays from, or the one a fact describes.
     origin_fen: str | None = None
     moves: list[str]
+    # Squares a fact marks on its position.
+    squares: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def validate_proof(self) -> Self:
-        if self.kind != "line":
-            if self.moves or self.origin_fen is not None:
-                raise ValueError("Only line evidence can carry a replay")
-            if self.kind == "fact" and not self.detail:
-                raise ValueError("Fact evidence must name the fact")
-            if self.kind in ("advice", "unavailable") and self.detail is not None:
+        if self.kind != "line" and self.moves:
+            raise ValueError("Only line evidence can carry a replay")
+        if self.squares and self.kind != "fact":
+            raise ValueError("Only fact evidence can mark squares")
+        if self.kind in ("advice", "unavailable"):
+            if self.origin_fen is not None or self.detail is not None:
                 raise ValueError("Advice and unavailable evidence cannot carry proof")
             return self
-        if self.origin_fen is None or not self.moves:
-            raise ValueError("Line evidence requires an origin and at least one move")
+        if self.origin_fen is None:
+            raise ValueError("Line and fact evidence require the position they describe")
         board = chess.Board(self.origin_fen)
+        if self.kind == "fact":
+            if not self.detail:
+                raise ValueError("Fact evidence must name the fact")
+            for square in self.squares:
+                chess.parse_square(square)
+            return self
+        if not self.moves:
+            raise ValueError("Line evidence requires at least one move")
         san = []
         for uci in self.moves:
             move = board.parse_uci(uci)
@@ -63,6 +74,8 @@ class SentenceProof:
     text: str
     through: int | Literal["advice"] | None
     detail: str | None = None
+    # Squares a root fact marks on its position.
+    squares: tuple[str, ...] = ()
 
     def evidence(self, fen: str, line: Sequence[str]) -> SentenceEvidence:
         if self.through == "advice":
@@ -71,7 +84,12 @@ class SentenceProof:
             return SentenceEvidence(text=self.text, kind="unavailable", moves=[])
         if self.through == 0:
             return SentenceEvidence(
-                text=self.text, kind="fact", detail=self.detail or self.text, moves=[]
+                text=self.text,
+                kind="fact",
+                detail=self.detail or self.text,
+                origin_fen=fen,
+                moves=[],
+                squares=list(self.squares),
             )
         if not 0 < self.through <= len(line):
             raise ValueError(f"Witness of {self.through} plies is outside a {len(line)}-ply line")

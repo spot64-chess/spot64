@@ -5,7 +5,7 @@ import { LessonExplanationText } from './LessonExplanationText';
 import { reviewLesson } from './review.test-fixtures';
 
 const line: SentenceEvidence = {
-  text: 'e4 claims the centre.', kind: 'line', detail: 'e4', moves: ['e2e4'],
+  text: 'e4 claims the centre.', kind: 'line', detail: 'e4', moves: ['e2e4'], squares: [],
   origin_fen: reviewLesson.source.fen,
 };
 
@@ -27,7 +27,7 @@ describe('player-facing lesson explanations', () => {
     ['accepted', 'Wording: AI model (fixture).'],
     ['not_attempted', 'Wording: built-in.'],
   ] as const)('uses the same checked replay for %s wording', (kind, source) => {
-    const advice: SentenceEvidence = { text: 'Take another look.', kind: 'advice', moves: [], detail: null, origin_fen: null };
+    const advice: SentenceEvidence = { text: 'Take another look.', kind: 'advice', moves: [], detail: null, origin_fen: null, squares: [] };
     const unknown: SentenceEvidence = { ...advice, text: 'Then Nf3.', kind: 'unavailable' };
     const onPreview = vi.fn();
     render(<LessonExplanationText lesson={{ ...reviewLesson, explanation: {

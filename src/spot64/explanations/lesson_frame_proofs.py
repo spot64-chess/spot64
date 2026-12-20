@@ -34,8 +34,6 @@ class LessonFrameEvidence(SentenceEvidence):
         if not any(premise.moves == primary for premise in self.premises):
             raise ValueError("The display proof must be one of the premises")
         for prefix in {premise.moves for premise in self.premises} - {primary, ()}:
-            if self.origin_fen is None:
-                raise ValueError("Replaying a premise requires the lesson origin")
             board = chess.Board(self.origin_fen)
             for uci in prefix:
                 if not board.push_uci(uci):
@@ -61,7 +59,8 @@ class LessonFrameProof(SentenceProof):
             text=self.text,
             kind="line" if display else "fact",
             detail=self.detail or (None if display else self.text),
-            origin_fen=fen if display else None,
+            origin_fen=fen,
             moves=list(display),
+            squares=[] if display else list(self.squares),
             premises=self.premises,
         )

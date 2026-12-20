@@ -76,7 +76,7 @@ describe('explainPosition', () => {
     const result = {
       fen: 'position', source: 'template', fallback_reason: null, text: 'White to move.', lines: [],
       claims: [{ text: 'White to move.', evidence_ref: 'line-1', line_id: 'line-1', moves: ['e2e4'],
-        sentences: [{ kind: 'fact', text: 'White to move.', detail: 'White to move.', origin_fen: null, moves: [] }] }], facts: {},
+        sentences: [{ kind: 'fact', text: 'White to move.', detail: 'White to move.', origin_fen: 'position', moves: [], squares: [] }] }], facts: {},
     };
     const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => result });
     vi.stubGlobal('fetch', fetch);
