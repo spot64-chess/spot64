@@ -202,16 +202,19 @@ async def _check_course_lesson(
             own = failure
             after = board.copy(stack=False)
             if own is None:
-                move = chess.Move.from_uci(answer.move)
-                if move not in after.legal_moves:
+                # Found by its text: a kept file may hold a move no board can read (e1e1).
+                move = {legal.uci(): legal for legal in after.legal_moves}.get(answer.move)
+                if move is None:
                     own = (ply + 1, "This move is illegal in the lesson position")
                 elif move not in sound:
                     own = (ply + 1, UNCONFIRMED)
                 else:
                     after.push(move)
                     if answer.reply is not None:
-                        reply = chess.Move.from_uci(answer.reply)
-                        if reply not in after.legal_moves:
+                        reply = {legal.uci(): legal for legal in after.legal_moves}.get(
+                            answer.reply
+                        )
+                        if reply is None:
                             own = (ply + 2, "The opponent's reply is illegal")
                         else:
                             after.push(reply)

@@ -70,9 +70,9 @@ def manager(lines: dict[str, list[tuple[str, int]]]) -> EnginePoolManager:
     return cast(EnginePoolManager, Manager())
 
 
-def install(engine: Engine, value: dict[str, Any]) -> UUID:
+def install(engine: Engine, value: dict[str, Any], *, kept: bool = False) -> UUID:
     raw = json.dumps(value).encode()
-    document = parse_pack(raw)
+    document = parse_pack(raw, kept=kept)
     assert isinstance(document, UnitCoursePackDocument)
     with Session(engine) as session:
         session.add(Player(id="owner"))
@@ -147,6 +147,22 @@ async def test_an_explanation_no_position_supports_rejects_the_position_unsearch
     assert row.answers == [{"id": "up", "state": "rejected", "failing_ply": 1, "reason": reason}]
     assert pawn_fen("a2") not in asked
     assert rows["check-c1"].state == "verified" and pawn_fen("b2") in asked
+
+
+@pytest.mark.asyncio
+async def test_a_kept_answer_no_board_can_read_rejects_only_its_lesson(
+    pack_engine: Engine,
+) -> None:
+    # A pack added before such a move was refused when added (#547), checked again.
+    value = course()
+    value["chapters"][0]["pages"][2]["answers"] = [{"id": "up", "move": "e1e1"}]
+    pack_id = install(pack_engine, value, kept=True)
+    await verify_pack(pack_engine, pack_id, manager({}))
+    assert pack_state(pack_engine, pack_id) == "verified"
+    rows = lessons(pack_engine, pack_id)
+    reason = "This move is illegal in the lesson position"
+    assert (rows["check-c0"].state, rows["check-c0"].reason) == ("rejected", reason)
+    assert {row.state for lesson_id, row in rows.items() if lesson_id != "check-c0"} == {"verified"}
 
 
 @pytest.mark.asyncio
