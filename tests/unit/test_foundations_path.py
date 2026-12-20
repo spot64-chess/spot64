@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy import Engine
 
 from spot64.lesson_packs.course import licence_for
+from spot64.lesson_packs.explanation_check import explanation_problem
 from spot64.lesson_packs.schema import UnitCoursePackDocument, parse_pack
 from spot64.lesson_packs.service import verify_pack
 from spot64.providers.stockfish.adapter import StockfishConfig
@@ -73,6 +74,22 @@ def test_every_page_is_cc0_and_credits_spot64_contributors() -> None:
                 "CC0-1.0",
                 "Spot64 contributors",
             ), page.id
+
+
+def test_every_checkpoint_explanation_holds_on_its_board() -> None:
+    # The pack check's engine-free part, so it runs where Stockfish is missing too.
+    problems = {
+        page.id: problem
+        for unit in path().units()
+        for page in unit.checkpoint_positions()
+        if (
+            problem := explanation_problem(
+                page.fen, [a.move for a in page.answers], page.explanation
+            )
+        )
+    }
+    assert sum(len(unit.checkpoint_positions()) for unit in path().units()) == 120
+    assert problems == {}
 
 
 @pytest.mark.asyncio

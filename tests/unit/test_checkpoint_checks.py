@@ -123,6 +123,33 @@ async def test_a_position_accepting_every_good_move_is_verified(pack_engine: Eng
 
 
 @pytest.mark.asyncio
+async def test_an_explanation_no_position_supports_rejects_the_position_unsearched(
+    pack_engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[str] = []
+    search = LinesAdapter.analyze_position
+
+    async def recorded(self: LinesAdapter, fen: str, **kwargs: Any) -> EngineAnalysis:
+        asked.append(fen)
+        return await search(self, fen, **kwargs)
+
+    monkeypatch.setattr(LinesAdapter, "analyze_position", recorded)
+    value = course()
+    # Ke2 is the answer, but it is not mate.
+    value["chapters"][0]["pages"][2]["explanation"] = "Ke2# ends the game."
+    rows = await check(pack_engine, {}, value)
+    row = rows["check-c0"]
+    reason = (
+        "The explanation names Ke2#, but that move is not legal, or does not give that check "
+        "or mate, in any position it describes"
+    )
+    assert (row.state, row.reason) == ("rejected", reason)
+    assert row.answers == [{"id": "up", "state": "rejected", "failing_ply": 1, "reason": reason}]
+    assert pawn_fen("a2") not in asked
+    assert rows["check-c1"].state == "verified" and pawn_fen("b2") in asked
+
+
+@pytest.mark.asyncio
 async def test_a_good_move_the_position_does_not_accept_rejects_it(pack_engine: Engine) -> None:
     rows = await check(pack_engine, {pawn_fen("a2"): [("e1e2", 50), ("e1d2", 45)]})
     row = rows["check-c0"]
