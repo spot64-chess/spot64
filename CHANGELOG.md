@@ -112,6 +112,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- A lesson pack's opponent reply that castles written king onto rook (`e8h8`) is verified again, and an answer written that way is rejected with a reason naming the form a player's move uses, `e1g1`, instead of "illegal" ([lesson packs](docs/lesson-packs.md#format-2-courses)).
 - A checkpoint answer posted as a move that starts and ends on the same square, such as `e1e1`, is refused with a message instead of an error, and the position can still be answered. A lesson pack added before such moves were refused, checked again, rejects only the lesson with that move instead of failing the whole pack.
 - A lesson pack with a move that starts and ends on the same square, such as `e1e1`, is refused when it is added, naming the answer, instead of being accepted and then failing the whole pack's check ([lesson packs](docs/lesson-packs.md#format-2-courses)).
 - Exact endgame results apply the seventy-five-move rule: a position after 75 moves by each side without a capture or pawn move is a draw unless the last move mated, and so is a win whose next capture or pawn move cannot come by then, for example rook against king with 23 plies to mate after 65 moves by each side without one. Online lookups apply it too ([endgame tables](docs/endgame-tables.md#the-seventy-five-move-rule)).

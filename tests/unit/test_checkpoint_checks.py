@@ -165,6 +165,46 @@ async def test_a_kept_answer_no_board_can_read_rejects_only_its_lesson(
     assert {row.state for lesson_id, row in rows.items() if lesson_id != "check-c0"} == {"verified"}
 
 
+CASTLE = "4k3/8/8/8/8/8/8/4K2R w K - 0 1"
+
+
+@pytest.mark.parametrize(
+    ("move", "state", "reason"),
+    [
+        ("e1g1", "verified", None),
+        # A player castles as e1g1, so an answer written king onto rook could never match.
+        ("e1h1", "rejected", "Write this move as e1g1"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_a_castling_answer_is_written_as_the_kings_move(
+    pack_engine: Engine, move: str, state: str, reason: str | None
+) -> None:
+    value = course()
+    page = value["chapters"][0]["pages"][2]
+    page["fen"], page["answers"] = CASTLE, [{"id": "castle", "move": move}]
+    rows = await check(pack_engine, {CASTLE: [("e1g1", 50)]}, value)
+    assert (rows["check-c0"].state, rows["check-c0"].reason) == (state, reason)
+
+
+@pytest.mark.asyncio
+async def test_a_reply_may_castle_king_onto_rook(pack_engine: Engine) -> None:
+    # Spot64 plays the reply itself, so e8h8 castles as e8g8 does.
+    start = "4k2r/8/8/8/8/8/8/R3K3 w k - 0 1"
+    castled = chess.Board(start)
+    castled.push_uci("a1a2")
+    castled.push_uci("e8g8")
+    value = course()
+    value["chapters"][0]["pages"][1].update(
+        fen=start,
+        answers=[
+            {"id": "up", "move": "a1a2", "reply": "e8h8", "then": [{"id": "on", "move": "a2a3"}]}
+        ],
+    )
+    rows = await check(pack_engine, {start: [("a1a2", 50)], castled.fen(): [("a2a3", 50)]}, value)
+    assert (rows["check-example"].state, rows["check-example"].reason) == ("verified", None)
+
+
 @pytest.mark.asyncio
 async def test_a_good_move_the_position_does_not_accept_rejects_it(pack_engine: Engine) -> None:
     rows = await check(pack_engine, {pawn_fen("a2"): [("e1e2", 50), ("e1d2", 45)]})
