@@ -7398,6 +7398,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Another lookup is running, or too many were started */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description The online table service did not answer usably */
             502: {
                 headers: {

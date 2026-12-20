@@ -13603,6 +13603,9 @@
           "422": {
             "description": "No exact result online for this move"
           },
+          "429": {
+            "description": "Another lookup is running, or too many were started"
+          },
           "502": {
             "description": "The online table service did not answer usably"
           }

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from uuid import UUID
 
 import chess
@@ -10,7 +12,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
+from spot64.api import games as games_api
 from spot64.api.games import online_tables
+from spot64.api.online_lookup_limit import MAX_STARTED_PER_WINDOW, OnlineLookupLimit
 from spot64.chess.analysis.models import EngineAnalysis
 from spot64.chess.analysis.review import stage_game_review
 from spot64.chess.games.models import Game
@@ -39,6 +43,22 @@ def answer(category: str, dtz: int | None = None) -> Handler:
     return lambda _request: httpx.Response(200, json={"category": category, "dtz": dtz})
 
 
+class Clock:
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+@pytest.fixture(autouse=True)
+def lookups(monkeypatch: pytest.MonkeyPatch) -> Clock:
+    """A fresh lookup limit per test, on a clock the test moves."""
+    clock = Clock()
+    monkeypatch.setattr(games_api, "online_lookups", OnlineLookupLimit(clock))
+    return clock
+
+
 @pytest.fixture
 def service(client: TestClient) -> Iterator[Callable[[Handler], Service]]:
     app = client.app
@@ -59,16 +79,20 @@ def service(client: TestClient) -> Iterator[Callable[[Handler], Service]]:
 
 
 def _game(
-    client: TestClient, session: Session, fen: str, moves: list[str]
+    client: TestClient,
+    session: Session,
+    fen: str,
+    moves: list[str],
+    player_id: str = "online-owner",
 ) -> tuple[Game, dict[str, str]]:
-    player = client.post("/v1/players", json={"id": "online-owner"})
+    player = client.post("/v1/players", json={"id": player_id})
     assert player.status_code == 200
     game = Game(
         pgn="",
         headers={"FEN": fen},
         moves=moves,
         owner_color="white",
-        owner_player_id="online-owner",
+        owner_player_id=player_id,
     )
     session.add(game)
     positions: dict[str, Position] = {}
@@ -197,3 +221,72 @@ def test_positions_with_more_than_seven_pieces_are_never_sent(
     assert recorder.fens == []
     missing = client.post(f"/v1/games/{game.id}/review/2/exact-online", headers=auth)
     assert missing.status_code == 404
+
+
+def test_a_second_lookup_while_one_runs_is_refused_and_sends_nothing(
+    client: TestClient, db_session: Session, service: Callable[[Handler], Service]
+) -> None:
+    entered, release = threading.Event(), threading.Event()
+    calls = 0
+
+    def first_waits(_request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            entered.set()
+            assert release.wait(10)
+        return httpx.Response(200, json={"category": "win", "dtz": 3})
+
+    recorder = service(first_waits)
+    game, auth = _game(client, db_session, SIX_PIECES, ["a1a2"])
+    other, other_auth = _game(client, db_session, SIX_PIECES, ["a1a2"], "online-other")
+    # The route closes the test's shared session, so read the IDs first.
+    path = f"/v1/games/{game.id}/review/1/exact-online"
+    other_path = f"/v1/games/{other.id}/review/1/exact-online"
+    with ThreadPoolExecutor(1) as pool:
+        first = pool.submit(client.post, path, headers=auth)
+        assert entered.wait(10)
+        sent = len(recorder.fens)
+        refused = client.post(path, headers=auth)
+        assert refused.status_code == 429
+        assert refused.json()["detail"]["code"] == "exact_online_busy"
+        assert len(recorder.fens) == sent
+        # Another player's lookup is not held up by this one.
+        answered = client.post(other_path, headers=other_auth)
+        assert answered.status_code == 200, answered.text
+        release.set()
+        assert first.result().status_code == 200
+    assert client.post(path, headers=auth).status_code == 200
+
+
+def test_lookups_past_the_limit_per_minute_are_refused_until_it_passes(
+    client: TestClient,
+    db_session: Session,
+    service: Callable[[Handler], Service],
+    lookups: Clock,
+) -> None:
+    recorder = service(answer("win", 3))
+    game, auth = _game(client, db_session, SIX_PIECES, ["a1a2"])
+    path = f"/v1/games/{game.id}/review/1/exact-online"
+    for _ in range(MAX_STARTED_PER_WINDOW):
+        lookups.now += 1
+        assert client.post(path, headers=auth).status_code == 200
+    sent = len(recorder.fens)
+    refused = client.post(path, headers=auth)
+    assert refused.status_code == 429
+    assert refused.json()["detail"]["code"] == "exact_online_busy"
+    assert len(recorder.fens) == sent
+    # The first of the ten falls out of the window 60 seconds after it started.
+    lookups.now = 61
+    assert client.post(path, headers=auth).status_code == 200
+
+
+def test_a_failed_lookup_frees_its_slot(
+    client: TestClient, db_session: Session, service: Callable[[Handler], Service]
+) -> None:
+    service(lambda request: (_ for _ in ()).throw(httpx.ConnectError("offline", request=request)))
+    game, auth = _game(client, db_session, SIX_PIECES, ["a1a2"])
+    path = f"/v1/games/{game.id}/review/1/exact-online"
+    assert client.post(path, headers=auth).status_code == 502
+    service(answer("win", 3))
+    assert client.post(path, headers=auth).status_code == 200
