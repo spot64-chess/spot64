@@ -68,6 +68,13 @@ describe('Foundations screens', () => {
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/foundations?attempt=attempt'));
   });
 
+  it('moves focus to the path heading when going back from a unit', async () => {
+    const { rerender } = render(view('?unit=hanging'));
+    expect(await screen.findByRole('heading', { level: 1, name: unit.title })).toHaveFocus();
+    rerender(view(''));
+    expect(await screen.findByRole('heading', { level: 1, name: path.title })).toHaveFocus();
+  });
+
   it('uses the built-in pack pages and navigates in both directions without community warnings', async () => {
     vi.spyOn(LessonPacksApi, 'page').mockResolvedValue(intro);
     vi.spyOn(LessonPacksApi, 'lesson').mockResolvedValue(example);
