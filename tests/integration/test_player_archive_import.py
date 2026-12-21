@@ -142,7 +142,6 @@ def test_an_older_archive_missing_a_value_it_recorded_is_refused_not_filled_in(
         "archive_version",
         "checkpoint_attempts",
         "checkpoint_positions",
-        "foreign_reviews",
     ):
         del archive[field]
     del archive["games"][0]["created_at"]

@@ -19,7 +19,6 @@ from spot64.content.puzzle_runs import PuzzleRun
 from spot64.content.transfer_catalog import TRANSFER_POSITION_CATALOG, seed_transfer_positions
 from spot64.learning.evaluation.transfer_measurement import MeasurementPoint, TransferMeasurement
 from spot64.learning.exercises.transfer import TransferKind
-from spot64.learning.foreign_reviews import ForeignReview, foreign_review_id, foreign_review_time
 from spot64.learning.repertoire import (
     Repertoire,
     RepertoireAttempt,
@@ -204,27 +203,8 @@ def review_repertoire(
     return attempt.id
 
 
-def add_foreign_review(session: Session, player_id: str, card: int, review: int) -> ForeignReview:
-    row = ForeignReview(
-        id=foreign_review_id(player_id, card, review),
-        player_id=player_id,
-        source_card_id=card,
-        source_review_id=review,
-        reviewed_at=foreign_review_time(review),
-        source_review_type="review",
-        source_grade=3,
-        source_interval=10,
-        source_previous_interval=4,
-        source_factor=2500,
-        source_answer_ms=7000,
-    )
-    session.add(row)
-    session.commit()
-    return row
-
-
 def seed_training(client: TestClient, session: Session, player_id: str) -> TrainingSeed:
-    """A player with one review of each kind, a scheduled transfer test and a foreign review."""
+    """A player with one review of each kind and a scheduled transfer test."""
     headers = authorization_header(create_player_token(client, player_id, player_id))
     lesson_item = str(create_game_records(session, player_id)["lesson_opportunity"])
     study = StudySession(player_id=player_id, domain="lessons", started_at=BASE)
@@ -320,7 +300,6 @@ def seed_training(client: TestClient, session: Session, player_id: str) -> Train
         ]
     )
     session.commit()
-    add_foreign_review(session, player_id, 1_700_000_000_000, 1_733_000_000_000)
 
     return TrainingSeed(
         player_id=player_id,

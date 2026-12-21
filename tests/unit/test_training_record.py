@@ -127,6 +127,25 @@ def test_a_file_this_version_does_not_read_is_refused_by_name(
 
 def test_a_missing_section_is_refused() -> None:
     document = _empty()
-    del document["foreign_reviews"]
-    with pytest.raises(TrainingRecordRefused, match="missing field foreign_reviews"):
+    del document["study_sessions"]
+    with pytest.raises(TrainingRecordRefused, match="missing field study_sessions"):
         read_training_record(document)
+
+
+@pytest.mark.parametrize("reviews", [[], [{"id": "any", "source_card_id": 1}]])
+def test_a_format_1_record_is_read_without_its_foreign_reviews(
+    reviews: list[dict[str, Any]],
+) -> None:
+    document = _empty() | {"format_version": 1, "foreign_reviews": reviews}
+    assert read_training_record(document) == {name: [] for name in SECTIONS}
+    assert "foreign_reviews" not in document
+
+
+def test_a_format_1_record_without_foreign_reviews_is_refused() -> None:
+    with pytest.raises(TrainingRecordRefused, match="missing field foreign_reviews"):
+        read_training_record(_empty() | {"format_version": 1})
+
+
+def test_foreign_reviews_in_a_format_2_record_are_refused() -> None:
+    with pytest.raises(TrainingRecordRefused, match="unknown field foreign_reviews"):
+        read_training_record(_empty() | {"foreign_reviews": []})

@@ -57,7 +57,6 @@ from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosit
 from spot64.learning.diagnosis.detectors.registration import register_seeded_detectors
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.exercises.transfer import TransferPosition
-from spot64.learning.foreign_reviews import ForeignReview, foreign_review_id, foreign_review_time
 from spot64.learning.habit_models import (
     HabitCredit,
     HabitDay,
@@ -292,22 +291,6 @@ def test_reset_clears_learning_preserves_sources_settings_and_other_player(
             position_key="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -",
         )
         for attempt in attempts
-    )
-    db_session.add_all(
-        ForeignReview(
-            id=foreign_review_id(player_id, 1, 1_734_000_000_000),
-            player_id=player_id,
-            source_card_id=1,
-            source_review_id=1_734_000_000_000,
-            reviewed_at=foreign_review_time(1_734_000_000_000),
-            source_review_type="review",
-            source_grade=3,
-            source_interval=4,
-            source_previous_interval=1,
-            source_factor=2500,
-            source_answer_ms=6000,
-        )
-        for player_id in (OWNER, OTHER)
     )
     db_session.commit()
     preserved = snapshot(db_session, PRESERVED)

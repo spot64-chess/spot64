@@ -103,7 +103,7 @@ def test_export_holds_the_players_schedules_reviews_and_the_attempts_they_cite(
         record["lesson_attempts"][0]["session_id"],
         record["puzzle_runs"][0]["session_id"],
     }
-    assert len(record["foreign_reviews"]) == 1
+    assert "foreign_reviews" not in record
     # Nothing of the other player's.
     assert OTHER not in json.dumps(record)
 
