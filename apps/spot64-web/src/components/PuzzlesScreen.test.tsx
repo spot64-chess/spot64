@@ -104,7 +104,11 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     const navigate = vi.fn();
     render(<PuzzlesScreen onNavigate={navigate} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Practise mistakes from your games' }));
-    expect(await screen.findByRole('link', { name: 'Review a game' })).toHaveAttribute('href', '/games');
+    const review = await screen.findByRole('link', { name: 'Review a game' });
+    expect(review).toHaveAttribute('href', '/games');
+    // The app opens Review in place; the browser does not load the address.
+    expect(fireEvent.click(review)).toBe(false);
+    expect(navigate).toHaveBeenCalledWith('/games');
     expect(screen.getByRole('radio', { name: 'Your mistakes' })).toBeChecked();
     expect(screen.queryByRole('button', { name: 'More mistakes' })).not.toBeInTheDocument();
     expect(screen.queryByText('Mistakes not shown')).not.toBeInTheDocument();

@@ -15,14 +15,17 @@ const excluded = { no_review_schedule: 0, retired: 0, untrusted: 0, exhausted: 0
 afterEach(() => vi.restoreAllMocks());
 
 describe('PatternCard', () => {
-  it('links to the unit for the displayed diagnosis, not units for other diagnoses', () => {
+  it('links to the unit for the displayed diagnosis, not units for other diagnoses, inside the app', () => {
+    const navigate = vi.fn();
     render(<PatternCard report={{ ...report, study_units: {
       fork: [{ id: 'double-attacks-and-forks', title: 'Double attacks and forks' }],
       hanging_piece: [{ id: 'hanging-pieces', title: 'Hanging pieces' }],
-    } }} />);
-    expect(screen.getByRole('link', { name: 'Study: Double attacks and forks' }))
-      .toHaveAttribute('href', '/foundations?unit=double-attacks-and-forks');
+    } }} onNavigate={navigate} />);
+    const study = screen.getByRole('link', { name: 'Study: Double attacks and forks' });
+    expect(study).toHaveAttribute('href', '/foundations?unit=double-attacks-and-forks');
     expect(screen.queryByRole('link', { name: 'Study: Hanging pieces' })).not.toBeInTheDocument();
+    expect(fireEvent.click(study)).toBe(false);
+    expect(navigate).toHaveBeenCalledWith('/foundations?unit=double-attacks-and-forks');
   });
 
   it('shows the template and support, with the cost and scored moves behind a disclosure', () => {
