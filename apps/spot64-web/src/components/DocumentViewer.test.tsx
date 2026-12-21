@@ -71,6 +71,7 @@ describe('licence links in the desktop app', () => {
     ['Escape', (dialog: HTMLElement) => fireEvent(dialog, new Event('cancel', { cancelable: true }))],
     ['a click outside the reader', (dialog: HTMLElement) => {
       dialog.getBoundingClientRect = () => DOMRect.fromRect({ x: 100, y: 100, width: 400, height: 300 });
+      fireEvent.mouseDown(dialog, { clientX: 20, clientY: 20 });
       fireEvent.click(dialog, { clientX: 20, clientY: 20 });
     }],
   ])('closes with %s and puts focus back on the link', async (_way, close) => {
@@ -88,7 +89,19 @@ describe('licence links in the desktop app', () => {
     fireEvent.click(interLink());
     const dialog = screen.getByRole('dialog', { name: 'Inter licence' });
     dialog.getBoundingClientRect = () => DOMRect.fromRect({ x: 100, y: 100, width: 400, height: 300 });
+    fireEvent.mouseDown(dialog, { clientX: 200, clientY: 200 });
     fireEvent.click(dialog, { clientX: 200, clientY: 200 });
+    expect(dialog).toBeInTheDocument();
+  });
+
+  it('stays open when a text selection is dragged out past its edge', async () => {
+    render(<SettingsScreen />);
+    fireEvent.click(interLink());
+    const dialog = screen.getByRole('dialog', { name: 'Inter licence' });
+    dialog.getBoundingClientRect = () => DOMRect.fromRect({ x: 100, y: 100, width: 400, height: 300 });
+    fireEvent.mouseDown(await screen.findByText(/SIL OPEN FONT LICENSE/), { clientX: 200, clientY: 200 });
+    // The release lands outside the reader, so the browser sends the click to the dialog element.
+    fireEvent.click(dialog, { clientX: 3, clientY: 3 });
     expect(dialog).toBeInTheDocument();
   });
 

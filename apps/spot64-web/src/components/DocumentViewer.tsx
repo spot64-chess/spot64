@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { AnchorHTMLAttributes, MouseEvent, ReactNode } from 'react';
 import { documentLinkAction } from '../documentLinks';
 import { isDesktop } from '../platform';
@@ -115,14 +115,20 @@ export function DocumentViewer({ document: first, onClose }: { document: Bundled
       setShown({ path: action.path, title: text || action.path });
     }
   };
-  // A click on the backdrop lands on the dialog element outside its box: it closes the reader.
-  const closeOnBackdrop = (event: MouseEvent<HTMLDialogElement>) => {
-    if (event.target !== event.currentTarget) return;
+  // A press on the backdrop lands on the dialog element outside its box. The reader closes only
+  // when the press also started there, so a text selection dragged out of the reader keeps it.
+  const pressedBackdrop = useRef(false);
+  const onBackdrop = (event: MouseEvent<HTMLDialogElement>) => {
+    if (event.target !== event.currentTarget) return false;
     const box = event.currentTarget.getBoundingClientRect();
-    const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
-    if (!inside) onClose();
+    return event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
   };
-  return <Dialog open title={shown.title} onClose={onClose} className="document-viewer" onClick={closeOnBackdrop}>
+  const pressBackdrop = (event: MouseEvent<HTMLDialogElement>) => { pressedBackdrop.current = onBackdrop(event); };
+  const closeOnBackdrop = (event: MouseEvent<HTMLDialogElement>) => {
+    if (pressedBackdrop.current && onBackdrop(event)) onClose();
+    pressedBackdrop.current = false;
+  };
+  return <Dialog open title={shown.title} onClose={onClose} className="document-viewer" onMouseDown={pressBackdrop} onClick={closeOnBackdrop}>
     <BundledFile path={shown.path} onLink={followLink} />
     {outside ? <StatusLine className="document-viewer__outside">This link opens outside Spot64: <span className="document-viewer__address">{outside}</span></StatusLine> : null}
     <div className="document-viewer__actions">
