@@ -40,8 +40,10 @@ function pageState(page: PackPage): string {
 
 /** A unit's checkpoint positions as checked: counts and reasons only, so no position is seen before a checkpoint shows it. */
 function CheckpointCheck({ title, check }: { title: string; check: NonNullable<PackRead['chapters'][number]['checkpoint']> }) {
+  // A position is pending, confirmed or rejected: a count before every one is checked would read as failures.
+  const checking = check.confirmed + check.rejected.length < check.positions;
   return <>
-    <p>Checkpoint positions: {check.confirmed} of {check.positions} confirmed. They stay hidden until a checkpoint shows them.</p>
+    <p>Checkpoint positions: {checking ? 'not checked yet' : `${check.confirmed} of ${check.positions} confirmed`}. They stay hidden until a checkpoint shows them.</p>
     {check.rejected.length > 0 && <ul aria-label={`${title}: checkpoint positions not usable`}>{check.rejected.map(item => <li key={item.id}>
       Position {item.number}: {stateLabel('rejected')}{item.reason ? `. ${item.reason}` : ''}
     </li>)}</ul>}

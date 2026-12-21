@@ -180,6 +180,15 @@ describe('community courses', () => {
     expect(unusable).toHaveTextContent('Position 3: Not usable. The engine also rates Qh5 as good; a checkpoint must accept every good move');
     expect(screen.queryByRole('button', { name: /queen-c03/ })).not.toBeInTheDocument();
   });
+  it('says a unit’s checkpoint positions are not checked yet while any is still pending, and lists the unusable ones found so far', async () => {
+    vi.mocked(LessonPacksApi.list).mockResolvedValue([{ ...course, format_version: 3, state: 'verifying', chapters: [{ ...course.chapters[0], checkpoint: {
+      positions: 15, confirmed: 3, rejected: [{ id: 'queen-c03', number: 3, reason: 'The engine also rates Qh5 as good; a checkpoint must accept every good move' }],
+    } }] }]);
+    render(<LessonPacksPanel />);
+    expect(await screen.findByText('Checkpoint positions: not checked yet. They stay hidden until a checkpoint shows them.')).toBeInTheDocument();
+    expect(screen.queryByText(/3 of 15 confirmed/)).not.toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Mate with the queen: checkpoint positions not usable' })).toHaveTextContent('Position 3: Not usable.');
+  });
   it('shows nothing to open while the course is being checked', async () => {
     vi.mocked(LessonPacksApi.list).mockResolvedValue([{ ...course, state: 'verifying' }]);
     render(<LessonPacksPanel />);
