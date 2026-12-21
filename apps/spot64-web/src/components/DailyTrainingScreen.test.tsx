@@ -120,13 +120,13 @@ describe('DailyTrainingScreen', () => {
       id: 'exact-attempt', attempts_used: 1, success, grading_status: 'verified',
       profile_update_result: 'applied', judged_by: 'exact', reply_uci: null,
     });
-    render(<DailyTrainingScreen />);
+    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
     fireEvent.click(await screen.findByTestId('submit-daily-move'));
     expect(await screen.findByTestId('lesson-feedback')).toHaveTextContent(wording);
   });
 
   it('shows loading indicator initially', () => {
-    render(<DailyTrainingScreen />);
+    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
     expect(screen.getByTestId('loading-indicator')).toBeInTheDocument();
   });
 
@@ -144,7 +144,7 @@ describe('DailyTrainingScreen', () => {
       id: 'evidence-attempt', success: true, attempts_used: 1,
       grading_status: 'verified', profile_update_result: 'applied', judged_by: 'engine', reply_uci: null,
     });
-    render(<DailyTrainingScreen />);
+    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
     const board = await screen.findByTestId('submit-daily-move');
     expect(screen.queryByRole('button', { name: 'Show evidence' })).not.toBeInTheDocument();
     fireEvent.click(board);
@@ -176,7 +176,7 @@ describe('DailyTrainingScreen', () => {
   });
 
   it('renders lesson and advances progress', async () => {
-    render(<DailyTrainingScreen />);
+    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
 
     // Wait for the lesson to load
     await waitFor(() => {
@@ -213,7 +213,7 @@ describe('DailyTrainingScreen', () => {
         { ...mockLesson, lesson_id: 'white-lesson' },
       ],
     });
-    render(<DailyTrainingScreen />);
+    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
     expect(await screen.findByTestId('submit-daily-move')).toHaveAttribute('data-orientation', 'black');
     fireEvent.click(screen.getByTestId('next-lesson-button'));
     expect(screen.getByTestId('submit-daily-move')).toHaveAttribute('data-orientation', 'white');
@@ -228,7 +228,7 @@ describe('DailyTrainingScreen', () => {
       lessons: [],
     });
 
-    render(<DailyTrainingScreen />);
+    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
 
     expect(await screen.findByTestId('no-eligible-lessons')).toHaveTextContent(
       'Spot64 makes lessons from the mistakes in your reviewed games.'
@@ -258,7 +258,7 @@ describe('DailyTrainingScreen', () => {
       profile_update_result: 'not_applicable', judged_by: null, reply_uci: null,
     });
 
-    render(<DailyTrainingScreen />);
+    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
 
     fireEvent.click(await screen.findByTestId('submit-daily-move'));
 
@@ -282,7 +282,7 @@ describe('DailyTrainingScreen', () => {
       }],
     });
 
-    render(<DailyTrainingScreen />);
+    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
 
     const trust = await screen.findByTestId('lesson-trust');
     expect(trust).toHaveAttribute('data-status', 'unverified');
@@ -323,7 +323,7 @@ describe('DailyTrainingScreen', () => {
         profile_update_result: 'applied', judged_by: 'engine', reply_uci: null,
       });
 
-    render(<DailyTrainingScreen />);
+    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
 
     expect(await screen.findByTestId('lesson-instruction')).toBeInTheDocument();
     expect(screen.queryByTestId('lesson-hint')).not.toBeInTheDocument();
@@ -366,7 +366,7 @@ describe('DailyTrainingScreen', () => {
       grading_status: 'verified',
       profile_update_result: 'applied', judged_by: 'engine', reply_uci: null,
     });
-    render(<DailyTrainingScreen />);
+    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
 
     const submitMove = await screen.findByTestId('submit-daily-move');
     fireEvent.click(submitMove);
@@ -408,7 +408,7 @@ describe('DailyTrainingScreen', () => {
       profile_update_result: 'applied', judged_by: 'engine', reply_uci: null,
     });
 
-    render(<DailyTrainingScreen />);
+    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
     const submitMove = await screen.findByTestId('submit-daily-move');
     fireEvent.click(submitMove);
 
@@ -445,7 +445,7 @@ describe('DailyTrainingScreen', () => {
     vi.mocked(ApiClient.recordLessonAttempt)
       .mockResolvedValueOnce(result).mockResolvedValueOnce({ ...result, attempts_used: 2 })
       .mockResolvedValueOnce({ ...result, attempts_used: 3, success });
-    render(<DailyTrainingScreen />);
+    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
     const submit = await screen.findByTestId('submit-daily-move');
     for (let index = 0; index < 2; index += 1) {
       fireEvent.click(submit);
@@ -484,7 +484,7 @@ describe('DailyTrainingScreen', () => {
         hints: [lessonHint(3, 'moves', 'Play e4.'), lessonHint(1, 'nudge', 'Look at the centre.')],
       }, { ...mockLesson, lesson_id: 'imported', verification: { ...mockLesson.verification, status: 'source_verified' } }],
     });
-    render(<DailyTrainingScreen />);
+    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
     const hint = await screen.findByTestId('request-hint-button');
     expect(screen.getByTestId('lesson-trust')).toHaveTextContent('Checked by an engine.');
     fireEvent.click(hint);
@@ -506,7 +506,7 @@ describe('DailyTrainingScreen', () => {
         hints: [1, 2, 3].map(level => lessonHint(level, 'hint', `Manual ${level}`)),
       }],
     });
-    render(<DailyTrainingScreen />);
+    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
     const hint = await screen.findByTestId('request-hint-button');
     for (let level = 1; level <= 3; level += 1) fireEvent.click(hint);
     expect(screen.getByTestId('lesson-hint')).toHaveTextContent('Manual 3');
@@ -533,7 +533,7 @@ describe('DailyTrainingScreen', () => {
       id: 'wrong-choice', attempts_used: 1, success: false,
       grading_status: 'verified', profile_update_result: 'applied', judged_by: 'engine', reply_uci: null,
     });
-    render(<DailyTrainingScreen />);
+    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
     await screen.findByRole('heading', { name: 'Train' });
     fireEvent.click(screen.getByRole('button', { name: 'Safe or blunder' }));
     await screen.findByText('One of these is the move you played. Choose the good one.');
@@ -558,7 +558,7 @@ describe('DailyTrainingScreen', () => {
     vi.mocked(ApiClient.getTrainingSession)
       .mockReturnValueOnce(first.promise)
       .mockResolvedValueOnce({ ...emptyExplanationEvidence, session_id: 'empty-drill', lessons: [], contexts: {}, move_choices: {}, attempts_used: {} });
-    render(<DailyTrainingScreen />);
+    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Safe or blunder' }));
     await screen.findByRole('heading', { name: 'No safe-or-blunder drills yet' });
     await act(async () => {
@@ -573,7 +573,7 @@ describe('DailyTrainingScreen', () => {
       ...emptyExplanationEvidence,
       session_id: 'missing-usage', lessons: [mockLesson], contexts: {}, move_choices: {}, attempts_used: {},
     });
-    render(<DailyTrainingScreen />);
+    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load your training.");
     expect(screen.queryByTestId('submit-daily-move')).not.toBeInTheDocument();
@@ -603,7 +603,7 @@ describe('DailyTrainingScreen', () => {
         id: 'last-wrong-attempt', attempts_used: 3, success: false,
         grading_status: 'verified', profile_update_result: 'applied', judged_by: 'engine', reply_uci: null,
       });
-      render(<DailyTrainingScreen />);
+      render(<DailyTrainingScreen onNavigate={vi.fn()} />);
       await screen.findByRole('heading', { name: 'Train' });
       if (mode === 'safe_or_blunder') {
         fireEvent.click(screen.getByRole('button', { name: 'Safe or blunder' }));
@@ -657,7 +657,7 @@ describe('DailyTrainingScreen', () => {
       attempts_used: { [mockLesson.lesson_id]: 0, 'already-used': 3 },
       contexts: {}, move_choices: {},
     });
-    render(<DailyTrainingScreen />);
+    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
     expect(await screen.findByTestId('submit-daily-move')).toBeEnabled();
     fireEvent.click(screen.getByTestId('next-lesson-button'));
 
@@ -677,7 +677,7 @@ describe('DailyTrainingScreen', () => {
       id: 'third-server-attempt', attempts_used: 3, success: false,
       grading_status: 'verified', profile_update_result: 'applied', judged_by: 'engine', reply_uci: null,
     });
-    render(<DailyTrainingScreen />);
+    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
     fireEvent.click(await screen.findByTestId('submit-daily-move'));
 
     await screen.findByTestId('lesson-explanation');
@@ -703,7 +703,7 @@ describe('DailyTrainingScreen', () => {
         },
       });
       vi.mocked(ApiClient.recordLessonAttempt).mockRejectedValueOnce(new LessonAttemptLimitError(4));
-      render(<DailyTrainingScreen />);
+      render(<DailyTrainingScreen onNavigate={vi.fn()} />);
       await screen.findByRole('heading', { name: 'Train' });
       if (mode === 'safe_or_blunder') {
         fireEvent.click(screen.getByRole('button', { name: 'Safe or blunder' }));
@@ -759,7 +759,7 @@ describe('DailyTrainingScreen', () => {
         },
       });
       vi.mocked(ApiClient.recordLessonAttempt).mockReturnValueOnce(pending.promise);
-      render(<DailyTrainingScreen />);
+      render(<DailyTrainingScreen onNavigate={vi.fn()} />);
       await screen.findByRole('heading', { name: 'Train' });
       if (mode === 'safe_or_blunder') {
         fireEvent.click(screen.getByRole('button', { name: 'Safe or blunder' }));
@@ -819,7 +819,7 @@ describe('DailyTrainingScreen', () => {
       attempts_used: { 'lesson-1': 0 },
       contexts: { 'lesson-1': { game_id: 'game-7', ply: 27, played_san: 'b5', opponent: 'Sparring Bot' } },
     });
-    render(<DailyTrainingScreen />);
+    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
     expect(await screen.findByTestId('lesson-context')).toHaveTextContent('From your game against Sparring Bot, move 14. You played 14. b5.');
     expect(screen.getByRole('link', { name: 'Open the game' })).toHaveAttribute('href', '/games/game-7/analysis?ply=27');
     expect(screen.getByTestId('lesson-instruction')).toHaveTextContent('Find a better move than b5.');
@@ -835,7 +835,7 @@ describe('DailyTrainingScreen', () => {
     vi.mocked(ApiClient.recordLessonAttempt).mockResolvedValueOnce({
       id: 'wrong', attempts_used: 1, success: false, grading_status: 'verified', profile_update_result: 'applied', judged_by: 'engine', reply_uci: null,
     });
-    render(<DailyTrainingScreen />);
+    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
     const board = await screen.findByTestId('submit-daily-move');
     fireEvent.click(board);
     expect(await screen.findByTestId('lesson-feedback')).toHaveTextContent('e4 is not one of the good moves here.');
@@ -859,7 +859,7 @@ describe('DailyTrainingScreen', () => {
     vi.mocked(ApiClient.recordLessonAttempt).mockResolvedValueOnce({
       id: 'right', attempts_used: 1, success: true, grading_status: 'verified', profile_update_result: 'applied', judged_by: 'engine', reply_uci: 'e7e5',
     });
-    render(<DailyTrainingScreen />);
+    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
     const board = await screen.findByTestId('submit-daily-move');
     fireEvent.click(board);
     expect(await screen.findByTestId('lesson-feedback')).toHaveTextContent('Correct.');
@@ -879,7 +879,7 @@ describe('DailyTrainingScreen', () => {
     vi.mocked(ApiClient.recordLessonAttempt).mockResolvedValueOnce({
       id: 'last', attempts_used: 3, success: false, grading_status: 'verified', profile_update_result: 'applied', judged_by: 'engine', reply_uci: null,
     });
-    render(<DailyTrainingScreen />);
+    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
     const board = await screen.findByTestId('submit-daily-move');
     fireEvent.click(board);
     expect(await screen.findByTestId('lesson-feedback')).toHaveTextContent('That was your last try');
@@ -896,7 +896,7 @@ describe('DailyTrainingScreen', () => {
       ...emptyExplanationEvidence,
       session_id: 'spent', lessons: [mockLesson], move_choices: {}, contexts: {}, attempts_used: { 'lesson-1': 3 },
     });
-    render(<DailyTrainingScreen />);
+    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Finish session' }));
     expect(screen.getByTestId('session-complete')).toHaveTextContent('1 lesson had no tries left.');
     expect(screen.getByTestId('session-complete')).not.toHaveTextContent('missed');
@@ -908,7 +908,7 @@ describe('DailyTrainingScreen', () => {
       session_id: 'legacy', move_choices: {}, contexts: {}, attempts_used: { 'lesson-1': 0 },
       lessons: [{ ...mockLesson, objective: { type: 'exact_replay', instruction: 'Find a sound move.' } }],
     });
-    render(<DailyTrainingScreen />);
+    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
     expect(await screen.findByTestId('lesson-instruction')).toHaveTextContent('Find a good move.');
   });
 
@@ -922,7 +922,7 @@ describe('DailyTrainingScreen', () => {
     vi.mocked(ApiClient.recordLessonAttempt)
       .mockResolvedValueOnce({ id: 'a', attempts_used: 1, success: true, grading_status: 'verified', profile_update_result: 'applied', judged_by: 'engine', reply_uci: null })
       .mockResolvedValueOnce({ id: 'b', attempts_used: 3, success: false, grading_status: 'verified', profile_update_result: 'applied', judged_by: 'engine', reply_uci: null });
-    render(<DailyTrainingScreen />);
+    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
     fireEvent.click(await screen.findByTestId('submit-daily-move'));
     fireEvent.click(await screen.findByRole('button', { name: 'Next lesson' }));
     fireEvent.click(screen.getByTestId('submit-daily-move'));
@@ -946,7 +946,7 @@ describe('DailyTrainingScreen', () => {
     vi.mocked(ApiClient.recordLessonAttempt).mockResolvedValueOnce({
       id: 'drill', attempts_used: 1, success: true, grading_status: 'verified', profile_update_result: 'applied', judged_by: 'engine', reply_uci: null,
     });
-    render(<DailyTrainingScreen />);
+    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
     await screen.findByTestId('lesson-instruction');
     fireEvent.click(screen.getByRole('button', { name: 'Safe or blunder' }));
     fireEvent.click(await screen.findByRole('button', { name: 'e4' }));

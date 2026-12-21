@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FoundationsApi } from '../api/foundations';
 import type { CheckpointAnswerRead, CheckpointAttemptRead, CheckpointPositionRead } from '../api/types';
 import { FOUNDATIONS_ROUTE, foundationsUnitPath } from '../foundationsRoute';
+import { AppLink } from './AppLink';
 import { CoachBoard } from './CoachBoard';
 import { ErrorNotice } from './ErrorNotice';
 import { FoundationsPractice, RetryDate, type OpenPuzzleLibrary } from './FoundationsPractice';
@@ -10,7 +11,11 @@ import { BoardWithPanel, Column } from './Layout';
 import { Button, LoadingLine, Panel } from './Primitives';
 import { Rules } from './Study';
 
-export function FoundationsCheckpoint({ attemptId, onOpenPuzzleLibrary }: { attemptId: string; onOpenPuzzleLibrary: OpenPuzzleLibrary }) {
+type Navigate = (path: string) => void;
+
+export function FoundationsCheckpoint({ attemptId, onNavigate, onOpenPuzzleLibrary }: {
+  attemptId: string; onNavigate: Navigate; onOpenPuzzleLibrary: OpenPuzzleLibrary;
+}) {
   const [attempt, setAttempt] = useState<CheckpointAttemptRead>();
   const [feedback, setFeedback] = useState<CheckpointAnswerRead>();
   const [error, setError] = useState<unknown>();
@@ -62,7 +67,7 @@ export function FoundationsCheckpoint({ attemptId, onOpenPuzzleLibrary }: { atte
     {error !== undefined ? <><ErrorNotice error={error} action="load the checkpoint" />
       <Button onClick={() => { setError(undefined); setRefresh(value => value + 1); }}>Try again</Button></>
       : <LoadingLine>Loading the checkpoint…</LoadingLine>}
-    <a href={FOUNDATIONS_ROUTE}>Back to Foundations</a>
+    <AppLink path={FOUNDATIONS_ROUTE} onNavigate={onNavigate}>Back to Foundations</AppLink>
   </Column>;
 
   const position = feedback?.result ?? attempt.current;
@@ -75,8 +80,8 @@ export function FoundationsCheckpoint({ attemptId, onOpenPuzzleLibrary }: { atte
         setFeedback(undefined);
       }} finished={attempt.state !== 'open'}
       onMove={move => answer(position.position, move)} />
-      : <CheckpointResult attempt={attempt} onOpenPuzzleLibrary={onOpenPuzzleLibrary} />}
-    {position && <a href={foundationsUnitPath(attempt.unit_id)}>Back to the unit</a>}
+      : <CheckpointResult attempt={attempt} onNavigate={onNavigate} onOpenPuzzleLibrary={onOpenPuzzleLibrary} />}
+    {position && <AppLink path={foundationsUnitPath(attempt.unit_id)} onNavigate={onNavigate}>Back to the unit</AppLink>}
   </Column>;
 }
 
@@ -134,7 +139,9 @@ function CheckpointBoard({ position, total, busy, error, feedback, onNext, finis
   </BoardWithPanel>;
 }
 
-function CheckpointResult({ attempt, onOpenPuzzleLibrary }: { attempt: CheckpointAttemptRead; onOpenPuzzleLibrary: OpenPuzzleLibrary }) {
+function CheckpointResult({ attempt, onNavigate, onOpenPuzzleLibrary }: {
+  attempt: CheckpointAttemptRead; onNavigate: Navigate; onOpenPuzzleLibrary: OpenPuzzleLibrary;
+}) {
   const summary = useRef<HTMLHeadingElement>(null);
   useEffect(() => { summary.current?.focus(); }, []);
   return <>
@@ -155,7 +162,7 @@ function CheckpointResult({ attempt, onOpenPuzzleLibrary }: { attempt: Checkpoin
         </Rules>
       </>}
     </Panel>
-    <FoundationsPractice unitId={attempt.unit_id} links={attempt.practice} onOpenPuzzleLibrary={onOpenPuzzleLibrary} />
-    <a href={foundationsUnitPath(attempt.unit_id)}>Back to the unit</a>
+    <FoundationsPractice unitId={attempt.unit_id} links={attempt.practice} onNavigate={onNavigate} onOpenPuzzleLibrary={onOpenPuzzleLibrary} />
+    <AppLink path={foundationsUnitPath(attempt.unit_id)} onNavigate={onNavigate}>Back to the unit</AppLink>
   </>;
 }

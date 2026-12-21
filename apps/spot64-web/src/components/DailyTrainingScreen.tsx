@@ -4,6 +4,7 @@ import { Chess } from 'chess.js';
 
 import { ApiClient, LessonAttemptLimitError } from '../api/client';
 import type { LessonContext, LessonSpec, SafeOrBlunderChoice, TrainingMode, TrainingSessionRead, Visualization } from '../api/types';
+import { AppLink } from './AppLink';
 import { CoachBoard } from './CoachBoard';
 import { LessonExplanationText } from './LessonExplanationText';
 import { LessonTrustLabel } from './LessonTrustLabel';
@@ -63,7 +64,7 @@ function summary(outcomes: Outcome[]): string {
   return sentences.join(' ');
 }
 
-export const DailyTrainingScreen: React.FC = () => {
+export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void }> = ({ onNavigate }) => {
   const [mode, setMode] = useState<TrainingMode>('review');
   const [round, setRound] = useState(0);
   const [moveChoices, setMoveChoices] = useState<Record<string, SafeOrBlunderChoice[]>>({});
@@ -165,9 +166,9 @@ export const DailyTrainingScreen: React.FC = () => {
     </div>
     {content}
     <div className="study-cards">
-      <a className="btn btn--secondary study-card" href={FOUNDATIONS_ROUTE} aria-label={FOUNDATIONS_TITLE} aria-describedby="train-foundations">
+      <AppLink className="btn btn--secondary study-card" path={FOUNDATIONS_ROUTE} onNavigate={onNavigate} aria-label={FOUNDATIONS_TITLE} aria-describedby="train-foundations">
         <PieceMark piece="bishop" /><strong>{FOUNDATIONS_TITLE}</strong><span id="train-foundations">{FOUNDATIONS_DESCRIPTION}</span>
-      </a>
+      </AppLink>
     </div>
   </div>;
 
@@ -175,7 +176,7 @@ export const DailyTrainingScreen: React.FC = () => {
   if (error) return renderScreen(<div role="alert" data-testid="error-message">{error}</div>);
   if (sessionLessons.length === 0) return renderScreen(<div data-testid="no-eligible-lessons">
     <EmptyState title={mode === 'safe_or_blunder' ? 'No safe-or-blunder drills yet' : 'No lessons yet'}
-      action={<a className="study-link" href="/games">Open your games</a>}>
+      action={<AppLink className="study-link" path="/games" onNavigate={onNavigate}>Open your games</AppLink>}>
       <p>Spot64 makes lessons from the mistakes in your reviewed games. Play or import a game; once its review is ready, its lessons appear here.</p>
     </EmptyState>
   </div>);
@@ -186,8 +187,8 @@ export const DailyTrainingScreen: React.FC = () => {
     {Object.values(outcomes).includes('skipped') ? <p className="meta">Skipped lessons come back in a later session.</p> : null}
     <div className="study-actions">
       <Button variant="primary" onClick={() => loadSession(mode)}>Start another session</Button>
-      <a className="study-link" href="/puzzles">Puzzles</a>
-      <a className="study-link" href="/games">Review a game</a>
+      <AppLink className="study-link" path="/puzzles" onNavigate={onNavigate}>Puzzles</AppLink>
+      <AppLink className="study-link" path="/games" onNavigate={onNavigate}>Review a game</AppLink>
     </div>
   </Panel></div>);
 
@@ -300,7 +301,7 @@ export const DailyTrainingScreen: React.FC = () => {
     <p className="eyebrow" role="status" aria-label="Lesson progress">Lesson {currentIndex + 1} of {sessionLessons.length}</p>
     {context ? <p data-testid="lesson-context">From your game against {context.opponent}, move {Math.ceil(context.ply / 2)}.
       {revealGameMove ? <> You played {gameMove(context)}.{' '}
-        <a className="study-link" href={`/games/${encodeURIComponent(context.game_id)}/analysis?ply=${context.ply}`}>Open the game</a></> : null}</p> : null}
+        <AppLink className="study-link" path={`/games/${encodeURIComponent(context.game_id)}/analysis?ply=${context.ply}`} onNavigate={onNavigate}>Open the game</AppLink></> : null}</p> : null}
     <h2 className="lesson-instruction study-task" data-testid="lesson-instruction">
       {drill ? 'One of these is the move you played. Choose the good one.' : instruction(lesson, context)}
     </h2>

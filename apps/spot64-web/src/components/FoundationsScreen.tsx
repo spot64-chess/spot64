@@ -5,6 +5,7 @@ import { savePackFile } from '../utils/savePackFile';
 import type { LessonRead, PathRead, ProsePageRead, UnitRead } from '../api/types';
 import { FOUNDATIONS_ROUTE, foundationsAttemptPath, foundationsUnitPath } from '../foundationsRoute';
 import { FOUNDATIONS_TITLE, foundationsCheckState, foundationsUnitState } from '../labels';
+import { AppLink } from './AppLink';
 import { ErrorNotice } from './ErrorNotice';
 import { FoundationsCheckpoint } from './FoundationsCheckpoint';
 import { FoundationsPractice, RetryDate, type OpenPuzzleLibrary } from './FoundationsPractice';
@@ -29,7 +30,7 @@ export function FoundationsScreen({ search, onNavigate, onOpenPuzzleLibrary }: {
   const query = new URLSearchParams(search);
   const attemptId = query.get('attempt');
   return attemptId
-    ? <FoundationsCheckpoint key={attemptId} attemptId={attemptId} onOpenPuzzleLibrary={onOpenPuzzleLibrary} />
+    ? <FoundationsCheckpoint key={attemptId} attemptId={attemptId} onNavigate={onNavigate} onOpenPuzzleLibrary={onOpenPuzzleLibrary} />
     : <FoundationsPath unitId={query.get('unit')} pageId={query.get('page')} onNavigate={onNavigate} onOpenPuzzleLibrary={onOpenPuzzleLibrary} />;
 }
 
@@ -67,8 +68,8 @@ function FoundationsPath({ unitId, pageId, onNavigate, onOpenPuzzleLibrary }: {
     {!path ? <>
       <h1>{FOUNDATIONS_TITLE}</h1>
       {error === undefined && <LoadingLine>Loading the foundations path…</LoadingLine>}
-    </> : unitId === null ? <PathOutline path={path} /> : !unit ?
-      <EmptyState title="Unit not found" action={<a className="study-link" href={FOUNDATIONS_ROUTE}>Back to Foundations</a>}>
+    </> : unitId === null ? <PathOutline path={path} onNavigate={onNavigate} /> : !unit ?
+      <EmptyState title="Unit not found" action={<AppLink className="study-link" path={FOUNDATIONS_ROUTE} onNavigate={onNavigate}>Back to Foundations</AppLink>}>
         <p>Choose a unit from the current path.</p>
       </EmptyState>
       : pageId === null ? <UnitOverview key={unit.id} unit={unit} packState={path.state} onNavigate={onNavigate} onOpenPuzzleLibrary={onOpenPuzzleLibrary} />
@@ -76,23 +77,23 @@ function FoundationsPath({ unitId, pageId, onNavigate, onOpenPuzzleLibrary }: {
   </Column>;
 }
 
-function UnitNotes({ unit }: { unit: UnitRead }) {
+function UnitNotes({ unit, onNavigate }: { unit: UnitRead; onNavigate: Navigate }) {
   return <>
     {unit.concepts.length > 0 && <p>Concepts: {unit.concepts.map(concept => concept.name).join(', ')}.</p>}
     {unit.builds_on.length > 0 && <p>Builds on {unit.builds_on.map(({ concept, unit_id, unit_title, passed }, index) =>
-      <span key={concept.id}>{index > 0 && ', '}{unit_id ? <a href={foundationsUnitPath(unit_id)}>{unit_title}</a> : concept.name}
+          <span key={concept.id}>{index > 0 && ', '}{unit_id ? <AppLink path={foundationsUnitPath(unit_id)} onNavigate={onNavigate}>{unit_title}</AppLink> : concept.name}
         {passed && ' (passed)'}</span>)}. You can still start here.</p>}
     {unit.suggested.length > 0 && <div>
       <p><strong>Suggested</strong></p>
       <ul>{unit.suggested.map(suggestion => <li key={suggestion.diagnosis}>
         Recurring in your games: {suggestion.name}, {suggestion.games} games
       </li>)}</ul>
-      <a href="/profile#recurring-pattern">See your recurring patterns</a>
+      <AppLink path="/profile#recurring-pattern" onNavigate={onNavigate}>See your recurring patterns</AppLink>
     </div>}
   </>;
 }
 
-function PathOutline({ path }: { path: PathRead }) {
+function PathOutline({ path, onNavigate }: { path: PathRead; onNavigate: Navigate }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>();
   async function save() {
@@ -107,9 +108,9 @@ function PathOutline({ path }: { path: PathRead }) {
       <p>Read a short introduction, play a guided example, then try a checkpoint without hints. Start with any unit.</p>
     </header>
     <ol className="foundations-units" aria-label="Units">{path.units.map(unit => <li key={unit.id} className="foundations-unit">
-      <h2><a href={foundationsUnitPath(unit.id)}>{unit.title}</a></h2>
+      <h2><AppLink path={foundationsUnitPath(unit.id)} onNavigate={onNavigate}>{unit.title}</AppLink></h2>
       <p><strong>{foundationsUnitState[unit.state]}</strong></p>
-      <UnitNotes unit={unit} />
+      <UnitNotes unit={unit} onNavigate={onNavigate} />
     </li>)}</ol>
     <section aria-label="Path file">
       <p role="status">{foundationsCheckState(path.state)}</p>
@@ -142,14 +143,14 @@ function UnitOverview({ unit, packState, onNavigate, onOpenPuzzleLibrary }: {
   }
   return <>
     <header>
-      <a href={FOUNDATIONS_ROUTE}>Back to Foundations</a>
+      <AppLink path={FOUNDATIONS_ROUTE} onNavigate={onNavigate}>Back to Foundations</AppLink>
       <h1 tabIndex={-1} ref={heading}>{unit.title}</h1>
-      <UnitNotes unit={unit} />
+      <UnitNotes unit={unit} onNavigate={onNavigate} />
     </header>
     <Panel title="Learn and practise">
       <ol className="foundations-pages">{unit.pages.map(page => <li key={page.id}>
         <span className="meta">{page.kind === 'prose' ? 'Introduction' : 'Guided example'}</span>
-        {packState === 'verified' && canOpen(page) ? <a href={foundationsUnitPath(unit.id, page.id)}>{page.title}</a>
+        {packState === 'verified' && canOpen(page) ? <AppLink path={foundationsUnitPath(unit.id, page.id)} onNavigate={onNavigate}>{page.title}</AppLink>
           : <span>{page.title}{!checking(packState) && ' (unavailable)'}</span>}
       </li>)}</ol>
       {checking(packState) && <LoadingLine>Checking the path before the pages can open…</LoadingLine>}
@@ -159,7 +160,7 @@ function UnitOverview({ unit, packState, onNavigate, onOpenPuzzleLibrary }: {
       {unit.state === 'passed' && unit.passed_version && <p>Passed on path version {unit.passed_version}.</p>}
       {unit.state !== 'checking' && unit.reason && <p>{unit.reason}</p>}
       <RetryDate date={unit.retry_from} />
-      {unit.open_attempt ? <a className="btn btn--primary" href={foundationsAttemptPath(unit.open_attempt)}>Resume checkpoint</a>
+      {unit.open_attempt ? <AppLink className="btn btn--primary" path={foundationsAttemptPath(unit.open_attempt)} onNavigate={onNavigate}>Resume checkpoint</AppLink>
         : unit.state === 'ready' ? <Button variant="primary" disabled={starting} onClick={() => void start()}>{starting ? 'Opening checkpoint…' : 'Start checkpoint'}</Button> : null}
       {error !== undefined && <ErrorNotice error={error} action="start the checkpoint" />}
       <Rules>
@@ -168,7 +169,7 @@ function UnitOverview({ unit, packState, onNavigate, onOpenPuzzleLibrary }: {
         <p>Your first move in each position counts. If you do not pass, you can try again later while there are unseen positions.</p>
       </Rules>
     </Panel>
-    {(unit.state === 'waiting' || unit.state === 'used_up') && <FoundationsPractice unitId={unit.id} links={unit.practice} onOpenPuzzleLibrary={onOpenPuzzleLibrary} />}
+    {(unit.state === 'waiting' || unit.state === 'used_up') && <FoundationsPractice unitId={unit.id} links={unit.practice} onNavigate={onNavigate} onOpenPuzzleLibrary={onOpenPuzzleLibrary} />}
   </>;
 }
 
