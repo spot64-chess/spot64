@@ -71,6 +71,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- For contributors, the lesson pack guide says a unit's checkpoint line reads "not checked yet" while its positions are still being checked ([lesson packs](docs/lesson-packs.md#format-3-units-and-checkpoints)).
 - For contributors, the lesson pack guide's checkpoint mate examples name the back-rank position as a FEN, and no longer say every move in a won rook ending keeps a forced mate ([checking checkpoint positions](docs/lesson-packs.md#format-3-units-and-checkpoints)).
 - For contributors, the lesson pack guide says why a won mating position is usually rejected as a checkpoint (a move that keeps a large advantage counts as good, as every forced mate does) and records that this rule is kept ([checking checkpoint positions](docs/lesson-packs.md#format-3-units-and-checkpoints)).
 - A lesson pack's checkpoint position is rejected when its explanation names a move that is not legal or does not give the check or mate its mark says, or puts a piece on a square where it does not stand, in any position the sentence can mean. The reason names the move or the piece, and the position is rejected without an engine search ([lesson packs](docs/lesson-packs.md#format-3-units-and-checkpoints)).
