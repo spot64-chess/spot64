@@ -113,6 +113,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- More links open their screen inside the app instead of reloading it: on Puzzles (**Try today's Daily puzzles**, **Review a game** and each game review of a mistake), in the recurring pattern card (**Study**, the supporting moves and the unrelated Daily puzzles link, also for a coach) and in the practice progress panel (the game to resume or review, and a tracked pattern's moves).
 - Going back to the Foundations path from a unit or a checkpoint puts keyboard and screen reader focus on the path's title, instead of leaving it nowhere.
 - Links on the Foundations screens (units, pages, checkpoints, back links and practice links) and on Train (the Foundations card, games, puzzles and **Open the game**) open their screen inside the app instead of reloading it; a link opened in a new tab or from its address still works.
 - For contributors, parallel backend test runs no longer fail at random with `table … already exists`: each test process now uses its own temporary database instead of sharing `database.db` in the checkout, which tests no longer write to.
