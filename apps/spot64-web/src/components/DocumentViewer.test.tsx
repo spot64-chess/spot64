@@ -1,0 +1,142 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as platform from '../platform';
+import { SettingsScreen } from './SettingsScreen';
+
+vi.mock('../platform', async (original) => ({ ...await original<typeof platform>(), isDesktop: vi.fn(() => false) }));
+
+const LICENCE = 'Copyright 2020 The Inter Project Authors\nSIL OPEN FONT LICENSE Version 1.1';
+const PAGE = `<!doctype html><html><head><title>Licences</title><style>body { background: white }</style></head><body><main>
+  <h1>Spot64 licences</h1>
+  <p>Fonts: <a href="fonts/inter-OFL.txt">Inter licence text</a>.</p>
+  <p>Textures under <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>.</p>
+  <script>document.title = 'ran'</script>
+  <p><a href="./">Return to Spot64</a></p>
+</main></body></html>`;
+const files: Record<string, string> = { '/licenses.html': PAGE, '/fonts/inter-OFL.txt': LICENCE };
+const MODIFIED = [['Ctrl', { ctrlKey: true }], ['Cmd', { metaKey: true }], ['Shift', { shiftKey: true }], ['Alt', { altKey: true }]] as const;
+const dialogMethods = Object.fromEntries((['showModal', 'close'] as const).map(name => [name, Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, name)]));
+
+beforeEach(() => {
+  localStorage.clear();
+  // As browsers do, opening a modal moves focus into it.
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value(this: HTMLDialogElement) { this.open = true; this.querySelector('button')?.focus(); } });
+  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value(this: HTMLDialogElement) { this.open = false; } });
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => new Response(files[path] ?? '', { status: path in files ? 200 : 404 })));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.mocked(platform.isDesktop).mockReturnValue(false);
+  vi.unstubAllGlobals();
+  for (const [name, descriptor] of Object.entries(dialogMethods)) {
+    if (descriptor) Object.defineProperty(HTMLDialogElement.prototype, name, descriptor);
+    else Reflect.deleteProperty(HTMLDialogElement.prototype, name);
+  }
+});
+
+const interLink = () => screen.getByRole('link', { name: 'Inter licence' });
+
+describe('licence links in the browser', () => {
+  it.each([['no', {}], ...MODIFIED] as const)('leave a click with %s key held to the browser', (_name, init) => {
+    render(<SettingsScreen />);
+    expect(interLink()).toHaveAttribute('href', '/fonts/inter-OFL.txt');
+    expect(fireEvent.click(interLink(), init)).toBe(true);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('licence links in the desktop app', () => {
+  beforeEach(() => vi.mocked(platform.isDesktop).mockReturnValue(true));
+
+  it.each([['no', {}], ...MODIFIED] as const)('open the file in the reader for a click with %s key held, without leaving the app', async (_name, init) => {
+    render(<SettingsScreen />);
+    expect(fireEvent.click(interLink(), init)).toBe(false);
+    expect(screen.getByRole('dialog', { name: 'Inter licence' })).toBeInTheDocument();
+    expect(await screen.findByText(/SIL OPEN FONT LICENSE/)).toBeInTheDocument();
+    expect(fetch).toHaveBeenCalledWith('/fonts/inter-OFL.txt');
+  });
+
+  it('opens the reader for a middle click and leaves a right click alone', () => {
+    render(<SettingsScreen />);
+    expect(fireEvent(interLink(), new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 2 }))).toBe(true);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(fireEvent(interLink(), new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }))).toBe(false);
+    expect(screen.getByRole('dialog', { name: 'Inter licence' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['Back to Settings', (dialog: HTMLElement) => fireEvent.click(screen.getByRole('button', { name: 'Back to Settings' })) && dialog],
+    ['the close control', () => fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }))],
+    ['Escape', (dialog: HTMLElement) => fireEvent(dialog, new Event('cancel', { cancelable: true }))],
+    ['a click outside the reader', (dialog: HTMLElement) => {
+      dialog.getBoundingClientRect = () => DOMRect.fromRect({ x: 100, y: 100, width: 400, height: 300 });
+      fireEvent.click(dialog, { clientX: 20, clientY: 20 });
+    }],
+  ])('closes with %s and puts focus back on the link', async (_way, close) => {
+    render(<SettingsScreen />);
+    fireEvent.click(interLink());
+    const dialog = screen.getByRole('dialog', { name: 'Inter licence' });
+    await screen.findByText(/SIL OPEN FONT LICENSE/);
+    close(dialog);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(interLink()).toHaveFocus();
+  });
+
+  it('stays open for a click inside the reader', async () => {
+    render(<SettingsScreen />);
+    fireEvent.click(interLink());
+    const dialog = screen.getByRole('dialog', { name: 'Inter licence' });
+    dialog.getBoundingClientRect = () => DOMRect.fromRect({ x: 100, y: 100, width: 400, height: 300 });
+    fireEvent.click(dialog, { clientX: 200, clientY: 200 });
+    expect(dialog).toBeInTheDocument();
+  });
+
+  it('says so when the file cannot be read, and still closes', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })));
+    render(<SettingsScreen />);
+    fireEvent.click(interLink());
+    const dialog = screen.getByRole('dialog', { name: 'Inter licence' });
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Spot64 could not open this file.');
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Settings' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  const openPage = async () => {
+    render(<SettingsScreen />);
+    fireEvent.click(screen.getByRole('link', { name: 'Read software and artwork licences' }));
+    const dialog = screen.getByRole('dialog', { name: 'Read software and artwork licences' });
+    await within(dialog).findByRole('heading', { name: 'Spot64 licences', level: 3 });
+    return dialog;
+  };
+
+  it('shows the licences page in the app, without its own styles or scripts', async () => {
+    const dialog = await openPage();
+    expect(dialog.querySelector('iframe, style, script')).toBeNull();
+    expect(dialog).not.toHaveTextContent('document.title');
+    expect(within(dialog).getByText(/Textures under/)).toBeInTheDocument();
+  });
+
+  it('opens a bundled file from the page in the reader, with a way back to the page', async () => {
+    const dialog = await openPage();
+    expect(fireEvent.click(within(dialog).getByRole('link', { name: 'Inter licence text' }))).toBe(false);
+    expect(screen.getByRole('dialog', { name: 'Inter licence text' })).toBeInTheDocument();
+    expect(await screen.findByText(/SIL OPEN FONT LICENSE/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the licences page' }));
+    expect(await screen.findByRole('heading', { name: 'Spot64 licences', level: 3 })).toBeInTheDocument();
+  });
+
+  it('names a link outside the app instead of following it', async () => {
+    const dialog = await openPage();
+    expect(fireEvent.click(within(dialog).getByRole('link', { name: 'CC0 1.0' }))).toBe(false);
+    expect(within(dialog).getByRole('status')).toHaveTextContent('This link opens outside Spot64: https://creativecommons.org/publicdomain/zero/1.0/');
+    expect(screen.getByRole('dialog', { name: 'Read software and artwork licences' })).toBeInTheDocument();
+  });
+
+  it("closes from the page's own way back to the app", async () => {
+    const dialog = await openPage();
+    fireEvent.click(within(dialog).getByRole('link', { name: 'Return to Spot64' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Read software and artwork licences' })).toHaveFocus();
+  });
+});
