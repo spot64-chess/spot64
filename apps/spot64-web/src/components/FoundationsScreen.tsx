@@ -96,6 +96,9 @@ function UnitNotes({ unit, onNavigate }: { unit: UnitRead; onNavigate: Navigate 
 function PathOutline({ path, onNavigate }: { path: PathRead; onNavigate: Navigate }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>();
+  // Coming back from a unit or a checkpoint changes only the query, so the app keeps focus where it was.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus(); }, []);
   async function save() {
     setError(undefined);
     setSaving(true);
@@ -104,7 +107,7 @@ function PathOutline({ path, onNavigate }: { path: PathRead; onNavigate: Navigat
     finally { setSaving(false); }
   }
   return <>
-    <header><h1>{path.title}</h1>
+    <header><h1 tabIndex={-1} ref={heading}>{path.title}</h1>
       <p>Read a short introduction, play a guided example, then try a checkpoint without hints. Start with any unit.</p>
     </header>
     <ol className="foundations-units" aria-label="Units">{path.units.map(unit => <li key={unit.id} className="foundations-unit">
