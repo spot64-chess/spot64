@@ -115,6 +115,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- In the desktop app, a Ctrl, Cmd, Shift, Alt or middle click on a link to another screen opens that screen in place, instead of reloading the whole app at the link's address; the desktop app has no tabs to open it in.
 - While a lesson pack with units is being checked, **Library → Community lesson packs** says a unit's checkpoint positions are not checked yet, instead of "0 of N confirmed", which read as if every position had failed ([lesson packs](docs/lesson-packs.md#format-3-units-and-checkpoints)).
 - More links open their screen inside the app instead of reloading it: on Puzzles (**Try today's Daily puzzles**, **Review a game** and each game review of a mistake), in the recurring pattern card (**Study**, the supporting moves and the unrelated Daily puzzles link, also for a coach) and in the practice progress panel (the game to resume or review, and a tracked pattern's moves).
 - Going back to the Foundations path from a unit or a checkpoint puts keyboard and screen reader focus on the path's title, instead of leaving it nowhere.
