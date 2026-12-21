@@ -18,6 +18,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { ApiClient, ApiRequestError, BotPlayUnavailableError, ensurePlayerAuthorization, getStoredPlayerId, setActivePlayerId } from '../api/client';
 import { DEFAULT_BOT_LEVEL, sessionPlayerColor } from '../api/opponent';
+import { AppLink } from './AppLink';
 import { CriticalMomentReview } from './CriticalMomentReview';
 import type { AssistanceMode, BotRead, CriticalInterruptionRead, PlayAssistanceMode, PlayAssistanceRead, PlaySessionRead, PlayMoveResponse, TimeControl } from '../api/types';
 import { CoachBoard } from './CoachBoard';
@@ -1623,12 +1624,8 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
         </div>
         {session.game_id && <PlayReviewStatus key={session.game_id} gameId={session.game_id} />}
         <div className="play-result__actions">
-        {session.game_id && <a className="play-result__review" href={`/games/${encodeURIComponent(session.game_id)}/analysis`}
-          onClick={event => {
-            if (!onNavigate || !session.game_id || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-            event.preventDefault();
-            onNavigate(`/games/${encodeURIComponent(session.game_id)}/analysis`);
-          }}>Review game</a>}
+        {session.game_id && <AppLink className="play-result__review" path={`/games/${encodeURIComponent(session.game_id)}/analysis`}
+          onNavigate={onNavigate}>Review game</AppLink>}
         {canStartNewGame ? <button type="button" onClick={newGame}>New game</button> : null}
         </div>
       </div>}

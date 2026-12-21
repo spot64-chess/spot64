@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ApiClient } from '../api/client';
 import type { HabitSummaryRead, HabitTargetRead, PatternsReport, PuzzleStreakRead } from '../api/types';
+import { AppLink } from './AppLink';
 import { PatternCard } from './PatternCard';
 import { utcText } from './dateText';
 import { movePath } from './moveLabel';
@@ -19,10 +20,11 @@ const TARGET_STATUSES: Record<string, string> = {
 
 const DEFAULT_GOAL = 3;
 
-function TargetEvidence({ target, pending, onRefresh }: {
+function TargetEvidence({ target, pending, onRefresh, onNavigate }: {
   target: HabitTargetRead;
   pending: boolean;
   onRefresh: () => void;
+  onNavigate?: (path: string) => void;
 }) {
   const status = TARGET_STATUSES[target.status] ?? target.status;
 
@@ -37,8 +39,8 @@ function TargetEvidence({ target, pending, onRefresh }: {
     <p>Practice: {target.practice_count} of 3 first-try solves; {target.practice_game_count} of 2 games needed.</p>
     <p>New games checked: {target.eligible_window_count} of 5.</p>
     {target.blocking_game ? <p>
-      {target.blocking_game.reason === 'unfinished' ? <>Waiting for this unfinished game: <a href={`/play?session=${encodeURIComponent(target.blocking_game.session_id)}`}>Resume or resign this game</a>.</> :
-        <>Waiting for an earlier game’s analysis: <a href={`/games/${encodeURIComponent(target.blocking_game.game_id)}/analysis`}>Review the game awaiting analysis</a>.</>}
+      {target.blocking_game.reason === 'unfinished' ? <>Waiting for this unfinished game: <AppLink path={`/play?session=${encodeURIComponent(target.blocking_game.session_id)}`} onNavigate={onNavigate}>Resume or resign this game</AppLink>.</> :
+        <>Waiting for an earlier game’s analysis: <AppLink path={`/games/${encodeURIComponent(target.blocking_game.game_id)}/analysis`} onNavigate={onNavigate}>Review the game awaiting analysis</AppLink>.</>}
     </p> : null}
     <Rules><p>Only finished, fully analysed games played on Spot64 count, with a known side, at least 20 of your moves and every one of your moves scored. Imported games do not count. Finding this mistake again, in a saved lesson or a still-valid analysis observation, restarts the five-game check.</p>
     <p>Three first-try solves from different positions across at least two games are needed. Not enough retries means there is not enough evidence; similar theme puzzles cannot substitute. Lesson hints are reported by the app; a first-try solve does not prove someone played without help. To detect a mistake, the first pass of analysis looks for a swing of at least 150 centipawns. Smaller or missed mistakes can remain. This is not proof that the habit is gone for good or that the pattern is mastered.</p></Rules>
@@ -224,7 +226,7 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
 
   const patternPanels = <>
     {!today || top ? <PatternCard report={patterns} onNavigate={onNavigate} showStudy={!today}>
-      {topTarget ? <TargetEvidence target={topTarget} pending={pending} onRefresh={() => void act(
+      {topTarget ? <TargetEvidence target={topTarget} pending={pending} onNavigate={onNavigate} onRefresh={() => void act(
         () => ApiClient.refreshHabitTarget(playerId, topTarget.id), 'Progress refreshed. Past goals reached still count.',
       )} />
         : summary && top && patterns.status === 'recurring_diagnosis' ? <div className="habit-target">
@@ -242,10 +244,10 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
       <p>{target.pattern_snapshot.template}</p>
       <p>When tracking began: found in {target.pattern_snapshot.occurrence_count} games ({target.pattern_snapshot.total_occurrences} moves).</p>
       <ul className="support-list">{target.pattern_snapshot.supporting_moves?.map((move, index) => <li key={`${move.game_id}-${move.ply}`}>
-        <a href={movePath(move)}>Move in game {index + 1}</a>
+        <AppLink path={movePath(move)} onNavigate={onNavigate}>Move in game {index + 1}</AppLink>
       </li>)}</ul>
       <Rules><p>When tracking began, {target.pattern_snapshot.scored_occurrences} of {target.pattern_snapshot.total_occurrences} moves had a score.</p></Rules>
-      <TargetEvidence target={target} pending={pending} onRefresh={() => void act(
+      <TargetEvidence target={target} pending={pending} onNavigate={onNavigate} onRefresh={() => void act(
         () => ApiClient.refreshHabitTarget(playerId, target.id), 'Progress refreshed. Past goals reached still count.',
       )} />
     </Panel>)}

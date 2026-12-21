@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { ApiClient } from '../api/client';
 import { foundationsUnitPath } from '../foundationsRoute';
 import type { PatternsReport, PatternsSummaryReport } from '../api/types';
+import { AppLink } from './AppLink';
 import { Panel } from './Primitives';
 import { LongList, Rules } from './Study';
 import { lossText, moveLabel, movePath } from './moveLabel';
@@ -64,7 +65,7 @@ export function PatternCard({ report, owner = true, onNavigate, children, showSt
         : <>
           <h3>{pattern.name}</h3>
           {studyUnits?.length ? <ul>{studyUnits.map(unit => <li key={unit.id}>
-            <a href={foundationsUnitPath(unit.id)}>Study: {unit.title}</a>
+            <AppLink path={foundationsUnitPath(unit.id)} onNavigate={onNavigate}>Study: {unit.title}</AppLink>
           </li>)}</ul> : null}
           <p>{pattern.template}</p>
           <p>Found in {pattern.occurrence_count} games ({pattern.total_occurrences} moves).</p>
@@ -74,14 +75,14 @@ export function PatternCard({ report, owner = true, onNavigate, children, showSt
                 const skillMove = 'skill_moves' in report ? report.skill_moves?.[pattern.diagnosis]?.find(item => item.game_id === move.game_id && item.ply === move.ply) : undefined;
                 const loss = lossText(move.loss);
                 return <li key={`${move.game_id}-${move.ply}`}>
-                  <a href={movePath(move)}>{skillMove ? moveLabel(skillMove) : `Move in game ${index + 1}`}{loss ? ` · ${loss}` : null}</a>
+                  <AppLink path={movePath(move)} onNavigate={onNavigate}>{skillMove ? moveLabel(skillMove) : `Move in game ${index + 1}`}{loss ? ` · ${loss}` : null}</AppLink>
                 </li>;
               })}</ul>
             }</LongList>
             <button className="btn btn--primary" disabled={pending} onClick={() => void practice()}>{pending ? 'Finding practice…' : 'Practise this pattern'}</button>
             <p>Starts with your own positions from these games, then similar puzzles.</p>
             {message ? <p role="status">{message}</p> : null}
-            {dailyFallback ? <a href="/puzzles">Daily puzzles — may be unrelated</a> : null}
+            {dailyFallback ? <AppLink path="/puzzles" onNavigate={onNavigate}>Daily puzzles — may be unrelated</AppLink> : null}
             {children}
           </> : null}
         </>}
