@@ -68,9 +68,9 @@ function pageContent(nodes: NodeListOf<ChildNode>, onLink: (href: string, text: 
   });
 }
 
-type FileRead = { body: string } | { error: unknown };
+type FileRead = { text: string } | { page: Element } | { error: unknown };
 
-/** The file at `path` as text, or why it cannot be read; `null` while it loads. */
+/** A text file's text or a page's content, or why it cannot be read; `null` while it loads. */
 function useBundledFile(path: string): FileRead | null {
   const [file, setFile] = useState<{ path: string; read: FileRead } | null>(null);
   useEffect(() => {
@@ -78,8 +78,18 @@ function useBundledFile(path: string): FileRead | null {
     fetch(path)
       .then(async response => {
         if (!response.ok) throw new Error(`${path} answered ${response.status}`);
+        // A server may answer a missing file with the app's own page; that is not the file.
+        if (!isPage(path) && response.headers.get('content-type')?.startsWith('text/html')) {
+          throw new Error(`${path} answered with a web page instead of the file`);
+        }
         const body = await response.text();
-        if (current) setFile({ path, read: { body } });
+        let read: FileRead = { text: body };
+        if (isPage(path)) {
+          const page = new DOMParser().parseFromString(body, 'text/html').querySelector('main');
+          if (!page) throw new Error(`${path} answered without its content`);
+          read = { page };
+        }
+        if (current) setFile({ path, read });
       })
       .catch((error: unknown) => { if (current) setFile({ path, read: { error } }); });
     return () => { current = false; };
@@ -91,11 +101,8 @@ function BundledFile({ path, onLink }: { path: string; onLink: (href: string, te
   const read = useBundledFile(path);
   if (read === null) return <LoadingLine>Opening the file…</LoadingLine>;
   if ('error' in read) return <StatusLine kind="error">{errorNotice(read.error, 'open this file')}</StatusLine>;
-  const { body } = read;
-  if (!isPage(path)) return <pre className="document-viewer__text" tabIndex={0}>{body}</pre>;
-  const page = new DOMParser().parseFromString(body, 'text/html');
-  const main = page.querySelector('main') ?? page.body;
-  return <div className="document-viewer__page" tabIndex={0}>{pageContent(main.childNodes, onLink)}</div>;
+  if ('text' in read) return <pre className="document-viewer__text" tabIndex={0}>{read.text}</pre>;
+  return <div className="document-viewer__page" tabIndex={0}>{pageContent(read.page.childNodes, onLink)}</div>;
 }
 
 /** A bundled file shown over the current screen; closing it returns there. */

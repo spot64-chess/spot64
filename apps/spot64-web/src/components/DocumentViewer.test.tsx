@@ -118,6 +118,20 @@ describe('licence links in the desktop app', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['a text file', 'Inter licence', '/fonts/inter-OFL.txt', 'answered with a web page instead of the file'],
+    ['the licences page', 'Read software and artwork licences', '/licenses.html', 'answered without its content'],
+  ])('explains %s answered by the app page a server falls back to', async (_kind, name, path, detail) => {
+    const appPage = '<!doctype html><html><body><div id="root"></div></body></html>';
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(appPage, { headers: { 'content-type': 'text/html; charset=utf-8' } })));
+    render(<SettingsScreen />);
+    fireEvent.click(screen.getByRole('link', { name }));
+    const alert = await within(screen.getByRole('dialog', { name })).findByRole('alert');
+    expect(alert).toHaveTextContent("Couldn't open this file.");
+    fireEvent.click(within(alert).getByRole('button', { name: 'Details' }));
+    expect(alert).toHaveTextContent(`${path} ${detail}`);
+  });
+
   const openPage = async () => {
     render(<SettingsScreen />);
     fireEvent.click(screen.getByRole('link', { name: 'Read software and artwork licences' }));
