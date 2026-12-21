@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from 'react';
 import type { AnchorHTMLAttributes, MouseEvent, ReactNode } from 'react';
 import { documentLinkAction } from '../documentLinks';
 import { isDesktop } from '../platform';
+import { errorNotice } from './ErrorNotice';
 import { Button, Dialog, LoadingLine, StatusLine } from './Primitives';
 import './DocumentViewer.css';
 
@@ -67,27 +68,30 @@ function pageContent(nodes: NodeListOf<ChildNode>, onLink: (href: string, text: 
   });
 }
 
-/** The file at `path` as text, or `false` when it cannot be read; `null` while it loads. */
-function useBundledFile(path: string): string | false | null {
-  const [file, setFile] = useState<{ path: string; body: string | false } | null>(null);
+type FileRead = { body: string } | { error: unknown };
+
+/** The file at `path` as text, or why it cannot be read; `null` while it loads. */
+function useBundledFile(path: string): FileRead | null {
+  const [file, setFile] = useState<{ path: string; read: FileRead } | null>(null);
   useEffect(() => {
     let current = true;
     fetch(path)
       .then(async response => {
-        if (!response.ok) throw new Error(`${response.status}`);
+        if (!response.ok) throw new Error(`${path} answered ${response.status}`);
         const body = await response.text();
-        if (current) setFile({ path, body });
+        if (current) setFile({ path, read: { body } });
       })
-      .catch(() => { if (current) setFile({ path, body: false }); });
+      .catch((error: unknown) => { if (current) setFile({ path, read: { error } }); });
     return () => { current = false; };
   }, [path]);
-  return file?.path === path ? file.body : null;
+  return file?.path === path ? file.read : null;
 }
 
 function BundledFile({ path, onLink }: { path: string; onLink: (href: string, text: string) => void }) {
-  const body = useBundledFile(path);
-  if (body === false) return <StatusLine kind="error">Spot64 could not open this file.</StatusLine>;
-  if (body === null) return <LoadingLine>Opening the file…</LoadingLine>;
+  const read = useBundledFile(path);
+  if (read === null) return <LoadingLine>Opening the file…</LoadingLine>;
+  if ('error' in read) return <StatusLine kind="error">{errorNotice(read.error, 'open this file')}</StatusLine>;
+  const { body } = read;
   if (!isPage(path)) return <pre className="document-viewer__text" tabIndex={0}>{body}</pre>;
   const page = new DOMParser().parseFromString(body, 'text/html');
   const main = page.querySelector('main') ?? page.body;

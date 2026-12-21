@@ -92,12 +92,15 @@ describe('licence links in the desktop app', () => {
     expect(dialog).toBeInTheDocument();
   });
 
-  it('says so when the file cannot be read, and still closes', async () => {
+  it('explains a file that cannot be read, with details, and still closes', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })));
     render(<SettingsScreen />);
     fireEvent.click(interLink());
     const dialog = screen.getByRole('dialog', { name: 'Inter licence' });
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Spot64 could not open this file.');
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent("Couldn't open this file.");
+    fireEvent.click(within(alert).getByRole('button', { name: 'Details' }));
+    expect(alert).toHaveTextContent('/fonts/inter-OFL.txt answered 404');
     fireEvent.click(screen.getByRole('button', { name: 'Back to Settings' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
