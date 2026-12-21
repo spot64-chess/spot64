@@ -66,7 +66,7 @@ function deferred<T>() {
 }
 async function mount(value = run()) {
   vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'ready', run: value, message: '', daily: value.daily, streak });
-  const view = render(<PuzzlesScreen />);
+  const view = render(<PuzzlesScreen onNavigate={vi.fn()} />);
   await screen.findByTestId('puzzle-board');
   return view;
 }
@@ -88,7 +88,7 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({
       status: 'empty', run: null, message: '', daily, streak,
     });
-    render(<PuzzlesScreen />);
+    render(<PuzzlesScreen onNavigate={vi.fn()} />);
     expect(await screen.findByRole('link', { name: 'Get the desktop app' })).toHaveAttribute('href', 'https://github.com/spot64-chess/spot64/releases/latest');
     expect(screen.queryByText(/spot64-cli/)).toBeNull();
     expect(screen.queryByRole('region', { name: 'Puzzle workspace' })).not.toBeInTheDocument();
@@ -101,7 +101,8 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'empty', run: null, message: '', daily, streak });
     vi.mocked(ApiClient.getPuzzleMistakes).mockResolvedValue({ items: [], offset: 0, limit: 10, has_more: false,
       excluded: { no_review_schedule: 0, retired: 0, untrusted: 0, exhausted: 0 }, skill_names: {} });
-    render(<PuzzlesScreen />);
+    const navigate = vi.fn();
+    render(<PuzzlesScreen onNavigate={navigate} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Practise mistakes from your games' }));
     expect(await screen.findByRole('link', { name: 'Review a game' })).toHaveAttribute('href', '/games');
     expect(screen.getByRole('radio', { name: 'Your mistakes' })).toBeChecked();
@@ -113,7 +114,7 @@ describe('PuzzlesScreen server-authoritative practice', () => {
   it('keeps Your mistakes reachable in the desktop app without a puzzle library', async () => {
     puzzleImport.desktop = true;
     vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'empty', run: null, message: '', daily, streak });
-    render(<PuzzlesScreen />);
+    render(<PuzzlesScreen onNavigate={vi.fn()} />);
     expect(await screen.findByText('Desktop puzzle library')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Practise mistakes from your games' })).toBeEnabled();
     expect(screen.queryByRole('link', { name: 'Get the desktop app' })).not.toBeInTheDocument();
@@ -121,7 +122,7 @@ describe('PuzzlesScreen server-authoritative practice', () => {
   });
   it('clears loading speech when initial puzzle loading fails', async () => {
     vi.mocked(ApiClient.getActivePuzzleRun).mockRejectedValue(new Error('Puzzle service unavailable'));
-    render(<PuzzlesScreen />);
+    render(<PuzzlesScreen onNavigate={vi.fn()} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Puzzle service unavailable');
     expect(screen.getByRole('status', { name: 'Puzzle progress' })).not.toHaveTextContent('Loading');
     expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
@@ -129,7 +130,7 @@ describe('PuzzlesScreen server-authoritative practice', () => {
   it('still shows the solve streak from the practice modes when the daily set fails to load', async () => {
     vi.mocked(ApiClient.getPuzzleModes).mockResolvedValue({ themes: ['fork'], streak: { current: 0, best: 5, reset_reason: 'hint' } });
     vi.mocked(ApiClient.getActivePuzzleRun).mockRejectedValue(new Error('Puzzle service unavailable'));
-    render(<PuzzlesScreen />);
+    render(<PuzzlesScreen onNavigate={vi.fn()} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Puzzle service unavailable');
     const progress = await screen.findByLabelText('Solve streak progress');
     expect(progress).toHaveTextContent('Solve streak: 0 · best 5');
@@ -388,7 +389,7 @@ describe('PuzzlesScreen server-authoritative practice', () => {
   it('disables initial loading, exposes retry on start failure, and resumes server state on remount', async () => {
     const pending = deferred<PuzzleStartRead>();
     vi.mocked(ApiClient.getActivePuzzleRun).mockReturnValueOnce(pending.promise);
-    const view = render(<PuzzlesScreen />);
+    const view = render(<PuzzlesScreen onNavigate={vi.fn()} />);
     expect(screen.queryByTestId('puzzle-board')).not.toBeInTheDocument();
     for (const button of screen.queryAllByRole('button')) expect(button).toBeDisabled();
     await act(async () => pending.reject(new Error('Cannot start puzzle')));
@@ -398,7 +399,7 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     await screen.findByTestId('puzzle-board');
     expectBoard(REPLY);
     view.unmount();
-    render(<PuzzlesScreen />);
+    render(<PuzzlesScreen onNavigate={vi.fn()} />);
     await screen.findByTestId('puzzle-board');
     expectBoard(REPLY);
     expect(screen.getByText('2 wrong attempts remaining')).toBeInTheDocument();
@@ -407,7 +408,7 @@ describe('PuzzlesScreen server-authoritative practice', () => {
 
   it.each(['empty', 'exhausted'] as const)('announces server %s guidance once, beside the page’s own explanation, without starting a board', async status => {
     vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status, run: null, message: `Server says ${status}.`, daily, streak });
-    render(<PuzzlesScreen />);
+    render(<PuzzlesScreen onNavigate={vi.fn()} />);
     await waitFor(() => expect(screen.getByRole('status', { name: 'Puzzle progress' })).toHaveTextContent(`Server says ${status}.`));
     expect(screen.queryByText(`Server says ${status}.`)).not.toBeInTheDocument();
     if (status === 'empty') expect(screen.getByRole('link', { name: 'Get the desktop app' })).toBeInTheDocument();
@@ -449,7 +450,7 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({
       status: 'idle', run: null, message: 'Choose a practice mode, then Start.', daily, streak,
     });
-    render(<PuzzlesScreen />);
+    render(<PuzzlesScreen onNavigate={vi.fn()} />);
     const themeRadio = await screen.findByRole('radio', { name: 'Theme' });
     await waitFor(() => expect(themeRadio).toBeEnabled());
     expect(ApiClient.startPuzzleRun).not.toHaveBeenCalled();
@@ -569,7 +570,7 @@ describe('pattern practice routes', () => {
     vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'ready', run: null, message: '', daily, streak });
     vi.mocked(ApiClient.getPuzzleMistakes).mockResolvedValue({ items: [], excluded: { no_review_schedule: 0, retired: 0, untrusted: 0, exhausted: 0 },
       offset: 0, limit: 20, has_more: false, skill_names: {} });
-    render(<PuzzlesScreen />);
+    render(<PuzzlesScreen onNavigate={vi.fn()} />);
     await waitFor(() => expect(ApiClient.getPuzzleMistakes).toHaveBeenCalledOnce());
     expect(screen.getByRole('radio', { name: 'Your mistakes' })).toBeChecked();
     expect(ApiClient.startPuzzleRun).not.toHaveBeenCalled();
@@ -583,7 +584,7 @@ describe('pattern practice routes', () => {
         explanation_outcome: null, explanation_sentences: [] },
       session_id: 'owned-study',
     });
-    render(<PuzzlesScreen />);
+    render(<PuzzlesScreen onNavigate={vi.fn()} />);
     const retry = await screen.findByRole('region', { name: 'Retry mistake at ply 3' });
     await waitFor(() => expect(retry).toHaveFocus());
     fireEvent.keyDown(retry, { key: 'Escape' });
@@ -597,7 +598,7 @@ describe('pattern practice routes', () => {
     vi.mocked(ApiClient.startPuzzleRun)
       .mockResolvedValueOnce({ status: 'ready', run: run({ mode: 'theme', theme: 'fork', rated: false, state: 'solved' }), message: '', daily, streak })
       .mockResolvedValueOnce({ status: 'ready', run: run({ mode: 'daily', theme: null }), message: '', daily, streak });
-    render(<PuzzlesScreen />);
+    render(<PuzzlesScreen onNavigate={vi.fn()} />);
     expect(await screen.findByText('Practice on a theme related to your mistake. Your puzzle rating does not change.')).toBeInTheDocument();
     expect(ApiClient.startPuzzleRun).toHaveBeenCalledWith({ mode: 'theme', theme: 'fork' });
     fireEvent.click(screen.getByRole('radio', { name: 'Daily' }));
@@ -609,7 +610,7 @@ describe('pattern practice routes', () => {
     window.history.replaceState(null, '', '/puzzles?theme=fork');
     vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'ready', run: null, message: '', daily, streak });
     vi.mocked(ApiClient.startPuzzleRun).mockRejectedValue(new Error('Practice unavailable'));
-    render(<PuzzlesScreen />);
+    render(<PuzzlesScreen onNavigate={vi.fn()} />);
     expect(await screen.findByRole('link', { name: 'Try today’s Daily puzzles' })).toHaveAttribute('href', '/puzzles');
   });
 
@@ -617,7 +618,7 @@ describe('pattern practice routes', () => {
     window.history.replaceState(null, '', '/puzzles?theme=fork');
     vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'ready', run: null, message: '', daily, streak });
     vi.mocked(ApiClient.startPuzzleRun).mockResolvedValue({ status: 'ready', run: run({ mode: 'theme', theme: 'fork', rated: false }), message: '', daily, streak });
-    render(<PuzzlesScreen />);
+    render(<PuzzlesScreen onNavigate={vi.fn()} />);
     await waitFor(() => expect(ApiClient.startPuzzleRun).toHaveBeenCalledWith({ mode: 'theme', theme: 'fork' }));
     expect(await screen.findByText('Practice on a theme related to your mistake. Your puzzle rating does not change.')).toBeInTheDocument();
   });
@@ -633,7 +634,7 @@ describe('pattern practice routes', () => {
     window.history.replaceState(null, '', '/puzzles?theme=fork');
     vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'ready', run: null, message: '', daily, streak });
     vi.mocked(ApiClient.startPuzzleRun).mockResolvedValue({ status: 'ready', run: null, message: 'No related puzzles available.', daily, streak });
-    render(<PuzzlesScreen />);
+    render(<PuzzlesScreen onNavigate={vi.fn()} />);
     expect(await screen.findByRole('link', { name: 'Try today’s Daily puzzles' })).toHaveAttribute('href', '/puzzles');
     expect(ApiClient.startPuzzleRun).toHaveBeenCalledTimes(1);
     expect(ApiClient.startPuzzleRun).toHaveBeenCalledWith({ mode: 'theme', theme: 'fork' });
@@ -820,7 +821,7 @@ describe('theme choice', () => {
   it('lists themes by readable name in groups, keeping the theme key as the value', async () => {
     vi.mocked(ApiClient.getPuzzleModes).mockResolvedValue({ themes: ['fork', 'mateIn2', 'newMotif', 'endgame'], streak });
     vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'idle', run: null, message: '', daily, streak });
-    render(<PuzzlesScreen />);
+    render(<PuzzlesScreen onNavigate={vi.fn()} />);
     fireEvent.click(await screen.findByRole('radio', { name: 'Theme' }));
     const select = screen.getByRole('combobox', { name: 'Theme' });
     expect([...select.querySelectorAll('optgroup')].map(group => group.label)).toEqual(['Tactics', 'Checkmates', 'Game phase', 'Other']);

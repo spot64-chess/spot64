@@ -1,6 +1,7 @@
 import { errorNotice } from './ErrorNotice';
 import type { ReactNode } from 'react';
 import { errorWords } from '../errorWords';
+import { AppLink } from './AppLink';
 import { PuzzleLibraryControls, usePuzzleImport } from './PuzzleImport';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chess, type Square } from 'chess.js';
@@ -40,7 +41,7 @@ const STREAK_RESETS: Record<string, string> = {
   abandoned: 'Your last streak ended when you gave up a puzzle.',
 };
 
-export function PuzzlesScreen() {
+export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => void }) {
   const puzzleImport = usePuzzleImport();
   const [practiceRequest] = useState(() => new URLSearchParams(window.location.search));
   const practiceStarted = useRef(false);
@@ -327,7 +328,7 @@ export function PuzzlesScreen() {
         </section> : null}
       </> : null}
       {run?.mode === 'theme' && run.theme === relatedTheme ? <p>Practice on a theme related to your mistake. Your puzzle rating does not change.</p> : null}
-      {patternUnavailable ? <p role="status">No related puzzle is available. <a href="/puzzles">Try today’s Daily puzzles</a> instead; they may practise something else.</p> : null}
+      {patternUnavailable ? <p role="status">No related puzzle is available. <AppLink path="/puzzles" onNavigate={onNavigate}>Try today’s Daily puzzles</AppLink> instead; they may practise something else.</p> : null}
     </Panel>
     {showRun ? <PuzzleRound key={run.run_id} run={run} baseline={baseline?.runId === run.run_id ? baseline : null} pending={pending} needsRefresh={needsRefresh}
       next={active ? null : <Button variant="primary" disabled={pending} onClick={() => void startSelected()}>{run.mode === 'streak' && run.state !== 'solved' ? 'Start a new streak' : 'Next puzzle'}</Button>}
@@ -367,9 +368,9 @@ export function PuzzlesScreen() {
       <h2 ref={mistakeHeading} tabIndex={-1}>Your mistakes</h2>
       <p>Replay positions from your own games where a better move was available.</p>
       {mistakes ? <>
-        {!mistakes.items.length ? <p>No mistakes to practise yet. They appear here after a game is reviewed. <a href="/games">Review a game</a></p> : <ul className="puzzles-mistake-list">{mistakes.items.map((item, index) => <li key={item.lesson_id}>
+        {!mistakes.items.length ? <p>No mistakes to practise yet. They appear here after a game is reviewed. <AppLink path="/games" onNavigate={onNavigate}>Review a game</AppLink></p> : <ul className="puzzles-mistake-list">{mistakes.items.map((item, index) => <li key={item.lesson_id}>
           <strong>{skillLabel(item.diagnosis, mistakes.skill_names)}</strong>
-          <span><a href={`/games/${encodeURIComponent(item.game_id)}/analysis?ply=${item.ply}`}>Game review {mistakes.offset + index + 1} at ply {item.ply}</a>
+          <span><AppLink path={`/games/${encodeURIComponent(item.game_id)}/analysis?ply=${item.ply}`} onNavigate={onNavigate}>Game review {mistakes.offset + index + 1} at ply {item.ply}</AppLink>
           {' · '}{remaining(item.attempts_remaining, 'attempt')}</span>
           <Button disabled={pending || item.attempts_remaining === 0}
             aria-expanded={mistake?.moment.lesson_id === item.lesson_id}

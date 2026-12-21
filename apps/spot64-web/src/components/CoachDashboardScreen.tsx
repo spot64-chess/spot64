@@ -96,8 +96,8 @@ function EvidenceRecords({ items }: { items: EvidenceItemRead[] }) {
   </Panel>;
 }
 
-function StudentView({ coachId, student, onBack, onGone }: {
-  coachId: string; student: CoachStudentSummary; onBack: () => void; onGone: () => void;
+function StudentView({ coachId, student, onBack, onGone, onNavigate }: {
+  coachId: string; student: CoachStudentSummary; onBack: () => void; onGone: () => void; onNavigate: (path: string) => void;
 }) {
   const [detail, setDetail] = useState<CoachStudentDetail | null>(null);
   const [error, setError] = useState<ReactNode>(null);
@@ -120,7 +120,7 @@ function StudentView({ coachId, student, onBack, onGone }: {
     <div className="working-actions"><button onClick={onBack}>Back to all students</button></div>
     <p className="meta">Sharing with you since {dateText(student.linked_at)}.</p>
     <StudentSkills student={student} />
-    <PatternCard report={student.patterns} owner={false} />
+    <PatternCard report={student.patterns} owner={false} onNavigate={onNavigate} />
     <Panel title="Ratings"><StrengthSummary strength={student.strength} forCoach /></Panel>
     <Panel title="Before and after practice" className="pattern-progress">
       <p>How often a mistake shows up in the student's imported online games before and after they first practised it.</p>
@@ -179,7 +179,7 @@ export function CoachDashboardScreen({ studentId, onNavigate }: {
     </header>
     {error ? <Panel role="alert" title="Your students"><p>{error}</p><button onClick={() => setRequest(value => value + 1)}>Try again</button></Panel>
       : !dashboard ? <p role="status" data-testid="coach-dashboard-loading">Loading your students…</p>
-        : student ? <StudentView key={student.student_id} coachId={coachId} student={student} onBack={back} onGone={gone} />
+        : student ? <StudentView key={student.student_id} coachId={coachId} student={student} onBack={back} onGone={gone} onNavigate={onNavigate} />
           : <>
             {openId ? <p role="alert">This student no longer shares with you.</p> : null}
             <StudentList students={dashboard.students} onOpen={open} />
