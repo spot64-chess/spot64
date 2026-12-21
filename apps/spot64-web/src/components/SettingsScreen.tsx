@@ -6,6 +6,8 @@ import { ProgressReset } from './ProgressReset';
 import { LocalExplanationSettings } from './LocalExplanationSettings';
 import { PlayerNameSettings } from './PlayerNameSettings';
 import { CoachSharingSettings } from './CoachSharingSettings';
+import { DocumentLink, DocumentViewer } from './DocumentViewer';
+import type { BundledDocument } from './DocumentViewer';
 import { useEffect, useId, useState } from 'react';
 import { BoardPicture, pieceImage } from './BoardPicture';
 import './SettingsScreen.css';
@@ -72,6 +74,7 @@ function JumpTo() {
 
 export function SettingsScreen() {
   const [appearance, setAppearance] = useState<Appearance>(readAppearance);
+  const [licence, setLicence] = useState<BundledDocument | null>(null);
   const [saveError, setSaveError] = useState(false);
 
   const [boardAppearance, setBoardAppearance] = useState(readBoardAppearance);
@@ -221,16 +224,17 @@ export function SettingsScreen() {
       <Panel id="settings-about" tabIndex={-1} title="About and licences">
         <p>Spot64 is a local-first chess study app. Play, review your games and practise with lessons grounded in your moves.</p>
         <p>Spot64 is free software licensed under the GNU General Public License, version 3 or later (GPL-3.0-or-later). Stockfish, python-chess and Chessground are also licensed under GPL-3.0-or-later.</p>
-        <p><a href="/licenses.html">Read software and artwork licences</a></p>
+        <p><DocumentLink path="/licenses.html" onOpen={setLicence}>Read software and artwork licences</DocumentLink></p>
         <p>Inter, Playfair Display, Host Grotesk and JetBrains Mono are bundled with the app under the SIL Open Font License 1.1. No font service is contacted.</p>
         <p>Original Spot64 artwork uses GPL-3.0-or-later. Third-party sets retain their original licences. Staunton (Colin M.L. Burnett) and Merida (Armando Hernandez Marroquin): GPL-2.0-or-later. California (Jerry S.), Maestro and Staunty (sadsnake1): CC BY-NC-SA 4.0, non-commercial only. Chessnut (Alexis Luengas): Apache 2.0. Spatial (Maurizio Monge): MIT. Firi (James Faure): CC BY 4.0. mpchess (Maxime Chupin): GPL-3.0-or-later. Sophia (GNOME Chess, after Max Froumentin): W3C Software Notice and License.</p>
-        <p><a href="/pieces/NOTICE.txt">Piece artwork attribution and licence notices</a></p>
+        <p><DocumentLink path="/pieces/NOTICE.txt" onOpen={setLicence}>Piece artwork attribution and licence notices</DocumentLink></p>
         <ul className="settings-licences" aria-label="Bundled font licences">
-          <ListRow label={<a href="/fonts/inter-OFL.txt">Inter licence</a>} />
-          <ListRow label={<a href="/fonts/playfair-display-OFL.txt">Playfair Display licence</a>} />
-          <ListRow label={<a href="/fonts/host-grotesk-OFL.txt">Host Grotesk licence</a>} />
-          <ListRow label={<a href="/fonts/jetbrains-mono-OFL.txt">JetBrains Mono licence</a>} />
+          <ListRow label={<DocumentLink path="/fonts/inter-OFL.txt" onOpen={setLicence}>Inter licence</DocumentLink>} />
+          <ListRow label={<DocumentLink path="/fonts/playfair-display-OFL.txt" onOpen={setLicence}>Playfair Display licence</DocumentLink>} />
+          <ListRow label={<DocumentLink path="/fonts/host-grotesk-OFL.txt" onOpen={setLicence}>Host Grotesk licence</DocumentLink>} />
+          <ListRow label={<DocumentLink path="/fonts/jetbrains-mono-OFL.txt" onOpen={setLicence}>JetBrains Mono licence</DocumentLink>} />
         </ul>
+        {licence ? <DocumentViewer document={licence} onClose={() => setLicence(null)} /> : null}
       </Panel>
       </div>
     </section>
