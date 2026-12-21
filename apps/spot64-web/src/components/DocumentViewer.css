@@ -1,0 +1,40 @@
+/* Licence texts are written for about 80 columns. */
+.ui-dialog.document-viewer {
+  width: min(56rem, calc(100% - var(--space-8)));
+}
+
+.document-viewer__text {
+  max-height: 60dvh;
+  margin: var(--space-4) 0 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: var(--type-label)/1.6 var(--mono);
+}
+
+.document-viewer__page {
+  max-height: 60dvh;
+  margin-top: var(--space-4);
+  overflow: auto;
+}
+
+.document-viewer__page > :first-child {
+  margin-top: 0;
+}
+
+.document-viewer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.document-viewer__outside {
+  margin-top: var(--space-3);
+}
+
+.document-viewer__address {
+  overflow-wrap: anywhere;
+  font-family: var(--mono);
+  user-select: all;
+}
