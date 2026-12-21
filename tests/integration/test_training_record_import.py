@@ -724,7 +724,7 @@ def test_a_whole_number_too_large_to_store_is_refused_and_changes_nothing(
 ) -> None:
     record = export(client, seed)
     reset_progress(client, seed)
-    record["foreign_reviews"][0]["source_interval"] = 2**70
+    record["review_schedules"][0]["fsrs_step"] = 2**70
     assert_refused_before_writing(
         monkeypatch,
         client,
@@ -732,5 +732,5 @@ def test_a_whole_number_too_large_to_store_is_refused_and_changes_nothing(
         seed,
         record,
         400,
-        "Invalid training record: malformed field source_interval in foreign_reviews",
+        "Invalid training record: malformed field fsrs_step in review_schedules",
     )

@@ -448,7 +448,7 @@ def _check_references(session: Session, player_id: str, records: dict[str, list[
 def _reconcile_records(
     session: Session, plan: ImportPlan, records: dict[str, list[SQLModel]]
 ) -> list[str]:
-    """Attempts, sessions, transfer tests and foreign reviews: add, skip or finish."""
+    """Attempts, sessions and transfer tests: add, skip or finish."""
     conflicts: list[str] = []
     natural: dict[str, Callable[[SQLModel], Any]] = {
         "repertoire_attempts": lambda row: select(RepertoireAttempt).where(
@@ -476,7 +476,6 @@ def _reconcile_records(
         "content_attempts",
         "sparring_attempts",
         "repertoire_attempts",
-        "foreign_reviews",
     ):
         model = _MODELS[name]
         for record in records[name]:
@@ -657,5 +656,4 @@ def apply_import(session: Session, plan: ImportPlan) -> None:
         session.add(target)
     session.flush()
     session.add_all(plan.added.get("schedule_review_observations", []))
-    session.add_all(plan.added.get("foreign_reviews", []))
     session.flush()
