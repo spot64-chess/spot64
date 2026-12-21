@@ -1,7 +1,6 @@
-"""Export and import a player's training record (``spot64.learning.training_record``),
-and turn another app's review log into one.
+"""Export and import a player's training record (``spot64.learning.training_record``).
 
-All run on the local server for the authenticated player only; nothing is sent
+Both run on the local server for the authenticated player only; nothing is sent
 anywhere else. ``docs/training-record.md`` documents the file and the import rules.
 """
 
@@ -10,19 +9,14 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel
 from sqlmodel import Session
 
 from spot64.api.auth import require_player_token
 from spot64.api.error_body import error_responses
 from spot64.api.json_body import read_bounded_json
 from spot64.api.models import Player
-from spot64.api.openapi import hand_read_body
-from spot64.learning.foreign_reviews import ReviewLogRefused, ReviewLogRow, convert_review_log
 from spot64.learning.training_record import (
-    FORMAT_VERSION,
-    SECTIONS,
-    TRAINING_RECORD_FORMAT,
     TrainingRecordRefused,
     build_training_record,
     training_record_document,
@@ -40,18 +34,6 @@ router = APIRouter(tags=["training records"])
 TrainingRecordDocument = training_record_document()
 # Larger files are refused before they are read into memory.
 MAX_TRAINING_RECORD_BYTES = 64 * 1024 * 1024
-
-
-# Documents the conversion route's body; the route reads and checks the body itself.
-class ReviewLogUpload(BaseModel):
-    """Another app's review log, to convert into a training record."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    review_log: list[ReviewLogRow] = Field(
-        description="Rows of another app's review log, each with its nine whole-number "
-        "fields as written."
-    )
 
 
 _ACCESS_ERRORS = {
@@ -83,10 +65,6 @@ def _authorised_player(
 
 async def _training_record_body(request: Request) -> dict[str, Any]:
     return await read_bounded_json(request, "training record", MAX_TRAINING_RECORD_BYTES)
-
-
-async def _review_log_body(request: Request) -> dict[str, Any]:
-    return await read_bounded_json(request, "review log", MAX_TRAINING_RECORD_BYTES)
 
 
 @router.get(
@@ -140,32 +118,3 @@ def import_training_record(
     apply_import(session, plan)
     session.commit()
     return TrainingRecordImport.model_validate(plan.summary())
-
-
-@router.post(
-    "/v1/players/{player_id}/training-record/foreign-review-log",
-    response_model=TrainingRecordDocument,
-    openapi_extra=hand_read_body(ReviewLogUpload),
-    responses=error_responses(
-        {400: "Not a review log, or a row outside the source's layout", **_ACCESS_ERRORS}
-    ),
-)
-def convert_foreign_review_log(
-    player_id: str = Depends(_authorised_player),
-    body: dict[str, Any] = Depends(_review_log_body),
-) -> dict[str, Any]:
-    """A training record holding the log's rows as foreign reviews; nothing is written."""
-    if set(body) != {"review_log"}:
-        raise HTTPException(status_code=400, detail="Invalid review log: expected review_log")
-    try:
-        reviews = convert_review_log(player_id, body["review_log"])
-    except ReviewLogRefused as error:
-        raise HTTPException(status_code=400, detail=f"Invalid review log: {error}") from error
-    record: dict[str, Any] = {
-        "format": TRAINING_RECORD_FORMAT,
-        "format_version": FORMAT_VERSION,
-        "player_id": player_id,
-        **{name: [] for name in SECTIONS},
-    }
-    record["foreign_reviews"] = [review.model_dump(mode="json") for review in reviews]
-    return record

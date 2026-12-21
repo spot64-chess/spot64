@@ -509,124 +509,6 @@
       "type": "object",
       "additionalProperties": false
     },
-    "ForeignReview": {
-      "description": "One row of another app's review log, for one player.",
-      "properties": {
-        "id": {
-          "format": "uuid",
-          "title": "Id",
-          "type": "string"
-        },
-        "player_id": {
-          "title": "Player Id",
-          "type": "string"
-        },
-        "source_card_id": {
-          "minimum": 1,
-          "title": "Source Card Id",
-          "type": "integer"
-        },
-        "source_review_id": {
-          "minimum": 1,
-          "title": "Source Review Id",
-          "type": "integer"
-        },
-        "reviewed_at": {
-          "format": "date-time",
-          "title": "Reviewed At",
-          "type": "string"
-        },
-        "source_review_type": {
-          "enum": [
-            "learning",
-            "review",
-            "relearning",
-            "filtered",
-            "manual",
-            "rescheduled"
-          ],
-          "title": "Source Review Type",
-          "type": "string"
-        },
-        "source_grade": {
-          "anyOf": [
-            {
-              "maximum": 4,
-              "minimum": 1,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Source Grade"
-        },
-        "source_interval": {
-          "title": "Source Interval",
-          "type": "integer"
-        },
-        "source_previous_interval": {
-          "title": "Source Previous Interval",
-          "type": "integer"
-        },
-        "source_factor": {
-          "minimum": 0,
-          "title": "Source Factor",
-          "type": "integer"
-        },
-        "source_answer_ms": {
-          "minimum": 0,
-          "title": "Source Answer Ms",
-          "type": "integer"
-        },
-        "item_id": {
-          "default": null,
-          "title": "Item Id",
-          "type": "null"
-        },
-        "success": {
-          "default": null,
-          "title": "Success",
-          "type": "null"
-        },
-        "hints_used": {
-          "default": null,
-          "title": "Hints Used",
-          "type": "null"
-        },
-        "elapsed_ms": {
-          "default": null,
-          "title": "Elapsed Ms",
-          "type": "null"
-        },
-        "rating": {
-          "default": null,
-          "title": "Rating",
-          "type": "null"
-        }
-      },
-      "required": [
-        "id",
-        "player_id",
-        "source_card_id",
-        "source_review_id",
-        "reviewed_at",
-        "source_review_type",
-        "source_grade",
-        "source_interval",
-        "source_previous_interval",
-        "source_factor",
-        "source_answer_ms",
-        "item_id",
-        "success",
-        "hints_used",
-        "elapsed_ms",
-        "rating"
-      ],
-      "title": "ForeignReview",
-      "type": "object",
-      "additionalProperties": false
-    },
     "Game": {
       "properties": {
         "id": {
@@ -3354,7 +3236,7 @@
       "type": "string"
     },
     "archive_version": {
-      "const": 4,
+      "const": 5,
       "title": "Archive Version",
       "type": "integer"
     },
@@ -3674,13 +3556,6 @@
       "title": "Pattern Award Evidence",
       "type": "array"
     },
-    "foreign_reviews": {
-      "items": {
-        "$ref": "#/$defs/ForeignReview"
-      },
-      "title": "Foreign Reviews",
-      "type": "array"
-    },
     "timed_session_ids": {
       "items": {
         "format": "uuid",
@@ -3745,7 +3620,6 @@
     "pattern_targets",
     "pattern_awards",
     "pattern_award_evidence",
-    "foreign_reviews",
     "timed_session_ids",
     "credential_hash",
     "lesson_pack_notice"
@@ -3753,5 +3627,5 @@
   "title": "Spot64 player archive",
   "type": "object",
   "$id": "https://github.com/spot64-chess/spot64/schemas/player-archive.schema.json",
-  "description": "A Spot64 player archive, format version 4: every record a player owns, written by POST /v1/exports and restored by POST /v1/imports. Every field is present and null means not recorded. Rules that span records (ownership, references between records, replayed moves and schedules) and earlier versions are in docs/player-archive.md."
+  "description": "A Spot64 player archive, format version 5: every record a player owns, written by POST /v1/exports and restored by POST /v1/imports. Every field is present and null means not recorded. Rules that span records (ownership, references between records, replayed moves and schedules) and earlier versions are in docs/player-archive.md."
 }

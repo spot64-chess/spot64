@@ -1458,26 +1458,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/players/{player_id}/training-record/foreign-review-log": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Convert Foreign Review Log
-         * @description A training record holding the log's rows as foreign reviews; nothing is written.
-         */
-        post: operations["convert_foreign_review_log_v1_players__player_id__training_record_foreign_review_log_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/puzzles/active": {
         parameters: {
             query?: never;
@@ -4337,7 +4317,7 @@ export interface components {
              * Archive Version
              * @constant
              */
-            archive_version: 4;
+            archive_version: 5;
             /** Checkpoint Attempts */
             checkpoint_attempts: {
                 [key: string]: unknown;
@@ -4362,10 +4342,6 @@ export interface components {
             }[];
             /** Evidence */
             evidence: {
-                [key: string]: unknown;
-            }[];
-            /** Foreign Reviews */
-            foreign_reviews: {
                 [key: string]: unknown;
             }[];
             /**
@@ -5305,41 +5281,6 @@ export interface components {
             /** Ply */
             ply: number;
         };
-        /**
-         * ReviewLogRow
-         * @description One row of the source's review log, its nine whole-number fields, as written.
-         */
-        ReviewLogRow: {
-            /** Cid */
-            cid: number;
-            /** Ease */
-            ease: number;
-            /** Factor */
-            factor: number;
-            /** Id */
-            id: number;
-            /** Ivl */
-            ivl: number;
-            /** Lastivl */
-            lastIvl: number;
-            /** Time */
-            time: number;
-            /** Type */
-            type: number;
-            /** Usn */
-            usn: number;
-        };
-        /**
-         * ReviewLogUpload
-         * @description Another app's review log, to convert into a training record.
-         */
-        ReviewLogUpload: {
-            /**
-             * Review Log
-             * @description Rows of another app's review log, each with its nine whole-number fields as written.
-             */
-            review_log: components["schemas"]["ReviewLogRow"][];
-        };
         /** ReviewMoveRead */
         ReviewMoveRead: {
             /** After Probability */
@@ -5705,10 +5646,6 @@ export interface components {
             content_attempts: {
                 [key: string]: unknown;
             }[];
-            /** Foreign Reviews */
-            foreign_reviews: {
-                [key: string]: unknown;
-            }[];
             /**
              * Format
              * @constant
@@ -5718,7 +5655,7 @@ export interface components {
              * Format Version
              * @constant
              */
-            format_version: 1;
+            format_version: 2;
             /** Lesson Attempts */
             lesson_attempts: {
                 [key: string]: unknown;
@@ -9123,86 +9060,6 @@ export interface operations {
             };
             /** @description The record conflicts with this Spot64's records or names records it lacks */
             409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDetail"];
-                };
-            };
-            /** @description The file is larger than the limit */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDetail"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    convert_foreign_review_log_v1_players__player_id__training_record_foreign_review_log_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                player_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReviewLogUpload"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TrainingRecord"];
-                };
-            };
-            /** @description Not a review log, or a row outside the source's layout */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDetail"];
-                };
-            };
-            /** @description No player bearer token */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDetail"];
-                };
-            };
-            /** @description The token is not this player's */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDetail"];
-                };
-            };
-            /** @description No such player */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };

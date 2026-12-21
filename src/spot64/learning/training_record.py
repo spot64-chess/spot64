@@ -3,11 +3,11 @@
 ``GET /v1/players/{player_id}/training-record`` exports it (``spot64.api.training_records``).
 It is a file of its own, apart from the player archive: review schedules, every review
 observation, the attempt each review cites (with the content attempt each puzzle run
-records), the transfer tests schedules point at, the study sessions those attempts
-belong to, and reviews brought in from another app's review log. Records keep the
-player archive's fields, built from the same table models. ``docs/training-record.md``
-documents the format, its version history and the compatibility policy. Write the
-schema with ``uv run python -m spot64.learning.training_record``.
+records), the transfer tests schedules point at and the study sessions those attempts
+belong to. Records keep the player archive's fields, built from the same table models.
+``docs/training-record.md`` documents the format, its version history and the
+compatibility policy. Write the schema with
+``uv run python -m spot64.learning.training_record``.
 """
 
 from __future__ import annotations
@@ -32,7 +32,6 @@ from spot64.learning.exchange_records import (
     section_type,
 )
 from spot64.learning.exchange_records import write_schema as write_json_schema
-from spot64.learning.foreign_reviews import ForeignReview
 from spot64.learning.repertoire import RepertoireAttempt
 from spot64.learning.scheduling.spaced_repetition import (
     ReviewSchedule,
@@ -49,10 +48,12 @@ TRAINING_RECORD_FORMAT = "spot64-training-record"
 # below and a row in docs/training-record.md.
 # 1: schedules, reviews, the attempts reviews cite with the content attempts of
 #    puzzle runs, transfer tests, study sessions and foreign reviews.
-FORMAT_VERSION = 1
+# 2: no foreign reviews; a version 1 file imports with its `foreign_reviews` dropped.
+FORMAT_VERSION = 2
 # SHA-256 of the generated schema of each version.
 SCHEMA_DIGESTS = {
     1: "4101452b32022d01e3e9879980852ec26868f97b2122a5dfba3184a8c6400e38",
+    2: "e48fba1255697504c2c3600a936a9f96cbdadd6779d1080dd68b24a81cad6570",
 }
 
 SCHEMA_PATH = Path(__file__).resolve().parents[3] / "schemas" / "training-record.schema.json"
@@ -68,7 +69,6 @@ SECTIONS: dict[str, RecordSection] = {
     "repertoire_attempts": RecordSection(RepertoireAttempt, "many"),
     "transfer_measurements": RecordSection(TransferMeasurement, "many"),
     "study_sessions": RecordSection(StudySession, "many"),
-    "foreign_reviews": RecordSection(ForeignReview, "many"),
 }
 # Fields of the file itself rather than of a record section.
 ENVELOPE_FIELDS = ("format", "format_version", "player_id")
@@ -78,8 +78,8 @@ class TrainingRecordRefused(ExchangeRefused):
     """A training record this version of Spot64 does not import, with the reason."""
 
 
-def check_envelope(document: dict[str, Any]) -> None:
-    """Refuse a document by its format name and version alone."""
+def check_envelope(document: dict[str, Any]) -> int:
+    """Refuse a document by its format name and version alone; return the version."""
     if document.get("format") != TRAINING_RECORD_FORMAT:
         raise TrainingRecordRefused("this file is not a Spot64 training record")
     version = document.get("format_version")
@@ -90,15 +90,30 @@ def check_envelope(document: dict[str, Any]) -> None:
             f"made by a newer version of Spot64 (training record format {version}); "
             "update Spot64 to import it"
         )
+    return version
+
+
+def _upgrade_1_to_2(document: dict[str, Any]) -> None:
+    # Version 2 keeps no foreign reviews: a version 1 file's are dropped.
+    if "foreign_reviews" not in document:
+        raise TrainingRecordRefused("missing field foreign_reviews")
+    del document["foreign_reviews"]
+
+
+# UPGRADES[n] turns a version n file into version n + 1.
+UPGRADES = {1: _upgrade_1_to_2}
 
 
 def read_training_record(document: dict[str, Any]) -> dict[str, list[BaseModel]]:
-    """Check the envelope, then every field of every record; return the checked records.
+    """Check the envelope, upgrade an older file in place, then check every field of
+    every record; return the checked records.
 
     An unknown or missing field, a value of the wrong JSON type and a time without a
     time zone are refused, naming the section and field.
     """
-    check_envelope(document)
+    for step in range(check_envelope(document), FORMAT_VERSION):
+        UPGRADES[step](document)
+        document["format_version"] = step + 1
     expected = (*ENVELOPE_FIELDS, *SECTIONS)
     if unknown := sorted(set(document).difference(expected)):
         raise TrainingRecordRefused(f"unknown field {unknown[0]}")
@@ -149,9 +164,9 @@ def training_record_schema() -> dict[str, Any]:
     schema["title"] = "Spot64 training record"
     schema["description"] = (
         f"A Spot64 training record, format version {FORMAT_VERSION}: a player's review "
-        "schedules, review observations, the attempts the reviews cite, transfer tests, "
-        "study sessions and reviews from another app's review log. Every field is present "
-        "and null means not recorded; times carry a time zone. Rules that span records "
+        "schedules, review observations, the attempts the reviews cite, transfer tests "
+        "and study sessions. Every field is present and null means not recorded; times "
+        "carry a time zone. Rules that span records "
         "(ownership, references to records the file does not carry, review identity and "
         "how a schedule moves on import) are in docs/training-record.md."
     )
@@ -252,11 +267,6 @@ def build_training_record(session: Session, player_id: str) -> dict[str, Any]:
         ),
         key=lambda study: (study.started_at, study.id),
     )
-    foreign_reviews = session.exec(
-        select(ForeignReview)
-        .where(col(ForeignReview.player_id) == player_id)
-        .order_by(col(ForeignReview.reviewed_at), col(ForeignReview.source_card_id))
-    ).all()
     rows: dict[str, Any] = {
         "review_schedules": schedules,
         "schedule_review_observations": observations,
@@ -267,7 +277,6 @@ def build_training_record(session: Session, player_id: str) -> dict[str, Any]:
         "repertoire_attempts": repertoire_attempts,
         "transfer_measurements": transfer_measurements,
         "study_sessions": study_sessions,
-        "foreign_reviews": foreign_reviews,
     }
     return {
         "format": TRAINING_RECORD_FORMAT,

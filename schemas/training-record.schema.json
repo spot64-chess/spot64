@@ -77,124 +77,6 @@
       "type": "object",
       "additionalProperties": false
     },
-    "ForeignReview": {
-      "description": "One row of another app's review log, for one player.",
-      "properties": {
-        "id": {
-          "format": "uuid",
-          "title": "Id",
-          "type": "string"
-        },
-        "player_id": {
-          "title": "Player Id",
-          "type": "string"
-        },
-        "source_card_id": {
-          "minimum": 1,
-          "title": "Source Card Id",
-          "type": "integer"
-        },
-        "source_review_id": {
-          "minimum": 1,
-          "title": "Source Review Id",
-          "type": "integer"
-        },
-        "reviewed_at": {
-          "format": "date-time",
-          "title": "Reviewed At",
-          "type": "string"
-        },
-        "source_review_type": {
-          "enum": [
-            "learning",
-            "review",
-            "relearning",
-            "filtered",
-            "manual",
-            "rescheduled"
-          ],
-          "title": "Source Review Type",
-          "type": "string"
-        },
-        "source_grade": {
-          "anyOf": [
-            {
-              "maximum": 4,
-              "minimum": 1,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Source Grade"
-        },
-        "source_interval": {
-          "title": "Source Interval",
-          "type": "integer"
-        },
-        "source_previous_interval": {
-          "title": "Source Previous Interval",
-          "type": "integer"
-        },
-        "source_factor": {
-          "minimum": 0,
-          "title": "Source Factor",
-          "type": "integer"
-        },
-        "source_answer_ms": {
-          "minimum": 0,
-          "title": "Source Answer Ms",
-          "type": "integer"
-        },
-        "item_id": {
-          "default": null,
-          "title": "Item Id",
-          "type": "null"
-        },
-        "success": {
-          "default": null,
-          "title": "Success",
-          "type": "null"
-        },
-        "hints_used": {
-          "default": null,
-          "title": "Hints Used",
-          "type": "null"
-        },
-        "elapsed_ms": {
-          "default": null,
-          "title": "Elapsed Ms",
-          "type": "null"
-        },
-        "rating": {
-          "default": null,
-          "title": "Rating",
-          "type": "null"
-        }
-      },
-      "required": [
-        "id",
-        "player_id",
-        "source_card_id",
-        "source_review_id",
-        "reviewed_at",
-        "source_review_type",
-        "source_grade",
-        "source_interval",
-        "source_previous_interval",
-        "source_factor",
-        "source_answer_ms",
-        "item_id",
-        "success",
-        "hints_used",
-        "elapsed_ms",
-        "rating"
-      ],
-      "title": "ForeignReview",
-      "type": "object",
-      "additionalProperties": false
-    },
     "LessonAttempt": {
       "description": "A player submission against a generated lesson or local opening mission.",
       "properties": {
@@ -1022,7 +904,7 @@
       "type": "string"
     },
     "format_version": {
-      "const": 1,
+      "const": 2,
       "title": "Format Version",
       "type": "integer"
     },
@@ -1092,13 +974,6 @@
       },
       "title": "Study Sessions",
       "type": "array"
-    },
-    "foreign_reviews": {
-      "items": {
-        "$ref": "#/$defs/ForeignReview"
-      },
-      "title": "Foreign Reviews",
-      "type": "array"
     }
   },
   "required": [
@@ -1113,11 +988,10 @@
     "sparring_attempts",
     "repertoire_attempts",
     "transfer_measurements",
-    "study_sessions",
-    "foreign_reviews"
+    "study_sessions"
   ],
   "title": "Spot64 training record",
   "type": "object",
   "$id": "https://github.com/spot64-chess/spot64/schemas/training-record.schema.json",
-  "description": "A Spot64 training record, format version 1: a player's review schedules, review observations, the attempts the reviews cite, transfer tests, study sessions and reviews from another app's review log. Every field is present and null means not recorded; times carry a time zone. Rules that span records (ownership, references to records the file does not carry, review identity and how a schedule moves on import) are in docs/training-record.md."
+  "description": "A Spot64 training record, format version 2: a player's review schedules, review observations, the attempts the reviews cite, transfer tests and study sessions. Every field is present and null means not recorded; times carry a time zone. Rules that span records (ownership, references to records the file does not carry, review identity and how a schedule moves on import) are in docs/training-record.md."
 }

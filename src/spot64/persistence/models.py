@@ -14,7 +14,6 @@ def load_models() -> None:
     from spot64.explanations import settings as explanation_settings
     from spot64.learning import (
         curriculum_models,
-        foreign_reviews,
         habit_models,
         repertoire,
         sparring,
@@ -45,7 +44,6 @@ def load_models() -> None:
         habit_models,
         repertoire,
         sparring,
-        foreign_reviews,
         transfer_measurement,
         evidence_models,
         transfer,

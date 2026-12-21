@@ -106,7 +106,6 @@ from spot64.learning.diagnosis.trust import HISTORICALLY_TRUSTED_CODES
 from spot64.learning.evaluation.transfer_measurement import TransferMeasurement
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.exercises.transfer import TransferPosition
-from spot64.learning.foreign_reviews import ForeignReview
 from spot64.learning.habit_models import (
     HABIT_POLICY_VERSION,
     HabitCredit,
@@ -207,7 +206,6 @@ class ExportArchive(BaseModel):
     pattern_targets: list[dict[str, Any]] = Field(default_factory=list)
     pattern_awards: list[dict[str, Any]] = Field(default_factory=list)
     pattern_award_evidence: list[dict[str, Any]] = Field(default_factory=list)
-    foreign_reviews: list[dict[str, Any]] = Field(default_factory=list)
     credential_hash: str | None = None
     lesson_pack_notice: str = (
         "Lesson packs are not included. Save each pack's file from Community lesson packs, "
@@ -2553,28 +2551,10 @@ def export_player_data(
                 .order_by(col(PatternAwardEvidence.award_id), col(PatternAwardEvidence.ordinal))
             ).all()
         ],
-        foreign_reviews=[
-            row.model_dump(mode="json")
-            for row in session.exec(
-                select(ForeignReview)
-                .where(ForeignReview.player_id == player_id)
-                .order_by(col(ForeignReview.reviewed_at), col(ForeignReview.source_card_id))
-            ).all()
-        ],
         puzzle_rating_events=[event.model_dump(mode="json") for event in puzzle_rating_events],
         credential_hash=credential_hash,
     )
     return _archive_response(archive)
-
-
-def _validate_foreign_review_archive(archive: ExportArchive, player_id: str) -> list[ForeignReview]:
-    """The player's own foreign reviews; each ID is derived from its source identity."""
-    reviews = [ForeignReview.model_validate(data) for data in archive.foreign_reviews]
-    if any(review.player_id != player_id for review in reviews):
-        raise ValueError("Foreign review belongs to another player")
-    if len({review.id for review in reviews}) != len(reviews):
-        raise ValueError("Duplicate foreign reviews")
-    return reviews
 
 
 def _archive_review_schedule(data: dict[str, Any]) -> ReviewSchedule:
@@ -3226,12 +3206,6 @@ def import_player_data(
             status_code=400,
             detail="Invalid archive: malformed habit provenance",
         ) from error
-    try:
-        foreign_reviews = _validate_foreign_review_archive(archive, player_id)
-    except (ValueError, TypeError, OverflowError) as error:
-        raise HTTPException(
-            status_code=400, detail="Invalid archive: malformed foreign reviews"
-        ) from error
 
     # Puzzle dependencies are the explicit global-catalog restore exception.
     # Existing rows (including metadata) are never overwritten.
@@ -3360,7 +3334,6 @@ def import_player_data(
         session.add(pattern_award)
     session.flush()
     session.add_all(pattern_award_evidence)
-    session.add_all(foreign_reviews)
 
     session.commit()
     app = request.scope.get("app")
@@ -3521,9 +3494,6 @@ def delete_player_data(
                 select(PatternAwardEvidence).where(PatternAwardEvidence.player_id == player_id)
             ).all()
         ),
-        "foreign_reviews": len(
-            session.exec(select(ForeignReview).where(ForeignReview.player_id == player_id)).all()
-        ),
         "transfer_measurements": len(transfer_measurements),
         "skill_states": len(
             session.exec(select(SkillState).where(col(SkillState.player_id) == player_id)).all()
@@ -3627,7 +3597,6 @@ def delete_player_data(
     session.exec(
         delete(PatternAwardEvidence).where(col(PatternAwardEvidence.player_id) == player_id)
     )
-    session.exec(delete(ForeignReview).where(col(ForeignReview.player_id) == player_id))
     session.exec(delete(PatternAward).where(col(PatternAward.player_id) == player_id))
     session.exec(delete(PatternTarget).where(col(PatternTarget.player_id) == player_id))
     session.exec(delete(HabitCredit).where(col(HabitCredit.player_id) == player_id))

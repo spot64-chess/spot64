@@ -7492,7 +7492,7 @@
             "type": "array"
           },
           "archive_version": {
-            "const": 4,
+            "const": 5,
             "title": "Archive Version",
             "type": "integer"
           },
@@ -7546,14 +7546,6 @@
               "type": "object"
             },
             "title": "Evidence",
-            "type": "array"
-          },
-          "foreign_reviews": {
-            "items": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "title": "Foreign Reviews",
             "type": "array"
           },
           "format": {
@@ -7930,7 +7922,6 @@
           "pattern_targets",
           "pattern_awards",
           "pattern_award_evidence",
-          "foreign_reviews",
           "timed_session_ids",
           "credential_hash",
           "lesson_pack_notice"
@@ -10144,98 +10135,6 @@
         "title": "ReviewKeyMomentRead",
         "type": "object"
       },
-      "ReviewLogRow": {
-        "additionalProperties": false,
-        "description": "One row of the source's review log, its nine whole-number fields, as written.",
-        "properties": {
-          "cid": {
-            "maximum": 9223372036854775807,
-            "minimum": 1,
-            "title": "Cid",
-            "type": "integer"
-          },
-          "ease": {
-            "maximum": 4,
-            "minimum": 0,
-            "title": "Ease",
-            "type": "integer"
-          },
-          "factor": {
-            "maximum": 9223372036854775807,
-            "minimum": 0,
-            "title": "Factor",
-            "type": "integer"
-          },
-          "id": {
-            "maximum": 253402300799999,
-            "minimum": 1,
-            "title": "Id",
-            "type": "integer"
-          },
-          "ivl": {
-            "maximum": 9223372036854775807,
-            "minimum": -9223372036854775808,
-            "title": "Ivl",
-            "type": "integer"
-          },
-          "lastIvl": {
-            "maximum": 9223372036854775807,
-            "minimum": -9223372036854775808,
-            "title": "Lastivl",
-            "type": "integer"
-          },
-          "time": {
-            "maximum": 9223372036854775807,
-            "minimum": 0,
-            "title": "Time",
-            "type": "integer"
-          },
-          "type": {
-            "maximum": 5,
-            "minimum": 0,
-            "title": "Type",
-            "type": "integer"
-          },
-          "usn": {
-            "maximum": 9223372036854775807,
-            "minimum": -9223372036854775808,
-            "title": "Usn",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "cid",
-          "usn",
-          "ease",
-          "ivl",
-          "lastIvl",
-          "factor",
-          "time",
-          "type"
-        ],
-        "title": "ReviewLogRow",
-        "type": "object"
-      },
-      "ReviewLogUpload": {
-        "additionalProperties": false,
-        "description": "Another app's review log, to convert into a training record.",
-        "properties": {
-          "review_log": {
-            "description": "Rows of another app's review log, each with its nine whole-number fields as written.",
-            "items": {
-              "$ref": "#/components/schemas/ReviewLogRow"
-            },
-            "title": "Review Log",
-            "type": "array"
-          }
-        },
-        "required": [
-          "review_log"
-        ],
-        "title": "ReviewLogUpload",
-        "type": "object"
-      },
       "ReviewMoveRead": {
         "properties": {
           "after_probability": {
@@ -11278,21 +11177,13 @@
             "title": "Content Attempts",
             "type": "array"
           },
-          "foreign_reviews": {
-            "items": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "title": "Foreign Reviews",
-            "type": "array"
-          },
           "format": {
             "const": "spot64-training-record",
             "title": "Format",
             "type": "string"
           },
           "format_version": {
-            "const": 1,
+            "const": 2,
             "title": "Format Version",
             "type": "integer"
           },
@@ -11377,8 +11268,7 @@
           "sparring_attempts",
           "repertoire_attempts",
           "transfer_measurements",
-          "study_sessions",
-          "foreign_reviews"
+          "study_sessions"
         ],
         "title": "TrainingRecord",
         "type": "object"
@@ -16398,109 +16288,6 @@
           }
         },
         "summary": "Import Training Record",
-        "tags": [
-          "training records"
-        ]
-      }
-    },
-    "/v1/players/{player_id}/training-record/foreign-review-log": {
-      "post": {
-        "description": "A training record holding the log's rows as foreign reviews; nothing is written.",
-        "operationId": "convert_foreign_review_log_v1_players__player_id__training_record_foreign_review_log_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "player_id",
-            "required": true,
-            "schema": {
-              "title": "Player Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReviewLogUpload"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TrainingRecord"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
-                }
-              }
-            },
-            "description": "Not a review log, or a row outside the source's layout"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
-                }
-              }
-            },
-            "description": "No player bearer token"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
-                }
-              }
-            },
-            "description": "The token is not this player's"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
-                }
-              }
-            },
-            "description": "No such player"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
-                }
-              }
-            },
-            "description": "The file is larger than the limit"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Convert Foreign Review Log",
         "tags": [
           "training records"
         ]
