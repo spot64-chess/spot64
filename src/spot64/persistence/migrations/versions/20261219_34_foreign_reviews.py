@@ -1,8 +1,7 @@
-"""Keep reviews from another app's review log, apart from Spot64's own reviews.
+"""Add ``foreignreview``, a player table of foreign reviews, apart from Spot64's reviews.
 
-``foreignreview`` is a new player table: one row of another app's review log per
-player, with the source's values as written and the Spot64 review fields it cannot
-supply always null. It starts empty, and nothing reads it to schedule, grade or count.
+The table starts empty, and nothing reads it to schedule, grade or count. Migration 35
+removes it again.
 
 Downgrade refuses while any foreign review exists, because an earlier version would
 drop them without a trace; restore the pre-migration backup instead.
