@@ -39,8 +39,9 @@ const isPage = (path: string) => path.endsWith('.html');
 // The elements a bundled page may use; anything else is shown as its text alone, apart from
 // elements whose text is not prose. Headings move two levels down, under the reader's own title.
 const HIDDEN_ELEMENTS: Record<string, true> = { script: true, style: true, template: true, noscript: true };
-const PAGE_ELEMENTS: Record<string, 'h3' | 'h4' | 'p' | 'ul' | 'ol' | 'li' | 'code' | 'strong' | 'em'> = {
-  h1: 'h3', h2: 'h4', p: 'p', ul: 'ul', ol: 'ol', li: 'li', code: 'code', strong: 'strong', em: 'em',
+const PAGE_ELEMENTS: Record<string, 'h3' | 'h4' | 'h5' | 'p' | 'ul' | 'ol' | 'li' | 'code' | 'strong' | 'em' | 'sup' | 'address'> = {
+  h1: 'h3', h2: 'h4', h3: 'h5', p: 'p', ul: 'ul', ol: 'ol', li: 'li', code: 'code', strong: 'strong', em: 'em',
+  sup: 'sup', address: 'address',
 };
 
 /** A bundled page's content as React elements in the app's styles; its links go to `onLink`. */
@@ -51,6 +52,7 @@ function pageContent(nodes: NodeListOf<ChildNode>, onLink: (href: string, text: 
     if (node.nodeType !== Node.ELEMENT_NODE) return null;
     const element = node as Element;
     if (HIDDEN_ELEMENTS[element.localName]) return null;
+    if (element.localName === 'br') return <br key={key} />;
     const children = pageContent(element.childNodes, onLink, `${key}.`);
     const name = element.localName;
     if (name === 'a') {
@@ -85,9 +87,10 @@ function useBundledFile(path: string): FileRead | null {
         const body = await response.text();
         let read: FileRead = { text: body };
         if (isPage(path)) {
-          const page = new DOMParser().parseFromString(body, 'text/html').querySelector('main');
-          if (!page) throw new Error(`${path} answered without its content`);
-          read = { page };
+          const page = new DOMParser().parseFromString(body, 'text/html');
+          // The app's own page, which a server may send for a missing file, is only its mount point.
+          if (page.getElementById('root')) throw new Error(`${path} answered with the app instead of the page`);
+          read = { page: page.querySelector('main') ?? page.body };
         }
         if (current) setFile({ path, read });
       })

@@ -13,7 +13,14 @@ const PAGE = `<!doctype html><html><head><title>Licences</title><style>body { ba
   <script>document.title = 'ran'</script>
   <p><a href="./">Return to Spot64</a></p>
 </main></body></html>`;
-const files: Record<string, string> = { '/licenses.html': PAGE, '/fonts/inter-OFL.txt': LICENCE };
+// A notice page as bundled for one piece set: no <main>, a third-level heading, line breaks.
+const NOTICE = `<!doctype html><html><head><link rel="stylesheet" href="x.css"></head><body>
+  <h1>Piece set notice</h1><p>Copyright<sup>1</sup> holder<br>All rights reserved.</p><h3>Permission</h3><address>Contact</address>
+</body></html>`;
+const PAGE_WITH_NOTICE = PAGE.replace('<p><a href="./">', '<p><a href="pieces/set/COPYING.html">Piece set notice</a></p>\n  <p><a href="./">');
+const files: Record<string, string> = {
+  '/licenses.html': PAGE_WITH_NOTICE, '/fonts/inter-OFL.txt': LICENCE, '/pieces/set/COPYING.html': NOTICE,
+};
 const MODIFIED = [['Ctrl', { ctrlKey: true }], ['Cmd', { metaKey: true }], ['Shift', { shiftKey: true }], ['Alt', { altKey: true }]] as const;
 const dialogMethods = Object.fromEntries((['showModal', 'close'] as const).map(name => [name, Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, name)]));
 
@@ -120,7 +127,7 @@ describe('licence links in the desktop app', () => {
 
   it.each([
     ['a text file', 'Inter licence', '/fonts/inter-OFL.txt', 'answered with a web page instead of the file'],
-    ['the licences page', 'Read software and artwork licences', '/licenses.html', 'answered without its content'],
+    ['the licences page', 'Read software and artwork licences', '/licenses.html', 'answered with the app instead of the page'],
   ])('explains %s answered by the app page a server falls back to', async (_kind, name, path, detail) => {
     const appPage = '<!doctype html><html><body><div id="root"></div></body></html>';
     vi.stubGlobal('fetch', vi.fn(async () => new Response(appPage, { headers: { 'content-type': 'text/html; charset=utf-8' } })));
@@ -154,6 +161,15 @@ describe('licence links in the desktop app', () => {
     expect(await screen.findByText(/SIL OPEN FONT LICENSE/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Back to the licences page' }));
     expect(await screen.findByRole('heading', { name: 'Spot64 licences', level: 3 })).toBeInTheDocument();
+  });
+
+  it('opens a bundled page without a main element, in the reader', async () => {
+    const dialog = await openPage();
+    fireEvent.click(within(dialog).getByRole('link', { name: 'Piece set notice' }));
+    const notice = screen.getByRole('dialog', { name: 'Piece set notice' });
+    expect(await within(notice).findByRole('heading', { name: 'Permission', level: 5 })).toBeInTheDocument();
+    expect(within(notice).getByText(/All rights reserved/)).toBeInTheDocument();
+    expect(within(notice).queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('names a link outside the app instead of following it', async () => {
