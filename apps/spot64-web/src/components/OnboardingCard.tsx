@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ApiClient, getActivePlayerId } from '../api/client';
 import type { DeclaredLevel, OnboardingAction, PlayerOnboardingRead } from '../api/types';
+import { AppLink } from './AppLink';
 import { LoadingLine, Panel, ProgressBar } from './Primitives';
 import './Strength.css';
 
@@ -100,15 +101,9 @@ export function OnboardingCard({ onNavigate, onChange, initialRecord }: {
           <ProgressBar label={`${record.intro_closed} of ${record.intro_target} introductory puzzles closed`} value={record.intro_closed} max={record.intro_target} />
           <p>{record.intro_started} started. Solved (with or without hints), failed or abandoned runs each close once. Progress carries across days; these puzzles do not determine your bot suggestion.</p>
           {record.status === 'completed' ? <p>Introduction complete. Keep practising at your own pace.</p> : <p>Short or empty daily supply? Continue another day, or play now.</p>}
-          <a href="/puzzles" onClick={event => {
-            if (!onNavigate || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-            event.preventDefault(); onNavigate('/puzzles');
-          }}>Start/resume daily puzzles</a>
+          <AppLink path="/puzzles" onNavigate={onNavigate}>Start/resume daily puzzles</AppLink>
         </div> : null}
-        {!initialRecord || record.status === 'in_progress' ? <a href="/play" onClick={event => {
-          if (!onNavigate || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-          event.preventDefault(); onNavigate('/play');
-        }}>Play now</a> : null}
+        {!initialRecord || record.status === 'in_progress' ? <AppLink path="/play" onNavigate={onNavigate}>Play now</AppLink> : null}
       </> : null}
     </Panel>
   );

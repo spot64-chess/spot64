@@ -1,6 +1,7 @@
 import { errorNotice } from './ErrorNotice';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { AppLink } from './AppLink';
 import { HabitPanel } from './HabitPanel';
 import { ApiClient, ensurePlayerAuthorization, getActivePlayerId } from '../api/client';
 import type { PatternsReport, PlayerGamesPage, PlayerOnboardingRead, PuzzleStartRead, WeeklyReport } from '../api/types';
@@ -122,11 +123,8 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
               {recentGames.map(game => <div key={game.id} className="today-game">
                 <p>{latestGameLabel(game, getActivePlayerId())}</p>
                 <p className="muted">{resultText(game.result)}{game.diagnosis_count > 0 ? ` · ${game.diagnosis_count} ${game.diagnosis_count === 1 ? 'lesson' : 'lessons'}` : ''}</p>
-                <a className="study-link" href={`/games/${encodeURIComponent(game.id)}/analysis`} onClick={(event) => {
-                  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                  event.preventDefault();
-                  onNavigate(`/games/${encodeURIComponent(game.id)}/analysis`);
-                }}>{recentGames.length > 1 && game === latestGame ? 'Review latest game' : 'Review this game'}</a>
+                <AppLink className="study-link" path={`/games/${encodeURIComponent(game.id)}/analysis`} onNavigate={onNavigate}>
+                  {recentGames.length > 1 && game === latestGame ? 'Review latest game' : 'Review this game'}</AppLink>
               </div>)}
             </Panel>
           ) : null}
@@ -134,11 +132,7 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
           {hasPuzzlePractice && daily ? (
             <Panel className="today-practice" title="Your puzzle practice" data-span={pairedPractice ? undefined : 'row'}>
               <p>{daily.completed} of {daily.total} completed · {daily.remaining} remaining · {daily.overdue_count} overdue reviews</p>
-              <a className="study-link" href="/puzzles" onClick={(event) => {
-                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                event.preventDefault();
-                onNavigate('/puzzles');
-              }}>{puzzleLabel}</a>
+              <AppLink className="study-link" path="/puzzles" onNavigate={onNavigate}>{puzzleLabel}</AppLink>
               <Rules><p>{daily.message}</p><p>A separate practice rating, not chess strength or theme mastery. Daily sets reset at UTC midnight.</p></Rules>
             </Panel>
           ) : null}
