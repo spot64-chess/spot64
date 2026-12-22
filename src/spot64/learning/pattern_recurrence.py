@@ -5,7 +5,7 @@ from __future__ import annotations
 import io
 import math
 from collections import Counter, defaultdict
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from itertools import batched
 from typing import Literal
@@ -27,9 +27,11 @@ from spot64.chess.analysis.models import (
 )
 from spot64.chess.analysis.orchestration import stockfish_cp
 from spot64.chess.boards import board_from
+from spot64.chess.games.eligibility import session_exclusion
 from spot64.chess.games.models import Game, PlaySession
 from spot64.chess.games.online_import import STANDARD_VARIANTS, source_identity
 from spot64.chess.positions.models import Position
+from spot64.chess.variants import STANDARD, stored_variant
 from spot64.content.models import ContentAttempt, ContentItem, LessonAttempt, StudySession
 from spot64.content.puzzle_runs import PuzzleRun
 from spot64.learning.diagnosis.arbitration import arbitrate_diagnoses
@@ -40,10 +42,20 @@ from spot64.learning.diagnosis.visibility import visible_game_lesson
 from spot64.learning.evidence.composer import compose_candidate_evidence, needs_mate_source
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.evidence.support import supports_saved_diagnosis
+from spot64.learning.mistake_rates import (
+    CountedGame,
+    LeftOut,
+    MistakeMove,
+    MistakeRates,
+    game_date,
+    game_key,
+    mistake_rates,
+)
 from spot64.learning.plugins.host_registry import get_host_registry
 from spot64.learning.plugins.interfaces import PatternDetector
 from spot64.learning.plugins.registry import PluginKind
 from spot64.learning.progress import progress_reset_at
+from spot64.learning.tolerance import review_loss
 from spot64.learning.verification.verifier import LessonVerificationError, verify_lesson
 
 CAVEAT = (
@@ -85,6 +97,10 @@ class PatternRecurrenceReport(BaseModel):
     coverage: dict[str, int]
     patterns: list[PatternRecurrence]
     caveat: str = CAVEAT
+
+
+class PlayerRecurrenceReport(PatternRecurrenceReport):
+    mistake_rates: MistakeRates
 
 
 @dataclass(frozen=True)
@@ -394,7 +410,7 @@ async def _game_occurrences(
     evidence: dict[str, list[Evidence]],
     mate_sources: dict[UUID, EngineAnalysis],
     detectors: tuple[PatternDetector, ...],
-    projected: list[RecurrenceEvidence] | None = None,
+    projected: list[RecurrenceEvidence],
 ) -> tuple[int, dict[str, int], set[str], str | None]:
     board = board_from(game.headers.get("FEN"))
     reviews = {row.ply: row for row in rows}
@@ -539,16 +555,15 @@ async def _game_occurrences(
                 for ref in primary.evidence_ids
             ):
                 occurrences[primary.skill_id] += 1
-                if projected is not None:
-                    projected.append(
-                        RecurrenceEvidence(
-                            code=primary.skill_id,
-                            game_id=str(game.id),
-                            ply=ply,
-                            fen=source_fen,
-                            move_uci=uci,
-                        )
+                projected.append(
+                    RecurrenceEvidence(
+                        code=primary.skill_id,
+                        game_id=str(game.id),
+                        ply=ply,
+                        fen=source_fen,
+                        move_uci=uci,
                     )
+                )
             else:
                 supported.discard(primary.skill_id)
     return owner_moves, dict(occurrences), supported, None
@@ -566,27 +581,206 @@ def _rates(period: RecurrencePeriod) -> None:
     period.wilson_95_per_100 = (max(0.0, center - half) * 100, min(1.0, center + half) * 100)
 
 
+@dataclass(frozen=True)
+class _Outcome:
+    """What the saved searches of one game say: ``exclusion`` is why they say nothing."""
+
+    owner_moves: int = 0
+    counts: dict[str, int] = field(default_factory=dict)
+    supported: set[str] = field(default_factory=set)
+    exclusion: str | None = "incomplete_analysis"
+    evidence: tuple[RecurrenceEvidence, ...] = ()
+    engine_name: object = None
+
+
+class _SavedGames:
+    """The player's games with their saved analyses. Each game is read at most once."""
+
+    def __init__(self, player_id: str, session: Session) -> None:
+        self.games = session.exec(select(Game).where(Game.owner_player_id == player_id)).all()
+        self.reviews: dict[UUID, list[GameMoveReview]] = defaultdict(list)
+        self.plays: dict[UUID | None, PlaySession] = {}
+        self._outcomes: dict[UUID, _Outcome] = {}
+        if not self.games:
+            return
+        self.plays = {
+            play.game_id: play
+            for play in session.exec(
+                select(PlaySession)
+                .join(Game, col(Game.id) == col(PlaySession.game_id))
+                .where(Game.owner_player_id == player_id)
+            ).all()
+        }
+        self.complete = set(
+            session.exec(
+                select(AnalysisJob.game_id)
+                .join(Game, col(Game.id) == col(AnalysisJob.game_id))
+                .where(
+                    Game.owner_player_id == player_id,
+                    AnalysisJob.status == "completed",
+                    col(AnalysisJob.completed_at).is_not(None),
+                )
+            ).all()
+        )
+        self._positions = {
+            row.id: row
+            for row in session.exec(
+                select(Position)
+                .join(Game, col(Game.id) == col(Position.game_id))
+                .where(Game.owner_player_id == player_id)
+            ).all()
+        }
+        self._analyses = {
+            row.id: row
+            for row in session.exec(
+                select(EngineAnalysis)
+                .join(Position, col(Position.id) == col(EngineAnalysis.position_id))
+                .join(Game, col(Game.id) == col(Position.game_id))
+                .where(Game.owner_player_id == player_id)
+            ).all()
+        }
+        self._mate_sources = {
+            row.position_id: row
+            for row in self._analyses.values()
+            if row.config.get("nodes") == 1_000_000 and row.config.get("multipv") == 4
+        }
+        for row in session.exec(
+            select(GameMoveReview)
+            .join(Game, col(Game.id) == col(GameMoveReview.game_id))
+            .where(Game.owner_player_id == player_id)
+        ).all():
+            self.reviews[row.game_id].append(row)
+        self._evidence: dict[str, list[Evidence]] = defaultdict(list)
+        # Evidence stores hyphenated UUID text, unlike SQLite's UUID columns.
+        # Bound each text lookup rather than creating a library-sized bind array.
+        for position_ids in batched(self._positions, 64):
+            for item in session.exec(
+                select(Evidence).where(
+                    col(Evidence.position_id).in_([str(key) for key in position_ids])
+                )
+            ).all():
+                self._evidence[item.position_id].append(item)
+        registry = get_host_registry()
+        self._detectors = tuple(
+            detector
+            for name in registry.names(kind=PluginKind.PATTERN_DETECTOR)
+            if isinstance(
+                detector := registry.get(kind=PluginKind.PATTERN_DETECTOR, name=name),
+                PatternDetector,
+            )
+        )
+
+    async def outcome(self, game: Game) -> _Outcome:
+        if game.id not in self.complete:
+            return _Outcome()
+        if game.id not in self._outcomes:
+            evidence: list[RecurrenceEvidence] = []
+            owner_moves, counts, supported, exclusion = await _game_occurrences(
+                game,
+                self.reviews[game.id],
+                self._positions,
+                self._analyses,
+                self._evidence,
+                self._mate_sources,
+                self._detectors,
+                evidence,
+            )
+            engine_name = None
+            if exclusion is None and self.reviews[game.id]:
+                first = self._analyses[self.reviews[game.id][0].before_analysis_id]
+                engine_name = first.config.get("engine_name")
+            self._outcomes[game.id] = _Outcome(
+                owner_moves, counts, supported, exclusion, tuple(evidence), engine_name
+            )
+        return self._outcomes[game.id]
+
+
 async def read_pattern_recurrence(player_id: str, session: Session) -> PatternRecurrenceReport:
     """No engines, autoflush, attempts, study sessions, awards or learning writes."""
-    with session.no_autoflush:
-        return await _read_pattern_recurrence(player_id, session)
+    return (await read_pattern_recurrence_evidence(player_id, session))[0]
 
 
 async def read_pattern_recurrence_evidence(
     player_id: str, session: Session
 ) -> tuple[PatternRecurrenceReport, list[RecurrenceEvidence]]:
     """Use the exact report pass and its inclusion gates, without re-analysis."""
-    projected: list[RecurrenceEvidence] = []
     with session.no_autoflush:
-        report = await _read_pattern_recurrence(player_id, session, projected)
-    return report, projected
+        return await _compare(player_id, session, _SavedGames(player_id, session))
 
 
-async def _read_pattern_recurrence(
-    player_id: str,
-    session: Session,
-    projected: list[RecurrenceEvidence] | None = None,
-) -> PatternRecurrenceReport:
+async def read_player_recurrence(player_id: str, session: Session) -> PlayerRecurrenceReport:
+    """The comparison around practice, and every type's rate over all of the player's games."""
+    with session.no_autoflush:
+        saved = _SavedGames(player_id, session)
+        report, _ = await _compare(player_id, session, saved)
+        return PlayerRecurrenceReport(**dict(report), mistake_rates=await _mistake_rates(saved))
+
+
+async def _mistake_rates(saved: _SavedGames) -> MistakeRates:
+    left_out: Counter[LeftOut] = Counter()
+    copies: dict[tuple[object, ...], list[Game]] = defaultdict(list)
+    for game in sorted(saved.games, key=lambda value: str(value.id)):
+        play = saved.plays.get(game.id)
+        if stored_variant(game.headers) != STANDARD:
+            left_out["variant"] += 1
+        elif game.owner_color is None:
+            left_out["unknown_side"] += 1
+        elif play is not None and session_exclusion(game, play) is not None:
+            left_out["helped_or_unfinished"] += 1
+        else:
+            copies[game_key(game, played_here=play is not None)].append(game)
+    counted = []
+    for same in copies.values():
+        left_out["duplicate"] += len(same) - 1
+        outcomes = [(await saved.outcome(game), game) for game in same]
+        # The copy whose saved analysis says the most.
+        outcome, game = max(
+            outcomes, key=lambda pair: (pair[0].exclusion is None, len(pair[0].supported))
+        )
+        if outcome.exclusion is not None:
+            left_out["not_fully_analysed"] += 1
+            continue
+        when, dated_by = game_date(game, played_here=game.id in saved.plays)
+        reviews = {row.ply: row for row in saved.reviews[game.id]}
+        moves: dict[str, list[MistakeMove]] = defaultdict(list)
+        for item in outcome.evidence:
+            if item.code not in outcome.supported:
+                continue
+            board, review = chess.Board(item.fen), reviews[item.ply]
+            moves[item.code].append(
+                MistakeMove(
+                    game_id=item.game_id,
+                    ply=item.ply,
+                    move_number=board.fullmove_number,
+                    colour="white" if board.turn else "black",
+                    san=review.san,
+                    opponent=game.black if board.turn else game.white,
+                    loss=review_loss(review.before_probability, review.after_probability),
+                    counted_on=when.date(),
+                    dated_by=dated_by,
+                )
+            )
+        counted.append(
+            CountedGame(
+                when=when,
+                dated_by=dated_by,
+                owner_moves=outcome.owner_moves,
+                occurrences=outcome.counts,
+                supported=frozenset(outcome.supported),
+                provisional=frozenset(
+                    code for code in outcome.counts if is_provisional(code, outcome.engine_name)
+                ),
+                moves=moves,
+            )
+        )
+    names = {code: SEED_CODES[code].name for code in sorted(TRUSTED_CODES)}
+    return mistake_rates(names, counted, left_out)
+
+
+async def _compare(
+    player_id: str, session: Session, saved: _SavedGames
+) -> tuple[PatternRecurrenceReport, list[RecurrenceEvidence]]:
+    projected: list[RecurrenceEvidence] = []
     anchors = _first_training(player_id, session)
     patterns = {
         code: PatternRecurrence(
@@ -600,82 +794,12 @@ async def _read_pattern_recurrence(
         )
         for code in sorted(TRUSTED_CODES)
     }
-    games = session.exec(select(Game).where(Game.owner_player_id == player_id)).all()
-    coverage: Counter[str] = Counter({"owned_saved_games": len(games)})
-    if not games:
-        return PatternRecurrenceReport(
-            player_id=player_id, coverage=dict(coverage), patterns=list(patterns.values())
-        )
-    play_ids = set(
-        session.exec(
-            select(PlaySession.game_id)
-            .join(Game, col(Game.id) == col(PlaySession.game_id))
-            .where(Game.owner_player_id == player_id)
-        ).all()
-    )
-    complete = set(
-        session.exec(
-            select(AnalysisJob.game_id)
-            .join(Game, col(Game.id) == col(AnalysisJob.game_id))
-            .where(
-                Game.owner_player_id == player_id,
-                AnalysisJob.status == "completed",
-                col(AnalysisJob.completed_at).is_not(None),
-            )
-        ).all()
-    )
-    positions = {
-        row.id: row
-        for row in session.exec(
-            select(Position)
-            .join(Game, col(Game.id) == col(Position.game_id))
-            .where(Game.owner_player_id == player_id)
-        ).all()
-    }
-    analyses = {
-        row.id: row
-        for row in session.exec(
-            select(EngineAnalysis)
-            .join(Position, col(Position.id) == col(EngineAnalysis.position_id))
-            .join(Game, col(Game.id) == col(Position.game_id))
-            .where(Game.owner_player_id == player_id)
-        ).all()
-    }
-    mate_sources = {
-        row.position_id: row
-        for row in analyses.values()
-        if row.config.get("nodes") == 1_000_000 and row.config.get("multipv") == 4
-    }
-    reviews: dict[UUID, list[GameMoveReview]] = defaultdict(list)
-    for row in session.exec(
-        select(GameMoveReview)
-        .join(Game, col(Game.id) == col(GameMoveReview.game_id))
-        .where(Game.owner_player_id == player_id)
-    ).all():
-        reviews[row.game_id].append(row)
-    evidence: dict[str, list[Evidence]] = defaultdict(list)
-    # Evidence stores hyphenated UUID text, unlike SQLite's UUID columns.
-    # Bound each text lookup rather than creating a library-sized bind array.
-    for position_ids in batched(positions, 64):
-        for item in session.exec(
-            select(Evidence).where(
-                col(Evidence.position_id).in_([str(key) for key in position_ids])
-            )
-        ).all():
-            evidence[item.position_id].append(item)
-    registry = get_host_registry()
-    detectors = tuple(
-        detector
-        for name in registry.names(kind=PluginKind.PATTERN_DETECTOR)
-        if isinstance(
-            detector := registry.get(kind=PluginKind.PATTERN_DETECTOR, name=name), PatternDetector
-        )
-    )
+    coverage: Counter[str] = Counter({"owned_saved_games": len(saved.games)})
     online_games: dict[str, list[tuple[Game, datetime]]] = defaultdict(list)
-    for game in sorted(games, key=lambda value: str(value.id)):
+    for game in sorted(saved.games, key=lambda value: str(value.id)):
         when, reason = _online_played_at(game)
         identity = source_identity(game.headers)
-        if game.id in play_ids:
+        if game.id in saved.plays:
             reason = "not_imported"
         elif game.owner_color not in {"white", "black"}:
             reason = "unknown_owner_colour"
@@ -689,45 +813,16 @@ async def _read_pattern_recurrence(
             coverage["duplicate_online_game"] += len(copies) - 1
         coverage["dated_finished_online_games"] += 1
         when = copies[0][1]
-        owner_moves = 0
-        counts: dict[str, int] = {}
-        supported: set[str] = set()
-        invalid: str | None = "incomplete_analysis"
+        chosen = _Outcome()
         best_rank = (False, -1)
-        engine: object = None
-        selected_evidence: list[RecurrenceEvidence] = []
         for game, played_at in copies:
-            game_evidence: list[RecurrenceEvidence] | None = [] if projected is not None else None
-            result: tuple[int, dict[str, int], set[str], str | None] = (
-                0,
-                {},
-                set(),
-                "incomplete_analysis",
-            )
-            if game.id in complete:
-                result = await _game_occurrences(
-                    game,
-                    reviews[game.id],
-                    positions,
-                    analyses,
-                    evidence,
-                    mate_sources,
-                    detectors,
-                    game_evidence,
-                )
-            moves, found, supported_codes, exclusion = result
-            if exclusion is None and moves < 20:
-                exclusion = "fewer_than_20_owner_moves"
-            rank = (exclusion is None, len(supported_codes))
+            outcome = await saved.outcome(game)
+            if outcome.exclusion is None and outcome.owner_moves < 20:
+                outcome = replace(outcome, exclusion="fewer_than_20_owner_moves")
+            rank = (outcome.exclusion is None, len(outcome.supported))
             if rank > best_rank:
-                when = played_at
-                owner_moves, counts, supported, invalid = moves, found, supported_codes, exclusion
-                best_rank = rank
-                if exclusion is None:
-                    first = analyses[reviews[game.id][0].before_analysis_id]
-                    engine = first.config.get("engine_name")
-                selected_evidence = game_evidence or []
-            if exclusion is None and supported_codes == TRUSTED_CODES:
+                when, chosen, best_rank = played_at, outcome, rank
+            if outcome.exclusion is None and outcome.supported == TRUSTED_CODES:
                 break
         for code, pattern in patterns.items():
             anchor = anchors.get(code)
@@ -738,21 +833,22 @@ async def _read_pattern_recurrence(
                 continue
             period = pattern.before if when < anchor else pattern.after
             period.candidate_games += 1
-            exclusion = invalid or (None if code in supported else "unsupported_candidate_evidence")
+            exclusion = chosen.exclusion or (
+                None if code in chosen.supported else "unsupported_candidate_evidence"
+            )
             if exclusion is not None:
                 period.excluded[exclusion] = period.excluded.get(exclusion, 0) + 1
                 continue
             period.games += 1
-            period.owner_moves += owner_moves
-            period.occurrences = (period.occurrences or 0) + counts.get(code, 0)
-            if counts.get(code) and is_provisional(code, engine):
+            period.owner_moves += chosen.owner_moves
+            period.occurrences = (period.occurrences or 0) + chosen.counts.get(code, 0)
+            if chosen.counts.get(code) and is_provisional(code, chosen.engine_name):
                 pattern.provisional = True
-            if projected is not None:
-                projected.extend(
-                    replace(item, period="before" if when < anchor else "after")
-                    for item in selected_evidence
-                    if item.code == code
-                )
+            projected.extend(
+                replace(item, period="before" if when < anchor else "after")
+                for item in chosen.evidence
+                if item.code == code
+            )
     for pattern in patterns.values():
         if pattern.first_training_at is None:
             continue
@@ -769,6 +865,7 @@ async def _read_pattern_recurrence(
                 "Not enough games: need three fully analysed games with at least "
                 "20 owner moves each on EACH side; missing evidence is not zero."
             )
-    return PatternRecurrenceReport(
+    report = PatternRecurrenceReport(
         player_id=player_id, coverage=dict(coverage), patterns=list(patterns.values())
     )
+    return report, projected

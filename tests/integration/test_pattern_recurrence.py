@@ -26,14 +26,14 @@ from spot64.chess.analysis.models import (
     PersistedLessonOpportunity,
 )
 from spot64.chess.games.ingestion import ingest_fen
-from spot64.chess.games.models import Game
+from spot64.chess.games.models import Game, PlaySession
 from spot64.chess.positions.models import Position
 from spot64.content.models import ContentAttempt, ContentItem, LessonAttempt, StudySession
 from spot64.content.puzzle_practice import utc_now
 from spot64.content.puzzle_runs import PuzzleRun
 from spot64.learning.evidence.composer import compose_candidate_evidence, hanging_piece_proof
 from spot64.learning.evidence.models import Evidence
-from spot64.learning.pattern_recurrence import PatternRecurrenceReport
+from spot64.learning.pattern_recurrence import PlayerRecurrenceReport
 from spot64.learning.progress import RESET_AT_KEY
 from spot64.learning.scheduling.spaced_repetition import ReviewSchedule
 from spot64.providers.stockfish.adapter import StockfishAdapter
@@ -609,14 +609,14 @@ def test_auth_and_complete_projection_share_one_worker_not_request_loop(
     worker_threads: list[int] = []
     sql_threads: list[int] = []
     original_auth = reports.require_player_token
-    original_read = reports.read_pattern_recurrence
+    original_read = reports.read_player_recurrence
 
     def tracked_auth(request: Any, player_id: str, session: Session) -> Any:
         assert session is db_session  # Preserve dependency overrides.
         worker_threads.append(get_ident())
         return original_auth(request, player_id, session)
 
-    async def tracked_read(player_id: str, session: Session) -> PatternRecurrenceReport:
+    async def tracked_read(player_id: str, session: Session) -> PlayerRecurrenceReport:
         assert session is db_session
         assert asyncio.get_running_loop() is not request_loop
         worker_threads.append(get_ident())
@@ -626,7 +626,7 @@ def test_auth_and_complete_projection_share_one_worker_not_request_loop(
         sql_threads.append(get_ident())
 
     monkeypatch.setattr(reports, "require_player_token", tracked_auth)
-    monkeypatch.setattr(reports, "read_pattern_recurrence", tracked_read)
+    monkeypatch.setattr(reports, "read_player_recurrence", tracked_read)
     engine = db_session.get_bind()
     event.listen(engine, "before_cursor_execute", track_sql)
     try:
@@ -1365,6 +1365,125 @@ def test_a_pattern_is_provisional_when_an_unmeasured_engine_found_it(
     assert row["provisional"] is provisional
     summary, _ = _unpack_coach_packet(client, auth)
     assert ("Provisional: this kind of mistake" in summary) is provisional
+
+
+def _rates(client: TestClient, auth: dict[str, str]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The whole mistake-rate report, and its row for a missed capture."""
+    rates = client.get(
+        "/v1/players/recurrence-owner/progress/pattern-recurrence", headers=auth
+    ).json()["mistake_rates"]
+    return rates, next(row for row in rates["rates"] if row["code"] == CODE)
+
+
+def test_mistake_rates_count_every_analysed_game_once(
+    client: TestClient, db_session: Session
+) -> None:
+    """Without any practice: imported, pasted without a link, without a date, and a copy."""
+    auth = auth_player(client)
+    owner, day = "recurrence-owner", timedelta(days=1)
+    linked = seed_online_game(db_session, owner, TRAINING - day, candidates=2, moves=40)
+    pasted = seed_online_game(db_session, owner, TRAINING - 2 * day, candidates=0, moves=40)
+    undated = seed_online_game(db_session, owner, TRAINING - 3 * day, moves=40)
+    copy = seed_online_game(db_session, owner, TRAINING - day, candidates=2, moves=40)
+    pasted.headers = {k: v for k, v in pasted.headers.items() if k not in {"Site", "UTCTime"}}
+    undated.headers = {
+        k: v for k, v in undated.headers.items() if k not in {"Site", "UTCDate", "UTCTime"}
+    }
+    copy.headers = dict(linked.headers)
+    db_session.add_all([pasted, undated, copy])
+    db_session.commit()
+
+    report, row = _rates(client, auth)
+    assert (report["games"], report["moves"]) == (3, 120)
+    assert report["dated_by"] == {"start": 1, "date": 1, "added": 1}
+    assert report["left_out"] == {"duplicate": 1}
+    # The pasted game gave no mistake, and its moves still count.
+    assert (row["games"], row["moves"], row["occurrences"]) == (3, 120, 3)
+    low, high = row["interval_95_per_100"]
+    assert 0 < low < row["per_100_moves"] < high
+    # Added after the others were played, so its mistake comes first.
+    newest, *others = row["latest_moves"]
+    assert (newest["game_id"], newest["dated_by"]) == (str(undated.id), "added")
+    assert newest["counted_on"] == undated.created_at.date().isoformat()
+    assert [move["dated_by"] for move in others] == ["start", "start"]
+    assert {move["game_id"] for move in others} <= {str(linked.id), str(copy.id)}
+    assert (newest["ply"], newest["san"], newest["colour"]) == (1, "Nf3", "white")
+    assert newest["opponent"] == "FixtureBlack"
+
+
+def test_mistake_rates_name_the_games_they_leave_out(
+    client: TestClient, db_session: Session
+) -> None:
+    auth = auth_player(client)
+    games = [
+        seed_online_game(db_session, "recurrence-owner", TRAINING - timedelta(days=n), moves=40)
+        for n in range(1, 7)
+    ]
+    helped, unfinished, unknown_side, variant, unanalysed, _ = games
+    mine = seed_online_game(
+        db_session,
+        "recurrence-owner",
+        TRAINING,
+        candidates=0,
+        quiet_candidates=True,
+        fen=chess.STARTING_FEN,
+        mainline=["g1f3", "g8f6", "f3g1", "f6g8"] * 10,
+    )
+    for game, coach_mode, status in (
+        (helped, True, "completed"),
+        (mine, False, "completed"),
+        (unfinished, False, "active"),
+    ):
+        db_session.add(
+            PlaySession(
+                player_id="recurrence-owner",
+                game_id=game.id,
+                coach_mode=coach_mode,
+                status=status,
+                assistance_tracking_version=1,
+            )
+        )
+    unknown_side.owner_color = None
+    variant.headers = {**variant.headers, "Variant": "Atomic"}
+    job = db_session.exec(select(AnalysisJob).where(AnalysisJob.game_id == unanalysed.id)).one()
+    job.status = "pending"
+    db_session.add_all([*games, job])
+    db_session.commit()
+
+    report, row = _rates(client, auth)
+    assert report["left_out"] == {
+        "helped_or_unfinished": 2,
+        "unknown_side": 1,
+        "variant": 1,
+        "not_fully_analysed": 1,
+    }
+    # The game played in Spot64 without help counts with the imported one.
+    assert report["games"] == row["games"] == 2
+    assert row["moves"] == 60
+    assert row["per_100_moves"] is None and row["interval_95_per_100"] is None
+
+
+def test_mistake_rates_never_read_missing_evidence_as_zero(
+    client: TestClient, db_session: Session
+) -> None:
+    auth = auth_player(client)
+    games = [
+        seed_online_game(db_session, "recurrence-owner", TRAINING - timedelta(days=n), moves=40)
+        for n in range(1, 5)
+    ]
+    positions = {
+        str(row.id)
+        for row in db_session.exec(select(Position).where(Position.game_id == games[0].id)).all()
+    }
+    for item in db_session.exec(select(Evidence)).all():
+        if item.position_id in positions:
+            db_session.delete(item)
+    db_session.commit()
+
+    report, row = _rates(client, auth)
+    assert report["games"] == 4
+    assert (row["games"], row["moves"], row["unreadable_games"]) == (3, 120, 1)
+    assert row["per_100_moves"] == pytest.approx(2.5)
 
 
 def test_coach_packet_sparse_and_no_anchor_never_invent_evidence(

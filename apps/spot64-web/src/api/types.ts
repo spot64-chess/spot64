@@ -256,6 +256,10 @@ export type RecurrencePeriod = Schemas['RecurrencePeriod'];
 export type PatternRecurrence = Schemas['PatternRecurrence'];
 
 export type PatternRecurrenceReport = Schemas['PatternRecurrenceReport'];
+export type PlayerRecurrenceReport = Schemas['PlayerRecurrenceReport'];
+export type MistakeRates = Schemas['MistakeRates'];
+export type MistakeRate = Schemas['MistakeRate'];
+export type MistakeMove = Schemas['MistakeMove'];
 
 export type HealthLevel = Schemas['MeterRead']['level'];
 export type HealthTrend = Schemas['MeterRead']['trend'];

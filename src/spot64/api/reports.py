@@ -37,9 +37,9 @@ from spot64.learning.diagnosis.trust import TRUSTED_CODES
 from spot64.learning.diagnosis.visibility import is_provisional_lesson, visible_game_lesson
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.pattern_recurrence import (
-    PatternRecurrenceReport,
-    read_pattern_recurrence,
+    PlayerRecurrenceReport,
     read_pattern_recurrence_evidence,
+    read_player_recurrence,
 )
 from spot64.learning.profiling.models import SkillState
 from spot64.learning.scheduling.opening_rotation import classify_opening_family
@@ -197,17 +197,17 @@ def get_player_progress(
 
 @router.get(
     "/v1/players/{player_id}/progress/pattern-recurrence",
-    response_model=PatternRecurrenceReport,
+    response_model=PlayerRecurrenceReport,
 )
 def get_pattern_recurrence(
     player_id: str,
     request: Request,
     session: Session = Depends(get_session),
-) -> PatternRecurrenceReport:
+) -> PlayerRecurrenceReport:
     require_player_token(request, player_id, session)
     # FastAPI runs this entire synchronous endpoint in one worker. Keep auth,
     # session access and the detector coroutine off the ASGI request loop.
-    return asyncio.run(read_pattern_recurrence(player_id, session))
+    return asyncio.run(read_player_recurrence(player_id, session))
 
 
 @router.get("/v1/players/{player_id}/progress/coach-packet")

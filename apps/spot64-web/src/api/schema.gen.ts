@@ -3554,6 +3554,97 @@ export interface components {
             /** Moves After Line */
             moves_after_line: number;
         };
+        /**
+         * MistakeMove
+         * @description One of the player's own moves where a mistake was found.
+         */
+        MistakeMove: {
+            /**
+             * Colour
+             * @enum {string}
+             */
+            colour: "white" | "black";
+            /**
+             * Counted On
+             * Format: date
+             */
+            counted_on: string;
+            /**
+             * Dated By
+             * @enum {string}
+             */
+            dated_by: "start" | "date" | "added";
+            /** Game Id */
+            game_id: string;
+            /** Loss */
+            loss: number | null;
+            /** Move Number */
+            move_number: number;
+            /** Opponent */
+            opponent: string;
+            /** Ply */
+            ply: number;
+            /** San */
+            san: string;
+        };
+        /** MistakeRate */
+        MistakeRate: {
+            /** Code */
+            code: string;
+            /** Games */
+            games: number;
+            /** Interval 95 Per 100 */
+            interval_95_per_100: [
+                number,
+                number
+            ] | null;
+            /** Latest Moves */
+            latest_moves: components["schemas"]["MistakeMove"][];
+            /** Moves */
+            moves: number;
+            /** Name */
+            name: string;
+            /** Occurrences */
+            occurrences: number;
+            /** Per 100 Moves */
+            per_100_moves: number | null;
+            /** Provisional */
+            provisional: boolean;
+            /** Unreadable Games */
+            unreadable_games: number;
+        };
+        /** MistakeRates */
+        MistakeRates: {
+            /** Dated By */
+            dated_by: {
+                [key: string]: number;
+            };
+            /**
+             * Decay Days
+             * @default 90
+             */
+            decay_days: number;
+            /** Games */
+            games: number;
+            /** Left Out */
+            left_out: {
+                [key: string]: number;
+            };
+            /**
+             * Minimum Games
+             * @default 3
+             */
+            minimum_games: number;
+            /**
+             * Minimum Moves
+             * @default 100
+             */
+            minimum_moves: number;
+            /** Moves */
+            moves: number;
+            /** Rates */
+            rates: components["schemas"]["MistakeRate"][];
+        };
         /** ModelAcceptanceRead */
         ModelAcceptanceRead: {
             /** Current */
@@ -4588,6 +4679,33 @@ export interface components {
         PlayerProfileUpdate: {
             /** Display Name */
             display_name: string;
+        };
+        /** PlayerRecurrenceReport */
+        PlayerRecurrenceReport: {
+            /**
+             * Caveat
+             * @default Descriptive association only: training did not necessarily cause a change. 95% Wilson intervals assume independent owner moves; moves within games are correlated. Occurrences are trusted primary diagnoses at saved >150cp fast-pass candidates, not all errors. Puzzle themes are related recognition practice, not proof of prevention or chess strength.
+             */
+            caveat: string;
+            /** Coverage */
+            coverage: {
+                [key: string]: number;
+            };
+            /**
+             * Minimum Games Per Period
+             * @default 3
+             */
+            minimum_games_per_period: number;
+            /**
+             * Minimum Owner Moves Per Game
+             * @default 20
+             */
+            minimum_owner_moves_per_game: number;
+            mistake_rates: components["schemas"]["MistakeRates"];
+            /** Patterns */
+            patterns: components["schemas"]["PatternRecurrence"][];
+            /** Player Id */
+            player_id: string;
         };
         /** Pockets */
         Pockets: {
@@ -8938,7 +9056,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PatternRecurrenceReport"];
+                    "application/json": components["schemas"]["PlayerRecurrenceReport"];
                 };
             };
             /** @description Validation Error */

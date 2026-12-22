@@ -51,7 +51,7 @@ import type {
   OnboardingAction,
   StrengthRead,
   PlayerGamesPage,
-  PatternRecurrenceReport,
+  PlayerRecurrenceReport,
   PatternsReport,
   PlayerProfileRead,
   PlayerProgressReport,
@@ -1043,8 +1043,8 @@ export class ApiClient {
     return this.getPlayerResource<PlayerProgressReport>(playerId, 'progress', 'load your progress');
   }
 
-  static getPatternRecurrence(playerId: string): Promise<PatternRecurrenceReport> {
-    return this.getPlayerResource<PatternRecurrenceReport>(playerId, 'progress/pattern-recurrence', 'load your pattern progress');
+  static getPatternRecurrence(playerId: string): Promise<PlayerRecurrenceReport> {
+    return this.getPlayerResource<PlayerRecurrenceReport>(playerId, 'progress/pattern-recurrence', 'load your pattern progress');
   }
 
   static async getCoachPacket(playerId: string, signal?: AbortSignal): Promise<Blob> {
