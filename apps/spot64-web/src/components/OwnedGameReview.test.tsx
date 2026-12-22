@@ -52,6 +52,21 @@ describe('owned move-by-move review', () => {
       difference: "The endgame tables show this move gave away the win; the engine's estimate rated it sound.",
     },
     {
+      band: 'inaccuracy', before: 'win', after: 'draw', verdict: 'win_to_draw',
+      label: 'Exact: winning → drawn',
+      difference: "The endgame tables show this move gave away the win; the engine's estimate rated it only an inaccuracy.",
+    },
+    {
+      band: 'inaccuracy', before: 'win', after: 'win', verdict: 'kept',
+      label: 'Exact: still winning',
+      difference: null,
+    },
+    {
+      band: 'mistake', before: 'win', after: 'draw', verdict: 'win_to_draw',
+      label: 'Exact: winning → drawn',
+      difference: null,
+    },
+    {
       band: 'blunder', before: 'win', after: 'win', verdict: 'kept',
       label: 'Exact: still winning',
       difference: "The endgame tables show this move kept the result; the engine's estimate rated it a blunder.",
