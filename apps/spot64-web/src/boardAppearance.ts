@@ -13,9 +13,6 @@ export const PIECE_SET_OPTIONS = [
   { value: 'chessnut', label: 'Chessnut', staunton: true },
   { value: 'spatial', label: 'Spatial', staunton: false },
   { value: 'firi', label: 'Firi', staunton: false },
-  { value: 'california', label: 'California (non-commercial)', staunton: true },
-  { value: 'maestro', label: 'Maestro (non-commercial)', staunton: true },
-  { value: 'staunty', label: 'Staunty (non-commercial)', staunton: true },
   { value: 'mpchess', label: 'mpchess', staunton: true },
   { value: 'sophia', label: 'Sophia (GNOME Chess)', staunton: true },
   { value: 'deep-sea', label: 'Deep Sea', staunton: false },
@@ -54,6 +51,8 @@ export interface BoardAppearance { pieceSet: PieceSet; boardTheme: BoardTheme }
 
 export const DEFAULT_BOARD_APPEARANCE = { pieceSet: 'satin-wood', boardTheme: 'green' } as const satisfies BoardAppearance;
 const LEGACY_BOARD_APPEARANCE = { pieceSet: 'wood', boardTheme: 'walnut-maple' } as const satisfies BoardAppearance;
+/** Sets that earlier versions offered. A saved one shows the default set and counts as a choice, so the board stays. */
+const REMOVED_PIECE_SETS = [{ value: 'california' }, { value: 'maestro' }, { value: 'staunty' }];
 const PIECE_SET_KEY = 'spot64-piece-set';
 const BOARD_THEME_KEY = 'spot64-board-theme';
 
@@ -68,8 +67,13 @@ function readChoice<T extends string>(key: string, options: readonly { value: T 
   }
 }
 
+function readPieceSet(sessionValue?: string): PieceSet | undefined {
+  return readChoice(PIECE_SET_KEY, PIECE_SET_OPTIONS, sessionValue)
+    ?? (readChoice(PIECE_SET_KEY, REMOVED_PIECE_SETS) ? DEFAULT_BOARD_APPEARANCE.pieceSet : undefined);
+}
+
 function readBoardChoices(session?: DOMStringMap): BoardAppearance {
-  const pieceSet = readChoice(PIECE_SET_KEY, PIECE_SET_OPTIONS, session?.pieceSet);
+  const pieceSet = readPieceSet(session?.pieceSet);
   const boardTheme = readChoice(BOARD_THEME_KEY, BOARD_THEME_OPTIONS, session?.boardTheme);
   const fallback = pieceSet || boardTheme ? LEGACY_BOARD_APPEARANCE : DEFAULT_BOARD_APPEARANCE;
   return { pieceSet: pieceSet ?? fallback.pieceSet, boardTheme: boardTheme ?? fallback.boardTheme };
@@ -101,7 +105,7 @@ export function saveBoardChoice(key: 'pieceSet' | 'boardTheme', value: PieceSet 
   try {
     // On the first saved change, retain the other half of the new default on reload.
     // Earlier installations that stored only one preference keep their legacy fallback.
-    if (!readChoice(PIECE_SET_KEY, PIECE_SET_OPTIONS) && !readChoice(BOARD_THEME_KEY, BOARD_THEME_OPTIONS)) {
+    if (!readPieceSet() && !readChoice(BOARD_THEME_KEY, BOARD_THEME_OPTIONS)) {
       const companionKey = key === 'pieceSet' ? BOARD_THEME_KEY : PIECE_SET_KEY;
       const companion = key === 'pieceSet' ? DEFAULT_BOARD_APPEARANCE.boardTheme : DEFAULT_BOARD_APPEARANCE.pieceSet;
       window.localStorage.setItem(companionKey, companion);

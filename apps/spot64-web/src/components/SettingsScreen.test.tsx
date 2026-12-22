@@ -204,7 +204,7 @@ describe('Staunton piece sets', () => {
     const other = within(pieceSets).getByRole('group', { name: 'Other designs' });
     expect(within(staunton).getAllByRole('radio').map((radio) => (radio as HTMLInputElement).value)).toEqual([
       'satin-wood', 'staunton-ivory', 'porcelain-and-navy', 'maple-and-mahogany',
-      'wood', 'cburnett', 'merida', 'chessnut', 'california', 'maestro', 'staunty', 'mpchess', 'sophia',
+      'wood', 'cburnett', 'merida', 'chessnut', 'mpchess', 'sophia',
     ]);
     expect(within(other).getAllByRole('radio').map((radio) => (radio as HTMLInputElement).value)).toEqual(['spatial', 'firi', 'deep-sea', 'arcade-robots']);
     expect(within(staunton).getByRole('radio', { name: 'Satin Wood Staunton' })).toBeChecked();
@@ -331,6 +331,29 @@ describe('Independent board preferences', () => {
     expect(screen.getByRole('radio', { name: boardLabel })).toBeChecked();
     expect(localStorage.getItem('spot64-piece-set')).toBe(savedPiece);
     expect(localStorage.getItem('spot64-board-theme')).toBe(savedBoard);
+  });
+
+  it.each(['california', 'maestro', 'staunty'])('shows the default set for a saved %s choice and keeps the board', (removed) => {
+    localStorage.setItem('spot64-piece-set', removed);
+    // Without a saved board, the player had the one that a saved set of an older installation gets.
+    expect(initializeBoardAppearance()).toEqual({ pieceSet: 'satin-wood', boardTheme: 'walnut-maple' });
+    localStorage.setItem('spot64-board-theme', 'slate');
+    expect(initializeBoardAppearance()).toEqual({ pieceSet: 'satin-wood', boardTheme: 'slate' });
+    render(<SettingsScreen />);
+    expect(screen.getByRole('radio', { name: 'Satin Wood Staunton' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Slate' })).toBeChecked();
+    expect(screen.queryByRole('radio', { name: new RegExp(removed, 'i') })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['Firi', 'firi', 'walnut-maple'],
+    ['Graphite', 'satin-wood', 'graphite'],
+  ])('changes only %s for a player whose saved set was removed', (label, pieceSet, boardTheme) => {
+    localStorage.setItem('spot64-piece-set', 'maestro');
+    initializeBoardAppearance();
+    render(<SettingsScreen />);
+    fireEvent.click(screen.getByRole('radio', { name: label }));
+    expect(initializeBoardAppearance()).toEqual({ pieceSet, boardTheme });
   });
 
   it.each([
