@@ -37,8 +37,10 @@ WITHDRAWN_REASON = (
 )
 
 
+# Stored rows only: Spot64 no longer assigns, serves or grades transfer tests. The docstring
+# is part of the published archive and training record schemas.
 class TransferMeasurement(SQLModel, table=True):
-    """A stored transfer test. Spot64 no longer assigns, serves or grades them."""
+    """One assigned unseen transfer exercise for a cohort member and skill."""
 
     __table_args__ = (
         UniqueConstraint(
