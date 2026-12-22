@@ -14,6 +14,7 @@ from pydantic import ValidationError
 from spot64.content.endgames.curated import ENDGAME_PUZZLES
 from spot64.content.famous_games.curated import FAMOUS_GAMES
 from spot64.content.openings.curated import OPENING_FAMILIES
+from spot64.content.puzzle_practice import THEME_SKILLS
 from spot64.content.tactics.curated import TACTICS_PUZZLES
 from spot64.explanations.concepts import Concept as NarratorTerm
 from spot64.learning.concept_graph import (
@@ -25,6 +26,7 @@ from spot64.learning.concept_graph import (
     parse_concept_graph,
 )
 from spot64.learning.diagnosis.taxonomy.seeds import SEED_CODES
+from spot64.learning.diagnosis.trust import TRUSTED_CODES
 from spot64.learning.evaluation.lichess_themes import FIXTURES as THEME_SAMPLE_DIR
 
 ID_RECORD = Path(__file__).resolve().parents[1] / "fixtures" / "concept_graph_ids.json"
@@ -78,12 +80,64 @@ def test_shipped_graph_validates() -> None:
 
 
 @pytest.mark.parametrize(
-    ("field", "value"), [("format", "concept-graph/2"), ("version", "1.0"), ("extra", 1)]
+    ("field", "value"), [("format", "concept-graph/1"), ("version", "1.0"), ("extra", 1)]
 )
 def test_graph_document_shape_is_enforced(field: str, value: object) -> None:
     data = graph_data()
     data[field] = value
     rejects(data, field)
+
+
+# --- Practice ------------------------------------------------------------------------------
+
+
+def test_daily_puzzles_practise_the_visible_diagnoses_through_the_graph() -> None:
+    assert THEME_SKILLS == {
+        "hangingPiece": {"board_awareness.hanging_piece", "threat_processing.missed_capture"},
+        "mateIn1": {"threat_processing.missed_check"},
+        "defensiveMove": {"threat_processing.missed_direct_threat"},
+        "fork": {"tactics.fork.knight"},
+    }
+
+
+def test_every_visible_diagnosis_has_a_practice_theme_or_a_reason_for_none() -> None:
+    graph = load_concept_graph()
+    practised = frozenset[str]().union(*graph.practised_codes().values())
+    unpractised = {entry.term for entry in graph.practice.unpractised}
+    assert practised | unpractised >= TRUSTED_CODES
+
+
+@pytest.mark.parametrize(
+    "change,message",
+    [
+        ({"term": "endgame"}, "'endgame' is not a linked puzzle theme"),
+        ({"concepts": ["no_such_concept"]}, "unknown or retired concept 'no_such_concept'"),
+        ({"concepts": ["checkmate"]}, "already links to concept 'checkmate'"),
+        ({"concepts": []}, "concepts"),
+        ({"term": "defensiveMove"}, "Duplicate practice theme ID 'defensiveMove'"),
+    ],
+)
+def test_a_practice_theme_adds_a_known_concept_to_a_linked_tag(
+    change: dict[str, Any], message: str
+) -> None:
+    data = graph_data()
+    data["practice"]["themes"][0].update(change)
+    rejects(data, message)
+
+
+@pytest.mark.parametrize(
+    "term,message",
+    [
+        ("threat_processing.missed_check", "has a practice theme"),
+        ("threat_processing.typo", "is not a diagnosis code"),
+    ],
+)
+def test_an_unpractised_code_is_a_diagnosis_without_a_practice_theme(
+    term: str, message: str
+) -> None:
+    data = graph_data()
+    data["practice"]["unpractised"][0]["term"] = term
+    rejects(data, message)
 
 
 # --- Identity ------------------------------------------------------------------------------
