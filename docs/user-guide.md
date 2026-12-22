@@ -101,7 +101,7 @@ In every set, each piece's visible outline sits centred in its square while keep
 
 ### Endgame tables
 
-Endgame tables give the exact result of positions with few pieces. Spot64 includes positions with up to four pieces. In the desktop app, go to **Settings → Endgame tables** to add positions with five pieces. The download is 934 MiB and needs a little extra free space. It only starts when you choose **Download five-piece tables**.
+Endgame tables give the exact result of positions with few pieces. Spot64 includes positions with up to four pieces. In the desktop app, go to **Settings → Endgame tables** to add positions with five pieces. The download is 934 MiB and needs a little extra free space. It only starts when you choose **Download five-piece tables**. When some of the files are already installed, Settings shows how much is left to download.
 
 You can leave Settings while it downloads. **Cancel** keeps the files that passed the check; choosing **Download five-piece tables** again picks up from there. Use **Remove five-piece tables** and confirm to free the space. This does not remove the included tables, and resetting learning progress or deleting player data does not remove the download. Drills from five-piece endings that the tables graded pause until you download the tables again.
 

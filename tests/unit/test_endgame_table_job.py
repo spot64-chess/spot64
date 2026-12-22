@@ -341,12 +341,15 @@ def test_start_and_cancel_do_not_wait_for_installed_file_verification(
     verify = tablebase.VerificationStamps.verify
 
     def slow_verify(
-        stamps: tablebase.VerificationStamps, path: Path, entry: tablebase.ManifestEntry
+        stamps: tablebase.VerificationStamps,
+        path: Path,
+        entry: tablebase.ManifestEntry,
+        stop: threading.Event | None = None,
     ) -> bool:
         if path == existing:
             verifying.set()
             allow_verify.wait(5)
-        return verify(stamps, path, entry)
+        return verify(stamps, path, entry, stop)
 
     monkeypatch.setattr(tablebase.VerificationStamps, "verify", slow_verify)
     with ThreadPoolExecutor() as executor:
@@ -461,9 +464,11 @@ def test_stamps_skip_unchanged_files_and_recheck_changed_files(
     checked = []
     real_check = tablebase.file_matches
 
-    def verify(path: Path, entry: tablebase.ManifestEntry) -> bool:
+    def verify(
+        path: Path, entry: tablebase.ManifestEntry, stop: threading.Event | None = None
+    ) -> bool:
         checked.append(path.name)
-        return real_check(path, entry)
+        return real_check(path, entry, stop)
 
     monkeypatch.setattr(tablebase, "file_matches", verify)
     unchanged = tablebase.open_tables([tmp_path], stamp_directory=tmp_path)
@@ -481,6 +486,43 @@ def test_stamps_skip_unchanged_files_and_recheck_changed_files(
     assert checked == [name]
     assert changed.rejected == (frozenset() if change == "mtime" else {name})
     changed.close()
+
+
+def test_a_stopped_check_keeps_the_stamps_of_the_files_it_finished(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first, second = sorted(NAMES)[:2]
+    for name in (first, second):
+        (tmp_path / name).write_bytes((SOURCE / name).read_bytes())
+    stop = threading.Event()
+    read = []
+    real_check = tablebase.file_matches
+
+    def quit_after_the_first(
+        path: Path, entry: tablebase.ManifestEntry, stop: threading.Event | None = None
+    ) -> bool:
+        read.append(path.name)
+        matches = real_check(path, entry, stop)
+        assert stop is not None
+        stop.set()
+        return matches
+
+    with monkeypatch.context() as patched:
+        patched.setattr(tablebase, "file_matches", quit_after_the_first)
+        with pytest.raises(tablebase.CheckStopped):
+            tablebase.open_tables([tmp_path], stamp_directory=tmp_path, stop=stop)
+    assert read == [first, second]
+    # The next start reads only the file the stopped check had not finished.
+    read.clear()
+    monkeypatch.setattr(
+        tablebase,
+        "file_matches",
+        lambda path, entry, stop=None: read.append(path.name) or real_check(path, entry, stop),
+    )
+    reopened = tablebase.open_tables([tmp_path], stamp_directory=tmp_path)
+    assert read == [second]
+    assert reopened.verified == {first, second}
+    reopened.close()
 
 
 def test_browser_has_no_table_job_routes(monkeypatch: pytest.MonkeyPatch) -> None:

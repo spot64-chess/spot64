@@ -49,6 +49,7 @@ it('downloads only on demand, shows streamed progress, and can resume after canc
   render(<EndgameTablesPanel />);
   const start = await screen.findByRole('button', { name: 'Download five-piece tables' });
   expect(apiFetch).toHaveBeenCalledTimes(1);
+  expect(screen.getByText(/^Download size: 934 MiB\./)).toBeVisible();
   fireEvent.click(start);
   const bar = await screen.findByRole('progressbar', { name: 'Downloading tables' });
   expect(bar).toHaveAttribute('aria-valuetext', '12 of 220 files · 23.0 MB of 979.0 MB · 2.0 MB/s');
@@ -59,6 +60,7 @@ it('downloads only on demand, shows streamed progress, and can resume after canc
   expect(screen.getByText('Positions with 5 pieces: incomplete (4 of 110 endings).')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Download five-piece tables' })).toBeVisible();
   expect(screen.getByText('Download cancelled. Files that passed the check were kept.')).toBeVisible();
+  expect(screen.getByText(/^Left to download: 915 MiB\./)).toBeVisible();
 });
 
 it('keeps files when confirmation is dismissed and removes them only after confirmation', async () => {
