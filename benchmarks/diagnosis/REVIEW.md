@@ -1,32 +1,15 @@
-# Phase 1a Exit Criterion — Blind Review
+# Blind review of diagnoses
 
-Source §28's Phase 1a exit criterion requires: "blind review confirms the
-diagnoses at the §8.10 agreement threshold." This is a qualitative judgment
-that cannot be fully automated — it requires an independent human coach,
-distinct from the implementer, reviewing generated diagnoses without seeing
-the pipeline's own labels first (a "blind" review).
+Two independent coaches name the main mistake in a set of real positions without seeing Spot64's label. The [protocol](../../docs/evaluation/blind-review.md) fixes the positions, the choices, the measure and the threshold: a mean agreement of at least 70% for each mistake type.
 
 ## Status: PENDING
 
-No independent human coach review has been performed yet. The CLI
-(`spot64-cli analyse`) produces ranked, `§7.7`-verified `LessonSpec`
-instances from the `benchmarks/fixtures/*.pgn` corpus and reports recurring
-weaknesses (the same `skill_id` across multiple games), but a human coach
-has not independently confirmed diagnosis quality against the §8.10
-agreement threshold.
+No coach has answered anything yet. Complete this section when both have finished, whichever way the result falls. Until then, no page may say that coaches have confirmed Spot64's diagnoses.
 
-This file is the tracked mechanism for that sign-off. Replace this section
-with the reviewer's name, date, sample reviewed, and confirmation once the
-blind review is performed; do not treat the Phase 1a exit criterion as
-satisfied until this section is updated.
+- Reviewed by (names only with consent): (pending)
+- Dates: (pending)
+- Positions answered by both: (pending)
+- Types that meet the threshold: (pending)
+- Types below it, with the issue for each: (pending)
 
-- Reviewed by: (pending)
-- Date: (pending)
-- Sample: (pending)
-- Agreement threshold met: (pending)
-
-An interim [Lichess puzzle-theme agreement proxy](../../docs/evaluation/lichess-theme-agreement.md)
-compares the normal owner-side diagnosis of real setup blunders with independent-source,
-partly algorithmic puzzle themes. Its frozen sample, mapping and recorded-engine offline
-report provide informational agreement measurements, not coach validation or evidence of
-learning efficacy. The blind independent coach review above remains **PENDING**.
+An interim [Lichess puzzle-theme agreement proxy](../../docs/evaluation/lichess-theme-agreement.md) compares Spot64's diagnoses of puzzle blunders with puzzle themes that are partly algorithmic. It is not a coach's view.
