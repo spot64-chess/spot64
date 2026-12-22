@@ -93,6 +93,24 @@ Recorded on 2026-12-22 on an Apple silicon Mac, at commit `bc9873e6`, which cont
 | `threat_processing.missed_check` | 108 | 22 | 46 | 130 | 0.831 | 0.757 to 0.886 | pass |
 | `threat_processing.missed_direct_threat` | 366 | 53 | 153 | 419 | 0.874 | 0.838 to 0.902 | pass |
 
+### Two types Spot64 doesn't show
+
+Spot64 also has detectors for pins and overloaded defenders. They failed the gate with [Stockfish 19](real-game-diagnosis.md#tactics-holdout), so players never see them. The protocol didn't ask for them, and nothing is decided here, but the recordings can score them by the same rule. They fail as clearly on the shipped engines.
+
+Stockfish 18, judged by Stockfish 18:
+
+| Mistake type | TP | FP | FN | Support | Precision | 95% interval | Gate |
+|---|---:|---:|---:|---:|---:|---|---|
+| `tactics.pin` | 8 | 123 | 6 | 131 | 0.061 | 0.031 to 0.116 | below precision threshold |
+| `tactics.overloaded_defender` | 3 | 201 | 5 | 204 | 0.015 | 0.005 to 0.042 | below precision threshold |
+
+Caissa 2.0, judged by Stockfish 18:
+
+| Mistake type | TP | FP | FN | Support | Precision | 95% interval | Gate |
+|---|---:|---:|---:|---:|---:|---|---|
+| `tactics.pin` | 8 | 152 | 6 | 160 | 0.050 | 0.026 to 0.096 | below precision threshold |
+| `tactics.overloaded_defender` | 5 | 269 | 6 | 274 | 0.018 | 0.008 to 0.042 | below precision threshold |
+
 ### What the choice of reference changes
 
 These tables decide nothing. They repeat the two above with Caissa 2.0 as the judge.

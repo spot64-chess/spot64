@@ -318,7 +318,7 @@ Not every good move earns credit. Unsupported, untrusted, retired or incomplete 
 
 Before a database migration, save both a **player archive** ([Settings](#save-and-restore-your-record)) and a **database-file copy**. Stop Spot64 before copying SQLite so the backup is consistent; keep the copy outside the live data directory. The player archive preserves owned progress and credit/hint provenance, while the database copy also preserves shared data. Keep the matching application version and verify the recovery path on a disposable copy before touching your working database.
 
-The desktop app refuses to downgrade a live database. Preserve the database, player archive and matching application version before attempting recovery. A restored pre-upgrade copy contains none of the games, practice or settings changes made after that copy was taken.
+The desktop app refuses to downgrade a live database, and a release from before Stockfish 18 became the default can't start on data made by a newer install. Preserve the database, player archive and matching application version before attempting recovery. A restored pre-upgrade copy contains none of the games, practice or settings changes made after that copy was taken.
 
 ### When a mistake says provisional
 

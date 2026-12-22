@@ -74,6 +74,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Debug builds of the desktop app can be controlled from the same computer ([how](docs/desktop-control.md)); release builds do not contain this code.
 - For contributors: `scripts/desktop-scenarios.py` runs launch, screen, window-size and move scenarios on a debug build of the desktop app in a new data folder, and keeps pictures, every answer, the platform and the build commit as evidence ([how](docs/desktop-control.md#scenarios)).
 - For contributors, a [protocol](docs/evaluation/blind-review.md) and offline booklets for a blind review, in which two independent coaches name the main mistake in 385 real positions without seeing what Spot64 says. No coach has answered yet.
+- The README says how often Spot64 is right about a mistake, with a kind it shows and one it doesn't, and [the measurements](docs/evaluation/engine-gate.md#results) now include the two tactics that failed.
 
 ### Changed
 

@@ -10,6 +10,8 @@
 
 **[Download the desktop app](https://github.com/spot64-chess/spot64/releases/latest)** for macOS (Apple silicon), Windows or Linux. Read [Get started](https://spot64.com/docs/getting-started) first: the installers are not operating-system signed, and it shows how to check yours.
 
+**Spot64 names a kind of mistake only after measuring how often it is right about it in real games.** Over 200 games, with the engine new installs use, it was right about a hanging piece 86% of the time (251 findings) and about a missed check 95% of the time (118). It was right about pins 6% of the time (131), so it doesn't show them. "Right" means that a deep engine search agrees, not that a coach does. [See every figure and how it was measured](docs/evaluation/engine-gate.md#results).
+
 ## See Spot64 in action
 
 ![Today shows the next recommended training step and the latest analysed game.](assets/screenshot-today.png)
