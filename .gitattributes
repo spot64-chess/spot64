@@ -6,3 +6,7 @@ tests/fixtures/factors/sf11_trace.json text eol=lf
 tests/fixtures/factors/sf11_comparison.json text eol=lf
 tests/fixtures/factors/sf11_comparison.md text eol=lf
 tests/fixtures/factors/seg_reference.json.gz binary
+# The engine gate's manifest pins these files by digest.
+benchmarks/diagnosis/engine_gate/*.json text eol=lf
+benchmarks/diagnosis/engine_gate/*.pgn text eol=lf
+benchmarks/diagnosis/engine_gate/*.json.gz binary
