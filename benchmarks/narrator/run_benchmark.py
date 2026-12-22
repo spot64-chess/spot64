@@ -53,9 +53,9 @@ from chess_lesson_spec import Diagnosis, Explanation
 
 from benchmarks.stored import refuse_stored
 from spot64.explanations import assembly
+from spot64.explanations.move_text import SAN_TOKEN
 from spot64.explanations.slots import slot_names
 from spot64.explanations.validator import (
-    _SAN_TOKEN,
     GroundedExplanationContext,
     GroundedExplanationValidationError,
     _ClaimEvidence,
@@ -600,7 +600,7 @@ def _parses(board: chess.Board, san: str) -> bool:
     return True
 
 
-_SAN_TOKEN_RE = re.compile(_SAN_TOKEN)
+_SAN_TOKEN_RE = re.compile(SAN_TOKEN)
 
 
 def _claim_slots(claim: Any, context: GroundedExplanationContext) -> list[dict[str, Any]]:

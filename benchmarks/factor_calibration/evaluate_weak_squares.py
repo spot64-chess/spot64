@@ -10,6 +10,7 @@ from collections import Counter, defaultdict
 from contextlib import closing
 from io import StringIO
 from pathlib import Path
+from typing import Any
 
 import chess
 
@@ -33,18 +34,24 @@ CASES = Path(__file__).with_name("weak-square-cases.json")
 READINGS = Path(__file__).with_name("weak-square-book-readings.tsv")
 
 
-def check_digest(path, observed):
+def check_digest(path: Path, observed: str) -> None:
     if observed != INPUT_SHA256[path]:
         raise ValueError(f"{path} differs from the original group 25 inputs (SHA-256 {observed})")
 
 
-def pinned_text(root, path):
+def pinned_text(root: Path, path: Path) -> str:
     data = (root / path).read_bytes()
     check_digest(path, hashlib.sha256(data).hexdigest())
     return data.decode("utf-8")
 
 
-def select_positions(assignments, games, family_split, reviewed):
+def select_positions(
+    assignments: dict[str, dict[str, str]],
+    games: dict[int, set[int]],
+    family_split: dict[int, tuple[int, str]],
+    reviewed: set[int],
+) -> tuple[list[tuple[dict[str, str], int, int]], Counter[str]]:
+    """The selected positions, each with its family and earliest game, and the counts."""
     reviewed_families = {family_split[g][0] for pid in reviewed for g in games[pid]}
     seen = set()
     selected = []
@@ -76,7 +83,9 @@ def select_positions(assignments, games, family_split, reviewed):
     return selected, counts
 
 
-def read_case(db, row, family, game_id):
+def read_case(
+    db: sqlite3.Connection, row: dict[str, str], family: int, game_id: int
+) -> dict[str, Any]:
     pid = int(row["position_id"])
     fen, score, uci, san, depth = db.execute(
         """SELECT fen, cp_white, pv_uci, pv_san, depth FROM positions
@@ -124,7 +133,7 @@ def read_case(db, row, family, game_id):
     }
 
 
-def evaluate(root):
+def evaluate(root: Path) -> dict[str, Any]:
     assignments = {
         r["position_id"]: r for r in csv.DictReader(StringIO(pinned_text(root, ASSIGNMENTS)))
     }
@@ -149,7 +158,7 @@ def evaluate(root):
             json.loads(config) for (config,) in db.execute("SELECT config FROM engine_settings")
         )
         check_digest(Path("registry.sqlite"), hashlib.sha256(db.serialize()).hexdigest())
-        games = defaultdict(set)
+        games: defaultdict[int, set[int]] = defaultdict(set)
         for pid, gid in db.execute(
             "SELECT before_id, game_id FROM notes UNION SELECT after_id, game_id FROM notes"
         ):
@@ -184,7 +193,7 @@ def evaluate(root):
     return {"provenance": provenance, "engine": engine, "selection": dict(counts), "cases": cases}
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dataset", type=Path)
     args = parser.parse_args()

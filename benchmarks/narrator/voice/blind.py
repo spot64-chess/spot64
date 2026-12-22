@@ -108,7 +108,7 @@ def join(key: dict[str, Row], judgements: list[Row]) -> list[Row]:
         raise ValueError("the key must map each item id to its fields")
     if not isinstance(judgements, list) or not all(isinstance(j, dict) for j in judgements):
         raise ValueError("the judgements must be a list of objects, one per item")
-    ids = [j.get("id") for j in judgements]
+    ids: list[Any] = [j.get("id") for j in judgements]
     bad_ids = [i for i in ids if not isinstance(i, str)]
     if bad_ids:
         raise ValueError(f"judgement ids must be strings, not {bad_ids[:3]!r}")

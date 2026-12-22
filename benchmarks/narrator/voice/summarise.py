@@ -200,7 +200,8 @@ def repeating(rows: list[Row], tests: dict[str, list[tuple[str, str]]]) -> int:
 
 
 def fallback_share(rows: list[Row]) -> float:
-    return sum(r["fallback_sentences"] for r in rows) / sum(r["sentences"] for r in rows)
+    share: float = sum(r["fallback_sentences"] for r in rows) / sum(r["sentences"] for r in rows)
+    return share
 
 
 def code_metrics_7_8() -> str:
@@ -317,15 +318,16 @@ def sampling(options: Row) -> str:
 
 def heldout_table() -> str:
     by_cell = group(SETS["run9"].joined(), lambda r: r["cell"])
-    rows = []
+    rows: list[list[str]] = []
     for cell in sorted(by_cell):
         rs = by_cell[cell]
         records = read_jsonl(RESULTS / "run9" / f"run9-{cell}.jsonl")
         first = cell_settings(cell, records)
+        model: str = first["model"]
         rows.append(
             [
                 cell.split("-")[0],
-                CELL_MODEL.get(first["model"], first["model"]),
+                CELL_MODEL.get(model, model),
                 sampling(first["options"]),
                 "yes" if first["own"] else "no",
                 with_interval(faithful(rs), len(rs)),

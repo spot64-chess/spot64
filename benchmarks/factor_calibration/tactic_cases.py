@@ -8,6 +8,7 @@ import sqlite3
 from contextlib import closing
 from io import StringIO
 from pathlib import Path
+from typing import Any
 
 import chess
 
@@ -27,7 +28,7 @@ CASES = {
 }
 
 
-def record(dataset: Path) -> dict:
+def record(dataset: Path) -> dict[str, Any]:
     groups = {
         int(row["position_id"]): int(row["component"])
         for row in csv.DictReader(StringIO(pinned_text(dataset, ASSIGNMENTS)))

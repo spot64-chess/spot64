@@ -74,7 +74,9 @@ def cmd_run(args: argparse.Namespace) -> None:
     print(f"wrote {count} records to {out}")
 
 
-def write_set(items: list[list[dict]], key: dict, out: Path, key_out: Path, name: str) -> None:
+def write_set(
+    items: list[list[blind.Row]], key: dict[str, blind.Row], out: Path, key_out: Path, name: str
+) -> None:
     """Items into ``out``, the key into ``key_out``, which must lie outside ``out``."""
     refuse_results(out)
     refuse_results(key_out)

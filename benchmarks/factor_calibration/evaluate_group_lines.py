@@ -10,6 +10,7 @@ from collections import defaultdict
 from contextlib import closing
 from io import StringIO
 from pathlib import Path
+from typing import Any
 
 import chess
 
@@ -28,7 +29,7 @@ from .record_positions import config_sha256
 from .replay_reviewed_fit import verify_boards
 
 
-def evaluate(dataset: Path) -> dict:
+def evaluate(dataset: Path) -> dict[str, Any]:
     assignments = {
         row["position_id"]: row
         for row in csv.DictReader(StringIO(pinned_text(dataset, ASSIGNMENTS)))
@@ -41,7 +42,7 @@ def evaluate(dataset: Path) -> dict:
     reviewed = set(
         map(int, re.findall(r"Book annotation</b> · Position (\d+)", pinned_text(dataset, PACKET)))
     )
-    reports = [
+    reports: list[dict[str, Any]] = [
         dict(
             group=g,
             positions=0,
@@ -52,9 +53,9 @@ def evaluate(dataset: Path) -> dict:
         )
         for g in range(56)
     ]
-    matched_families = [set() for _ in reports]
-    separate_families = [set() for _ in reports]
-    position_families = defaultdict(set)
+    matched_families: list[set[int]] = [set() for _ in reports]
+    separate_families: list[set[int]] = [set() for _ in reports]
+    position_families: defaultdict[int, set[tuple[int, str] | None]] = defaultdict(set)
     uri = (dataset / "registry.sqlite").resolve().as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True)) as db:
         db.execute("BEGIN")
