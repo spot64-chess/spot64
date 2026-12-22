@@ -140,11 +140,16 @@ describe('restoring a player archive', () => {
     expect(sent).not.toHaveBeenCalled();
   });
 
-  it('says when this app has no key for the archive, without sending it', async () => {
-    localStorage.clear();
+  it.each([
+    ['no player', null],
+    ['another player', 'anna'],
+  ])('says at once when this app has no key for the archive, with %s open', async (_, open) => {
+    if (open === null) localStorage.clear();
     render(<RecordFiles />);
     await choose('Restore a player archive…', archiveOf('ben'));
     expect(area('Player archive').getByRole('alert')).toHaveTextContent('Restore it in the app or browser that saved it.');
+    expect(screen.queryByRole('button', { name: 'Restore and switch player' })).not.toBeInTheDocument();
+    expect(localStorage.getItem('spot64_player_id')).toBe(open);
     expect(sent).not.toHaveBeenCalled();
   });
 
