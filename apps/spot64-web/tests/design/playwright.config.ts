@@ -12,12 +12,17 @@ const port = Number(process.env.SCREENS_PORT ?? 8064);
 const desktop = { width: 1440, height: 900 };
 const phone = { width: 390, height: 844 };
 const photos = Boolean(process.env.SCREENS_SET);
+// GitHub cancels a CI job at 30 minutes and keeps no log of it, so a stalled run must end first;
+// stalled.ts then names the test. The UI access job (UI_PROJECTS) makes two runs, which take up to
+// 13 minutes together, and the other jobs make one. A local run may cover every project: no limit.
+const limitMinutes = process.env.GITHUB_ACTIONS ? (process.env.UI_PROJECTS ? 12 : 24) : 0;
 
 export default defineConfig({
   testDir: '.',
   workers: 1,
   timeout: 120_000,
-  reporter: 'list',
+  globalTimeout: limitMinutes * 60_000,
+  reporter: [['list'], ['./stalled.ts']],
   outputDir: '../../test-results/design',
   use: {
     baseURL: `http://127.0.0.1:${port}`,
