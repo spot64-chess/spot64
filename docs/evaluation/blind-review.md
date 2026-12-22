@@ -68,10 +68,10 @@ Every row is published, whichever way it falls, and `benchmarks/diagnosis/REVIEW
 uv run python -m benchmarks.diagnosis.blind_review prepare FOLDER
 ```
 
-writes `coach-A` and `coach-B`, one folder for each coach. The coach opens a booklet in a browser, which keeps the answers, and presses **Save answers** at the end. The page then saves one file per booklet. When both coaches have finished:
+writes `coach-A` and `coach-B`, one folder for each coach, and `key.json`. The key holds the labels, the commit they come from and the digest of the recording, and stays with whoever runs the review. The command refuses to run with uncommitted changes in `src` or `benchmarks`. The coach opens a booklet in a browser, which keeps the answers, and presses **Save answers** at the end. The page then saves one file per booklet. When both coaches have finished:
 
 ```sh
 uv run python -m benchmarks.diagnosis.blind_review score FOLDER ANSWER_FILES...
 ```
 
-prints the report. It refuses a file that is incomplete, answers another booklet or comes twice.
+prints the report from the key and the answers alone, so a later change to Spot64 can't change the sample or a label. It refuses a changed key, and a file that is incomplete, comes twice or answers booklets made from another sample.
