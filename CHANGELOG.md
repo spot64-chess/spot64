@@ -115,6 +115,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- For contributors, a CI run of the UI access, picture or layout checks that stalls now ends before the job's time limit, and its log names the test and the step it was in, instead of being cancelled without a log.
 - In the desktop app, the licence and notice links under **Settings → About and licences** open the file in a reader over Settings, in the app's theme, instead of replacing the app in its window with no way back. **Back to Settings**, the close button, Escape or a click outside the reader returns to the link; links between the bundled files stay in the reader, and a link to a website shows its address.
 - In the desktop app, a Ctrl, Cmd, Shift, Alt or middle click on a link to another screen opens that screen in place, instead of reloading the whole app at the link's address; the desktop app has no tabs to open it in.
 - While a lesson pack with units is being checked, **Library → Community lesson packs** says a unit's checkpoint positions are not checked yet, instead of "0 of N confirmed", which read as if every position had failed ([lesson packs](docs/lesson-packs.md#format-3-units-and-checkpoints)).
