@@ -127,7 +127,7 @@ Player-derived records participate in export, import, and deletion. Deletion is 
 
 The analysis engine is any compatible UCI or XBoard engine selected by an engine profile
 (`SPOT64_ENGINE_CONFIG`); source installations without one use Stockfish from
-`SPOT64_STOCKFISH_PATH`. Fresh desktop and Docker installations use Caissa for
+`SPOT64_STOCKFISH_PATH`. Fresh desktop and Docker installations use Stockfish 18 for
 analysis and Arasan for the bot ladder; existing installations retain their
 engine choice. Configuration, stored line fields, cache identity, per-feature
 engine requirements and a measured engine comparison are in [Analysis engines](engines.md).

@@ -46,7 +46,7 @@ The first release is `0.1.0`; [Compatibility](about.md#compatibility) states its
 
 ### Operational and privacy boundaries
 
-- Analysis and bot-ladder engines can be selected with separate profiles. Interactive and batch analysis use separate engine pools; a different ladder engine gets its own pool. New desktop and Docker installations use Caissa for analysis and Arasan for the ladder, while existing installations keep their engine choice.
+- Analysis and bot-ladder engines can be selected with separate profiles. Interactive and batch analysis use separate engine pools; a different ladder engine gets its own pool. New desktop and Docker installations use Stockfish 18 for analysis and Arasan for the ladder, while existing installations keep their engine choice.
 - Analysis beyond a player’s daily admission quota is queued fairly instead of silently discarded.
 - Player-reachable game, play-session, position, analysis-job, and attempt paths are authorized by bearer-token ownership.
 - Missing, malformed, ownerless, and non-owned resources use the same not-found surface.
@@ -68,7 +68,7 @@ The first release is `0.1.0`; [Compatibility](about.md#compatibility) states its
 | React web application | Renders Today, onboarding, play, review, training, puzzles, profile, Library and linked-student coach screens. |
 | FastAPI application | Owns HTTP contracts, identity checks, lifecycle operations, and application orchestration; optionally serves the built web client. |
 | SQLite and migrations | Persist player, game, analysis, lesson, review, puzzle, onboarding, goal, streak and pattern-target records locally. |
-| Chess engines | Supply opponent moves and authoritative analysis through configurable engine profiles: Stockfish in a source run and on installs upgraded from 1.x; Caissa for analysis and Arasan for bot moves on fresh Docker and desktop installs ([which engines an install uses](engines.md#which-engines-an-install-uses)). |
+| Chess engines | Supply opponent moves and authoritative analysis through configurable engine profiles: Stockfish in a source run; Stockfish 18 for analysis and Arasan for bot moves on fresh Docker and desktop installs; existing installs keep theirs ([which engines an install uses](engines.md#which-engines-an-install-uses)). |
 | LessonSpec | Carries a renderer-independent lesson from the learning engine to a board client. |
 | Optional providers | Maia supplies an operator-provisioned human-like opponent; an optional LLM can verbalize already-verified analysis. |
 

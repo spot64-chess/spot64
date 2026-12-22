@@ -1,6 +1,6 @@
 # Analysis engines
 
-Spot64 analyses with one UCI engine selected by configuration. The Docker image and desktop app bundle Stockfish 18, Caissa 2.0, Arasan 26.1 and a separate Stockfish 11 for coaching. An installation with no database yet uses Caissa for analysis and Arasan for the bot ladder; a pre-existing database without an engine record uses Stockfish ([Which engines an install uses](#which-engines-an-install-uses)). A source checkout uses Stockfish on `PATH`. Other open-source UCI engines can replace these for analysis, review, hints, lessons and narrator evidence without a code change, subject to their capabilities.
+Spot64 analyses with one UCI engine selected by configuration. The Docker image and desktop app bundle Stockfish 18, Caissa 2.0, Arasan 26.1 and a separate Stockfish 11 for coaching. An installation with no database yet uses Stockfish 18 for analysis and Arasan for the bot ladder; a pre-existing database without an engine record uses Stockfish ([Which engines an install uses](#which-engines-an-install-uses)). A source checkout uses Stockfish on `PATH`. Other open-source UCI engines can replace these for analysis, review, hints, lessons and narrator evidence without a code change, subject to their capabilities.
 
 ## Bundled engines
 
@@ -12,9 +12,9 @@ executable ([THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)).
 
 | Engine | Role | Network | Docker image | Desktop resources |
 | --- | --- | --- | --- | --- |
-| Stockfish 18 (GPL-3.0) | alternate analysis and bot engine | two NNUE files, embedded | `/usr/local/bin/stockfish` | `stockfish/stockfish[.exe]` |
+| Stockfish 18 (GPL-3.0) | analysis; bot engine of installs from before Arasan | two NNUE files, embedded | `/usr/local/bin/stockfish` | `stockfish/stockfish[.exe]` |
 | Stockfish 11 (GPL-3.0-or-later) | checks the reviewed coaching group | classical evaluation | `/usr/local/bin/stockfish11` | `stockfish/stockfish11[.exe]` |
-| Caissa 2.0 (MIT) | analysis | `eval-ml-8-152B-spsa.pnn`, embedded through `EVALFILE` | `/usr/local/bin/caissa` | `caissa/caissa[.exe]` |
+| Caissa 2.0 (MIT) | alternate analysis | `eval-ml-8-152B-spsa.pnn`, embedded through `EVALFILE` | `/usr/local/bin/caissa` | `caissa/caissa[.exe]` |
 | Arasan 26.1 (MIT) | bot ladder | `arasanv8-20261005.nnue`, loaded from the executable's directory | `/usr/local/lib/arasan/arasan` | `arasan/arasan[.exe]` next to the `.nnue` |
 
 The board uses the selected analysis engine for the score and every displayed move. Stockfish 11 supplies a separate assessment on demand. Source installations can build the pinned archive with the commands in [Third-party notices](../THIRD_PARTY_NOTICES.md#stockfish-11-coaching-sidecar) and install the executable as `stockfish11` on `PATH`, or set `SPOT64_COACH_STOCKFISH_PATH` to its full path.
@@ -27,7 +27,7 @@ Each package carries one profile for each permissive engine (sources in
 `engines/` among its resources, with `binary_path` rewritten to the engine
 beside them (`../caissa/caissa[.exe]`).
 
-**Provisional score scale.** `caissa.toml` sets no `score_scale`, so an install using Caissa reads its centipawns as Stockfish's. Win percentages and the 150 cp mistake threshold therefore use a provisional scale until calibration is established.
+**Provisional score scale.** `caissa.toml` sets no `score_scale`, so an install using Caissa reads its centipawns as Stockfish's. Win percentages and the 150 cp mistake threshold therefore use a provisional scale until calibration is established. New installs analyse with Stockfish for this reason, until Caissa passes the diagnosis precision gate on its own.
 
 ### Which component judges a move
 
@@ -52,14 +52,16 @@ in the image, `spot64.db.engines.toml` in the desktop data folder):
 
 | At first start | Recorded | Analysis | Bot ladder |
 | --- | --- | --- | --- |
-| no database yet (a fresh install) | `engines = "bundled"` | Caissa | Arasan |
-| a database already there | `engines = "stockfish"` | Stockfish | Stockfish |
+| no database yet (a fresh install) | `engines = "stockfish-arasan"` | Stockfish 18 | Arasan |
+| a database already there | `engines = "stockfish"` | Stockfish 18 | Stockfish 18 |
+
+Installs made while Caissa was the analysis default hold `engines = "bundled"`: Caissa for analysis and Arasan for the bot ladder.
 
 Every later start reads the record, so an update never changes an install's
 engines: games under way, bot sessions (each plays only under the ladder it
 started with) and stored analysis keep the engine they were made with.
 
-To switch an install, stop it and edit the record (`"bundled"` or
+To switch an install, stop it and edit the record (`"stockfish-arasan"`, `"bundled"` or
 `"stockfish"`); in the desktop app the record is the only switch, because
 the shell starts its server with a cleared environment. In a source run or the
 image, `SPOT64_ENGINE_CONFIG` or `SPOT64_LADDER_ENGINE_CONFIG` set explicitly
