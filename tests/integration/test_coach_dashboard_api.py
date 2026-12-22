@@ -135,7 +135,10 @@ def test_coach_dashboard_aggregates_linked_student_public_contracts(
     assert students[0]["strength"]["puzzle_provisional"] is True
     assert students[0]["strength"]["bot_cohorts"] == []
     detail = detail_response.json()
-    assert detail.pop("recurrence") == recurrence_response.json()
+    # Mistake rates link to the student's own moves, so the coach's report has none.
+    student_recurrence = recurrence_response.json()
+    del student_recurrence["mistake_rates"]
+    assert detail.pop("recurrence") == student_recurrence
     evidence = detail.pop("evidence")
     assert evidence == evidence_response.json()
     assert detail == students[0]

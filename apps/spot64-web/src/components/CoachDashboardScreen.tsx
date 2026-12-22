@@ -75,8 +75,8 @@ function StudentList({ students, onOpen }: { students: CoachStudentSummary[]; on
 
 function StudentSkills({ student }: { student: CoachStudentSummary }) {
   return <Panel title="Skills">
-    <MistakeCounts report={student.patterns} whose="the student's" />
-    <OtherSkills skills={student.skills} report={student.patterns} />
+    <MistakeCounts report={student.patterns} />
+    <OtherSkills skills={student.skills} counted={tooFewGames(student.patterns) ? [] : student.patterns.recent_mistakes.map(mistake => mistake.concept)} />
     <Rules><CountingRules /></Rules>
   </Panel>;
 }

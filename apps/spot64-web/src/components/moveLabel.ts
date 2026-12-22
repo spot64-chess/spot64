@@ -1,7 +1,7 @@
 import type { SkillMoveRead } from '../api/types';
 
 /** "Move 22 as White, Bxe5, against arion_6": a player's move named the way they would find it. */
-export function moveLabel(move: SkillMoveRead): string {
+export function moveLabel(move: Pick<SkillMoveRead, 'move_number' | 'colour' | 'san' | 'opponent'>): string {
   const opponent = move.opponent && move.opponent !== 'Unknown' && move.opponent !== '?' ? `, against ${move.opponent}` : '';
   return `Move ${move.move_number} as ${move.colour === 'white' ? 'White' : 'Black'}, ${move.san}${opponent}`;
 }

@@ -3,16 +3,14 @@ import type { ReactNode } from 'react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ApiClient, getActivePlayerId } from '../api/client';
-import { AppLink } from './AppLink';
 import { DECLARED_LEVEL_LABELS } from './OnboardingCard';
 import { StrengthSummary } from './StrengthSummary';
 import { HabitPanel } from './HabitPanel';
 import { Panel } from './Primitives';
-import { LongList, MeterTable, Rules } from './Study';
-import { PatternRecurrencePanel } from './PatternRecurrencePanel';
-import { lossText, moveLabel, movePath } from './moveLabel';
-import { CountingRules, MistakeCounts, OtherSkills } from './MistakeCounts';
-import { tooFewGames } from './recentMistakes';
+import { MeterTable, Rules } from './Study';
+import { PatternRecurrencePanel, usePatternRecurrence, type RecurrenceSource } from './PatternRecurrencePanel';
+import { OtherSkills } from './MistakeCounts';
+import { MistakeRates } from './MistakeRates';
 import type {
   AccuracyFigure,
   DeclaredLevel,
@@ -22,31 +20,21 @@ import type {
   StrengthRead,
 } from '../api/types';
 
-function SkillsPanel({ progress, patterns, error, onRetry, onNavigate }: {
+function SkillsPanel({ progress, error, onRetry, source, onNavigate }: {
   progress: PlayerProgressReport | null;
-  patterns: PatternsReport | null;
   error: ReactNode | null;
   onRetry: () => void;
+  source: RecurrenceSource;
   onNavigate?: (path: string) => void;
 }) {
-  const frequent = patterns && !tooFewGames(patterns) ? patterns.recent_mistakes.slice(0, 3) : [];
+  const rates = source.report?.mistake_rates;
   return <Panel title="Your skills" className="profile-skills">
+    {source.error ? <div role="alert"><p>Mistakes unavailable: {source.error}</p><button onClick={source.refresh}>Try again</button></div>
+      : !rates ? <p className="ui-loading" role="status">Loading your mistakes…</p>
+        : <MistakeRates report={rates} onNavigate={onNavigate} />}
     {error ? <div role="alert" data-testid="profile-error"><p>Skills unavailable: {error}</p><button onClick={onRetry}>Try again</button></div>
-      : !progress || !patterns ? <p className="ui-loading" role="status">Loading your skills…</p>
-        : <>
-          <MistakeCounts report={patterns} whose="your" />
-          {frequent.map(({ concept, name }) => <section key={concept} className="skill-moves" aria-label={`Where ${name} showed up`}>
-            <h3>Where {name.toLowerCase()} showed up</h3>
-            <LongList items={patterns.skill_moves[concept]} noun="moves" limit={3}>{shown => <ul className="support-list">
-              {shown.map(move => <li key={`${move.game_id}-${move.ply}`}>
-                <AppLink path={movePath(move)} onNavigate={onNavigate}>{moveLabel(move)}</AppLink>
-                {lossText(move.loss) ? <span className="meta"> · {lossText(move.loss)}</span> : null}
-              </li>)}
-            </ul>}</LongList>
-          </section>)}
-          <OtherSkills skills={progress.skills} report={patterns} />
-          <Rules><CountingRules /></Rules>
-        </>}
+      : !progress ? <p className="ui-loading" role="status">Loading your skills…</p>
+        : rates ? <OtherSkills skills={progress.skills} counted={rates.rates.filter(rate => rate.occurrences > 0).map(rate => rate.code)} /> : null}
   </Panel>;
 }
 
@@ -148,6 +136,7 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
   const [insights, setInsights] = useState<ProfileInsightsRead | null>(null);
   const [insightsError, setInsightsError] = useState<ReactNode>(null);
   const [insightsRequest, setInsightsRequest] = useState(0);
+  const recurrence = usePatternRecurrence(playerId);
 
   // Each section loads on its own and shows as soon as its data arrives.
   useEffect(() => {
@@ -208,8 +197,8 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
     <div className="profile-screen working-screen" data-testid="profile-screen">
       <header><p className="eyebrow">Your progress</p><h1>Profile</h1></header>
       <section aria-label="Profile reports" className="profile-sections">
-        <SkillsPanel progress={progress} patterns={patterns} error={progressError ?? patternsError}
-          onRetry={() => { setProgressRequest(value => value + 1); if (patternsError) setPatternsRequest(value => value + 1); }} onNavigate={onNavigate} />
+        <SkillsPanel progress={progress} error={progressError} onRetry={() => setProgressRequest(value => value + 1)}
+          source={recurrence} onNavigate={onNavigate} />
         {patternsError ? <Panel id="recurring-pattern" title="Recurring pattern"><div role="alert"><p>Patterns unavailable: {patternsError}</p>
           <button onClick={() => setPatternsRequest(value => value + 1)}>Try again</button></div></Panel>
           : patterns ? <HabitPanel playerId={playerId} patterns={patterns} onNavigate={onNavigate} />
@@ -223,7 +212,7 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
         </Panel>
         <InsightsPanel insights={insights} error={insightsError} onRetry={() => setInsightsRequest(value => value + 1)} />
       </section>
-      <PatternRecurrencePanel key={playerId} playerId={playerId} practice={patternsError ? 'unavailable'
+      <PatternRecurrencePanel source={recurrence} practice={patternsError ? 'unavailable'
         : patterns ? (patterns.recurring_diagnoses.length ? 'pattern' : 'none') : 'loading'} />
     </div>
   );

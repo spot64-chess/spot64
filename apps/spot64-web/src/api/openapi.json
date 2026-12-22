@@ -5094,6 +5094,238 @@
         "title": "MissionCheckRead",
         "type": "object"
       },
+      "MistakeMove": {
+        "description": "One of the player's own moves where a mistake was found.",
+        "properties": {
+          "colour": {
+            "enum": [
+              "white",
+              "black"
+            ],
+            "title": "Colour",
+            "type": "string"
+          },
+          "counted_on": {
+            "format": "date",
+            "title": "Counted On",
+            "type": "string"
+          },
+          "dated_by": {
+            "enum": [
+              "start",
+              "date",
+              "added"
+            ],
+            "title": "Dated By",
+            "type": "string"
+          },
+          "game_id": {
+            "title": "Game Id",
+            "type": "string"
+          },
+          "loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss"
+          },
+          "move_number": {
+            "title": "Move Number",
+            "type": "integer"
+          },
+          "opponent": {
+            "title": "Opponent",
+            "type": "string"
+          },
+          "ply": {
+            "title": "Ply",
+            "type": "integer"
+          },
+          "san": {
+            "title": "San",
+            "type": "string"
+          }
+        },
+        "required": [
+          "game_id",
+          "ply",
+          "move_number",
+          "colour",
+          "san",
+          "opponent",
+          "loss",
+          "counted_on",
+          "dated_by"
+        ],
+        "title": "MistakeMove",
+        "type": "object"
+      },
+      "MistakeRate": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "games": {
+            "title": "Games",
+            "type": "integer"
+          },
+          "interval_95_per_100": {
+            "anyOf": [
+              {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval 95 Per 100"
+          },
+          "latest_moves": {
+            "items": {
+              "$ref": "#/components/schemas/MistakeMove"
+            },
+            "title": "Latest Moves",
+            "type": "array"
+          },
+          "moves": {
+            "title": "Moves",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "occurrences": {
+            "title": "Occurrences",
+            "type": "integer"
+          },
+          "per_100_moves": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per 100 Moves"
+          },
+          "provisional": {
+            "title": "Provisional",
+            "type": "boolean"
+          },
+          "unreadable_games": {
+            "title": "Unreadable Games",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "games",
+          "moves",
+          "occurrences",
+          "per_100_moves",
+          "interval_95_per_100",
+          "unreadable_games",
+          "provisional",
+          "latest_moves"
+        ],
+        "title": "MistakeRate",
+        "type": "object"
+      },
+      "MistakeRates": {
+        "properties": {
+          "dated_by": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "start",
+                "date",
+                "added"
+              ]
+            },
+            "title": "Dated By",
+            "type": "object"
+          },
+          "decay_days": {
+            "default": 90.0,
+            "title": "Decay Days",
+            "type": "number"
+          },
+          "games": {
+            "title": "Games",
+            "type": "integer"
+          },
+          "left_out": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "duplicate",
+                "helped_or_unfinished",
+                "not_fully_analysed",
+                "unknown_side",
+                "variant"
+              ]
+            },
+            "title": "Left Out",
+            "type": "object"
+          },
+          "minimum_games": {
+            "default": 3,
+            "title": "Minimum Games",
+            "type": "integer"
+          },
+          "minimum_moves": {
+            "default": 100,
+            "title": "Minimum Moves",
+            "type": "integer"
+          },
+          "moves": {
+            "title": "Moves",
+            "type": "integer"
+          },
+          "rates": {
+            "items": {
+              "$ref": "#/components/schemas/MistakeRate"
+            },
+            "title": "Rates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "minimum_games",
+          "minimum_moves",
+          "decay_days",
+          "games",
+          "moves",
+          "dated_by",
+          "left_out",
+          "rates"
+        ],
+        "title": "MistakeRates",
+        "type": "object"
+      },
       "ModelAcceptanceRead": {
         "properties": {
           "current": {
@@ -8145,6 +8377,57 @@
           "display_name"
         ],
         "title": "PlayerProfileUpdate",
+        "type": "object"
+      },
+      "PlayerRecurrenceReport": {
+        "properties": {
+          "caveat": {
+            "default": "Descriptive association only: training did not necessarily cause a change. 95% Wilson intervals assume independent owner moves; moves within games are correlated. Occurrences are trusted primary diagnoses at saved >150cp fast-pass candidates, not all errors. Puzzle themes are related recognition practice, not proof of prevention or chess strength.",
+            "title": "Caveat",
+            "type": "string"
+          },
+          "coverage": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Coverage",
+            "type": "object"
+          },
+          "minimum_games_per_period": {
+            "default": 3,
+            "title": "Minimum Games Per Period",
+            "type": "integer"
+          },
+          "minimum_owner_moves_per_game": {
+            "default": 20,
+            "title": "Minimum Owner Moves Per Game",
+            "type": "integer"
+          },
+          "mistake_rates": {
+            "$ref": "#/components/schemas/MistakeRates"
+          },
+          "patterns": {
+            "items": {
+              "$ref": "#/components/schemas/PatternRecurrence"
+            },
+            "title": "Patterns",
+            "type": "array"
+          },
+          "player_id": {
+            "title": "Player Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "player_id",
+          "minimum_games_per_period",
+          "minimum_owner_moves_per_game",
+          "coverage",
+          "patterns",
+          "caveat",
+          "mistake_rates"
+        ],
+        "title": "PlayerRecurrenceReport",
         "type": "object"
       },
       "Pockets": {
@@ -16141,7 +16424,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PatternRecurrenceReport"
+                  "$ref": "#/components/schemas/PlayerRecurrenceReport"
                 }
               }
             },

@@ -1,10 +1,12 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient } from '../api/client';
-import type { PatternRecurrenceReport } from '../api/types';
-import { PatternRecurrencePanel } from './PatternRecurrencePanel';
+import type { PlayerRecurrenceReport } from '../api/types';
+import { mistakeRates } from './mistakeRates.test-fixtures';
+import { PatternRecurrencePanel, usePatternRecurrence, type PracticeState } from './PatternRecurrencePanel';
 
-export const recurrenceFixture: PatternRecurrenceReport = {
+export const recurrenceFixture: PlayerRecurrenceReport = {
+  mistake_rates: mistakeRates(),
   player_id: 'owner', minimum_games_per_period: 3, minimum_owner_moves_per_game: 20,
   coverage: { owned_saved_games: 8, ambiguous_played_time: 2 },
   caveat: 'Descriptive association only. 95% Wilson intervals assume independent owner moves; moves within games are correlated. Training did not necessarily cause a change.',
@@ -16,12 +18,16 @@ export const recurrenceFixture: PatternRecurrenceReport = {
   }],
 };
 
+function LoadedPanel({ playerId, practice }: { playerId: string; practice: PracticeState }) {
+  return <PatternRecurrencePanel source={usePatternRecurrence(playerId)} practice={practice} />;
+}
+
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('before/after Progress', () => {
   it('shows the rates and bars, with interval, coverage and sample details folded away', async () => {
     vi.spyOn(ApiClient, 'getPatternRecurrence').mockResolvedValue(recurrenceFixture);
-    render(<PatternRecurrencePanel playerId="owner" practice="pattern" />);
+    render(<LoadedPanel playerId="owner" practice="pattern" />);
     const pattern = await screen.findByRole('region', { name: 'Missed capture' });
     expect(within(pattern).getByText('35 → 5 times per 100 moves')).toBeVisible();
     const before = within(pattern).getByRole('meter', { name: 'Before practice' });
@@ -55,7 +61,7 @@ describe('before/after Progress', () => {
       before: { ...row.before, per_100_moves: 100 / 9 },
       after: { ...row.after, per_100_moves: 0.006 },
     }] });
-    render(<PatternRecurrencePanel playerId="owner" practice="pattern" />);
+    render(<LoadedPanel playerId="owner" practice="pattern" />);
     expect(await screen.findByText('11.11 → <0.01 times per 100 moves')).toBeVisible();
     expect(screen.getByRole('meter', { name: 'After practice' })).toHaveAttribute('aria-valuetext', '<0.01 times per 100 moves');
   });
@@ -70,7 +76,7 @@ describe('before/after Progress', () => {
       before: { ...row.before, per_100_moves: before },
       after: { ...row.after, per_100_moves: after },
     }] });
-    render(<PatternRecurrencePanel playerId="owner" practice="pattern" />);
+    render(<LoadedPanel playerId="owner" practice="pattern" />);
     expect(await screen.findByText(`${before} → ${after} times per 100 moves`)).toBeVisible();
     const beforeBar = screen.getByRole('meter', { name: 'Before practice' });
     const afterBar = screen.getByRole('meter', { name: 'After practice' });
@@ -87,7 +93,7 @@ describe('before/after Progress', () => {
       { ...row, code: 'a', name: 'Knight fork', provisional: false, first_training_at: null, status: 'not_enough_games' },
       { ...row, code: 'b', name: 'Allowed checkmate', provisional: false, first_training_at: null, status: 'not_enough_games' },
     ] });
-    render(<PatternRecurrencePanel playerId="owner" practice="pattern" />);
+    render(<LoadedPanel playerId="owner" practice="pattern" />);
     expect(await screen.findByText('35 → 5 times per 100 moves')).toBeVisible();
     expect(screen.queryByText('Knight fork')).not.toBeInTheDocument();
     expect(screen.queryByText('Allowed checkmate')).not.toBeInTheDocument();
@@ -107,7 +113,7 @@ describe('before/after Progress', () => {
       before: { ...row.before, games: 2, owner_moves: 40, per_100_moves: null, wilson_95_per_100: null },
       after: { ...row.after, games: 0, owner_moves: 0, occurrences: null, per_100_moves: null, wilson_95_per_100: null },
     }] });
-    render(<PatternRecurrencePanel playerId="owner" practice="pattern" />);
+    render(<LoadedPanel playerId="owner" practice="pattern" />);
     expect(await screen.findByRole('region', { name: 'Missed capture' })).toHaveTextContent('Missed capture · Before: 3 of 3 games · After: 1 of 3 games');
     expect(screen.getByRole('region', { name: 'Knight fork' })).toHaveTextContent('Knight fork · Before: 2 of 3 games · After: 0 of 3 games');
     expect(screen.queryByRole('meter')).not.toBeInTheDocument();
@@ -119,7 +125,7 @@ describe('before/after Progress', () => {
     { patterns: [{ ...recurrenceFixture.patterns[0], provisional: false, first_training_at: null, status: 'not_enough_games' as const }] },
   ])('shows only an invitation to practise when nothing has been practised', async ({ patterns }) => {
     vi.spyOn(ApiClient, 'getPatternRecurrence').mockResolvedValue({ ...recurrenceFixture, patterns });
-    render(<PatternRecurrencePanel playerId="owner" practice="pattern" />);
+    render(<LoadedPanel playerId="owner" practice="pattern" />);
     const link = await screen.findByRole('link', { name: 'Practise a recurring pattern' });
     expect(link.closest('p')).toHaveTextContent('Practise a recurring pattern to see whether it shows up less in your games.');
     expect(link).toHaveAttribute('href', '#recurring-pattern');
@@ -130,32 +136,32 @@ describe('before/after Progress', () => {
 
   it('does not link to practise when the player has no recurring pattern yet', async () => {
     vi.spyOn(ApiClient, 'getPatternRecurrence').mockResolvedValue({ ...recurrenceFixture, patterns: [] });
-    render(<PatternRecurrencePanel playerId="owner" practice="none" />);
+    render(<LoadedPanel playerId="owner" practice="none" />);
     expect(await screen.findByText('Once a mistake repeats in your games, practise it to see whether it shows up less.')).toBeVisible();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('makes no claim about repeated mistakes while the recurring pattern is not known', async () => {
     vi.spyOn(ApiClient, 'getPatternRecurrence').mockResolvedValue({ ...recurrenceFixture, patterns: [] });
-    const view = render(<PatternRecurrencePanel playerId="owner" practice="unavailable" />);
+    const view = render(<LoadedPanel playerId="owner" practice="unavailable" />);
     const panel = await screen.findByRole('region', { name: 'Before and after practice' });
     expect(await within(panel).findByText('Practise a recurring pattern to see whether it shows up less in your games.')).toBeVisible();
     expect(within(panel).queryByRole('link')).not.toBeInTheDocument();
     expect(within(panel).queryByText(/Once a mistake repeats/)).not.toBeInTheDocument();
 
-    view.rerender(<PatternRecurrencePanel playerId="owner" practice="loading" />);
+    view.rerender(<LoadedPanel playerId="owner" practice="loading" />);
     expect(within(panel).getByRole('status')).toHaveTextContent('Loading pattern comparison…');
     expect(within(panel).queryByText(/Once a mistake repeats|Practise a recurring pattern/)).not.toBeInTheDocument();
   });
 
   it('keeps failure and retry local and discards another owner’s late response', async () => {
-    const old = Promise.withResolvers<PatternRecurrenceReport>();
+    const old = Promise.withResolvers<PlayerRecurrenceReport>();
     const read = vi.spyOn(ApiClient, 'getPatternRecurrence')
       .mockReturnValueOnce(old.promise)
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValueOnce(recurrenceFixture);
-    const view = render(<><p>Other Profile panel</p><PatternRecurrencePanel playerId="old-owner" practice="pattern" /></>);
-    view.rerender(<><p>Other Profile panel</p><PatternRecurrencePanel playerId="owner" practice="pattern" /></>);
+    const view = render(<><p>Other Profile panel</p><LoadedPanel playerId="old-owner" practice="pattern" /></>);
+    view.rerender(<><p>Other Profile panel</p><LoadedPanel playerId="owner" practice="pattern" /></>);
     expect(await screen.findByRole('alert')).toHaveTextContent('offline');
     old.resolve({ ...recurrenceFixture, player_id: 'old-owner' });
     expect(screen.getByText('Other Profile panel')).toBeInTheDocument();

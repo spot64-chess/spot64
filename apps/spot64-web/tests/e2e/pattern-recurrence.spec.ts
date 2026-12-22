@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { prepareToday } from './today';
-import type { PatternRecurrenceReport } from '../../src/api/types';
+import type { PlayerRecurrenceReport } from '../../src/api/types';
+import { mistakeRates } from '../../src/components/mistakeRates.test-fixtures';
 
-const report: PatternRecurrenceReport = {
+const report: PlayerRecurrenceReport = {
+  mistake_rates: mistakeRates(),
   player_id: 'player-1', minimum_games_per_period: 3, minimum_owner_moves_per_game: 20,
   coverage: { owned_saved_games: 6, ambiguous_played_time: 2 },
   caveat: 'Descriptive association only, not causal. 95% Wilson intervals assume independent owner moves; moves within games are correlated.',
