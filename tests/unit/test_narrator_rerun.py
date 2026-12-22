@@ -130,7 +130,7 @@ async def test_measured_panel_keeps_the_incumbent_but_drops_other_coach_failures
         ]
         for voice in rerun.VOICES
     }
-    arms = rerun._write_measured_panel(study, tmp_path, records)
+    arms, panel = rerun._write_measured_panel(study, tmp_path, records)
     assert arms == {
         "coach": [BUILT_IN, passing, incumbent],
         "terse": [BUILT_IN, incumbent],
@@ -144,6 +144,13 @@ async def test_measured_panel_keeps_the_incumbent_but_drops_other_coach_failures
         f"terse: {incumbent}",
         f"playful: {incumbent}",
     }
+    digests = rerun._digests(tmp_path, panel)
+    assert digests.keys() == {"judge/items.json", "blind-key.json"}
+    rerun_blind.write_json(tmp_path / "complete.json", {"sha256": digests})
+    key = tmp_path / "blind-key.json"
+    key.write_text(key.read_text().replace(incumbent, passing))
+    with pytest.raises(ValueError, match=r"blind-key\.json: SHA-256"):
+        rerun.score(study, tmp_path, tmp_path / "judgements.json")
 
 
 def test_setup_rejects_a_moved_library_tag_before_measurement() -> None:

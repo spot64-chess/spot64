@@ -82,14 +82,17 @@ def make_panel(
 
 def write_panel(
     out: Path, positions: Sequence[Position], records: Mapping[NarratorVoice, Sequence[Row]]
-) -> None:
+) -> tuple[Path, Path]:
+    """Write the judge's folder and the key, and return the sheet and the key."""
     sheet, key = make_panel(positions, records)
     folder = out / "judge"
     folder.mkdir()
     items = folder / "items.json"
     write_json(items, sheet)
     (folder / "brief.txt").write_text(BRIEF, encoding="utf-8")
-    write_json(out / "blind-key.json", {"items_sha256": _sha256(items), "items": key})
+    key_path = out / "blind-key.json"
+    write_json(key_path, {"items_sha256": _sha256(items), "items": key})
+    return items, key_path
 
 
 def _lower_binomial(k: int, n: int, tail: float) -> float:

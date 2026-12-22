@@ -9,6 +9,7 @@ import logging
 import re
 import tomllib
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -238,15 +239,19 @@ async def measure(study: Study, out: Path) -> None:
         files.extend((sink, *write_summary(sink, config)))
     if _installed(study) != installed or _ollama_versions(study.config) != version:
         raise ValueError("Ollama version or model digests changed during the studies")
-    blind_arms = _write_measured_panel(study, out, records)
+    blind_arms, panel = _write_measured_panel(study, out, records)
     rerun_blind.write_json(
         out / "complete.json",
         {
-            "sha256": {path.name: _sha256(path) for path in files},
+            "sha256": _digests(out, (*files, *panel)),
             "built_in_positions_changed_vs_coach": _built_in_differences(records),
             "blind_arms": blind_arms,
         },
     )
+
+
+def _digests(out: Path, files: Iterable[Path]) -> dict[str, str]:
+    return {path.relative_to(out).as_posix(): _sha256(path) for path in files}
 
 
 def _meets_bar(metrics: Row) -> bool:
@@ -288,14 +293,13 @@ def _blind_arms(study: Study, metrics: dict[str, Row]) -> dict[NarratorVoice, li
 
 def _write_measured_panel(
     study: Study, out: Path, records: dict[NarratorVoice, list[Row]]
-) -> dict[NarratorVoice, list[str]]:
+) -> tuple[dict[NarratorVoice, list[str]], tuple[Path, Path]]:
     arms = _blind_arms(study, _coach_metrics(out))
     visible = {}
     for voice, models in arms.items():
         included = set(models)
         visible[voice] = [row for row in records[voice] if row["model"] in included]
-    rerun_blind.write_panel(out, study.positions, visible)
-    return arms
+    return arms, rerun_blind.write_panel(out, study.positions, visible)
 
 
 def recommendation(metrics: dict[str, Row], comparisons: dict[str, Row], incumbent: str) -> Row:
