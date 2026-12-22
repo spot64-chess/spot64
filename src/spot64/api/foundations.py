@@ -399,15 +399,18 @@ def _diagnoses(player_id: str, session: Session) -> _Diagnoses:
 
 
 def _suggestions(
-    document: UnitCoursePackDocument, unit: UnitChapter, diagnoses: _Diagnoses
-) -> list[SuggestionRead]:
-    return [
-        SuggestionRead(
-            diagnosis=pattern.diagnosis, name=pattern.name, games=pattern.occurrence_count
-        )
-        for pattern in diagnoses.recurring
-        if unit.id in {other.id for other in units_for_code(document, pattern.diagnosis)}
-    ]
+    document: UnitCoursePackDocument, diagnoses: _Diagnoses
+) -> dict[str, list[SuggestionRead]]:
+    """The recurring diagnoses about each unit, by unit ID."""
+    suggested: dict[str, list[SuggestionRead]] = {}
+    for pattern in diagnoses.recurring:
+        for unit in units_for_code(document, pattern.diagnosis):
+            suggested.setdefault(unit.id, []).append(
+                SuggestionRead(
+                    diagnosis=pattern.diagnosis, name=pattern.name, games=pattern.occurrence_count
+                )
+            )
+    return suggested
 
 
 def _practice(
@@ -460,6 +463,7 @@ def _read_path_state(
     now = _now()
     passed_units = {attempt.unit_id for attempt in attempts if attempt.state == "passed"}
     units = document.units()
+    suggested = _suggestions(document, diagnoses)
     reads: list[UnitRead] = []
     for unit in units:
         numbers = unit.checkpoint
@@ -513,7 +517,7 @@ def _read_path_state(
                 retry_from=_utc(status.retry_from),
                 open_attempt=status.open_attempt,
                 practice=_practice(unit, catalogue, diagnoses),
-                suggested=_suggestions(document, unit, diagnoses),
+                suggested=suggested.get(unit.id, []),
             )
         )
     return PathRead(
