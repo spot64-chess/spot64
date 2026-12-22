@@ -1,0 +1,51 @@
+{
+  "revision": "engine-gate-v1",
+  "source": {
+    "url": "https://database.lichess.org/standard/lichess_db_standard_rated_2013-01.pgn.zst",
+    "sha256": "aa40b3671fa3cf1072eb182892cd90b0e1e003a4a5943492f64b77e7f3fd1635",
+    "licence": "CC0-1.0"
+  },
+  "selection": {
+    "qualifier": "error-free PGN; both Elo ratings 600 to 1600 inclusive; at least 20 plies",
+    "first_ordinal": 441,
+    "last_ordinal": 640
+  },
+  "release": "v0.3.11",
+  "platform": "macOS arm64",
+  "engines": {
+    "stockfish-18": {
+      "engine_name": "Stockfish 18",
+      "binary_sha256": "3d2a830475a02f1bd9142babab64368ce0b5ec5e38357d04c629bba5faf76fdc",
+      "profile_sha256": null
+    },
+    "caissa-2.0": {
+      "engine_name": "Caissa 2.0 ARM NEON",
+      "binary_sha256": "c1e7e86b3d07c90a60e425563b03fdc2880d180e6a89901762b8875738536b8e",
+      "profile_sha256": "1072fb8b2974f4edfdff2e299aae0a10bd7e13477566c10f74720f7a62a1e661"
+    }
+  },
+  "reference": "stockfish-18",
+  "comparison_reference": "caissa-2.0",
+  "search": {
+    "threads": 1,
+    "hash_mb": 16,
+    "reset": "ucinewgame before each position",
+    "fast_nodes": 10000,
+    "fast_multipv": 1,
+    "swing_threshold_cp": 150,
+    "deep_nodes": 1000000,
+    "deep_multipv": 4
+  },
+  "gate": {
+    "minimum_precision": 0.8,
+    "minimum_support": 10
+  },
+  "codes": [
+    "board_awareness.hanging_piece",
+    "tactics.fork.knight",
+    "threat_processing.allowed_mate",
+    "threat_processing.missed_capture",
+    "threat_processing.missed_check",
+    "threat_processing.missed_direct_threat"
+  ]
+}

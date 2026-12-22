@@ -15,6 +15,7 @@ import argparse
 import asyncio
 import hashlib
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -22,7 +23,11 @@ from typing import Any
 import chess
 
 from spot64.chess.analysis.models import EngineAnalysis
-from spot64.chess.analysis.orchestration import FastPassConfig, FastPassOrchestrator
+from spot64.chess.analysis.orchestration import (
+    CandidatePosition,
+    FastPassConfig,
+    FastPassOrchestrator,
+)
 from spot64.learning.diagnosis.arbitration import arbitrate_diagnoses
 from spot64.learning.diagnosis.detectors.registration import register_seeded_detectors
 from spot64.learning.diagnosis.models import LearningOpportunity, PlayerContext
@@ -79,6 +84,14 @@ ORIGINAL_GATED_CODES = frozenset(
         "board_awareness.hanging_piece",
         "threat_processing.missed_check",
         "threat_processing.missed_direct_threat",
+    }
+)
+# A confirmed mate suppresses these; one emitted beside it is a detector defect.
+MATERIAL_CODES = frozenset(
+    {
+        "board_awareness.hanging_piece",
+        "threat_processing.missed_direct_threat",
+        "threat_processing.missed_capture",
     }
 )
 ESTABLISHED_GATED_CODES = ORIGINAL_GATED_CODES | {ALLOWED_MATE, MISSED_CAPTURE}
@@ -148,6 +161,64 @@ def check_scores(scores: dict[str, Score], trusted: frozenset[str]) -> bool:
     return all(code in scores and scores[code].trusted for code in trusted)
 
 
+def detector_registry() -> PluginRegistry:
+    registry = PluginRegistry()
+    register_seeded_detectors(registry)
+    return registry
+
+
+async def diagnosed_codes(
+    registry: PluginRegistry,
+    codes: Iterable[str],
+    candidate: CandidatePosition,
+    moves: list[str],
+    before: chess.Board,
+    *,
+    reply: EngineAnalysis,
+    source: EngineAnalysis,
+) -> set[str]:
+    """The codes the production detectors emit for one move, each arbitrated alone.
+
+    ``reply`` and ``source`` are the million-node searches of the positions after and
+    before the move, by the engine whose diagnoses are measured.
+    """
+    played_move = moves[candidate.move_index]
+    evidence = compose_candidate_evidence(
+        before_board=before,
+        after_board=chess.Board(candidate.fen),
+        history_san=moves[: candidate.move_index + 1],
+        initial_fen=None,
+        position_id="recorded",
+        fast_analysis=candidate.before_analysis,
+        reply_analysis=candidate.after_analysis,
+        mate_source_analysis=source,
+        focused_analysis=reply,
+        played_move=played_move,
+        swing_cp=candidate.swing_cp,
+        stockfish_swing_cp=candidate.stockfish_swing_cp,
+    )
+    opportunity = LearningOpportunity(
+        opportunity_id="recorded",
+        position_id="recorded",
+        player_id="recorded",
+        played_move=played_move,
+        engine_eval_before=0,
+        engine_eval_after=-candidate.stockfish_swing_cp / 100,
+    )
+    diagnosed: set[str] = set()
+    for code in codes:
+        detector = registry.get(kind=PluginKind.PATTERN_DETECTOR, name=code)
+        assert isinstance(detector, PatternDetector)
+        detected = await detector.detect(opportunity, evidence, PlayerContext(player_id="recorded"))
+        if arbitrate_diagnoses(detected, evidence, trusted_only=False) is not None:
+            diagnosed.add(code)
+    if diagnosed & MATERIAL_CODES and any(
+        allowed_mate_line(item.payload) is not None for item in evidence
+    ):
+        raise AssertionError("Confirmed mate was emitted as a material diagnosis")
+    return diagnosed
+
+
 async def measure(path: Path = CORPUS) -> dict[str, Score]:
     # Keep logical siblings even when the recording points to a renamed backup.
     resolved_path = path.resolve()
@@ -215,8 +286,7 @@ async def measure(path: Path = CORPUS) -> dict[str, Score]:
         != "Next 80 qualifying games after original40 and fresh80; ordinal 121..200."
     ):
         raise ValueError("trust holdout must contain exactly preregistered ordinals 121..200")
-    registry = PluginRegistry()
-    register_seeded_detectors(registry)
+    registry = detector_registry()
     scores = {
         code: Score() for code in SEED_CODES if is_motif_holdout or code not in MOTIF_HOLDOUT_CODES
     }
@@ -232,62 +302,30 @@ async def measure(path: Path = CORPUS) -> dict[str, Score]:
             focused = EngineAnalysis(
                 config={}, raw_result=game["focused"][str(candidate.move_index)]
             )
-            played_move = game["moves"][candidate.move_index]
             deep_before = game["deep_before"][str(candidate.move_index)]
-            evidence = compose_candidate_evidence(
-                before_board=before,
-                after_board=after,
-                history_san=game["moves"][: candidate.move_index + 1],
-                initial_fen=None,
-                position_id="recorded",
-                fast_analysis=candidate.before_analysis,
-                reply_analysis=candidate.after_analysis,
-                mate_source_analysis=EngineAnalysis(
-                    config={"nodes": 1_000_000, "multipv": 4},
-                    raw_result=deep_before,
+            diagnosed = await diagnosed_codes(
+                registry,
+                scores,
+                candidate,
+                game["moves"],
+                before,
+                reply=focused,
+                source=EngineAnalysis(
+                    config={"nodes": 1_000_000, "multipv": 4}, raw_result=deep_before
                 ),
-                focused_analysis=focused,
-                played_move=played_move,
-                swing_cp=candidate.swing_cp,
-                stockfish_swing_cp=candidate.stockfish_swing_cp,
             )
             labels = missed_check_corrected_reference_labels(
                 before,
                 after,
                 deep_before,
                 focused.raw_result,
-                played_move=played_move,
+                played_move=game["moves"][candidate.move_index],
                 trust_holdout=is_trust_holdout,
             )
             if is_motif_holdout:
                 labels |= motif_holdout_reference_labels(before, after, deep_before)
-            opportunity = LearningOpportunity(
-                opportunity_id="recorded",
-                position_id="recorded",
-                player_id="recorded",
-                played_move=played_move,
-                engine_eval_before=0,
-                engine_eval_after=-candidate.stockfish_swing_cp / 100,
-            )
             for code, score in scores.items():
-                detector = registry.get(kind=PluginKind.PATTERN_DETECTOR, name=code)
-                assert isinstance(detector, PatternDetector)
-                detected = await detector.detect(
-                    opportunity, evidence, PlayerContext(player_id="recorded")
-                )
-                predicted = arbitrate_diagnoses(detected, evidence, trusted_only=False) is not None
-                if any(allowed_mate_line(item.payload) is not None for item in evidence):
-                    if (
-                        code
-                        in {
-                            "board_awareness.hanging_piece",
-                            "threat_processing.missed_direct_threat",
-                            "threat_processing.missed_capture",
-                        }
-                        and predicted
-                    ):
-                        raise AssertionError("Confirmed mate was emitted as a material diagnosis")
-                if predicted:
+                if code in diagnosed:
                     if code in labels:
                         score.tp += 1
                     else:
