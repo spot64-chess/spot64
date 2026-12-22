@@ -17,7 +17,7 @@ Spot64 is a local-first chess practice and learning application. It records game
 - [Daily goals and tracked pattern evidence](#daily-goals-and-tracked-pattern-evidence)
 - [Use coach mode](#use-coach-mode), [optional local wording](#optional-local-explanation-wording) and [transfer measurement](#transfer-measurement)
 - [Import a puzzle catalog](#import-a-puzzle-catalog) and [practise puzzles](#practise-imported-puzzles)
-- [Data and privacy](#data-and-privacy) and [manual acceptance](#manual-acceptance-walkthrough)
+- [Data and privacy](#data-and-privacy), [save and restore your record](#save-and-restore-your-record) and [manual acceptance](#manual-acceptance-walkthrough)
 
 ## Start the application
 
@@ -319,7 +319,7 @@ Not every good move earns credit. Unsupported, untrusted, retired or incomplete 
 
 ### Back up before upgrading or rolling back
 
-Before a database migration, save both a **player export archive** using the player data export API and a **database-file copy**. Stop Spot64 before copying SQLite so the backup is consistent; keep the copy outside the live data directory. The player archive preserves owned progress and credit/hint provenance, while the database copy also preserves shared data. Keep the matching application version and verify the recovery path on a disposable copy before touching your working database.
+Before a database migration, save both a **player archive** ([Settings](#save-and-restore-your-record)) and a **database-file copy**. Stop Spot64 before copying SQLite so the backup is consistent; keep the copy outside the live data directory. The player archive preserves owned progress and credit/hint provenance, while the database copy also preserves shared data. Keep the matching application version and verify the recovery path on a disposable copy before touching your working database.
 
 The desktop app refuses to downgrade a live database. Preserve the database, player archive and matching application version before attempting recovery. A restored pre-upgrade copy contains none of the games, practice or settings changes made after that copy was taken.
 
@@ -971,6 +971,19 @@ The desktop app does not use system proxies or custom certificate authorities; i
 - **Submitting:** this needs a GitHub account and makes the issue public. No games, player data, logs or tokens are attached; only what you type and the optional version line.
 
 All player-reachable game, play-session, position, analysis-job, and lesson-attempt paths are bearer-token owner-authorized. Missing, malformed, ownerless, and non-owned resources use the same not-found response.
+
+### Save and restore your record
+
+**Settings → Save and restore your record** saves two files to your downloads and restores them. Everything happens on your computer.
+
+- **Player archive:** everything of yours, such as games, analyses, lessons, schedules and progress. **Save player archive** writes it. **Restore a player archive…** brings you back when Spot64 no longer has you as a player, for example after its data was lost; then choose **Continue and reload**. If Spot64 still has you, nothing is changed.
+- **Training record:** your review schedules and every review, without your games. **Restore a training record…** adds the training that is missing here, for example after you went back to an older copy of your data, and tells you how many records it added, updated and already had. It never counts a review twice.
+
+Only the app or browser that saved a player archive can restore it, because it keeps the access key that proves the archive is yours. Clearing the browser's stored data removes that key. If the archive is of another player whose key this app has, Spot64 asks before it switches to that player; save an archive of the current player first, because restoring it is the way back.
+
+Restoring accepts a player archive of up to 256 MiB and a training record of up to 64 MiB. A larger player archive is still saved in full, with a notice that it cannot be restored as it is. When a file is refused, Spot64 says why and changes nothing. Player archives do not include lesson pack files; save those from **Library → Community lesson packs**. Keep the files private, like your games.
+
+### File formats and the API
 
 A player archive is a named, versioned JSON file (`format: "spot64-player-archive"`, `archive_version` 5) with every record you own, including review histories, schedules and [foundations checkpoint attempts](foundations-path.md#export-and-archive-version-2). [Player archive](player-archive.md) lists its sections, the changes in each version and the compatibility policy; [`schemas/player-archive.schema.json`](../schemas/player-archive.schema.json) describes it.
 
