@@ -226,6 +226,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The Play board before a game now has squares of whole pixels, so its pieces sit in the centre of their squares in the desktop window, and the Satin Wood Staunton White pieces have a darker outline that stands out on both squares of the green board.
 - For contributors: the engine compatibility and comparison benchmarks now record a run identity and refuse to resume a run when the code, configuration, profile, engine binary or network changed.
 - The README says that its mistake figures come from exactly 200 games, and no longer gives them as the reason why pins are hidden: an earlier check hid them.
+- **Profile → What you know** says which part of an idea your good moves show, for example only checks for forcing moves, as it already does for games and practice.
 
 ## [0.3.0] - 2026-12-09
 

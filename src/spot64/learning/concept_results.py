@@ -67,6 +67,13 @@ class ConceptCreditMove(BaseModel):
     opponent: str
 
 
+class ConceptCredits(ConceptPart):
+    """Checked good moves for the idea, or for one part of it. A list, not a rate."""
+
+    count: int
+    latest: list[ConceptCreditMove]
+
+
 class ConceptResult(BaseModel):
     id: str
     area: str
@@ -74,8 +81,7 @@ class ConceptResult(BaseModel):
     definition: str
     diagnoses: list[ConceptDiagnosis]
     practice: list[ConceptPractice]
-    credit_count: int
-    latest_credits: list[ConceptCreditMove]
+    credits: list[ConceptCredits]
 
 
 class ConceptResultsReport(BaseModel):
@@ -344,14 +350,21 @@ def read_concept_results(player_id: str, session: Session) -> ConceptResultsRepo
         {code: diagnoses[code] for code in diagnoses if code in codes},
         themes,
     )
-    credit_counts: dict[str, int] = defaultdict(int)
-    latest: dict[str, list[ConceptCreditMove]] = defaultdict(list)
+    credits: dict[_Part, list[ConceptCreditMove]] = defaultdict(list)
     for code, move in _credit_moves(player_id, session, boundary, codes):
         for part in diagnoses.get(code, ()):
-            credit_counts[part.concept] += 1
-            shown = latest[part.concept]
-            if len(shown) < LATEST_CREDITS:
-                shown.append(move)
+            credits[part].append(move)
+    credits_by_idea: dict[str, list[ConceptCredits]] = defaultdict(list)
+    for part, moves in credits.items():
+        credits_by_idea[part.concept].append(
+            ConceptCredits(
+                type=part.type,
+                note=part.note,
+                shared_with=part.shared_with,
+                count=len(moves),
+                latest=moves[:LATEST_CREDITS],
+            )
+        )
 
     return ConceptResultsReport(
         player_id=player_id,
@@ -363,8 +376,7 @@ def read_concept_results(player_id: str, session: Session) -> ConceptResultsRepo
                 definition=idea.definition,
                 diagnoses=links_by_idea[idea.id],
                 practice=practice[idea.id],
-                credit_count=credit_counts[idea.id],
-                latest_credits=latest[idea.id],
+                credits=credits_by_idea[idea.id],
             )
             for idea in graph.concepts
         ],

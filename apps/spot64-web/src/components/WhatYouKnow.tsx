@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ApiClient } from '../api/client';
 import type { ConceptDiagnosis, ConceptPractice, ConceptResult, ConceptResultsReport, MistakeRate, MistakeRates } from '../api/types';
@@ -68,13 +68,16 @@ function IdeaDetails({ idea: { concept, games, sources }, report, rates, onNavig
       <PracticeResults source="lessons" minimum={report.minimum_results} lines={concept.practice.filter(line => line.source === 'lessons')} />
       <PracticeResults source="puzzles" minimum={report.minimum_results} lines={concept.practice.filter(line => line.source === 'puzzles')} />
       <h4>Good moves</h4>
-      {concept.credit_count === 0 ? <p>No checked good moves for this idea yet.</p> : <>
-        <p>{concept.credit_count} checked {concept.credit_count === 1 ? 'move' : 'moves'}.
-          {concept.credit_count > concept.latest_credits.length ? ` The newest ${concept.latest_credits.length} are shown.` : null}</p>
-        <ul className="support-list">{concept.latest_credits.map(move => <li key={`${move.game_id}-${move.ply}`}>
-          <AppLink path={movePath(move)} onNavigate={onNavigate}>{moveLabel(move)}</AppLink>
-        </li>)}</ul>
-      </>}
+      {concept.credits.length === 0 ? <p>No checked good moves for this idea yet.</p> : concept.credits.map(part =>
+        <Fragment key={JSON.stringify([part.type, part.note, part.shared_with])}>
+          <p>{part.note ? <>{part.note}{' '}</> : null}
+            {part.type === 'one_to_many' ? <>Shared with {part.shared_with.join(', ')}.{' '}</> : null}
+            {part.count} checked {part.count === 1 ? 'move' : 'moves'}.
+            {part.count > part.latest.length ? ` The newest ${part.latest.length} are shown.` : null}</p>
+          <ul className="support-list">{part.latest.map(move => <li key={`${move.game_id}-${move.ply}`}>
+            <AppLink path={movePath(move)} onNavigate={onNavigate}>{moveLabel(move)}</AppLink>
+          </li>)}</ul>
+        </Fragment>)}
     </div>
   </details>;
 }
@@ -96,7 +99,7 @@ function Evidence({ report, recurrence, onNavigate }: {
     if (games.length > 0) sources.push('Games');
     if (concept.practice.some(line => line.source === 'lessons')) sources.push('Lessons');
     if (concept.practice.some(line => line.source === 'puzzles')) sources.push('Puzzles');
-    if (concept.credit_count > 0) sources.push('Good moves');
+    if (concept.credits.length > 0) sources.push('Good moves');
     provisional ||= games.some(({ rate }) => rate.provisional);
     if (sources.length === 0) {
       empty.push(concept);
