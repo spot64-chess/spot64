@@ -5,6 +5,7 @@ import { ApiClient } from '../api/client';
 import type { PatternRecurrenceReport, RecurrencePeriod } from '../api/types';
 import { codeLabel } from '../labels';
 import { Panel } from './Primitives';
+import { mistakeName, ProvisionalNote } from './provisional';
 import { Rules } from './Study';
 
 function Coverage({ values }: { values: Record<string, number> }) {
@@ -89,13 +90,14 @@ export function RecurrenceReportBody({ report, forCoach = false, practice = 'non
       const max = Math.max(before ?? 0, after ?? 0) || 1;
       return <section key={pattern.code} aria-label={pattern.name}>
         {pattern.status === 'comparison' && before !== null && after !== null ? <>
-          <h3>{pattern.name}</h3>
+          <h3>{mistakeName(pattern.name, pattern.provisional)}</h3>
           <p className="recurrence-rate">{rateText(before)} → {rateText(after)} times per 100 moves</p>
           <RateBar name="Before" rate={before} max={max} />
           <RateBar name="After" rate={after} max={max} />
-        </> : <p className="recurrence-status"><strong>{pattern.name}</strong> · Before: {Math.min(pattern.before.games, minimum)} of {minimum} games · After: {Math.min(pattern.after.games, minimum)} of {minimum} games</p>}
+        </> : <p className="recurrence-status"><strong>{mistakeName(pattern.name, pattern.provisional)}</strong> · Before: {Math.min(pattern.before.games, minimum)} of {minimum} games · After: {Math.min(pattern.after.games, minimum)} of {minimum} games</p>}
       </section>;
     })}
+    {practised.some(pattern => pattern.provisional) ? <ProvisionalNote /> : null}
     <Rules title="How this is counted">
       <p>Games are grouped by the first completed practice attempt for each pattern since the learning reset, whether correct or incorrect. We use when games started (PGN UTC), {forCoach ? 'not when they were imported' : 'not when you imported them'}.</p>
       <p>Each side needs {report.minimum_games_per_period} finished, fully analysed games with at least {report.minimum_owner_moves_per_game} of {your} moves in each game. Missing evidence is unavailable, not zero.</p>

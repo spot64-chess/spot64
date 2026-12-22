@@ -1,7 +1,7 @@
 import type { PatternsReport, RecentMistakeRead } from '../api/types';
 
 /** The part of a patterns report that counts mistakes; a coach's summary has it too. */
-export type MistakeReport = Pick<PatternsReport, 'status' | 'minimum_occurrences' | 'recent_game_count' | 'recent_mistakes'>;
+export type MistakeReport = Pick<PatternsReport, 'status' | 'minimum_occurrences' | 'recent_game_count' | 'recent_mistakes' | 'provisional'>;
 
 /** Too few games to count, or null. */
 export function tooFewGames(report: MistakeReport): string | null {

@@ -35,7 +35,7 @@ from spot64.content.puzzle_runs import PuzzleRun
 from spot64.learning.diagnosis.arbitration import arbitrate_diagnoses
 from spot64.learning.diagnosis.models import DiagnosisCandidate, LearningOpportunity, PlayerContext
 from spot64.learning.diagnosis.taxonomy.seeds import SEED_CODES
-from spot64.learning.diagnosis.trust import TRUSTED_CODES
+from spot64.learning.diagnosis.trust import TRUSTED_CODES, is_provisional
 from spot64.learning.diagnosis.visibility import visible_game_lesson
 from spot64.learning.evidence.composer import compose_candidate_evidence, needs_mate_source
 from spot64.learning.evidence.models import Evidence
@@ -73,6 +73,9 @@ class PatternRecurrence(BaseModel):
     reason: str
     before: RecurrencePeriod
     after: RecurrencePeriod
+    # A counted occurrence was found by an engine without a passing result of its own for
+    # this type.
+    provisional: bool = False
 
 
 class PatternRecurrenceReport(BaseModel):
@@ -691,6 +694,7 @@ async def _read_pattern_recurrence(
         supported: set[str] = set()
         invalid: str | None = "incomplete_analysis"
         best_rank = (False, -1)
+        engine: object = None
         selected_evidence: list[RecurrenceEvidence] = []
         for game, played_at in copies:
             game_evidence: list[RecurrenceEvidence] | None = [] if projected is not None else None
@@ -719,6 +723,9 @@ async def _read_pattern_recurrence(
                 when = played_at
                 owner_moves, counts, supported, invalid = moves, found, supported_codes, exclusion
                 best_rank = rank
+                if exclusion is None:
+                    first = analyses[reviews[game.id][0].before_analysis_id]
+                    engine = first.config.get("engine_name")
                 selected_evidence = game_evidence or []
             if exclusion is None and supported_codes == TRUSTED_CODES:
                 break
@@ -738,6 +745,8 @@ async def _read_pattern_recurrence(
             period.games += 1
             period.owner_moves += owner_moves
             period.occurrences = (period.occurrences or 0) + counts.get(code, 0)
+            if counts.get(code) and is_provisional(code, engine):
+                pattern.provisional = True
             if projected is not None:
                 projected.extend(
                     replace(item, period="before" if when < anchor else "after")

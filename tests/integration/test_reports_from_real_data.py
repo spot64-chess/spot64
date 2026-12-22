@@ -20,6 +20,7 @@ from spot64.chess.analysis.models import (
 )
 from spot64.chess.games.models import Game
 from spot64.chess.positions.models import Position
+from spot64.learning.diagnosis import trust
 from spot64.learning.diagnosis.trust import TRUSTED_CODES
 from spot64.learning.evidence.composer import DIAGNOSIS_RULE_VERSION
 from spot64.learning.evidence.models import Evidence
@@ -177,6 +178,60 @@ def create_player_token(client: TestClient, player_id: str) -> str:
     token = response.json()["access_token"]
     assert isinstance(token, str)
     return token
+
+
+@pytest.mark.parametrize(
+    "engines,provisional",
+    [
+        (["Measured 1", "Measured 1", "Measured 1 ARM"], False),
+        (["Measured 1", "Measured 1", "Missed the gate 1"], True),
+        (["Unmeasured 1", "Unmeasured 1", "Unmeasured 1"], True),
+        ([None, None, None], True),
+    ],
+)
+def test_a_diagnosis_from_an_unmeasured_engine_is_marked_and_keeps_its_lesson(
+    client: TestClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    engines: list[str | None],
+    provisional: bool,
+) -> None:
+    code = "tactics.fork.knight"
+    monkeypatch.setattr(
+        trust, "PASSED_ON", {"Measured 1": frozenset({code}), "Missed the gate 1": frozenset()}
+    )
+    player_id = "engine-player"
+    headers = {"Authorization": f"Bearer {create_player_token(client, player_id)}"}
+    lessons = []
+    for index, engine in enumerate(engines):
+        lesson = create_report_lesson(
+            db_session, create_report_game(db_session, player_id), code, f"proof-{index}"
+        )
+        search = db_session.get(EngineAnalysis, lesson.verification_analysis_id)
+        proof = db_session.get(Evidence, f"proof-{index}")
+        assert search is not None and proof is not None
+        if engine is not None:
+            search.config = {"engine_name": engine}
+            proof.engine_analysis_id = str(search.id)
+        lessons.append((lesson, engine))
+    db_session.commit()
+
+    report = client.get(f"/v1/players/{player_id}/patterns", headers=headers).json()
+    assert report["provisional"] == ([code] if provisional else [])
+    [pattern] = report["recurring_diagnoses"]
+    assert (pattern["diagnosis"], pattern["total_occurrences"]) == (code, 3)
+    # A saved practice target keeps this row, so the mark stays out of it.
+    assert "provisional" not in pattern
+
+    for lesson, engine in lessons:
+        session = client.get(
+            f"/v1/games/{lesson.game_id}/learning-opportunities",
+            params={"player_id": player_id},
+            headers=headers,
+        ).json()
+        assert [item["lesson_id"] for item in session["lessons"]] == [str(lesson.id)]
+        marked = engine is None or not engine.startswith("Measured")
+        assert session["provisional_lesson_ids"] == ([str(lesson.id)] if marked else [])
 
 
 def test_patterns_reports_recurring_diagnosis_from_owned_games(

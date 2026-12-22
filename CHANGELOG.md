@@ -131,6 +131,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - For contributors: the factor calibration study ran again with a preregistered method and full provenance; the fitted factor thresholds and health meter scales equal the current values, so explanations and meters do not change.
 - For contributors: the Stockfish 11 factor comparison and the engine trace cross-check ran again on Linux and gave the same counts; the docs now name the commit, positions and engine builds of that run.
 - For contributors: `docs/engines.md` now says which component judges a move (the selected analysis engine) and what the two classical evaluations, Stockfish 11's factor table and the factor module, are used for.
+- A mistake found by an engine that hasn't passed Spot64's accuracy check for that kind of mistake now says **(provisional)** after its name. Stockfish 18 and Caissa 2.0, the analysis engines Spot64 comes with, passed for every kind, so it appears only with another engine, or for an old analysis that doesn't say which engine made it ([user guide](docs/user-guide.md#when-a-mistake-says-provisional)).
 
 ### Removed
 

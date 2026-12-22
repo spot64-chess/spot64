@@ -43,7 +43,7 @@ export function makeGameReview(overrides: Partial<GameReviewRead> = {}): GameRev
     good_moments: [],
     key_moments: [{ ply: 3, lesson_id: reviewLesson.lesson_id,
       lesson: { ...reviewLesson, source: { ...reviewLesson.source, fen: moves[2].source_fen } },
-      attempts_used: 0, attempts_remaining: 3, explanation_outcome: null, explanation_sentences: [] }],
+      provisional: false, attempts_used: 0, attempts_remaining: 3, explanation_outcome: null, explanation_sentences: [] }],
     session_id: 'study-1', backfill_required: false, nodes: 10000,
     skill_names: { 'board_awareness.hanging_piece': 'Hanging piece', 'threat_processing.missed_capture': 'Missed capture' },
     ...overrides,

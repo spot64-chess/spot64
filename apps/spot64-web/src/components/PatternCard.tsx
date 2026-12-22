@@ -6,6 +6,7 @@ import { foundationsUnitPath } from '../foundationsRoute';
 import type { PatternsReport, PatternsSummaryReport } from '../api/types';
 import { AppLink } from './AppLink';
 import { Panel } from './Primitives';
+import { mistakeName, ProvisionalNote } from './provisional';
 import { LongList, Rules } from './Study';
 import { lossText, moveLabel, movePath } from './moveLabel';
 
@@ -63,7 +64,8 @@ export function PatternCard({ report, owner = true, onNavigate, children, showSt
       : `Not enough analysed games yet: a pattern needs ${report.minimum_occurrences}.`}</p>
       : !pattern ? <p>No mistake repeats across {report.minimum_occurrences} games yet.</p>
         : <>
-          <h3>{pattern.name}</h3>
+          <h3>{mistakeName(pattern.name, report.provisional.includes(pattern.diagnosis))}</h3>
+          {report.provisional.includes(pattern.diagnosis) ? <ProvisionalNote /> : null}
           {studyUnits?.length ? <ul>{studyUnits.map(unit => <li key={unit.id}>
             <AppLink path={foundationsUnitPath(unit.id)} onNavigate={onNavigate}>Study: {unit.title}</AppLink>
           </li>)}</ul> : null}

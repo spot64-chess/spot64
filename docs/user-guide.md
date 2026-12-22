@@ -320,6 +320,10 @@ Before a database migration, save both a **player archive** ([Settings](#save-an
 
 The desktop app refuses to downgrade a live database. Preserve the database, player archive and matching application version before attempting recovery. A restored pre-upgrade copy contains none of the games, practice or settings changes made after that copy was taken.
 
+### When a mistake says provisional
+
+Spot64 checked how often it names a mistake correctly, separately for each engine. The engines it comes with passed for every kind of mistake it names. If you chose another engine or version, or an old analysis doesn't say which engine made it, the mistake's name ends in **(provisional)**: it may be wrong more often. Its lesson and practice work as usual. [Which engines were checked](engines.md#which-engines-diagnoses-are-measured).
+
 ### Measure diagnosis precision offline
 
 Run `uv run python -m spot64.learning.evaluation.real_games` from the repository root. It prints precision, prediction support (TP + FP), true/false positives and missed reference labels for every skill code, without launching Stockfish. `--check`, also run by `scripts/check.sh`, rejects regressions of the frozen trusted-code allowlist: precision must be at least 0.80 with support of at least 10.

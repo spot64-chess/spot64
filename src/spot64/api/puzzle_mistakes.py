@@ -22,7 +22,7 @@ from spot64.content.models import LessonAttempt, StudySession
 from spot64.content.puzzle_practice import lock_puzzle_player
 from spot64.content.puzzle_runs import PuzzleRun
 from spot64.explanations.sentence_evidence import SentenceEvidence
-from spot64.learning.diagnosis.visibility import visible_game_lesson
+from spot64.learning.diagnosis.visibility import is_provisional_lesson, visible_game_lesson
 from spot64.learning.scheduling.spaced_repetition import ReviewSchedule
 from spot64.persistence.database import get_session
 
@@ -36,6 +36,8 @@ class PuzzleMistakeRead(BaseModel):
     ply: int
     attempts_remaining: int
     diagnosis: str
+    # The engine that found the mistake has no passing result of its own for this type.
+    provisional: bool
 
 
 class PuzzleMistakeExclusionsRead(BaseModel):
@@ -175,6 +177,7 @@ def read_puzzle_mistakes(
                 game_id=str(game.id),
                 ply=candidate.ply,
                 diagnosis=candidate.spec.diagnosis.primary,
+                provisional=is_provisional_lesson(candidate.spec, session),
                 attempts_remaining=candidate.spec.interaction.maximum_attempts
                 - candidate.attempts_used,
             )
@@ -261,12 +264,14 @@ def start_puzzle_mistake(
         study = StudySession(player_id=player_id, domain=f"game_analysis:{game.id}")
         session.add(study)
     outcome = saved_explanation_outcome(opportunity)
+    provisional = is_provisional_lesson(spec, session)
     session.commit()
     return PuzzleMistakeStartRead(
         moment=ReviewKeyMomentRead(
             ply=candidate.ply,
             lesson_id=str(opportunity.id),
             lesson=spec,
+            provisional=provisional,
             explanation_outcome=outcome,
             explanation_sentences=sentences,
             attempts_used=candidate.attempts_used,

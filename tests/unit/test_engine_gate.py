@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from spot64.learning.diagnosis.trust import TRUSTED_CODES
+from spot64.learning.diagnosis.trust import PASSED_ON, TRUSTED_CODES
 from spot64.learning.evaluation import engine_gate, real_games
 
 ENGINES = ("stockfish-18", "caissa-2.0")
@@ -173,7 +173,7 @@ async def test_a_picked_move_without_a_deep_search_is_an_error_not_a_miss() -> N
 
 
 @pytest.mark.asyncio
-async def test_the_published_results_are_the_recordings_results() -> None:
+async def test_the_published_results_and_trusted_types_are_the_recordings() -> None:
     page = (engine_gate.DIRECTORY.parents[2] / "docs/evaluation/engine-gate.md").read_text(
         encoding="utf-8"
     )
@@ -186,6 +186,12 @@ async def test_the_published_results_are_the_recordings_results() -> None:
             result = await engine_gate.measure(recordings, engine, reference, protocol)
             assert "\n".join(engine_gate.score_rows(result)) in published
             diagnoses.append(result.diagnoses)
+            if reference == protocol["reference"]:
+                name = protocol["engines"][engine]["engine_name"]
+                [passed] = [
+                    codes for row, codes in PASSED_ON.items() if f"{name} ".startswith(f"{row} ")
+                ]
+                assert passed == {code for code, score in result.scores.items() if score.trusted}
     stockfish, caissa = diagnoses[:2]
     assert (
         f"Stockfish 18 made {len(stockfish):,} diagnoses and Caissa 2.0 made {len(caissa):,}, "

@@ -1340,6 +1340,33 @@ def test_coach_packet_exact_uncapped_cohort_pgn_and_private_read_only_download(
     assert counts == {"before": 21, "after": 3}
 
 
+@pytest.mark.parametrize("engine,provisional", [("Stockfish 19", False), ("Unmeasured 1", True)])
+def test_a_pattern_is_provisional_when_an_unmeasured_engine_found_it(
+    client: TestClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    engine: str,
+    provisional: bool,
+) -> None:
+    auth = auth_player(client)
+    train(client, db_session, auth, monkeypatch)
+    for day in (-3, -2, -1, 1, 2, 3):
+        seed_online_game(
+            db_session,
+            "recurrence-owner",
+            TRAINING + timedelta(days=day),
+            candidates=1 if day == 3 else 0,
+        )
+    for analysis in db_session.exec(select(EngineAnalysis)).all():
+        analysis.config = {**analysis.config, "engine_name": engine}
+    db_session.commit()
+    row = read_pattern(client, auth)
+    assert row["after"]["occurrences"] == 1
+    assert row["provisional"] is provisional
+    summary, _ = _unpack_coach_packet(client, auth)
+    assert ("Provisional: this kind of mistake" in summary) is provisional
+
+
 def test_coach_packet_sparse_and_no_anchor_never_invent_evidence(
     client: TestClient, db_session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -3115,6 +3115,13 @@
             ],
             "title": "Next Cursor"
           },
+          "provisional_lesson_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Provisional Lesson Ids",
+            "type": "array"
+          },
           "session_id": {
             "anyOf": [
               {
@@ -3140,7 +3147,8 @@
           "explanation_outcomes",
           "explanation_sentences",
           "next_cursor",
-          "skill_names"
+          "skill_names",
+          "provisional_lesson_ids"
         ],
         "title": "GameLearningSessionRead",
         "type": "object"
@@ -6701,6 +6709,11 @@
             "title": "Name",
             "type": "string"
           },
+          "provisional": {
+            "default": false,
+            "title": "Provisional",
+            "type": "boolean"
+          },
           "reason": {
             "title": "Reason",
             "type": "string"
@@ -6721,7 +6734,8 @@
           "status",
           "reason",
           "before",
-          "after"
+          "after",
+          "provisional"
         ],
         "title": "PatternRecurrence",
         "type": "object"
@@ -6787,6 +6801,13 @@
             "title": "Player Id",
             "type": "string"
           },
+          "provisional": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Provisional",
+            "type": "array"
+          },
           "recent_game_count": {
             "title": "Recent Game Count",
             "type": "integer"
@@ -6843,6 +6864,7 @@
           "recurring_diagnoses",
           "recent_game_count",
           "recent_mistakes",
+          "provisional",
           "skill_moves",
           "study_units"
         ],
@@ -6862,6 +6884,13 @@
           "player_id": {
             "title": "Player Id",
             "type": "string"
+          },
+          "provisional": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Provisional",
+            "type": "array"
           },
           "recent_game_count": {
             "title": "Recent Game Count",
@@ -6898,7 +6927,8 @@
           "status",
           "recurring_diagnoses",
           "recent_game_count",
-          "recent_mistakes"
+          "recent_mistakes",
+          "provisional"
         ],
         "title": "PatternsSummaryReport",
         "type": "object"
@@ -9027,6 +9057,10 @@
           "ply": {
             "title": "Ply",
             "type": "integer"
+          },
+          "provisional": {
+            "title": "Provisional",
+            "type": "boolean"
           }
         },
         "required": [
@@ -9034,7 +9068,8 @@
           "game_id",
           "ply",
           "attempts_remaining",
-          "diagnosis"
+          "diagnosis",
+          "provisional"
         ],
         "title": "PuzzleMistakeRead",
         "type": "object"
@@ -10181,6 +10216,10 @@
           "ply": {
             "title": "Ply",
             "type": "integer"
+          },
+          "provisional": {
+            "title": "Provisional",
+            "type": "boolean"
           }
         },
         "required": [
@@ -10189,6 +10228,7 @@
           "lesson",
           "attempts_used",
           "attempts_remaining",
+          "provisional",
           "explanation_outcome",
           "explanation_sentences"
         ],
@@ -10956,12 +10996,17 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "provisional": {
+            "title": "Provisional",
+            "type": "boolean"
           }
         },
         "required": [
           "diagnosis",
           "name",
-          "games"
+          "games",
+          "provisional"
         ],
         "title": "SuggestionRead",
         "type": "object"
