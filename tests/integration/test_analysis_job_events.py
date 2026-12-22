@@ -178,10 +178,8 @@ async def test_real_admitted_and_recovered_producer_streams_committed_success(
     async def gated_analysis(*args: object, **kwargs: object) -> None:
         entered.set()
         await release.wait()
-        try:
-            await original(*args, registry=_registry(), **kwargs)  # type: ignore[arg-type]
-        finally:
-            limit.reschedule(asyncio.get_running_loop().time() + 5)
+        await original(*args, registry=_registry(), **kwargs)  # type: ignore[arg-type]
+        limit.reschedule(asyncio.get_running_loop().time() + 5)
 
     monkeypatch.setattr(jobs, "run_analysis_for_game", gated_analysis)
     response = await games_api.analysis_job_events(
