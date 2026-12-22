@@ -462,8 +462,8 @@ fn configure_engine(command: &mut Command, resource_dir: &Path) {
         // Keep external NNUE files discoverable without changing the inherited PATH.
         command.current_dir(engine_dir);
     }
-    // A fresh install's analysis and bot engines (Caissa, Arasan); the server
-    // records which engines this installation keeps next to its database.
+    // The bundled engine profiles (Caissa, Arasan); the server records which
+    // engines this installation uses next to its database.
     let profiles = resource_dir.join("engines");
     if profiles.is_dir() {
         command.env("SPOT64_BUNDLED_ENGINES_DIR", profiles);
