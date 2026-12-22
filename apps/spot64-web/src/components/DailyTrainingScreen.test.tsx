@@ -235,50 +235,16 @@ describe('DailyTrainingScreen', () => {
     );
   });
 
-  it('records a catalog transfer lesson as a transfer measurement', async () => {
+  it('says an unverified lesson is not checked', async () => {
     vi.mocked(ApiClient.getTrainingSession).mockResolvedValueOnce({
       ...emptyExplanationEvidence,
-      session_id: 'transfer-session',
+      session_id: 'unverified-session',
       contexts: {}, move_choices: {},
-      attempts_used: { 'aab0f1be-b070-4c0c-bfe2-49d8cdb68bef': 0 },
+      attempts_used: { 'unverified-lesson': 0 },
       lessons: [{
         ...mockLesson,
-        lesson_id: 'aab0f1be-b070-4c0c-bfe2-49d8cdb68bef',
-        verification: {
-          ...mockLesson.verification,
-          engine: 'transfer_catalog',
-        },
-      }],
-    });
-    vi.mocked(ApiClient.recordLessonAttempt).mockResolvedValueOnce({
-      id: 'transfer-attempt',
-      attempts_used: 1,
-      success: true,
-      grading_status: 'verified',
-      profile_update_result: 'not_applicable', judged_by: null, reply_uci: null,
-    });
-
-    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
-
-    fireEvent.click(await screen.findByTestId('submit-daily-move'));
-
-    await waitFor(() => {
-      expect(ApiClient.recordLessonAttempt).toHaveBeenCalledWith(
-        expect.objectContaining({ source_kind: 'transfer_measurement' }),
-      );
-    });
-  });
-  it('says a catalog transfer lesson is not checked by an engine', async () => {
-    vi.mocked(ApiClient.getTrainingSession).mockResolvedValueOnce({
-      ...emptyExplanationEvidence,
-      session_id: 'transfer-trust-session',
-      contexts: {}, move_choices: {},
-      attempts_used: { 'transfer-lesson': 0 },
-      lessons: [{
-        ...mockLesson,
-        lesson_id: 'transfer-lesson',
-        // The server sends catalog transfer lessons like this: no engine checked them.
-        verification: { ...mockLesson.verification, status: 'unverified', engine: 'transfer_catalog' },
+        lesson_id: 'unverified-lesson',
+        verification: { ...mockLesson.verification, status: 'unverified' },
       }],
     });
 

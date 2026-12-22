@@ -11442,10 +11442,15 @@
         "type": "object"
       },
       "TransferMeasurementReport": {
-        "description": "Cohort-level transfer-success results for one learned skill.",
+        "description": "Stored transfer results for one learned skill, and why they are not evidence.",
         "properties": {
           "cohort_id": {
             "title": "Cohort Id",
+            "type": "string"
+          },
+          "invalid_reason": {
+            "default": "These transfer tests were withdrawn. Their positions were lost whatever was played, had several equally good moves or repeated the same question, so the results do not show whether training carried over.",
+            "title": "Invalid Reason",
             "type": "string"
           },
           "measurements": {
@@ -11458,12 +11463,19 @@
           "skill_id": {
             "title": "Skill Id",
             "type": "string"
+          },
+          "valid_evidence": {
+            "default": false,
+            "title": "Valid Evidence",
+            "type": "boolean"
           }
         },
         "required": [
           "cohort_id",
           "skill_id",
-          "measurements"
+          "measurements",
+          "valid_evidence",
+          "invalid_reason"
         ],
         "title": "TransferMeasurementReport",
         "type": "object"

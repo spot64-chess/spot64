@@ -5766,15 +5766,25 @@ export interface components {
         };
         /**
          * TransferMeasurementReport
-         * @description Cohort-level transfer-success results for one learned skill.
+         * @description Stored transfer results for one learned skill, and why they are not evidence.
          */
         TransferMeasurementReport: {
             /** Cohort Id */
             cohort_id: string;
+            /**
+             * Invalid Reason
+             * @default These transfer tests were withdrawn. Their positions were lost whatever was played, had several equally good moves or repeated the same question, so the results do not show whether training carried over.
+             */
+            invalid_reason: string;
             /** Measurements */
             measurements: components["schemas"]["TransferSuccessMeasurement"][];
             /** Skill Id */
             skill_id: string;
+            /**
+             * Valid Evidence
+             * @default false
+             */
+            valid_evidence: boolean;
         };
         /**
          * TransferSuccessMeasurement

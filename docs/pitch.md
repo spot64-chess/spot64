@@ -28,7 +28,7 @@ The learning engine publishes renderer-independent `LessonSpec` objects. The Rea
 
 ## Current limits
 
-Spot64 has a functioning transfer-measurement mechanism. It does not yet establish that its training improves chess performance in real learners.
+Spot64 cannot yet measure whether training carries over to positions a player has not seen. Its first transfer test was withdrawn because its positions could not show that. Nor does it establish that its training improves chess performance in real learners.
 
 The product also does not currently claim calibrated behavioural-habit detection, context-conditioned profiling, hosted deployment, PostgreSQL production verification, or configurable engine-payload retention.
 

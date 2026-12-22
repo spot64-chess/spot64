@@ -18,13 +18,11 @@ from spot64.chess.analysis.review import stage_game_review
 from spot64.chess.games.models import Game
 from spot64.chess.positions.models import Position
 from spot64.content.models import LessonAttempt, StudySession
-from spot64.content.transfer_catalog import seed_transfer_positions
-from spot64.learning.evaluation.transfer_measurement import (
-    MeasurementPoint,
-    TransferMeasurement,
-    assign_production_transfer_measurements,
-    due_transfer_measurements,
+from spot64.content.transfer_catalog import (
+    WITHDRAWN_TRANSFER_POSITIONS,
+    seed_transfer_positions,
 )
+from spot64.learning.evaluation.transfer_measurement import MEASUREMENT_POINTS, TransferMeasurement
 from spot64.learning.evidence.composer import DIAGNOSIS_RULE_VERSION
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.exercises.transfer import TransferKind
@@ -643,97 +641,87 @@ def test_opening_mission_is_recorded_as_ungraded_attempt(
     assert db_session.exec(select(SkillState).where(SkillState.player_id == player_id)).all() == []
 
 
-def test_transfer_measurement_is_served_completed_and_reported(
+def store_transfer_tests(db_session: Session, player_id: str, skill_id: str) -> list[str]:
+    """Three due, unanswered transfer tests, as a version that assigned them saved them."""
+    now = datetime.now(UTC)
+    seed_transfer_positions(db_session)
+    positions = [item for item in WITHDRAWN_TRANSFER_POSITIONS if item.skill_id == skill_id]
+    ids: list[str] = []
+    for point, position in zip(MEASUREMENT_POINTS, positions, strict=True):
+        measurement = TransferMeasurement(
+            cohort_id=f"production-transfer:{player_id}:{skill_id}",
+            player_id=player_id,
+            skill_id=skill_id,
+            measurement_point=point,
+            source_position_id=position.id,
+            source_fen=position.fen,
+            target_fen=position.fen,
+            transfer_kind=TransferKind.NEAR,
+            scheduled_for=now,
+            target_move_uci=position.solution_uci,
+        )
+        db_session.add(measurement)
+        db_session.add(
+            ReviewSchedule(player_id=player_id, item_id=measurement.id, next_review_at=now)
+        )
+        ids.append(measurement.id)
+    db_session.commit()
+    return ids
+
+
+def test_saved_transfer_tests_are_not_served_or_graded(
     client: TestClient, db_session: Session
 ) -> None:
     player_id = "transfer-player"
-    skill_id = "tactics.pin"
-    now = datetime.now(UTC)
     db_session.add(Player(id=player_id))
     db_session.add(PlayerProfile(player_id=player_id, rating=1300))
     db_session.commit()
-    seed_transfer_positions(db_session)
-    assign_production_transfer_measurements(
-        db_session,
-        player_id=player_id,
-        skill_id=skill_id,
-        target_difficulty=1300,
-        now=now,
-    )
-    measurement = due_transfer_measurements(db_session, player_id=player_id, now=now)[0]
-    assert measurement.target_move_uci is not None
+    # Six due tests used to fill the whole session of five.
+    saved = store_transfer_tests(db_session, player_id, "tactics.fork.knight")
+    saved += store_transfer_tests(db_session, player_id, "tactics.pin")
+    opportunity = create_persisted_lesson(db_session, player_id)
+    opportunity.verification_status = "verified"
+    db_session.add(opportunity)
+    db_session.commit()
     authorize(client, db_session, player_id)
 
     served = client.get(f"/v1/learning/session?player_id={player_id}")
 
     assert served.status_code == 200
-    assert str(measurement.id) in {lesson["lesson_id"] for lesson in served.json()["lessons"]}
-    for lesson in served.json()["lessons"]:
-        assert lesson["schema_version"] == "1.0.0"
-        assert check_lesson(lesson) == []
-    served_transfer = next(
-        lesson for lesson in served.json()["lessons"] if lesson["lesson_id"] == str(measurement.id)
-    )
-    assert served_transfer["verification"]["status"] == "unverified"
-    assert served_transfer["verification"]["engine"] == "transfer_catalog"
-    completed = client.post(
-        "/v1/learning/lesson-attempts",
-        json={
-            "session_id": served.json()["session_id"],
-            "lesson_id": str(measurement.id),
-            "source_kind": "transfer_measurement",
-            "submitted_move": measurement.target_move_uci,
-            "elapsed_ms": 1000,
-            "hints_used": 0,
-        },
-    )
+    lessons = [lesson["lesson_id"] for lesson in served.json()["lessons"]]
+    assert lessons == [str(opportunity.id)]
+    assert served.json()["attempts_used"] == {str(opportunity.id): 0}
+    assert check_lesson(served.json()["lessons"][0]) == []
 
-    assert completed.status_code == 200
-    assert completed.json()["success"] is True
-    post_tests = list(
-        db_session.exec(
-            select(TransferMeasurement)
-            .where(TransferMeasurement.player_id == player_id)
-            .where(TransferMeasurement.skill_id == skill_id)
-            .where(TransferMeasurement.measurement_point != MeasurementPoint.PRE_TEST)
-        )
-    )
-    assert len(post_tests) == 2
-    assert all(post_test.scheduled_for is not None for post_test in post_tests)
-    assert (
-        len(due_transfer_measurements(db_session, player_id=player_id, now=datetime.now(UTC))) == 1
-    )
-    repeated = client.post(
+    answered = client.post(
         "/v1/learning/lesson-attempts",
         json={
             "session_id": served.json()["session_id"],
-            "lesson_id": str(measurement.id),
+            "lesson_id": saved[0],
             "source_kind": "transfer_measurement",
-            "submitted_move": measurement.target_move_uci,
+            "submitted_move": "e4f6",
             "elapsed_ms": 1000,
             "hints_used": 0,
         },
     )
-    assert repeated.status_code == 409
-    report = client.get(f"/v1/learning/transfer-report?player_id={player_id}&skill_id={skill_id}")
+    assert answered.status_code == 409
+    assert db_session.exec(select(LessonAttempt)).all() == []
+    stored = db_session.exec(select(TransferMeasurement)).all()
+    assert sorted(row.id for row in stored) == sorted(saved)
+    assert all(row.completed_at is None for row in stored)
+
+    report = client.get(f"/v1/learning/transfer-report?player_id={player_id}&skill_id=tactics.pin")
     assert report.status_code == 200
-    pre_test = next(
-        item for item in report.json()["measurements"] if item["measurement_point"] == "pre_test"
-    )
-    assert pre_test == {
-        "measurement_point": "pre_test",
-        "assigned_count": 1,
-        "completed_count": 1,
-        "successful_count": 1,
-        "success_rate": 1.0,
-    }
+    assert report.json()["valid_evidence"] is False
+    assert "do not show" in report.json()["invalid_reason"]
 
 
-def test_mastered_lesson_without_catalog_positions_still_records_attempt(
+def test_reaching_the_mastery_threshold_assigns_no_transfer_test(
     client: TestClient, db_session: Session
 ) -> None:
     player_id = "mastery-player"
-    skill_id = "tactics.overloaded_defender"
+    skill_id = "tactics.fork.knight"
+    seed_transfer_positions(db_session)
     db_session.add(Player(id=player_id))
     db_session.add(PlayerProfile(player_id=player_id, rating=1300))
     db_session.commit()
@@ -769,112 +757,9 @@ def test_mastered_lesson_without_catalog_positions_still_records_attempt(
 
     assert recorded.status_code == 200
     assert db_session.get(LessonAttempt, recorded.json()["id"]) is not None
-
-
-def test_session_limits_due_transfer_measurements_to_session_capacity(
-    client: TestClient, db_session: Session
-) -> None:
-    player_id = "transfer-capacity-player"
-    now = datetime.now(UTC)
-    db_session.add(Player(id=player_id))
-    db_session.add(PlayerProfile(player_id=player_id, rating=1300))
-    db_session.commit()
-    seed_transfer_positions(db_session)
-    assigned = (
-        *assign_production_transfer_measurements(
-            db_session,
-            player_id=player_id,
-            skill_id="tactics.fork.knight",
-            target_difficulty=1300,
-            now=now,
-        ),
-        *assign_production_transfer_measurements(
-            db_session,
-            player_id=player_id,
-            skill_id="tactics.pin",
-            target_difficulty=1300,
-            now=now,
-        ),
-    )
-    for measurement in assigned:
-        measurement.scheduled_for = now
-        if db_session.get(ReviewSchedule, (player_id, measurement.id)) is None:
-            db_session.add(
-                ReviewSchedule(
-                    player_id=player_id,
-                    item_id=measurement.id,
-                    next_review_at=now,
-                )
-            )
-    legacy_measurement = TransferMeasurement(
-        id="legacy-transfer-slot",
-        cohort_id="legacy-cohort",
-        player_id=player_id,
-        skill_id="tactics.pin",
-        measurement_point=MeasurementPoint.PRE_TEST,
-        source_position_id="legacy-source",
-        source_fen="4k3/8/2n5/1B6/8/8/P6P/7K w - - 0 1",
-        target_fen="4k3/8/2n5/1B6/8/8/P6P/7K w - - 0 1",
-        transfer_kind=TransferKind.NEAR,
-        scheduled_for=datetime(2020, 1, 1, tzinfo=UTC),
-    )
-    db_session.add(legacy_measurement)
-    db_session.add(
-        ReviewSchedule(
-            player_id=player_id,
-            item_id=legacy_measurement.id,
-            next_review_at=legacy_measurement.scheduled_for,
-        )
-    )
-    db_session.commit()
-    authorize(client, db_session, player_id)
-
-    served = client.get(f"/v1/learning/session?player_id={player_id}")
-
-    assert served.status_code == 200
-    assert len(served.json()["lessons"]) == 5
-
-
-def test_session_skips_unplayable_legacy_transfer_measurements(
-    client: TestClient, db_session: Session
-) -> None:
-    player_id = "legacy-transfer-player"
-    measurement_id = "legacy-transfer-measurement"
-    db_session.add(Player(id=player_id))
-    db_session.add(PlayerProfile(player_id=player_id, rating=1300))
-    db_session.add(
-        TransferMeasurement(
-            id=measurement_id,
-            cohort_id="legacy-cohort",
-            player_id=player_id,
-            skill_id="tactics.pin",
-            measurement_point=MeasurementPoint.PRE_TEST,
-            source_position_id="legacy-source",
-            source_fen="4k3/8/2n5/1B6/8/8/P6P/7K w - - 0 1",
-            target_fen="4k3/8/2n5/1B6/8/8/P6P/7K w - - 0 1",
-            transfer_kind=TransferKind.NEAR,
-            scheduled_for=datetime.now(UTC),
-        )
-    )
-    db_session.add(
-        ReviewSchedule(
-            player_id=player_id,
-            item_id=measurement_id,
-            next_review_at=datetime.now(UTC),
-        )
-    )
-    db_session.commit()
-    authorize(client, db_session, player_id)
-
-    served = client.get(f"/v1/learning/session?player_id={player_id}")
-    missing_report = client.get(
-        f"/v1/learning/transfer-report?player_id={player_id}&skill_id=tactics.fork"
-    )
-
-    assert served.status_code == 200
-    assert served.json()["lessons"] == []
-    assert db_session.get(TransferMeasurement, measurement_id) is not None
-    assert missing_report.status_code == 404
+    skill = db_session.get(SkillState, (player_id, skill_id))
+    assert skill is not None and skill.expected_mastery >= 0.8
+    assert db_session.exec(select(TransferMeasurement)).all() == []
 
 
 @pytest.mark.parametrize("fallback", [False, True])

@@ -23,7 +23,7 @@ FastAPI API:  http://127.0.0.1:8001
 React client: http://127.0.0.1:5173
 ```
 
-The FastAPI lifespan migrates the local schema, initializes learning plugins, idempotently seeds the transfer catalog, creates engine pools when pooling is enabled, and recovers pending/running analysis jobs. Shutdown stops admission work, closes the pools and clears the plugin registry.
+The FastAPI lifespan migrates the local schema, initializes learning plugins, idempotently seeds the withdrawn transfer positions that saved tests refer to, creates engine pools when pooling is enabled, and recovers pending/running analysis jobs. Shutdown stops admission work, closes the pools and clears the plugin registry.
 
 The API exposes `GET /health`, generated interactive documentation at `/docs`, and its machine-readable contract at `/openapi.json`. The contract's version is the `v1` in its routes; it changes only as [Changing a specification](../CONTRIBUTING.md#changing-a-specification) says.
 
@@ -85,7 +85,7 @@ Daily Training derives ordering from active mastery, due review, verified attemp
 
 Owned repertoires keep separate FSRS schedules for each saved decision. Repertoire reviews do not contribute to mastery, rating or diagnosis. Comparing imported games is read-only and matches equivalent legal positions across move orders.
 
-Transfer positions are seeded at application startup. When the existing mastery threshold is reached, the service can assign a separate transfer measurement; later training sessions serve it as a required exercise and its result is reported separately.
+Spot64 has no transfer test at present. The first one was withdrawn because its positions could not show transfer: `TRANSFER_POSITION_CATALOG` is empty, nothing is assigned or graded, and Daily Training skips tests saved by earlier versions. Their rows, and the six positions they name, stay so that player archives and training records still restore. `GET /v1/learning/transfer-report` reads stored results with `valid_evidence: false` and the reason.
 
 ### Coach-mode interruption
 

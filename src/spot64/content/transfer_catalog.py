@@ -35,7 +35,13 @@ class TransferPositionDefinition:
         )
 
 
-TRANSFER_POSITION_CATALOG: tuple[TransferPositionDefinition, ...] = (
+# Positions a transfer test may use. The first set was withdrawn and nothing replaces it yet.
+# `tests/unit/test_transfer_catalog.py` checks every position added here.
+TRANSFER_POSITION_CATALOG: tuple[TransferPositionDefinition, ...] = ()
+
+# Never used for a test again. Saved transfer tests name these rows, and a player archive or
+# training record that names a position the database lacks is refused, so every install has them.
+WITHDRAWN_TRANSFER_POSITIONS: tuple[TransferPositionDefinition, ...] = (
     TransferPositionDefinition(
         id="transfer-knight-fork-001",
         skill_id="tactics.fork.knight",
@@ -112,7 +118,7 @@ TRANSFER_POSITION_CATALOG: tuple[TransferPositionDefinition, ...] = (
 
 
 def seed_transfer_positions(session: Session) -> None:
-    for definition in TRANSFER_POSITION_CATALOG:
+    for definition in (*TRANSFER_POSITION_CATALOG, *WITHDRAWN_TRANSFER_POSITIONS):
         seeded = definition.to_transfer_position()
         existing = session.get(TransferPosition, seeded.id)
         if existing is None:
