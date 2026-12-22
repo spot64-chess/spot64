@@ -332,8 +332,9 @@ def test_build_only_copies_pinned_inputs_from_a_dirty_cache(
             assert "EVALFILE=../data/neuralNets/eval-ml-8-152B-spsa.pnn" in args
             network = source.parent / "data" / "neuralNets" / "eval-ml-8-152B-spsa.pnn"
             assert network.read_text() == "eval-ml-8-152B-spsa.pnn"
-            windowless = "LIBS=-pthread -Wl,--subsystem,windows"
-            assert (windowless in args) == (system == "win32")
+            # -g0 overrides the makefile's -g1, which writes the checkout path into the binary.
+            windows = "LIBS=-pthread -Wl,--subsystem,windows -g0"
+            assert (windows if system == "win32" else "LIBS=-lpthread -g0") in args
             flags = [arg for arg in args if arg.startswith("FLAGS=")]
             if cxx == "clang++":
                 assert flags == ["FLAGS=$(WFLAGS) -flto -O3"]

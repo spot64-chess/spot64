@@ -457,10 +457,14 @@ def build_caissa(target: BuildPlatform, engine: Path, source: Path) -> None:
         "VERSION=2.0",
         f"EVALFILE=../data/neuralNets/{CAISSA_NETWORK}",
     ]
+    # The makefile's FLAGS ask for debug information (-g1), which holds the build's paths.
+    # LIBS comes after FLAGS on the compiler's command line, so -g0 there wins.
+    libraries = "-lpthread -g0"
     if sys.platform == "win32":
         # The makefile links MinGW builds statically; a GUI subsystem keeps the
         # child windowless while its CRT still receives the UCI pipes.
-        command.append("LIBS=-pthread -Wl,--subsystem,windows")
+        libraries = "-pthread -Wl,--subsystem,windows -g0"
+    command.append(f"LIBS={libraries}")
     if target.cxx == "clang++":
         makefile = (tree / "src" / "makefile").read_text(encoding="utf-8")
         match = re.search(r"^FLAGS = (.*)$", makefile, re.MULTILINE)
