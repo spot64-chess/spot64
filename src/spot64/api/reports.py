@@ -1,10 +1,13 @@
 import asyncio
 from collections import defaultdict
 from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 from typing import Any, Literal
 from uuid import UUID
 
+import chess
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, ValidationError
@@ -124,7 +127,7 @@ class SkillMoveRead(BaseModel):
     loss: float | None
 
 
-class PatternsReport(BaseModel):
+class PlayerPatterns(BaseModel):
     player_id: str
     minimum_occurrences: int
     eligible_game_count: int
@@ -132,6 +135,9 @@ class PatternsReport(BaseModel):
     recurring_diagnoses: list[DiagnosisPatternRead]
     # Every retained occurrence per skill, recurring or not, costliest first.
     skill_moves: dict[str, list[SkillMoveRead]]
+
+
+class PatternsReport(PlayerPatterns):
     # Foundations units about each recurring trusted diagnosis, by code; empty when none.
     study_units: dict[str, list[StudyUnitRead]]
 
@@ -249,7 +255,50 @@ def get_player_evidence(
     return read_player_evidence(player_id, session)
 
 
-def read_player_patterns(player_id: str, session: Session) -> PatternsReport:
+@dataclass(frozen=True)
+class _GameMove:
+    """A move of a game: the position it was made in, as a full FEN, and how it is written."""
+
+    fen: str
+    move_number: int
+    colour: Literal["white", "black"]
+    san: str
+
+
+@lru_cache(maxsize=4096)
+def _game_move(initial_fen: str | None, moves: str) -> _GameMove:
+    """The last of the space-separated UCI ``moves``, played from ``initial_fen``.
+
+    The result depends on nothing else, so it never goes stale: the reports read the
+    same few moves of the same games again and again.
+    """
+    board = board_from(initial_fen)
+    *before, last = moves.split()
+    for move in before:
+        board.push_uci(move)
+    return _GameMove(
+        fen=board.fen(),
+        move_number=board.fullmove_number,
+        colour="white" if board.turn else "black",
+        san=board.san(board.parse_uci(last)),
+    )
+
+
+def _owner_move(game: Game, fen: str) -> tuple[int, _GameMove] | None:
+    """The owner's move made in the position ``fen`` and its ply, if the game reached it.
+
+    A full FEN counts its moves, so it can occur at one ply only.
+    """
+    initial_fen = game.headers.get("FEN")
+    start, position = board_from(initial_fen), chess.Board(fen)
+    ply = 2 * (position.fullmove_number - start.fullmove_number) + start.turn - position.turn + 1
+    if not 1 <= ply <= len(game.moves):
+        return None
+    move = _game_move(initial_fen, " ".join(game.moves[:ply]))
+    return (ply, move) if move.fen == fen and move.colour == game.owner_color else None
+
+
+def read_player_patterns(player_id: str, session: Session) -> PlayerPatterns:
     """Project retained trusted owner evidence without engines or learning writes.
 
     Presence is descriptive, not a result/strength or statistical claim. Full
@@ -295,20 +344,8 @@ def read_player_patterns(player_id: str, session: Session) -> PatternsReport:
                 select(GameMoveReview).where(col(GameMoveReview.game_id).in_(games))
             ).all()
         }
-        # Unlike canonical EPD, full FEN preserves occurrence clocks. Never
-        # match an opportunity to an arbitrary reached or other-game position.
-        source_plies: dict[tuple[UUID, str], list[int]] = defaultdict(list)
-        # Move number, side and SAN of each owner move, for plain move labels.
-        owner_moves: dict[tuple[UUID, int], tuple[int, Literal["white", "black"], str]] = {}
-        for game in games.values():
-            board = board_from(game.headers.get("FEN"))
-            for ply, move in enumerate(game.moves, 1):
-                colour: Literal["white", "black"] = "white" if board.turn else "black"
-                parsed = board.parse_uci(move)
-                if colour == game.owner_color:
-                    source_plies[(game.id, board.fen())].append(ply)
-                    owner_moves[(game.id, ply)] = (board.fullmove_number, colour, board.san(parsed))
-                board.push(parsed)
+        # The owner moves behind the occurrences, for plain move labels.
+        owner_moves: dict[tuple[UUID, int], _GameMove] = {}
         for row in rows:
             if row.verification_status == "invalid" or row.verification_analysis_id is None:
                 continue
@@ -335,36 +372,42 @@ def read_player_patterns(player_id: str, session: Session) -> PatternsReport:
             ):
                 continue
             game = games[row.game_id]
-            for ply in source_plies.get((game.id, position.fen), []):
-                review = reviews.get((game.id, position.id, ply))
-                loss = None
-                if (
-                    review is not None
-                    and review.mover == game.owner_color
-                    and review.move_uci == game.moves[ply - 1]
-                ):
-                    loss = review_loss(review.before_probability, review.after_probability)
-                key = (game.id, ply)
-                # Duplicate retained lessons cannot multiply observed cost.
-                if key not in occurrences[code]:
-                    occurrences[code][key] = PatternMoveRead(
-                        game_id=str(game.id), ply=ply, lesson_id=str(row.id), loss=loss
-                    )
-                    evidence[code].update(spec.diagnosis.evidence_refs)
+            # Unlike canonical EPD, full FEN preserves occurrence clocks. Never
+            # match an opportunity to an arbitrary reached or other-game position.
+            made = _owner_move(game, position.fen)
+            if made is None:
+                continue
+            ply, move = made
+            review = reviews.get((game.id, position.id, ply))
+            loss = None
+            if (
+                review is not None
+                and review.mover == game.owner_color
+                and review.move_uci == game.moves[ply - 1]
+            ):
+                loss = review_loss(review.before_probability, review.after_probability)
+            key = (game.id, ply)
+            # Duplicate retained lessons cannot multiply observed cost.
+            if key not in occurrences[code]:
+                owner_moves[key] = move
+                occurrences[code][key] = PatternMoveRead(
+                    game_id=str(game.id), ply=ply, lesson_id=str(row.id), loss=loss
+                )
+                evidence[code].update(spec.diagnosis.evidence_refs)
 
     skill_moves: dict[str, list[SkillMoveRead]] = {}
     for code, values in occurrences.items():
         labelled = []
         for (game_id, ply), occurrence in values.items():
             game = games[game_id]
-            move_number, colour, san = owner_moves[(game_id, ply)]
+            move = owner_moves[(game_id, ply)]
             labelled.append(
                 SkillMoveRead(
                     game_id=occurrence.game_id,
                     ply=ply,
-                    move_number=move_number,
-                    colour=colour,
-                    san=san,
+                    move_number=move.move_number,
+                    colour=move.colour,
+                    san=move.san,
                     opponent=game.black if game.owner_color == "white" else game.white,
                     loss=occurrence.loss,
                 )
@@ -413,14 +456,13 @@ def read_player_patterns(player_id: str, session: Session) -> PatternsReport:
         status = "recurring_diagnosis"
     else:
         status = "no_recurring_diagnosis"
-    return PatternsReport(
+    return PlayerPatterns(
         player_id=player_id,
         minimum_occurrences=3,
         eligible_game_count=len(games),
         status=status,
         recurring_diagnoses=recurring_diagnoses,
         skill_moves=skill_moves,
-        study_units=_study_units(pattern.diagnosis for pattern in recurring_diagnoses),
     )
 
 
@@ -441,7 +483,11 @@ def get_player_patterns(
     session: Session = Depends(get_session),
 ) -> PatternsReport:
     require_player_token(request, player_id, session)
-    return read_player_patterns(player_id, session)
+    report = read_player_patterns(player_id, session)
+    return PatternsReport(
+        **dict(report),
+        study_units=_study_units(pattern.diagnosis for pattern in report.recurring_diagnoses),
+    )
 
 
 class OpeningFamilyReport(BaseModel):

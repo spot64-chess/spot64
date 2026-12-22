@@ -18,7 +18,7 @@ from sqlmodel import Session, select
 
 from spot64.api import foundations
 from spot64.api.app import app
-from spot64.api.reports import DiagnosisPatternRead, PatternsReport, SkillMoveRead
+from spot64.api.reports import DiagnosisPatternRead, PlayerPatterns, SkillMoveRead
 from spot64.chess.analysis.models import EngineAnalysis
 from spot64.learning import curriculum
 from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosition
@@ -568,11 +568,11 @@ MISSED_CAPTURE = "threat_processing.missed_capture"
 def patterns(games: dict[str, int]) -> Any:
     """A patterns report with each code recurring in that many games, as the report counts them."""
 
-    def report(player_id: str, session: Session) -> PatternsReport:
+    def report(player_id: str, session: Session) -> PlayerPatterns:
         move = SkillMoveRead(
             game_id="g", ply=1, move_number=1, colour="white", san="e4", opponent="X", loss=None
         )
-        return PatternsReport(
+        return PlayerPatterns(
             player_id=player_id,
             minimum_occurrences=3,
             eligible_game_count=5,
