@@ -25,7 +25,7 @@ React client: http://127.0.0.1:5173
 
 The FastAPI lifespan migrates the local schema, initializes learning plugins, idempotently seeds the transfer catalog, creates engine pools when pooling is enabled, and recovers pending/running analysis jobs. Shutdown stops admission work, closes the pools and clears the plugin registry.
 
-The API exposes `GET /health`, generated interactive documentation at `/docs`, and its machine-readable contract at `/openapi.json`.
+The API exposes `GET /health`, generated interactive documentation at `/docs`, and its machine-readable contract at `/openapi.json`. The contract's version is the `v1` in its routes; it changes only as [Changing a specification](../CONTRIBUTING.md#changing-a-specification) says.
 
 ## Components
 

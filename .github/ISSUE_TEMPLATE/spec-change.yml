@@ -1,0 +1,45 @@
+name: Specification change proposal
+description: Propose a change to a file format or contract that other files, programs or people rely on. Both maintainers decide on the issue.
+title: "Specification change: "
+labels: ["spec-change"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        CONTRIBUTING.md, "Changing a specification", lists the specifications and says which
+        changes need this issue. Open it before the pull request.
+  - type: input
+    id: specification
+    attributes:
+      label: Specification and version
+      description: For example "Lesson packs, format 3" or "Player archive, version 5".
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: Proposed change
+      description: What changes, with the exact new fields, values or wording, and the problem it solves.
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility
+      description: Which existing files and programs keep working, and what an older Spot64 does with a new file.
+    validations:
+      required: true
+  - type: textarea
+    id: migration
+    attributes:
+      label: Migration
+      description: How existing files, saved data and authors move to the new version, or "None" and why.
+    validations:
+      required: true
+  - type: textarea
+    id: tests
+    attributes:
+      label: Conformance tests
+      description: The tests that will show the new version works and the old versions still read as before.
+    validations:
+      required: true

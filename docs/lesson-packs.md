@@ -1,5 +1,7 @@
 # Community lesson packs
 
+**Specification:** format version 3. It changes only as [Changing a specification](../CONTRIBUTING.md#changing-a-specification) says.
+
 In **Library → Community lesson packs**, choose a local JSON file. Spot64 uploads the original bytes to your local server, checks the schema and verifies each lesson with the shipped engine. There is no remote catalogue, registry, download URL, author signature or executable content. Pack text is displayed as plain text, never HTML. Only the importing player can access or uninstall a pack.
 
 Pending and verifying packs refresh automatically. Lessons are listed and checked in the order of the file. Title, author, licence, content version, short SHA-256 and installation date identify the imported file; hover over the short hash for its full value. Provenance is an author's declaration, not an endorsement. Rejected lessons show their first failing ply (1 = the first move of the line) and reason and cannot be opened. **Retry** is available for failed or unavailable verification, for example after restoring a usable engine. Unavailable packs hide their lessons. Verification must finish before a lesson can open.
