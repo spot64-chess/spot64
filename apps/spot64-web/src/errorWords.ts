@@ -46,7 +46,7 @@ export function startupDetails(failure: StartupFailure): string {
 }
 
 const codeAdvice: Record<string, string> = {
-  archive_no_key: 'This app has no key for the player in the file. Restore it in the app or browser that saved it.',
+  archive_no_key: 'This app has no key that fits the player in the file, so nothing was changed. Restore it in the app or browser that saved it.',
   archive_player_exists: 'This player is already in Spot64, so nothing was changed. To add training that is missing here, restore a training record.',
   archive_too_large: 'The file is larger than 256 MiB, the most Spot64 can restore. Nothing was changed.',
   archive_unreadable: 'The file is not a player archive this version of Spot64 can read, and nothing was changed. If a newer version saved it, update Spot64 and try again.',
