@@ -9,7 +9,7 @@ export const recurrenceFixture: PatternRecurrenceReport = {
   coverage: { owned_saved_games: 8, ambiguous_played_time: 2 },
   caveat: 'Descriptive association only. 95% Wilson intervals assume independent owner moves; moves within games are correlated. Training did not necessarily cause a change.',
   patterns: [{
-    code: 'threat_processing.missed_capture', name: 'Missed capture', first_training_at: '2026-10-10T12:00:00Z',
+    code: 'threat_processing.missed_capture', name: 'Missed capture', provisional: false, first_training_at: '2026-10-10T12:00:00Z',
     status: 'comparison', reason: 'Enough analysed games.',
     before: { candidate_games: 3, games: 3, owner_moves: 60, occurrences: 21, per_100_moves: 35, wilson_95_per_100: [24.16, 47.63], excluded: {} },
     after: { candidate_games: 4, games: 3, owner_moves: 60, occurrences: 3, per_100_moves: 5, wilson_95_per_100: [1.72, 13.7], excluded: { unsupported_candidate_evidence: 1 } },
@@ -84,8 +84,8 @@ describe('before/after Progress', () => {
     const row = recurrenceFixture.patterns[0];
     vi.spyOn(ApiClient, 'getPatternRecurrence').mockResolvedValue({ ...recurrenceFixture, patterns: [
       row,
-      { ...row, code: 'a', name: 'Knight fork', first_training_at: null, status: 'not_enough_games' },
-      { ...row, code: 'b', name: 'Allowed checkmate', first_training_at: null, status: 'not_enough_games' },
+      { ...row, code: 'a', name: 'Knight fork', provisional: false, first_training_at: null, status: 'not_enough_games' },
+      { ...row, code: 'b', name: 'Allowed checkmate', provisional: false, first_training_at: null, status: 'not_enough_games' },
     ] });
     render(<PatternRecurrencePanel playerId="owner" practice="pattern" />);
     expect(await screen.findByText('35 → 5 times per 100 moves')).toBeVisible();
@@ -116,7 +116,7 @@ describe('before/after Progress', () => {
 
   it.each([
     { patterns: [] },
-    { patterns: [{ ...recurrenceFixture.patterns[0], first_training_at: null, status: 'not_enough_games' as const }] },
+    { patterns: [{ ...recurrenceFixture.patterns[0], provisional: false, first_training_at: null, status: 'not_enough_games' as const }] },
   ])('shows only an invitation to practise when nothing has been practised', async ({ patterns }) => {
     vi.spyOn(ApiClient, 'getPatternRecurrence').mockResolvedValue({ ...recurrenceFixture, patterns });
     render(<PatternRecurrencePanel playerId="owner" practice="pattern" />);

@@ -444,6 +444,17 @@ describe('owned move-by-move review', () => {
     expect(screen.getByTestId(`review-graph-ply-${expectedPly}`)).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('marks a key moment whose engine has no passing result, and keeps its retry', async () => {
+    const review = makeGameReview();
+    review.key_moments[0].provisional = true;
+    vi.mocked(ApiClient.getGameReview).mockResolvedValue(review);
+    render(<AnalysisScreen gameId="game-1" />);
+    const moment = await screen.findByTestId('review-key-moment-3');
+    expect(within(moment).getByRole('heading', { level: 4 })).toHaveTextContent('Hanging piece (provisional)');
+    expect(moment).toHaveTextContent('hasn’t passed Spot64’s accuracy check on the engine that found it');
+    expect(within(moment).getByRole('button', { name: 'Retry this moment' })).toBeEnabled();
+  });
+
   it('shows tactical proof and exclusions, links credited ply, and makes no external-independence claim', async () => {
     const review = makeGameReview();
     review.moves[0].credit = { skill_id: 'threat_processing.missed_capture', explanation: 'The legal line wins a pawn without merely restoring material.' };

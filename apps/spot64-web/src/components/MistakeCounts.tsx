@@ -1,4 +1,5 @@
 import { MeterTable } from './Study';
+import { mistakeName, ProvisionalNote } from './provisional';
 import { tooFewGames, type MistakeReport } from './recentMistakes';
 
 /** Counts in place of a skill score: every number names the games it covers. */
@@ -11,9 +12,10 @@ export function MistakeCounts({ report, whose }: { report: MistakeReport; whose:
     <p>Mistakes Spot64 found in {games}:</p>
     <MeterTable caption="Mistakes, most frequent first" columns={['Mistake', 'Seen in']}
       rows={report.recent_mistakes.map(mistake => ({
-        label: mistake.name, share: mistake.games / report.recent_game_count,
+        label: mistakeName(mistake.name, report.provisional.includes(mistake.concept)), share: mistake.games / report.recent_game_count,
         value: `${mistake.games} of ${report.recent_game_count} games`,
       }))} />
+    {report.recent_mistakes.some(mistake => report.provisional.includes(mistake.concept)) ? <ProvisionalNote /> : null}
   </>;
 }
 

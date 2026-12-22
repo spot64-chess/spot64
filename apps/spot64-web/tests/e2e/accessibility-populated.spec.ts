@@ -18,7 +18,7 @@ const lesson = {
 };
 const evidence = { player_id: 'player-1', evidence_items: [{ evidence_id: long, kind: 'tactical-motif', position_id: long,
   claim: long, payload: {}, producer: { name: 'spot64', version: '1' } }] };
-const patterns = { player_id: 'player-1', minimum_occurrences: 3, eligible_game_count: 3, recent_game_count: 3, recent_mistakes: [{ concept: 'tactics.fork', name: long, games: 3 }], status: 'no_recurring_diagnosis', recurring_diagnoses: [], study_units: {},
+const patterns = { player_id: 'player-1', minimum_occurrences: 3, eligible_game_count: 3, recent_game_count: 3, provisional: [], recent_mistakes: [{ concept: 'tactics.fork', name: long, games: 3 }], status: 'no_recurring_diagnosis', recurring_diagnoses: [], study_units: {},
   skill_moves: { 'tactics.fork': [{ game_id: 'game-1', ply: 9, move_number: 5, colour: 'white', san: 'Nc7', opponent: long, loss: 0.3 }] } };
 
 async function capture(page: Page, info: TestInfo, state: string) {
@@ -67,7 +67,7 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 640, height: 320 }
       await page.route('**/v1/games/import-game/analysis-jobs', route => route.fulfill({ json: { id: 'analysis-1', game_id: 'import-game', status: 'completed' } }));
       await page.route('**/v1/analysis-jobs/analysis-1', route => route.fulfill({ json: { id: 'analysis-1', game_id: 'import-game', status: 'completed' } }));
       await page.route('**/v1/games/import-game/learning-opportunities?*', route => route.fulfill({ json: {
-        session_id: 'study-1', lessons: [lesson], next_cursor: null, skill_names: { [lesson.diagnosis.primary]: 'Fork' },
+        session_id: 'study-1', lessons: [lesson], next_cursor: null, skill_names: { [lesson.diagnosis.primary]: 'Fork' }, provisional_lesson_ids: [],
         explanation_outcomes: {}, explanation_sentences: {} } }));
 
       await page.goto('/profile');

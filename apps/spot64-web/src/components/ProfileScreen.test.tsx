@@ -34,12 +34,12 @@ vi.mock('../api/client', async (importOriginal) => {
 });
 
 const sparse: PatternsReport = {
-  player_id: 'profile-player', minimum_occurrences: 3, eligible_game_count: 0, recent_game_count: 0, recent_mistakes: [],
+  player_id: 'profile-player', minimum_occurrences: 3, eligible_game_count: 0, recent_game_count: 0, provisional: [], recent_mistakes: [],
   status: 'insufficient_data', recurring_diagnoses: [], study_units: {}, skill_moves: {},
 };
 
 const counted: PatternsReport = {
-  ...sparse, eligible_game_count: 25, recent_game_count: 20, status: 'no_recurring_diagnosis',
+  ...sparse, eligible_game_count: 25, recent_game_count: 20, provisional: [], status: 'no_recurring_diagnosis',
   recent_mistakes: [
     { concept: 'tactics.fork.knight', name: 'Knight fork', games: 6 },
     { concept: 'board_awareness.hanging_piece', name: 'Hanging piece', games: 2 },
@@ -54,7 +54,7 @@ const counted: PatternsReport = {
 };
 
 const recurring: PatternsReport = {
-  ...sparse, eligible_game_count: 3, recent_game_count: 3, status: 'recurring_diagnosis',
+  ...sparse, eligible_game_count: 3, recent_game_count: 3, provisional: [], status: 'recurring_diagnosis',
   recurring_diagnoses: [{
     diagnosis: 'tactics.fork.knight', name: 'Knight fork', occurrence_count: 3,
     game_ids: ['game-1', 'game-2', 'game-3'], evidence_references: ['evidence-1'],
@@ -129,7 +129,7 @@ describe('ProfileScreen', () => {
   });
 
   it('gives no counts before three analysed games, and names what was practised', async () => {
-    renderProfile({ ...counted, eligible_game_count: 2, recent_game_count: 2, status: 'insufficient_data' });
+    renderProfile({ ...counted, eligible_game_count: 2, recent_game_count: 2, provisional: [], status: 'insufficient_data' });
     const panel = await screen.findByRole('region', { name: 'Your skills' });
     expect(await within(panel).findByText('Not enough games yet. Spot64 counts mistakes once 3 games are analysed.')).toBeInTheDocument();
     expect(within(panel).queryByRole('table')).not.toBeInTheDocument();
@@ -198,7 +198,7 @@ describe('ProfileScreen', () => {
   it('keeps the other sections and retries when accuracy fails', async () => {
     mockProfile();
     vi.mocked(ApiClient.getPlayerInsights).mockRejectedValueOnce(new Error('Insights request failed'));
-    vi.mocked(ApiClient.getPlayerPatterns).mockResolvedValue({ ...sparse, eligible_game_count: 3, recent_game_count: 3, status: 'no_recurring_diagnosis' });
+    vi.mocked(ApiClient.getPlayerPatterns).mockResolvedValue({ ...sparse, eligible_game_count: 3, recent_game_count: 3, provisional: [], status: 'no_recurring_diagnosis' });
     render(<ProfileScreen />);
     expect(await screen.findByText(/Couldn't load your accuracy/ )).toBeInTheDocument();
     expect(await screen.findByText(/none of the mistakes it looks for in your last 3 analysed games/)).toBeInTheDocument();
@@ -244,7 +244,7 @@ describe('ProfileScreen', () => {
     const view = renderProfile({ ...sparse, eligible_game_count: 2, recent_game_count: 2 });
     expect(await screen.findByText('Analyse at least 3 of your games to look for patterns.')).toBeInTheDocument();
     view.unmount();
-    renderProfile({ ...sparse, eligible_game_count: 3, recent_game_count: 3, status: 'no_recurring_diagnosis' });
+    renderProfile({ ...sparse, eligible_game_count: 3, recent_game_count: 3, provisional: [], status: 'no_recurring_diagnosis' });
     expect(await screen.findByText('No mistake repeats across 3 games yet.')).toBeInTheDocument();
   });
 
@@ -318,7 +318,7 @@ describe('ProfileScreen before and after practice', () => {
       player_id: 'profile-player', minimum_games_per_period: 3, minimum_owner_moves_per_game: 20,
       coverage: {}, caveat: 'Descriptive association only.',
       patterns: [{
-        code: 'fork', name: 'Knight fork', first_training_at: '2026-12-01T12:00:00Z',
+        code: 'fork', name: 'Knight fork', provisional: false, first_training_at: '2026-12-01T12:00:00Z',
         status: 'not_enough_games', reason: 'Not enough games.',
         before: { candidate_games: 3, games: 3, owner_moves: 60, occurrences: 2, per_100_moves: null, wilson_95_per_100: null, excluded: {} },
         after: { candidate_games: 1, games: 1, owner_moves: 20, occurrences: 1, per_100_moves: null, wilson_95_per_100: null, excluded: {} },

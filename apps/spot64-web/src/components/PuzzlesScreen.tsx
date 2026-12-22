@@ -15,6 +15,7 @@ import './PuzzlesScreen.css';
 import { skillLabel } from '../labels';
 import { Column } from './Layout';
 import { Button, Panel } from './Primitives';
+import { mistakeName, ProvisionalNote } from './provisional';
 import { FeltPlate } from './Study';
 import { themeGroups, themeLabel } from './puzzleThemes';
 import './WorkingScreens.css';
@@ -369,7 +370,7 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
       <p>Replay positions from your own games where a better move was available.</p>
       {mistakes ? <>
         {!mistakes.items.length ? <p>No mistakes to practise yet. They appear here after a game is reviewed. <AppLink path="/games" onNavigate={onNavigate}>Review a game</AppLink></p> : <ul className="puzzles-mistake-list">{mistakes.items.map((item, index) => <li key={item.lesson_id}>
-          <strong>{skillLabel(item.diagnosis, mistakes.skill_names)}</strong>
+          <strong>{mistakeName(skillLabel(item.diagnosis, mistakes.skill_names), item.provisional)}</strong>
           <span><AppLink path={`/games/${encodeURIComponent(item.game_id)}/analysis?ply=${item.ply}`} onNavigate={onNavigate}>Game review {mistakes.offset + index + 1} at ply {item.ply}</AppLink>
           {' · '}{remaining(item.attempts_remaining, 'attempt')}</span>
           <Button disabled={pending || item.attempts_remaining === 0}
@@ -377,6 +378,7 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
             aria-controls={openedMistakes.some(entry => entry.moment.lesson_id === item.lesson_id) ? `mistake-${item.lesson_id}` : undefined}
             onClick={event => { retryButton.current = event.currentTarget; void startMistake(item); }}>Start mistake at ply {item.ply}</Button>
         </li>)}</ul>}
+        {mistakes.items.some(item => item.provisional) ? <ProvisionalNote /> : null}
         {mistakes.offset > 0 || mistakes.has_more ? <div className="puzzles-actions">
           <Button disabled={pending || mistakes.offset === 0} onClick={() => void loadMistakes(Math.max(0, mistakes.offset - mistakes.limit))}>Previous mistakes</Button>
           <Button disabled={pending || !mistakes.has_more} onClick={() => void loadMistakes(mistakes.offset + mistakes.limit)}>More mistakes</Button>

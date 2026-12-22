@@ -6,6 +6,7 @@ import type { GameLearningSessionRead, LessonSpec, OnlineGameImportResponse, Onl
 import { CriticalMomentReview } from './CriticalMomentReview';
 import { skillLabel } from '../labels';
 import { Button, Panel } from './Primitives';
+import { mistakeName, ProvisionalNote } from './provisional';
 import './PgnImportScreen.css';
 import { variantLabel } from '../variants';
 
@@ -93,6 +94,7 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
   const [lessons, setLessons] = useState<LessonSpec[]>([]);
   const [wording, setWording] = useState<Pick<GameLearningSessionRead, 'explanation_outcomes' | 'explanation_sentences'>>(NO_WORDING);
   const [skillNames, setSkillNames] = useState<Record<string, string>>({});
+  const [provisional, setProvisional] = useState<string[]>([]);
   const [selectedLesson, setSelectedLesson] = useState<LessonSpec | null>(null);
   const [lessonSessionId, setLessonSessionId] = useState<string | null>(null);
   const [analyzedGameId, setAnalyzedGameId] = useState<string | null>(null);
@@ -155,6 +157,7 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
       setLessonSessionId(learningSession.session_id);
       setAnalyzedGameId(game.id);
       setSkillNames(learningSession.skill_names);
+      setProvisional(learningSession.provisional_lesson_ids);
       setLessons(verifiedLessons);
       setWording({ explanation_outcomes: learningSession.explanation_outcomes, explanation_sentences: learningSession.explanation_sentences });
       setStatusText(null);
@@ -282,12 +285,13 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
         <Panel data-testid="lessons-list">
           <h2>Learning opportunities found</h2>
           <p>Work through each one on the board.</p>
+          {lessons.some(lesson => provisional.includes(lesson.lesson_id)) ? <ProvisionalNote /> : null}
           <ul>
             {lessons.map(lesson => (
               <li key={lesson.lesson_id}>
                 {lesson.diagnosis ? (
                   <>
-                    <span className="pgn-import__lesson">{skillLabel(lesson.diagnosis.primary, skillNames)}
+                    <span className="pgn-import__lesson">{mistakeName(skillLabel(lesson.diagnosis.primary, skillNames), provisional.includes(lesson.lesson_id))}
                       <small>Confidence {Math.round(lesson.diagnosis.confidence * 100)}%</small></span>
                   </>
                 ) : lesson.objective.instruction}

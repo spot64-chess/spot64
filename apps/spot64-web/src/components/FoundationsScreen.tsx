@@ -14,6 +14,7 @@ import { PackLessonPlayer } from './PackLessonPlayer';
 import type { PackPageLink } from './PackPageDetails';
 import { PackProsePage } from './PackProsePage';
 import { Button, EmptyState, LoadingLine, Panel, ProgressBar } from './Primitives';
+import { mistakeName, ProvisionalNote } from './provisional';
 import { Rules } from './Study';
 import './Foundations.css';
 
@@ -86,8 +87,9 @@ function UnitNotes({ unit, onNavigate }: { unit: UnitRead; onNavigate: Navigate 
     {unit.suggested.length > 0 && <div>
       <p><strong>Suggested</strong></p>
       <ul>{unit.suggested.map(suggestion => <li key={suggestion.diagnosis}>
-        Recurring in your games: {suggestion.name}, {suggestion.games} games
+        Recurring in your games: {mistakeName(suggestion.name, suggestion.provisional)}, {suggestion.games} games
       </li>)}</ul>
+      {unit.suggested.some(suggestion => suggestion.provisional) ? <ProvisionalNote /> : null}
       <AppLink path="/profile#recurring-pattern" onNavigate={onNavigate}>See your recurring patterns</AppLink>
     </div>}
   </>;

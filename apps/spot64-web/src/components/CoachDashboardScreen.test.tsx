@@ -34,7 +34,7 @@ const student: CoachStudentSummary = {
   ],
   strength: strengthFixture,
   patterns: {
-    player_id: 'student-1', minimum_occurrences: 3, eligible_game_count: 3, recent_game_count: 3, status: 'recurring_diagnosis',
+    player_id: 'student-1', minimum_occurrences: 3, eligible_game_count: 3, recent_game_count: 3, provisional: [], status: 'recurring_diagnosis',
     recent_mistakes: [{ concept: 'tactics.fork.knight', name: 'Knight fork', games: 3 }],
     recurring_diagnoses: [{
       diagnosis: 'tactics.fork.knight', name: 'Knight fork', occurrence_count: 3,
@@ -45,7 +45,7 @@ const student: CoachStudentSummary = {
 
 const newcomer: CoachStudentSummary = {
   ...student, student_id: 'student-2', profile: { player_id: 'student-2', rating: 1500, display_name: null }, skills: [],
-  patterns: { player_id: 'student-2', minimum_occurrences: 3, eligible_game_count: 0, recent_game_count: 0, recent_mistakes: [], status: 'insufficient_data', recurring_diagnoses: [] },
+  patterns: { player_id: 'student-2', minimum_occurrences: 3, eligible_game_count: 0, recent_game_count: 0, provisional: [], recent_mistakes: [], status: 'insufficient_data', recurring_diagnoses: [] },
 };
 
 const dashboard: CoachDashboard = { coach_id: 'coach-1', students: [student, newcomer] };
@@ -54,7 +54,7 @@ const recurrence: PatternRecurrenceReport = {
   player_id: 'student-1', minimum_games_per_period: 3, minimum_owner_moves_per_game: 20, coverage: {},
   caveat: 'Descriptive association only.',
   patterns: [{
-    code: 'tactics.fork.knight', name: 'Knight fork', first_training_at: '2026-10-10T12:00:00Z', status: 'comparison', reason: 'Enough analysed games.',
+    code: 'tactics.fork.knight', name: 'Knight fork', provisional: false, first_training_at: '2026-10-10T12:00:00Z', status: 'comparison', reason: 'Enough analysed games.',
     before: { candidate_games: 3, games: 3, owner_moves: 60, occurrences: 21, per_100_moves: 35, wilson_95_per_100: [24.16, 47.63], excluded: {} },
     after: { candidate_games: 3, games: 3, owner_moves: 60, occurrences: 3, per_100_moves: 5, wilson_95_per_100: [1.72, 13.7], excluded: {} },
   }],

@@ -19,7 +19,7 @@ const unit: UnitRead = { ...first, id: 'hanging', title: 'Hanging pieces', conce
     { id: 'intro', title: 'Spot the loose piece', kind: 'prose', state: null },
     { id: 'example', title: 'Take the rook', kind: 'lesson', state: 'verified' },
   ],
-  suggested: [{ diagnosis: 'missed_capture', name: 'missed capture', games: 4 }],
+  suggested: [{ diagnosis: 'missed_capture', name: 'missed capture', games: 4, provisional: false }],
 };
 const path: PathRead = { pack_id: 'spot64-foundations', title: 'Foundations', version: '1.0', sha256: 'example', state: 'verified', reason: null,
   licence: 'CC0-1.0', attribution: null, pages_checked: 3, pages_total: 3, units: [first, unit] };

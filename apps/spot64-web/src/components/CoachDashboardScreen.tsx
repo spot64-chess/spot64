@@ -7,6 +7,7 @@ import { codeLabel } from '../labels';
 import { PatternCard } from './PatternCard';
 import { RecurrenceReportBody } from './PatternRecurrencePanel';
 import { Panel } from './Primitives';
+import { mistakeName, ProvisionalNote } from './provisional';
 import { CountingRules, MistakeCounts, OtherSkills } from './MistakeCounts';
 import { seenIn, tooFewGames } from './recentMistakes';
 import { StrengthSummary } from './StrengthSummary';
@@ -23,12 +24,12 @@ function dateText(iso: string): string {
 function frequentText({ patterns }: CoachStudentSummary): string {
   if (tooFewGames(patterns)) return 'Not enough games yet';
   const [mistake] = patterns.recent_mistakes;
-  return mistake ? `${mistake.name}, ${seenIn(mistake, patterns, 'the')}` : `None in the last ${patterns.recent_game_count} games`;
+  return mistake ? `${mistakeName(mistake.name, patterns.provisional.includes(mistake.concept))}, ${seenIn(mistake, patterns, 'the')}` : `None in the last ${patterns.recent_game_count} games`;
 }
 
 function patternText(student: CoachStudentSummary): string {
   const pattern = student.patterns.recurring_diagnoses[0];
-  if (pattern) return `${pattern.name}, in ${pattern.occurrence_count} games`;
+  if (pattern) return `${mistakeName(pattern.name, student.patterns.provisional.includes(pattern.diagnosis))}, in ${pattern.occurrence_count} games`;
   return student.patterns.status === 'insufficient_data' ? 'Not enough analysed games' : 'None yet';
 }
 
@@ -68,6 +69,7 @@ function StudentList({ students, onOpen }: { students: CoachStudentSummary[]; on
           </dl>
         </li>)}
       </ul>}
+    {students.some(student => student.patterns.provisional.length > 0) ? <ProvisionalNote /> : null}
   </Panel>;
 }
 

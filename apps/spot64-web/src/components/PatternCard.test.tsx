@@ -5,7 +5,7 @@ import type { PatternsReport } from '../api/types';
 import { PatternCard } from './PatternCard';
 
 const report: PatternsReport = {
-  player_id: 'owner', eligible_game_count: 5, recent_game_count: 5, recent_mistakes: [], minimum_occurrences: 3, status: 'recurring_diagnosis', study_units: {}, skill_moves: {},
+  player_id: 'owner', eligible_game_count: 5, recent_game_count: 5, provisional: [], recent_mistakes: [], minimum_occurrences: 3, status: 'recurring_diagnosis', study_units: {}, skill_moves: {},
   recurring_diagnoses: [{ diagnosis: 'fork', name: 'Fork', template: 'Two targets attacked.', occurrence_count: 3,
     game_ids: ['one', 'two', 'three'], evidence_references: [], observed_loss: 0.75,
     scored_occurrences: 3, total_occurrences: 4, practice_themes: ['fork'],
@@ -93,7 +93,7 @@ describe('PatternCard', () => {
   it('searches subsequent retry pages before choosing theme practice', async () => {
     const navigate = vi.fn();
     vi.spyOn(ApiClient, 'getPuzzleMistakes').mockResolvedValueOnce({ items: [], excluded, offset: 0, limit: 20, has_more: true, skill_names: {} })
-      .mockResolvedValueOnce({ items: [{ lesson_id: 'other-same-code-lesson', game_id: 'one', ply: 7, attempts_remaining: 2, diagnosis: report.recurring_diagnoses[0].diagnosis }], excluded, offset: 20, limit: 20, has_more: false,
+      .mockResolvedValueOnce({ items: [{ lesson_id: 'other-same-code-lesson', game_id: 'one', ply: 7, provisional: false, attempts_remaining: 2, diagnosis: report.recurring_diagnoses[0].diagnosis }], excluded, offset: 20, limit: 20, has_more: false,
         skill_names: { [report.recurring_diagnoses[0].diagnosis]: report.recurring_diagnoses[0].name } });
     const modes = vi.spyOn(ApiClient, 'getPuzzleModes');
     render(<PatternCard report={report} onNavigate={navigate} />);

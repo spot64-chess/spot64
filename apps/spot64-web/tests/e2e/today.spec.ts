@@ -5,7 +5,7 @@ import { onboardingFixture } from '../../src/components/strength.test-fixtures';
 const gameId = '00000000-0000-0000-0000-000000000001';
 // Hanging piece has the lower mastery in the weekly report below; the order follows the games alone.
 const countedPatterns = {
-  player_id: 'player-1', minimum_occurrences: 3, eligible_game_count: 25, recent_game_count: 20, status: 'no_recurring_diagnosis',
+  player_id: 'player-1', minimum_occurrences: 3, eligible_game_count: 25, recent_game_count: 20, provisional: [], status: 'no_recurring_diagnosis',
   recurring_diagnoses: [], study_units: {}, skill_moves: {},
   recent_mistakes: [{ concept: 'tactics.pin', name: 'Pin', games: 6 }, { concept: 'board_awareness.hanging_piece', name: 'Hanging piece', games: 2 }],
 };

@@ -46,7 +46,7 @@ describe('PgnImportScreen', () => {
     vi.mocked(ApiClient.createGame).mockResolvedValue({ variant: 'chess', id: 'game-1', pgn: '...', white: 'w', black: 'b', result: '*' });
     vi.mocked(ApiClient.createAnalysisJob).mockResolvedValue({ id: 'job-1', game_id: 'game-1', status: 'pending' });
     vi.mocked(ApiClient.getLearningOpportunities).mockResolvedValue({
-      session_id: 'study-1', lessons: [], next_cursor: null, skill_names: {}, explanation_outcomes: {}, explanation_sentences: {},
+      session_id: 'study-1', lessons: [], next_cursor: null, skill_names: {}, provisional_lesson_ids: [], explanation_outcomes: {}, explanation_sentences: {},
     });
     vi.mocked(ApiClient.watchAnalysisJob).mockImplementation((_jobId, onUpdate, signal) => readProgress<AnalysisJobRead>(
       events.response, signal, onUpdate, job => job.status === 'completed' || job.status === 'failed',
@@ -287,7 +287,7 @@ describe('PgnImportScreen', () => {
           mastery: { skill_key: 'key', delta: 0.1 },
         },
       ],
-      skill_names: { [primary]: label },
+      skill_names: { [primary]: label }, provisional_lesson_ids: ['les-1'],
       explanation_outcomes: {},
       explanation_sentences: {},
       next_cursor: null,
@@ -311,7 +311,7 @@ describe('PgnImportScreen', () => {
       expect(ApiClient.watchAnalysisJob).toHaveBeenCalledWith('job-1', expect.any(Function), expect.any(AbortSignal));
       expect(ApiClient.getAnalysisJob).not.toHaveBeenCalled();
       expect(ApiClient.getLearningOpportunities).toHaveBeenCalledWith('game-1');
-      expect(screen.getByTestId('lessons-list').textContent).toContain(label);
+      expect(screen.getByTestId('lessons-list').textContent).toContain(`${label} (provisional)`);
     }, { timeout: 3000 });
 
     fireEvent.click(screen.getByTestId('explore-analysis-btn'));
