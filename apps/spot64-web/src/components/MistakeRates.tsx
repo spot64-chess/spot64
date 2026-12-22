@@ -40,7 +40,7 @@ function Moves({ rate, onNavigate }: { rate: MistakeRate; onNavigate?: (path: st
 /** Why a game is not counted, in the player's words. */
 const LEFT_OUT: Record<string, (count: number) => string> = {
   duplicate: count => `${plural(count, 'second copy', 'second copies')} of a game that is already counted`,
-  helped_or_unfinished: count => `${plural(count, 'game')} played in Spot64 with the coach, from a position you set up, or not finished`,
+  helped_or_unfinished: count => `${plural(count, 'game')} played in Spot64 with the coach, without a record of help, from a position you set up, or not finished`,
   not_fully_analysed: count => `${plural(count, 'game')} not analysed to the end, or analysed before Spot64 kept every move’s result`,
   unknown_side: count => `${plural(count, 'game')} where Spot64 doesn’t know which side you played`,
   variant: count => `${plural(count, 'variant game')}`,

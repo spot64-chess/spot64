@@ -67,12 +67,13 @@ describe('MistakeRates', () => {
 
   it('names the games it leaves out, and never reads missing evidence as zero', () => {
     render(<MistakeRates report={mistakeRates({
-      dated_by: { start: 17, added: 1 }, left_out: { duplicate: 1, not_fully_analysed: 2 }, rates: [mistakeRate({ unreadable_games: 2 })],
+      dated_by: { start: 17, added: 1 }, left_out: { duplicate: 1, helped_or_unfinished: 1, not_fully_analysed: 2 }, rates: [mistakeRate({ unreadable_games: 2 })],
     })} />);
     fireEvent.click(screen.getByText('How this works'));
     expect(screen.getByText('1 game has no date, so Spot64 uses the day you added it.')).toBeVisible();
     expect(screen.getByText('Knight fork: 2 games can’t show whether it happened. They are left out, not counted as zero.')).toBeVisible();
     expect(screen.getByText('1 second copy of a game that is already counted')).toBeVisible();
+    expect(screen.getByText('1 game played in Spot64 with the coach, without a record of help, from a position you set up, or not finished')).toBeVisible();
     expect(screen.getByText('2 games not analysed to the end, or analysed before Spot64 kept every move’s result')).toBeVisible();
   });
 
