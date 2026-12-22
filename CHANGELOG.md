@@ -73,6 +73,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - For contributors: a pull request fails CI when two tracked paths differ only in case, which breaks the Windows and macOS builds, or when `CHANGELOG.md` has a line the release notes can't read, instead of the nightly build failing later.
 - Debug builds of the desktop app can be controlled from the same computer ([how](docs/desktop-control.md)); release builds do not contain this code.
 - For contributors: `scripts/desktop-scenarios.py` runs launch, screen, window-size and move scenarios on a debug build of the desktop app in a new data folder, and keeps pictures, every answer, the platform and the build commit as evidence ([how](docs/desktop-control.md#scenarios)).
+- For contributors, a [protocol](docs/evaluation/blind-review.md) and offline booklets for a blind review, in which two independent coaches name the main mistake in 385 real positions without seeing what Spot64 says. No coach has answered yet.
 
 ### Changed
 
