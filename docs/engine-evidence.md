@@ -1,5 +1,7 @@
 # Engine evidence rules
 
+**Specification:** version 1. It changes only as [Changing a specification](../CONTRIBUTING.md#changing-a-specification) says.
+
 Every engine search Spot64 stores must follow the rules below, whichever engine produced it. The rules are properties of the result: whether its moves are legal, and whether its scores are well formed and agree with the board. None depends on which move an engine picks or how deep it searches, so an engine of any strength that follows them passes.
 
 The rules apply to engine output at search time. Spot64 does not refuse a search that breaks one, and saved searches are not migrated: readers keep their own handling of bad lines in old rows (the Analysis Board drops them, lesson citations stop at the first bad move). [Analysis engines](engines.md#what-every-stored-line-contains) describes the stored line format.

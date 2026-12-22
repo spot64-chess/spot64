@@ -1,6 +1,6 @@
 # LessonSpec 1.0
 
-Specification version 1.0.0. This document is normative. The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as described in RFC 2119.
+Specification version 1.0.0. It changes only as [Changing a specification](../../CONTRIBUTING.md#changing-a-specification) says. This document is normative. The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as described in RFC 2119.
 
 A LessonSpec lesson is a JSON document that describes one chess exercise or explanation: a position, what the learner is asked to do, which moves are correct, hints, an explanation and drawings on the board. This document says what a valid lesson is and what a renderer (a board, an app, a text-only client) must do with one. A renderer can be built from this document, the [JSON schema](../../schemas/lesson-spec.schema.json) and the [example files](src/chess_lesson_spec/fixtures/) alone.
 

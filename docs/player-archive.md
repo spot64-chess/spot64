@@ -1,5 +1,7 @@
 # Player archive
 
+**Specification:** [version 5](#versions). It changes only as [Changing a specification](../CONTRIBUTING.md#changing-a-specification) says.
+
 A player archive is one JSON file holding every record a player owns. **Settings → Save and restore your record** saves and restores it ([user guide](user-guide.md#save-and-restore-your-record)). In the API, `POST /v1/exports` writes it and `POST /v1/imports` restores it into a Spot64 where that player does not exist yet. Both run on the local server; nothing is sent anywhere else.
 
 The format is named and versioned. The archive this version writes is described by [`schemas/player-archive.schema.json`](../schemas/player-archive.schema.json) (JSON Schema, draft 2020-12), generated from the record models by `uv run python -m spot64.api.player_archive`.

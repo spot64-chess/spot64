@@ -1,5 +1,7 @@
 # Concept ontology
 
+**Specification:** graph [version 2.0.0](#versions). It changes only as [Changing a specification](../CONTRIBUTING.md#changing-a-specification) says.
+
 The concept graph lists the chess ideas a player learns: forks, passed pawns, back-rank mates and so on. Each concept has a stable ID, a name, a definition and the concepts it builds on. The graph also records how Spot64's other names for chess ideas relate to those concepts: diagnosis codes, the imported puzzle set's theme tags, the explanation narrator's terms and the skill codes on curated content.
 
 - The graph: [`src/spot64/learning/concept-graph.json`](../src/spot64/learning/concept-graph.json). It is the one source of truth; code and documents refer to it instead of copying it.
