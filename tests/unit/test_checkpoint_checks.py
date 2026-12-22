@@ -144,9 +144,20 @@ async def test_an_explanation_no_position_supports_rejects_the_position_unsearch
         "or mate, in any position it describes"
     )
     assert (row.state, row.reason) == ("rejected", reason)
-    assert row.answers == [{"id": "up", "state": "rejected", "failing_ply": 1, "reason": reason}]
+    assert (row.failing_ply, row.answers) == (None, [])
     assert pawn_fen("a2") not in asked
     assert rows["check-c1"].state == "verified" and pawn_fen("b2") in asked
+
+
+@pytest.mark.asyncio
+async def test_an_example_page_explanation_is_checked_too(pack_engine: Engine) -> None:
+    value = course()
+    example = value["chapters"][0]["pages"][1]
+    assert example["role"] == "example"
+    example["explanation"] = "Ra8# ends the game."
+    row = (await check(pack_engine, {}, value))[example["id"]]
+    assert row.state == "rejected"
+    assert row.reason is not None and "names Ra8#" in row.reason
 
 
 @pytest.mark.asyncio

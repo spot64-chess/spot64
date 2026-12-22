@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 from pathlib import Path
 from shutil import which
 
@@ -11,7 +12,7 @@ from sqlalchemy import Engine
 
 from spot64.lesson_packs.course import licence_for
 from spot64.lesson_packs.explanation_check import explanation_problem
-from spot64.lesson_packs.schema import UnitCoursePackDocument, parse_pack
+from spot64.lesson_packs.schema import UnitCoursePackDocument, lesson_positions, parse_pack
 from spot64.lesson_packs.service import verify_pack
 from spot64.providers.stockfish.adapter import StockfishConfig
 from spot64.providers.stockfish.pool import EnginePoolManager
@@ -76,19 +77,15 @@ def test_every_page_is_cc0_and_credits_spot64_contributors() -> None:
             ), page.id
 
 
-def test_every_checkpoint_explanation_holds_on_its_board() -> None:
+def test_every_explanation_holds_on_its_board() -> None:
     # The pack check's engine-free part, so it runs where Stockfish is missing too.
+    pages = [page for _, page in path().lessons()]
     problems = {
         page.id: problem
-        for unit in path().units()
-        for page in unit.checkpoint_positions()
-        if (
-            problem := explanation_problem(
-                page.fen, [a.move for a in page.answers], page.explanation
-            )
-        )
+        for page in pages
+        if (problem := explanation_problem(lesson_positions(page), page.explanation))
     }
-    assert sum(len(unit.checkpoint_positions()) for unit in path().units()) == 120
+    assert Counter(page.role for page in pages) == {"checkpoint": 120, "example": 8}
     assert problems == {}
 
 

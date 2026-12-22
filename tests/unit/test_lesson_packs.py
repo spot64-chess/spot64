@@ -410,6 +410,34 @@ async def test_invalid_lines_reject_lesson_not_file(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("explanation", "reason"),
+    [
+        # Legal, and on the board, only at the end of the line.
+        ("Bb5 attacks the knight on c6.", None),
+        (
+            "Bb5+ attacks the knight on c6.",
+            "The explanation names Bb5+, but that move is not legal, or does not give that "
+            "check or mate, in any position it describes",
+        ),
+    ],
+)
+async def test_an_explanation_must_hold_somewhere_along_the_line(
+    pack_engine: Engine, explanation: str, reason: str | None
+) -> None:
+    value = document()
+    value["lessons"][0]["explanation"] = explanation
+    pack_id = install(pack_engine, value)
+    adapter = RecordedAdapter()
+    await verify_pack(pack_engine, pack_id, manager_for(RecordedPool(adapter)))
+    pack, lessons = read_pack(pack_engine, pack_id)
+    assert pack.state == "verified"
+    assert lessons[0].state == ("verified" if reason is None else "rejected")
+    assert (lessons[0].failing_ply, lessons[0].reason) == (None, reason)
+    assert len(adapter.calls) == (3 if reason is None else 0)
+
+
+@pytest.mark.asyncio
 async def test_unavailable_without_manager_can_be_retried(pack_engine: Engine) -> None:
     pack_id = install(pack_engine)
     await verify_pack(pack_engine, pack_id, None)

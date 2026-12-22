@@ -1,16 +1,22 @@
-"""A checkpoint explanation's moves and pieces must hold in a position it describes."""
+"""A lesson explanation's moves and pieces must hold in a position it describes."""
 
 from __future__ import annotations
 
 import pytest
 
 from spot64.lesson_packs.explanation_check import explanation_problem
+from spot64.lesson_packs.schema import line_positions
 
 # Shipped foundations positions, with their answers.
 BACK_RANK = "4k2N/1p1nr3/p1RR4/1r2p3/1P1p1p2/2PP4/7P/5K2 w - - 0 1"
 MATE_THREAT = "nk4N1/2p4p/8/8/2NP4/q7/P7/K3n3 w - - 0 24"
 CHASE = "8/QB1k3b/6p1/8/2p5/P3r3/P5q1/K5R1 b - - 0 24"
 TWO_PAWNS = "4k3/6p1/4p3/3n4/p1P1P3/P7/1P3P2/5K2 w - - 0 1"
+
+
+def shown(fen: str, answers: list[str]) -> list[str]:
+    """What a checkpoint position shows: its board, and the board after each answer."""
+    return [key for answer in answers for key in line_positions(fen, [answer])]
 
 
 @pytest.mark.parametrize(
@@ -51,7 +57,7 @@ TWO_PAWNS = "4k3/6p1/4p3/3n4/p1P1P3/P7/1P3P2/5K2 w - - 0 1"
 def test_statements_a_described_position_supports_pass(
     fen: str, answers: list[str], text: str
 ) -> None:
-    assert explanation_problem(fen, answers, text) is None
+    assert explanation_problem(shown(fen, answers), text) is None
 
 
 @pytest.mark.parametrize(
@@ -83,5 +89,5 @@ def test_statements_a_described_position_supports_pass(
 def test_a_move_or_piece_no_described_position_supports_is_named(
     fen: str, answers: list[str], text: str, reason: str
 ) -> None:
-    problem = explanation_problem(fen, answers, text)
+    problem = explanation_problem(shown(fen, answers), text)
     assert problem is not None and reason in problem

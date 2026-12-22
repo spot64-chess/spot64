@@ -411,6 +411,8 @@ def test_opening_again_checks_a_path_whose_check_was_interrupted(
     )
     db_session.add(pack)
     db_session.commit()
+    # The requests share this session: kept here, the row would hide what the check writes.
+    db_session.expunge(pack)
     assert client.get(BASE, headers=owner).json()["state"] == "failed"
     result = opened(client, owner)
     assert result["state"] == "verified"

@@ -33,6 +33,8 @@ from spot64.lesson_packs.schema import (
     PackLessonDocument,
     UnitLessonPage,
     course_lesson,
+    lesson_positions,
+    line_positions,
 )
 from spot64.providers.stockfish.adapter import EngineAdapter
 from spot64.providers.stockfish.pool import EnginePoolManager
@@ -183,15 +185,21 @@ async def _check_course_lesson(
     adapter: EngineAdapter,
     lesson: LessonPage,
     confirmed: Confirmed,
-) -> tuple[list[dict[str, Any]], tuple[int, str] | None]:
+) -> tuple[list[dict[str, Any]], tuple[int | None, str] | None]:
     """One result per answer, in file order, and what else rejects the whole lesson.
 
     ``confirmed`` caches each position's sound moves. A checkpoint position whose
     answers are all verified is still rejected when the engine rates a move it
     does not accept as good, or rates more moves as good than its search can list.
-    A checkpoint position whose explanation states a move or piece no position it
-    describes supports is rejected first, without an engine search.
+    A lesson whose explanation states a move or piece no position it describes
+    supports is rejected first, with no answer checked.
     """
+    # In a thread: a long text about a large tree takes seconds.
+    problem = await asyncio.to_thread(
+        explanation_problem, lesson_positions(lesson), lesson.explanation
+    )
+    if problem is not None:
+        return [], (None, problem)
     results: list[dict[str, Any]] = []
 
     async def decide(
@@ -238,14 +246,7 @@ async def _check_course_lesson(
 
     start = chess.Board(lesson.fen)
     checkpoint = isinstance(lesson, UnitLessonPage) and lesson.role == "checkpoint"
-    problem = (
-        explanation_problem(
-            lesson.fen, (answer.move for answer in lesson.answers), lesson.explanation
-        )
-        if checkpoint
-        else None
-    )
-    await decide(start, lesson.answers, 0, None if problem is None else (1, problem))
+    await decide(start, lesson.answers, 0, None)
     if not checkpoint or any(result["state"] == "rejected" for result in results):
         return results, None
     sound, status = confirmed[start.fen()]
@@ -304,6 +305,11 @@ async def verify_pack(engine: Engine, pack_id: UUID, manager: EnginePoolManager 
                     continue
                 lesson = PackLessonDocument.model_validate(payload)
                 failing_ply, reason = _line_error(lesson)
+                if reason is None:
+                    positions = line_positions(lesson.fen, lesson.solution)
+                    reason = await asyncio.to_thread(
+                        explanation_problem, positions, lesson.explanation
+                    )
                 if reason is not None:
                     if not _store_result(
                         engine, pack_id, lesson_id, "rejected", failing_ply, reason

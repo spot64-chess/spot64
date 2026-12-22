@@ -1,4 +1,4 @@
-"""What a checkpoint position's explanation states about the board, checked without an engine.
+"""What a lesson's explanation states about the board, checked without an engine.
 
 An explanation is the author's text, but two kinds of statement in it can be checked:
 
@@ -7,11 +7,11 @@ An explanation is the author's text, but two kinds of statement in it can be che
 - a piece on a square ("the knight on e2", "White's rook on d3", "the a3-pawn")
   stands there in one of those positions.
 
-A sentence can mean the checkpoint position, the position after an accepted answer,
-either of them with the turn passed (a threat the other side makes), and the
-positions its own moves reach in order, each one directly or after one reply the
-prose gives in words. Everything else (plans, words such as "defends", moves written
-in words) stays the author's.
+A sentence can mean any position the lesson shows (its start and each one along its
+accepted lines), any of them with the turn passed (a threat the other side makes),
+and the positions its own moves reach in order, each one directly or after one reply
+the prose gives in words. Everything else (plans, words such as "defends", moves
+written in words) stays the author's.
 """
 
 from __future__ import annotations
@@ -44,19 +44,12 @@ _PIECE_ON_SQUARE = (
 )
 
 
-def explanation_problem(fen: str, answers: Iterable[str], text: str) -> str | None:
-    """The first statement the explanation makes that no position it describes supports."""
-    start = chess.Board(fen)
-    roots = [start]
-    for uci in answers:
-        try:
-            move = start.parse_uci(uci)
-        except ValueError:
-            # The pack check rejects an answer that is not a legal move.
-            continue
-        after = start.copy(stack=False)
-        after.push(move)
-        roots.append(after)
+def explanation_problem(positions: Iterable[str], text: str) -> str | None:
+    """The first statement the explanation makes that no position it describes supports.
+
+    ``positions`` are the keys (``schema.position_key``) of every position the lesson shows.
+    """
+    roots = [chess.Board.from_epd(key)[0] for key in positions]
     roots += [passed for board in list(roots) if (passed := _passed(board)) is not None]
     for sentence in _SENTENCE_END.split(text):
         described = list(roots)
