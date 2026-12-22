@@ -173,13 +173,21 @@ async def test_a_picked_move_without_a_deep_search_is_an_error_not_a_miss() -> N
 
 
 @pytest.mark.asyncio
-async def test_the_published_tables_are_the_recordings_scores() -> None:
+async def test_the_published_results_are_the_recordings_results() -> None:
     page = (engine_gate.DIRECTORY.parents[2] / "docs/evaluation/engine-gate.md").read_text(
         encoding="utf-8"
     )
     published = page[page.index("## Results") :]
     protocol = engine_gate.load_protocol()
     recordings = engine_gate.load()
-    for engine in protocol["engines"]:
-        result = await engine_gate.measure(recordings, engine, protocol["reference"], protocol)
-        assert "\n".join(engine_gate.score_rows(result)) in published
+    diagnoses = []
+    for reference in (protocol["reference"], protocol["comparison_reference"]):
+        for engine in protocol["engines"]:
+            result = await engine_gate.measure(recordings, engine, reference, protocol)
+            assert "\n".join(engine_gate.score_rows(result)) in published
+            diagnoses.append(result.diagnoses)
+    stockfish, caissa = diagnoses[:2]
+    assert (
+        f"Stockfish 18 made {len(stockfish):,} diagnoses and Caissa 2.0 made {len(caissa):,}, "
+        f"and {len(stockfish & caissa)} are the same type on the same move."
+    ) in published
