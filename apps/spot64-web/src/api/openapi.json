@@ -6439,6 +6439,14 @@
             "title": "Pack Id",
             "type": "string"
           },
+          "pages_checked": {
+            "title": "Pages Checked",
+            "type": "integer"
+          },
+          "pages_total": {
+            "title": "Pages Total",
+            "type": "integer"
+          },
           "reason": {
             "anyOf": [
               {
@@ -6483,6 +6491,8 @@
           "attribution",
           "state",
           "reason",
+          "pages_checked",
+          "pages_total",
           "units"
         ],
         "title": "PathRead",

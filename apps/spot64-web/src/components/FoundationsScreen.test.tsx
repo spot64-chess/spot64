@@ -22,7 +22,7 @@ const unit: UnitRead = { ...first, id: 'hanging', title: 'Hanging pieces', conce
   suggested: [{ diagnosis: 'missed_capture', name: 'missed capture', games: 4 }],
 };
 const path: PathRead = { pack_id: 'spot64-foundations', title: 'Foundations', version: '1.0', sha256: 'example', state: 'verified', reason: null,
-  licence: 'CC0-1.0', attribution: null, units: [first, unit] };
+  licence: 'CC0-1.0', attribution: null, pages_checked: 3, pages_total: 3, units: [first, unit] };
 const position: CheckpointPositionRead = { position: 0, page_id: 'position-one', fen, title: 'First move', objective: 'Play a strong opening move.',
   concepts: [], review: false, correct: null, verdict: null, move: null, accepted: [], explanation: null };
 const open: CheckpointAttemptRead = { id: 'attempt', unit_id: unit.id, unit_title: unit.title, pack_version: path.version, state: 'open',
@@ -97,6 +97,20 @@ describe('Foundations screens', () => {
     expect(await screen.findByText('Checking the path before this page can open…')).toBeVisible();
     expect(page).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Back to the unit' })).toBeEnabled();
+  });
+
+  it('shows how much of the path is checked, only while it is being checked', async () => {
+    vi.mocked(FoundationsApi.open).mockResolvedValue({ ...path, state: 'verifying', pages_checked: 12, pages_total: 128 });
+    const rendered = render(view(''));
+    const bar = await screen.findByRole('progressbar', { name: 'Checking positions with the engine' });
+    expect(bar).toHaveAttribute('aria-valuetext', '12 of 128');
+    // The count changes all the time, so it stays out of the announced status.
+    expect(screen.getByRole('status')).toHaveTextContent(/^Checking positions…$/);
+    rendered.unmount();
+    vi.mocked(FoundationsApi.open).mockResolvedValue(path);
+    render(view(''));
+    expect(await screen.findByText('Positions checked')).toBeVisible();
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
 
   it('shows a resume link instead of starting an attempt again', async () => {

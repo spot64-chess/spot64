@@ -18,13 +18,14 @@ from sqlmodel import Session, select
 
 from spot64.api import foundations
 from spot64.api.app import app
-from spot64.api.reports import DiagnosisPatternRead, PatternsReport, SkillMoveRead
+from spot64.api.reports import DiagnosisPatternRead, PlayerPatterns, SkillMoveRead
 from spot64.chess.analysis.models import EngineAnalysis
 from spot64.learning import curriculum
 from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosition
-from spot64.lesson_packs.models import LessonPack
+from spot64.lesson_packs.models import LessonPack, PackLesson
 from spot64.providers.engine import EngineCapabilityError
 from tests.integration.test_course_packs import register
+from tests.integration.test_reports_from_real_data import create_report_game, create_report_lesson
 from tests.unit.test_unit_packs import pawn_fen, unit
 
 EXAMPLE = "4k3/8/8/8/8/8/8/R3K3 w - - 0 1"
@@ -561,6 +562,23 @@ def test_the_records_hold_the_attempts_numbers_and_pack_version(
     assert rows[1].concepts == ["check"] and rows[1].review is True
 
 
+def test_the_path_says_how_much_of_its_check_is_done(
+    client: TestClient, db_session: Session, manager: Manager
+) -> None:
+    owner = register(client, "path-progress")
+    result = opened(client, owner)
+    lessons = db_session.exec(select(PackLesson)).all()
+    assert result["pages_checked"] == result["pages_total"] == len(lessons)
+    # As while the check runs: a rejected page is checked too, only pending ones are left.
+    pack = db_session.exec(select(LessonPack)).one()
+    pack.state = "verifying"
+    lessons[0].state, lessons[1].state, lessons[2].state = "rejected", "pending", "pending"
+    db_session.add_all([pack, *lessons])
+    db_session.commit()
+    result = client.get(BASE, headers=owner).json()
+    assert (result["pages_checked"], result["pages_total"]) == (len(lessons) - 2, len(lessons))
+
+
 SHIPPED = Path(__file__).parents[2] / "src/spot64/learning/foundations-path.json"
 MISSED_CAPTURE = "threat_processing.missed_capture"
 
@@ -568,11 +586,11 @@ MISSED_CAPTURE = "threat_processing.missed_capture"
 def patterns(games: dict[str, int]) -> Any:
     """A patterns report with each code recurring in that many games, as the report counts them."""
 
-    def report(player_id: str, session: Session) -> PatternsReport:
+    def report(player_id: str, session: Session) -> PlayerPatterns:
         move = SkillMoveRead(
             game_id="g", ply=1, move_number=1, colour="white", san="e4", opponent="X", loss=None
         )
-        return PatternsReport(
+        return PlayerPatterns(
             player_id=player_id,
             minimum_occurrences=3,
             eligible_game_count=5,
@@ -594,7 +612,6 @@ def patterns(games: dict[str, int]) -> Any:
                 for code, count in games.items()
             ],
             skill_moves={code: [move] for code in games},
-            study_units={},
         )
 
     return report
@@ -616,6 +633,34 @@ def test_a_recurring_trusted_diagnosis_suggests_its_unit_and_its_mistakes(
         assert "mistakes" not in {link["kind"] for link in result[other]["practice"]}
     # A suggestion opens nothing that was closed: the unit's state is its own.
     assert result["hanging-pieces"]["state"] == result["attack-and-defence"]["state"]
+
+
+def test_real_analysed_games_suggest_the_unit_of_a_recurring_diagnosis(
+    client: TestClient,
+    db_session: Session,
+    manager: Manager,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    install_path(monkeypatch, tmp_path, json.loads(SHIPPED.read_text(encoding="utf-8")))
+    owner = register(client, "path-real-games")
+
+    def missed_a_capture(evidence_ref: str) -> None:
+        game = create_report_game(db_session, "path-real-games")
+        create_report_lesson(db_session, game, MISSED_CAPTURE, evidence_ref)
+        db_session.commit()
+
+    missed_a_capture("first")
+    missed_a_capture("second")
+    # Two games are not yet a pattern, though the player's mistakes can already be practised.
+    hanging = units(opened(client, owner))["hanging-pieces"]
+    assert hanging["suggested"] == []
+    assert "mistakes" in {link["kind"] for link in hanging["practice"]}
+    missed_a_capture("third")
+    result = units(opened(client, owner))
+    [suggestion] = result["hanging-pieces"]["suggested"]
+    assert (suggestion["diagnosis"], suggestion["games"]) == (MISSED_CAPTURE, 3)
+    assert [name for name, entry in result.items() if entry["suggested"]] == ["hanging-pieces"]
 
 
 def test_a_diagnosis_that_is_not_trusted_suggests_nothing(

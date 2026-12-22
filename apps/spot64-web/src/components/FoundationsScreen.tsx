@@ -13,7 +13,7 @@ import { Column } from './Layout';
 import { PackLessonPlayer } from './PackLessonPlayer';
 import type { PackPageLink } from './PackPageDetails';
 import { PackProsePage } from './PackProsePage';
-import { Button, EmptyState, LoadingLine, Panel } from './Primitives';
+import { Button, EmptyState, LoadingLine, Panel, ProgressBar } from './Primitives';
 import { Rules } from './Study';
 import './Foundations.css';
 
@@ -109,6 +109,8 @@ function PathOutline({ path, onNavigate }: { path: PathRead; onNavigate: Navigat
   return <>
     <header><h1 tabIndex={-1} ref={heading}>{path.title}</h1>
       <p>Read a short introduction, play a guided example, then try a checkpoint without hints. Start with any unit.</p>
+      {checking(path.state) && <ProgressBar label="Checking positions with the engine" value={path.pages_checked} max={path.pages_total}
+        valueText={`${path.pages_checked} of ${path.pages_total}`} />}
     </header>
     <ol className="foundations-units" aria-label="Units">{path.units.map(unit => <li key={unit.id} className="foundations-unit">
       <h2><AppLink path={foundationsUnitPath(unit.id)} onNavigate={onNavigate}>{unit.title}</AppLink></h2>

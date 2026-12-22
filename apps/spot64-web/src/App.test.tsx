@@ -302,7 +302,7 @@ describe('App', () => {
       checkpoint: { positions: 2, review: 0, pass_mark: 2, attempts: 3 }, state: 'ready', reason: null,
       passed_version: null, retry_from: null, open_attempt: null, practice: [], suggested: [] };
     const open = vi.spyOn(FoundationsApi, 'open').mockResolvedValue({ pack_id: 'spot64-foundations', title: 'Foundations',
-      version: '1.0', sha256: 'example', state: 'verified', reason: null, licence: 'CC0-1.0', attribution: null, units: [unit] });
+      version: '1.0', sha256: 'example', state: 'verified', reason: null, licence: 'CC0-1.0', attribution: null, pages_checked: 3, pages_total: 3, units: [unit] });
     window.history.replaceState({}, '', '/foundations');
     render(<App />);
     const link = await screen.findByRole('link', { name: unit.title });
