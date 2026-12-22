@@ -1,5 +1,5 @@
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 from uuid import UUID
 
@@ -429,9 +429,57 @@ def test_progress_reports_taxonomy_names_for_stored_skills(
         "concept": "board_awareness.hanging_piece",
         "name": "Hanging piece",
         "mastery": 0.25,
-        "uncertainty": 0.0375,
+        # The standard deviation at alpha 1, beta 3: sqrt(3 / (16 * 5)). The variance is 0.0375.
+        "uncertainty": pytest.approx(0.19365, abs=1e-5),
     }
     assert skills["legacy.unknown"]["name"] == "Unclassified skill"
+
+
+def test_patterns_count_the_latest_games_that_hold_each_mistake(
+    client: TestClient, db_session: Session
+) -> None:
+    player_id = "recent-mistakes-player"
+    token = create_player_token(client, player_id)
+    capture, check = "threat_processing.missed_capture", "threat_processing.missed_check"
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    # 23 analysed games, oldest first: only games 3 to 22 are among the latest 20.
+    for index in range(23):
+        game = create_report_game(db_session, player_id)
+        game.created_at = start + timedelta(days=index)
+        db_session.add(game)
+        if index in (0, 3, 22):
+            create_report_lesson(db_session, game, capture)
+        if index == 22:
+            # A second one in the same game still makes one game.
+            create_report_lesson(db_session, game, capture, ply=3)
+        if index in (1, 10):
+            create_report_lesson(db_session, game, check)
+        if index == 2:
+            create_report_lesson(db_session, game, "tactics.fork.knight")
+    # Added last, but not analysed: it is not one of the games the counts cover.
+    db_session.add(
+        Game(
+            pgn="",
+            moves=[],
+            owner_player_id=player_id,
+            owner_color="white",
+            created_at=start + timedelta(days=30),
+        )
+    )
+    db_session.commit()
+
+    report = client.get(
+        f"/v1/players/{player_id}/patterns", headers={"Authorization": f"Bearer {token}"}
+    ).json()
+
+    assert report["eligible_game_count"] == 23
+    assert report["recent_game_count"] == 20
+    assert report["recent_mistakes"] == [
+        {"concept": capture, "name": "Missed capture", "games": 2},
+        {"concept": check, "name": "Missed check", "games": 1},
+    ]
+    # Older occurrences stay in the list of moves; only the counts are recent.
+    assert len(report["skill_moves"]["tactics.fork.knight"]) == 1
 
 
 @pytest.mark.parametrize("diagnosis", [*sorted(TRUSTED_CODES), "tactics.pin"])

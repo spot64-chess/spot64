@@ -49,6 +49,8 @@ from spot64.persistence.database import get_session
 
 router = APIRouter(tags=["reports"])
 
+RECENT_GAMES = 20
+
 
 class SkillProgressRead(BaseModel):
     concept: str
@@ -95,6 +97,14 @@ class DiagnosisPatternSummaryRead(BaseModel):
     observed_loss: float | None
 
 
+class RecentMistakeRead(BaseModel):
+    """How many of the latest analysed games hold a mistake type at least once."""
+
+    concept: str
+    name: str
+    games: int
+
+
 class StudyUnitRead(BaseModel):
     id: str
     title: str
@@ -113,6 +123,8 @@ class PatternsSummaryReport(BaseModel):
     eligible_game_count: int
     status: Literal["insufficient_data", "no_recurring_diagnosis", "recurring_diagnosis"]
     recurring_diagnoses: list[DiagnosisPatternSummaryRead]
+    recent_game_count: int
+    recent_mistakes: list[RecentMistakeRead]
 
 
 class SkillMoveRead(BaseModel):
@@ -133,6 +145,11 @@ class PlayerPatterns(BaseModel):
     eligible_game_count: int
     status: Literal["insufficient_data", "no_recurring_diagnosis", "recurring_diagnosis"]
     recurring_diagnoses: list[DiagnosisPatternRead]
+    # The latest analysed games, newest first as in Your games, and the types found in
+    # them, most frequent first. A type that was not found is left out: a game keeps at
+    # most five lessons, so its absence is not a zero.
+    recent_game_count: int
+    recent_mistakes: list[RecentMistakeRead]
     # Every retained occurrence per skill, recurring or not, costliest first.
     skill_moves: dict[str, list[SkillMoveRead]]
 
@@ -318,6 +335,7 @@ def read_player_patterns(player_id: str, session: Session) -> PlayerPatterns:
                 col(Game.owner_color).is_not(None),
                 AnalysisJob.status == "completed",
             )
+            .order_by(col(Game.created_at).desc(), col(Game.id).desc())
         ).all()
     }
     retired_codes = set(
@@ -449,6 +467,13 @@ def read_player_patterns(player_id: str, session: Session) -> PlayerPatterns:
             pattern.diagnosis,
         )
     )
+    recent = set(list(games)[:RECENT_GAMES])
+    recent_mistakes = [
+        RecentMistakeRead(concept=code, name=skill_name(code), games=count)
+        for code, values in occurrences.items()
+        if (count := len({game_id for game_id, _ in values} & recent))
+    ]
+    recent_mistakes.sort(key=lambda mistake: (-mistake.games, mistake.name))
     status: Literal["insufficient_data", "no_recurring_diagnosis", "recurring_diagnosis"]
     if len(games) < 3:
         status = "insufficient_data"
@@ -462,6 +487,8 @@ def read_player_patterns(player_id: str, session: Session) -> PlayerPatterns:
         eligible_game_count=len(games),
         status=status,
         recurring_diagnoses=recurring_diagnoses,
+        recent_game_count=len(recent),
+        recent_mistakes=recent_mistakes,
         skill_moves=skill_moves,
     )
 
