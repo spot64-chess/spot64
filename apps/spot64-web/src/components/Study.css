@@ -101,6 +101,14 @@ a.study-card { text-decoration: none; }
 .profile-screen > section { display: grid; gap: var(--space-4); }
 .profile-screen > section > * { min-width: 0; margin-inline: 0; }
 .profile-screen > section > .onboarding-card { max-width: none; }
+.concept-area { margin-block: var(--space-4); }
+.concept-area > h3 { margin: 0 0 var(--space-2); }
+.concept-area > details { border-top: 1px solid var(--line); }
+.concept-area summary { min-height: 44px; padding-block: var(--space-3); cursor: pointer; }
+.concept-area summary span { margin-inline-start: var(--space-2); }
+.concept-evidence { padding-inline-start: var(--space-4); overflow-wrap: anywhere; }
+.concept-evidence h4 { margin: var(--space-3) 0 var(--space-1); }
+.concept-evidence p { margin: 0 0 var(--space-2); }
 .insight-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4) var(--space-8); }
 .insight-grid h3 { margin: 0 0 var(--space-2); }
 .evidence-list, .rating-events { margin: 0; padding: 0; list-style: none; }

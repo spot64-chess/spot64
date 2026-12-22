@@ -21,6 +21,7 @@ vi.mock('../api/client', async (importOriginal) => {
       getPlayerPatterns: vi.fn(),
       getPlayerInsights: vi.fn(),
       getPatternRecurrence: vi.fn(),
+      getPlayerConcepts: vi.fn(),
       getPlayerHabit: vi.fn().mockResolvedValue({
         utc_day: '2026-11-13', goal: 3, qualifying_solves: 0, remaining: 3,
         pending_goal: null, pending_effective_day: null, current_streak: 0, best_streak: 0,
@@ -75,6 +76,7 @@ const progress: PlayerProgressReport = {
 
 function mockProfile(patterns: PatternsReport = sparse) {
   vi.mocked(ApiClient.getPatternRecurrence).mockResolvedValue(recurrenceReport());
+  vi.mocked(ApiClient.getPlayerConcepts).mockResolvedValue({ player_id: 'profile-player', minimum_results: 5, decay_days: 90, concepts: [] });
   vi.mocked(ApiClient.getPlayerOnboarding).mockResolvedValue(onboardingFixture);
   vi.mocked(ApiClient.getPlayerStrength).mockResolvedValue(strengthFixture);
   vi.mocked(ApiClient.getPlayerInsights).mockResolvedValue(insightsFixture);
@@ -102,14 +104,14 @@ afterEach(() => {
 });
 
 describe('ProfileScreen', () => {
-  it('puts the skills first, then patterns and goal, ratings and accuracy, and never loads the evidence list', async () => {
+  it('puts the chess ideas directly after skills and never loads the evidence list', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     renderProfile(counted);
     expect(await screen.findByRole('row', { name: 'Knight fork 1.0 (0.4–2.0) 8 in 800 moves, 20 games' })).toBeInTheDocument();
     await screen.findByRole('heading', { name: 'Daily goal' });
     await screen.findByText(/Overall 86\.0%/);
     const titles = screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent);
-    expect(titles.slice(0, 5)).toEqual(['Your skills', 'Recurring pattern', 'Daily goal', 'Your ratings', 'Accuracy in your games']);
+    expect(titles.slice(0, 6)).toEqual(['Your skills', 'What you know', 'Recurring pattern', 'Daily goal', 'Your ratings', 'Accuracy in your games']);
     expect(screen.queryByRole('heading', { name: 'Evidence' })).not.toBeInTheDocument();
     expect(fetchSpy.mock.calls.some(([url]) => String(url).includes('/evidence'))).toBe(false);
   });
