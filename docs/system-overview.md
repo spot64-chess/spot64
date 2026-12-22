@@ -35,8 +35,7 @@ The first release is `0.1.0`; [Compatibility](about.md#compatibility) states its
 - Persist player-attributed positions, analyses, evidence, diagnoses, lesson opportunities, review schedules, and attempts.
 - Compose Daily Training from active mastery, due review, verified attempt history, fatigue, and an exploration floor.
 - Verify moves on the server before advancing the matching review schedule and active skill.
-- Schedule lesson, transfer and eligible puzzle reviews with FSRS. Use Safe or blunder for supported evidence from your own games, and start separate conversion practice from eligible review positions.
-- Present transfer exercises after the implemented mastery threshold, then report their results separately from ordinary lesson attempts.
+- Schedule lesson and eligible puzzle reviews with FSRS. Use Safe or blunder for supported evidence from your own games, and start separate conversion practice from eligible review positions.
 - Run opt-in coach mode: a diagnosed practice move can return a durable interruption only after its lesson opportunity, review schedule, and study session exist.
 - Import a Lichess CC0 puzzle catalog explicitly, then solve resumable multi-move puzzles. Stable daily sets, a separate puzzle rating, theme practice, an untimed solve streak and owned-mistake retries are implemented.
 - Inspect evidence-linked recurring diagnoses, set a next-day qualifying-solve goal, and track UTC calendar streaks and pattern practice targets. Lesson hints remain app-reported; these records do not establish independent solving or measured improvement.
