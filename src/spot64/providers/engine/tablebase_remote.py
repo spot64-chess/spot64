@@ -4,7 +4,7 @@ A lookup sends one position off the player's machine, so it is made only for a
 request the player made by pressing a button; nothing calls this ahead of time,
 stores the answer or retries on its own. The service applies the position's
 halfmove clock to the fifty-move rule, as the local tables do; the
-seventy-five-move rule is applied here, from the service's distance.
+seventy-five-move rule is applied here, from the service's distance and moves.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from spot64.providers.engine.tablebase import (
     ExactResult,
     NoExactResult,
     Probe,
+    seventy_five_move_draw,
     seventy_five_move_limit,
 )
 
@@ -55,6 +56,11 @@ def lookup_online(board: chess.Board, client: httpx.Client) -> Probe:
     """The service's exact result for the side to move, or why there is none."""
     if not online_lookup_possible(board):
         return NoExactResult("not_covered")
+    # A finished game needs no table, as in the local lookup.
+    if seventy_five_move_draw(board):
+        return ExactResult("draw", None)
+    if board.is_checkmate():
+        return ExactResult("loss", 0)
     try:
         with client.stream("GET", ONLINE_TABLES_URL, params={"fen": board.fen()}) as response:
             response.raise_for_status()
@@ -80,7 +86,7 @@ def lookup_online(board: chess.Board, client: httpx.Client) -> Probe:
         return ExactResult("draw", None)
     dtz = body.get("dtz")
     # A decisive answer always carries its distance, positive for a win and
-    # negative for a loss (zero once mated); any other answer is not trusted.
+    # negative for a loss; any other answer is not trusted.
     if not isinstance(dtz, int) or isinstance(dtz, bool):
         return NoExactResult("lookup_failed")
     if dtz <= 0 if outcome.startswith("win") else dtz > 0:
@@ -91,12 +97,35 @@ def lookup_online(board: chess.Board, client: httpx.Client) -> Probe:
         not isinstance(precise, int) or isinstance(precise, bool) or (precise > 0) != (dtz > 0)
     ):
         return NoExactResult("lookup_failed")
-    limited = (
-        seventy_five_move_limit(dtz, board.halfmove_clock)
-        if precise is None
-        else seventy_five_move_limit(precise, board.halfmove_clock, rounded=False)
-    )
-    return limited or ExactResult(outcome, abs(dtz))
+    distance = dtz if precise is None else precise
+    limited = seventy_five_move_limit(distance, board.halfmove_clock, rounded=precise is None)
+    if limited == NoExactResult("near_seventy_five_move_limit") and _wins_at_once(
+        board, body.get("moves")
+    ):
+        return ExactResult("win", 1)
+    return limited or ExactResult(outcome, abs(distance))
+
+
+def _wins_at_once(board: chess.Board, moves: object) -> bool:
+    """Whether a legal move mates, or is a capture or pawn move the service calls won.
+
+    Such a move ends the count before the seventy-five-move rule can draw the
+    game, whatever ply the service's distance rounds away.
+    """
+    # Each listed move's category is the result for the opponent, who moves next.
+    won = {
+        str(entry.get("uci"))
+        for entry in (moves if isinstance(moves, list) else ())
+        if isinstance(entry, dict) and entry.get("category") in ("loss", "syzygy-loss")
+    }
+    for move in board.legal_moves:
+        if move.uci() in won and board.is_zeroing(move):
+            return True
+        after = board.copy(stack=False)
+        after.push(move)
+        if after.is_checkmate():
+            return True
+    return False
 
 
 def online_tables_client() -> httpx.Client:
