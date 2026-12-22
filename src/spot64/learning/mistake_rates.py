@@ -112,14 +112,19 @@ def game_date(game: Game, *, played_here: bool) -> tuple[datetime, DatedBy]:
 
 
 def game_key(game: Game, *, played_here: bool) -> tuple[object, ...]:
-    """The same for two copies of one game. Two games played in Spot64 are never the same."""
+    """The same for two copies of one game, analysed for the same side.
+
+    A game saved again for the other side adds that side's moves. Two games played in Spot64
+    are never the same.
+    """
     if played_here:
         return (game.id,)
     identity = source_identity(game.headers)
     if identity is not None:
-        return (identity,)
+        return (identity, game.owner_color)
     day = game.headers.get("UTCDate") or game.headers.get("Date")
-    return (game.white.casefold(), game.black.casefold(), day, *game.moves)
+    players = (game.white.casefold(), game.black.casefold())
+    return (*players, day, game.owner_color, *game.moves)
 
 
 def weighted_rate(

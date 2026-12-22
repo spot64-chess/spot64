@@ -142,6 +142,7 @@ def test_copies_share_a_key_and_different_games_do_not() -> None:
             "pgn": "",
             "white": "Ann",
             "black": "Bo",
+            "owner_color": "white",
             "headers": {"Date": "2026.03.03"},
             "moves": ["e2e4", "e7e5"],
         }
@@ -153,8 +154,10 @@ def test_copies_share_a_key_and_different_games_do_not() -> None:
         key(black="Cy"),
         key(moves=["e2e4"]),
         key(headers={"Site": "https://lichess.org/abcdefgh"}),
+        key(owner_color="black"),
+        key(headers={"Site": "https://lichess.org/abcdefgh"}, owner_color="black"),
         key(played_here=True),
         key(played_here=True),
     ]
-    assert len({key(), *others}) == 7
+    assert len({key(), *others}) == 9
     assert key(headers={"Site": "https://lichess.org/abcdefgh"}, white="A") == others[3]
