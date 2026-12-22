@@ -137,6 +137,33 @@ Tom (`Mathews-Tom`) looks after Spot64's rules ([Governance](https://github.com/
 
 `CODEOWNERS` makes every change to these files need Tom's approval, and only repository admins can change rulesets. Contributors and agents don't edit them, not even to fix a typo. To propose a change, open a [rule-change issue](https://github.com/spot64-chess/spot64/issues/new?template=rule-change.yml) that gives the failure it comes from, the exact change, what it prevents and what it costs. Tom decides on the issue and makes the change. The organisation-wide rules (working across machines, merging, the [review procedure](https://github.com/spot64-chess/.github/blob/main/review-procedure.md) and `spot64-coord`) live in [spot64-chess/.github](https://github.com/spot64-chess/.github) and change there.
 
+## Changing a specification
+
+A specification is a file format or contract that other files, programs or people rely on:
+
+| Specification | Document |
+|---|---|
+| Lesson packs | [Lesson packs](docs/lesson-packs.md) |
+| LessonSpec | [LessonSpec](packages/chess-lesson-spec/SPEC.md) |
+| Player archive | [Player archive](docs/player-archive.md) |
+| Training record | [Training record](docs/training-record.md) |
+| Concept graph | [Concept ontology](docs/concept-ontology.md) |
+| Engine evidence rules | [Engine evidence rules](docs/engine-evidence.md) |
+| Server API | [System design](docs/system-design.md), with the schema in `apps/spot64-web/src/api/openapi.json` |
+
+1. **Propose:** open a [specification change issue](https://github.com/spot64-chess/spot64/issues/new?template=spec-change.yml) before the pull request. It gives the change, what keeps working, how existing files move over and the tests that will show it.
+2. **Decide:** both maintainers decide by agreement on the issue ([Governance](https://github.com/spot64-chess/.github/blob/main/GOVERNANCE.md#decisions)). The decision is a comment on the issue that says what was agreed and why. Without agreement, nothing changes.
+3. **Change:** the pull request links that comment. It changes the document, the schema, the code and the tests together, and raises the version as the document says. Files of earlier versions keep reading as before, unless the decision says otherwise.
+
+These changes don't need the issue:
+
+- wording that changes no meaning;
+- a new optional field or a new route in the server API;
+- a new concept or link in the concept graph;
+- a new section or field in the player archive or training record for data that Spot64 newly saves ([rule 3](#saved-data-and-migrations)). Only Spot64 writes those files; their version still rises.
+
+Every contribution is [signed off](#developer-certificate-of-origin-dco). [Governance](https://github.com/spot64-chess/.github/blob/main/GOVERNANCE.md#maintainers) lists who looks after each area, and [`CODEOWNERS`](.github/CODEOWNERS) lists who must approve a change to each protected path.
+
 ## Local desktop builds
 
 Follow the [macOS build steps](docs/getting-started.md#build-the-macos-app-apple-silicon).
