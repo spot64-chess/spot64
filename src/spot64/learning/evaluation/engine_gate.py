@@ -15,7 +15,7 @@ import asyncio
 import gzip
 import hashlib
 import json
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -36,6 +36,10 @@ DIRECTORY = Path(__file__).resolve().parents[4] / "benchmarks/diagnosis/engine_g
 PROTOCOL = DIRECTORY / "protocol.json"
 MANIFEST = "manifest.json"
 GAMES = "games.pgn"
+
+# Tactics with a detector and a reference rule that failed the gate and are never shown.
+# The report repeats their scores on the shipped engines; they decide nothing here.
+HIDDEN = ("tactics.pin", "tactics.overloaded_defender")
 
 Lines = list[dict[str, Any]]
 
@@ -107,7 +111,8 @@ class EngineResult:
     """One engine's scores against one reference, and the diagnoses behind them."""
 
     scores: dict[str, Score]
-    # (game, ply, code) of every diagnosis.
+    hidden: dict[str, Score]
+    # (game, ply, code) of every diagnosis of a scored type.
     diagnoses: set[tuple[str, int, str]] = field(default_factory=set)
 
 
@@ -159,7 +164,10 @@ async def measure(
     """Score ``engine``'s diagnoses against labels from ``reference``'s deep searches."""
     recording, judge = recordings[engine], recordings[reference]
     registry = detector_registry()
-    result = EngineResult({code: Score() for code in protocol["codes"]})
+    result = EngineResult(
+        {code: Score() for code in protocol["codes"]}, {code: Score() for code in HIDDEN}
+    )
+    scores = result.scores | result.hidden
     for number, game in enumerate(recording["games"]):
         fens = positions(game["moves"])
         for candidate in await candidates(
@@ -171,7 +179,7 @@ async def measure(
             judge_source, judge_reply = _deep(judge, number, index)
             diagnosed = await diagnosed_codes(
                 registry,
-                result.scores,
+                scores,
                 candidate,
                 game["moves"],
                 before,
@@ -186,9 +194,10 @@ async def measure(
                 played_move=game["moves"][index],
                 trust_holdout=True,
             )
-            for code, score in result.scores.items():
+            for code, score in scores.items():
                 if code in diagnosed:
-                    result.diagnoses.add((game["id"], index + 1, code))
+                    if code in result.scores:
+                        result.diagnoses.add((game["id"], index + 1, code))
                     if code in labels:
                         score.tp += 1
                     else:
@@ -198,10 +207,10 @@ async def measure(
     return result
 
 
-def score_rows(result: EngineResult) -> Iterator[str]:
+def score_rows(scores: Mapping[str, Score]) -> Iterator[str]:
     yield "| Mistake type | TP | FP | FN | Support | Precision | 95% interval | Gate |"
     yield "|---|---:|---:|---:|---:|---:|---|---|"
-    for code, score in result.scores.items():
+    for code, score in scores.items():
         bounds = wilson(score.tp, score.support)
         precision = "unavailable" if score.precision is None else f"{score.precision:.3f}"
         interval = "unavailable" if bounds is None else f"{bounds[0]:.3f} to {bounds[1]:.3f}"
@@ -220,7 +229,9 @@ async def report(directory: Path = DIRECTORY) -> list[str]:
         for engine in protocol["engines"]:
             result = await measure(recordings, engine, reference, protocol)
             diagnoses[engine] = result.diagnoses
-            lines += [f"### {engine}, judged by {reference}", "", *score_rows(result), ""]
+            lines += [f"### {engine}, judged by {reference}", "", *score_rows(result.scores), ""]
+            if reference == protocol["reference"]:
+                lines += [f"Never shown, on {engine}:", "", *score_rows(result.hidden), ""]
     first, second = (diagnoses[engine] for engine in protocol["engines"])
     shared = len(first & second)
     for engine, found in diagnoses.items():
