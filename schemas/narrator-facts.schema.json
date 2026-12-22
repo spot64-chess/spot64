@@ -944,5 +944,5 @@
   ],
   "title": "NarratorFacts",
   "type": "object",
-  "$id": "https://github.com/spot64-chess/spot64/schemas/narrator-facts.schema.json"
+  "$id": "urn:spot64:narrator-facts:1"
 }

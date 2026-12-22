@@ -95,14 +95,14 @@ FIRST_NAMED_VERSION = 3
 ARCHIVE_SCHEMA_DIGESTS = {
     3: "aa9a1da221697ba7c4063459649f715946dc156ca6704c1ff7c6bf6e74cf7873",
     4: "39bc252938cb41cc90b33324f1e878808407de95cd33b6824059f241c9595018",
-    5: "6e81d4536a7a7a76b56f7ab33d12e07d99df1ce9c3c0fb5a5d4550a2b31da90b",
+    5: "268bef54ebc46a6d36735200bb26c3b970a5fc26a276a5c9a8f3e7301976143d",
 }
 
 # The export's response header naming a written archive that import would refuse as too large.
 ARCHIVE_NOTICE_HEADER = "Spot64-Archive-Notice"
 
 SCHEMA_PATH = Path(__file__).resolve().parents[3] / "schemas" / "player-archive.schema.json"
-SCHEMA_ID = "https://github.com/spot64-chess/spot64/schemas/player-archive.schema.json"
+SCHEMA_ID = f"urn:spot64:player-archive:{ARCHIVE_VERSION}"
 
 
 ARCHIVE_SECTIONS: dict[str, RecordSection] = {

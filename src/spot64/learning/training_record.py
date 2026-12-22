@@ -53,11 +53,11 @@ FORMAT_VERSION = 2
 # SHA-256 of the generated schema of each version.
 SCHEMA_DIGESTS = {
     1: "4101452b32022d01e3e9879980852ec26868f97b2122a5dfba3184a8c6400e38",
-    2: "e48fba1255697504c2c3600a936a9f96cbdadd6779d1080dd68b24a81cad6570",
+    2: "7e001ee8c6f114db95a8b061a3b5bf31be7cf43f234c82e1e49132f11bced3f4",
 }
 
 SCHEMA_PATH = Path(__file__).resolve().parents[3] / "schemas" / "training-record.schema.json"
-SCHEMA_ID = "https://github.com/spot64-chess/spot64/schemas/training-record.schema.json"
+SCHEMA_ID = f"urn:spot64:training-record:{FORMAT_VERSION}"
 
 SECTIONS: dict[str, RecordSection] = {
     "review_schedules": RecordSection(ReviewSchedule, "many"),

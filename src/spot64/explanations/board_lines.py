@@ -341,7 +341,7 @@ class BoardLinesFacts(_Facts):
 
 def board_lines_facts_schema() -> dict[str, Any]:
     schema = BoardLinesFacts.model_json_schema()
-    schema["$id"] = "https://github.com/spot64-chess/spot64/schemas/board-lines-facts.schema.json"
+    schema["$id"] = f"urn:spot64:{BOARD_SCHEMA_VERSION.replace('/', ':')}"
     return schema
 
 

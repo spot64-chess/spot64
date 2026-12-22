@@ -3626,6 +3626,6 @@
   ],
   "title": "Spot64 player archive",
   "type": "object",
-  "$id": "https://github.com/spot64-chess/spot64/schemas/player-archive.schema.json",
+  "$id": "urn:spot64:player-archive:5",
   "description": "A Spot64 player archive, format version 5: every record a player owns, written by POST /v1/exports and restored by POST /v1/imports. Every field is present and null means not recorded. Rules that span records (ownership, references between records, replayed moves and schedules) and earlier versions are in docs/player-archive.md."
 }

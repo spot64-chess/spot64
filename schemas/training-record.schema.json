@@ -992,6 +992,6 @@
   ],
   "title": "Spot64 training record",
   "type": "object",
-  "$id": "https://github.com/spot64-chess/spot64/schemas/training-record.schema.json",
+  "$id": "urn:spot64:training-record:2",
   "description": "A Spot64 training record, format version 2: a player's review schedules, review observations, the attempts the reviews cite, transfer tests and study sessions. Every field is present and null means not recorded; times carry a time zone. Rules that span records (ownership, references to records the file does not carry, review identity and how a schedule moves on import) are in docs/training-record.md."
 }

@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 
 GRAPH_PATH = Path(__file__).with_name("concept-graph.json")
 SCHEMA_PATH = Path(__file__).resolve().parents[3] / "schemas" / "concept-graph.schema.json"
-SCHEMA_ID = "https://github.com/spot64-chess/spot64/schemas/concept-graph.schema.json"
+SCHEMA_ID = "urn:spot64:concept-graph:2"
 
 ConceptId = Annotated[
     str,

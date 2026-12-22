@@ -1294,5 +1294,5 @@
       "$ref": "#/$defs/BoardFactSheet"
     }
   ],
-  "$id": "https://github.com/spot64-chess/spot64/schemas/fact-sheet.schema.json"
+  "$id": "urn:spot64:fact-sheet:1"
 }

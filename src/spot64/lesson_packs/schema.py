@@ -40,7 +40,8 @@ from spot64.learning.concept_graph import ConceptGraph, ConceptId, load_concept_
 
 MAX_PACK_BYTES = 512 * 1024
 SCHEMA_PATH = Path(__file__).resolve().parents[3] / "schemas" / "lesson-pack.schema.json"
-SCHEMA_ID = "https://github.com/spot64-chess/spot64/schemas/lesson-pack.schema.json"
+# The schema covers every format; its version is the newest one.
+SCHEMA_ID = "urn:spot64:lesson-pack:3"
 # Format 2 limits. 150 decision points is format 1's most: 50 lessons of 3 moves to find.
 MAX_CHAPTERS = 20
 MAX_PAGES = 200
