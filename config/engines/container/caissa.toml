@@ -1,7 +1,7 @@
 # Caissa 2.0 (MIT, network MIT) as bundled in the Docker image: the
 # analysis engine. The network is embedded in the binary, so it has no network
 # file and no working-directory dependency.
-# A fresh image install selects it for analysis through
+# An install that recorded engines = "bundled" analyses with it, through
 # SPOT64_BUNDLED_ENGINES_DIR (spot64.providers.engine.install_defaults).
 # SPOT64_ENGINE_CONFIG=<this path> selects it explicitly.
 [engine]

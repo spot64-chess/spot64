@@ -31,19 +31,37 @@ def _url(database: Path) -> str:
     return f"sqlite:///{database.as_posix()}"
 
 
-def test_a_fresh_install_records_and_selects_the_bundled_engines(tmp_path: Path) -> None:
+def test_a_fresh_install_analyses_with_stockfish_and_plays_bots_with_arasan(
+    tmp_path: Path,
+) -> None:
     bundled = _bundled(tmp_path)
     database = tmp_path / "data" / "spot64.db"
+    environ = {BUNDLED_ENGINES_DIR_ENV: str(bundled)}
+    assert apply_install_engines(_url(database), environ) == "stockfish-arasan"
+    # No analysis profile: the packaged Stockfish on PATH or in SPOT64_STOCKFISH_PATH.
+    assert ENGINE_CONFIG_ENV not in environ
+    assert environ[LADDER_ENGINE_CONFIG_ENV] == str(bundled / "arasan.toml")
+    record = engines_record(database).read_text(encoding="utf-8")
+    assert 'engines = "stockfish-arasan"' in record
+    # The database exists from now on; the recorded choice is what decides.
+    database.write_bytes(b"x")
+    later = {BUNDLED_ENGINES_DIR_ENV: str(bundled)}
+    assert apply_install_engines(_url(database), later) == "stockfish-arasan"
+    assert later == environ
+
+
+def test_an_install_that_recorded_caissa_keeps_it(tmp_path: Path) -> None:
+    bundled = _bundled(tmp_path)
+    database = tmp_path / "spot64.db"
+    database.write_bytes(b"x")
+    # The record as versions before Stockfish became the default wrote it.
+    written = '# The engines this Spot64 installation uses.\nengines = "bundled"\n'
+    engines_record(database).write_text(written, encoding="utf-8")
     environ = {BUNDLED_ENGINES_DIR_ENV: str(bundled)}
     assert apply_install_engines(_url(database), environ) == "bundled"
     assert environ[ENGINE_CONFIG_ENV] == str(bundled / "caissa.toml")
     assert environ[LADDER_ENGINE_CONFIG_ENV] == str(bundled / "arasan.toml")
-    assert 'engines = "bundled"' in engines_record(database).read_text(encoding="utf-8")
-    # The database exists from now on; the recorded choice is what decides.
-    database.write_bytes(b"x")
-    later = {BUNDLED_ENGINES_DIR_ENV: str(bundled)}
-    assert apply_install_engines(_url(database), later) == "bundled"
-    assert later[ENGINE_CONFIG_ENV] == str(bundled / "caissa.toml")
+    assert engines_record(database).read_text(encoding="utf-8") == written
 
 
 def test_an_install_with_a_database_keeps_stockfish(tmp_path: Path) -> None:
@@ -55,16 +73,6 @@ def test_an_install_with_a_database_keeps_stockfish(tmp_path: Path) -> None:
     assert ENGINE_CONFIG_ENV not in environ
     assert LADDER_ENGINE_CONFIG_ENV not in environ
     assert 'engines = "stockfish"' in engines_record(database).read_text(encoding="utf-8")
-
-
-def test_an_edited_record_switches_the_engines(tmp_path: Path) -> None:
-    bundled = _bundled(tmp_path)
-    database = tmp_path / "spot64.db"
-    database.write_bytes(b"x")
-    engines_record(database).write_text('engines = "bundled"\n', encoding="utf-8")
-    environ = {BUNDLED_ENGINES_DIR_ENV: str(bundled)}
-    assert apply_install_engines(_url(database), environ) == "bundled"
-    assert environ[ENGINE_CONFIG_ENV] == str(bundled / "caissa.toml")
 
 
 @pytest.mark.parametrize("variable", [ENGINE_CONFIG_ENV, LADDER_ENGINE_CONFIG_ENV])
@@ -100,7 +108,7 @@ def test_invalid_settings_fail_fast(tmp_path: Path) -> None:
     with pytest.raises(EngineConfigurationError, match="database file"):
         apply_install_engines("sqlite://", {BUNDLED_ENGINES_DIR_ENV: str(bundled)})
     engines_record(database).write_text('engines = "lc0"\n', encoding="utf-8")
-    with pytest.raises(EngineConfigurationError, match="bundled, stockfish"):
+    with pytest.raises(EngineConfigurationError, match="stockfish-arasan, bundled, stockfish"):
         apply_install_engines(_url(database), {BUNDLED_ENGINES_DIR_ENV: str(bundled)})
     assert not database.exists()
     with pytest.raises(EngineConfigurationError, match="SQLite"):
@@ -119,8 +127,10 @@ def test_a_stockfish_path_is_configuration_except_where_the_shell_sets_it(
     assert environ == given
     assert not engines_record(image).exists()
     # The desktop shell always passes its bundled Stockfish; a fresh desktop install
-    # still selects the bundled engines.
+    # still records its engines and selects Arasan for bot moves.
     desktop = tmp_path / "desktop.db"
     environ = dict(given)
-    assert apply_install_engines(_url(desktop), environ, honour_stockfish_path=False) == "bundled"
-    assert environ[ENGINE_CONFIG_ENV] == str(bundled / "caissa.toml")
+    assert apply_install_engines(_url(desktop), environ, honour_stockfish_path=False) == (
+        "stockfish-arasan"
+    )
+    assert environ == given | {LADDER_ENGINE_CONFIG_ENV: str(bundled / "arasan.toml")}

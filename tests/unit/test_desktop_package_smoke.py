@@ -292,7 +292,10 @@ def test_engine_snapshot_counts_only_the_bundled_engine(
     assert helpers.engine_children(10, stem) == [11]
 
 
-@pytest.mark.parametrize(("engines", "bot"), [("bundled", "arasan"), ("stockfish", "stockfish")])
+@pytest.mark.parametrize(
+    ("engines", "bot"),
+    [("stockfish-arasan", "arasan"), ("bundled", "arasan"), ("stockfish", "stockfish")],
+)
 def test_the_smoke_expects_the_bot_engine_the_install_recorded(
     tmp_path: Path, engines: str, bot: str
 ) -> None:
