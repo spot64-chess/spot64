@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { documentLinkAction } from './documentLinks';
 
-const ORIGIN = 'http://tauri.localhost';
-const PAGE = `${ORIGIN}/licenses.html`;
+// The desktop app's address on Windows, and on macOS and Linux, where a URL's `origin` is "null".
+describe.each(['http://tauri.localhost', 'tauri://localhost'])('documentLinkAction at %s', app => {
+  const page = `${app}/licenses.html`;
 
-describe('documentLinkAction', () => {
   it.each(['./', '/', 'index.html'])('closes the viewer for the way back to the app (%s)', href => {
-    expect(documentLinkAction(href, PAGE, ORIGIN)).toEqual({ kind: 'close' });
+    expect(documentLinkAction(href, page)).toEqual({ kind: 'close' });
   });
 
   it.each([
@@ -14,11 +14,12 @@ describe('documentLinkAction', () => {
     ['THIRD_PARTY_LICENSES.md', '/THIRD_PARTY_LICENSES.md'],
     ['/pieces/NOTICE.txt', '/pieces/NOTICE.txt'],
   ])('opens a bundled file in the viewer (%s)', (href, path) => {
-    expect(documentLinkAction(href, PAGE, ORIGIN)).toEqual({ kind: 'open', path });
+    expect(documentLinkAction(href, page)).toEqual({ kind: 'open', path });
   });
 
-  it('never follows a link outside the app, and names its address', () => {
-    const href = 'https://creativecommons.org/publicdomain/zero/1.0/';
-    expect(documentLinkAction(href, PAGE, ORIGIN)).toEqual({ kind: 'outside', address: href });
+  it.each([
+    'https://creativecommons.org/publicdomain/zero/1.0/', 'mailto:someone@example.com', 'tauri://elsewhere/licenses.html',
+  ])('never follows a link outside the app, and names its address (%s)', href => {
+    expect(documentLinkAction(href, page)).toEqual({ kind: 'outside', address: href });
   });
 });

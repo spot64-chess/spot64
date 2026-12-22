@@ -163,6 +163,14 @@ describe('licence links in the desktop app', () => {
     expect(await screen.findByRole('heading', { name: 'Spot64 licences', level: 3 })).toBeInTheDocument();
   });
 
+  it('opens a bundled file from the page where the WebView reports a null origin', async () => {
+    vi.stubGlobal('location', { ...window.location, origin: 'null', protocol: 'tauri:', host: 'localhost', href: 'tauri://localhost/settings' });
+    const dialog = await openPage();
+    fireEvent.click(within(dialog).getByRole('link', { name: 'Inter licence text' }));
+    expect(screen.getByRole('dialog', { name: 'Inter licence text' })).toBeInTheDocument();
+    expect(await screen.findByText(/SIL OPEN FONT LICENSE/)).toBeInTheDocument();
+  });
+
   it('opens a bundled page without a main element, in the reader', async () => {
     const dialog = await openPage();
     fireEvent.click(within(dialog).getByRole('link', { name: 'Piece set notice' }));

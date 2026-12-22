@@ -117,7 +117,7 @@ export function DocumentViewer({ document: first, onClose }: { document: Bundled
   const [opener] = useState(() => document.activeElement);
   useEffect(() => () => { if (opener instanceof HTMLElement && opener.isConnected) opener.focus(); }, [opener]);
   const followLink = (href: string, text: string) => {
-    const action = documentLinkAction(href, new URL(shown.path, window.location.origin).href, window.location.origin);
+    const action = documentLinkAction(href, new URL(shown.path, window.location.href).href);
     if (action.kind === 'close') onClose();
     else if (action.kind === 'outside') setOutside(action.address);
     else {
