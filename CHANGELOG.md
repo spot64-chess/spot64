@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
-- **Settings → Save and restore your record** saves your player archive and your training record as files on your computer and restores them, and says in plain words why a file is refused ([user guide](docs/user-guide.md#save-and-restore-your-record)).
+- **Settings → Save and restore your record** saves your player archive and your training record as files on your computer and restores them, and says in plain words why a file is refused. An archive whose player has no key here is refused before you are asked to switch player ([user guide](docs/user-guide.md#save-and-restore-your-record)).
 - A training record imports into a Spot64 that already has you as a player: `POST /v1/players/{player_id}/training-record` adds what is new, skips what is already there and never counts a review twice, and moves a schedule only when replaying the new reviews gives exactly the exported state. An import that conflicts with your records, names records this Spot64 does not have, or is not a supported training record is refused and changes nothing ([training record](docs/training-record.md#import)).
 - A training record exports on its own: `GET /v1/players/{player_id}/training-record` writes `format: "spot64-training-record"`, `format_version` 2, with your review schedules, every review, the attempts those reviews cite, transfer tests and study sessions, on your computer only. A JSON Schema describes it ([training record](docs/training-record.md), [schema](schemas/training-record.schema.json)).
 - For contributors, `tests/fixtures/player_archives` gains archives written by 0.3.11 ([player archive](docs/player-archive.md#versions)).
