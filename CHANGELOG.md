@@ -88,6 +88,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - For contributors, the built-in lesson grammar check covers every trusted lesson template, not only allowed mate, and splits sentences as saved-lesson replay does ([property tests](docs/property-testing.md)).
 - For contributors, the Desktop workflow's smoke job also runs the engine evidence rule tests with scripted engines, so CI checks them on Windows as well as macOS and Linux.
 - A hosted language model configured by a server operator (`provider = "openai"`) now words lessons the way local models do: it picks sentences Spot64 has checked against the engine and detectors, and writes none of its own. Lessons it worded before keep their text and evidence.
+- For contributors, the code-owner list no longer names the foreign review module, which was removed.
 - For contributors, the published schemas and API reference now say that on the Analysis Board a factor fact's `engine_swing_cp` is this line's score minus line 1's score, not the score change of a mistake.
 - For contributors, the start check and the model connection share one copy of the operator configuration checks (`_provider_settings` in `providers/llm/config.py`), so a check added later applies to both.
 - A language model context size (`SPOT64_LOCAL_LLM_CONTEXT_TOKENS` or `llm.context_tokens`) below 4096 is now a configuration error that names the setting. At 2048 every explanation used the built-in wording without saying why, and other values below 4096 cut or skipped lessons that fit the default.
