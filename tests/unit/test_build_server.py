@@ -9,6 +9,7 @@ import re
 import shutil
 import tarfile
 import urllib.error
+import zipfile
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -358,6 +359,10 @@ def test_build_only_copies_pinned_inputs_from_a_dirty_cache(
             frozen = root / "dist" / "spot64-server"
             frozen.mkdir(parents=True)
             (frozen / f"spot64-server{suffix}").write_text("frozen server")
+            (frozen / "_internal").mkdir()
+            with zipfile.ZipFile(frozen / "_internal" / "base_library.zip", "w") as library:
+                library.writestr("os.pyc", "os")
+                library.writestr("io.pyc", "io")
         else:
             assert args == ("xcode-select", "-p")
 
@@ -399,6 +404,8 @@ def test_build_only_copies_pinned_inputs_from_a_dirty_cache(
         "LICENSE",
         "Fathom-LICENSE",
     }
+    with zipfile.ZipFile(resources / "spot64-server/_internal/base_library.zip") as library:
+        assert library.namelist() == ["io.pyc", "os.pyc"]
     assert (resources / "stockfish" / f"stockfish{suffix}").read_text() == "newly built engine"
     assert (resources / "stockfish" / f"stockfish11{suffix}").read_text() == "SF11"
     assert (resources / "stockfish" / "stockfish11-Copying.txt").read_text() == "SF11 GPL"
@@ -731,6 +738,38 @@ def test_clean_frozen_metadata_removes_only_local_install_records(
             "LICENSE",
         }
     assert len(list((internal / "fastapi-1.0.dist-info").iterdir())) == 5
+
+
+def test_clean_frozen_metadata_drops_only_script_rows_from_third_party_records(
+    builder: ModuleType, tmp_path: Path
+) -> None:
+    # The scripts are not in the app, and their hashes change with the checkout path.
+    kept = b"fastapi/__init__.py,sha256=aa,10\r\nfastapi-1.0.dist-info/RECORD,,\r\n"
+    for name, script in (("fastapi", "../../../bin/fastapi"), ("idna", "../../Scripts/idna.exe")):
+        metadata = tmp_path / "_internal" / f"{name}-1.0.dist-info"
+        metadata.mkdir(parents=True)
+        (metadata / "RECORD").write_bytes(f"{script},sha256=bb,329\r\n".encode() + kept)
+    builder.clean_frozen_metadata(tmp_path)
+    records = [path.read_bytes() for path in tmp_path.rglob("RECORD")]
+    assert records == [kept, kept]
+
+
+def test_base_library_is_the_same_file_whatever_order_its_modules_were_added_in(
+    builder: ModuleType, tmp_path: Path
+) -> None:
+    modules = {"os.pyc": b"os", "io.pyc": b"io", "encodings/utf_8.pyc": b"utf-8"}
+    archives = []
+    for place, names in (("one", list(modules)), ("two", sorted(modules, reverse=True))):
+        library = tmp_path / place / "_internal" / "base_library.zip"
+        library.parent.mkdir(parents=True)
+        with zipfile.ZipFile(library, "w") as archive:
+            for name in names:
+                archive.writestr(zipfile.ZipInfo(name), modules[name])
+        builder.sort_base_library(tmp_path / place)
+        archives.append(library.read_bytes())
+        with zipfile.ZipFile(library) as archive:
+            assert {name: archive.read(name) for name in archive.namelist()} == modules
+    assert archives[0] == archives[1]
 
 
 def test_rust_license_generator_is_pinned_locked_and_fail_closed(
