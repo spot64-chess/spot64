@@ -76,6 +76,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - For contributors, a [protocol](docs/evaluation/blind-review.md) and offline booklets for a blind review, in which two independent coaches name the main mistake in 385 real positions without seeing what Spot64 says. No coach has answered yet.
 - The README says how often Spot64 is right about a mistake, with a kind it shows and one it doesn't, and [the measurements](docs/evaluation/engine-gate.md#results) now include the two tactics that failed.
 - **Profile → What you know** groups results by chess idea, with separate figures for game mistakes, first tries at your lessons and first tries at new puzzles, plus links to checked good moves ([user guide](docs/user-guide.md#what-you-know)).
+- For contributors, a [protocol](docs/evaluation/narrator-rerun-protocol.md) fixes fresh studies of the local writing models and voices, with a blind comparison against Spot64's own lesson wording. Nothing has been measured yet.
 
 ### Changed
 

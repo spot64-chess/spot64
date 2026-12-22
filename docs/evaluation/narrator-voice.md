@@ -8,6 +8,8 @@ The result tables on this page are rebuilt from the stored records by `python -m
 
 These results were recorded before the project moved to this repository. The commits, branches and file digests they name belong to the earlier repository and are not in this history (see [PORTED.md](../../benchmarks/narrator/PORTED.md)).
 
+The [rerun protocol](narrator-rerun-protocol.md) preregisters Coach, Terse and Playful on the current sentence-choice pipeline, judged blind beside built-in wording.
+
 ## Method
 
 The narrator pipeline of runs 6–10:

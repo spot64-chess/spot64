@@ -1,0 +1,25 @@
+# Preregistered inputs for the current lesson sentence-choice pipeline.
+# See docs/evaluation/narrator-rerun-protocol.md.
+[study]
+model_config = "benchmarks/narrator/narrator.toml"
+model_config_sha256 = "edd14bbb60f076fc27a6bdb8560558541464bf23363aafa17469261d62f176cf"
+positions = "benchmarks/narrator/positions-caissa.json"
+positions_sha256 = "99cf2d83f7db87ab0f1a6f7c26864322f77c685046c9715dd4860fbd139970c4"
+position_count = 32
+game_count = 25
+runs_per_position = 3
+num_ctx = 4096
+num_predict = 2048
+ollama_version = "0.40.18"
+incumbent = "gemma4-e4b-q3km"
+voice_models = ["gemma4-e4b-q3km", "gemma4-e4b-q4ks"]
+
+# Full manifest digests of the served benchmark copies recorded in
+# results/runs_20261127_213350.jsonl, not the mutable library tags.
+[ollama_pins]
+"qwen3.5-2b" = "cc219f2b2e5d8b0c285d1f96becada976ada664aa6fd65bd2ed9ae5cb2cbddf7"
+"qwen3.5-4b" = "cc0235cae874f936f7206dbd6c0b3ab972cf5904d8abb6873986a0b9d1c061a4"
+"gemma4-e4b" = "39909256c457c38c57ccc5e4ccc189fca4ea4427fd922f98ae1698adcde09851"
+"qwen3.5-9b" = "df2b5383cdf25203eb49a79c3f24beec4eadcfece24be4623e0afadc79bf4fff"
+"granite4.2-8b" = "3a667c27707b9b34ad49372a2f96101e5df72e2e294e162245b45d6ee4bb6ab6"
+"gemma4-12b" = "1569194a5e5f3d7b3e1c1899c45af691c60198564404a8db379b22cc7847af35"

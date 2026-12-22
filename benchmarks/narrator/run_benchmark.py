@@ -76,6 +76,7 @@ from spot64.providers.llm.contracts import FrameChoiceRequest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MODELFILES = Path(__file__).resolve().parent / "modelfiles"
 MODEL_PREFIX = "spot64-bench-"
+BUILT_IN = "built-in"
 LOG = logging.getLogger("narrator_benchmark")
 
 # Reasons that state a wrong chess fact (prose or cited line). The others are
@@ -399,6 +400,7 @@ def setup_models(
 @dataclass
 class Position:
     position_id: str
+    game_id: str
     fen: str
     code: str
     diagnosis: Diagnosis
@@ -410,6 +412,7 @@ def load_positions(path: Path) -> list[Position]:
     return [
         Position(
             position_id=item["position_id"],
+            game_id=item["game_id"],
             fen=item["fen"],
             code=item["diagnosis"]["primary"],
             diagnosis=Diagnosis(**item["diagnosis"]),
@@ -649,6 +652,39 @@ def _claim_record(
     }
 
 
+async def built_in_row(position: Position, voice: NarratorVoice) -> dict[str, Any]:
+    explanation, outcome = await assembly.resolve_explanation(
+        position.diagnosis, list(position.evidence), position.fen, environment={}, voice=voice
+    )
+    if outcome.kind != "not_attempted":
+        raise RuntimeError("The built-in benchmark must not use a language model")
+    return {
+        "record": "run",
+        "model": BUILT_IN,
+        "position_id": position.position_id,
+        "code": position.code,
+        "run": 0,
+        "outcome": BUILT_IN,
+        "pipeline_exception": None,
+        "fallback_reason": None,
+        "provider_error": None,
+        "latency_s": None,
+        "prompt_chars": None,
+        "prompt_sha256": None,
+        "prompt_eval_count": None,
+        "eval_count": None,
+        "done_reason": None,
+        "first_token_s": None,
+        "thinking_chars": None,
+        "think_tag_in_content": None,
+        "explanation_text": explanation.text,
+        "claims": [],
+        "frame_choice": None,
+        "gpu_used_mib": None,
+        "foreign_models_loaded": [],
+    }
+
+
 async def run_one(
     model: ModelEntry,
     position: Position,
@@ -721,6 +757,11 @@ async def run_one(
             else {}
         )
     body = transport.last_body or {}
+    messages = (
+        [(m.role, m.content) for m in provider.request.messages]
+        if provider.request is not None
+        else []
+    )
     return {
         "model": model.name,
         "position_id": position.position_id,
@@ -731,8 +772,9 @@ async def run_one(
         "fallback_reason": decision.fallback_reason if decision else None,
         "provider_error": provider.error,
         "latency_s": provider.latency_s,
-        "prompt_chars": sum(len(m.content) for m in provider.request.messages)
-        if provider.request is not None
+        "prompt_chars": sum(len(content) for _, content in messages) if messages else None,
+        "prompt_sha256": hashlib.sha256(json.dumps(messages).encode()).hexdigest()
+        if messages
         else None,
         "prompt_eval_count": body.get("prompt_eval_count"),
         "eval_count": body.get("eval_count"),
@@ -808,6 +850,8 @@ async def measure_model(
     sink: Path,
     done: set[tuple[str, str, int]],
     all_models: Sequence[ModelEntry],
+    *,
+    pinned_digest: str | None = None,
 ) -> None:
     entry = cast(PipelineEntry, _resolve(config.pipeline_entry))
     context_builder = cast(ContextBuilder, _resolve(config.grounding_context))
@@ -821,7 +865,10 @@ async def measure_model(
         LOG.info("%s: nothing to do", model.name)
         return
     _unload_all(all_models)
-    _wait_for_free_gpu(config)
+    if pinned_digest is None:
+        _wait_for_free_gpu(config)
+    elif loaded_foreign := _foreign_loaded(config):
+        raise RuntimeError(f"Another Ollama holds the GPU: {loaded_foreign}")
     idle_mib = _nvidia_used_mib()
     started = time.perf_counter()
     warm = await run_one(model, positions[0], -1, config, entry, context_builder)
@@ -831,6 +878,13 @@ async def measure_model(
     if len(served) != 1:
         raise RuntimeError(f"{model.served_name} is not the one loaded model: {loaded}")
     peak_mib = _nvidia_used_mib()
+    if pinned_digest is not None:
+        if len(loaded) != 1:
+            raise RuntimeError("Another model is loaded on the benchmark Ollama server")
+        if served[0].get("digest") != pinned_digest:
+            raise RuntimeError(f"{model.served_name}: loaded digest differs from preflight")
+        if idle_mib is None or peak_mib is None:
+            raise RuntimeError("GPU memory measurement is unavailable")
     _append(
         sink,
         {
@@ -856,6 +910,8 @@ async def measure_model(
         record["gpu_used_mib"] = used
         record["foreign_models_loaded"] = _foreign_loaded(config)
         _append(sink, record)
+        if pinned_digest is not None and (record["foreign_models_loaded"] or used is None):
+            raise RuntimeError("GPU measurement interrupted: missing reading or competing model")
         if count % 25 == 0 or count == len(pending):
             LOG.info("%s: %d/%d", model.name, count, len(pending))
     _append(
@@ -1009,10 +1065,17 @@ def slot_coverage(slots: Sequence[dict[str, Any]], facts: KeyFacts) -> float:
 
 
 def run_coverage(run: dict[str, Any], facts: KeyFacts) -> float:
-    """Slot coverage for slot-pipeline records; claim-text coverage for older records."""
+    """Count the facts stated to the learner, not unspoken frame proof moves."""
     if "slots_used" in run:
         return slot_coverage(run["slots_used"], facts)
+    if "frame_choice" in run:
+        return _shown_coverage(run, facts)
     return coverage(run["claims"], facts)
+
+
+def _shown_coverage(row: dict[str, Any], facts: KeyFacts) -> float:
+    text = row["explanation_text"]
+    return coverage([{"text": text}], facts) if text else 0.0
 
 
 # --- Factor metric ------------------------------------------------------------
@@ -1072,7 +1135,11 @@ def _position_facts(config: BenchConfig) -> dict[str, KeyFacts]:
 def summarize(records: Sequence[dict[str, Any]], config: BenchConfig) -> dict[str, Any]:
     header = next(record for record in records if record.get("record") == "header")
     facts = _position_facts(config)
-    with_factor = factor_positions(config)
+    with_factor = (
+        factor_positions(config)
+        if any("slots_used" in record for record in records)
+        else frozenset()
+    )
     by_model: dict[str, dict[str, Any]] = {}
     for model in config.models:
         runs = [r for r in records if r.get("record") == "run" and r["model"] == model.name]
@@ -1094,7 +1161,7 @@ def summarize(records: Sequence[dict[str, Any]], config: BenchConfig) -> dict[st
             sum(1 for c in run["claims"] if c["rejection_reason"]) for run in prose_generated
         ]
         san = [token for claim in claims for token in claim["san_tokens"]]
-        latencies = [run["latency_s"] for run in runs]
+        latencies = [run["latency_s"] for run in runs if run["latency_s"] is not None]
         prompt_tokens = [r["prompt_eval_count"] for r in runs if r["prompt_eval_count"] is not None]
         accepted_runs = [run for run in runs if run["outcome"] == "accepted"]
         covered = [run_coverage(run, facts[run["position_id"]]) for run in accepted_runs]
@@ -1132,7 +1199,7 @@ def summarize(records: Sequence[dict[str, Any]], config: BenchConfig) -> dict[st
             "san_tokens": len(san),
             "san_legal_rate": sum(t["legal"] for t in san) / len(san) if san else None,
             "san_correct_rate": sum(t["correct"] for t in san) / len(san) if san else None,
-            "latency_p50_s": _percentile(latencies, 0.5),
+            "latency_p50_s": _percentile(latencies, 0.5) if latencies else None,
             "first_token_p50_s": _percentile(
                 [r["first_token_s"] for r in runs if r.get("first_token_s") is not None], 0.5
             )
@@ -1142,7 +1209,7 @@ def summarize(records: Sequence[dict[str, Any]], config: BenchConfig) -> dict[st
             "thinking_calls": sum(
                 bool(r.get("thinking_chars")) or bool(r.get("think_tag_in_content")) for r in runs
             ),
-            "latency_p95_s": _percentile(latencies, 0.95),
+            "latency_p95_s": _percentile(latencies, 0.95) if latencies else None,
             "within_production_limit_rate": sum(
                 lat <= config.production_time_limit_s for lat in latencies
             )
@@ -1173,7 +1240,21 @@ def summarize(records: Sequence[dict[str, Any]], config: BenchConfig) -> dict[st
             if any(r["eval_count"] is not None for r in runs)
             else None,
         }
-    return {"header": header, "models": by_model}
+    result: dict[str, Any] = {"header": header, "models": by_model}
+    if any(r.get("record") == "run" and r["model"] == BUILT_IN for r in records):
+        # The historical gate counts model fallbacks as zero; this separate
+        # comparison scores the actual text delivered, including fallbacks.
+        text_coverage: dict[str, list[float]] = {}
+        for row in records:
+            if row.get("record") != "run":
+                continue
+            value = _shown_coverage(row, facts[row["position_id"]])
+            text_coverage.setdefault(row["model"], []).append(value)
+        result["shown_text"] = {
+            name: {"n": len(values), "coverage": statistics.fmean(values)}
+            for name, values in text_coverage.items()
+        }
+    return result
 
 
 def _fmt(value: float | None, pattern: str) -> str:
@@ -1235,7 +1316,7 @@ def summary_markdown(summary: dict[str, Any]) -> str:
             f"| {_fmt(row['rejected_claims_per_explanation'], '.2f')} "
             f"| {_fmt(row['san_legal_rate'], '.1%')} "
             f"| {_fmt(row['san_correct_rate'], '.1%')} ({row['san_tokens']}) "
-            f"| {row['latency_p50_s']:.2f} / {row['latency_p95_s']:.2f} "
+            f"| {_fmt(row['latency_p50_s'], '.2f')} / {_fmt(row['latency_p95_s'], '.2f')} "
             f"| {_fmt(row.get('first_token_p50_s'), '.2f')} "
             f"| {row['within_production_limit_rate']:.1%} "
             f"| {row.get('length_stop_rate', 0):.1%} | {row.get('thinking_calls', 0)} "
@@ -1243,6 +1324,17 @@ def summary_markdown(summary: dict[str, Any]) -> str:
             f"{_fmt(row.get('max_prompt_tokens'), '.0f')} "
             f"| {_fmt(row['vram_model_gib'], '.2f')} |"
         )
+    if "shown_text" in summary:
+        lines += [
+            "",
+            "Coverage in the text shown to the player, including model fallbacks. "
+            "The built-in wording makes no model calls.",
+            "",
+            "| Option | Texts | Coverage |",
+            "|---|---:|---:|",
+        ]
+        for name, row in summary["shown_text"].items():
+            lines.append(f"| {name} | {row['n']} | {row['coverage']:.1%} |")
     return "\n".join(lines) + "\n"
 
 
@@ -1275,11 +1367,18 @@ def _ollama_versions(config: BenchConfig) -> str:
 
 
 async def run(
-    config: BenchConfig, sink: Path, selected: Sequence[ModelEntry], limit: int | None
+    config: BenchConfig,
+    sink: Path,
+    selected: Sequence[ModelEntry],
+    limit: int | None,
+    *,
+    pins: dict[str, str] | None = None,
 ) -> None:
     refuse_stored(sink)
     positions = load_positions(config.positions_file)[:limit]
     identity = pipeline_identity(config)
+    if pins is not None and (sink.exists() or identity["dirty"] or limit is not None):
+        raise ValueError("A pinned run requires a new file, a clean tree and all positions")
     if sink.exists():
         records = _read(sink)
         header = next(r for r in records if r.get("record") == "header")
@@ -1319,12 +1418,24 @@ async def run(
                 "gpu": _gpu_name(),
                 "ollama_version": _ollama_versions(config),
                 "python": sys.version.split()[0],
+                **({"ollama_digests": pins} if pins is not None else {}),
             },
         )
         done = set()
     for model in selected:
         LOG.info("measuring %s", model.name)
-        await measure_model(model, positions, config, sink, done, config.models)
+        await measure_model(
+            model,
+            positions,
+            config,
+            sink,
+            done,
+            config.models,
+            pinned_digest=None if pins is None else pins[model.name],
+        )
+    if pins is not None:
+        for position in positions:
+            _append(sink, await built_in_row(position, config.voice))
 
 
 def main() -> None:

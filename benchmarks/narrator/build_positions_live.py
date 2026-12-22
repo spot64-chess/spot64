@@ -8,10 +8,9 @@ Usage:
 
 ``[positions.live].reference`` comes from recorded Stockfish searches. This script takes the
 same games and the same learner moves and runs Spot64's own pipeline on them with
-the engine profile in ``[positions.live].engine_config`` (selected through
-``SPOT64_ENGINE_CONFIG``): ``FastPassOrchestrator`` over the whole game, the
-focused search on the position after the move, the search before the move that
-serves as mate source, ``compose_candidate_evidence``, every registered
+the engine profile in ``[positions.live].engine_config``: ``FastPassOrchestrator``
+over the whole game, the focused search on the position after the move, the search
+before the move that serves as mate source, ``compose_candidate_evidence``, every registered
 detector and ``arbitrate_diagnoses``. Positions keep their ``position_id``.
 
 A position the engine does not flag (swing below the fast-pass threshold) or
@@ -31,9 +30,9 @@ import argparse
 import asyncio
 import hashlib
 import json
-import os
 import re
 import statistics
+import sys
 import tomllib
 import uuid
 from collections import Counter
@@ -59,20 +58,60 @@ from spot64.learning.evaluation.real_games import RecordedAdapter
 from spot64.learning.evidence.composer import needs_mate_source
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.plugins.interfaces import PatternDetector
-from spot64.providers.engine.config import ENGINE_CONFIG_ENV, load_engine_profile
+from spot64.providers.engine.config import load_engine_profile
+from spot64.providers.engine.uci import Engine
 from spot64.providers.stockfish.adapter import StockfishAdapter, StockfishConfig
+from spot64.providers.stockfish.identity import engine_identity, executable_signature
 
 UUID_PATTERN = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 # Same fast-pass threshold as the analysis job and build_positions.py.
 SWING_THRESHOLD_CP = 150
 SLOPE_WINDOW_CP = 400
+_BUDGET = ("depth", "multipv", "nodes", "time_ms")
+
+
+class _PositionEngine(StockfishAdapter):
+    """Check the actual process, not the launcher or the declared binary."""
+
+    def __init__(self, config: StockfishConfig, expected: Path) -> None:
+        super().__init__(config)
+        self._expected = expected
+        self._launch_path = executable_signature(config.binary_path)[0]
+        # Refuse a mismatched native profile even before it starts. A script can
+        # only be verified after it execs the engine (the benchmark runs on Linux).
+        with self._launch_path.open("rb") as stream:
+            launcher = stream.read(2) == b"#!"
+        if not launcher:
+            self._check_binary(self._launch_path)
+        elif sys.platform != "linux":
+            raise ValueError("Verifying a live positions engine launcher requires Linux")
+
+    def _check_binary(self, actual: Path) -> None:
+        if actual != self._expected:
+            raise ValueError(
+                f"Live positions engine mismatch: the profile runs {actual}, "
+                f"but positions.live.engine_binary names {self._expected}"
+            )
+
+    def _identify(self, engine: Engine) -> dict[str, Any]:
+        actual = self._launch_path
+        cwd = None
+        if sys.platform == "linux":
+            assert engine.transport is not None
+            process = Path("/proc") / str(engine.transport.get_pid())
+            actual = (process / "exe").resolve(strict=True)
+            cwd = (process / "cwd").resolve(strict=True)
+        self._check_binary(actual)
+        return engine_identity(engine, str(actual), cwd=cwd)
 
 
 class _BoundedAdapter:
-    """Caps concurrent engine processes across every game and pass."""
+    """Caps concurrency and refuses a change of engine or network mid-build."""
 
-    def __init__(self, inner: StockfishAdapter, limit: int) -> None:
+    def __init__(self, inner: StockfishAdapter, limit: int, identity: dict[str, Any]) -> None:
         self._inner = inner
+        # Each search records its own budget beside the engine that ran it.
+        self._engine = {key: value for key, value in identity.items() if key not in _BUDGET}
         self._gate = asyncio.Semaphore(limit)
 
     async def analyze_position(
@@ -84,9 +123,12 @@ class _BoundedAdapter:
         multipv: int = 1,
     ) -> EngineAnalysis:
         async with self._gate:
-            return await self._inner.analyze_position(
+            analysis = await self._inner.analyze_position(
                 fen, nodes=nodes, depth=depth, time_ms=time_ms, multipv=multipv
             )
+        if any(analysis.config[key] != value for key, value in self._engine.items()):
+            raise ValueError("Live positions engine identity changed between searches")
+        return analysis
 
 
 def _line(raw: list[dict[str, Any]]) -> dict[str, Any]:
@@ -215,6 +257,12 @@ async def _game_positions(
     return list(await asyncio.gather(*(one(reference) for reference in references)))
 
 
+def _network_files(identity: dict[str, Any]) -> dict[str, str]:
+    """Digests by network file, as the stored record names them, not by UCI option."""
+    digests = json.loads(identity["network"] or "{}")
+    return {Path(identity["options"][option]).name: digest for option, digest in digests.items()}
+
+
 def _sha256(path: Path) -> str:
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
@@ -225,10 +273,8 @@ async def build(config_path: Path) -> Path:
         raw = tomllib.load(stream)
     spec = raw["positions"]["live"]
     profile_path = (REPO_ROOT / spec["engine_config"]).resolve()
-    os.environ[ENGINE_CONFIG_ENV] = str(profile_path)
     profile = load_engine_profile(profile_path)
-    engine_dir = Path(profile.binary_path).parent
-    binary = Path(spec["engine_binary"]).expanduser()
+    binary = (REPO_ROOT / Path(spec["engine_binary"]).expanduser()).resolve(strict=True)
     budgets = {
         key: int(spec[key])
         for key in (
@@ -240,9 +286,9 @@ async def build(config_path: Path) -> Path:
             "concurrency",
         )
     }
-    inner = StockfishAdapter(StockfishConfig())
-    adapter = _BoundedAdapter(inner, budgets["concurrency"])
+    inner = _PositionEngine(StockfishConfig.from_profile(profile), binary)
     identity = await inner.analysis_identity()
+    adapter = _BoundedAdapter(inner, budgets["concurrency"], identity)
     reference_path = REPO_ROOT / spec["reference"]
     references = json.loads(reference_path.read_text(encoding="utf-8"))["positions"]
     by_game: dict[tuple[str, str], list[dict[str, Any]]] = {}
@@ -279,10 +325,8 @@ async def build(config_path: Path) -> Path:
                     "name": profile.name,
                     "id_name": identity.get("engine_name"),
                     "binary": spec["engine_binary"],
-                    "binary_sha256": _sha256(binary),
-                    "network": {
-                        path.name: _sha256(path) for path in sorted(engine_dir.glob("*.pnn"))
-                    },
+                    "binary_sha256": identity["engine_version"].removeprefix("sha256:"),
+                    "network": _network_files(identity),
                     "threads": profile.threads,
                     "hash_mb": profile.hash_size,
                     "options": dict(profile.options),
