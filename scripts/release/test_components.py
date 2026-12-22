@@ -731,6 +731,10 @@ def test_lists_every_piece_set_the_web_client_ships() -> None:
     assert sets <= listed
 
 
+def test_lists_no_asset_with_a_non_commercial_licence() -> None:
+    assert not [name for name, licence, _ in components.ASSETS if "-NC" in licence]
+
+
 def test_refuses_a_listed_asset_the_build_does_not_ship(root: Path) -> None:
     (root / components.WEB / "pieces" / "sophia" / "x.svg").unlink()
     with pytest.raises(ValueError, match="Sophia pieces is listed but not in the web build"):
