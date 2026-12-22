@@ -19,7 +19,7 @@ function refusal(error: ApiRequestError, codes: Record<number, string>): ApiRequ
   return new ApiRequestError(error.message, error.status, error.code ?? codes[error.status] ?? null, error.action, error.technicalDetail);
 }
 
-/** The player a chosen archive holds, read here because the request needs that player's key. */
+/** The player a chosen archive holds. Refused when this app has no key for that player, because the restore needs it. */
 async function archivePlayerId(file: Blob): Promise<string> {
   if (file.size > MAX_ARCHIVE_BYTES) {
     throw new ApiRequestError('The file is too large.', 413, 'archive_too_large', 'restore the player archive');
@@ -31,6 +31,7 @@ async function archivePlayerId(file: Blob): Promise<string> {
   if (typeof id !== 'string' || !id) {
     throw new ApiRequestError('The file names no player.', 400, 'archive_unreadable', 'restore the player archive');
   }
+  archiveKey(id);
   return id;
 }
 
