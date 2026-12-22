@@ -2,7 +2,7 @@
 
 Spot64 names a mistake type only when that type has passed a precision gate on recorded games. Those gates were measured with Stockfish 19 ([real-game diagnosis](real-game-diagnosis.md)), which no Spot64 release contains. Release 0.3.11 contains Stockfish 18 and Caissa 2.0. This page says how the gate is measured on those two engines, what each result means, and [what came out](#results).
 
-Everything above the results was fixed and merged before the recording (`bc9873e6`). The machine-readable half is [`protocol.json`](../../benchmarks/diagnosis/engine_gate/protocol.json). Where the two disagree, the file is what the recorder and the scorer use.
+The protocol, from "The question" to "Recording and replay", was fixed and merged before the recording (`bc9873e6`) and has not changed since. The machine-readable half is [`protocol.json`](../../benchmarks/diagnosis/engine_gate/protocol.json). Where the two disagree, the file is what the recorder and the scorer use.
 
 ## The question
 
