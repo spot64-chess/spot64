@@ -107,9 +107,10 @@ def record_release(release: str) -> list[Path]:
                         f"{tag} {test} exported no player archive"
                         + "".join(f"\n  failed: {name}" for name in failed)
                     )
-                for name in failed:
-                    print(f"{tag} {name} failed; kept the archive it exported", file=sys.stderr)
                 record = json.loads(capture.read_text(encoding="utf-8"))
+                for name in failed:
+                    kept = f"kept the archive {record['test']} exported"
+                    print(f"{tag} {name} failed; {kept}", file=sys.stderr)
                 fixture = staged / f"{Path(test_file).stem}.json"
                 fixture.write_text(
                     json.dumps(
