@@ -18,6 +18,7 @@ from tests.integration.test_player_archive_versions import (
     FIXTURES,
     _insert_referenced_rows,
     fresh_database_fixture,  # noqa: F401
+    installed_database_fixture,  # noqa: F401
 )
 
 Restore = tuple[TestClient, Engine, dict[str, Any], dict[str, str]]
