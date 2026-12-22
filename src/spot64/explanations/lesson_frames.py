@@ -202,15 +202,15 @@ class RenderedLessonFrames:
         ]
 
 
-def _premise(
-    source: str,
-    moment: PremiseMoment | ScoreMoment,
-    moves: tuple[str, ...] = (),
-    *,
-    detail: str | None = None,
-    score: bool = False,
+def _premise(source: str, moment: PremiseMoment, moves: tuple[str, ...] = ()) -> SentencePremise:
+    return SentencePremise(source=source, moment=moment, moves=moves)
+
+
+def _score_premise(
+    source: str, moment: ScoreMoment, moves: tuple[str, ...], detail: str
 ) -> SentencePremise:
-    return SentencePremise(source=source, moment=moment, moves=moves, detail=detail, score=score)
+    """The only way to name a score moment, so its label is always looked up as a score's."""
+    return SentencePremise(source=source, moment=moment, moves=moves, detail=detail, score=True)
 
 
 def _ply_premise(source: str, mover: str, ply: int, moves: tuple[str, ...]) -> SentencePremise:
@@ -329,7 +329,7 @@ def _score(c: _Context, moment: ScoreMoment) -> tuple[str, SentencePremise] | No
         return None
     # A score premise states its value, whichever search scored the position.
     detail = f"The engine’s score {_SCORE_WHEN[moment]}: {value}."
-    return value, _premise(score.source, moment, prefix, detail=detail, score=True)
+    return value, _score_premise(score.source, moment, prefix, detail)
 
 
 def _score_at(c: _Context, moment: ScoreMoment) -> Iterator[_Binding]:
