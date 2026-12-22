@@ -21,6 +21,8 @@ function missingData(rate: MistakeRate, report: Rates): string {
   return rate.games < report.minimum_games ? `${rate.games} of ${report.minimum_games} games` : `${rate.moves} of ${report.minimum_moves} moves`;
 }
 
+const foundIn = (rate: MistakeRate) => `${rate.occurrences} in ${plural(rate.moves, 'move')}, ${plural(rate.games, 'game')}`;
+
 function Moves({ rate, onNavigate }: { rate: MistakeRate; onNavigate?: (path: string) => void }) {
   const day = (move: MistakeMove) => `${move.dated_by === 'added' ? 'added ' : ''}${dayText(move.counted_on)}`;
   return <section className="skill-moves" aria-label={`Where ${rate.name} showed up`}>
@@ -56,7 +58,7 @@ export function MistakeRates({ report, onNavigate }: { report: Rates; onNavigate
       {highest === null ? <>
         <p>Not enough yet: how often a mistake happens needs {report.minimum_games} games and {report.minimum_moves} of your moves. So far there {report.games === 1 ? 'is' : 'are'} {plural(report.games, 'game')} and {plural(report.moves, 'move')}.</p>
         {found.length > 0 ? <MeterTable caption="Mistakes found so far" columns={['Mistake', 'Found so far']}
-          rows={found.map(rate => ({ label: mistakeName(rate.name, rate.provisional), share: null, value: `${rate.occurrences} in ${rate.moves} moves` }))} /> : null}
+          rows={found.map(rate => ({ label: mistakeName(rate.name, rate.provisional), share: null, value: foundIn(rate) }))} /> : null}
       </> : <>
         <p>How often Spot64 finds each mistake, over {plural(report.games, 'game')} and {report.moves} of your moves. Newer games count more.</p>
         <MeterTable caption="Mistakes, most frequent first" columns={['Mistake', 'Per 100 moves (likely range)', 'Found']}
@@ -65,7 +67,7 @@ export function MistakeRates({ report, onNavigate }: { report: Rates; onNavigate
             share: rate.per_100_moves === null ? null : rate.per_100_moves / (highest || 1),
             value: rate.per_100_moves === null || rate.interval_95_per_100 === null ? `Not enough yet: ${missingData(rate, report)}`
               : `${per100(rate.per_100_moves)} (${per100(rate.interval_95_per_100[0])}–${per100(rate.interval_95_per_100[1])})`,
-            sample: `${rate.occurrences} in ${rate.moves} moves`,
+            sample: foundIn(rate),
           }))} />
       </>}
       {report.rates.some(rate => rate.provisional) ? <ProvisionalNote /> : null}

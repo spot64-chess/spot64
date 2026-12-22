@@ -105,7 +105,7 @@ describe('ProfileScreen', () => {
   it('puts the skills first, then patterns and goal, ratings and accuracy, and never loads the evidence list', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     renderProfile(counted);
-    expect(await screen.findByRole('row', { name: 'Knight fork 1.0 (0.4–2.0) 8 in 800 moves' })).toBeInTheDocument();
+    expect(await screen.findByRole('row', { name: 'Knight fork 1.0 (0.4–2.0) 8 in 800 moves, 20 games' })).toBeInTheDocument();
     await screen.findByRole('heading', { name: 'Daily goal' });
     await screen.findByText(/Overall 86\.0%/);
     const titles = screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent);
@@ -159,7 +159,7 @@ describe('ProfileScreen', () => {
     expect(await screen.findByTestId('profile-error')).toHaveTextContent("Skills unavailable: Couldn't load your skills.");
     expect(await screen.findByText(/Overall 86\.0%/)).toBeInTheDocument();
     fireEvent.click(within(screen.getByTestId('profile-error')).getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('row', { name: 'Knight fork 1.0 (0.4–2.0) 8 in 800 moves' })).toBeInTheDocument();
+    expect(await screen.findByRole('row', { name: 'Knight fork 1.0 (0.4–2.0) 8 in 800 moves, 20 games' })).toBeInTheDocument();
   });
 
   it('labels accuracy in plain words and hides tables with no counted moves', async () => {

@@ -9,14 +9,14 @@ describe('MistakeRates', () => {
   it('gives each rate with its range and what it was found in', () => {
     render(<MistakeRates report={mistakeRates({ rates: [
       mistakeRate({ code: 'a', name: 'Hanging piece', occurrences: 24, per_100_moves: 3.04, interval_95_per_100: [1.95, 4.52] }),
-      mistakeRate({ code: 'b', name: 'Knight fork', per_100_moves: 0.02, interval_95_per_100: [0, 0.31], occurrences: 1 }),
+      mistakeRate({ code: 'b', name: 'Knight fork', games: 12, moves: 480, per_100_moves: 0.02, interval_95_per_100: [0, 0.31], occurrences: 1 }),
       mistakeRate({ code: 'c', name: 'Missed check', per_100_moves: 0, interval_95_per_100: [0, 0.46], occurrences: 0, latest_moves: [] }),
     ] })} />);
     expect(screen.getByText('How often Spot64 finds each mistake, over 20 games and 800 of your moves. Newer games count more.')).toBeVisible();
     expect(rows()).toEqual([
-      'Hanging piece3.0 (1.9–4.5)24 in 800 moves',
-      'Knight fork<0.1 (0.0–0.3)1 in 800 moves',
-      'Missed check0.0 (0.0–0.5)0 in 800 moves',
+      'Hanging piece3.0 (1.9–4.5)24 in 800 moves, 20 games',
+      'Knight fork<0.1 (0.0–0.3)1 in 480 moves, 12 games',
+      'Missed check0.0 (0.0–0.5)0 in 800 moves, 20 games',
     ]);
     expect(screen.queryByRole('region', { name: 'Where Missed check showed up' })).not.toBeInTheDocument();
   });
@@ -27,7 +27,7 @@ describe('MistakeRates', () => {
       mistakeRate({ code: 'b', name: 'Knight fork', games: 2, moves: 90, occurrences: 1, per_100_moves: null, interval_95_per_100: null }),
       mistakeRate({ code: 'c', name: 'Missed check', games: 4, moves: 80, occurrences: 0, per_100_moves: null, interval_95_per_100: null, latest_moves: [] }),
     ] })} />);
-    expect(rows().slice(1)).toEqual(['Knight forkNot enough yet: 2 of 3 games1 in 90 moves', 'Missed checkNot enough yet: 80 of 100 moves0 in 80 moves']);
+    expect(rows().slice(1)).toEqual(['Knight forkNot enough yet: 2 of 3 games1 in 90 moves, 2 games', 'Missed checkNot enough yet: 80 of 100 moves0 in 80 moves, 4 games']);
   });
 
   it('says once that there is not enough data for any rate, and still opens the mistakes found', () => {
@@ -38,7 +38,7 @@ describe('MistakeRates', () => {
     ] })} />);
     expect(screen.getByText('Not enough yet: how often a mistake happens needs 3 games and 100 of your moves. So far there is 1 game and 34 moves.')).toBeVisible();
     const table = screen.getByRole('table', { name: 'Mistakes found so far' });
-    expect(within(table).getAllByRole('row').slice(1).map(row => row.textContent)).toEqual(['Knight fork2 in 34 moves']);
+    expect(within(table).getAllByRole('row').slice(1).map(row => row.textContent)).toEqual(['Knight fork2 in 34 moves, 1 game']);
     expect(screen.getByRole('link', { name: 'Move 6 as Black, Nf1, against arion_6' })).toBeVisible();
   });
 
