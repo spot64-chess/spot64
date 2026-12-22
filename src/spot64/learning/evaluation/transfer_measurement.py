@@ -39,6 +39,12 @@ MEASUREMENT_POINTS: tuple[MeasurementPoint, ...] = (
 )
 DEFAULT_DELAYED_TEST_INTERVAL = timedelta(days=7)
 PRODUCTION_TRANSFER_LIFECYCLE_PREFIX = "production-transfer"
+# Every stored test used the positions withdrawn in `content.transfer_catalog`.
+WITHDRAWN_REASON = (
+    "These transfer tests were withdrawn. Their positions were lost whatever was played, "
+    "had several equally good moves or repeated the same question, so the results do not "
+    "show whether training carried over."
+)
 
 
 class TransferMeasurement(SQLModel, table=True):
@@ -99,11 +105,13 @@ class TransferSuccessMeasurement:
 
 @dataclass(frozen=True)
 class TransferMeasurementReport:
-    """Cohort-level transfer-success results for one learned skill."""
+    """Stored transfer results for one learned skill, and why they are not evidence."""
 
     cohort_id: str
     skill_id: str
     measurements: tuple[TransferSuccessMeasurement, ...]
+    valid_evidence: bool = False
+    invalid_reason: str = WITHDRAWN_REASON
 
 
 def instrument_transfer_measurements(
