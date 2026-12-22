@@ -35,9 +35,10 @@ def executable_signature(binary_path: str) -> ExecutableSignature:
     return executable, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
 
 
-def engine_identity(engine: Engine, binary_path: str) -> dict[str, Any]:
+def engine_identity(engine: Engine, binary_path: str, *, cwd: Path | None = None) -> dict[str, Any]:
     """Read executable/network content once, when this UCI process starts."""
     executable = executable_signature(binary_path)[0]
+    working_directory = Path.cwd() if cwd is None else cwd
     with executable.open("rb") as stream:
         version = "sha256:" + hashlib.file_digest(stream, "sha256").hexdigest()
     networks = {}
@@ -51,7 +52,7 @@ def engine_identity(engine: Engine, binary_path: str) -> dict[str, Any]:
                 [path]
                 if path.is_absolute()
                 else [
-                    Path.cwd() / path if base == "cwd" else executable.parent / path
+                    working_directory / path if base == "cwd" else executable.parent / path
                     for base in bases
                 ]
             )

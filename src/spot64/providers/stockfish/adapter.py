@@ -211,6 +211,9 @@ class StockfishAdapter:
             raise
         return engine
 
+    def _identify(self, engine: Engine) -> dict[str, Any]:
+        return engine_identity(engine, self.config.binary_path)
+
     def _effective_identity(self) -> dict[str, Any]:
         assert self._identity is not None
         identity = dict(self._identity)
@@ -230,7 +233,7 @@ class StockfishAdapter:
             try:
                 self._identity = analysis_identity(
                     engine,
-                    engine_identity(engine, self.config.binary_path),
+                    self._identify(engine),
                     self.config.threads,
                     self.config.node_scale,
                     self.config.score_scale,
@@ -253,7 +256,7 @@ class StockfishAdapter:
         try:
             self._identity = analysis_identity(
                 engine,
-                engine_identity(engine, self.config.binary_path),
+                self._identify(engine),
                 self.config.threads,
                 self.config.node_scale,
                 self.config.score_scale,

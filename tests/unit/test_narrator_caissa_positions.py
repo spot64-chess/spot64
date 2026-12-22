@@ -3,15 +3,18 @@
 import hashlib
 import json
 import subprocess
+import sys
 import tomllib
 from pathlib import Path
 
+import chess
 import pytest
 
 from benchmarks.narrator import build_positions_live
 from benchmarks.narrator.build_positions import write_reproduction
 from benchmarks.narrator.run_benchmark import load_config, load_positions
 from spot64.explanations.assembly import grounding_context_for
+from spot64.providers.stockfish.adapter import StockfishConfig
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT / "benchmarks/narrator/narrator.toml"
@@ -71,6 +74,65 @@ def test_caissa_positions_keep_reference_ids_and_build_facts() -> None:
     assert {position.position_id for position in positions} <= set(reference_ids)
     for position in positions:
         grounding_context_for(position.diagnosis, list(position.evidence), position.fen)
+
+
+@pytest.mark.asyncio
+async def test_live_build_refuses_a_profile_for_a_different_binary(tmp_path: Path) -> None:
+    expected = tmp_path / "expected-engine"
+    expected.write_bytes(b"not the profile's engine")
+    profile = tmp_path / "profile.toml"
+    profile.write_text(
+        f'[engine]\nname = "mismatch"\nbinary_path = {json.dumps(sys.executable)}\n',
+        encoding="utf-8",
+    )
+    config = tmp_path / "narrator.toml"
+    config.write_text(
+        "[positions.live]\n"
+        f"engine_config = {json.dumps(str(profile))}\n"
+        f"engine_binary = {json.dumps(str(expected))}\n"
+        "fast_nodes = 10000\nfocused_nodes = 1000000\nfocused_multipv = 4\n"
+        "deep_nodes = 1000000\ndeep_multipv = 4\nconcurrency = 1\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="engine mismatch:.*positions.live.engine_binary"):
+        await build_positions_live.build(config)
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="The live builder verifies launchers via /proc")
+@pytest.mark.asyncio
+async def test_live_launcher_hashes_the_running_binary_and_its_network(tmp_path: Path) -> None:
+    net = tmp_path / "eval.pnn"
+    net.write_bytes(b"the network selected by UCI")
+    (tmp_path / "unused.pnn").write_bytes(b"not selected")
+    uci_script = tmp_path / "engine.sh"
+    uci_script.write_text(
+        "while read -r command; do\n"
+        '    case "$command" in\n'
+        "        uci) echo 'id name Fixture engine'; "
+        "echo 'option name EvalFile type string default eval.pnn'; echo uciok;;\n"
+        "        isready) echo readyok;;\n"
+        "        go*) echo 'info depth 1 score cp 15 pv e2e4'; echo 'bestmove e2e4';;\n"
+        "        quit) exit;;\n"
+        "    esac\n"
+        "done\n",
+        encoding="utf-8",
+    )
+    launcher = tmp_path / "launch"
+    launcher.write_text('#!/bin/sh\ncd "$(dirname "$0")" && exec /bin/sh engine.sh\n')
+    launcher.chmod(0o755)
+    expected = Path("/bin/sh").resolve(strict=True)
+    engine = build_positions_live._PositionEngine(
+        StockfishConfig(binary_path=str(launcher)), expected
+    )
+    result = await engine.analyze_position(chess.STARTING_FEN, nodes=10)
+    assert result.raw_result[0]["pv"] == ["e2e4"]
+    assert (
+        result.config["engine_version"]
+        == "sha256:" + hashlib.sha256(expected.read_bytes()).hexdigest()
+    )
+    assert json.loads(result.config["network"]) == {
+        "EvalFile": hashlib.sha256(net.read_bytes()).hexdigest()
+    }
 
 
 def test_the_report_creates_its_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
