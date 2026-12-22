@@ -445,7 +445,7 @@ Open **Foundations** from **Train** or **Library**. Each unit shows the ideas it
 
 Read the introduction, play the guided example, then start the checkpoint when its positions are ready. There are no hints in a checkpoint, and your first move in each position counts. After each move you can see the accepted answers and, when available, the engine’s reply. If you leave, **Resume checkpoint** takes you to the next unanswered position.
 
-If you don’t pass, use the practice links and try again from the date shown. A retry uses different positions. When none are left, you can still practise the unit. **Save the path file** saves a copy of the lessons and positions, not your progress. The copy includes every checkpoint position with its answers, so don't read those before you take a checkpoint.
+If you don’t pass, use the practice links and try again from the date shown. A retry uses different positions. When none are left, you can still practise the unit. **Save the path file** saves a copy of the lessons and positions, not your progress. The copy includes every checkpoint position with its answers, so don't read those before you take a checkpoint. It cannot be added under **Community lesson packs**.
 
 ## Daily goals and tracked pattern evidence
 
