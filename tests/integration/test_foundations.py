@@ -22,7 +22,7 @@ from spot64.api.reports import DiagnosisPatternRead, PlayerPatterns, SkillMoveRe
 from spot64.chess.analysis.models import EngineAnalysis
 from spot64.learning import curriculum
 from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosition
-from spot64.lesson_packs.models import LessonPack
+from spot64.lesson_packs.models import LessonPack, PackLesson
 from spot64.providers.engine import EngineCapabilityError
 from tests.integration.test_course_packs import register
 from tests.integration.test_reports_from_real_data import create_report_game, create_report_lesson
@@ -560,6 +560,23 @@ def test_the_records_hold_the_attempts_numbers_and_pack_version(
     rows = db_session.exec(select(CheckpointPosition).order_by(CheckpointPosition.position)).all()
     assert [row.served_at is not None for row in rows] == [True, False, False]
     assert rows[1].concepts == ["check"] and rows[1].review is True
+
+
+def test_the_path_says_how_much_of_its_check_is_done(
+    client: TestClient, db_session: Session, manager: Manager
+) -> None:
+    owner = register(client, "path-progress")
+    result = opened(client, owner)
+    lessons = db_session.exec(select(PackLesson)).all()
+    assert result["pages_checked"] == result["pages_total"] == len(lessons)
+    # As while the check runs: a rejected page is checked too, only pending ones are left.
+    pack = db_session.exec(select(LessonPack)).one()
+    pack.state = "verifying"
+    lessons[0].state, lessons[1].state, lessons[2].state = "rejected", "pending", "pending"
+    db_session.add_all([pack, *lessons])
+    db_session.commit()
+    result = client.get(BASE, headers=owner).json()
+    assert (result["pages_checked"], result["pages_total"]) == (len(lessons) - 2, len(lessons))
 
 
 SHIPPED = Path(__file__).parents[2] / "src/spot64/learning/foundations-path.json"

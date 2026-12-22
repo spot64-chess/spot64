@@ -22,7 +22,7 @@ const unit: UnitRead = { ...first, id: 'hanging', title: 'Hanging pieces', conce
   suggested: [{ diagnosis: 'missed_capture', name: 'missed capture', games: 4 }],
 };
 const path: PathRead = { pack_id: 'spot64-foundations', title: 'Foundations', version: '1.0', sha256: 'example', state: 'verified', reason: null,
-  licence: 'CC0-1.0', attribution: null, units: [first, unit] };
+  licence: 'CC0-1.0', attribution: null, pages_checked: 3, pages_total: 3, units: [first, unit] };
 const position: CheckpointPositionRead = { position: 0, page_id: 'position-one', fen, title: 'First move', objective: 'Play a strong opening move.',
   concepts: [], review: false, correct: null, verdict: null, move: null, accepted: [], explanation: null };
 const open: CheckpointAttemptRead = { id: 'attempt', unit_id: unit.id, unit_title: unit.title, pack_version: path.version, state: 'open',

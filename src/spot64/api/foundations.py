@@ -163,6 +163,9 @@ class PathRead(BaseModel):
     attribution: str | None
     state: str
     reason: str | None
+    # The check's progress: the lesson pages and checkpoint positions it has finished, of all.
+    pages_checked: int
+    pages_total: int
     units: list[UnitRead]
 
 
@@ -529,6 +532,8 @@ def _read_path_state(
         attribution=document.attribution,
         state=pack.state,
         reason=pack.reason,
+        pages_checked=sum(state != "pending" for state in checks.values()),
+        pages_total=len(checks),
         units=reads,
     )
 

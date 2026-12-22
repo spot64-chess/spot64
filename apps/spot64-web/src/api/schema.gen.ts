@@ -3962,6 +3962,10 @@ export interface components {
             licence: string;
             /** Pack Id */
             pack_id: string;
+            /** Pages Checked */
+            pages_checked: number;
+            /** Pages Total */
+            pages_total: number;
             /** Reason */
             reason: string | null;
             /** Sha256 */
