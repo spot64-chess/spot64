@@ -615,6 +615,7 @@ def patterns(games: dict[str, int]) -> Any:
                 )
                 for code, count in games.items()
             ],
+            provisional=[MISSED_CAPTURE],
             skill_moves={code: [move] for code in games},
         )
 
@@ -629,7 +630,12 @@ def test_a_recurring_trusted_diagnosis_suggests_its_unit_and_its_mistakes(
     owner = register(client, "path-suggested")
     result = units(opened(client, owner))
     assert result["hanging-pieces"]["suggested"] == [
-        {"diagnosis": MISSED_CAPTURE, "name": f"Name of {MISSED_CAPTURE}", "games": 4}
+        {
+            "diagnosis": MISSED_CAPTURE,
+            "name": f"Name of {MISSED_CAPTURE}",
+            "games": 4,
+            "provisional": True,
+        }
     ]
     assert "mistakes" in {link["kind"] for link in result["hanging-pieces"]["practice"]}
     for other in set(result) - {"hanging-pieces"}:

@@ -73,7 +73,7 @@ def _lesson(
     proof = EngineAnalysis(
         position_id=source.id,
         raw_result=[{"pv": [best_move], "score_cp": 200}],
-        config={"nodes": 100000},
+        config={"engine_name": "Stockfish 19", "nodes": 100000},
     )
     evidence = Evidence(
         evidence_id=f"mistake-proof-{source.id}",
@@ -202,6 +202,7 @@ def test_list_is_engine_free_write_free_and_spoiler_free(
                 "ply": 1,
                 "attempts_remaining": 2,
                 "diagnosis": SKILL,
+                "provisional": False,
             }
         ],
         "excluded": {"no_review_schedule": 0, "retired": 0, "untrusted": 0, "exhausted": 0},
@@ -398,6 +399,7 @@ def test_start_reverifies_once_reuses_review_session_and_preserves_lifetime_assi
     assert len(started["moment"]["lesson"]["hints"]) == 3
     assert started["moment"]["attempts_used"] == maximum_attempts - 1
     assert started["moment"]["attempts_remaining"] == 1
+    assert started["moment"]["provisional"] is False
     assert _schedule(db_session, lesson).model_dump(mode="json") == schedule_before
     snapshot_after = _snapshot(db_session)
     for name in snapshot_before:
@@ -457,6 +459,7 @@ def test_start_creates_game_analysis_session_and_returns_black_source_game_ply(
             "ply": 2,
             "attempts_remaining": 3,
             "diagnosis": "threat_processing.missed_capture",
+            "provisional": False,
         }
     ]
     response = client.post(f"{PATH}/{lesson.id}/start", headers=auth)

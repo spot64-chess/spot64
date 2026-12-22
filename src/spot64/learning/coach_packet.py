@@ -134,6 +134,15 @@ def build_coach_packet(
             [
                 f"## {pattern.name} ({pattern.code})",
                 "",
+                *(
+                    [
+                        "Provisional: this kind of mistake has not passed the accuracy check on "
+                        "the engine that found it, so it may be wrong more often.",
+                        "",
+                    ]
+                    if pattern.provisional
+                    else []
+                ),
                 "Before/after comparison" if pattern.status == "comparison" else "Not enough games",
                 "",
                 pattern.reason,

@@ -25,7 +25,7 @@ from spot64.chess.positions.models import Position
 from spot64.content.models import LessonAttempt, StudySession
 from spot64.explanations.assembly import ExplanationOutcome
 from spot64.explanations.sentence_evidence import SentenceEvidence
-from spot64.learning.diagnosis.visibility import visible_game_lesson
+from spot64.learning.diagnosis.visibility import is_provisional_lesson, visible_game_lesson
 from spot64.learning.scheduling.spaced_repetition import ReviewSchedule
 from spot64.learning.sparring import SparringAttemptRead, project_sparring, winning_position
 from spot64.learning.tolerance import (
@@ -113,6 +113,8 @@ class ReviewKeyMomentRead(BaseModel):
     lesson: LessonSpec
     attempts_used: int
     attempts_remaining: int
+    # The engine that found the mistake has no passing result of its own for this type.
+    provisional: bool
     explanation_outcome: ExplanationOutcome | None = None
     explanation_sentences: list[SentenceEvidence] = Field(default_factory=list)
 
@@ -252,6 +254,7 @@ def _key_moments(
                     ply=move.ply,
                     lesson_id=str(opportunity.id),
                     lesson=spec,
+                    provisional=is_provisional_lesson(spec, session),
                     explanation_outcome=saved_explanation_outcome(opportunity),
                     explanation_sentences=sentences,
                     attempts_used=attempts,

@@ -2931,6 +2931,8 @@ export interface components {
             lessons: components["schemas"]["LessonSpec"][];
             /** Next Cursor */
             next_cursor: string | null;
+            /** Provisional Lesson Ids */
+            provisional_lesson_ids: string[];
             /** Session Id */
             session_id: string | null;
             /** Skill Names */
@@ -4059,6 +4061,11 @@ export interface components {
             first_training_at: string | null;
             /** Name */
             name: string;
+            /**
+             * Provisional
+             * @default false
+             */
+            provisional: boolean;
             /** Reason */
             reason: string;
             /**
@@ -4101,6 +4108,8 @@ export interface components {
             minimum_occurrences: number;
             /** Player Id */
             player_id: string;
+            /** Provisional */
+            provisional: string[];
             /** Recent Game Count */
             recent_game_count: number;
             /** Recent Mistakes */
@@ -4129,6 +4138,8 @@ export interface components {
             minimum_occurrences: number;
             /** Player Id */
             player_id: string;
+            /** Provisional */
+            provisional: string[];
             /** Recent Game Count */
             recent_game_count: number;
             /** Recent Mistakes */
@@ -4897,6 +4908,8 @@ export interface components {
             lesson_id: string;
             /** Ply */
             ply: number;
+            /** Provisional */
+            provisional: boolean;
         };
         /** PuzzleMistakeStartRead */
         PuzzleMistakeStartRead: {
@@ -5304,6 +5317,8 @@ export interface components {
             lesson_id: string;
             /** Ply */
             ply: number;
+            /** Provisional */
+            provisional: boolean;
         };
         /** ReviewMoveRead */
         ReviewMoveRead: {
@@ -5573,6 +5588,8 @@ export interface components {
             games: number;
             /** Name */
             name: string;
+            /** Provisional */
+            provisional: boolean;
         };
         /** TableDownloadState */
         TableDownloadState: {

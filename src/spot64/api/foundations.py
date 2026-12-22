@@ -135,6 +135,8 @@ class SuggestionRead(BaseModel):
     name: str
     # Different games it was found in; at least the patterns report's minimum.
     games: int
+    # Found in part by an engine without a passing result of its own for this type.
+    provisional: bool
 
 
 class UnitRead(BaseModel):
@@ -387,6 +389,7 @@ class _Diagnoses:
     recurring: list[DiagnosisPatternRead]
     # Any visible lesson from the player's games has this code.
     visible: frozenset[str]
+    provisional: frozenset[str]
 
 
 def _diagnoses(player_id: str, session: Session) -> _Diagnoses:
@@ -398,6 +401,7 @@ def _diagnoses(player_id: str, session: Session) -> _Diagnoses:
         visible=frozenset(
             code for code, moves in report.skill_moves.items() if moves and code in TRUSTED_CODES
         ),
+        provisional=frozenset(report.provisional),
     )
 
 
@@ -410,7 +414,10 @@ def _suggestions(
         for unit in units_for_code(document, pattern.diagnosis):
             suggested.setdefault(unit.id, []).append(
                 SuggestionRead(
-                    diagnosis=pattern.diagnosis, name=pattern.name, games=pattern.occurrence_count
+                    diagnosis=pattern.diagnosis,
+                    name=pattern.name,
+                    games=pattern.occurrence_count,
+                    provisional=pattern.diagnosis in diagnoses.provisional,
                 )
             )
     return suggested

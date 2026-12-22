@@ -72,7 +72,7 @@ from spot64.explanations.settings import (
     local_explanation_owner_generation,
     read_local_explanation_provider,
 )
-from spot64.learning.diagnosis.visibility import visible_game_lesson
+from spot64.learning.diagnosis.visibility import is_provisional_lesson, visible_game_lesson
 from spot64.learning.scheduling.spaced_repetition import ReviewSchedule
 from spot64.persistence.database import get_session
 from spot64.providers.engine.tablebase_remote import online_tables_client
@@ -189,6 +189,9 @@ class GameLearningSessionRead(BaseModel):
     next_cursor: str | None
     # A name for every lesson diagnosis code in ``lessons``.
     skill_names: dict[str, str]
+    # The lessons whose mistake was found by an engine without a passing result of its own
+    # for that type.
+    provisional_lesson_ids: list[str]
 
 
 def _get_owned_game(game_id: UUID, request: Request, session: Session) -> Game:
@@ -508,6 +511,9 @@ def list_learning_opportunities(
         explanation_sentences=explanation_sentences,
         next_cursor=next_cursor,
         skill_names=skill_names(spec.diagnosis.primary for spec in specs if spec.diagnosis),
+        provisional_lesson_ids=[
+            spec.lesson_id for spec in specs if is_provisional_lesson(spec, session)
+        ],
     )
     session.commit()
     return response

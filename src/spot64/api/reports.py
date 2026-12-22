@@ -34,7 +34,7 @@ from spot64.learning.coach_packet import build_coach_packet
 from spot64.learning.curriculum import read_path, units_for_code
 from spot64.learning.diagnosis.taxonomy.seeds import SEED_CODES
 from spot64.learning.diagnosis.trust import TRUSTED_CODES
-from spot64.learning.diagnosis.visibility import visible_game_lesson
+from spot64.learning.diagnosis.visibility import is_provisional_lesson, visible_game_lesson
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.pattern_recurrence import (
     PatternRecurrenceReport,
@@ -125,6 +125,9 @@ class PatternsSummaryReport(BaseModel):
     recurring_diagnoses: list[DiagnosisPatternSummaryRead]
     recent_game_count: int
     recent_mistakes: list[RecentMistakeRead]
+    # The types with an occurrence that was found by an engine without a passing result of
+    # its own for that type.
+    provisional: list[str]
 
 
 class SkillMoveRead(BaseModel):
@@ -150,6 +153,9 @@ class PlayerPatterns(BaseModel):
     # most five lessons, so its absence is not a zero.
     recent_game_count: int
     recent_mistakes: list[RecentMistakeRead]
+    # The types with an occurrence that was found by an engine without a passing result of
+    # its own for that type.
+    provisional: list[str]
     # Every retained occurrence per skill, recurring or not, costliest first.
     skill_moves: dict[str, list[SkillMoveRead]]
 
@@ -347,6 +353,7 @@ def read_player_patterns(player_id: str, session: Session) -> PlayerPatterns:
     )
     occurrences: dict[str, dict[tuple[UUID, int], PatternMoveRead]] = defaultdict(dict)
     evidence: dict[str, set[str]] = defaultdict(set)
+    provisional: set[str] = set()
     if games:
         rows = session.exec(
             select(PersistedLessonOpportunity)
@@ -412,6 +419,8 @@ def read_player_patterns(player_id: str, session: Session) -> PlayerPatterns:
                     game_id=str(game.id), ply=ply, lesson_id=str(row.id), loss=loss
                 )
                 evidence[code].update(spec.diagnosis.evidence_refs)
+                if is_provisional_lesson(spec, session):
+                    provisional.add(code)
 
     skill_moves: dict[str, list[SkillMoveRead]] = {}
     for code, values in occurrences.items():
@@ -489,6 +498,7 @@ def read_player_patterns(player_id: str, session: Session) -> PlayerPatterns:
         recurring_diagnoses=recurring_diagnoses,
         recent_game_count=len(recent),
         recent_mistakes=recent_mistakes,
+        provisional=sorted(provisional),
         skill_moves=skill_moves,
     )
 
