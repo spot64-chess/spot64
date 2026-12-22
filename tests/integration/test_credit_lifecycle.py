@@ -26,7 +26,7 @@ from spot64.learning.profiling.models import SkillState
 from tests.integration.test_data_lifecycle_completeness import _authorization, _create_player_token
 
 
-def _seed_credit_records(session: Session, player_id: str) -> None:
+def _seed_credit_records(session: Session, player_id: str) -> Game:
     moves = ["f2f3", "e7e5", "g2g4", "d8h4"]
     game = Game(
         owner_player_id=player_id,
@@ -101,9 +101,10 @@ def _seed_credit_records(session: Session, player_id: str) -> None:
                 reached_analysis_id=after.id,
                 proof=proof,
             ),
-            SkillState(player_id=player_id, concept_code=CHECK_SKILL, alpha=3.0, beta=2.0),
         ]
     )
+    if session.get(SkillState, (player_id, CHECK_SKILL)) is None:
+        session.add(SkillState(player_id=player_id, concept_code=CHECK_SKILL, alpha=3.0, beta=2.0))
     # Use the original columns: this fixture also seeds the revision-13 migration.
     session.execute(
         text(
@@ -122,6 +123,7 @@ def _seed_credit_records(session: Session, player_id: str) -> None:
         },
     )
     session.commit()
+    return game
 
 
 @pytest.fixture

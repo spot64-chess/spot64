@@ -1624,6 +1624,96 @@
         "title": "ComparePositionsCommand",
         "type": "object"
       },
+      "ConceptCreditMove": {
+        "properties": {
+          "colour": {
+            "enum": [
+              "white",
+              "black"
+            ],
+            "title": "Colour",
+            "type": "string"
+          },
+          "game_id": {
+            "title": "Game Id",
+            "type": "string"
+          },
+          "move_number": {
+            "title": "Move Number",
+            "type": "integer"
+          },
+          "opponent": {
+            "title": "Opponent",
+            "type": "string"
+          },
+          "ply": {
+            "title": "Ply",
+            "type": "integer"
+          },
+          "san": {
+            "title": "San",
+            "type": "string"
+          }
+        },
+        "required": [
+          "game_id",
+          "ply",
+          "move_number",
+          "colour",
+          "san",
+          "opponent"
+        ],
+        "title": "ConceptCreditMove",
+        "type": "object"
+      },
+      "ConceptDiagnosis": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "eligible": {
+            "title": "Eligible",
+            "type": "boolean"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "shared_with": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Shared With",
+            "type": "array"
+          },
+          "type": {
+            "enum": [
+              "exact",
+              "partial",
+              "one_to_many"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "note",
+          "shared_with",
+          "code",
+          "eligible"
+        ],
+        "title": "ConceptDiagnosis",
+        "type": "object"
+      },
       "ConceptNameRead": {
         "properties": {
           "id": {
@@ -1640,6 +1730,111 @@
           "name"
         ],
         "title": "ConceptNameRead",
+        "type": "object"
+      },
+      "ConceptPractice": {
+        "properties": {
+          "counted": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counted"
+          },
+          "interval_95": {
+            "anyOf": [
+              {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval 95"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share"
+          },
+          "shared_with": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Shared With",
+            "type": "array"
+          },
+          "solved": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Solved"
+          },
+          "source": {
+            "enum": [
+              "lessons",
+              "puzzles"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "exact",
+              "partial",
+              "one_to_many"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "note",
+          "shared_with",
+          "source",
+          "counted",
+          "solved",
+          "share",
+          "interval_95"
+        ],
+        "title": "ConceptPractice",
         "type": "object"
       },
       "ConceptRead": {
@@ -1685,6 +1880,96 @@
           "prefer"
         ],
         "title": "ConceptRead",
+        "type": "object"
+      },
+      "ConceptResult": {
+        "properties": {
+          "area": {
+            "title": "Area",
+            "type": "string"
+          },
+          "credit_count": {
+            "title": "Credit Count",
+            "type": "integer"
+          },
+          "definition": {
+            "title": "Definition",
+            "type": "string"
+          },
+          "diagnoses": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptDiagnosis"
+            },
+            "title": "Diagnoses",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "latest_credits": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptCreditMove"
+            },
+            "title": "Latest Credits",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "practice": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptPractice"
+            },
+            "title": "Practice",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "area",
+          "name",
+          "definition",
+          "diagnoses",
+          "practice",
+          "credit_count",
+          "latest_credits"
+        ],
+        "title": "ConceptResult",
+        "type": "object"
+      },
+      "ConceptResultsReport": {
+        "properties": {
+          "concepts": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptResult"
+            },
+            "title": "Concepts",
+            "type": "array"
+          },
+          "decay_days": {
+            "default": 90.0,
+            "title": "Decay Days",
+            "type": "number"
+          },
+          "minimum_results": {
+            "default": 5,
+            "title": "Minimum Results",
+            "type": "integer"
+          },
+          "player_id": {
+            "title": "Player Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "player_id",
+          "minimum_results",
+          "decay_days",
+          "concepts"
+        ],
+        "title": "ConceptResultsReport",
         "type": "object"
       },
       "CriticalInterruptionRead": {
@@ -15503,6 +15788,48 @@
         "summary": "Get Shared Coaches",
         "tags": [
           "coaches"
+        ]
+      }
+    },
+    "/v1/players/{player_id}/concepts": {
+      "get": {
+        "operationId": "get_player_concepts_v1_players__player_id__concepts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "player_id",
+            "required": true,
+            "schema": {
+              "title": "Player Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConceptResultsReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Player Concepts",
+        "tags": [
+          "reports"
         ]
       }
     },

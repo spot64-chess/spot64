@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import io
-import math
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -14,16 +13,13 @@ from uuid import UUID
 
 import chess
 import chess.pgn
-from chess_lesson_spec import LessonSpec
-from pydantic import BaseModel, Field, ValidationError
-from sqlalchemy import select as sql_select
+from pydantic import BaseModel, Field
 from sqlmodel import Session, col, select
 
 from spot64.chess.analysis.models import (
     AnalysisJob,
     EngineAnalysis,
     GameMoveReview,
-    PersistedLessonOpportunity,
 )
 from spot64.chess.analysis.orchestration import stockfish_cp
 from spot64.chess.boards import board_from
@@ -32,13 +28,10 @@ from spot64.chess.games.models import Game, PlaySession
 from spot64.chess.games.online_import import STANDARD_VARIANTS, source_identity
 from spot64.chess.positions.models import Position
 from spot64.chess.variants import STANDARD, stored_variant
-from spot64.content.models import ContentAttempt, ContentItem, LessonAttempt, StudySession
-from spot64.content.puzzle_runs import PuzzleRun
 from spot64.learning.diagnosis.arbitration import arbitrate_diagnoses
 from spot64.learning.diagnosis.models import DiagnosisCandidate, LearningOpportunity, PlayerContext
 from spot64.learning.diagnosis.taxonomy.seeds import SEED_CODES
 from spot64.learning.diagnosis.trust import TRUSTED_CODES, is_provisional
-from spot64.learning.diagnosis.visibility import visible_game_lesson
 from spot64.learning.evidence.composer import compose_candidate_evidence, needs_mate_source
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.evidence.support import supports_saved_diagnosis
@@ -55,8 +48,13 @@ from spot64.learning.plugins.host_registry import get_host_registry
 from spot64.learning.plugins.interfaces import PatternDetector
 from spot64.learning.plugins.registry import PluginKind
 from spot64.learning.progress import progress_reset_at
+from spot64.learning.result_rates import wilson_bounds
 from spot64.learning.tolerance import review_loss
-from spot64.learning.verification.verifier import LessonVerificationError, verify_lesson
+from spot64.learning.verified_practice import (
+    utc_time,
+    verified_lesson_answers,
+    verified_puzzle_finishes,
+)
 
 CAVEAT = (
     "Descriptive association only: training did not necessarily cause a change. "
@@ -115,174 +113,21 @@ class RecurrenceEvidence:
     period: Literal["before", "after"] = "before"
 
 
-def _utc(value: datetime) -> datetime:
-    return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
-
-
 def _first_training(player_id: str, session: Session) -> dict[str, datetime]:
     boundary = progress_reset_at(player_id, session)
     anchors: dict[str, datetime] = {}
-
-    def record(codes: set[str], completed: datetime) -> None:
-        when = _utc(completed)
-        if boundary is not None and when < boundary:
-            return
-        for code in codes & TRUSTED_CODES:
-            if code not in anchors or when < anchors[code]:
-                anchors[code] = when
-
-    lesson_rows = (
-        session.execute(
-            sql_select(
-                LessonAttempt,
-                StudySession,
-                PersistedLessonOpportunity,
-                Game,
-                Position,
-                EngineAnalysis,
-            )
-            .join(StudySession, col(StudySession.id) == col(LessonAttempt.session_id))
-            .join(
-                PersistedLessonOpportunity,
-                col(PersistedLessonOpportunity.id) == col(LessonAttempt.opportunity_id),
-            )
-            .join(Game, col(Game.id) == col(PersistedLessonOpportunity.game_id))
-            .join(Position, col(Position.id) == col(PersistedLessonOpportunity.source_position_id))
-            .join(
-                EngineAnalysis,
-                col(EngineAnalysis.id) == col(PersistedLessonOpportunity.verification_analysis_id),
-            )
-            .where(
-                col(LessonAttempt.player_id) == player_id,
-                col(StudySession.player_id) == player_id,
-                col(PersistedLessonOpportunity.player_id) == player_id,
-                col(Game.owner_player_id) == player_id,
-                col(LessonAttempt.grading_status) == "verified",
-                col(LessonAttempt.source_kind) == "persisted_opportunity",
-                col(PersistedLessonOpportunity.verification_status) == "verified",
-            )
-        )
-        .tuples()
-        .all()
-    )
-    for attempt, study, opportunity, game, position, analysis in lesson_rows:
-        if (
-            attempt.lesson_id != str(opportunity.id)
-            or attempt.success is None
-            or attempt.submitted_move is None
-            or position.game_id != game.id
-            or analysis.position_id != position.id
-            or not analysis.raw_result
-            or _utc(attempt.completed_at) < _utc(study.started_at)
-        ):
-            continue
-        try:
-            spec = visible_game_lesson(opportunity, session)
+    for attempt, _, code, _, _ in verified_lesson_answers(player_id, session, boundary):
+        anchors.setdefault(code, utc_time(attempt.completed_at))
+    for answer, _, item in verified_puzzle_finishes(player_id, session, boundary):
+        assert answer.completed_at is not None
+        when = utc_time(answer.completed_at)
+        for code, weight in item.skill_mapping.items():
             if (
-                spec is None
-                or spec.diagnosis is None
-                or spec.verification.status != "verified"
-                or spec.source.fen != position.fen
+                weight > 0
+                and code in TRUSTED_CODES
+                and (code not in anchors or when < anchors[code])
             ):
-                continue
-            owned_evidence = True
-            for reference in spec.diagnosis.evidence_refs:
-                proof = session.get(Evidence, reference)
-                if proof is None:
-                    owned_evidence = False
-                    break
-                proof_position = session.get(Position, UUID(proof.position_id))
-                proof_analysis = session.get(EngineAnalysis, UUID(proof.engine_analysis_id))
-                if (
-                    proof_position is None
-                    or proof_position.game_id != game.id
-                    or proof_analysis is None
-                    or proof_analysis.position_id != proof_position.id
-                    or not supports_saved_diagnosis(spec.diagnosis.primary, proof.payload)
-                ):
-                    owned_evidence = False
-                    break
-            if not owned_evidence or not spec.diagnosis.evidence_refs:
-                continue
-            board = board_from(game.headers.get("FEN"))
-            source_owned = False
-            for uci in game.moves:
-                if (
-                    board.fen() == position.fen
-                    and ("white" if board.turn else "black") == game.owner_color
-                ):
-                    source_owned = True
-                    break
-                board.push_uci(uci)
-            if not source_owned:
-                continue
-        except (KeyError, TypeError, ValidationError, ValueError):
-            continue
-        record({spec.diagnosis.primary}, attempt.completed_at)
-
-    puzzle_rows = session.exec(
-        select(ContentAttempt, PuzzleRun, ContentItem, StudySession)
-        .join(PuzzleRun, col(PuzzleRun.id) == col(ContentAttempt.id))
-        .join(ContentItem, col(ContentItem.id) == col(PuzzleRun.item_id))
-        .join(StudySession, col(StudySession.id) == col(PuzzleRun.session_id))
-        .where(
-            ContentAttempt.player_id == player_id,
-            PuzzleRun.player_id == player_id,
-            StudySession.player_id == player_id,
-            ContentItem.domain == "puzzles",
-            col(ContentAttempt.completed_at).is_not(None),
-            col(PuzzleRun.completed_at).is_not(None),
-            col(PuzzleRun.state).in_(["solved", "failed"]),
-        )
-    ).all()
-    for attempt, run, item, study in puzzle_rows:
-        if (
-            attempt.completed_at is None
-            or run.completed_at is None
-            or attempt.session_id != run.session_id
-            or attempt.item_id != item.id
-            or attempt.response_payload.get("run_id") != run.id
-            or attempt.response_payload.get("wrong_attempts") != run.wrong_attempts
-            or _utc(attempt.completed_at) != _utc(run.completed_at)
-            or _utc(run.completed_at) < max(_utc(run.started_at), _utc(study.started_at))
-            or attempt.success != (run.state == "solved")
-        ):
-            continue
-        try:
-            lesson = LessonSpec.model_validate(item.payload.get("lesson"))
-            if lesson.source.kind != "external" or lesson.verification.status != "source_verified":
-                continue
-            verify_lesson(lesson)
-            board = chess.Board(lesson.source.fen)
-            for move in run.played_moves:
-                board.push_uci(move)
-            if board.fen() != run.fen or run.cursor != len(run.played_moves):
-                continue
-            if run.state == "solved":
-                line = lesson.interaction.solution
-                if not (
-                    run.played_moves
-                    and 0 <= run.wrong_attempts < lesson.interaction.maximum_attempts
-                    and len(run.played_moves) <= len(line)
-                    and (
-                        run.played_moves == line
-                        or len(run.played_moves) % 2 == 1
-                        and run.played_moves[:-1] == line[: run.cursor - 1]
-                        and board.is_checkmate()
-                    )
-                ):
-                    continue
-            elif (
-                run.wrong_attempts < lesson.interaction.maximum_attempts
-                or run.cursor >= len(lesson.interaction.solution)
-                or run.played_moves != lesson.interaction.solution[: run.cursor]
-            ):
-                continue
-        except (KeyError, TypeError, ValidationError, ValueError, LessonVerificationError):
-            continue
-        record(
-            {code for code, weight in item.skill_mapping.items() if weight > 0}, run.completed_at
-        )
+                anchors[code] = when
     return anchors
 
 
@@ -573,12 +418,9 @@ def _rates(period: RecurrencePeriod) -> None:
     n, count = period.owner_moves, period.occurrences
     assert count is not None and n > 0
     proportion = count / n
-    z = 1.959963984540054
-    denominator = 1 + z * z / n
-    center = (proportion + z * z / (2 * n)) / denominator
-    half = z * math.sqrt(proportion * (1 - proportion) / n + z * z / (4 * n * n)) / denominator
+    low, high = wilson_bounds(proportion, n)
     period.per_100_moves = proportion * 100
-    period.wilson_95_per_100 = (max(0.0, center - half) * 100, min(1.0, center + half) * 100)
+    period.wilson_95_per_100 = (low * 100, high * 100)
 
 
 @dataclass(frozen=True)
