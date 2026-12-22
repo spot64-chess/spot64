@@ -170,12 +170,16 @@ async def test_real_admitted_and_recovered_producer_streams_committed_success(
     monkeypatch.setattr(jobs, "FocusedPassOrchestrator", _FixtureFocusedPassOrchestrator)
     entered = asyncio.Event()
     release = asyncio.Event()
+    # A real engine search: about 2 s on an idle machine, and 10 s under heavy load.
+    # Its time is not the stream's, which must deliver within 5 s of its end.
+    limit = asyncio.timeout(60)
     original = jobs.run_analysis_for_game
 
     async def gated_analysis(*args: object, **kwargs: object) -> None:
         entered.set()
         await release.wait()
         await original(*args, registry=_registry(), **kwargs)  # type: ignore[arg-type]
+        limit.reschedule(asyncio.get_running_loop().time() + 5)
 
     monkeypatch.setattr(jobs, "run_analysis_for_game", gated_analysis)
     response = await games_api.analysis_job_events(
@@ -192,8 +196,11 @@ async def test_real_admitted_and_recovered_producer_streams_committed_success(
         assert read_status(job_id) == "running"
         if not recover:
             assert json.loads(await asyncio.wait_for(anext(body), 5))["status"] == "running"
-        release.set()
-        terminal = json.loads(await asyncio.wait_for(anext(body), 5))
+        # Listen while the analysis runs: the first read after it would find the finished
+        # job even if its event were lost.
+        async with limit:
+            release.set()
+            terminal = json.loads(await anext(body))
         assert terminal["status"] == "completed"
         assert read_status(job_id) == "completed"
         with Session(database.engine) as session:

@@ -126,6 +126,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- For contributors, the analysis event stream test no longer fails on a busy machine: it waits for the real engine's analysis to end before it gives the stream 5 s to deliver the result. A late or lost event still fails it.
 - Deleting your data takes seconds instead of half a minute when you have hundreds of analysed games, and saving a player archive is faster.
 - In game review, a move that the endgame tables show gave away a win or a draw gets the sentence that explains the difference also when the engine rated it an inaccuracy, not only when it rated it sound ([endgame tables](docs/endgame-tables.md#game-review)).
 - **Settings → Save and restore your record** says at once when this app has no key for the player in an archive, instead of first asking you to switch player.
