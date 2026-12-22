@@ -8,7 +8,7 @@ from uuid import UUID
 
 import chess
 import chess.engine
-from chess_lesson_spec import SPEC_VERSION, AcceptedMove, LessonSpec
+from chess_lesson_spec import AcceptedMove, LessonSpec
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import func
@@ -29,19 +29,13 @@ from spot64.explanations.sentence_evidence import SentenceEvidence
 from spot64.learning.diagnosis.visibility import verify_game_lesson_result, visible_game_lesson
 from spot64.learning.evaluation.transfer_measurement import (
     PRODUCTION_TRANSFER_LIFECYCLE_PREFIX,
-    TransferMeasurement,
     TransferMeasurementError,
     TransferMeasurementReport,
-    assign_production_transfer_measurements,
     build_transfer_measurement_report,
-    due_transfer_measurements,
-    record_training_completion,
-    record_transfer_measurement,
 )
 from spot64.learning.exercises.hints import fill_lesson_hints
 from spot64.learning.exercises.sound_moves import analyze_lesson_source, sound_moves
 from spot64.learning.habit import ensure_policy, record_lesson_credit
-from spot64.learning.profiling.models import SkillState
 from spot64.learning.profiling.profile_update import apply_lesson_attempt
 from spot64.learning.scheduling.composer import SessionComposer
 from spot64.learning.scheduling.priority import (
@@ -224,35 +218,6 @@ def _reverify_persisted_lesson(
     if for_display:
         return visible_game_lesson(opportunity, db, sentences=sentences), used_fallback
     return spec, used_fallback
-
-
-def _transfer_measurement_lesson(
-    measurement: TransferMeasurement,
-) -> LessonSpec | None:
-    if measurement.target_move_uci is None:
-        return None
-    try:
-        board = chess.Board(measurement.target_fen)
-        move = chess.Move.from_uci(measurement.target_move_uci)
-    except ValueError:
-        return None
-    if not board.is_valid() or move not in board.legal_moves:
-        return None
-    return LessonSpec.model_validate(
-        {
-            "schema_version": SPEC_VERSION,
-            "lesson_id": measurement.id,
-            "source": {"kind": "custom", "fen": measurement.target_fen},
-            "diagnosis": {"primary": measurement.skill_id, "confidence": 1.0},
-            "objective": {"type": "find_best_move", "instruction": "Find the best move."},
-            "interaction": {
-                "input": "move",
-                "maximum_attempts": 1,
-                "accepted_moves": [{"san": board.san(move)}],
-            },
-            "verification": {"status": "unverified", "engine": "transfer_catalog"},
-        }
-    )
 
 
 def _stored_played_move_is_unsound(
@@ -453,26 +418,15 @@ def get_training_session(
         select(PersistedLessonOpportunity).where(PersistedLessonOpportunity.player_id == player_id)
     ).all()
     move_choices: dict[str, list[SafeOrBlunderChoice]] = {}
-    attempt_counts: dict[UUID, int] = {}
-    other_attempt_counts: dict[tuple[str, str], int] = {}
-    for opportunity_id, source_kind, lesson_id, count in db.exec(
-        select(
-            LessonAttempt.opportunity_id,
-            LessonAttempt.source_kind,
-            LessonAttempt.lesson_id,
-            func.count(),
-        )
-        .where(LessonAttempt.player_id == player_id)
-        .group_by(
-            col(LessonAttempt.opportunity_id),
-            col(LessonAttempt.source_kind),
-            col(LessonAttempt.lesson_id),
-        )
-    ).all():
-        if opportunity_id is not None:
-            attempt_counts[opportunity_id] = attempt_counts.get(opportunity_id, 0) + int(count)
-        key = (source_kind, lesson_id)
-        other_attempt_counts[key] = other_attempt_counts.get(key, 0) + int(count)
+    attempt_counts: dict[UUID, int] = {
+        opportunity_id: int(count)
+        for opportunity_id, count in db.exec(
+            select(LessonAttempt.opportunity_id, func.count())
+            .where(LessonAttempt.player_id == player_id)
+            .group_by(col(LessonAttempt.opportunity_id))
+        ).all()
+        if opportunity_id is not None
+    }
     fallbacks_remaining = 1
     available_sentences: dict[str, list[SentenceEvidence]] = {}
     for opportunity in opportunities:
@@ -522,27 +476,8 @@ def get_training_session(
                 "spec": spec,
             }
         )
-    required_transfer_ids: list[str] = []
-    if mode == "review":
-        for measurement in due_transfer_measurements(db, player_id=player_id, now=now):
-            transfer_spec = _transfer_measurement_lesson(measurement)
-            if transfer_spec is None:
-                continue
-            if len(required_transfer_ids) == 5:
-                break
-            required_transfer_ids.append(measurement.id)
-            pool.append(
-                {
-                    "id": measurement.id,
-                    "type": "transfer",
-                    "priority": 1.0,
-                    "spec": transfer_spec,
-                }
-            )
 
-    composed_session = SessionComposer().compose_session(
-        pool, session_size=5, required_item_ids=required_transfer_ids
-    )
+    composed_session = SessionComposer().compose_session(pool, session_size=5)
     study_session = StudySession(
         player_id=player_id,
         domain="safe_or_blunder" if mode == "safe_or_blunder" else "daily_training",
@@ -553,8 +488,6 @@ def get_training_session(
     contexts: dict[str, LessonContext] = {}
     explanation_outcomes: dict[str, ExplanationOutcome] = {}
     for item in composed_session:
-        if item["type"] == "transfer":
-            continue
         item_id = item["id"]
         opportunity = opportunity_by_id[item_id]
         context = _lesson_context(opportunity, db)
@@ -573,19 +506,12 @@ def get_training_session(
             if item["id"] in move_choices
         },
         attempts_used={
-            item["id"]: (
-                attempt_counts.get(UUID(item["id"]), 0)
-                if item["type"] != "transfer"
-                else other_attempt_counts.get(("transfer_measurement", item["id"]), 0)
-            )
-            for item in composed_session
+            item["id"]: attempt_counts.get(UUID(item["id"]), 0) for item in composed_session
         },
         contexts=contexts,
         explanation_outcomes=explanation_outcomes,
         explanation_sentences={
-            item["id"]: available_sentences[item["id"]]
-            for item in composed_session
-            if item["type"] != "transfer"
+            item["id"]: available_sentences[item["id"]] for item in composed_session
         },
     )
 
@@ -655,70 +581,8 @@ def record_lesson_attempt(
         )
 
     if attempt_in.source_kind == "transfer_measurement":
-        if attempt_in.submitted_move is None:
-            raise HTTPException(status_code=422, detail="Transfer attempts require a move")
-        try:
-            measurement_id = str(UUID(attempt_in.lesson_id))
-        except ValueError as error:
-            raise HTTPException(
-                status_code=422, detail="Transfer measurement id must be a UUID"
-            ) from error
-        measurement = db.get(TransferMeasurement, measurement_id)
-        if measurement is None or measurement.player_id != study_session.player_id:
-            raise HTTPException(status_code=404, detail="Transfer measurement not found")
-        transfer_spec = _transfer_measurement_lesson(measurement)
-        if transfer_spec is None:
-            raise HTTPException(
-                status_code=409,
-                detail="Transfer measurement cannot produce a lesson",
-            )
-        success = _submitted_move_is_accepted(transfer_spec, attempt_in.submitted_move)
-        completed_at = datetime.now(UTC)
-        try:
-            completed_measurement = record_transfer_measurement(
-                db,
-                measurement_id=measurement.id,
-                player_id=study_session.player_id,
-                succeeded=success,
-                now=completed_at,
-                hints_used=attempt_in.hints_used,
-                elapsed_ms=attempt_in.elapsed_ms,
-                commit=False,
-            )
-            if completed_measurement.measurement_point.value == "pre_test":
-                record_training_completion(
-                    db,
-                    cohort_id=completed_measurement.cohort_id,
-                    player_id=study_session.player_id,
-                    skill_id=completed_measurement.skill_id,
-                    completed_at=completed_at,
-                    commit=False,
-                )
-        except TransferMeasurementError as error:
-            raise HTTPException(status_code=409, detail=str(error)) from error
-        attempt = LessonAttempt(
-            session_id=study_session.id,
-            player_id=study_session.player_id,
-            lesson_id=str(measurement.id),
-            source_kind=attempt_in.source_kind,
-            submitted_move=attempt_in.submitted_move,
-            elapsed_ms=attempt_in.elapsed_ms,
-            hints_used=attempt_in.hints_used,
-            success=completed_measurement.succeeded,
-            grading_status="verified",
-            profile_update_result="not_applicable",
-            completed_at=completed_measurement.completed_at,
-        )
-        db.add(attempt)
-        db.commit()
-        db.refresh(attempt)
-        return LessonAttemptRead(
-            id=attempt.id,
-            success=attempt.success,
-            grading_status=attempt.grading_status,
-            profile_update_result=attempt.profile_update_result,
-            attempts_used=1,
-        )
+        # A page opened before the tests were withdrawn can still send an answer.
+        raise HTTPException(status_code=409, detail="Transfer tests are no longer used")
 
     try:
         opportunity_id = UUID(attempt_in.lesson_id)
@@ -815,23 +679,6 @@ def record_lesson_attempt(
             rating=profile.rating,
             observed_at=observed_at,
         )
-        skill_state = db.get(
-            SkillState,
-            (study_session.player_id, schedule.skill_id),
-        )
-        if (
-            success
-            and skill_state is not None
-            and skill_state.retired_at is None
-            and skill_state.expected_mastery >= 0.8
-        ):
-            assign_production_transfer_measurements(
-                db,
-                player_id=study_session.player_id,
-                skill_id=schedule.skill_id,
-                target_difficulty=profile.rating,
-                now=observed_at,
-            )
     attempt = LessonAttempt(
         session_id=study_session.id,
         player_id=study_session.player_id,

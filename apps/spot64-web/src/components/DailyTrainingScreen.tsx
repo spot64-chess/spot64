@@ -210,13 +210,10 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
     const game = new Chess(lesson.source.fen);
     const played = game.move(move);
     try {
-      const sourceKind = lesson.verification.engine === 'transfer_catalog'
-        ? 'transfer_measurement'
-        : 'persisted_opportunity';
       const result = await ApiClient.recordLessonAttempt({
         session_id: sessionId,
         lesson_id: lesson.lesson_id,
-        source_kind: sourceKind,
+        source_kind: 'persisted_opportunity',
         submitted_move: move,
         elapsed_ms: Math.round(performance.now() - startedAt.current),
         hints_used: Math.max(hintIndex + 1, 0),
