@@ -174,9 +174,8 @@ async def test_a_picked_move_without_a_deep_search_is_an_error_not_a_miss() -> N
 
 @pytest.mark.asyncio
 async def test_the_published_results_and_trusted_types_are_the_recordings() -> None:
-    page = (engine_gate.DIRECTORY.parents[2] / "docs/evaluation/engine-gate.md").read_text(
-        encoding="utf-8"
-    )
+    root = engine_gate.DIRECTORY.parents[2]
+    page = (root / "docs/evaluation/engine-gate.md").read_text(encoding="utf-8")
     published = page[page.index("## Results") :]
     protocol = engine_gate.load_protocol()
     recordings = engine_gate.load()
@@ -184,9 +183,13 @@ async def test_the_published_results_and_trusted_types_are_the_recordings() -> N
     for reference in (protocol["reference"], protocol["comparison_reference"]):
         for engine in protocol["engines"]:
             result = await engine_gate.measure(recordings, engine, reference, protocol)
-            assert "\n".join(engine_gate.score_rows(result)) in published
+            assert "\n".join(engine_gate.score_rows(result.scores)) in published
             diagnoses.append(result.diagnoses)
+            if engine == reference == "stockfish-18":
+                figures = result.scores | result.hidden
             if reference == protocol["reference"]:
+                assert "\n".join(engine_gate.score_rows(result.hidden)) in published
+                assert not any(score.trusted for score in result.hidden.values())
                 name = protocol["engines"][engine]["engine_name"]
                 [passed] = [
                     codes for row, codes in PASSED_ON.items() if f"{name} ".startswith(f"{row} ")
@@ -197,3 +200,12 @@ async def test_the_published_results_and_trusted_types_are_the_recordings() -> N
         f"Stockfish 18 made {len(stockfish):,} diagnoses and Caissa 2.0 made {len(caissa):,}, "
         f"and {len(stockfish & caissa)} are the same type on the same move."
     ) in published
+    # The README quotes three of the figures for the engine new installs use.
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    for code, sentence in {
+        "board_awareness.hanging_piece": "a hanging piece {} of the time ({} findings)",
+        "threat_processing.missed_check": "a missed check {} of the time ({})",
+        "tactics.pin": "pins {} of the time ({})",
+    }.items():
+        precision, support = figures[code].precision, figures[code].support
+        assert precision is not None and sentence.format(f"{precision:.0%}", support) in readme
