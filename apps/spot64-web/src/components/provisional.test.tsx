@@ -18,7 +18,7 @@ const note = /hasn’t passed Spot64’s accuracy check on the engine that found
 
 describe('provisional diagnoses', () => {
   it('marks only the types without a passing result, and says what the mark means', () => {
-    render(<MistakeCounts report={patterns} whose="your" />);
+    render(<MistakeCounts report={patterns} />);
     expect(screen.getByRole('rowheader', { name: 'Missed capture (provisional)' })).toBeVisible();
     expect(screen.getByRole('rowheader', { name: 'Missed check' })).toBeVisible();
     expect(screen.getByText(note)).toBeVisible();

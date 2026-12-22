@@ -2,7 +2,7 @@ import { errorNotice } from './ErrorNotice';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { ApiClient } from '../api/client';
-import type { PatternRecurrenceReport, RecurrencePeriod } from '../api/types';
+import type { PatternRecurrenceReport, PlayerRecurrenceReport, RecurrencePeriod } from '../api/types';
 import { codeLabel } from '../labels';
 import { Panel } from './Primitives';
 import { mistakeName, ProvisionalNote } from './provisional';
@@ -41,8 +41,11 @@ function PeriodDetails({ name, period, forCoach }: { name: string; period: Recur
  */
 export type PracticeState = 'pattern' | 'none' | 'loading' | 'unavailable';
 
-export function PatternRecurrencePanel({ playerId, practice }: { playerId: string; practice: PracticeState }) {
-  const [report, setReport] = useState<PatternRecurrenceReport | null>(null);
+/** One player's report, read once for every panel that shows part of it. */
+export interface RecurrenceSource { report: PlayerRecurrenceReport | null; error: ReactNode; refresh: () => void }
+
+export function usePatternRecurrence(playerId: string): RecurrenceSource {
+  const [report, setReport] = useState<PlayerRecurrenceReport | null>(null);
   const [error, setError] = useState<ReactNode>(null);
   const [request, setRequest] = useState(0);
   useEffect(() => {
@@ -60,12 +63,15 @@ export function PatternRecurrencePanel({ playerId, practice }: { playerId: strin
     void load();
     return () => { cancelled = true; };
   }, [playerId, request]);
+  return { report, error, refresh: () => setRequest(value => value + 1) };
+}
 
+export function PatternRecurrencePanel({ source: { report, error, refresh }, practice }: { source: RecurrenceSource; practice: PracticeState }) {
   return <Panel className="pattern-progress" title="Before and after practice" aria-label="Before and after practice">
     {error ? <div role="alert"><p>Pattern comparison unavailable: {error}</p>
-      <button onClick={() => setRequest(value => value + 1)}>Try again</button></div> : null}
+      <button onClick={refresh}>Try again</button></div> : null}
     {!report && !error ? <p role="status">Loading pattern comparison…</p> : null}
-    {report ? <RecurrenceReportBody report={report} practice={practice} onRefresh={() => setRequest(value => value + 1)} /> : null}
+    {report ? <RecurrenceReportBody report={report} practice={practice} onRefresh={refresh} /> : null}
   </Panel>;
 }
 

@@ -2,11 +2,11 @@ import { MeterTable } from './Study';
 import { mistakeName, ProvisionalNote } from './provisional';
 import { tooFewGames, type MistakeReport } from './recentMistakes';
 
-/** Counts in place of a skill score: every number names the games it covers. */
-export function MistakeCounts({ report, whose }: { report: MistakeReport; whose: 'your' | "the student's" }) {
+/** What a coach sees of a student's mistakes: every number names the games it covers. */
+export function MistakeCounts({ report }: { report: MistakeReport }) {
   const missing = tooFewGames(report);
   if (missing) return <p>{missing}</p>;
-  const games = `${whose} last ${report.recent_game_count} analysed games`;
+  const games = `the student's last ${report.recent_game_count} analysed games`;
   if (report.recent_mistakes.length === 0) return <p>Spot64 found none of the mistakes it looks for in {games}.</p>;
   return <>
     <p>Mistakes Spot64 found in {games}:</p>
@@ -19,10 +19,9 @@ export function MistakeCounts({ report, whose }: { report: MistakeReport; whose:
   </>;
 }
 
-/** Skills with lesson, puzzle or older game results that the counts leave out, by name only. */
-export function OtherSkills({ skills, report }: { skills: { concept: string; name: string }[]; report: MistakeReport }) {
-  const counted = new Set(tooFewGames(report) ? [] : report.recent_mistakes.map(mistake => mistake.concept));
-  const others = skills.filter(skill => !counted.has(skill.concept)).map(skill => skill.name).sort((a, b) => a.localeCompare(b));
+/** Skills with lesson, puzzle or older game results that have no figure of their own, by name only. */
+export function OtherSkills({ skills, counted }: { skills: { concept: string; name: string }[]; counted: readonly string[] }) {
+  const others = skills.filter(skill => !counted.includes(skill.concept)).map(skill => skill.name).sort((a, b) => a.localeCompare(b));
   return others.length ? <p className="meta">Also practised or seen earlier: {others.join(', ')}.</p> : null;
 }
 
