@@ -1213,7 +1213,9 @@ def summarize(records: Sequence[dict[str, Any]], config: BenchConfig) -> dict[st
             "within_production_limit_rate": sum(
                 lat <= config.production_time_limit_s for lat in latencies
             )
-            / len(latencies),
+            / len(latencies)
+            if latencies
+            else None,
             "load_and_first_call_s": load["load_and_first_call_s"],
             # Measured GPU memory rise when the model loads (weights, KV cache and
             # buffers). Ollama's size_vram under-reports some models (gemma4).
@@ -1318,7 +1320,7 @@ def summary_markdown(summary: dict[str, Any]) -> str:
             f"| {_fmt(row['san_correct_rate'], '.1%')} ({row['san_tokens']}) "
             f"| {_fmt(row['latency_p50_s'], '.2f')} / {_fmt(row['latency_p95_s'], '.2f')} "
             f"| {_fmt(row.get('first_token_p50_s'), '.2f')} "
-            f"| {row['within_production_limit_rate']:.1%} "
+            f"| {_fmt(row['within_production_limit_rate'], '.1%')} "
             f"| {row.get('length_stop_rate', 0):.1%} | {row.get('thinking_calls', 0)} "
             f"| {_fmt(row.get('median_prompt_tokens'), '.0f')} / "
             f"{_fmt(row.get('max_prompt_tokens'), '.0f')} "
