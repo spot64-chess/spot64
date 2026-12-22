@@ -89,6 +89,6 @@ class SkillState(SQLModel, table=True):
 
     @property
     def uncertainty(self) -> float:
-        """Variance of the Beta distribution"""
+        """Standard deviation of the Beta distribution, on the same 0 to 1 scale as the mean."""
         total = self.alpha + self.beta
-        return (self.alpha * self.beta) / ((total**2) * (total + 1.0))
+        return math.sqrt(self.alpha * self.beta / (total + 1.0)) / total
