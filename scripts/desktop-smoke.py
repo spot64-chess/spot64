@@ -140,7 +140,7 @@ def process_executable(pid: int) -> Path | None:
 
 # The bundled engine that plays the smoke's bot move, by the engines the installed
 # server recorded for its data folder (spot64.providers.engine.install_defaults).
-BOT_ENGINE = {"bundled": "arasan", "stockfish": "stockfish"}
+BOT_ENGINE = {"stockfish-arasan": "arasan", "bundled": "arasan", "stockfish": "stockfish"}
 
 
 def recorded_install_engines(data_dir: Path) -> str:

@@ -203,7 +203,7 @@ def frozen_smoke(
         SPOT64_PORT=str(port),
         SPOT64_SHELL_TOKEN=token,
         SPOT64_STOCKFISH_PATH=str(stockfish),
-        # As the shell passes them: a fresh install plays with the bundled engines.
+        # As the shell passes them: a fresh install plays bot moves with Arasan.
         SPOT64_BUNDLED_ENGINES_DIR=str(resources / "engines"),
     )
     helpers = smoke_helpers()
@@ -249,7 +249,9 @@ def frozen_smoke(
             children = helpers.descendants(process.pid)
             assert children, "No bundled engine process was launched"
             record = directory / "data" / "spot64.db.engines.toml"
-            assert 'engines = "bundled"' in record.read_text(), "A fresh install kept Stockfish"
+            assert 'engines = "stockfish-arasan"' in record.read_text(), (
+                "A fresh install did not record its engines"
+            )
             assert process.stdin is not None
             process.stdin.close()
             process.wait(timeout=5)
@@ -259,7 +261,7 @@ def frozen_smoke(
                 "health": "ok",
                 "player_created": True,
                 "bot_move": move,
-                "engines": "bundled",
+                "engines": "stockfish-arasan",
                 "children_stopped": len(children),
             }
             print("Frozen server smoke PASS: " + json.dumps(receipt), flush=True)
