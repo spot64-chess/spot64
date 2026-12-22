@@ -1,6 +1,6 @@
 # Spot64 roadmap
 
-Roadmap version 2 · 2026-12-05 · baseline Spot64 0.2.0
+Roadmap version 3 · 2026-12-22 · baseline Spot64 0.2.0
 
 This roadmap describes how Spot64 is expected to grow. It is a growth plan, not a release schedule: waves order the work by dependency and carry no dates. Each item is written so that one person can pick it up, study the code involved, plan the work and take it to completion. A visual version with a filterable feature explorer is in [roadmap.html](roadmap.html); GitHub shows that file as source, so open it from a checkout or from the project's pages site.
 
@@ -25,7 +25,7 @@ Spot64 is a free, open-source chess coach that runs on the player's own computer
 
 1. **The engine and the board decide chess facts.** Language models only word them, and a deterministic explanation always exists.
 2. **Nothing leaves the player's machine without an explicit action,** and declining never reduces function.
-3. **A new diagnosis reaches players only after it passes a measurement planned in advance.** Today that gate is precision of at least 0.80 with at least 10 supporting cases.
+3. **A new diagnosis reaches players only after it passes a measurement planned in advance.** Today that gate is precision of at least 0.80 with at least 10 supporting cases. The next version asks for the lower end of the 95% interval to reach 0.80 (P3.M1.F01).
 4. **Statistics show sample sizes, intervals and "not enough data" states.** No claim that training raises a rating without a study designed to show it.
 5. **Everything a player or author creates exports to a documented, versioned format.** 
 6. **The code, data, content and model weights the project produces are open.** 
@@ -120,11 +120,11 @@ Waves order the work by dependency and by how much can be done at once: no featu
 
 | Wave | Theme | When it is complete | Items |
 |---:|---|---|---|
-| 1 | Reproducible measurement and verifiable builds | Anyone can re-run the diagnosis benchmark, evaluation results sit beside their methods, releases publish attestations and a component list, every screen is checked in the build, and the full server test suite runs on all three operating systems. | P3.M1.F01, P3.M1.F03, P7.M1.F01, P7.M5.F01, P7.M5.F02 |
-| 2 | Checked evidence in a common unit | Losses are expressed as expected score, stored analysis is held to written invariants, and every chess statement in generated wording is checked. | P1.M1.F03, P1.M3.F01, P4.M1.F01 |
-| 3 | Bounded storage, more patterns and documented rules | Stored engine output follows a retention policy, more tactical patterns become lessons once measured, and licences, project marks and specification changes have documented rules. | P1.M2.F01, P3.M2.F01, P6.M4.F01 |
-| 4 | Background analysis, bulk import and open interfaces | Long analysis jobs can be resumed and controlled, large game files import in the background, other tools on the same machine reach a player's data through a versioned interface, and provider plugins load from installed packages. | P1.M2.F02, P2.M1.F01, P6.M2.F01, P6.M2.F02 |
-| Later | Not yet placed in a wave | Ordered by dependency only | 59 items |
+| 1 | Reproducible measurement and verifiable builds | Evaluation results sit beside their methods, independent coaches have reviewed the diagnoses blind, releases publish attestations and a component list, every screen is checked in the build, and the full server test suite runs on all three operating systems. | P3.M1.F03, P3.M1.F04, P7.M1.F01, P7.M5.F01, P7.M5.F02 |
+| 2 | An honest picture of the player | Anyone can re-run the diagnosis benchmark, players see how often each mistake happens in their games apart from how well they solve its lessons, and unseen positions test whether training carries over. | P3.M1.F01, P3.M3.F01, P3.M4.F01, P5.M6.F01 |
+| 3 | Checked evidence and more patterns | Losses are expressed as expected score, stored analysis is held to written invariants, every chess statement in generated wording is checked, and more tactical patterns become lessons once measured. | P1.M1.F03, P1.M3.F01, P3.M2.F01, P4.M1.F01 |
+| 4 | Bounded storage, background analysis and documented rules | Stored engine output follows a retention policy, long analysis jobs can be resumed and controlled, the Windows installer carries a publisher signature, and licences, project marks and specification changes have documented rules. | P1.M2.F01, P1.M2.F02, P6.M4.F01, P7.M1.F04 |
+| Later | Not yet placed in a wave | Ordered by dependency only | 61 items |
 
 ### The longest dependency chain
 
@@ -133,15 +133,11 @@ These items form the longest chain of required dependencies still to be built. A
 ```mermaid
 flowchart LR
     classDef crit fill:#ffe8d6,stroke:#c2410c,color:#111111,stroke-width:2px
-    P1_M2_F02["P1.M2.F02<br/>Background analysis queue"]:::crit
-    P2_M1_F01["P2.M1.F01<br/>Bulk game file import"]:::crit
-    P3_M3_F01["P3.M3.F01<br/>Recurring-weakness report"]:::crit
-    P3_M3_F02["P3.M3.F02<br/>Focus areas by cost, context and time"]:::crit
-    P5_M1_F02["P5.M1.F02<br/>Plan from report and curriculum"]:::crit
-    P1_M2_F02 --> P2_M1_F01
-    P2_M1_F01 --> P3_M3_F01
-    P3_M3_F01 --> P3_M3_F02
-    P3_M3_F02 --> P5_M1_F02
+    P4_M1_F01["P4.M1.F01<br/>Grounded claim text"]:::crit
+    P4_M3_F01["P4.M3.F01<br/>Narrator benchmark"]:::crit
+    P4_M3_F04["P4.M3.F04<br/>Open narrator model with its recipe"]:::crit
+    P4_M1_F01 --> P4_M3_F01
+    P4_M3_F01 --> P4_M3_F04
 ```
 
 ### Items that unblock the most work
@@ -150,14 +146,14 @@ flowchart LR
 |---|---:|---:|---|
 | P1.M1.F01 Full engine output from any configured engine | 9 | 32 | Done |
 | P1.M1.F02 Line provenance and replay | 6 | 16 | Done |
-| P1.M2.F02 Background analysis queue | 4 | 13 | Ready |
+| P1.M2.F02 Background analysis queue | 4 | 14 | Ready |
 | P1.M1.F03 Expected score as the common unit | 5 | 12 | Ready |
+| P3.M1.F04 Independent blind review of diagnoses | 2 | 10 | Ready |
 | P4.M1.F02 Fact sheets | 6 | 10 | Done |
 | P6.M1.F05 Concept ontology | 4 | 9 | Done |
+| P3.M1.F01 Public diagnosis benchmark | 6 | 8 | Ready |
 | P4.M1.F01 Grounded claim text | 4 | 8 | Ready |
-| P3.M1.F01 Public diagnosis benchmark | 5 | 7 | Ready |
-| P6.M1.F02 Lesson specification 1.0 | 1 | 6 | Done |
-| P4.M3.F01 Narrator benchmark | 3 | 5 | Needs earlier items |
+| P1.M2.F01 Evidence retention and compaction | 1 | 6 | Ready |
 
 ## 6. Feature checklist
 
@@ -228,9 +224,10 @@ Finding recurring mistakes, measuring how well they are found, and modelling wha
 
 Public measurements that decide which diagnoses players may see.
 
-- [ ] **P3.M1.F01** Public diagnosis benchmark: A published, versioned benchmark with fixed positions, protocols and precision per mistake type that anyone can re-run with one command. · Depends on: none · Size: M
+- [ ] **P3.M1.F01** Public diagnosis benchmark: A published, versioned benchmark with fixed positions, protocols and precision per mistake type that anyone can re-run with one command. · Depends on: P3.M1.F04 (helpful) · Size: M
 - [ ] **P3.M1.F02** Open labelled corpus: A reproducible pipeline samples public-domain games by rating band, analyses them deeply and publishes verified labelled positions with a data card. · Depends on: P3.M1.F01 (required), P1.M2.F02 (required) · Size: L
 - [ ] **P3.M1.F03** Evaluation records on the main branch: The engine, narrator and factor studies are re-run and their result tables published beside their methods. · Depends on: none · Size: M
+- [ ] **P3.M1.F04** Independent blind review of diagnoses: Two independent chess coaches name the main cause of real mistakes without seeing Spot64's label, and the agreement is published. · Depends on: none · Size: S
 
 #### P3.M2 · Detectors
 
@@ -238,20 +235,22 @@ Widening the set of mistake types that become lessons.
 
 - [ ] **P3.M2.F01** More trusted tactical patterns: Pins, skewers, discovered attacks, back-rank weaknesses and overloaded defenders become lessons once each passes the planned measurement. · Depends on: P3.M1.F01 (required), P3.M1.F02 (helpful) · Size: L
 - [ ] **P3.M2.F02** Further tactical detectors: Double attack, removing the defender, deflection, trapped piece, in-between move, missed defence and promotion tactics gain detectors, each held to the same gate. · Depends on: P3.M1.F02 (required) · Size: L
-- [ ] **P3.M2.F03** Diagnosis beyond tactics: Unpunished opponent mistakes, failed conversions, proved endgame errors and time-pressure collapses get working definitions and their own gates. · Depends on: P1.M1.F03 (required), P1.M1.F04 (helpful), P3.M1.F01 (required) · Size: L
+- [ ] **P3.M2.F03** Diagnosis beyond tactics: Unpunished opponent mistakes, failed conversions and time-pressure collapses get working definitions and their own gates. · Depends on: P1.M1.F03 (required), P3.M1.F01 (required) · Size: L
+- [ ] **P3.M2.F04** Diagnosis names, order and coverage: Each diagnosis has a name that says what happened, a declared order decides which one is shown, and a game says how many of its big mistakes Spot64 could explain. · Depends on: P3.M1.F04 (helpful) · Size: S
+- [ ] **P3.M2.F05** Exact endgame mistakes: A move that changes the exact result of a small endgame is diagnosed as such, with the proof beside it. · Depends on: P1.M1.F04 (required), P3.M1.F01 (required) · Size: M
 
 #### P3.M3 · Trainer report
 
 A report across all of a player's games.
 
-- [ ] **P3.M3.F01** Recurring-weakness report: Recurring errors across all imported games show counts, rates, intervals and not-enough-data states, each linked to practice. · Depends on: P2.M1.F01 (required) · Size: M
+- [ ] **P3.M3.F01** Recurring-weakness report: Recurring errors across all imported games show counts, rates, intervals and not-enough-data states, each linked to practice. · Depends on: P2.M1.F01 (helpful) · Size: M
 - [ ] **P3.M3.F02** Focus areas by cost, context and time: Focus areas rank by expected score lost and split by position type, advantage state and time use, with the change since the last report. · Depends on: P3.M3.F01 (required), P1.M1.F03 (required) · Size: L
 
 #### P3.M4 · Skill model
 
 What a player has mastered, with uncertainty and peer context.
 
-- [ ] **P3.M4.F01** Mastery map with uncertainty: Mastery per concept shows with intervals, split by where the evidence came from, and recognises strong decisions as well as mistakes. · Depends on: P6.M1.F05 (required) · Size: M
+- [ ] **P3.M4.F01** Mastery map with uncertainty: Mastery per concept shows with intervals, split by where the evidence came from, and recognises strong decisions as well as mistakes. · Depends on: P6.M1.F05 (required), P3.M3.F01 (helpful) · Size: M
 - [ ] **P3.M4.F02** Knowledge tracing and calibrated priors: Mastery estimates account for slips and lucky guesses, handle items that test several concepts, and start from rating-band priors. · Depends on: P3.M4.F01 (required), P3.M4.F03 (helpful) · Size: L
 - [ ] **P3.M4.F03** Rating-band statistics pack: A downloadable aggregate of move frequencies, results and error rates by rating band gives peer context with no data leaving the machine. · Depends on: P1.M2.F02 (helpful), P1.M1.F03 (helpful) · Size: L
 - [ ] **P3.M4.F04** Calibrated lesson difficulty: Lessons from a player's own games get a difficulty rating with uncertainty and are sequenced by it. · Depends on: none · Size: L
@@ -386,8 +385,9 @@ Releases, performance, devices, languages and the quality gates behind them.
 How builds reach players and how they can be verified.
 
 - [ ] **P7.M1.F01** Release pipeline: channels, attestations and component list: The Stable and Preview channels are complete, and every release publishes build attestations and a list of its components, with a documented reproducible build. · Depends on: none · Size: M
-- [ ] **P7.M1.F02** Signed installers: Installers carry operating-system signatures on macOS and Windows. · Depends on: none · Size: M · Waiting on a decision: funding for signing certificates
-- [ ] **P7.M1.F03** More build targets and package channels: Builds for more processor types and listings in common package managers. · Depends on: P7.M1.F02 (helpful) · Size: M
+- [ ] **P7.M1.F02** Signed macOS installer: The macOS installer carries an operating-system signature and is notarised. · Depends on: none · Size: M · Waiting on a decision: funding for a paid signing account
+- [ ] **P7.M1.F03** More build targets and package channels: Builds for more processor types and listings in common package managers. · Depends on: P7.M1.F02 (helpful), P7.M1.F04 (helpful) · Size: M
+- [ ] **P7.M1.F04** Signed Windows installer: The Windows installer and app carry a publisher signature from a free signing service for open-source projects. · Depends on: none · Size: S
 
 #### P7.M2 · Performance
 
@@ -509,7 +509,7 @@ Version 1 of this roadmap used a different ID scheme. Earlier IDs are never reus
 | F4.1 | P6.M4.F01 Licence manifest, marks policy and specification process |
 | F4.2 | P6.M4.F01 Licence manifest, marks policy and specification process |
 | F4.3 | P7.M1.F01 Release pipeline: channels, attestations and component list |
-| F4.4 | P7.M1.F02 Signed installers |
+| F4.4 | P7.M1.F02 Signed macOS installer |
 | F4.5 | Set aside: a funding decision, not a feature |
 | F4.6 | P6.M4.F01 Licence manifest, marks policy and specification process |
 | F5.1 | P3.M4.F04 Calibrated lesson difficulty |
@@ -577,7 +577,7 @@ Version 1 of this roadmap used a different ID scheme. Earlier IDs are never reus
 | T5.3 | P5.M2.F01 Custom puzzle sets, timed runs and repeat cycles |
 | T5.4 | P3.M4.F04 Calibrated lesson difficulty |
 | T6.1 | P5.M6.F01 Blind transfer probes |
-| T6.2 | Set aside: needs a study design |
+| T6.2 | Set aside: has a study design now; waits for sound transfer probes (P5.M6.F01), a privacy review and enough players to give an answer |
 | T6.3 | P5.M6.F02 Personal review schedule |
 | T6.4 | P5.M6.F03 Learning results dashboard |
 | T7.1 | P3.M4.F01 Mastery map with uncertainty |
@@ -609,3 +609,4 @@ Version 1 of this roadmap used a different ID scheme. Earlier IDs are never reus
 |---|---|---|
 | 1 | 2026-11-26 | First public roadmap: 156 items in 8 areas, baseline Spot64 0.1.0. |
 | 2 | 2026-12-05 | Regrouped into 7 pillars, 28 modules and 89 features with new IDs; 133 earlier items merged into them and 23 set aside. Each feature gained scope, acceptance criteria, risk and a place in the dependency graph. Baseline Spot64 0.2.0. |
+| 3 | 2026-12-22 | Revised after an outside review. Error rates in real games, the mastery map and transfer probes move forward; bulk import, external plugins and the stable local API move back. Four features added, 93 in all: an independent blind review of diagnoses, clearer diagnosis names and coverage, exact endgame mistakes, and a signed Windows installer. The benchmark gains a stricter gate and results per analysis engine and rating band. |
