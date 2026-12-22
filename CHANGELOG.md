@@ -131,6 +131,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - For contributors: the Stockfish 11 factor comparison and the engine trace cross-check ran again on Linux and gave the same counts; the docs now name the commit, positions and engine builds of that run.
 - For contributors: `docs/engines.md` now says which component judges a move (the selected analysis engine) and what the two classical evaluations, Stockfish 11's factor table and the factor module, are used for.
 
+### Removed
+
+- The piece sets **California**, **Maestro** and **Staunty** are gone, because their licence forbids commercial use, so they can't be part of free software that anyone may sell. If you had chosen one, your boards now show **Satin Wood Staunton** and keep their colours; the other fourteen sets are in **Settings → Chessboard** ([user guide](docs/user-guide.md#board-appearance), [licence manifest](docs/licence-manifest.md)).
+
 ### Fixed
 
 - The transfer test is withdrawn, because its positions could not show whether training carries over: three of the six were lost whatever you played and two were won with every move. Reaching the mastery threshold no longer adds one, and one you had not answered no longer takes a place in Daily Training. Results you already have are kept and still restore, and the transfer report says they are not valid evidence ([user guide](docs/user-guide.md#transfer-measurement)).

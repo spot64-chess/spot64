@@ -281,7 +281,7 @@ def test_lists_every_shipped_part_with_its_licence_version_and_digest(root: Path
     assert named(document, "fsrs")["licenses"] == [{"license": {"name": "MIT License"}}]
     assert named(document, "serde")["hashes"] == [{"alg": "SHA-256", "content": "9" * 64}]
     assert named(document, "@tauri-apps/api")["purl"] == "pkg:npm/%40tauri-apps/api@2.12.4"
-    assert named(document, "California pieces")["licenses"] == [{"expression": "CC-BY-NC-SA-4.0"}]
+    assert named(document, "Firi pieces")["licenses"] == [{"expression": "CC-BY-4.0"}]
     stockfish = named(document, "Stockfish")
     binary = root / components.RESOURCES / "stockfish" / "stockfish"
     assert stockfish["hashes"] == [
@@ -729,6 +729,10 @@ def test_lists_every_piece_set_the_web_client_ships() -> None:
         if pattern.startswith("pieces/")
     }
     assert sets <= listed
+
+
+def test_lists_no_asset_with_a_non_commercial_licence() -> None:
+    assert not [name for name, licence, _ in components.ASSETS if "-NC" in licence]
 
 
 def test_refuses_a_listed_asset_the_build_does_not_ship(root: Path) -> None:
