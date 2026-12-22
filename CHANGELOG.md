@@ -223,6 +223,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Game review: key moments name moves the way players write them (exd4, not e3d4) and name a better move only when **Retry this moment** accepts it, **Explain lines** names the side that gives checkmate and gives a quiet move's score against line 1, and each explanation's line label no longer covers the start of its text. Lessons stored before this change keep their old text.
 - The Play board before a game now has squares of whole pixels, so its pieces sit in the centre of their squares in the desktop window, and the Satin Wood Staunton White pieces have a darker outline that stands out on both squares of the green board.
 - For contributors: the engine compatibility and comparison benchmarks now record a run identity and refuse to resume a run when the code, configuration, profile, engine binary or network changed.
+- The README says that its mistake figures come from exactly 200 games, and no longer gives them as the reason why pins are hidden: an earlier check hid them.
 
 ## [0.3.0] - 2026-12-09
 
