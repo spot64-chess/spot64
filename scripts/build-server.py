@@ -810,8 +810,8 @@ def clean_frozen_metadata(server: Path) -> None:
     """Drop the install records that describe the build machine from the frozen copy.
 
     Our own packages lose their editable-install records. A third-party RECORD loses only the
-    rows of files outside the package folder: the command-line scripts, which the app doesn't
-    have and whose hashes depend on the checkout path. The rest of the metadata, including
+    rows of files outside the package folder, such as command-line scripts: the app doesn't have
+    them, and a script's hash depends on the checkout path. The rest of the metadata, including
     licence and version information, stays as it is.
     """
     for name in ("spot64", "chess_lesson_spec"):
