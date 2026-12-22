@@ -1,6 +1,6 @@
 # Real-game diagnosis measurement
 
-This report measures engine-derived diagnosis agreement, not independent coach review or teaching efficacy. Commit IDs cited for original40 and fresh80 refer to the project's private provenance record.
+This report measures engine-derived diagnosis agreement, not independent coach review or teaching efficacy. Every measurement on this page used Stockfish 19, which Spot64 does not ship; [the gate on the shipped engines](engine-gate.md) is measured separately. Commit IDs cited for original40 and fresh80 refer to the project's private provenance record.
 
 ## Method
 
