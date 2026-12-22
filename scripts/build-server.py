@@ -28,6 +28,7 @@ import tarfile
 import time
 import tomllib
 import urllib.request
+import zipfile
 from pathlib import Path
 from typing import Any, BinaryIO, NamedTuple
 
@@ -456,10 +457,14 @@ def build_caissa(target: BuildPlatform, engine: Path, source: Path) -> None:
         "VERSION=2.0",
         f"EVALFILE=../data/neuralNets/{CAISSA_NETWORK}",
     ]
+    # The makefile's FLAGS ask for debug information (-g1), which holds the build's paths.
+    # LIBS comes after FLAGS on the compiler's command line, so -g0 there wins.
+    libraries = "-lpthread -g0"
     if sys.platform == "win32":
         # The makefile links MinGW builds statically; a GUI subsystem keeps the
         # child windowless while its CRT still receives the UCI pipes.
-        command.append("LIBS=-pthread -Wl,--subsystem,windows")
+        libraries = "-pthread -Wl,--subsystem,windows -g0"
+    command.append(f"LIBS={libraries}")
     if target.cxx == "clang++":
         makefile = (tree / "src" / "makefile").read_text(encoding="utf-8")
         match = re.search(r"^FLAGS = (.*)$", makefile, re.MULTILINE)
@@ -802,15 +807,30 @@ def rust_notices() -> Path:
 
 
 def clean_frozen_metadata(server: Path) -> None:
-    """Drop only editable-install metadata of our own packages from the frozen copy.
+    """Drop the install records that describe the build machine from the frozen copy.
 
-    RECORD describes the installed wheel, not the frozen application's files. Keep third-party
-    metadata, including licence and version information, untouched.
+    Our own packages lose their editable-install records. A third-party RECORD loses only the
+    rows of files outside the package folder, such as command-line scripts: the app doesn't have
+    them, and a script's hash depends on the checkout path. The rest of the metadata, including
+    licence and version information, stays as it is.
     """
     for name in ("spot64", "chess_lesson_spec"):
         for metadata in (server / "_internal").glob(f"{name}-*.dist-info"):
             for file in ("RECORD", "direct_url.json", "uv_cache.json"):
                 (metadata / file).unlink(missing_ok=True)
+    for record in (server / "_internal").glob("*.dist-info/RECORD"):
+        rows = record.read_bytes().splitlines(keepends=True)
+        record.write_bytes(b"".join(row for row in rows if not row.startswith(b"../")))
+
+
+def sort_base_library(server: Path) -> None:
+    """Order base_library.zip by name: PyInstaller's own order can change between builds."""
+    library = server / "_internal" / "base_library.zip"
+    with zipfile.ZipFile(library) as archive:
+        entries = [(info, archive.read(info)) for info in archive.infolist()]
+    with zipfile.ZipFile(library, "w") as archive:
+        for info, content in sorted(entries, key=lambda entry: entry[0].filename):
+            archive.writestr(info, content)
 
 
 def main() -> None:
@@ -860,6 +880,7 @@ def main() -> None:
         shutil.rmtree(RESOURCES / name, ignore_errors=True)
     shutil.copytree(ROOT / "dist" / "spot64-server", RESOURCES / "spot64-server")
     clean_frozen_metadata(RESOURCES / "spot64-server")
+    sort_base_library(RESOURCES / "spot64-server")
     for engine_name, names in staged.items():
         engine_resources = RESOURCES / (
             "stockfish" if engine_name == "stockfish11" else engine_name

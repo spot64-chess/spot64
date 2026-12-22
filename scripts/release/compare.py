@@ -15,54 +15,56 @@ import hashlib
 import sys
 from pathlib import Path, PurePosixPath
 
-# Known ways a rebuild differs from the release, first match wins: the reason, the paths whose
-# bytes it may change, and the paths it may also leave on one side only (a code signature, an
-# interpreter licence file). A pattern matches the end of a path, one name per segment: `*`
-# never spans a `/`. Any other difference, and any change to a symlink, is unexplained.
-EXCEPTIONS: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
+# Known ways a rebuild differs from the release, first match wins: the reason and the paths
+# whose bytes it may change. With the release's tools (docs/release-testing.md) a rebuild has
+# no difference at all, at any checkout path; these come from another compiler, SDK or set of
+# system packages. A pattern matches the end of a path, one name per segment: `*` never spans a
+# `/`. Any other difference, a file on one side only and any change to a symlink is unexplained.
+EXCEPTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
-        "signature: the code signature or update signature covers the signed bytes",
-        ("_CodeSignature/*", "*.sig"),
-        ("_CodeSignature/CodeResources",),
+        "signature: covers the digests of the files below",
+        ("Contents/_CodeSignature/CodeResources",),
     ),
     (
-        "interpreter build: the CPython build uv installed; identical only with the build "
-        "the component list names",
-        ("libpython3.*", "python3*.dll", "notices/python/components/LICENSE.*.txt"),
-        ("notices/python/components/LICENSE.*.txt",),
+        "native code: built by the build machine's compiler and SDK",
+        tuple(
+            f"{program}{suffix}"
+            for program in (
+                "stockfish/stockfish",
+                "stockfish/stockfish11",
+                "caissa/caissa",
+                "arasan/arasan",
+            )
+            for suffix in ("", ".exe")
+        )
+        + ("Contents/MacOS/spot64-desktop", "usr/bin/spot64-desktop", "spot64-desktop.exe"),
     ),
     (
-        "build metadata: written with the build machine's paths and times",
+        "macOS signing: PyInstaller signs these again with the build machine's tools",
         (
-            "*.dist-info/RECORD",
-            "*.dist-info/direct_url.json",
-            "*.dist-info/uv_cache.json",
-            "base_library.zip",
-            "notices/rust-licenses.json",
+            "Contents/Resources/spot64-server/spot64-server",
+            "_internal/libpython3.*.dylib",
+            "*-darwin.so",
         ),
-        (),
     ),
     (
-        "native code: built, linked or re-signed on the build machine (compiler, SDK, "
-        "checkout path, PyInstaller's ad-hoc signing); identical only with the same toolchain "
-        "and path",
+        "system library: copied from the build machine's packages or Windows SDK",
         (
-            "MacOS/*",
-            "usr/bin/*",
-            "AppRun",
-            "*.dylib",
-            "*.so",
-            "*.so.*",
-            "*.pyd",
-            "*.dll",
-            "*.exe",
-            "spot64-server/spot64-server",
-            "stockfish/stockfish",
-            "stockfish/stockfish11",
-            "caissa/caissa",
-            "arasan/arasan",
+            "_internal/libgcc_s.so.*",
+            "_internal/libstdc++.so.*",
+            "usr/lib/*.so",
+            "usr/lib/*.so.*",
+            "usr/lib/gdk-pixbuf-2.0/*/loaders/*.so",
+            "usr/lib/gio/modules/*.so",
+            "usr/lib/gtk-3.0/*/immodules/*.so",
+            "usr/lib/gtk-3.0/*/printbackends/*.so",
+            "usr/lib/*/webkit2gtk-4.1/*",
+            "usr/lib/*/webkit2gtk-4.1/injected-bundle/*.so",
+            "_internal/api-ms-win-*.dll",
+            "_internal/ucrtbase.dll",
+            "_internal/MSVCP140.dll",
+            "_internal/VCRUNTIME140*.dll",
         ),
-        (),
     ),
 )
 
@@ -79,15 +81,12 @@ def digests(root: Path) -> dict[str, str]:
     return files
 
 
-def matches(path: str, patterns: tuple[str, ...]) -> bool:
-    return any(PurePosixPath(path).match(pattern) for pattern in patterns)
-
-
 def reason(path: str, kind: str) -> str | None:
     """The known exception a difference of a regular file falls under, if any."""
-    for text, patterns, one_sided in EXCEPTIONS:
-        if matches(path, patterns):
-            return text if kind == "different" or matches(path, one_sided) else None
+    if kind == "different":
+        for text, patterns in EXCEPTIONS:
+            if any(PurePosixPath(path).match(pattern) for pattern in patterns):
+                return text
     return None
 
 

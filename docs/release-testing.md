@@ -184,7 +184,7 @@ gh attestation verify Spot64_X.Y.Z_aarch64.dmg -R spot64-chess/spot64 \
 
 A rebuild checks that a release contains what its tag's source builds. The goal ([#163](https://github.com/spot64-chess/spot64/issues/163), decision (a)) is identical *unsigned* contents: the rebuilt app's files hash the same as the release's, and every known difference is listed. Installer bytes are not compared; DMG, NSIS and AppImage packaging and signing are not deterministic.
 
-Today a rebuild on another machine matches the files that don't depend on the build machine. Rebuilding `v0.3.0-preview.20261206.1` on a Mac matched 502 of the release's 536 app files; `scripts/release/compare.py` explains the rest. [#170](https://github.com/spot64-chess/spot64/issues/170) tracks making more of them match.
+With the release's tools, a rebuild has the same files, byte for byte, whatever folder it is built in. Two rebuilds at different paths on GitHub's runners matched completely on macOS (675 files), Windows (764) and Linux (1,074). A rebuild with another compiler or SDK differs only in the native files listed below: 17 of 675 on a Mac with Xcode 27.3 against a runner's Xcode 16.4 ([#170](https://github.com/spot64-chess/spot64/issues/170)).
 
 **1. Use the release's tools.** The Release workflow (`.github/workflows/release.yml`) builds on GitHub's `macos-15`, `windows-latest` and `ubuntu-22.04` runners with:
 
@@ -214,7 +214,7 @@ uv run --no-sync python scripts/build-server.py
 pnpm --dir apps/spot64-desktop tauri build --ci --config src-tauri/tauri.bundle.conf.json --bundles app
 ```
 
-The shared build settings choose the packaging Python patch, derive `SOURCE_DATE_EPOCH` from the selected commit (before Preview stamping), set `PYTHONHASHSEED=0`, and remap checkout and Cargo-home paths in Rust code. PyInstaller honors the epoch for its Windows PE timestamp; its base-library zip already uses a fixed entry timestamp. For old tags before this script was introduced, skip the `source` line and use the historical toolchain. The frozen copy omits the two local packages' editable-install records and normalizes the cargo-about report's checkout and registry paths, while retaining package versions, source identities and licence texts. Third-party metadata is kept.
+The shared build settings choose the packaging Python patch, derive `SOURCE_DATE_EPOCH` from the selected commit (before Preview stamping), set `PYTHONHASHSEED=0`, remap checkout and Cargo-home paths in Rust code, and tell the linker to leave out the time (Windows) and the object files' paths (macOS). PyInstaller honors the epoch for its Windows PE timestamp; its base-library zip has fixed entry timestamps, and `scripts/build-server.py` sorts its entries. Caissa is built without debug information, which would hold the checkout path. For old tags before this script was introduced, skip the `source` line and use the historical toolchain. The frozen copy omits the two local packages' editable-install records and normalizes the cargo-about report's checkout and registry paths, while retaining package versions, source identities and licence texts. Third-party metadata is kept, except the `RECORD` rows of files outside the package folder, such as command-line scripts, which the app doesn't have.
 
 **3. Compare the component lists.** `uv run --no-sync python scripts/release/components.py <platform> rebuilt-list` writes the rebuild's list. Its components, versions and licences must equal the release's. Only digests of native files may differ, for the reasons below, and so may CPython's parts and, on Linux, the system packages' versions when the rebuild's interpreter or packages aren't the release's:
 
@@ -238,17 +238,17 @@ uv run --no-sync python scripts/release/compare.py released/Spot64.app \
   apps/spot64-desktop/src-tauri/target/release/bundle/macos/Spot64.app
 ```
 
-It prints every file that differs or exists on one side only, with its reason, then a count. A known difference may change a file's bytes; only the macOS code signature (`_CodeSignature/CodeResources`) and the interpreter's licence files (`notices/python/components/LICENSE.*.txt`) may also be missing or extra, and a symlink must point at the same target. In the patterns below, `*` stands for part of one file or folder name. It exits 0 when every difference is a known one, and 1 when any is not: report that as a `bug` with the release, platform and the files it names.
+It prints every file that differs or exists on one side only, with its reason, then a count. A known difference may only change a file's bytes: a missing or extra file, or a symlink to another target, is never one. In the patterns below, `*` stands for part of one file or folder name. It exits 0 when every difference is a known one, and 1 when any is not: report that as a `bug` with the release, platform and the files it names. Use the script from the release's own tag, because older releases have more known differences.
 
-**Known differences** (the list in `scripts/release/compare.py`):
+**Known differences** (the list in `scripts/release/compare.py`), when the rebuild's compiler, SDK or system packages aren't the release's:
 
 | Difference | Files | Why |
 |---|---|---|
-| Signatures | `_CodeSignature/*`, `*.sig` | A signature covers the signed bytes, and the release's update signatures need the private key. |
-| Interpreter build | `libpython3.*`, `python3*.dll`, the interpreter's licence files | Matches only with the exact CPython build the component list names. uv picks the build for a version, so another uv release can install another build or patch release. |
-| Build metadata | `*.dist-info/RECORD`, `direct_url.json`, `uv_cache.json`, `base_library.zip`, `notices/rust-licenses.json` | Written with the build machine's checkout path, cargo home and times. |
-| Native code | the desktop binary, the frozen server's executable, the engines, `*.dylib`, `*.so`, `*.pyd`, `*.dll`, `*.exe`, the AppImage's `AppRun` and bundled libraries | Built, linked or ad-hoc signed by the build machine's compiler, SDK and system packages, at its checkout path; PyInstaller also re-signs the libraries it collects on macOS. They match only with the same tools, packages and path. |
+| Native code | the desktop program and the engines | Built by the build machine's compiler and SDK. |
+| macOS signing | the frozen server's program, `libpython3.*.dylib`, `*-darwin.so` | PyInstaller signs them again with the build machine's tools. |
+| Signature | `_CodeSignature/CodeResources` | Covers the digests of the files above. |
+| System libraries | the AppImage's GTK, WebKit and other system libraries, `libgcc_s` and `libstdc++`; on Windows `ucrtbase.dll`, `api-ms-win-*.dll`, `MSVCP140.dll` and `VCRUNTIME140*.dll` | Copied from the build machine's packages or Windows SDK. |
 
-The exceptions above describe previously observed differences, including older unpinned releases. The normalized metadata and remapped paths should reduce them; only measured, same-source clean rebuilds can establish which exceptions are no longer necessary. Record the actual component toolchain properties and every residual differing path alongside the comparison, rather than assuming that different compilers or SDKs produce identical native code.
+The component list's `metadata.properties` records the release's compiler, SDK and runner image, so you can tell whether a difference can have this cause. **A known difference is not a checked one:** the script can't tell a harmless change in these files from a harmful one. With the release's own tools there should be none, so to check these files too, rebuild on the runner image the component list names and expect `0 known exceptions`.
 
-Everything else must match: the notices, the engines' networks, the tablebases, and the Python packages' metadata and licence files. The web client and the server's Python code are inside the desktop binary and the server's executable, so they are compared through the component list in step 3.
+Everything else must match: the notices, the engines' networks, the tablebases, the Python interpreter and packages (apart from the signing above), and their metadata and licence files. The web client and the server's Python code are inside the desktop program and the server's program. The component list in step 3 names their parts but doesn't compare their code.

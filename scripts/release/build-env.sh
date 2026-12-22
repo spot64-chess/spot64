@@ -10,6 +10,7 @@ export SOURCE_DATE_EPOCH
 # checkout or Cargo-home paths on spaces. Keep any flags the caller already supplied.
 CARGO_ENCODED_RUSTFLAGS=$(uv run --no-project --python-preference only-managed python -c '
 import os
+import sys
 from pathlib import Path
 
 root = Path.cwd().resolve()
@@ -17,6 +18,11 @@ cargo_home = Path(os.environ.get("CARGO_HOME", str(Path.home() / ".cargo"))).res
 encoded = os.environ.get("CARGO_ENCODED_RUSTFLAGS")
 flags = encoded.split("\x1f") if encoded else os.environ.get("RUSTFLAGS", "").split()
 flags.extend([f"--remap-path-prefix={root}=/spot64", f"--remap-path-prefix={cargo_home}=/cargo"])
+# The linkers otherwise put the time (Windows) or the object files paths (macOS) into the
+# desktop program, or into the identifier they give it.
+linker = {"win32": "/Brepro", "darwin": "-Wl,-S"}.get(sys.platform)
+if linker:
+    flags.append(f"-Clink-arg={linker}")
 print("\x1f".join(flags), end="")
 ') || return
 export CARGO_ENCODED_RUSTFLAGS
