@@ -79,6 +79,13 @@ Each move in `GET /v1/games/{game_id}/review` has an `exact` field with `before`
 
 For the verdict, both claimable outcomes count as draws with best play: a player who would lose can save the draw by claiming it. The `before` and `after` outcomes still distinguish a claimable draw from an outright draw. An unchanged result is `kept`, a better one is `improved`, and a worse one is `win_to_draw`, `draw_to_loss` or `win_to_loss`. In particular, giving the defender a draw claim changes a win to a draw for the verdict, even if the defender did not claim it in the game.
 
+When the exact result and the engine's band disagree, the move panel says so in one sentence:
+
+- the move gave away a win or a draw, and the engine rated it sound or only an inaccuracy;
+- the move kept the result, and the engine rated it a mistake or a blunder.
+
+Other pairs get no sentence. A mistake or a blunder that gave away the result agrees with the tables, and an inaccuracy that kept it is only a small drop in the engine's estimate. An unscored move has no estimate to compare.
+
 Review computes this field on read. It describes what the tables prove about the positions, not how the game was adjudicated. It does not change stored scores, move bands, accuracy, band counts or reports.
 
 ## Online lookup

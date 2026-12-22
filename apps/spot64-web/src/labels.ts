@@ -26,7 +26,7 @@ export function exactReviewDisagreement(exact: ReviewExact, band: GameMoveReview
   if (exact.verdict === 'kept' && (band === 'mistake' || band === 'blunder')) {
     return `The endgame tables show this move kept the result; the engine's estimate rated it a ${band === 'mistake' ? 'mistake' : 'blunder'}.`;
   }
-  if (band !== 'sound') return null;
+  if (band !== 'sound' && band !== 'inaccuracy') return null;
   const change = exact.verdict === 'win_to_draw'
     ? exact.after.outcome === 'win_but_claimable_draw'
       ? 'let the defender claim a draw under the fifty-move rule'
@@ -34,7 +34,7 @@ export function exactReviewDisagreement(exact: ReviewExact, band: GameMoveReview
     : exact.verdict === 'draw_to_loss' ? 'gave away the draw'
       : exact.verdict === 'win_to_loss' ? 'turned a win into a loss'
         : null;
-  return change ? `The endgame tables show this move ${change}; the engine's estimate rated it sound.` : null;
+  return change ? `The endgame tables show this move ${change}; the engine's estimate rated it ${band === 'sound' ? 'sound' : 'only an inaccuracy'}.` : null;
 }
 
 export const FOUNDATIONS_TITLE = 'Foundations';
