@@ -160,6 +160,20 @@ async def test_live_launcher_hashes_the_running_binary_and_its_network(tmp_path:
     }
 
 
+def test_a_rebuild_names_the_network_like_the_stored_record() -> None:
+    """Otherwise it could never reproduce the tracked file."""
+    with CONFIG.open("rb") as stream:
+        live = tomllib.load(stream)["positions"]["live"]
+    stored = json.loads((ROOT / live["file"]).read_text(encoding="utf-8"))["engine"]["network"]
+    [(name, digest)] = stored.items()
+    identity = {
+        "options": {"EvalFile": f"/engines/{name}", "Hash": 64},
+        "network": json.dumps({"EvalFile": digest}),
+    }
+    assert build_positions_live._network_files(identity) == stored
+    assert build_positions_live._network_files({"options": {}, "network": None}) == {}
+
+
 def test_the_report_creates_its_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     with CONFIG.open("rb") as stream:
         live = tomllib.load(stream)["positions"]["live"]

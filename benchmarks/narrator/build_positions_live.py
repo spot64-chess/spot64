@@ -257,6 +257,12 @@ async def _game_positions(
     return list(await asyncio.gather(*(one(reference) for reference in references)))
 
 
+def _network_files(identity: dict[str, Any]) -> dict[str, str]:
+    """Digests by network file, as the stored record names them, not by UCI option."""
+    digests = json.loads(identity["network"] or "{}")
+    return {Path(identity["options"][option]).name: digest for option, digest in digests.items()}
+
+
 def _sha256(path: Path) -> str:
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
@@ -283,7 +289,6 @@ async def build(config_path: Path) -> Path:
     inner = _PositionEngine(StockfishConfig.from_profile(profile), binary)
     identity = await inner.analysis_identity()
     adapter = _BoundedAdapter(inner, budgets["concurrency"], identity)
-    network = json.loads(identity["network"] or "{}")
     reference_path = REPO_ROOT / spec["reference"]
     references = json.loads(reference_path.read_text(encoding="utf-8"))["positions"]
     by_game: dict[tuple[str, str], list[dict[str, Any]]] = {}
@@ -321,7 +326,7 @@ async def build(config_path: Path) -> Path:
                     "id_name": identity.get("engine_name"),
                     "binary": spec["engine_binary"],
                     "binary_sha256": identity["engine_version"].removeprefix("sha256:"),
-                    "network": network,
+                    "network": _network_files(identity),
                     "threads": profile.threads,
                     "hash_mb": profile.hash_size,
                     "options": dict(profile.options),
