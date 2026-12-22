@@ -133,13 +133,15 @@ function DesktopEndgameTables() {
   const installed = state.installed;
   const fivePieceStatus = installed.complete ? 'installed'
     : installed.files_on_disk > 0 ? `incomplete (${installed.materials_covered} of ${installed.materials_total} endings)` : 'not installed';
+  // Files that already passed the check are not downloaded again.
+  const remaining = Math.max(1, Math.round((state.bytes_total - state.bytes_done) / (1024 * 1024)));
   const speed = state.bytes_per_second;
   const progress = `${state.files_done} of ${state.files_total} files · ${megabytes(state.bytes_done)} of ${megabytes(state.bytes_total)}${speed ? ` · ${megabytes(speed)}/s` : ''}`;
 
   return <div className="settings-stack" ref={controls}>
     <StatusLine>Positions with 5 pieces: {fivePieceStatus}.</StatusLine>
     {installed.files_on_disk > 0 ? <p>Space used: {megabytes(installed.bytes_on_disk)}.</p> : null}
-    {!installed.complete && !running ? <p>Download size: {Math.round(state.bytes_total / (1024 * 1024))} MiB. Leave a little extra free disk space.</p> : null}
+    {!installed.complete && !running ? <p>{state.bytes_done > 0 ? 'Left to download' : 'Download size'}: {remaining} MiB. Leave a little extra free disk space.</p> : null}
     {installed.rejected_files.length > 0 ? <p>Some files did not pass the check and are not used.</p> : null}
     {running ? <>
       <ProgressBar label="Downloading tables" value={state.bytes_done} max={state.bytes_total} valueText={progress} />
