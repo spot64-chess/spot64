@@ -70,7 +70,7 @@ python_static() {
   uv run ruff format --check .
 
   echo "== python: mypy --strict =="
-  uv run mypy --strict src/
+  uv run mypy --strict src/ benchmarks/
 
   echo "== python: package layers =="
   uv run lint-imports
