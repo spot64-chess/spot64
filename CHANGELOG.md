@@ -74,6 +74,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- The piece sets **California**, **Maestro** and **Staunty** are gone, because their licence forbids commercial use, so they can't be part of free software that anyone may sell. If you had chosen one, your boards now show **Satin Wood Staunton** and keep their colours; the other fourteen sets are in **Settings → Chessboard** ([user guide](docs/user-guide.md#board-appearance), [licence manifest](docs/licence-manifest.md)).
 - The [roadmap](docs/ROADMAP.md) is now version 3, revised after an outside review: error rates in your games, the mastery map and blind transfer tests come sooner, and bulk import, external plugins and the stable local API come later. It gains four features: an independent blind review of diagnoses, clearer diagnosis names and coverage, exact endgame mistakes, and a signed Windows installer.
 - **Foundations** shows how many of its positions the engine has checked while it prepares them, and opens faster when you have many analysed games ([user guide](docs/user-guide.md#study-the-foundations)).
 - For contributors, the Python static checks type-check `benchmarks/` with `mypy --strict` as well as `src/`, so a change that breaks a benchmark's call into `spot64` fails before review.
