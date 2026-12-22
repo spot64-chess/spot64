@@ -134,6 +134,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - For contributors: the Stockfish 11 factor comparison and the engine trace cross-check ran again on Linux and gave the same counts; the docs now name the commit, positions and engine builds of that run.
 - For contributors: `docs/engines.md` now says which component judges a move (the selected analysis engine) and what the two classical evaluations, Stockfish 11's factor table and the factor module, are used for.
 - A mistake found by an engine that hasn't passed Spot64's accuracy check for that kind of mistake now says **(provisional)** after its name. Stockfish 18 and Caissa 2.0, the analysis engines Spot64 comes with, passed for every kind, so it appears only with another engine, or for an old analysis that doesn't say which engine made it ([user guide](docs/user-guide.md#when-a-mistake-says-provisional)).
+- **Profile → Your skills** says how often each kind of mistake happens in 100 of your moves, with a likely range, in place of the number of games it was seen in. Every analysed game counts by the date it was played, newer games count more, and a game imported twice counts once ([user guide](docs/user-guide.md#train-from-diagnosed-positions)).
 
 ### Removed
 
