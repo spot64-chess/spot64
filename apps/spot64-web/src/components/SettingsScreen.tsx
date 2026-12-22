@@ -6,6 +6,7 @@ import { ProgressReset } from './ProgressReset';
 import { LocalExplanationSettings } from './LocalExplanationSettings';
 import { PlayerNameSettings } from './PlayerNameSettings';
 import { CoachSharingSettings } from './CoachSharingSettings';
+import { RecordFiles } from './RecordFiles';
 import { DocumentLink, DocumentViewer } from './DocumentViewer';
 import type { BundledDocument } from './DocumentViewer';
 import { useEffect, useId, useState } from 'react';
@@ -49,7 +50,7 @@ const STONE_BOARDS = BOARD_THEMES.filter((option) => option.material === 'stone'
 const SECTIONS: [group: string, links: [label: string, id: string][]][] = [
   ['Your table', [['Appearance', 'settings-appearance'], ['Chessboard', 'settings-chessboard'], ['Moves and notation', 'settings-moves'], ['Sound and position health', 'settings-play']]],
   ['The app', [['Puzzle library', 'puzzle-library'], ['Endgame tables', 'endgame-tables'], ['Updates', 'app-updates'], ['Explanations', 'settings-explanations']]],
-  ['Your record', [['Display name', 'settings-name'], ['Share with a coach', 'settings-coach-sharing'], ['Reset learning progress', 'settings-reset'], ['Send feedback', 'settings-feedback'], ['About and licences', 'settings-about']]],
+  ['Your record', [['Display name', 'settings-name'], ['Share with a coach', 'settings-coach-sharing'], ['Save and restore your record', 'settings-record-files'], ['Reset learning progress', 'settings-reset'], ['Send feedback', 'settings-feedback'], ['About and licences', 'settings-about']]],
 ];
 
 /** Move to a section without a history entry, so Back leaves Settings. */
@@ -219,6 +220,7 @@ export function SettingsScreen() {
       <LocalExplanationSettings />
       <PlayerNameSettings />
       <CoachSharingSettings />
+      <RecordFiles />
       <ProgressReset />
       <FeedbackPanel />
       <Panel id="settings-about" tabIndex={-1} title="About and licences">

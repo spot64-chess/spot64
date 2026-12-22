@@ -1,6 +1,6 @@
 # Training record
 
-A training record is one JSON file holding a player's review schedules and the training behind them: every review, the attempt each review cites, the transfer tests schedules point at and the study sessions those attempts belong to. It is separate from the [player archive](player-archive.md), which holds everything a player owns. `GET /v1/players/{player_id}/training-record` writes it on the local server for that player, with the player's own access token, and `POST` to the same path imports it ([Import](#import)); nothing is sent anywhere else.
+A training record is one JSON file holding a player's review schedules and the training behind them: every review, the attempt each review cites, the transfer tests schedules point at and the study sessions those attempts belong to. It is separate from the [player archive](player-archive.md), which holds everything a player owns. **Settings → Save and restore your record** saves and restores it ([user guide](user-guide.md#save-and-restore-your-record)). In the API, `GET /v1/players/{player_id}/training-record` writes it on the local server for that player, with the player's own access token, and `POST` to the same path imports it ([Import](#import)); nothing is sent anywhere else.
 
 The format is named and versioned. The file this version writes is described by [`schemas/training-record.schema.json`](../schemas/training-record.schema.json) (JSON Schema, draft 2020-12), generated from the record models by `uv run python -m spot64.learning.training_record`.
 

@@ -412,6 +412,22 @@ test.describe('study, progress and settings', () => {
     });
   }
 
+  test('settings-record-files', async ({ page }, info) => {
+    await page.goto('/settings');
+    const save = async (name: string) => {
+      const [file] = await Promise.all([page.waitForEvent('download'), button(page, name).click()]);
+      return await file.path();
+    };
+    const archive = await save('Save player archive');
+    const record = await save('Save training record');
+    // The player is still here, so the archive is refused and the record has nothing to add.
+    await page.getByLabel('Restore a player archive…', { exact: true }).and(page.locator('input')).setInputFiles(archive);
+    await shows(page, 'This player is already in Spot64');
+    await page.getByLabel('Restore a training record…', { exact: true }).and(page.locator('input')).setInputFiles(record);
+    await shows(page, 'Nothing to add');
+    await photograph(page, info, 'settings-record-files', page.getByRole('region', { name: 'Save and restore your record' }));
+  });
+
   test('explorer-family', async ({ page }, info) => {
     await page.goto('/explorer');
     await shows(page, 'Families');
