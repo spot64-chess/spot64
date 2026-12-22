@@ -117,6 +117,8 @@ Puzzle catalogs are imported explicitly through `spot64-cli puzzles import`, or 
 
 Onboarding maps declared experience to an overridable bot suggestion, not measured strength. Puzzle rating and Stockfish level/policy result cohorts remain separate. Recurring patterns project retained trusted evidence, and the API marks a diagnosis `provisional` when the engine behind its evidence has no passing gate for that type ([engines](engines.md#which-engines-diagnoses-are-measured)). Mistake rates come from the same pass over saved searches as the comparison before and after practice, read each game once, weigh it by its age (90-day decay) and give a Poisson interval (`learning/mistake_rates.py`), while habit outcome writers record qualifying solves and bounded pattern-target awards. Reads do not mint habit rewards. Puzzle hints are server-tracked; lesson zero-hint status is app-reported. Goals, calendar streaks and targets grant no rating or mastery bonus. See the [user guide](user-guide.md#daily-goals-and-tracked-pattern-evidence) for qualification and coverage limits.
 
+Profile's [What you know](user-guide.md#what-you-know) joins the existing game rates to concept links and reads first verified lesson answers, first finished puzzle runs and verified move credits separately. It writes nothing; old skill rows and player archives keep their existing meaning.
+
 ## Authorization and privacy
 
 Player identities receive bearer tokens. Player-reachable game, play-session, position, analysis-job, and lesson-attempt routes resolve the authenticated player before returning or changing owned data. Missing, malformed, ownerless, and non-owned resources intentionally share an undisclosing not-found response.
