@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -53,6 +54,33 @@ def _git(*args: str, cwd: Path = ROOT) -> str:
     ).stdout.strip()
 
 
+def _run_release_test(checkout: Path, plugins: Path, test: str, capture: Path) -> list[str]:
+    """Run a release's test in its own environment; the names of the tests that failed.
+
+    The plugin writes the first exported archive to ``capture`` as soon as it is exported,
+    so a test that fails later, on what the old release made of it, still leaves one.
+    """
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key not in {"VIRTUAL_ENV", "PYTHONPATH"} and not key.startswith("SPOT64_")
+    }
+    env |= {"PYTHONPATH": str(plugins), "SPOT64_ARCHIVE_FIXTURE": str(capture)}
+    options = ["-q", "-rfE", "-p", "no:cacheprovider", "-p", PLUGIN.stem]
+    run = subprocess.run(
+        ["uv", "run", "--frozen", "--quiet", "pytest", *options, test],
+        cwd=checkout,
+        env=env,
+        check=False,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    # 1 means that tests ran and some failed; anything else says nothing about the archive.
+    if run.returncode not in {0, 1}:
+        raise RuntimeError(f"pytest {test} stopped with exit code {run.returncode}:\n{run.stdout}")
+    return re.findall(r"^(?:FAILED|ERROR) (.+?)(?: - .*)?$", run.stdout, re.MULTILINE)
+
+
 def record_release(release: str) -> list[Path]:
     tag = f"v{release}"
     commit = _git("rev-parse", f"{tag}^{{commit}}")
@@ -73,33 +101,14 @@ def record_release(release: str) -> list[Path]:
                     continue
                 capture = Path(scratch) / "capture.json"
                 capture.unlink(missing_ok=True)
-                env = {
-                    key: value
-                    for key, value in os.environ.items()
-                    if key not in {"VIRTUAL_ENV", "PYTHONPATH"} and not key.startswith("SPOT64_")
-                }
-                env |= {"PYTHONPATH": str(plugins), "SPOT64_ARCHIVE_FIXTURE": str(capture)}
-                subprocess.run(
-                    [
-                        "uv",
-                        "run",
-                        "--frozen",
-                        "--quiet",
-                        "pytest",
-                        "-q",
-                        "-p",
-                        "no:cacheprovider",
-                        "-p",
-                        PLUGIN.stem,
-                        test,
-                    ],
-                    cwd=checkout,
-                    env=env,
-                    check=True,
-                    stdout=subprocess.DEVNULL,
-                )
+                failed = _run_release_test(checkout, plugins, test, capture)
                 if not capture.exists():
-                    raise RuntimeError(f"{tag} {test} exported no player archive")
+                    raise RuntimeError(
+                        f"{tag} {test} exported no player archive"
+                        + "".join(f"\n  failed: {name}" for name in failed)
+                    )
+                for name in failed:
+                    print(f"{tag} {name} failed; kept the archive it exported", file=sys.stderr)
                 record = json.loads(capture.read_text(encoding="utf-8"))
                 fixture = staged / f"{Path(test_file).stem}.json"
                 fixture.write_text(
