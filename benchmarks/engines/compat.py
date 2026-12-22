@@ -56,7 +56,7 @@ import threading
 import time
 import tomllib
 from collections.abc import Awaitable, Callable, Iterator
-from contextlib import contextmanager, nullcontext
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -409,16 +409,16 @@ def recorded_searches() -> Iterator[list[EngineAnalysis]]:
     original = EngineAnalysis.__dict__["from_search"]
     searched: list[EngineAnalysis] = []
 
-    def record(cls: type[EngineAnalysis], board: chess.Board, **fields: Any) -> EngineAnalysis:
+    def record(cls: type[EngineAnalysis], /, board: chess.Board, **fields: Any) -> EngineAnalysis:
         analysis: EngineAnalysis = original.__func__(cls, board, **fields)
         searched.append(analysis)
         return analysis
 
     try:
-        EngineAnalysis.from_search = classmethod(record)
+        EngineAnalysis.from_search = classmethod(record)  # type: ignore[method-assign, assignment]
         yield searched
     finally:
-        EngineAnalysis.from_search = original
+        EngineAnalysis.from_search = original  # type: ignore[method-assign]
         _recording.release()
 
 
@@ -449,10 +449,11 @@ async def run_feature(run: EngineRun, name: str) -> dict[str, Any]:
     run.returned = []
     started = time.monotonic()
     checked = name not in MOVE_ONLY_FEATURES
-    with (
-        recorded_searches() if checked else nullcontext([]) as searched,
-        unreadable_pvs() if checked else nullcontext([]) as dropped,
-    ):
+    searches: AbstractContextManager[list[EngineAnalysis]] = (
+        recorded_searches() if checked else nullcontext([])
+    )
+    pvs: AbstractContextManager[list[str]] = unreadable_pvs() if checked else nullcontext([])
+    with searches as searched, pvs as dropped:
         try:
             detail = await run.feature(name)()
         except EngineCapabilityError as error:
