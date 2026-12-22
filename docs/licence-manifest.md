@@ -4,7 +4,7 @@ This page says which licence covers each kind of file Spot64 ships, and what you
 
 Spot64 as a whole is licensed under the [GNU General Public License v3.0](../LICENSE). An asset below keeps its own licence, inside Spot64 and outside it.
 
-**Three piece sets are for non-commercial use only:** California, Maestro and Staunty. To sell a copy of Spot64, or use it commercially in another way that their licence doesn't allow, remove those three folders first. Picking another set in Settings is not enough, because the files are still in the copy.
+No file below is limited to non-commercial use, and a test fails when one is added with such a licence.
 
 The bundled engines, fonts, artwork and data are in the desktop installers and the Docker image. `tests/unit/test_licence_manifest.py` fails when a bundled file or engine has no row here ([Adding an asset](#adding-an-asset)).
 
@@ -49,7 +49,7 @@ Each engine is a separate program that Spot64 starts. Its source archive and lic
 
 ## Piece artwork
 
-`pieces/NOTICE.txt` names every author, source and change, and `pieces/UPSTREAM-COPYING.txt` is a copy of the Lichess licence list. Keep both with the pieces.
+`pieces/NOTICE.txt` names every author, source and change, and `pieces/UPSTREAM-COPYING.txt` is a copy of the Lichess licence list, which also names work that Spot64 doesn't include. Keep both with the pieces.
 
 | Files | Asset | Licence | What you must do | Full text |
 |---|---|---|---|---|
@@ -57,7 +57,6 @@ Each engine is a separate program that Spot64 starts. Its source archive and lic
 | `apps/spot64-web/public/pieces/cburnett/*`, `apps/spot64-web/public/pieces/wood/*`, `apps/spot64-web/public/pieces/figurines/*` | Classic black and white by Colin M.L. Burnett, and Spot64's Wooden Staunton and notation figurines made from it | GPL-2.0-or-later | Keep the notices, say what you changed, and pass on the licence and the SVG files | [Licence](../apps/spot64-web/public/pieces/GPL-2.0.txt) |
 | `apps/spot64-web/public/pieces/merida/*` | Merida by Armando Hernandez Marroquin | GPL-2.0-or-later | As for the row above | [Licence](../apps/spot64-web/public/pieces/GPL-2.0.txt) |
 | `apps/spot64-web/public/pieces/mpchess/*` | mpchess by Maxime Chupin | GPL-3.0-or-later | As for Spot64 | [Licence](../apps/spot64-web/public/pieces/mpchess/LICENSE.txt) |
-| `apps/spot64-web/public/pieces/california/*`, `apps/spot64-web/public/pieces/maestro/*`, `apps/spot64-web/public/pieces/staunty/*` | California by Jerry S.; Maestro and Staunty by sadsnake1 | CC-BY-NC-SA-4.0 | **Non-commercial use only.** Name the author, link the licence, say what you changed, and share changed files under the same licence | [Licence](../apps/spot64-web/public/pieces/CC-BY-NC-SA-4.0.txt) |
 | `apps/spot64-web/public/pieces/firi/*` | Firi by James Faure | CC-BY-4.0 | Name the author, link the licence and say what you changed | [Licence](../apps/spot64-web/public/pieces/CC-BY-4.0.txt) |
 | `apps/spot64-web/public/pieces/chessnut/*` | Chessnut by Alexis Luengas | Apache-2.0 | Pass on the licence, keep the notices and mark the files you changed | [Licence](../apps/spot64-web/public/pieces/chessnut/LICENSE.txt) |
 | `apps/spot64-web/public/pieces/spatial/*` | Spatial by Maurizio Monge | MIT | Keep the copyright and licence notice | [Licence](../apps/spot64-web/public/pieces/spatial/LICENSE.txt) |
@@ -96,7 +95,7 @@ Community lesson packs carry the licence their author wrote in the file. [Maia w
 
 ## Adding an asset
 
-1. Check that its licence lets Spot64 ship it, and keep the licence text beside it.
+1. Check that its licence lets Spot64 ship it and allows commercial use, and keep the licence text beside it.
 2. Add its source, version, checksum and notice to [Third-party notices](../THIRD_PARTY_NOTICES.md), and to the app's licences page (`apps/spot64-web/public/licenses.html`) if the web client serves it.
 3. Add a row here, or extend one. **Files** holds paths from the repository root in backticks, where `*` stands for any part of one name.
 

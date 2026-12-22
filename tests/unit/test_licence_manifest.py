@@ -81,6 +81,11 @@ def test_every_bundled_engine_has_a_row() -> None:
     assert programs == [[engine] for engine in builder.ENGINE_FILES]
 
 
+def test_no_asset_is_limited_to_non_commercial_use() -> None:
+    limited = [row for _, rows in _tables() for row in rows if re.search(r"\bNC\b", row["Licence"])]
+    assert not limited
+
+
 def test_every_row_names_a_licence_a_duty_and_a_text_that_exists() -> None:
     rows = [row for _, rows in _tables() for row in rows]
     assert len(rows) > 30
