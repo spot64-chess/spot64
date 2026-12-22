@@ -4,10 +4,12 @@ export type DocumentLinkAction =
   | { kind: 'open'; path: string }
   | { kind: 'outside'; address: string };
 
-/** `href` as written in the page at `page`; `origin` is the app's own. */
-export function documentLinkAction(href: string, page: string, origin: string): DocumentLinkAction {
-  const target = new URL(href, page);
-  if (target.origin !== origin) return { kind: 'outside', address: target.href };
+/** `href` as written in the page at the address `page`, which the app serves. */
+export function documentLinkAction(href: string, page: string): DocumentLinkAction {
+  const base = new URL(page);
+  const target = new URL(href, base);
+  // Not `origin`: it is "null" for the address of a custom-scheme WebView.
+  if (target.protocol !== base.protocol || target.host !== base.host) return { kind: 'outside', address: target.href };
   // The app itself: the page's way back to Spot64.
   if (target.pathname === '/' || target.pathname === '/index.html') return { kind: 'close' };
   return { kind: 'open', path: target.pathname };
