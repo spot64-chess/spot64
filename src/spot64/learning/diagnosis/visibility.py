@@ -2,17 +2,19 @@
 
 from __future__ import annotations
 
+from uuid import UUID
+
 import chess
 from chess_lesson_spec import LessonSpec
 from sqlmodel import Session
 
-from spot64.chess.analysis.models import PersistedLessonOpportunity
+from spot64.chess.analysis.models import EngineAnalysis, PersistedLessonOpportunity
 from spot64.chess.analysis.stored_lesson import read_stored_lesson
 from spot64.chess.boards import board_from
 from spot64.chess.games.models import Game
 from spot64.explanations.citations import check_saved_replays
 from spot64.explanations.sentence_evidence import SentenceEvidence
-from spot64.learning.diagnosis.trust import TRUSTED_CODES
+from spot64.learning.diagnosis.trust import TRUSTED_CODES, is_provisional
 from spot64.learning.evidence.composer import hanging_piece_proof, is_compensated_recapture
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.evidence.support import supports_saved_diagnosis
@@ -53,6 +55,25 @@ def verify_game_lesson_result(
     if played in moves:
         raise LessonVerificationError("The game move keeps the best exact endgame result")
     return moves
+
+
+def is_provisional_lesson(spec: LessonSpec, session: Session) -> bool:
+    """Whether an engine without a passing result for the diagnosis found it.
+
+    The evidence behind the diagnosis names the searches. A search whose engine is not
+    recorded, as in the oldest analyses, has no result to rest on.
+    """
+    if spec.diagnosis is None:
+        return False
+    engines = []
+    for reference in spec.diagnosis.evidence_refs:
+        evidence = session.get(Evidence, reference)
+        try:
+            search = evidence and session.get(EngineAnalysis, UUID(evidence.engine_analysis_id))
+        except ValueError:
+            search = None
+        engines.append(search.config.get("engine_name") if search else None)
+    return any(is_provisional(spec.diagnosis.primary, engine) for engine in engines)
 
 
 def visible_game_lesson(
