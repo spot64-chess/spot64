@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 from pathlib import Path
 from typing import Any, get_args
 
@@ -29,7 +30,9 @@ from spot64.learning.diagnosis.taxonomy.seeds import SEED_CODES
 from spot64.learning.diagnosis.trust import TRUSTED_CODES
 from spot64.learning.evaluation.lichess_themes import FIXTURES as THEME_SAMPLE_DIR
 
-ID_RECORD = Path(__file__).resolve().parents[1] / "fixtures" / "concept_graph_ids.json"
+ROOT = Path(__file__).resolve().parents[2]
+ID_RECORD = ROOT / "tests" / "fixtures" / "concept_graph_ids.json"
+CLIENT_THEME_TABLE = ROOT / "apps" / "spot64-web" / "src" / "components" / "puzzleThemes.ts"
 
 
 def graph_data() -> dict[str, Any]:
@@ -337,6 +340,17 @@ def test_every_narrator_term_has_a_decision_and_no_other_term_does() -> None:
 
 def test_every_content_skill_code_has_a_decision_and_no_other_code_does() -> None:
     assert set(load_concept_graph().links.content_skill_codes.terms) == content_skill_codes()
+
+
+def client_theme_tags() -> set[str]:
+    """The tag keys of the web client's theme table (its ``GROUPS``)."""
+    text = CLIENT_THEME_TABLE.read_text(encoding="utf-8")
+    table = text[text.index("const GROUPS") : text.index("const LABELS")]
+    return set(re.findall(r"\b([A-Za-z0-9]+): '", table))
+
+
+def test_every_theme_tag_the_app_names_has_a_decision_and_no_other_tag_does() -> None:
+    assert set(load_concept_graph().links.puzzle_themes.terms) == client_theme_tags()
 
 
 def test_every_theme_tag_in_the_puzzle_sample_has_a_decision() -> None:

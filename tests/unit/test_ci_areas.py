@@ -44,6 +44,7 @@ EVERY_AREA = {"python", "macos", "web", "ui", "desktop"}
         # Python tests read these files, so a change to one alone still runs them.
         (["apps/spot64-web/tests/design/screens.ts"], {"python", "web", "ui"}),
         (["apps/spot64-web/src/api/openapi.json"], {"python", "web", "ui"}),
+        (["apps/spot64-web/src/components/puzzleThemes.ts"], {"python", "web", "ui"}),
         (["apps/spot64-desktop/src-tauri/src/control.rs"], {"python", "desktop"}),
         # A new bundled file needs a licence manifest entry, which a Python test checks.
         (["apps/spot64-web/public/pieces/new-set/wK.svg"], {"python", "web", "ui"}),
