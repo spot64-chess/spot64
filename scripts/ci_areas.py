@@ -53,10 +53,12 @@ RULES: tuple[tuple[str, frozenset[str]], ...] = (
     # Files outside the Python tree that Python tests read
     # (tests/unit/test_ci_areas.py finds them).
     ("Dockerfile", PYTHON_DESKTOP),
+    ("apps/spot64-desktop/src-tauri/icons/*", PYTHON_DESKTOP),
     ("apps/spot64-desktop/src-tauri/src/control.rs", PYTHON_DESKTOP),
     ("apps/spot64-desktop/src-tauri/src/main.rs", PYTHON_DESKTOP),
     ("apps/spot64-web/src/api/openapi.json", PYTHON_WEB_UI),
-    ("apps/spot64-web/public/textures/*", PYTHON_WEB_UI),
+    ("apps/spot64-web/public/*", PYTHON_WEB_UI),
+    ("apps/spot64-web/src/assets/*", PYTHON_WEB_UI),
     ("apps/spot64-web/tests/design/*", PYTHON_WEB_UI),
     ("apps/spot64-web/tests/e2e/fixtures/analysis-explanation-start.json", PYTHON_WEB_UI),
     # Desktop shell, frozen server and the files bundled into installers.
@@ -109,6 +111,8 @@ RULES: tuple[tuple[str, frozenset[str]], ...] = (
     ("docs/player-archive.md", PYTHON),
     # A test checks that it lists every training record section.
     ("docs/training-record.md", PYTHON),
+    # A test checks that it has a row for every bundled file and engine.
+    ("docs/licence-manifest.md", PYTHON),
     # Prose and images that no check reads.
     ("docs/*.md", NONE),
     ("assets/*", NONE),

@@ -31,6 +31,7 @@ EVERY_AREA = {"python", "macos", "web", "ui", "desktop"}
         (["docs/content-examples.json"], {"python"}),
         (["docs/player-archive.md"], {"python"}),
         (["docs/training-record.md"], {"python"}),
+        (["docs/licence-manifest.md"], {"python"}),
         # Fixture READMEs belong to the tests that read them.
         (["tests/fixtures/engine_traces/README.md"], {"python"}),
         # The design suites load these files, so the UI suites run for them.
@@ -44,6 +45,10 @@ EVERY_AREA = {"python", "macos", "web", "ui", "desktop"}
         (["apps/spot64-web/tests/design/screens.ts"], {"python", "web", "ui"}),
         (["apps/spot64-web/src/api/openapi.json"], {"python", "web", "ui"}),
         (["apps/spot64-desktop/src-tauri/src/control.rs"], {"python", "desktop"}),
+        # A new bundled file needs a licence manifest entry, which a Python test checks.
+        (["apps/spot64-web/public/pieces/new-set/wK.svg"], {"python", "web", "ui"}),
+        (["apps/spot64-web/src/assets/new.png"], {"python", "web", "ui"}),
+        (["apps/spot64-desktop/src-tauri/icons/new.png"], {"python", "desktop"}),
         (["Dockerfile"], {"python", "desktop"}),
         (["apps/spot64-desktop/src-tauri/src/feedback.rs"], {"desktop"}),
         (["schemas/board-lines-facts.schema.json"], {"python", "web", "ui"}),
