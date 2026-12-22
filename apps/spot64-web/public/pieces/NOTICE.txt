@@ -1,23 +1,21 @@
 Spot64 bundled chess piece artwork
 =================================
 The original Spot64 sets listed below use the project's GPL-3.0-or-later licence.
-Third-party artwork retains the licences listed for each set. The presence of the three
-non-commercial sets means the complete bundled artwork is NOT offered for
-unrestricted commercial use. Selecting another set does not remove these
-restrictions from redistribution of the bundled non-commercial artwork.
+Third-party artwork retains the licences listed for each set.
 
-The 108 third-party SVGs in cburnett/, merida/, chessnut/, spatial/, firi/,
-california/, maestro/, staunty/ and mpchess/ originate from lichess-org/lila/public/piece.
+The 72 third-party SVGs in cburnett/, merida/, chessnut/, spatial/, firi/ and
+mpchess/ originate from lichess-org/lila/public/piece.
 The cburnett, merida and mpchess SVGs were taken
 at lila commit 47948db658a1678d14e97d41c1bcf82958e70ded. The 12 sophia/ SVGs
 originate from GNOME Chess (see sophia/ below).
 Source and attribution authority:
 https://github.com/lichess-org/lila/blob/master/COPYING.md
-A snapshot of that authority is included in UPSTREAM-COPYING.txt.
+A snapshot of that authority is included in UPSTREAM-COPYING.txt. It also lists
+work that Spot64 does not include.
 
 Changes (2026-12-01): Spot64 translated the SVG viewBox origins where needed
 to centre the board pieces without changing their scale or drawing. This applies
-across all eleven board piece sets; each changed file contains a dated notice.
+across the third-party sets, wood/ and sophia/; each changed file contains a dated notice.
 The artwork and these adaptations retain the original licence of each set.
 
 satin-wood/, staunton-ivory/, porcelain-and-navy/, maple-and-mahogany/,
@@ -43,28 +41,6 @@ merida/ — Merida, Armando Hernandez Marroquin
 https://github.com/lichess-org/lila/tree/master/public/piece/merida
 GNU General Public License, version 2 or (at your option) any later version.
 Full terms: GPL-2.0.txt
-
-california/ — California, Jerry S.
-https://sites.google.com/view/jerrychess/home
-https://github.com/lichess-org/lila/tree/master/public/piece/california
-Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International.
-NON-COMMERCIAL ONLY. Attribution required; adaptations must use the same licence.
-Full terms: CC-BY-NC-SA-4.0.txt
-https://creativecommons.org/licenses/by-nc-sa/4.0/
-
-maestro/ — Maestro, sadsnake1
-https://github.com/lichess-org/lila/tree/master/public/piece/maestro
-Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International.
-NON-COMMERCIAL ONLY. Attribution required; adaptations must use the same licence.
-Full terms: CC-BY-NC-SA-4.0.txt
-https://creativecommons.org/licenses/by-nc-sa/4.0/
-
-staunty/ — Staunty, sadsnake1
-https://github.com/lichess-org/lila/tree/master/public/piece/staunty
-Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International.
-NON-COMMERCIAL ONLY. Attribution required; adaptations must use the same licence.
-Full terms: CC-BY-NC-SA-4.0.txt
-https://creativecommons.org/licenses/by-nc-sa/4.0/
 
 chessnut/ — Chessnut, Alexis Luengas
 https://github.com/LexLuengas/chessnut-pieces
