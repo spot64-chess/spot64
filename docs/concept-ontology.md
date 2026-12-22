@@ -53,6 +53,17 @@ Links point at concepts that are not retired. The graph never links a theme tag 
 
 The tests check that every diagnosis code in `SEED_CODES`, every narrator term, every skill code on curated content and every tag in the pinned puzzle sample has a decision, and that the graph names no diagnosis code or narrator term that does not exist. A theme tag outside the graph has no link, which claims nothing.
 
+## Diagnosis codes
+
+The diagnosis codes the graph links to are defined in `SEED_CODES` (`src/spot64/learning/diagnosis/taxonomy/seeds.py`), one record per code. Their rules are separate from the graph's:
+
+- A code is a top-level category and a name, joined by dots: `tactics.pin`, `tactics.fork.knight`. The categories are `board_awareness`, `calculation`, `opening`, `positional`, `tactics` and `threat_processing`. A category is not a code: no diagnosis has it as its answer.
+- `parent_id` names another code or a category, never the code itself.
+- `incompatible_diagnoses` names other codes that exist.
+- [`schemas/taxonomy.schema.json`](../schemas/taxonomy.schema.json) is generated from the model (`uv run python scripts/generate_taxonomy_schema.py`).
+
+`tests/unit/test_taxonomy.py` checks these references and that the schema file is current. Nothing in the app reads `parent_id` or `incompatible_diagnoses` yet.
+
 ## Lifecycle
 
 | Status | Recorded as | Meaning |

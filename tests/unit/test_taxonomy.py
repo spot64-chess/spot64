@@ -7,6 +7,16 @@ from pydantic import ValidationError
 from spot64.learning.diagnosis.taxonomy.models import SkillDefinition, SkillTier
 from spot64.learning.diagnosis.taxonomy.seeds import SEED_CODES
 
+# As listed in docs/concept-ontology.md, "Diagnosis codes".
+TOP_LEVEL_CATEGORIES = {
+    "board_awareness",
+    "calculation",
+    "opening",
+    "positional",
+    "tactics",
+    "threat_processing",
+}
+
 
 def test_skill_definition_valid_creation() -> None:
     skill = SkillDefinition(
@@ -53,20 +63,9 @@ def test_seed_codes_are_valid() -> None:
 
     for code_id, code in SEED_CODES.items():
         assert code.skill_id == code_id
-        # Check that it ends up in a valid top-level category prefix
-        valid_parents = [
-            "board_awareness",
-            "tactics",
-            "threat_processing",
-            "candidate_move_generation",
-            "calculation",
-            "positional",
-            "opening",
-            "endgame",
-            "behaviour_and_metacognition",
-        ]
 
-        # It should either be one of the top level, or its parent_id should be in the hierarchy
-        # We just check the top-level categories explicitly for the seeds
-        is_valid_parent = any(code.parent_id.startswith(p) for p in valid_parents)
-        assert is_valid_parent, f"{code_id} has invalid parent {code.parent_id}"
+
+def test_codes_refer_only_to_codes_and_categories_that_exist() -> None:
+    for code_id, code in SEED_CODES.items():
+        assert code.parent_id in (SEED_CODES.keys() | TOP_LEVEL_CATEGORIES) - {code_id}, code_id
+        assert set(code.incompatible_diagnoses) <= SEED_CODES.keys() - {code_id}, code_id

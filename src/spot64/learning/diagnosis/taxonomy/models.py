@@ -11,16 +11,14 @@ class SkillTier(StrEnum):
 class SkillDefinition(BaseModel):
     """
     Defines a diagnostic taxonomy entry for Spot64.
-    Matches the governance requirements in §8.10 of the system design.
+    The rules are in docs/concept-ontology.md, "Diagnosis codes".
     """
 
     model_config = ConfigDict(frozen=True)
 
     skill_id: str = Field(..., description="Unique identifier for the skill/diagnosis code")
     name: str = Field(..., description="Human-readable name")
-    parent_id: str = Field(
-        ..., description="Parent code ID terminating at a top-level category (§8.1-§8.9)"
-    )
+    parent_id: str = Field(..., description="Another code, or a top-level category")
     tier: SkillTier = Field(..., description="Event-tier or process-tier tag")
 
     detection_requirements: str = Field(

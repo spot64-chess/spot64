@@ -13,7 +13,7 @@ SEED_CODES: dict[str, SkillDefinition] = {
         ],
         confidence_calculation="1.0 if blunder >= 2.0 and piece is completely undefended.",
         compatible_exercise_templates=["find_the_hanging_piece"],
-        incompatible_diagnoses=["tactics.fork"],
+        incompatible_diagnoses=["tactics.fork.knight"],
         minimum_engine_evidence="Eval drop >= 2.0",
     ),
     "threat_processing.missed_check": SkillDefinition(
@@ -58,7 +58,7 @@ SEED_CODES: dict[str, SkillDefinition] = {
     "tactics.fork.knight": SkillDefinition(
         skill_id="tactics.fork.knight",
         name="Knight fork",
-        parent_id="tactics.fork",
+        parent_id="tactics",
         tier=SkillTier.EVENT,
         detection_requirements="A knight attacks two or more pieces at once.",
         positive_examples=[],
@@ -71,7 +71,7 @@ SEED_CODES: dict[str, SkillDefinition] = {
     "tactics.pin": SkillDefinition(
         skill_id="tactics.pin",
         name="Pin",
-        parent_id="tactics.pin",  # actually parent should be tactics according to §8.1-§8.9 top level category, let's use tactics  # noqa: E501
+        parent_id="tactics",
         tier=SkillTier.EVENT,
         detection_requirements="Player misses an opportunity to pin a piece to a more valuable piece.",  # noqa: E501
         positive_examples=[],
@@ -203,8 +203,3 @@ SEED_CODES: dict[str, SkillDefinition] = {
         minimum_engine_evidence="New opponent forced mate in <=3 with a legal mating PV.",
     ),
 }
-
-# Fix parent IDs
-SEED_CODES["tactics.fork.knight"] = SEED_CODES["tactics.fork.knight"].model_copy(
-    update={"parent_id": "tactics"}
-)
