@@ -224,13 +224,14 @@ async def measure(study: Study, out: Path) -> None:
     setup_models(study.config, "ollama")
     installed = _installed(study)
     pins = _served_pins(study, installed)
+    preflight = out / "preflight.json"
     rerun_blind.write_json(
-        out / "preflight.json",
+        preflight,
         _input_receipt(study)
         | {"ollama_digests": installed, "gpu": gpu, "ollama_version": version},
     )
     records: dict[NarratorVoice, list[Row]] = {}
-    files: list[Path] = []
+    files = [preflight]
     for voice in VOICES:
         config = study.arms(voice)
         sink = out / f"runs_{voice}.jsonl"
