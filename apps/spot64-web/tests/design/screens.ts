@@ -425,7 +425,7 @@ test.describe('study, progress and settings', () => {
     await shows(page, 'This player is already in Spot64');
     await page.getByLabel('Restore a training record…', { exact: true }).and(page.locator('input')).setInputFiles(record);
     await shows(page, 'Nothing to add');
-    await photograph(page, info, 'settings-record-files');
+    await photograph(page, info, 'settings-record-files', page.getByRole('region', { name: 'Save and restore your record' }));
   });
 
   test('explorer-family', async ({ page }, info) => {

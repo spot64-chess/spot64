@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { Page, TestInfo } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 
 const ROOT = resolve(import.meta.dirname, '../../../..');
 /** Pictures above this size are encoded again at a lower quality. */
@@ -84,12 +84,16 @@ export async function settle(page: Page): Promise<void> {
 }
 
 /** Save one picture as WebP. Chromium encodes it, so no image tool is needed. */
-export async function writePhoto(page: Page, file: string): Promise<void> {
+export async function writePhoto(page: Page, file: string, part?: Locator): Promise<void> {
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   const { width } = page.viewportSize()!;
+  const box = part && await part.evaluate(element => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return { x, y: y + window.scrollY, width, height };
+  });
   const png = await page.screenshot({
     fullPage: true, animations: 'disabled', caret: 'hide',
-    clip: height > MAX_HEIGHT ? { x: 0, y: 0, width, height: MAX_HEIGHT } : undefined,
+    clip: box ?? (height > MAX_HEIGHT ? { x: 0, y: 0, width, height: MAX_HEIGHT } : undefined),
   });
   // A new page encodes the picture, so the app's own content policy and mocks cannot interfere.
   const encoder = await page.context().browser()!.newPage();
@@ -115,7 +119,8 @@ export async function writePhoto(page: Page, file: string): Promise<void> {
   }
 }
 
-export async function photograph(page: Page, info: TestInfo, name: string): Promise<void> {
+/** The whole page, or only `part` of it: a long page is cut, so a section far down needs its own picture. */
+export async function photograph(page: Page, info: TestInfo, name: string, part?: Locator): Promise<void> {
   await settle(page);
   const directory = screensDirectory();
   const measurement: Measurement = await page.evaluate(measure);
@@ -135,7 +140,7 @@ export async function photograph(page: Page, info: TestInfo, name: string): Prom
     document.documentElement.style.position = bars.length ? 'relative' : '';
     for (const bar of bars) { bar.dataset.photoMoved = ''; bar.style.position = 'absolute'; }
   });
-  await writePhoto(page, resolve(directory, `${name}-${info.project.name}.webp`));
+  await writePhoto(page, resolve(directory, `${name}-${info.project.name}.webp`), part);
   await page.evaluate(() => {
     document.documentElement.style.position = '';
     for (const bar of document.querySelectorAll<HTMLElement>('[data-photo-moved]')) { delete bar.dataset.photoMoved; bar.style.position = ''; }
