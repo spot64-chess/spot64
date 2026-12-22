@@ -12,7 +12,7 @@ const pattern: DiagnosisPatternRead = {
   supporting_moves: [{ game_id: 'one', ply: 7, lesson_id: 'lesson-one', loss: 0.2 }],
 };
 const patterns: PatternsReport = {
-  player_id: 'owner', minimum_occurrences: 3, eligible_game_count: 5,
+  player_id: 'owner', minimum_occurrences: 3, eligible_game_count: 5, recent_game_count: 5, recent_mistakes: [],
   status: 'recurring_diagnosis', recurring_diagnoses: [pattern], study_units: {}, skill_moves: {},
 };
 const target: HabitTargetRead = {

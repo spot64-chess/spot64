@@ -448,7 +448,7 @@ test.describe('study, progress and settings', () => {
 test('coach', async ({ page, data }, info) => {
   await signIn(page, data.coach);
   await page.goto('/coach');
-  await shows(page, 'Weakest skill');
+  await shows(page, 'Most frequent mistake');
   await photograph(page, info, 'coach');
   await page.getByRole('region', { name: 'Your students' }).getByRole('button').first().click();
   await shows(page, 'Back to all students');

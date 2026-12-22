@@ -23,20 +23,21 @@ export interface MeterRow {
   /** From 0 to 1. Null shows no bar, because no value exists. */
   share: number | null;
   value: string;
-  sample: string;
+  /** Needs a third column. */
+  sample?: string;
 }
 
 /** One value per row, with its bar and the sample it comes from. */
-export function MeterTable({ caption, columns, rows }: { caption: string; columns: [string, string, string]; rows: MeterRow[] }) {
+export function MeterTable({ caption, columns, rows }: { caption: string; columns: [string, string, string?]; rows: MeterRow[] }) {
   return <table className="meter-table">
     <caption className="visually-hidden">{caption}</caption>
-    <thead><tr><th scope="col">{columns[0]}</th><th scope="col">{columns[1]}</th><th scope="col">{columns[2]}</th></tr></thead>
+    <thead><tr><th scope="col">{columns[0]}</th><th scope="col">{columns[1]}</th>{columns[2] ? <th scope="col">{columns[2]}</th> : null}</tr></thead>
     <tbody>{rows.map(row => <tr key={row.label} data-empty={row.share === null || undefined}>
       <th scope="row">{row.label}</th>
       <td><span className="meter-table__value">{row.share === null ? null
         : <span className="meter-table__bar" aria-hidden="true"><span style={{ inlineSize: `${Math.min(1, Math.max(0, row.share)) * 100}%` }} /></span>}
         <span>{row.value}</span></span></td>
-      <td>{row.sample}</td>
+      {columns[2] ? <td>{row.sample}</td> : null}
     </tr>)}</tbody>
   </table>;
 }

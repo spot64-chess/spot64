@@ -92,7 +92,7 @@ beforeEach(() => {
     player_id: 'player-1', games_played: 0, active_concepts_observed: 0, active_mastery: [], top_recurring_diagnosis: null,
   });
   vi.mocked(ApiClient.getPlayerPatterns).mockResolvedValue({
-    player_id: 'player-1', minimum_occurrences: 3, eligible_game_count: 3, status: 'insufficient_data', recurring_diagnoses: [], study_units: {}, skill_moves: {},
+    player_id: 'player-1', minimum_occurrences: 3, eligible_game_count: 0, recent_game_count: 0, recent_mistakes: [], status: 'insufficient_data', recurring_diagnoses: [], study_units: {}, skill_moves: {},
   });
 });
 
@@ -329,7 +329,7 @@ describe('App', () => {
     vi.mocked(ApiClient.getCoachDashboard).mockResolvedValue({ coach_id: 'player-1', students: [{
       student_id: 'student-1', profile: { player_id: 'student-1', rating: 1500, display_name: 'Ana' }, linked_at: '2026-11-20T09:00:00Z',
       skills: [], strength: strengthFixture,
-      patterns: { player_id: 'student-1', minimum_occurrences: 3, eligible_game_count: 0, status: 'insufficient_data', recurring_diagnoses: [] },
+      patterns: { player_id: 'student-1', minimum_occurrences: 3, eligible_game_count: 0, recent_game_count: 0, recent_mistakes: [], status: 'insufficient_data', recurring_diagnoses: [] },
     }] });
     vi.mocked(ApiClient.getCoachStudent).mockReturnValue(new Promise(() => {}));
     window.history.replaceState(null, '', '/coach?student=student-1');
@@ -443,7 +443,7 @@ it('navigates to profile screen', async () => {
   });
   vi.spyOn(ApiClient, 'getPlayerPatterns').mockResolvedValue({
     player_id: 'player-1',
-    minimum_occurrences: 3, eligible_game_count: 3,
+    minimum_occurrences: 3, eligible_game_count: 3, recent_game_count: 3, recent_mistakes: [],
     status: 'insufficient_data',
     recurring_diagnoses: [],
     study_units: {}, skill_moves: {},
@@ -532,7 +532,7 @@ it('keeps a failed registration on the name form without storing an identity', a
   expect(screen.getByRole('button', { name: 'Start learning' })).toBeEnabled();
 });
 
-it('links the latest analysed game and orders weakest skills by name without codes', async () => {
+it('links the latest analysed game and names the most frequent mistakes, not a skill order, without codes', async () => {
   const gameId = '00000000-0000-0000-0000-000000000001';
   vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({
     items: [
@@ -549,9 +549,17 @@ it('links the latest analysed game and orders weakest skills by name without cod
     ],
     top_recurring_diagnosis: null,
   });
+  vi.mocked(ApiClient.getPlayerPatterns).mockResolvedValue({
+    player_id: 'player-1', minimum_occurrences: 3, eligible_game_count: 25, recent_game_count: 20, status: 'no_recurring_diagnosis',
+    recurring_diagnoses: [], study_units: {}, skill_moves: {},
+    // Pin has the better mastery above and still comes first: the order follows the games alone.
+    recent_mistakes: [{ concept: 'tactics.pin', name: 'Pin', games: 6 }, { concept: 'board_awareness.hanging_piece', name: 'Hanging piece', games: 2 }],
+  });
   render(<App />);
   const skills = await screen.findByRole('heading', { name: 'Skills to practise' });
-  expect(within(skills.parentElement!).getAllByRole('listitem').map(item => item.textContent)).toEqual(['Hanging piece', 'Pin']);
+  expect(within(skills.parentElement!).getAllByRole('listitem').map(item => item.textContent)).toEqual([
+    'Pin in 6 of your last 20 games', 'Hanging piece in 2 of your last 20 games',
+  ]);
   expect(screen.queryByText(/board_awareness|tactics\.pin/)).not.toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'Your next step' })).toBeInTheDocument();
   expect(screen.getByText('Unfinished · 1 lesson')).toBeInTheDocument();

@@ -7,9 +7,10 @@ import { codeLabel } from '../labels';
 import { PatternCard } from './PatternCard';
 import { RecurrenceReportBody } from './PatternRecurrencePanel';
 import { Panel } from './Primitives';
-import { skillLevel } from './skillLevel';
+import { CountingRules, MistakeCounts, OtherSkills } from './MistakeCounts';
+import { seenIn, tooFewGames } from './recentMistakes';
 import { StrengthSummary } from './StrengthSummary';
-import { LongList, MeterTable, Rules } from './Study';
+import { LongList, Rules } from './Study';
 
 function studentName(student: CoachStudentSummary): string {
   return student.profile.display_name ?? 'Unnamed student';
@@ -19,13 +20,10 @@ function dateText(iso: string): string {
   return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-function percent(share: number): string {
-  return `${Math.round(share * 100)}%`;
-}
-
-function weakestSkill(student: CoachStudentSummary): string {
-  const weakest = [...student.skills].sort((a, b) => a.mastery - b.mastery)[0];
-  return weakest ? `${weakest.name} (${skillLevel(weakest.mastery).toLowerCase()})` : 'No skills yet';
+function frequentText({ patterns }: CoachStudentSummary): string {
+  if (tooFewGames(patterns)) return 'Not enough games yet';
+  const [mistake] = patterns.recent_mistakes;
+  return mistake ? `${mistake.name}, ${seenIn(mistake, patterns, 'the')}` : `None in the last ${patterns.recent_game_count} games`;
 }
 
 function patternText(student: CoachStudentSummary): string {
@@ -64,7 +62,7 @@ function StudentList({ students, onOpen }: { students: CoachStudentSummary[]; on
           <h3><button className="coach-students__open" data-student={student.student_id} onClick={() => onOpen(student.student_id)}>
             {studentName(student)}</button></h3>
           <dl>
-            <div><dt>Weakest skill</dt><dd>{weakestSkill(student)}</dd></div>
+            <div><dt>Most frequent mistake</dt><dd>{frequentText(student)}</dd></div>
             <div><dt>Recurring pattern</dt><dd>{patternText(student)}</dd></div>
             <div><dt>Puzzle rating</dt><dd>{ratingText(student)}</dd></div>
           </dl>
@@ -74,14 +72,10 @@ function StudentList({ students, onOpen }: { students: CoachStudentSummary[]; on
 }
 
 function StudentSkills({ student }: { student: CoachStudentSummary }) {
-  const skills = [...student.skills].sort((a, b) => a.mastery - b.mastery);
   return <Panel title="Skills">
-    {skills.length === 0 ? <p>No skills yet. They appear once the student analyses a game or answers a lesson.</p> : <>
-      <MeterTable caption="Skills, weakest first" columns={['Skill', 'Level', 'Estimate']}
-        rows={skills.map(skill => ({ label: skill.name, share: skill.mastery, value: skillLevel(skill.mastery), sample: percent(skill.mastery) }))} />
-      <Rules><p>Each skill starts as a guess and moves with the student's lesson answers, puzzles, Famous Games answers and the good moves in their analysed games. Needs work is below 40%, Improving below 70% and Solid from 70%. Spot64 cannot tell whether they had outside help.</p>
-        <ul>{skills.map(skill => <li key={skill.concept}>{skill.name}: {percent(skill.mastery)}, give or take {percent(skill.uncertainty)}</li>)}</ul></Rules>
-    </>}
+    <MistakeCounts report={student.patterns} whose="the student's" />
+    <OtherSkills skills={student.skills} report={student.patterns} />
+    <Rules><CountingRules /></Rules>
   </Panel>;
 }
 

@@ -24,7 +24,7 @@ const weekly: WeeklyReport = {
   player_id: 'player-1', games_played: 0, active_concepts_observed: 0, active_mastery: [], top_recurring_diagnosis: null,
 };
 const patterns: PatternsReport = {
-  player_id: 'player-1', minimum_occurrences: 3, eligible_game_count: 0, status: 'insufficient_data', recurring_diagnoses: [], study_units: {}, skill_moves: {},
+  player_id: 'player-1', minimum_occurrences: 3, eligible_game_count: 0, recent_game_count: 0, recent_mistakes: [], status: 'insufficient_data', recurring_diagnoses: [], study_units: {}, skill_moves: {},
 };
 const habit: HabitSummaryRead = {
   utc_day: daily.utc_day, goal: 3, qualifying_solves: 0, remaining: 3,
@@ -83,11 +83,13 @@ describe('Today', () => {
     vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({ items: [game], next_cursor: null });
     vi.mocked(ApiClient.getWeeklyReport).mockResolvedValue({ ...weekly, games_played: 1, active_concepts_observed: 1,
       active_mastery: [{ concept_code: 'tactics.pin', name: 'Pin', mastery: 0.3 }] });
-    vi.mocked(ApiClient.getPlayerPatterns).mockResolvedValue({ ...patterns, status: 'recurring_diagnosis', recurring_diagnoses: [pattern] });
+    vi.mocked(ApiClient.getPlayerPatterns).mockResolvedValue({ ...patterns, eligible_game_count: 5, recent_game_count: 5,
+      recent_mistakes: [{ concept: 'tactics.pin', name: 'Pin', games: 3 }], status: 'recurring_diagnosis', recurring_diagnoses: [pattern] });
     vi.mocked(ApiClient.getPlayerHabit).mockResolvedValue({ ...habit, qualifying_solves: 1, remaining: 2 });
     vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'idle', run: null, daily: { ...daily, total: 10, remaining: 10 }, streak, message: '' });
     const navigate = await showToday();
     expect(panelHeadings()).toEqual(['Your next step', 'Your latest game', 'Your puzzle practice', 'Skills to practise', 'Your daily goal', 'Recurring pattern']);
+    expect(screen.getByRole('region', { name: 'Skills to practise' })).toHaveTextContent('Pin in 3 of your last 5 games');
     const figures = screen.getByLabelText('Today in figures');
     expect(screen.getByRole('heading', { name: 'Your latest game' }).compareDocumentPosition(figures) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(figures).toHaveTextContent('Games this week1');
@@ -95,6 +97,15 @@ describe('Today', () => {
     expect(screen.queryByRole('link', { name: 'Continue puzzles' })).not.toBeInTheDocument();
     fireEvent.click(within(screen.getByRole('region', { name: 'Your next step' })).getByRole('button', { name: /^Train/ }));
     expect(navigate).toHaveBeenCalledWith('/training');
+  });
+
+  it('counts no mistakes before three analysed games', async () => {
+    vi.mocked(ApiClient.getPlayerPatterns).mockResolvedValue({ ...patterns, eligible_game_count: 2, recent_game_count: 2,
+      recent_mistakes: [{ concept: 'tactics.pin', name: 'Pin', games: 1 }] });
+    await showToday();
+    const skills = screen.getByRole('region', { name: 'Skills to practise' });
+    expect(skills).toHaveTextContent('Not enough games yet. Spot64 counts mistakes once 3 games are analysed.');
+    expect(skills).not.toHaveTextContent('Pin');
   });
 
   it.each([

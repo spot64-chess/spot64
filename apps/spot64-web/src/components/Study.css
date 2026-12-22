@@ -38,7 +38,7 @@
 .meter-table tbody th { font-weight: 500; text-align: start; hyphens: auto; }
 .meter-table :is(th, td) { padding-inline: 0 var(--space-4); }
 .meter-table :is(th, td):first-child { width: 34%; }
-.meter-table :is(th, td):last-child { width: 26%; padding-inline-end: 0; color: var(--muted); text-align: end; }
+.meter-table :is(th, td):nth-child(3) { width: 26%; padding-inline-end: 0; color: var(--muted); text-align: end; }
 .meter-table__value { display: flex; align-items: center; gap: var(--space-3); }
 .meter-table__value > :last-child { font-weight: 600; white-space: nowrap; }
 .meter-table tr[data-empty] .meter-table__value > :last-child { color: var(--muted); font-weight: 400; }
@@ -172,7 +172,7 @@ a.study-card { text-decoration: none; }
   .mode-rail > :is(button, label) { flex: 1 1 auto; padding-inline: var(--space-1); font-size: 15px; text-align: center; }
   .meter-table :is(th, td) { padding-inline-end: var(--space-2); }
   .meter-table :is(th, td):first-child { width: 40%; }
-  .meter-table :is(th, td):last-child { width: 24%; }
+  .meter-table :is(th, td):nth-child(3) { width: 24%; }
   .meter-table__value { flex-direction: column; align-items: stretch; gap: var(--space-1); }
   .meter-table__value > :last-child { white-space: normal; }
   .meter-table__bar { flex: none; }

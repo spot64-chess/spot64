@@ -18,7 +18,8 @@ const lesson = {
 };
 const evidence = { player_id: 'player-1', evidence_items: [{ evidence_id: long, kind: 'tactical-motif', position_id: long,
   claim: long, payload: {}, producer: { name: 'spot64', version: '1' } }] };
-const patterns = { player_id: 'player-1', minimum_occurrences: 3, eligible_game_count: 3, status: 'insufficient_data', recurring_diagnoses: [] };
+const patterns = { player_id: 'player-1', minimum_occurrences: 3, eligible_game_count: 3, recent_game_count: 3, recent_mistakes: [{ concept: 'tactics.fork', name: long, games: 3 }], status: 'no_recurring_diagnosis', recurring_diagnoses: [], study_units: {},
+  skill_moves: { 'tactics.fork': [{ game_id: 'game-1', ply: 9, move_number: 5, colour: 'white', san: 'Nc7', opponent: long, loss: 0.3 }] } };
 
 async function capture(page: Page, info: TestInfo, state: string) {
   const widths = await page.evaluate(() => {
