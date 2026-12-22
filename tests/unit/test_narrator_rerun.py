@@ -8,7 +8,13 @@ from typing import Any
 import pytest
 
 from benchmarks.narrator import rerun, rerun_blind
-from benchmarks.narrator.run_benchmark import BUILT_IN, _read, built_in_row
+from benchmarks.narrator.run_benchmark import (
+    BUILT_IN,
+    _read,
+    built_in_row,
+    load_config,
+    write_summary,
+)
 
 
 @pytest.mark.asyncio
@@ -151,6 +157,23 @@ async def test_measured_panel_keeps_the_incumbent_but_drops_other_coach_failures
     key.write_text(key.read_text().replace(incumbent, passing))
     with pytest.raises(ValueError, match=r"blind-key\.json: SHA-256"):
         rerun.score(study, tmp_path, tmp_path / "judgements.json")
+
+
+def test_a_model_that_never_answers_does_not_stop_the_summary(tmp_path: Path) -> None:
+    """The measurement runs once and can't resume, so a crash here would lose it."""
+    root = Path(__file__).resolve().parents[2] / "benchmarks/narrator"
+    rows = _read(root / "results/runs_20261127_220133.jsonl")
+    silent = "gemma4-12b"
+    for row in rows:
+        if row["record"] == "run" and row["model"] == silent:
+            row["latency_s"] = None
+    sink = tmp_path / "runs_silent.jsonl"
+    sink.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    summary, table = write_summary(sink, load_config(root / "narrator.toml"))
+    metrics = json.loads(summary.read_text())["models"]
+    assert metrics[silent]["within_production_limit_rate"] is None
+    assert metrics["gemma4-e4b"]["within_production_limit_rate"] is not None
+    assert f"| {silent} |" in table.read_text()
 
 
 def test_setup_rejects_a_moved_library_tag_before_measurement() -> None:
