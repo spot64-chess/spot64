@@ -171,14 +171,23 @@ def load_manifest() -> dict[str, ManifestEntry]:
     return entries
 
 
-def file_matches(path: Path, entry: ManifestEntry) -> bool:
-    """Whether the file is byte for byte the table the manifest pins."""
+class CheckStopped(Exception):
+    """The caller stopped a check of the table files before its result was known."""
+
+
+def file_matches(path: Path, entry: ManifestEntry, stop: threading.Event | None = None) -> bool:
+    """Whether the file is byte for byte the table the manifest pins.
+
+    Raises CheckStopped within one read once ``stop`` is set.
+    """
     try:
         if path.stat().st_size != entry.bytes:
             return False
         digest = hashlib.sha256()
         with path.open("rb") as stream:
             while chunk := stream.read(1 << 20):
+                if stop is not None and stop.is_set():
+                    raise CheckStopped
                 digest.update(chunk)
             stream.seek(-16, 2)
             tail = stream.read(16)
@@ -221,13 +230,13 @@ class VerificationStamps:
         """Record the metadata of a file the downloader verified and published."""
         self._set(entry.name, self._stamp(info, entry))
 
-    def verify(self, path: Path, entry: ManifestEntry) -> bool:
+    def verify(self, path: Path, entry: ManifestEntry, stop: threading.Event | None = None) -> bool:
         try:
             before = path.stat()
             stamp = self._stamp(before, entry)
             expected = self._updates.get(entry.name) or self._stored.get(entry.name)
             if before.st_size != entry.bytes or expected != stamp:
-                if not file_matches(path, entry) or self._stamp(path.stat(), entry) != stamp:
+                if not file_matches(path, entry, stop) or self._stamp(path.stat(), entry) != stamp:
                     return False
                 self._set(entry.name, stamp)
             return True
@@ -486,13 +495,19 @@ def apply_halfmove_clock(wdl: int, dtz: int, clock: int) -> Probe:
 
 
 def open_tables(
-    directories: Sequence[Path], *, stamp_directory: Path | None = None
+    directories: Sequence[Path],
+    *,
+    stamp_directory: Path | None = None,
+    stop: threading.Event | None = None,
 ) -> EndgameTables:
     """Open every table file in the directories that verifies against the manifest.
 
     A table found in an earlier directory is not replaced by a later copy.
     Files the manifest does not name, or that differ from it, are never opened.
     Only the optional data directory may reuse verification stamps.
+
+    Setting ``stop`` ends the check with CheckStopped; the files checked so far
+    keep their stamps, so the next check goes on from there.
     """
     manifest = load_manifest()
     files: dict[str, Path] = {}
@@ -507,23 +522,28 @@ def open_tables(
         )
         checked: set[str] = set()
         verify = stamps.verify if stamps is not None else file_matches
-        for path in sorted(directory.glob("*.rtb[wz]")):
-            if path.name in files:
-                continue
-            entry = manifest.get(path.name)
-            if entry is not None and verify(path, entry):
-                files[path.name] = path
-                if stamps is not None:
-                    checked.add(path.name)
-            else:
-                rejected.add(path.name)
-        if stamps is not None:
-            stamps.keep(checked)
-            try:
-                stamps.save()
-            except OSError:
-                # A read-only data mount can still use freshly checked tables.
-                logger.warning("Could not save endgame table verification stamps.", exc_info=True)
+        try:
+            for path in sorted(directory.glob("*.rtb[wz]")):
+                if path.name in files:
+                    continue
+                entry = manifest.get(path.name)
+                if entry is not None and verify(path, entry, stop):
+                    files[path.name] = path
+                    if stamps is not None:
+                        checked.add(path.name)
+                else:
+                    rejected.add(path.name)
+            if stamps is not None:
+                stamps.keep(checked)
+        finally:
+            if stamps is not None:
+                try:
+                    stamps.save()
+                except OSError:
+                    # A read-only data mount can still use freshly checked tables.
+                    logger.warning(
+                        "Could not save endgame table verification stamps.", exc_info=True
+                    )
     return EndgameTables(files.values(), rejected)
 
 
@@ -539,21 +559,22 @@ _tables_lock = threading.Lock()
 _tables: EndgameTables | None = None
 
 
-def _open_installed() -> EndgameTables:
+def _open_installed(stop: threading.Event | None = None) -> EndgameTables:
     bundled, *data = table_directories()
-    return open_tables([bundled, *data], stamp_directory=data[0] if data else None)
+    return open_tables([bundled, *data], stamp_directory=data[0] if data else None, stop=stop)
 
 
-def installed_tables() -> EndgameTables:
+def installed_tables(stop: threading.Event | None = None) -> EndgameTables:
     """The process's verified tables, opened on first use.
 
     Review, drills and detectors all probe through this one instance, so they
-    always agree on what is installed.
+    always agree on what is installed. Setting ``stop`` ends a first use that is
+    still checking the files with CheckStopped, and the next call checks again.
     """
     global _tables
     with _tables_lock:
         if _tables is None:
-            _tables = _open_installed()
+            _tables = _open_installed(stop)
         return _tables
 
 

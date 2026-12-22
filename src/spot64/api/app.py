@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import os
 import sys
+import threading
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -106,7 +107,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             # its cleared release environment always uses the pinned URL.
             download_url=os.environ.get("SPOT64_DEBUG_PUZZLE_URL", DEFAULT_PUZZLE_URL),
         )
-    warm_tables = asyncio.create_task(asyncio.to_thread(installed_tables))
+    # Files placed by hand are read in full at the first start; quitting does not wait for that.
+    stop_warming = threading.Event()
+    warm_tables = asyncio.create_task(asyncio.to_thread(installed_tables, stop_warming))
     try:
         app.state.play_clock_runtime = PlayClockRuntime(
             database.engine, app.state.engine_pool_manager
@@ -115,6 +118,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         await recover_analysis_jobs(app.state.engine_pool_manager)
         yield
     finally:
+        stop_warming.set()
         tasks = list(app.state.lesson_pack_tasks.values())
         # Close admission before awaiting cancellation so no new pack task escapes the drain.
         del app.state.lesson_pack_tasks
