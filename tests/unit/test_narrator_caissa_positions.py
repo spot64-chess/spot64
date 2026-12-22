@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tomllib
 from pathlib import Path
+from typing import Any
 
 import chess
 import pytest
@@ -13,8 +14,9 @@ import pytest
 from benchmarks.narrator import build_positions_live
 from benchmarks.narrator.build_positions import write_reproduction
 from benchmarks.narrator.run_benchmark import load_config, load_positions
+from spot64.chess.analysis.models import EngineAnalysis, EngineAnalysisConfig
 from spot64.explanations.assembly import grounding_context_for
-from spot64.providers.stockfish.adapter import StockfishConfig
+from spot64.providers.stockfish.adapter import StockfishAdapter, StockfishConfig
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT / "benchmarks/narrator/narrator.toml"
@@ -98,6 +100,28 @@ async def test_live_build_refuses_a_profile_for_a_different_binary(tmp_path: Pat
         await build_positions_live.build(config)
 
 
+@pytest.mark.asyncio
+async def test_a_build_accepts_every_budget_but_one_engine() -> None:
+    class Engine(StockfishAdapter):
+        version = "sha256:first"
+
+        async def analyze_position(self, fen: str, **budget: Any) -> EngineAnalysis:
+            config = EngineAnalysisConfig(
+                engine_name="Fixture", engine_version=self.version, options={}
+            )
+            return EngineAnalysis(config=config.model_dump() | budget, raw_result=[])
+
+    engine = Engine(StockfishConfig())
+    identity = (await engine.analyze_position("")).config
+    bounded = build_positions_live._BoundedAdapter(engine, 1, identity)
+    for nodes, multipv in ((10_000, 1), (1_000_000, 4)):
+        result = await bounded.analyze_position(chess.STARTING_FEN, nodes=nodes, multipv=multipv)
+        assert (result.config["nodes"], result.config["multipv"]) == (nodes, multipv)
+    engine.version = "sha256:second"
+    with pytest.raises(ValueError, match="identity changed between searches"):
+        await bounded.analyze_position(chess.STARTING_FEN, nodes=10_000)
+
+
 @pytest.mark.skipif(sys.platform != "linux", reason="The live builder verifies launchers via /proc")
 @pytest.mark.asyncio
 async def test_live_launcher_hashes_the_running_binary_and_its_network(tmp_path: Path) -> None:
@@ -124,7 +148,8 @@ async def test_live_launcher_hashes_the_running_binary_and_its_network(tmp_path:
     engine = build_positions_live._PositionEngine(
         StockfishConfig(binary_path=str(launcher)), expected
     )
-    result = await engine.analyze_position(chess.STARTING_FEN, nodes=10)
+    bounded = build_positions_live._BoundedAdapter(engine, 1, await engine.analysis_identity())
+    result = await bounded.analyze_position(chess.STARTING_FEN, nodes=10)
     assert result.raw_result[0]["pv"] == ["e2e4"]
     assert (
         result.config["engine_version"]

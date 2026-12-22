@@ -67,6 +67,7 @@ UUID_PATTERN = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9
 # Same fast-pass threshold as the analysis job and build_positions.py.
 SWING_THRESHOLD_CP = 150
 SLOPE_WINDOW_CP = 400
+_BUDGET = ("depth", "multipv", "nodes", "time_ms")
 
 
 class _PositionEngine(StockfishAdapter):
@@ -109,7 +110,8 @@ class _BoundedAdapter:
 
     def __init__(self, inner: StockfishAdapter, limit: int, identity: dict[str, Any]) -> None:
         self._inner = inner
-        self._identity = identity
+        # Each search records its own budget beside the engine that ran it.
+        self._engine = {key: value for key, value in identity.items() if key not in _BUDGET}
         self._gate = asyncio.Semaphore(limit)
 
     async def analyze_position(
@@ -124,7 +126,7 @@ class _BoundedAdapter:
             analysis = await self._inner.analyze_position(
                 fen, nodes=nodes, depth=depth, time_ms=time_ms, multipv=multipv
             )
-        if any(analysis.config[key] != self._identity[key] for key in self._identity):
+        if any(analysis.config[key] != value for key, value in self._engine.items()):
             raise ValueError("Live positions engine identity changed between searches")
         return analysis
 
