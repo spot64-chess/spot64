@@ -25,6 +25,7 @@ from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosit
 from spot64.lesson_packs.models import LessonPack
 from spot64.providers.engine import EngineCapabilityError
 from tests.integration.test_course_packs import register
+from tests.integration.test_reports_from_real_data import create_report_game, create_report_lesson
 from tests.unit.test_unit_packs import pawn_fen, unit
 
 EXAMPLE = "4k3/8/8/8/8/8/8/R3K3 w - - 0 1"
@@ -594,7 +595,6 @@ def patterns(games: dict[str, int]) -> Any:
                 for code, count in games.items()
             ],
             skill_moves={code: [move] for code in games},
-            study_units={},
         )
 
     return report
@@ -616,6 +616,34 @@ def test_a_recurring_trusted_diagnosis_suggests_its_unit_and_its_mistakes(
         assert "mistakes" not in {link["kind"] for link in result[other]["practice"]}
     # A suggestion opens nothing that was closed: the unit's state is its own.
     assert result["hanging-pieces"]["state"] == result["attack-and-defence"]["state"]
+
+
+def test_real_analysed_games_suggest_the_unit_of_a_recurring_diagnosis(
+    client: TestClient,
+    db_session: Session,
+    manager: Manager,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    install_path(monkeypatch, tmp_path, json.loads(SHIPPED.read_text(encoding="utf-8")))
+    owner = register(client, "path-real-games")
+
+    def missed_a_capture(evidence_ref: str) -> None:
+        game = create_report_game(db_session, "path-real-games")
+        create_report_lesson(db_session, game, MISSED_CAPTURE, evidence_ref)
+        db_session.commit()
+
+    missed_a_capture("first")
+    missed_a_capture("second")
+    # Two games are not yet a pattern, though the player's mistakes can already be practised.
+    hanging = units(opened(client, owner))["hanging-pieces"]
+    assert hanging["suggested"] == []
+    assert "mistakes" in {link["kind"] for link in hanging["practice"]}
+    missed_a_capture("third")
+    result = units(opened(client, owner))
+    [suggestion] = result["hanging-pieces"]["suggested"]
+    assert (suggestion["diagnosis"], suggestion["games"]) == (MISSED_CAPTURE, 3)
+    assert [name for name, entry in result.items() if entry["suggested"]] == ["hanging-pieces"]
 
 
 def test_a_diagnosis_that_is_not_trusted_suggests_nothing(
