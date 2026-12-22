@@ -19,6 +19,7 @@ from spot64.content.puzzle_practice_models import (
     elo_after,
 )
 from spot64.content.puzzle_runs import PuzzleRun
+from spot64.learning.concept_graph import load_concept_graph
 from spot64.learning.diagnosis.trust import TRUSTED_CODES
 from spot64.learning.profiling.models import SkillState
 from spot64.learning.scheduling.composer import SessionComposer
@@ -29,15 +30,13 @@ from spot64.learning.scheduling.priority import (
 )
 from spot64.learning.scheduling.spaced_repetition import ReviewSchedule
 
-# Related recognition practice only: hangingPiece does not measure prevention of own blunders.
+# The concept graph's practice relations, for the diagnoses players can see. Related
+# recognition practice only: a hangingPiece puzzle does not measure prevention of own
+# blunders, and the broad fork tag is not an all-piece diagnosis.
 THEME_SKILLS: dict[str, frozenset[str]] = {
-    "hangingPiece": frozenset(
-        {"board_awareness.hanging_piece", "threat_processing.missed_capture"}
-    ),
-    "mateIn1": frozenset({"threat_processing.missed_check"}),
-    "defensiveMove": frozenset({"threat_processing.missed_direct_threat"}),
-    # The broad fork tag is related recognition practice, not an all-piece diagnosis.
-    "fork": frozenset({"tactics.fork.knight"}),
+    theme: codes & TRUSTED_CODES
+    for theme, codes in load_concept_graph().practised_codes().items()
+    if codes & TRUSTED_CODES
 }
 CANDIDATE_LIMIT = 30
 DAILY_SIZE = 10
