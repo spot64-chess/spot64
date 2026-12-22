@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -591,19 +591,26 @@ class UnitChapter(Chapter):
         return bool(set(self.concepts) & set(position.concepts))
 
 
-def _line_positions(lesson: LessonPage) -> Iterator[str]:
+def line_positions(fen: str, line: Iterable[str]) -> Iterator[str]:
+    """The key of the start position and of each one along a line of UCI moves."""
+    yield position_key(fen)
+    board = chess.Board(fen)
+    for uci in line:
+        try:
+            board.push(board.parse_uci(uci))
+        except ValueError:
+            # The check rejects the lesson; nothing after this move is ever shown.
+            break
+        yield board.epd()
+
+
+def lesson_positions(lesson: LessonPage) -> list[str]:
     """Every position a lesson shows: its start and each one along its accepted lines."""
-    yield position_key(lesson.fen)
-    for path in _paths(lesson.answers):
-        board = chess.Board(lesson.fen)
-        moves = [uci for answer in path for uci in (answer.move, answer.reply) if uci is not None]
-        for uci in moves:
-            move = chess.Move.from_uci(uci)
-            if move not in board.legal_moves:
-                # The check rejects the lesson; nothing after this move is ever shown.
-                break
-            board.push(move)
-            yield board.epd()
+    lines = (
+        [uci for answer in path for uci in (answer.move, answer.reply) if uci is not None]
+        for path in _paths(lesson.answers)
+    )
+    return list(dict.fromkeys(key for line in lines for key in line_positions(lesson.fen, line)))
 
 
 class UnitCoursePackDocument(CoursePackDocument):
@@ -676,7 +683,7 @@ class UnitCoursePackDocument(CoursePackDocument):
                 if isinstance(page, UnitLessonPage) and page.role == "checkpoint":
                     continue
                 if isinstance(page, LessonPage):
-                    shown = list(_line_positions(page))
+                    shown = lesson_positions(page)
                 else:
                     shown = [
                         position_key(block.fen)
