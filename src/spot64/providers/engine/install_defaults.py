@@ -5,11 +5,14 @@ bundled engine profiles in ``SPOT64_BUNDLED_ENGINES_DIR``. On the first start
 with that folder and no engine configured, Spot64 records the installation's
 engines next to its database and keeps them on every later start:
 
-- no database yet (a fresh install): the bundled engines, Caissa for analysis
-  and Arasan for bot moves;
+- no database yet (a fresh install): Stockfish for analysis and Arasan for bot
+  moves;
 - a database already there (an install from before the bundled engines):
-  Stockfish, as before, so its games, bot sessions and analysis keep their
-  engine.
+  Stockfish for both, as before, so its games, bot sessions and analysis keep
+  their engine.
+
+An install from when Caissa was the analysis default has recorded ``bundled``
+and keeps Caissa.
 
 ``SPOT64_ENGINE_CONFIG``, ``SPOT64_LADDER_ENGINE_CONFIG`` or (outside the
 desktop app, whose shell always passes its bundled Stockfish)
@@ -39,14 +42,15 @@ ANALYSIS_PROFILE = "caissa.toml"
 LADDER_PROFILE = "arasan.toml"
 RECORD_SUFFIX = ".engines.toml"
 
-type InstallEngines = Literal["bundled", "stockfish"]
+type InstallEngines = Literal["stockfish-arasan", "bundled", "stockfish"]
 INSTALL_ENGINES: tuple[InstallEngines, ...] = get_args(InstallEngines.__value__)
 
 _RECORD_TEXT = """\
 # The engines this Spot64 installation uses when no engine is configured.
-# Written on its first start: "bundled" (Caissa for analysis, Arasan for bot
-# moves) for a fresh install, "stockfish" for an install that had a database
-# before the bundled engines. Edit it to switch; SPOT64_ENGINE_CONFIG and
+# Written on its first start. "stockfish-arasan": Stockfish for analysis, Arasan
+# for bot moves (a fresh install). "bundled": Caissa for analysis, Arasan for bot
+# moves. "stockfish": Stockfish for both (an install that had a database before
+# the bundled engines). Edit it to switch; SPOT64_ENGINE_CONFIG and
 # SPOT64_LADDER_ENGINE_CONFIG always win. See docs/engines.md.
 engines = "{engines}"
 """
@@ -129,9 +133,10 @@ def apply_install_engines(
     if record.is_file():
         engines = _read_record(record)
     else:
-        engines = "stockfish" if database.exists() else "bundled"
+        engines = "stockfish" if database.exists() else "stockfish-arasan"
         _write_record(record, engines)
     if engines == "bundled":
         environ[ENGINE_CONFIG_ENV] = str(profiles[0])
+    if engines != "stockfish":
         environ[LADDER_ENGINE_CONFIG_ENV] = str(profiles[1])
     return engines

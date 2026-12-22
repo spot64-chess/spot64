@@ -249,7 +249,8 @@ def test_a_fresh_packaged_install_checks_the_bundled_engines(
     monkeypatch.setenv(LADDER_ENGINE_CONFIG_ENV, "")
     monkeypatch.setenv(BUNDLED_ENGINES_DIR_ENV, str(bundled))
     monkeypatch.setenv("SPOT64_DATABASE_URL", f"sqlite:///{(tmp_path / 'spot64.db').as_posix()}")
+    monkeypatch.setenv(STOCKFISH_PATH_ENV, "")
     monkeypatch.setenv("PATH", "")
     with pytest.raises(SystemExit, match=r"arasan\.toml \(arasan\) needs arasan-missing"):
         serve_command("127.0.0.1", 8001, open_browser=False)
-    assert 'engines = "bundled"' in (tmp_path / "spot64.db.engines.toml").read_text()
+    assert 'engines = "stockfish-arasan"' in (tmp_path / "spot64.db.engines.toml").read_text()
