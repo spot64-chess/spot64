@@ -43,5 +43,14 @@ def execute_in(
     column: Mapped[Any],
     values: Iterable[str | UUID],
 ) -> None:
+    """Run ``statement`` on the rows whose ``column`` is one of ``values``.
+
+    The session learns which of its loaded rows changed from the database ("fetch"). By
+    default SQLAlchemy compares every loaded row with every listed value in Python, for
+    every batch, which took 30 s for a player with 400 analysed games.
+    """
     for batch in batched(values, IN_BATCH_SIZE):
-        session.execute(statement.where(column.in_(batch)))
+        session.execute(
+            statement.where(column.in_(batch)),
+            execution_options={"synchronize_session": "fetch"},
+        )
