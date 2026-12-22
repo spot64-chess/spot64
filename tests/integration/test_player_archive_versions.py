@@ -2,15 +2,17 @@
 
 ``tests/fixtures/player_archives/<release>/`` holds archives exported by each
 release's own code, from data its own lifecycle tests seeded
-(``tests/fixtures/record_player_archives.py``). Each one is imported into a fresh
-database through the API and exported again; every record must come back equal,
-apart from the changes import makes on purpose.
+(``tests/fixtures/record_player_archives.py``). Each one is imported through the API
+into a fresh database that the migrations built, as in an install, and exported
+again; every record must come back equal, apart from the changes import makes on
+purpose.
 """
 
 from __future__ import annotations
 
 import json
 import re
+import shutil
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -20,7 +22,7 @@ import pytest
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator, ValidationError
 from sqlalchemy import Engine
-from sqlmodel import Session, SQLModel
+from sqlmodel import Session
 
 import spot64.persistence.database as db_module
 from spot64.api.app import app
@@ -118,8 +120,23 @@ def _expected_restore(release: str, archive: dict[str, Any]) -> dict[str, Any]:
     return _sections(expected)
 
 
+@pytest.fixture(name="installed_database", scope="module")
+def installed_database_fixture(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """An empty database as an install has it: every migration ran, first to last."""
+    path = tmp_path_factory.mktemp("installed") / "installed.db"
+    engine = db_module.create_database_engine(f"sqlite:///{path}")
+    db_module.migrate_database(engine)
+    with Session(engine) as session:
+        seed_transfer_positions(session)
+    # Closing the last connection writes the write-ahead log into the file that is copied.
+    engine.dispose()
+    return path
+
+
 @pytest.fixture(name="fresh_database")
-def fresh_database_fixture(tmp_path: Path) -> Iterator[tuple[TestClient, Engine]]:
+def fresh_database_fixture(
+    tmp_path: Path, installed_database: Path
+) -> Iterator[tuple[TestClient, Engine]]:
     """A new database with one session per request, as in production.
 
     The app's background work (clocks, analysis recovery) does not start: a restored
@@ -127,11 +144,9 @@ def fresh_database_fixture(tmp_path: Path) -> Iterator[tuple[TestClient, Engine]
     the import and the export that is compared with it.
     """
     previous_engine = db_module.engine
+    shutil.copy(installed_database, tmp_path / "restore.db")
     engine = db_module.create_database_engine(f"sqlite:///{tmp_path / 'restore.db'}")
     db_module.engine = engine
-    SQLModel.metadata.create_all(engine)
-    with Session(engine) as session:
-        seed_transfer_positions(session)
 
     def session_per_request() -> Iterator[Session]:
         with Session(engine) as session:
