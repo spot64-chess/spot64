@@ -291,7 +291,7 @@ class NarratorFacts(_Facts):
 
 def narrator_facts_schema() -> dict[str, Any]:
     schema = NarratorFacts.model_json_schema()
-    schema["$id"] = "https://github.com/spot64-chess/spot64/schemas/narrator-facts.schema.json"
+    schema["$id"] = f"urn:spot64:{SCHEMA_VERSION.replace('/', ':')}"
     return schema
 
 

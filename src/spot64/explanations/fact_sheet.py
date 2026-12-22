@@ -490,7 +490,7 @@ def fact_ids(sheet: LessonFactSheet | BoardFactSheet) -> tuple[str, ...]:
 
 def fact_sheet_schema() -> dict[str, Any]:
     schema = TypeAdapter(FactSheet).json_schema()
-    schema["$id"] = "https://github.com/spot64-chess/spot64/schemas/fact-sheet.schema.json"
+    schema["$id"] = f"urn:spot64:{FACT_SHEET_VERSION.replace('/', ':')}"
     return schema
 
 

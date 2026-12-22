@@ -440,5 +440,5 @@
   ],
   "title": "ConceptGraph",
   "type": "object",
-  "$id": "https://github.com/spot64-chess/spot64/schemas/concept-graph.schema.json"
+  "$id": "urn:spot64:concept-graph:2"
 }

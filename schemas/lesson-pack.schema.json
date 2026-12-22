@@ -1082,7 +1082,7 @@
       "$ref": "#/$defs/UnitCoursePackDocument"
     }
   ],
-  "$id": "https://github.com/spot64-chess/spot64/schemas/lesson-pack.schema.json",
+  "$id": "urn:spot64:lesson-pack:3",
   "title": "Spot64 lesson pack",
   "description": "A lesson pack file. Format 1 is a list of one-line lessons; format 2 is a course of chapters, prose pages and lessons with branching answers; format 3 is a format 2 course whose chapters may be units with a checkpoint test. Rules that span records (unique IDs, legal positions and lines, known concept IDs, units, limits) are in docs/lesson-packs.md."
 }

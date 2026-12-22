@@ -818,5 +818,5 @@
   ],
   "title": "BoardLinesFacts",
   "type": "object",
-  "$id": "https://github.com/spot64-chess/spot64/schemas/board-lines-facts.schema.json"
+  "$id": "urn:spot64:board-lines-facts:1"
 }
