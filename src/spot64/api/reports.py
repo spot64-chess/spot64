@@ -31,6 +31,7 @@ from spot64.content.openings.curated import OPENING_FAMILIES
 from spot64.content.openings.models import OpeningFamilyPayload
 from spot64.content.puzzle_practice import THEME_SKILLS
 from spot64.learning.coach_packet import build_coach_packet
+from spot64.learning.concept_results import ConceptResultsReport, read_concept_results
 from spot64.learning.curriculum import read_path, units_for_code
 from spot64.learning.diagnosis.taxonomy.seeds import SEED_CODES
 from spot64.learning.diagnosis.trust import TRUSTED_CODES
@@ -208,6 +209,16 @@ def get_pattern_recurrence(
     # FastAPI runs this entire synchronous endpoint in one worker. Keep auth,
     # session access and the detector coroutine off the ASGI request loop.
     return asyncio.run(read_player_recurrence(player_id, session))
+
+
+@router.get("/v1/players/{player_id}/concepts", response_model=ConceptResultsReport)
+def get_player_concepts(
+    player_id: str,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> ConceptResultsReport:
+    require_player_token(request, player_id, session)
+    return read_concept_results(player_id, session)
 
 
 @router.get("/v1/players/{player_id}/progress/coach-packet")

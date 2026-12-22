@@ -11,6 +11,7 @@ import { MeterTable, Rules } from './Study';
 import { PatternRecurrencePanel, usePatternRecurrence, type RecurrenceSource } from './PatternRecurrencePanel';
 import { OtherSkills } from './MistakeCounts';
 import { MistakeRates } from './MistakeRates';
+import { WhatYouKnow } from './WhatYouKnow';
 import type {
   AccuracyFigure,
   DeclaredLevel,
@@ -199,6 +200,7 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
       <section aria-label="Profile reports" className="profile-sections">
         <SkillsPanel progress={progress} error={progressError} onRetry={() => setProgressRequest(value => value + 1)}
           source={recurrence} onNavigate={onNavigate} />
+        <WhatYouKnow key={playerId} playerId={playerId} recurrence={recurrence} onNavigate={onNavigate} />
         {patternsError ? <Panel id="recurring-pattern" title="Recurring pattern"><div role="alert"><p>Patterns unavailable: {patternsError}</p>
           <button onClick={() => setPatternsRequest(value => value + 1)}>Try again</button></div></Panel>
           : patterns ? <HabitPanel playerId={playerId} patterns={patterns} onNavigate={onNavigate} />

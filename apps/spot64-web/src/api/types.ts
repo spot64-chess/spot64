@@ -261,6 +261,11 @@ export type MistakeRates = Schemas['MistakeRates'];
 export type MistakeRate = Schemas['MistakeRate'];
 export type MistakeMove = Schemas['MistakeMove'];
 
+export type ConceptResultsReport = Schemas['ConceptResultsReport'];
+export type ConceptResult = Schemas['ConceptResult'];
+export type ConceptPractice = Schemas['ConceptPractice'];
+export type ConceptDiagnosis = Schemas['ConceptDiagnosis'];
+
 export type HealthLevel = Schemas['MeterRead']['level'];
 export type HealthTrend = Schemas['MeterRead']['trend'];
 

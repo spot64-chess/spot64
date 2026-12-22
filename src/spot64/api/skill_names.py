@@ -9,17 +9,23 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from spot64.content.famous_games.curated import FAMOUS_GAME_SKILL_NAMES
+from spot64.learning.concept_graph import load_concept_graph
 from spot64.learning.diagnosis.taxonomy.seeds import SEED_CODES
 
 UNCLASSIFIED_SKILL = "Unclassified skill"
+
+_GRAPH = load_concept_graph()
+_CONTENT_NAMES = {
+    link.term: " and ".join(_GRAPH.concept(idea).name for idea in link.concepts)
+    for link in _GRAPH.links.content_skill_codes.linked
+}
 
 
 def skill_name(code: str) -> str:
     definition = SEED_CODES.get(code)
     if definition is not None:
         return definition.name
-    return FAMOUS_GAME_SKILL_NAMES.get(code, UNCLASSIFIED_SKILL)
+    return _CONTENT_NAMES.get(code, UNCLASSIFIED_SKILL)
 
 
 def skill_names(codes: Iterable[str]) -> dict[str, str]:

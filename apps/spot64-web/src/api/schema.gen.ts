@@ -1103,6 +1103,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/players/{player_id}/concepts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Player Concepts */
+        get: operations["get_player_concepts_v1_players__player_id__concepts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/players/{player_id}/data": {
         parameters: {
             query?: never;
@@ -2360,12 +2377,74 @@ export interface components {
             /** Fen B */
             fen_b: string;
         };
+        /** ConceptCreditMove */
+        ConceptCreditMove: {
+            /**
+             * Colour
+             * @enum {string}
+             */
+            colour: "white" | "black";
+            /** Game Id */
+            game_id: string;
+            /** Move Number */
+            move_number: number;
+            /** Opponent */
+            opponent: string;
+            /** Ply */
+            ply: number;
+            /** San */
+            san: string;
+        };
+        /** ConceptDiagnosis */
+        ConceptDiagnosis: {
+            /** Code */
+            code: string;
+            /** Eligible */
+            eligible: boolean;
+            /** Note */
+            note: string | null;
+            /** Shared With */
+            shared_with: string[];
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "exact" | "partial" | "one_to_many";
+        };
         /** ConceptNameRead */
         ConceptNameRead: {
             /** Id */
             id: string;
             /** Name */
             name: string;
+        };
+        /** ConceptPractice */
+        ConceptPractice: {
+            /** Counted */
+            counted: number | null;
+            /** Interval 95 */
+            interval_95: [
+                number,
+                number
+            ] | null;
+            /** Note */
+            note: string | null;
+            /** Share */
+            share: number | null;
+            /** Shared With */
+            shared_with: string[];
+            /** Solved */
+            solved: number | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "lessons" | "puzzles";
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "exact" | "partial" | "one_to_many";
         };
         /**
          * ConceptRead
@@ -2385,6 +2464,42 @@ export interface components {
              * @enum {string}
              */
             status: "active" | "deprecated" | "retired";
+        };
+        /** ConceptResult */
+        ConceptResult: {
+            /** Area */
+            area: string;
+            /** Credit Count */
+            credit_count: number;
+            /** Definition */
+            definition: string;
+            /** Diagnoses */
+            diagnoses: components["schemas"]["ConceptDiagnosis"][];
+            /** Id */
+            id: string;
+            /** Latest Credits */
+            latest_credits: components["schemas"]["ConceptCreditMove"][];
+            /** Name */
+            name: string;
+            /** Practice */
+            practice: components["schemas"]["ConceptPractice"][];
+        };
+        /** ConceptResultsReport */
+        ConceptResultsReport: {
+            /** Concepts */
+            concepts: components["schemas"]["ConceptResult"][];
+            /**
+             * Decay Days
+             * @default 90
+             */
+            decay_days: number;
+            /**
+             * Minimum Results
+             * @default 5
+             */
+            minimum_results: number;
+            /** Player Id */
+            player_id: string;
         };
         /** CriticalInterruptionRead */
         CriticalInterruptionRead: {
@@ -8405,6 +8520,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SharedCoachesRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_player_concepts_v1_players__player_id__concepts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                player_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConceptResultsReport"];
                 };
             };
             /** @description Validation Error */

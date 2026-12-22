@@ -17,9 +17,8 @@ from pydantic import BaseModel
 
 from spot64.chess.games.models import Game
 from spot64.chess.games.online_import import source_identity
+from spot64.learning.result_rates import DECAY_DAYS, Z_95, weighted_proportion
 
-# The decay the skill profile uses.
-DECAY_DAYS = 90.0
 MINIMUM_GAMES = 3
 MINIMUM_MOVES = 100
 LATEST_MOVES = 30
@@ -135,18 +134,8 @@ def weighted_rate(
     The weights leave fewer effective moves, ``(sum wn)^2 / sum w^2n``. The interval is
     Byar's for a Poisson count over that many moves.
     """
-    rows = [row for row in samples if row[1]]
-    # Measured from the newest game: only the ratios of the weights matter, and very old
-    # games alone must not all vanish.
-    newest = max(when for when, _, _ in rows)
-    weighted = [
-        (math.exp(-(newest - when).total_seconds() / 86_400 / DECAY_DAYS), moves, found)
-        for when, moves, found in rows
-    ]
-    exposure = sum(weight * moves for weight, moves, _ in weighted)
-    rate = sum(weight * found for weight, _, found in weighted) / exposure
-    effective = exposure**2 / sum(weight**2 * moves for weight, moves, _ in weighted)
-    z, count = 1.959963984540054, rate * effective
+    rate, effective = weighted_proportion(samples)
+    z, count = Z_95, rate * effective
     low = max(0.0, 1 - 1 / (9 * count) - z / (3 * math.sqrt(count))) ** 3 * count if count else 0.0
     more = count + 1
     high = (1 - 1 / (9 * more) + z / (3 * math.sqrt(more))) ** 3 * more

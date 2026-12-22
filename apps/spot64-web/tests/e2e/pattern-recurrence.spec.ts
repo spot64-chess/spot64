@@ -2,6 +2,36 @@ import { expect, test } from '@playwright/test';
 import { prepareToday } from './today';
 import type { PlayerRecurrenceReport } from '../../src/api/types';
 import { mistakeRates } from '../../src/components/mistakeRates.test-fixtures';
+import { conceptResultsFixture } from '../../src/components/conceptResults.test-fixtures';
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`idea details open with the keyboard at 390px in ${colorScheme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme });
+    await prepareToday(page);
+    await page.route('**/v1/players/*/progress', route => route.fulfill({ json: { player_id: 'player-1', skills: [] } }));
+    await page.route('**/v1/players/*/concepts', route => route.fulfill({ json: {
+      ...conceptResultsFixture,
+      player_id: 'player-1',
+      concepts: conceptResultsFixture.concepts.map(concept => ({
+        ...concept,
+        latest_credits: concept.latest_credits.map(move => ({ ...move, opponent: 'LongUnbrokenOpponentName'.repeat(5) })),
+      })),
+    } }));
+    await page.goto('/profile');
+    const panel = page.getByRole('region', { name: 'What you know' });
+    const summary = panel.locator('summary').filter({ hasText: 'Fork' });
+    const goodMove = panel.getByRole('link', { name: /Move 7 as Black, Nxd2/ });
+    await expect(goodMove).toBeHidden();
+    await summary.press('Enter');
+    await expect(goodMove).toBeVisible();
+    await expect(goodMove).toHaveAttribute('href', '/games/review-game/analysis?ply=14');
+    await summary.press('Tab');
+    await expect(goodMove).toBeFocused();
+    expect(await panel.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+}
 
 const report: PlayerRecurrenceReport = {
   mistake_rates: mistakeRates(),

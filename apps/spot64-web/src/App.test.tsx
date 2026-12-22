@@ -7,6 +7,7 @@ import type { LessonSpec, PlaySessionRead, TrainingSessionRead, UnitRead } from 
 import { makeGameReview } from './components/review.test-fixtures';
 import { onboardingFixture, strengthFixture } from './components/strength.test-fixtures';
 import { insightsFixture } from './components/profile.test-fixtures';
+import { mistakeRates, recurrenceReport } from './components/mistakeRates.test-fixtures';
 
 const studyPlaySession = (gameId: string): PlaySessionRead => ({
   id: 'session-52', player_id: 'player-1', game_id: gameId, status: 'active',
@@ -28,6 +29,8 @@ vi.mock('./api/client', async (importOriginal) => {
       getTrainingSession: vi.fn(),
       getPlayerProfile: vi.fn().mockResolvedValue({ player_id: 'player-1', rating: 1500, display_name: null }),
       getPlayerProgress: vi.fn(),
+      getPlayerConcepts: vi.fn(),
+      getPatternRecurrence: vi.fn(),
       getPlayerPatterns: vi.fn(),
       getPlayerInsights: vi.fn(),
       getPlayerHabit: vi.fn().mockResolvedValue({
@@ -85,6 +88,10 @@ beforeEach(() => {
     game_id: gameId, key_moments: [], session_id: null,
   }));
   vi.mocked(ApiClient.getPlayerProgress).mockResolvedValue({ player_id: 'player-1', skills: [] });
+  vi.mocked(ApiClient.getPlayerConcepts).mockResolvedValue({ player_id: 'player-1', minimum_results: 5, decay_days: 90, concepts: [] });
+  vi.mocked(ApiClient.getPatternRecurrence).mockResolvedValue(recurrenceReport({
+    player_id: 'player-1', mistake_rates: mistakeRates({ games: 0, moves: 0, rates: [] }),
+  }));
   vi.mocked(ApiClient.getPlayerInsights).mockResolvedValue(insightsFixture);
   localStorage.setItem('spot64_player_token:player-1', 'test-token');
   vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({ items: [], next_cursor: null });
