@@ -29,6 +29,18 @@ beside them (`../caissa/caissa[.exe]`).
 
 **Provisional score scale.** `caissa.toml` sets no `score_scale`, so an install using Caissa reads its centipawns as Stockfish's. Win percentages and the 150 cp mistake threshold therefore use a provisional scale until calibration is established.
 
+### Which engines' diagnoses are measured
+
+Spot64 names a mistake only if its type passed an accuracy gate, and that result counts only for the engine it was measured on. `PASSED_ON` in `src/spot64/learning/diagnosis/trust.py` lists the types each engine passed:
+
+| Engine that made the analysis | Result |
+| --- | --- |
+| Stockfish 18, Caissa 2.0 | All six types pass ([engine gate](evaluation/engine-gate.md)) |
+| Stockfish 19 | All six types pass ([real-game diagnosis](evaluation/real-game-diagnosis.md)) |
+| Any other engine or version, or an analysis that names no engine | None. Its diagnoses are labelled **provisional** |
+
+A build of a listed version shares its result, whatever processor it is built for. The gate itself ran on macOS builds. A provisional diagnosis keeps its lesson, its place in the patterns and its practice; only the label differs.
+
 ### Which component judges a move
 
 The selected analysis engine is the only judge of a move. The board uses it for the score and every displayed move. Caissa and Stockfish 18 both evaluate positions with a neural network; the table above names their network files.
