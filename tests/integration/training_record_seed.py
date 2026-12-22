@@ -16,7 +16,7 @@ from sqlmodel import Session, col, select
 
 from spot64.content.models import ContentAttempt, ContentItem, LessonAttempt, StudySession
 from spot64.content.puzzle_runs import PuzzleRun
-from spot64.content.transfer_catalog import TRANSFER_POSITION_CATALOG, seed_transfer_positions
+from spot64.content.transfer_catalog import WITHDRAWN_TRANSFER_POSITIONS, seed_transfer_positions
 from spot64.learning.evaluation.transfer_measurement import MeasurementPoint, TransferMeasurement
 from spot64.learning.exercises.transfer import TransferKind
 from spot64.learning.repertoire import (
@@ -250,9 +250,9 @@ def seed_training(client: TestClient, session: Session, player_id: str) -> Train
     session.commit()
     review_repertoire(session, player_id, repertoire.id, 0, at=BASE + timedelta(hours=4))
 
-    # Transfer tests name catalogue positions, which every Spot64 seeds.
+    # Saved transfer tests name withdrawn positions, which every Spot64 still seeds.
     seed_transfer_positions(session)
-    transfer_position = TRANSFER_POSITION_CATALOG[0].to_transfer_position().id
+    transfer_position = WITHDRAWN_TRANSFER_POSITIONS[0].id
     taken = TransferMeasurement(
         cohort_id="training-cohort",
         player_id=player_id,
