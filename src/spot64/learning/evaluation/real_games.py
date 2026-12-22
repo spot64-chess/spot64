@@ -17,6 +17,7 @@ import hashlib
 import json
 from collections.abc import Iterable
 from dataclasses import dataclass
+from itertools import chain
 from pathlib import Path
 from typing import Any
 
@@ -30,8 +31,9 @@ from spot64.chess.analysis.orchestration import (
 )
 from spot64.learning.diagnosis.arbitration import arbitrate_diagnoses
 from spot64.learning.diagnosis.detectors.registration import register_seeded_detectors
-from spot64.learning.diagnosis.models import LearningOpportunity, PlayerContext
+from spot64.learning.diagnosis.models import DiagnosisCandidate, LearningOpportunity, PlayerContext
 from spot64.learning.diagnosis.taxonomy.seeds import SEED_CODES
+from spot64.learning.diagnosis.trust import TRUSTED_CODES
 from spot64.learning.evaluation.deep_reference import missed_check_corrected_reference_labels
 from spot64.learning.evaluation.lichess_themes import wilson
 from spot64.learning.evaluation.motif_holdout_protocol import CODES as MOTIF_HOLDOUT_CODES
@@ -45,6 +47,7 @@ from spot64.learning.evaluation.motif_reference import (
 from spot64.learning.evaluation.tactics_holdout_protocol import CODES as TACTICS_HOLDOUT_CODES
 from spot64.learning.evaluation.tactics_holdout_protocol import validate_provenance
 from spot64.learning.evidence.composer import allowed_mate_line, compose_candidate_evidence
+from spot64.learning.evidence.models import Evidence
 from spot64.learning.plugins.interfaces import PatternDetector
 from spot64.learning.plugins.registry import PluginKind, PluginRegistry
 
@@ -167,7 +170,7 @@ def detector_registry() -> PluginRegistry:
     return registry
 
 
-async def diagnosed_codes(
+async def _detections(
     registry: PluginRegistry,
     codes: Iterable[str],
     candidate: CandidatePosition,
@@ -176,8 +179,8 @@ async def diagnosed_codes(
     *,
     reply: EngineAnalysis,
     source: EngineAnalysis,
-) -> set[str]:
-    """The codes the production detectors emit for one move, each arbitrated alone.
+) -> tuple[list[Evidence], dict[str, list[DiagnosisCandidate]]]:
+    """The evidence for one move, and what the production detector of each code makes of it.
 
     ``reply`` and ``source`` are the million-node searches of the positions after and
     before the move, by the engine whose diagnoses are measured.
@@ -205,13 +208,52 @@ async def diagnosed_codes(
         engine_eval_before=0,
         engine_eval_after=-candidate.stockfish_swing_cp / 100,
     )
-    diagnosed: set[str] = set()
+    detections = {}
     for code in codes:
         detector = registry.get(kind=PluginKind.PATTERN_DETECTOR, name=code)
         assert isinstance(detector, PatternDetector)
-        detected = await detector.detect(opportunity, evidence, PlayerContext(player_id="recorded"))
-        if arbitrate_diagnoses(detected, evidence, trusted_only=False) is not None:
-            diagnosed.add(code)
+        detections[code] = await detector.detect(
+            opportunity, evidence, PlayerContext(player_id="recorded")
+        )
+    return evidence, detections
+
+
+async def shown_code(
+    registry: PluginRegistry,
+    candidate: CandidatePosition,
+    moves: list[str],
+    before: chess.Board,
+    *,
+    reply: EngineAnalysis,
+    source: EngineAnalysis,
+) -> str | None:
+    """The one mistake Spot64 names for a move, or None: the trusted codes arbitrated together."""
+    evidence, detections = await _detections(
+        registry, sorted(TRUSTED_CODES), candidate, moves, before, reply=reply, source=source
+    )
+    chosen = arbitrate_diagnoses(chain.from_iterable(detections.values()), evidence)
+    return None if chosen is None else chosen[0].skill_id
+
+
+async def diagnosed_codes(
+    registry: PluginRegistry,
+    codes: Iterable[str],
+    candidate: CandidatePosition,
+    moves: list[str],
+    before: chess.Board,
+    *,
+    reply: EngineAnalysis,
+    source: EngineAnalysis,
+) -> set[str]:
+    """The codes the production detectors emit for one move, each arbitrated alone."""
+    evidence, detections = await _detections(
+        registry, codes, candidate, moves, before, reply=reply, source=source
+    )
+    diagnosed = {
+        code
+        for code, detected in detections.items()
+        if arbitrate_diagnoses(detected, evidence, trusted_only=False) is not None
+    }
     if diagnosed & MATERIAL_CODES and any(
         allowed_mate_line(item.payload) is not None for item in evidence
     ):
