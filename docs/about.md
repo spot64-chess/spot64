@@ -87,4 +87,4 @@ Spot64 is licensed under the [GNU General Public License v3.0](../LICENSE).
 
 It builds on [Stockfish](https://stockfishchess.org/), [python-chess](https://github.com/niklasf/python-chess) and [Chessground](https://github.com/lichess-org/chessground) (all GPL-3.0-or-later), and imports the [Lichess puzzle database](https://database.lichess.org/#puzzles) (CC0). See [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) for the full list.
 
-The Spot64 [mark](../assets/logo.svg) is available in `assets/`.
+The Spot64 [mark](../assets/logo.svg) is available in `assets/`. [Using the Spot64 name and logo](https://github.com/spot64-chess/.github/blob/main/TRADEMARKS.md) says when you may use it and the name.
