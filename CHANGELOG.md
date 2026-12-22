@@ -70,6 +70,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- For contributors, the Python static checks type-check `benchmarks/` with `mypy --strict` as well as `src/`, so a change that breaks a benchmark's call into `spot64` fails before review.
 - For contributors, the benchmark modules pass `mypy --strict`, so a check can cover their calls into `spot64`; what they measure and print is unchanged.
 - Spot64 no longer keeps foreign reviews, and `POST /v1/players/{player_id}/training-record/foreign-review-log` is gone. Upgrading deletes the foreign reviews Previews 0.3.12 and 0.3.13 stored; they never moved a schedule, a competency or a statistic. Player archives become `archive_version` 5 and training records `format_version` 2; a version 4 archive or a version 1 training record still imports, without its `foreign_reviews` ([player archive](docs/player-archive.md#versions), [training record](docs/training-record.md#versions)).
 - For contributors, the lesson pack guide says a unit's checkpoint line reads "not checked yet" while its positions are still being checked ([lesson packs](docs/lesson-packs.md#format-3-units-and-checkpoints)).
