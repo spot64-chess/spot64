@@ -441,7 +441,7 @@ you intend to share it. A failed download can be retried without leaving Setting
 
 ## Study the foundations
 
-Open **Foundations** from **Train** or **Library**. Each unit shows the ideas it teaches and which earlier units build toward it. Start anywhere: earlier units are advice, not requirements. If a mistake keeps appearing in your games, the path may suggest a related unit. **Profile** links to that same unit beside your recurring pattern.
+Open **Foundations** from **Train** or **Library**. Each unit shows the ideas it teaches and which earlier units build toward it. Start anywhere: earlier units are advice, not requirements. The first time you open the path, and again when an update brings a new version of it, Spot64 checks its positions with the engine on your computer. That can take a few minutes; the screen shows how many are done, and pages and checkpoints open when all are. If a mistake keeps appearing in your games, the path may suggest a related unit. **Profile** links to that same unit beside your recurring pattern.
 
 Read the introduction, play the guided example, then start the checkpoint when its positions are ready. There are no hints in a checkpoint, and your first move in each position counts. After each move you can see the accepted answers and, when available, the engine’s reply. If you leave, **Resume checkpoint** takes you to the next unanswered position.
 
