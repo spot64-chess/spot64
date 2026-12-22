@@ -27,7 +27,7 @@ Each package carries one profile for each permissive engine (sources in
 `engines/` among its resources, with `binary_path` rewritten to the engine
 beside them (`../caissa/caissa[.exe]`).
 
-**Provisional score scale.** `caissa.toml` sets no `score_scale`, so an install using Caissa reads its centipawns as Stockfish's. Win percentages and the 150 cp mistake threshold therefore use a provisional scale until calibration is established. New installs analyse with Stockfish for this reason, until Caissa passes the diagnosis precision gate on its own.
+**Provisional score scale.** `caissa.toml` sets no `score_scale`, so an install using Caissa reads its centipawns as Stockfish's. Win percentages and the 150 cp mistake threshold therefore use a provisional scale until calibration is established. Even so, all six mistake types pass the [diagnosis gate](evaluation/engine-gate.md) with Caissa at this scale. New installs analyse with Stockfish 18.
 
 ### Which engines' diagnoses are measured
 
@@ -445,7 +445,7 @@ is now `EngineConfig` and reads the active profile.
 | `learning/evaluation/tactics_holdout_protocol.py:18`, `motif_holdout_protocol.py:30`, `lichess_themes.py:718` | Measurement protocols pinned to "Stockfish 19" | Intentional: frozen evaluation protocols. |
 | `cli/serve.py` | Checks the active profile's binary: `stockfish` on `PATH` (or `SPOT64_STOCKFISH_PATH`) for the default profile, the profile's `binary_path` otherwise | Profile-driven; the error names the profile that needs the missing binary. |
 | `cli/main.py:27`, `cli/bots.py` | `calibrate --stockfish` and calibration output | Calibration is Stockfish-only by design. |
-| `Dockerfile`, `scripts/build-server.py`, `spot64-server.spec`, desktop shell | Bundle Stockfish 18, Caissa 2.0 and Arasan 26.1 with their networks, plus classical Stockfish 11 for coaching. The shell passes `SPOT64_STOCKFISH_PATH` and `SPOT64_BUNDLED_ENGINES_DIR`. | A fresh install selects Caissa and Arasan ([Which engines an install uses](#which-engines-an-install-uses)). Stockfish 11 checks supported coaching ideas on demand. |
+| `Dockerfile`, `scripts/build-server.py`, `spot64-server.spec`, desktop shell | Bundle Stockfish 18, Caissa 2.0 and Arasan 26.1 with their networks, plus classical Stockfish 11 for coaching. The shell passes `SPOT64_STOCKFISH_PATH` and `SPOT64_BUNDLED_ENGINES_DIR`. | A fresh install selects Stockfish 18 and Arasan ([Which engines an install uses](#which-engines-an-install-uses)). Stockfish 11 checks supported coaching ideas on demand. |
 | `SPOT64_ENGINE_POOL_*` | Pool sizes | Engine-neutral. |
 
 ## Building a second engine
