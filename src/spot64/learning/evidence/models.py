@@ -12,7 +12,7 @@ class Producer(BaseModel):
 class Evidence(SQLModel, table=True):
     evidence_id: str = Field(primary_key=True)
     kind: str
-    position_id: str
+    position_id: str = Field(index=True)
     engine_analysis_id: str
     claim: str
     payload: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))

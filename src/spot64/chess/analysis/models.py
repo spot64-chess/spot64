@@ -58,7 +58,7 @@ class EngineLine(BaseModel):
 
 class EngineAnalysis(SQLModel, table=True):
     id: UUID = Field(default_factory=uuid4, primary_key=True)
-    position_id: UUID = Field(foreign_key="position.id")
+    position_id: UUID = Field(foreign_key="position.id", index=True)
     config: dict[str, Any] = Field(default_factory=dict, sa_type=JSON)
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
