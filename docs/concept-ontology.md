@@ -53,7 +53,7 @@ The graph has one list per vocabulary: `diagnosis_codes`, `puzzle_themes`, `narr
 
 Links point at concepts that are not retired. The links never join a theme tag to a diagnosis code: both point at concepts, so a broad tag is never read as a precise diagnosis. A link describes what a term is about; it makes no diagnosis visible to players and decides nothing about a position.
 
-The tests check that every diagnosis code in `SEED_CODES`, every narrator term, every skill code on curated content and every tag in the pinned puzzle sample has a decision, and that the graph names no diagnosis code or narrator term that does not exist. A theme tag outside the graph has no link, which claims nothing.
+The tests check that every diagnosis code in `SEED_CODES`, every narrator term, every skill code on curated content, every theme tag in the web client's theme table (`apps/spot64-web/src/components/puzzleThemes.ts`) and every tag in the pinned puzzle sample has a decision, and that the graph names no diagnosis code, narrator term or theme tag outside those lists. A new tag in a later import has no link until the graph decides it, which claims nothing.
 
 ## Practice
 

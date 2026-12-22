@@ -59,6 +59,8 @@ RULES: tuple[tuple[str, frozenset[str]], ...] = (
     ("apps/spot64-web/src/api/openapi.json", PYTHON_WEB_UI),
     ("apps/spot64-web/public/*", PYTHON_WEB_UI),
     ("apps/spot64-web/src/assets/*", PYTHON_WEB_UI),
+    # The concept graph's theme terms must match this table (tests/unit/test_concept_graph.py).
+    ("apps/spot64-web/src/components/puzzleThemes.ts", PYTHON_WEB_UI),
     ("apps/spot64-web/tests/design/*", PYTHON_WEB_UI),
     ("apps/spot64-web/tests/e2e/fixtures/analysis-explanation-start.json", PYTHON_WEB_UI),
     # Desktop shell, frozen server and the files bundled into installers.
