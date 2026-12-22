@@ -2395,6 +2395,25 @@ export interface components {
             /** San */
             san: string;
         };
+        /**
+         * ConceptCredits
+         * @description Checked good moves for the idea, or for one part of it. A list, not a rate.
+         */
+        ConceptCredits: {
+            /** Count */
+            count: number;
+            /** Latest */
+            latest: components["schemas"]["ConceptCreditMove"][];
+            /** Note */
+            note: string | null;
+            /** Shared With */
+            shared_with: string[];
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "exact" | "partial" | "one_to_many";
+        };
         /** ConceptDiagnosis */
         ConceptDiagnosis: {
             /** Code */
@@ -2469,16 +2488,14 @@ export interface components {
         ConceptResult: {
             /** Area */
             area: string;
-            /** Credit Count */
-            credit_count: number;
+            /** Credits */
+            credits: components["schemas"]["ConceptCredits"][];
             /** Definition */
             definition: string;
             /** Diagnoses */
             diagnoses: components["schemas"]["ConceptDiagnosis"][];
             /** Id */
             id: string;
-            /** Latest Credits */
-            latest_credits: components["schemas"]["ConceptCreditMove"][];
             /** Name */
             name: string;
             /** Practice */

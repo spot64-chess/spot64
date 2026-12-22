@@ -47,6 +47,7 @@ it('keeps rates, practice, shared parts and the link to a good move separate', a
   expect(screen.getByText(/2 of 4 solved at the first try. A figure needs 5 results./)).toBeVisible();
   expect(screen.getByText(/6 of 8 solved at the first try. 75% \(45%–91% likely range\)/)).toBeVisible();
   expect(screen.getByText('Shared with Double attack. No separate figure.')).toBeVisible();
+  expect(screen.getByText('Forking checks only. 1 checked move.')).toBeVisible();
   const link = screen.getByRole('link', { name: 'Move 7 as Black, Nxd2+, against Fixture White' });
   expect(link).toHaveAttribute('href', '/games/review-game/analysis?ply=14');
   fireEvent.click(link);

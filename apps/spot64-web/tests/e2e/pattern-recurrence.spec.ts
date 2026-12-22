@@ -15,7 +15,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       player_id: 'player-1',
       concepts: conceptResultsFixture.concepts.map(concept => ({
         ...concept,
-        latest_credits: concept.latest_credits.map(move => ({ ...move, opponent: 'LongUnbrokenOpponentName'.repeat(5) })),
+        credits: concept.credits.map(part => ({ ...part, latest: part.latest.map(move => ({ ...move, opponent: 'LongUnbrokenOpponentName'.repeat(5) })) })),
       })),
     } }));
     await page.goto('/profile');

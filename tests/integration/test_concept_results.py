@@ -325,11 +325,16 @@ def test_credit_links_are_verified_owned_and_newest_first(
     foreign_game.owner_player_id = "someone-else"
     db_session.commit()
     result = _results(client, auth)["forcing_moves"]
-    assert result.credit_count == 11
-    assert [move.game_id for move in result.latest_credits] == [
+    (checks,) = result.credits
+    assert (checks.type, checks.note, checks.count) == (
+        "partial",
+        "Checks only, and only a check that wins material or mates.",
+        11,
+    )
+    assert [move.game_id for move in checks.latest] == [
         str(credit.game_id) for credit in reversed(credits[-10:])
     ]
-    latest, *_ = result.latest_credits
+    latest, *_ = checks.latest
     assert (latest.ply, latest.move_number, latest.colour, latest.san, latest.opponent) == (
         4,
         2,
@@ -370,6 +375,6 @@ def test_an_empty_report_names_ideas_and_does_not_share_them_with_others(
     results = _results(client, auth)
     assert list(results) == [idea.id for idea in load_concept_graph().concepts]
     assert results["fork"].name == "Fork"
-    assert not any(result.practice or result.credit_count for result in results.values())
+    assert not any(result.practice or result.credits for result in results.values())
     (link,) = results["castling"].diagnoses
     assert (link.type, link.shared_with, link.eligible) == ("one_to_many", ("King safety",), False)

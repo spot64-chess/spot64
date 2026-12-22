@@ -1666,6 +1666,58 @@
         "title": "ConceptCreditMove",
         "type": "object"
       },
+      "ConceptCredits": {
+        "description": "Checked good moves for the idea, or for one part of it. A list, not a rate.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "latest": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptCreditMove"
+            },
+            "title": "Latest",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "shared_with": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Shared With",
+            "type": "array"
+          },
+          "type": {
+            "enum": [
+              "exact",
+              "partial",
+              "one_to_many"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "note",
+          "shared_with",
+          "count",
+          "latest"
+        ],
+        "title": "ConceptCredits",
+        "type": "object"
+      },
       "ConceptDiagnosis": {
         "properties": {
           "code": {
@@ -1888,9 +1940,12 @@
             "title": "Area",
             "type": "string"
           },
-          "credit_count": {
-            "title": "Credit Count",
-            "type": "integer"
+          "credits": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptCredits"
+            },
+            "title": "Credits",
+            "type": "array"
           },
           "definition": {
             "title": "Definition",
@@ -1906,13 +1961,6 @@
           "id": {
             "title": "Id",
             "type": "string"
-          },
-          "latest_credits": {
-            "items": {
-              "$ref": "#/components/schemas/ConceptCreditMove"
-            },
-            "title": "Latest Credits",
-            "type": "array"
           },
           "name": {
             "title": "Name",
@@ -1933,8 +1981,7 @@
           "definition",
           "diagnoses",
           "practice",
-          "credit_count",
-          "latest_credits"
+          "credits"
         ],
         "title": "ConceptResult",
         "type": "object"
