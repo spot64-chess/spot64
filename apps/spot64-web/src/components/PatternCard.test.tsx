@@ -5,7 +5,7 @@ import type { PatternsReport } from '../api/types';
 import { PatternCard } from './PatternCard';
 
 const report: PatternsReport = {
-  player_id: 'owner', eligible_game_count: 5, minimum_occurrences: 3, status: 'recurring_diagnosis', study_units: {}, skill_moves: {},
+  player_id: 'owner', eligible_game_count: 5, recent_game_count: 5, recent_mistakes: [], minimum_occurrences: 3, status: 'recurring_diagnosis', study_units: {}, skill_moves: {},
   recurring_diagnoses: [{ diagnosis: 'fork', name: 'Fork', template: 'Two targets attacked.', occurrence_count: 3,
     game_ids: ['one', 'two', 'three'], evidence_references: [], observed_loss: 0.75,
     scored_occurrences: 3, total_occurrences: 4, practice_themes: ['fork'],

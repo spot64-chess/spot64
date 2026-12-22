@@ -11,7 +11,8 @@ import { Panel } from './Primitives';
 import { LongList, MeterTable, Rules } from './Study';
 import { PatternRecurrencePanel } from './PatternRecurrencePanel';
 import { lossText, moveLabel, movePath } from './moveLabel';
-import { skillLevel } from './skillLevel';
+import { CountingRules, MistakeCounts, OtherSkills } from './MistakeCounts';
+import { tooFewGames } from './recentMistakes';
 import type {
   AccuracyFigure,
   DeclaredLevel,
@@ -21,10 +22,6 @@ import type {
   StrengthRead,
 } from '../api/types';
 
-function percent(share: number): string {
-  return `${Math.round(share * 100)}%`;
-}
-
 function SkillsPanel({ progress, patterns, error, onRetry, onNavigate }: {
   progress: PlayerProgressReport | null;
   patterns: PatternsReport | null;
@@ -32,31 +29,24 @@ function SkillsPanel({ progress, patterns, error, onRetry, onNavigate }: {
   onRetry: () => void;
   onNavigate?: (path: string) => void;
 }) {
-  const skills = [...(progress?.skills ?? [])].sort((a, b) => a.mastery - b.mastery);
-  const moves = patterns?.skill_moves ?? {};
-  const weak = skills.filter(skill => skillLevel(skill.mastery) === 'Needs work' && moves[skill.concept]?.length);
+  const frequent = patterns && !tooFewGames(patterns) ? patterns.recent_mistakes.slice(0, 3) : [];
   return <Panel title="Your skills" className="profile-skills">
     {error ? <div role="alert" data-testid="profile-error"><p>Skills unavailable: {error}</p><button onClick={onRetry}>Try again</button></div>
-      : !progress ? <p className="ui-loading" role="status">Loading your skills…</p>
-        : skills.length === 0 ? <p>No skills yet. Analyse a game or answer a lesson to see them.</p>
-          : <>
-            <MeterTable caption="Skills, weakest first" columns={['Skill', 'Level', 'Seen in your games']}
-              rows={skills.map(skill => ({
-                label: skill.name, share: skill.mastery, value: skillLevel(skill.mastery),
-                sample: moves[skill.concept]?.length ? `${moves[skill.concept].length} ${moves[skill.concept].length === 1 ? 'move' : 'moves'}` : '–',
-              }))} />
-            {weak.map(skill => <section key={skill.concept} className="skill-moves" aria-label={`Where ${skill.name} showed up`}>
-              <h3>Where {skill.name.toLowerCase()} showed up</h3>
-              <LongList items={moves[skill.concept]} noun="moves" limit={3}>{shown => <ul className="support-list">
-                {shown.map(move => <li key={`${move.game_id}-${move.ply}`}>
-                  <AppLink path={movePath(move)} onNavigate={onNavigate}>{moveLabel(move)}</AppLink>
-                  {lossText(move.loss) ? <span className="meta"> · {lossText(move.loss)}</span> : null}
-                </li>)}
-              </ul>}</LongList>
-            </section>)}
-            <Rules><p>Each skill starts as a guess and moves with your lesson answers, puzzles, Famous Games answers and the good moves in your analysed games. Needs work is below 40%, Improving below 70% and Solid from 70%. Spot64 cannot tell whether you had outside help.</p>
-              <ul>{skills.map(skill => <li key={skill.concept}>{skill.name}: {percent(skill.mastery)}, give or take {percent(skill.uncertainty)}</li>)}</ul></Rules>
-          </>}
+      : !progress || !patterns ? <p className="ui-loading" role="status">Loading your skills…</p>
+        : <>
+          <MistakeCounts report={patterns} whose="your" />
+          {frequent.map(({ concept, name }) => <section key={concept} className="skill-moves" aria-label={`Where ${name} showed up`}>
+            <h3>Where {name.toLowerCase()} showed up</h3>
+            <LongList items={patterns.skill_moves[concept]} noun="moves" limit={3}>{shown => <ul className="support-list">
+              {shown.map(move => <li key={`${move.game_id}-${move.ply}`}>
+                <AppLink path={movePath(move)} onNavigate={onNavigate}>{moveLabel(move)}</AppLink>
+                {lossText(move.loss) ? <span className="meta"> · {lossText(move.loss)}</span> : null}
+              </li>)}
+            </ul>}</LongList>
+          </section>)}
+          <OtherSkills skills={progress.skills} report={patterns} />
+          <Rules><CountingRules /></Rules>
+        </>}
   </Panel>;
 }
 
@@ -218,8 +208,8 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
     <div className="profile-screen working-screen" data-testid="profile-screen">
       <header><p className="eyebrow">Your progress</p><h1>Profile</h1></header>
       <section aria-label="Profile reports" className="profile-sections">
-        <SkillsPanel progress={progress} patterns={patterns} error={progressError}
-          onRetry={() => setProgressRequest(value => value + 1)} onNavigate={onNavigate} />
+        <SkillsPanel progress={progress} patterns={patterns} error={progressError ?? patternsError}
+          onRetry={() => { setProgressRequest(value => value + 1); if (patternsError) setPatternsRequest(value => value + 1); }} onNavigate={onNavigate} />
         {patternsError ? <Panel id="recurring-pattern" title="Recurring pattern"><div role="alert"><p>Patterns unavailable: {patternsError}</p>
           <button onClick={() => setPatternsRequest(value => value + 1)}>Try again</button></div></Panel>
           : patterns ? <HabitPanel playerId={playerId} patterns={patterns} onNavigate={onNavigate} />

@@ -3,6 +3,12 @@ import { mockTodayReports, prepareToday } from './today';
 import { onboardingFixture } from '../../src/components/strength.test-fixtures';
 
 const gameId = '00000000-0000-0000-0000-000000000001';
+// Hanging piece has the lower mastery in the weekly report below; the order follows the games alone.
+const countedPatterns = {
+  player_id: 'player-1', minimum_occurrences: 3, eligible_game_count: 25, recent_game_count: 20, status: 'no_recurring_diagnosis',
+  recurring_diagnoses: [], study_units: {}, skill_moves: {},
+  recent_mistakes: [{ concept: 'tactics.pin', name: 'Pin', games: 6 }, { concept: 'board_awareness.hanging_piece', name: 'Hanging piece', games: 2 }],
+};
 
 test('first visit creates a named player once and opens Today', async ({ page }) => {
   await mockTodayReports(page);
@@ -47,13 +53,14 @@ test('Today links an analysed game and uses skill names rather than codes', asyn
       { concept_code: 'board_awareness.hanging_piece', name: 'Hanging piece', mastery: 0.2 },
     ], top_recurring_diagnosis: null,
   } }));
+  await page.route('**/v1/players/*/patterns', route => route.fulfill({ json: countedPatterns }));
   await page.route(`**/v1/games/${gameId}/positions`, route => route.fulfill({ json: [] }));
   await page.route(`**/v1/games/${gameId}/analysis-status`, route => route.fulfill({ json: { status: 'completed' } }));
   await page.goto('/');
   await expect(page.getByLabel('Today in figures')).toContainText(/Spot64 puzzle rating\s*1200\s*Provisional, 0 rated puzzles/);
   await expect(page.getByText('3 of 10 completed · 7 remaining · 2 overdue reviews')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Start puzzles' })).toHaveAttribute('href', '/puzzles');
-  await expect(page.getByRole('listitem').filter({ hasText: /^(Hanging piece|Pin)$/ })).toHaveText(['Hanging piece', 'Pin']);
+  await expect(page.getByRole('listitem').filter({ hasText: /^(Hanging piece|Pin) in / })).toHaveText(['Pin in 6 of your last 20 games', 'Hanging piece in 2 of your last 20 games']);
   await expect(page.locator('main')).not.toContainText('board_awareness.hanging_piece');
   await expect(page.locator('main')).not.toContainText('tactics.pin');
   await page.getByRole('link', { name: 'Review this game' }).click();
@@ -80,6 +87,7 @@ for (const width of [1280, 390]) {
       player_id: 'player-1', games_played: isNew ? 0 : 1, active_concepts_observed: isNew ? 0 : 1, top_recurring_diagnosis: null,
       active_mastery: isNew ? [] : [{ concept_code: 'tactics.pin', name: 'Pin', mastery: 0.8 }],
     } }));
+    await page.route('**/v1/players/*/patterns', route => isNew ? route.fallback() : route.fulfill({ json: countedPatterns }));
     await page.goto('/');
     await expect(page.locator('main').getByRole('heading', { level: 2 })).toHaveText(['Your starting point', 'Your next step']);
     const assessment = (await page.getByRole('region', { name: 'Your starting point' }).boundingBox())!;

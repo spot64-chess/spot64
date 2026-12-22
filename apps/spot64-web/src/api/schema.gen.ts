@@ -4101,6 +4101,10 @@ export interface components {
             minimum_occurrences: number;
             /** Player Id */
             player_id: string;
+            /** Recent Game Count */
+            recent_game_count: number;
+            /** Recent Mistakes */
+            recent_mistakes: components["schemas"]["RecentMistakeRead"][];
             /** Recurring Diagnoses */
             recurring_diagnoses: components["schemas"]["DiagnosisPatternRead"][];
             /** Skill Moves */
@@ -4125,6 +4129,10 @@ export interface components {
             minimum_occurrences: number;
             /** Player Id */
             player_id: string;
+            /** Recent Game Count */
+            recent_game_count: number;
+            /** Recent Mistakes */
+            recent_mistakes: components["schemas"]["RecentMistakeRead"][];
             /** Recurring Diagnoses */
             recurring_diagnoses: components["schemas"]["DiagnosisPatternSummaryRead"][];
             /**
@@ -5044,6 +5052,18 @@ export interface components {
             current: number;
             /** Reset Reason */
             reset_reason: string | null;
+        };
+        /**
+         * RecentMistakeRead
+         * @description How many of the latest analysed games hold a mistake type at least once.
+         */
+        RecentMistakeRead: {
+            /** Concept */
+            concept: string;
+            /** Games */
+            games: number;
+            /** Name */
+            name: string;
         };
         /** RecurrencePeriod */
         RecurrencePeriod: {

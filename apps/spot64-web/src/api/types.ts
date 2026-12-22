@@ -216,6 +216,7 @@ export type DiagnosisPatternRead = Schemas['DiagnosisPatternRead'];
 export type SkillMoveRead = Schemas['SkillMoveRead'];
 
 export type PatternsReport = Schemas['PatternsReport'];
+export type RecentMistakeRead = Schemas['RecentMistakeRead'];
 
 export type HabitDayRead = Schemas['HabitDayRead'];
 

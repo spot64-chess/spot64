@@ -6787,6 +6787,17 @@
             "title": "Player Id",
             "type": "string"
           },
+          "recent_game_count": {
+            "title": "Recent Game Count",
+            "type": "integer"
+          },
+          "recent_mistakes": {
+            "items": {
+              "$ref": "#/components/schemas/RecentMistakeRead"
+            },
+            "title": "Recent Mistakes",
+            "type": "array"
+          },
           "recurring_diagnoses": {
             "items": {
               "$ref": "#/components/schemas/DiagnosisPatternRead"
@@ -6830,6 +6841,8 @@
           "eligible_game_count",
           "status",
           "recurring_diagnoses",
+          "recent_game_count",
+          "recent_mistakes",
           "skill_moves",
           "study_units"
         ],
@@ -6849,6 +6862,17 @@
           "player_id": {
             "title": "Player Id",
             "type": "string"
+          },
+          "recent_game_count": {
+            "title": "Recent Game Count",
+            "type": "integer"
+          },
+          "recent_mistakes": {
+            "items": {
+              "$ref": "#/components/schemas/RecentMistakeRead"
+            },
+            "title": "Recent Mistakes",
+            "type": "array"
           },
           "recurring_diagnoses": {
             "items": {
@@ -6872,7 +6896,9 @@
           "minimum_occurrences",
           "eligible_game_count",
           "status",
-          "recurring_diagnoses"
+          "recurring_diagnoses",
+          "recent_game_count",
+          "recent_mistakes"
         ],
         "title": "PatternsSummaryReport",
         "type": "object"
@@ -9516,6 +9542,30 @@
           "reset_reason"
         ],
         "title": "PuzzleStreakRead",
+        "type": "object"
+      },
+      "RecentMistakeRead": {
+        "description": "How many of the latest analysed games hold a mistake type at least once.",
+        "properties": {
+          "concept": {
+            "title": "Concept",
+            "type": "string"
+          },
+          "games": {
+            "title": "Games",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "concept",
+          "name",
+          "games"
+        ],
+        "title": "RecentMistakeRead",
         "type": "object"
       },
       "RecurrencePeriod": {

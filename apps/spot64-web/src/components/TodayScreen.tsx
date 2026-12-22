@@ -11,6 +11,7 @@ import { PieceMark } from './PieceMark';
 import { CardRow, Column } from './Layout';
 import { Button, Panel } from './Primitives';
 import { FeltPlate, Rules, type Figure } from './Study';
+import { seenIn, tooFewGames } from './recentMistakes';
 
 interface TodayData {
   games: PlayerGamesPage;
@@ -55,7 +56,9 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
   const latestGame = data?.games.items[0];
   const latestAnalysedGame = data?.games.items.find(game => game.diagnosis_count > 0);
   const recentGames = latestGame ? [latestGame, ...(latestAnalysedGame && latestAnalysedGame !== latestGame ? [latestAnalysedGame] : [])] : [];
-  const weakestSkills = [...(data?.weekly.active_mastery ?? [])].sort((a, b) => a.mastery - b.mastery).slice(0, 3);
+  const tooFew = data && data.patterns.eligible_game_count > 0 ? tooFewGames(data.patterns) : null;
+  const frequentMistakes = data && !tooFewGames(data.patterns) ? data.patterns.recent_mistakes.slice(0, 3) : [];
+  const hasSkills = Boolean(tooFew || frequentMistakes.length);
   const figures: Figure[] = [];
   if (daily && hasPuzzlePractice) {
     figures.push(
@@ -84,7 +87,7 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
 
   // A card without its neighbour takes the whole row.
   const pairedProgress = Boolean(latestGame && figures.length);
-  const pairedPractice = hasPuzzlePractice && weakestSkills.length > 0;
+  const pairedPractice = hasPuzzlePractice && hasSkills;
   return (
     <Column className="today-screen" aria-labelledby="today-title">
       <header className="today-heading">
@@ -136,9 +139,10 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
               <Rules><p>{daily.message}</p><p>A separate practice rating, not chess strength or theme mastery. Daily sets reset at UTC midnight.</p></Rules>
             </Panel>
           ) : null}
-          {weakestSkills.length > 0 ? (
+          {data && hasSkills ? (
             <Panel className="today-skill-panel" title="Skills to practise" data-span={pairedPractice ? undefined : 'row'}>
-              <ul className="today-skills">{weakestSkills.map(skill => <li key={skill.concept_code}>{skill.name}</li>)}</ul>
+              {tooFew ? <p>{tooFew}</p> : <ul className="today-skills">{frequentMistakes.map(mistake => <li key={mistake.concept}>
+                {mistake.name} <span className="meta">{seenIn(mistake, data.patterns, 'your')}</span></li>)}</ul>}
             </Panel>
           ) : null}
           <HabitPanel playerId={getActivePlayerId()} patterns={data.patterns} onNavigate={onNavigate} today />

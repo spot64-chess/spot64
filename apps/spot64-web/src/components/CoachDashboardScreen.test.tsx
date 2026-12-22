@@ -34,7 +34,8 @@ const student: CoachStudentSummary = {
   ],
   strength: strengthFixture,
   patterns: {
-    player_id: 'student-1', minimum_occurrences: 3, eligible_game_count: 3, status: 'recurring_diagnosis',
+    player_id: 'student-1', minimum_occurrences: 3, eligible_game_count: 3, recent_game_count: 3, status: 'recurring_diagnosis',
+    recent_mistakes: [{ concept: 'tactics.fork.knight', name: 'Knight fork', games: 3 }],
     recurring_diagnoses: [{
       diagnosis: 'tactics.fork.knight', name: 'Knight fork', occurrence_count: 3,
       template: 'A knight forks two pieces.', total_occurrences: 4, scored_occurrences: 3, observed_loss: 0.6,
@@ -44,7 +45,7 @@ const student: CoachStudentSummary = {
 
 const newcomer: CoachStudentSummary = {
   ...student, student_id: 'student-2', profile: { player_id: 'student-2', rating: 1500, display_name: null }, skills: [],
-  patterns: { player_id: 'student-2', minimum_occurrences: 3, eligible_game_count: 0, status: 'insufficient_data', recurring_diagnoses: [] },
+  patterns: { player_id: 'student-2', minimum_occurrences: 3, eligible_game_count: 0, recent_game_count: 0, recent_mistakes: [], status: 'insufficient_data', recurring_diagnoses: [] },
 };
 
 const dashboard: CoachDashboard = { coach_id: 'coach-1', students: [student, newcomer] };
@@ -92,11 +93,11 @@ describe('CoachDashboardScreen', () => {
     const list = await screen.findByRole('region', { name: 'Your students' });
     expect(ApiClient.getCoachDashboard).toHaveBeenCalledWith('coach-1');
     const [ana, unnamed] = within(list).getAllByRole('listitem');
-    expect(ana).toHaveTextContent('Weakest skillHanging piece (needs work)');
+    expect(ana).toHaveTextContent('Most frequent mistakeKnight fork, in 3 of the last 3 games');
     expect(ana).toHaveTextContent('Recurring patternKnight fork, in 3 games');
     expect(ana).toHaveTextContent('Puzzle rating1216, still settling');
     expect(within(unnamed).getByRole('button', { name: 'Unnamed student' })).toBeInTheDocument();
-    expect(unnamed).toHaveTextContent('Weakest skillNo skills yet');
+    expect(unnamed).toHaveTextContent('Most frequent mistakeNot enough games yet');
     expect(unnamed).toHaveTextContent('Recurring patternNot enough analysed games');
     expect(ApiClient.getCoachStudent).not.toHaveBeenCalled();
     expect(screen.queryByText('Missed a knight fork')).not.toBeInTheDocument();
@@ -127,7 +128,11 @@ describe('CoachDashboardScreen', () => {
     expect(navigations).toEqual(['/coach?student=student-1']);
     expect(ApiClient.getCoachStudent).toHaveBeenCalledWith('coach-1', 'student-1');
     expect(screen.queryByRole('region', { name: 'Your students' })).not.toBeInTheDocument();
-    expect(screen.getByRole('row', { name: /Hanging piece Needs work 20%/ })).toBeInTheDocument();
+    const skills = screen.getByRole('region', { name: 'Skills' });
+    expect(within(skills).getByText("Mistakes Spot64 found in the student's last 3 analysed games:")).toBeInTheDocument();
+    expect(within(skills).getByRole('row', { name: 'Knight fork 3 of 3 games' })).toBeInTheDocument();
+    expect(within(skills).getByText('Also practised or seen earlier: Hanging piece.')).toBeInTheDocument();
+    expect(skills).not.toHaveTextContent(/%|needs work|improving|solid|weakest|give or take/i);
     expect(screen.getByRole('region', { name: 'Recurring pattern' })).toHaveTextContent('Found in 3 games (4 moves).');
     expect(screen.queryByRole('button', { name: 'Practise this pattern' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Ratings in figures')).toHaveTextContent(/From their level: Developing/);
@@ -175,7 +180,7 @@ describe('CoachDashboardScreen', () => {
     vi.mocked(ApiClient.getCoachStudent).mockRejectedValueOnce(new Error('Could not load this student: Server error'));
     await openAna();
     expect(await screen.findByText('Could not load this student: Server error')).toBeInTheDocument();
-    expect(screen.getByRole('row', { name: /Hanging piece/ })).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /Knight fork/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('35 → 5 times per 100 moves')).toBeVisible();
     expect(ApiClient.getCoachStudent).toHaveBeenCalledTimes(2);

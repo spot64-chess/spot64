@@ -596,6 +596,8 @@ def patterns(games: dict[str, int]) -> Any:
             player_id=player_id,
             minimum_occurrences=3,
             eligible_game_count=5,
+            recent_game_count=5,
+            recent_mistakes=[],
             status="recurring_diagnosis",
             recurring_diagnoses=[
                 DiagnosisPatternRead(
