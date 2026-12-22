@@ -185,6 +185,66 @@
       "title": "Link",
       "type": "object"
     },
+    "Practice": {
+      "additionalProperties": false,
+      "description": "What puzzles practise beyond what their tags mean.\n\nA diagnosis is practised by the tags about one of its concepts, and by the tags\nlisted here for one of them.",
+      "properties": {
+        "themes": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PracticeTheme"
+          },
+          "title": "Themes",
+          "type": "array"
+        },
+        "unpractised": {
+          "default": [],
+          "description": "Diagnosis codes deliberately left without a practice theme, with a reason.",
+          "items": {
+            "$ref": "#/$defs/Unlinked"
+          },
+          "title": "Unpractised",
+          "type": "array"
+        }
+      },
+      "title": "Practice",
+      "type": "object"
+    },
+    "PracticeTheme": {
+      "additionalProperties": false,
+      "description": "A puzzle theme tag that also practises noticing concepts it is not about.",
+      "properties": {
+        "term": {
+          "description": "A linked term of puzzle_themes.",
+          "pattern": "\\S",
+          "title": "Term",
+          "type": "string"
+        },
+        "concepts": {
+          "items": {
+            "description": "Lowercase words joined by underscores, with no dots, so it can never equal a diagnosis code. Never reused and never deleted.",
+            "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Concepts",
+          "type": "array"
+        },
+        "note": {
+          "description": "Why solving these puzzles practises the concepts.",
+          "pattern": "\\S",
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "term",
+        "concepts",
+        "note"
+      ],
+      "title": "PracticeTheme",
+      "type": "object"
+    },
     "Retirement": {
       "additionalProperties": false,
       "description": "A concept no longer used for new references. It keeps its name and definition.",
@@ -315,7 +375,7 @@
   "description": "Spot64's versioned graph of chess concepts.",
   "properties": {
     "format": {
-      "const": "concept-graph/1",
+      "const": "concept-graph/2",
       "description": "The document format. It changes only when this schema's shape does.",
       "title": "Format",
       "type": "string"
@@ -365,6 +425,9 @@
     },
     "links": {
       "$ref": "#/$defs/Vocabularies"
+    },
+    "practice": {
+      "$ref": "#/$defs/Practice"
     }
   },
   "required": [
@@ -372,7 +435,8 @@
     "version",
     "areas",
     "concepts",
-    "links"
+    "links",
+    "practice"
   ],
   "title": "ConceptGraph",
   "type": "object",

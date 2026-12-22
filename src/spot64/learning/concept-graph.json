@@ -1,6 +1,6 @@
 {
-  "format": "concept-graph/1",
-  "version": "1.0.0",
+  "format": "concept-graph/2",
+  "version": "2.0.0",
   "areas": [
     {
       "id": "basics",
@@ -1477,5 +1477,29 @@
         }
       ]
     }
+  },
+  "practice": {
+    "themes": [
+      {
+        "term": "mateIn1",
+        "concepts": [
+          "forcing_moves"
+        ],
+        "note": "Finding a mate in 1 means looking at every check."
+      },
+      {
+        "term": "defensiveMove",
+        "concepts": [
+          "opponent_threat"
+        ],
+        "note": "Finding the defence starts with seeing what the opponent threatens."
+      }
+    ],
+    "unpractised": [
+      {
+        "term": "threat_processing.allowed_mate",
+        "reason": "The mate tags show the solver giving mate, not preventing one."
+      }
+    ]
   }
 }

@@ -9,7 +9,7 @@
       "type": "string"
     }
   },
-  "description": "Defines a diagnostic taxonomy entry for Spot64.\nMatches the governance requirements in \u00a78.10 of the system design.",
+  "description": "Defines a diagnostic taxonomy entry for Spot64.\nThe rules are in docs/concept-ontology.md, \"Diagnosis codes\".",
   "properties": {
     "skill_id": {
       "description": "Unique identifier for the skill/diagnosis code",
@@ -22,7 +22,7 @@
       "type": "string"
     },
     "parent_id": {
-      "description": "Parent code ID terminating at a top-level category (\u00a78.1-\u00a78.9)",
+      "description": "Another code, or a top-level category",
       "title": "Parent Id",
       "type": "string"
     },

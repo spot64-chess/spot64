@@ -8,7 +8,7 @@ The concept graph lists the chess ideas a player learns: forks, passed pawns, ba
 
 The schema checks each record on its own. The rules that span records (unique IDs, references that resolve, no loops, link shapes) are checked by `spot64.learning.concept_graph` when the graph loads, and a graph that breaks one does not load.
 
-Nothing in the app reads the graph yet. Courses, mastery estimates and explanations will refer to concepts by ID.
+Lesson packs, the foundations path, suggested lessons and daily puzzles read the graph and refer to concepts by ID.
 
 ## Identity
 
@@ -49,9 +49,26 @@ The graph has one list per vocabulary: `diagnosis_codes`, `puzzle_themes`, `narr
 | `one_to_many` | The term spans several concepts, each covering part of it. | Two or more different concepts. |
 | unlinked | The term is not a concept, such as a tag for the game phase or the length of a solution. | A reason. |
 
-Links point at concepts that are not retired. The graph never links a theme tag to a diagnosis code: both point at concepts, so a broad tag is never read as a precise diagnosis. A link describes what a term is about; it makes no diagnosis visible to players and decides nothing about a position.
+Links point at concepts that are not retired. The links never join a theme tag to a diagnosis code: both point at concepts, so a broad tag is never read as a precise diagnosis. A link describes what a term is about; it makes no diagnosis visible to players and decides nothing about a position.
 
 The tests check that every diagnosis code in `SEED_CODES`, every narrator term, every skill code on curated content and every tag in the pinned puzzle sample has a decision, and that the graph names no diagnosis code or narrator term that does not exist. A theme tag outside the graph has no link, which claims nothing.
+
+## Practice
+
+Daily puzzles favour the theme tags that practise a player's weak skills. A tag practises a diagnosis when both link to the same concept. Some tags also practise noticing a concept they are not about: solving a mate in 1 means looking at every check, so it helps a player who misses checks. `practice.themes` records those relations, each with a note saying why. They are related practice only: they say nothing about what the tag means, and solving such a puzzle does not show that the mistake is gone.
+
+`practice.unpractised` lists the diagnosis codes left without a practice tag on purpose, each with a reason. The tests check that every diagnosis shown to players is either practised by a tag or listed there.
+
+## Diagnosis codes
+
+The diagnosis codes the graph links to are defined in `SEED_CODES` (`src/spot64/learning/diagnosis/taxonomy/seeds.py`), one record per code. Their rules are separate from the graph's:
+
+- A code is a top-level category and a name, joined by dots: `tactics.pin`, `tactics.fork.knight`. The categories are `board_awareness`, `calculation`, `opening`, `positional`, `tactics` and `threat_processing`. A category is not a code: no diagnosis has it as its answer.
+- `parent_id` names another code or a category, never the code itself.
+- `incompatible_diagnoses` names other codes that exist.
+- [`schemas/taxonomy.schema.json`](../schemas/taxonomy.schema.json) is generated from the model (`uv run python scripts/generate_taxonomy_schema.py`).
+
+`tests/unit/test_taxonomy.py` checks these references and that the schema file is current. Nothing in the app reads `parent_id` or `incompatible_diagnoses` yet.
 
 ## Lifecycle
 

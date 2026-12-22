@@ -4,12 +4,18 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 from typing import Any
 
 import chess
 import pytest
 
-from spot64.learning.concept_graph import GRAPH_PATH, ConceptGraph, parse_concept_graph
+from spot64.learning.concept_graph import (
+    GRAPH_PATH,
+    ConceptGraph,
+    load_concept_graph,
+    parse_concept_graph,
+)
 from spot64.lesson_packs.schema import (
     MAX_DECISIONS,
     MAX_PAGES,
@@ -370,7 +376,8 @@ def graph_with_old_concepts() -> ConceptGraph:
 def test_an_unknown_concept_refuses_the_file_and_names_it(field: str) -> None:
     value = course()
     first_lesson(value)[field] = ["fork_typo"]
-    refuses(value, r"page 'open-the-game' names concept 'fork_typo'.*concept graph \(1\.0\.0\)")
+    version = re.escape(load_concept_graph().version)
+    refuses(value, rf"page 'open-the-game' names concept 'fork_typo'.*concept graph \({version}\)")
 
 
 def test_a_chapter_concept_is_checked_too() -> None:

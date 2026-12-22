@@ -178,6 +178,28 @@ class Vocabulary(_Record):
         return (*(link.term for link in self.linked), *(entry.term for entry in self.unlinked))
 
 
+class PracticeTheme(_Record):
+    """A puzzle theme tag that also practises noticing concepts it is not about."""
+
+    term: Text = Field(description="A linked term of puzzle_themes.")
+    concepts: tuple[ConceptId, ...] = Field(min_length=1)
+    note: Text = Field(description="Why solving these puzzles practises the concepts.")
+
+
+class Practice(_Record):
+    """What puzzles practise beyond what their tags mean.
+
+    A diagnosis is practised by the tags about one of its concepts, and by the tags
+    listed here for one of them.
+    """
+
+    themes: tuple[PracticeTheme, ...] = ()
+    unpractised: tuple[Unlinked, ...] = Field(
+        default=(),
+        description="Diagnosis codes deliberately left without a practice theme, with a reason.",
+    )
+
+
 VocabularyName = Literal[
     "diagnosis_codes", "puzzle_themes", "narrator_terms", "content_skill_codes"
 ]
@@ -193,7 +215,7 @@ class Vocabularies(_Record):
 class ConceptGraph(_Record):
     """Spot64's versioned graph of chess concepts."""
 
-    format: Literal["concept-graph/1"] = Field(
+    format: Literal["concept-graph/2"] = Field(
         description="The document format. It changes only when this schema's shape does."
     )
     version: Version = Field(description="The graph's version.")
@@ -207,6 +229,7 @@ class ConceptGraph(_Record):
         ),
     )
     links: Vocabularies
+    practice: Practice
 
     @model_validator(mode="after")
     def _references(self) -> ConceptGraph:
@@ -226,6 +249,7 @@ class ConceptGraph(_Record):
         for name, vocabulary in self.links:
             _check_vocabulary(name, vocabulary, concepts)
         _check_narrator_terms(self.links.narrator_terms, concepts)
+        _check_practice(self, concepts)
         return self
 
     def linked_concepts(self, vocabulary: VocabularyName, term: str) -> tuple[str, ...]:
@@ -247,6 +271,17 @@ class ConceptGraph(_Record):
         wanted = set(concept_ids)
         terms: Vocabulary = getattr(self.links, vocabulary)
         return [link.term for link in terms.linked if wanted & set(link.concepts)]
+
+    def practised_codes(self) -> dict[str, frozenset[str]]:
+        """The diagnosis codes each puzzle theme tag practises, for tags that practise any."""
+        extra = {entry.term: entry.concepts for entry in self.practice.themes}
+        practised = {
+            link.term: frozenset(
+                self.linked_terms("diagnosis_codes", (*link.concepts, *extra.get(link.term, ())))
+            )
+            for link in self.links.puzzle_themes.linked
+        }
+        return {theme: codes for theme, codes in practised.items() if codes}
 
     def concept(self, concept_id: str) -> Concept:
         """The concept with ``concept_id`` as written, whatever its status."""
@@ -357,6 +392,31 @@ def _check_vocabulary(name: str, vocabulary: Vocabulary, concepts: Mapping[str, 
                     f"links to {concept_id!r}"
                 )
             exact[concept_id] = link.term
+
+
+def _check_practice(graph: ConceptGraph, concepts: Mapping[str, Concept]) -> None:
+    _unique("practice theme", (entry.term for entry in graph.practice.themes))
+    links = {link.term: link for link in graph.links.puzzle_themes.linked}
+    for entry in graph.practice.themes:
+        if entry.term not in links:
+            raise ValueError(f"practice theme {entry.term!r} is not a linked puzzle theme")
+        _unique(f"practice theme {entry.term!r} concept", entry.concepts)
+        for concept_id in entry.concepts:
+            if concept_id not in concepts or concepts[concept_id].status == "retired":
+                raise ValueError(
+                    f"practice theme {entry.term!r} names unknown or retired concept {concept_id!r}"
+                )
+            if concept_id in links[entry.term].concepts:
+                raise ValueError(
+                    f"practice theme {entry.term!r} already links to concept {concept_id!r}"
+                )
+    _unique("unpractised code", (entry.term for entry in graph.practice.unpractised))
+    practised = frozenset[str]().union(*graph.practised_codes().values())
+    for unpractised in graph.practice.unpractised:
+        if unpractised.term not in graph.links.diagnosis_codes.terms:
+            raise ValueError(f"unpractised code {unpractised.term!r} is not a diagnosis code")
+        if unpractised.term in practised:
+            raise ValueError(f"unpractised code {unpractised.term!r} has a practice theme")
 
 
 def _check_narrator_terms(vocabulary: Vocabulary, concepts: Mapping[str, Concept]) -> None:
