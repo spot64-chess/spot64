@@ -3,8 +3,9 @@
     uv run python -m benchmarks.diagnosis.blind_review prepare OUT
     uv run python -m benchmarks.diagnosis.blind_review score OUT ANSWERS.json...
 
-``prepare`` writes one folder of booklets for each coach. A booklet is a web page that works
-offline and never contains Spot64's label. ``score`` reads the answer files the pages save.
+``prepare`` writes one folder of booklets for each coach, and the key. A booklet is a web page
+that works offline and never contains Spot64's label. The key holds the labels and the code
+they came from, and ``score`` uses it alone: later changes to Spot64 can't change the result.
 Neither starts an engine: the positions come from the engine gate's recording.
 """
 
@@ -17,14 +18,16 @@ import html
 import json
 import math
 import random
+import subprocess
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any
+from typing import Literal
 
 import chess
 import chess.svg
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from spot64.chess.analysis.models import EngineAnalysis
 from spot64.learning.diagnosis.trust import TRUSTED_CODES
@@ -40,6 +43,8 @@ BOOKLET_SIZE = 60
 MINIMUM_POSITIONS = 30
 THRESHOLD = 0.70
 PAGE = Path(__file__).with_name("blind_review.html")
+ROOT = Path(__file__).resolve().parents[2]
+KEY = "key.json"
 
 # What a coach may choose. The first six are Spot64's types, in words that need no key.
 CAUSES: dict[str, tuple[str, str]] = {
@@ -119,7 +124,7 @@ async def labelled_moves() -> list[Item]:
             )
             items.append(
                 Item(
-                    id=_order(game["id"], str(index))[:8],
+                    id=_order("shown", game["id"], str(index))[:8],
                     game=game["id"],
                     fen=fens[index],
                     previous=moves[index - 1].uci() if index else None,
@@ -132,7 +137,8 @@ async def labelled_moves() -> list[Item]:
 
 def sample(items: Iterable[Item]) -> list[Item]:
     """Up to 62 moves per shown mistake and 62 with none, grouped by label."""
-    ordered = sorted(items, key=lambda item: item.id)
+    # Not by the id itself: a page shows it, and its size would hint at the label.
+    ordered = sorted(items, key=lambda item: _order("sample", item.id))
     return [
         item
         for label in (*TYPES, None)
@@ -176,12 +182,25 @@ def _card(number: int, item: Item) -> str:
     )
 
 
-def page(coach: str, number: int, total: int, items: Sequence[Item]) -> str:
+def digest(chosen: Sequence[Item]) -> str:
+    """Names the exact sample, labels included, without giving any of them away."""
+    text = json.dumps([asdict(item) for item in chosen], sort_keys=True)
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def page(coach: str, number: int, total: int, items: Sequence[Item], sample_digest: str) -> str:
     """One booklet. The two coaches see its moves in different orders."""
     ordered = sorted(items, key=lambda item: _order(coach, item.id))
     values = {
         "TITLE": f"Booklet {number} of {total}, coach {coach}",
-        "BOOKLET": json.dumps({"protocol": REVISION, "coach": coach, "booklet": number}),
+        "BOOKLET": json.dumps(
+            {
+                "protocol": REVISION,
+                "sample": sample_digest,
+                "coach": coach,
+                "booklet": number,
+            }
+        ),
         "CARDS": "\n".join(_card(place, item) for place, item in enumerate(ordered, 1)),
     }
     text = PAGE.read_text(encoding="utf-8")
@@ -190,39 +209,93 @@ def page(coach: str, number: int, total: int, items: Sequence[Item]) -> str:
     return text
 
 
-def prepare(out: Path, chosen: Sequence[Item]) -> None:
-    """Write both coaches' booklets into a new folder."""
+def source_commit() -> str:
+    """The commit the labels come from. Labels from changed code could not be repeated."""
+
+    def git(*arguments: str) -> str:
+        return subprocess.run(
+            ("git", *arguments), cwd=ROOT, check=True, capture_output=True, text=True
+        ).stdout.strip()
+
+    if git("status", "--porcelain", "--", "src", "benchmarks"):
+        raise SystemExit("Commit or remove the changes in src and benchmarks first.")
+    return git("rev-parse", "HEAD")
+
+
+def prepare(out: Path, chosen: Sequence[Item], commit: str) -> None:
+    """Write both coaches' booklets and the key into a new folder."""
     out.mkdir(parents=True)
+    key = {
+        "protocol": REVISION,
+        "commit": commit,
+        "recording": engine_gate.digest(engine_gate.DIRECTORY / engine_gate.recording_name(ENGINE)),
+        "sample": digest(chosen),
+        "items": [asdict(item) for item in chosen],
+    }
+    (out / KEY).write_text(json.dumps(key, indent=2), encoding="utf-8")
     dealt = booklets(chosen)
     for coach in COACHES:
         folder = out / f"coach-{coach}"
         folder.mkdir()
         for number, items in enumerate(dealt, 1):
-            text = page(coach, number, len(dealt), items)
+            text = page(coach, number, len(dealt), items, digest(chosen))
             (folder / f"booklet-{number}.html").write_text(text, encoding="utf-8")
 
 
-Answers = dict[str, dict[str, Any]]
+def read_key(out: Path) -> list[Item]:
+    """The sample as it was when the booklets were made."""
+    key = json.loads((out / KEY).read_text(encoding="utf-8"))
+    chosen = [Item(**item) for item in key["items"]]
+    if key["protocol"] != REVISION or key["sample"] != digest(chosen):
+        raise AnswerError(f"{out / KEY}: another protocol, or changed after the booklets")
+    return chosen
 
 
-def read_answers(paths: Iterable[Path], dealt: Sequence[Sequence[Item]]) -> dict[str, Answers]:
+class _Saved(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class Answer(_Saved):
+    cause: str
+    also: list[str]
+    note: str
+
+
+class AnswerFile(_Saved):
+    protocol: str
+    sample: str
+    coach: Literal["A", "B"]
+    booklet: int
+    answers: dict[str, Answer]
+
+
+Answers = dict[str, Answer]
+
+
+def read_answers(paths: Iterable[Path], chosen: Sequence[Item]) -> dict[str, Answers]:
     """Each coach's answers. A file must answer its whole booklet with the causes on offer."""
+    dealt = booklets(chosen)
     answers: dict[str, Answers] = {coach: {} for coach in COACHES}
     seen = set()
     for path in paths:
-        saved = json.loads(path.read_text(encoding="utf-8"))
-        coach, number = saved["coach"], saved["booklet"]
-        if saved["protocol"] != REVISION or coach not in COACHES or (coach, number) in seen:
-            raise AnswerError(f"{path}: another protocol or coach, or the booklet came twice")
+        try:
+            saved = AnswerFile.model_validate_json(path.read_bytes())
+        except ValidationError as error:
+            raise AnswerError(f"{path}: not a complete answer file. {error}") from error
+        coach, number = saved.coach, saved.booklet
+        if (saved.protocol, saved.sample) != (REVISION, digest(chosen)):
+            raise AnswerError(f"{path}: answers booklets that were made from another sample")
+        if (coach, number) in seen:
+            raise AnswerError(f"{path}: this booklet came twice")
         seen.add((coach, number))
-        if number not in range(1, len(dealt) + 1) or set(saved["answers"]) != {
+        if number not in range(1, len(dealt) + 1) or set(saved.answers) != {
             item.id for item in dealt[number - 1]
         }:
             raise AnswerError(f"{path}: does not answer exactly the moves of its booklet")
-        for item_id, answer in saved["answers"].items():
-            if answer["cause"] not in CAUSES or not set(answer["also"]) <= set(CAUSES):
+        for item_id, answer in saved.answers.items():
+            if answer.cause not in CAUSES or not set(answer.also) <= set(CAUSES):
                 raise AnswerError(f"{path}: move {item_id} has an unknown cause")
-        answers[coach] |= saved["answers"]
+        answers[coach] |= saved.answers
     return answers
 
 
@@ -272,11 +345,9 @@ def report(chosen: Sequence[Item], answers: dict[str, Answers]) -> list[str]:
     ]
     for code in TYPES:
         group = [item for item in items if item.label == code]
-        agree = [sum(a[item.id]["cause"] == code for item in group) for a in (first, second)]
+        agree = [sum(a[item.id].cause == code for item in group) for a in (first, second)]
         fits = sum(
-            code in (a[item.id]["cause"], *a[item.id]["also"])
-            for item in group
-            for a in (first, second)
+            code in (a[item.id].cause, *a[item.id].also) for item in group for a in (first, second)
         )
         looks = 2 * len(group)
         if len(group) < MINIMUM_POSITIONS:
@@ -292,16 +363,16 @@ def report(chosen: Sequence[Item], answers: dict[str, Answers]) -> list[str]:
     controls = [item for item in items if item.label is None]
     lines += ["", f"Moves where Spot64 names no mistake: {len(controls)}."]
     for coach, given in zip(COACHES, (first, second), strict=True):
-        named = Counter(given[item.id]["cause"] for item in controls)
+        named = Counter(given[item.id].cause for item in controls)
         lines.append(
             f"- Coach {coach} chose: "
             + (", ".join(f"{CAUSES[c][0]} {n}" for c, n in named.most_common()) or "nothing")
         )
 
     def coaches_kappa(group: Sequence[Item]) -> float | None:
-        return kappa([(first[item.id]["cause"], second[item.id]["cause"]) for item in group])
+        return kappa([(first[item.id].cause, second[item.id].cause) for item in group])
 
-    same = sum(first[item.id]["cause"] == second[item.id]["cause"] for item in items)
+    same = sum(first[item.id].cause == second[item.id].cause for item in items)
     value, bounds = coaches_kappa(items), by_game_interval(items, coaches_kappa)
     lines += ["", f"The coaches chose the same cause for {_share(same, len(items))} of the moves."]
     if value is not None and bounds is not None:
@@ -309,11 +380,11 @@ def report(chosen: Sequence[Item], answers: dict[str, Answers]) -> list[str]:
     lines += ["", "What the coaches chose instead of Spot64's label:"]
     for code in TYPES:
         instead = Counter(
-            a[item.id]["cause"]
+            a[item.id].cause
             for item in items
             if item.label == code
             for a in (first, second)
-            if a[item.id]["cause"] != code
+            if a[item.id].cause != code
         )
         chosen_instead = ", ".join(f"{CAUSES[c][0]} {n}" for c, n in instead.most_common())
         lines.append(f"- {CAUSES[code][0]}: {chosen_instead or 'nothing else'}")
@@ -326,13 +397,15 @@ def main() -> None:
     parser.add_argument("out", type=Path, help="folder of the booklets; prepare creates it")
     parser.add_argument("answers", nargs="*", type=Path, help="the files the coaches saved")
     arguments = parser.parse_args()
-    chosen = sample(asyncio.run(labelled_moves()))
     if arguments.command == "prepare":
-        prepare(arguments.out, chosen)
+        commit = source_commit()
+        chosen = sample(asyncio.run(labelled_moves()))
+        prepare(arguments.out, chosen, commit)
         counts = Counter(item.label or "none" for item in chosen)
         print(f"{len(chosen)} moves in {len(booklets(chosen))} booklets per coach: {dict(counts)}")
     else:
-        print("\n".join(report(chosen, read_answers(arguments.answers, booklets(chosen)))))
+        chosen = read_key(arguments.out)
+        print("\n".join(report(chosen, read_answers(arguments.answers, chosen))))
 
 
 if __name__ == "__main__":

@@ -32,13 +32,14 @@
 <script>
   const booklet = <!--BOOKLET-->;
   const key = `${booklet.protocol}-${booklet.coach}-${booklet.booklet}`;
+  const store = `${key}-${booklet.sample}`;
   const cards = [...document.querySelectorAll('article')];
   const read = card => ({
     cause: card.querySelector('input[type=radio]:checked')?.value ?? null,
     also: [...card.querySelectorAll('input[type=checkbox]:checked')].map(box => box.value),
     note: card.querySelector('textarea').value,
   });
-  const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
+  const saved = JSON.parse(localStorage.getItem(store) ?? '{}');
   for (const card of cards) {
     const answer = saved[card.id];
     if (!answer) continue;
@@ -48,7 +49,7 @@
   const collect = () => Object.fromEntries(cards.map(card => [card.id, read(card)]));
   const missing = () => cards.filter(card => !read(card).cause);
   function update() {
-    localStorage.setItem(key, JSON.stringify(collect()));
+    localStorage.setItem(store, JSON.stringify(collect()));
     for (const card of cards) if (read(card).cause) card.classList.remove('missing');
     document.getElementById('progress').textContent = `${cards.length - missing().length} of ${cards.length} answered`;
   }
@@ -65,7 +66,8 @@
     link.href = URL.createObjectURL(new Blob([JSON.stringify({ ...booklet, answers: collect() }, null, 2)], { type: 'application/json' }));
     link.download = `${key}.json`;
     link.click();
-    URL.revokeObjectURL(link.href);
+    // Not at once: some browsers would cancel the download.
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
   });
   update();
 </script>

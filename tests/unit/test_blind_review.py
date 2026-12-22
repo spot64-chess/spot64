@@ -9,7 +9,7 @@ import chess
 import pytest
 
 from benchmarks.diagnosis import blind_review
-from benchmarks.diagnosis.blind_review import Item
+from benchmarks.diagnosis.blind_review import Answer, Item
 from spot64.learning.diagnosis.trust import TRUSTED_CODES
 
 HANGING = "board_awareness.hanging_piece"
@@ -23,19 +23,19 @@ def _items(label: str | None, count: int, first: int = 0) -> list[Item]:
     ]
 
 
-def _answer(cause: str, *also: str) -> dict[str, Any]:
-    return {"cause": cause, "also": list(also), "note": ""}
+def _answer(cause: str, *also: str) -> Answer:
+    return Answer(cause=cause, also=list(also), note="")
 
 
-def _file(path: Path, coach: str, booklet: int, answers: dict[str, dict[str, Any]]) -> Path:
-    saved = {
+def _saved(chosen: list[Item], answers: dict[str, Answer]) -> dict[str, Any]:
+    """What a page saves for coach A's first booklet."""
+    return {
         "protocol": blind_review.REVISION,
-        "coach": coach,
-        "booklet": booklet,
-        "answers": answers,
+        "sample": blind_review.digest(chosen),
+        "coach": "A",
+        "booklet": 1,
+        "answers": {item_id: answer.model_dump() for item_id, answer in answers.items()},
     }
-    path.write_text(json.dumps(saved))
-    return path
 
 
 def test_the_coaches_can_choose_every_mistake_spot64_names() -> None:
@@ -65,8 +65,8 @@ def test_every_booklet_has_the_same_mix_and_no_move_twice() -> None:
 
 def test_a_booklet_does_not_give_the_label_away() -> None:
     """Pages for the same moves must be the same whatever Spot64 calls them."""
-    named = blind_review.page("A", 1, 1, _items(HANGING, 4))
-    assert named == blind_review.page("A", 1, 1, _items(None, 4))
+    named = blind_review.page("A", 1, 1, _items(HANGING, 4), "digest")
+    assert named == blind_review.page("A", 1, 1, _items(None, 4), "digest")
     assert "game-0" not in named
 
 
@@ -119,31 +119,75 @@ def test_kappa(pairs: list[tuple[str, str]], expected: float | None) -> None:
     assert blind_review.kappa(pairs) == expected
 
 
+def test_the_ids_on_a_page_do_not_follow_the_selection() -> None:
+    """The lowest ids of a label once made up its sample, so an id hinted at the label."""
+    pool = [
+        Item(blind_review._order("shown", str(n))[:8], "game", chess.STARTING_FEN, None, "e2e4", c)
+        for c in (HANGING, None)
+        for n in range(600 if c else 1200)
+    ]
+    chosen = {item.id for item in blind_review.sample(pool) if item.label == HANGING}
+    lowest = sorted(item.id for item in pool if item.label == HANGING)[: len(chosen)]
+    assert chosen != set(lowest)
+    assert max(chosen) > "a" > "2" > min(chosen)
+
+
+def test_the_key_keeps_the_labels_the_booklets_were_made_with(tmp_path: Path) -> None:
+    chosen = [*_items(HANGING, 2), *_items(None, 1, 10)]
+    out = tmp_path / "review"
+    blind_review.prepare(out, chosen, "a" * 40)
+    assert blind_review.read_key(out) == chosen
+    key = json.loads((out / blind_review.KEY).read_text())
+    assert key["commit"] == "a" * 40
+    # Nothing a coach receives holds the key.
+    for coach in blind_review.COACHES:
+        [booklet] = (out / f"coach-{coach}").iterdir()
+        assert HANGING not in booklet.read_text().replace(f'value="{HANGING}"', "")
+        assert key["sample"] in booklet.read_text()
+    key["items"][0]["label"] = MATE
+    (out / blind_review.KEY).write_text(json.dumps(key))
+    with pytest.raises(blind_review.AnswerError, match="changed after the booklets"):
+        blind_review.read_key(out)
+
+
 def test_complete_answer_files_are_read(tmp_path: Path) -> None:
-    dealt = [_items(HANGING, 2), _items(MATE, 1, 10)]
-    answers = {item.id: _answer(HANGING, MATE) for item in dealt[0]}
-    read = blind_review.read_answers([_file(tmp_path / "a", "A", 1, answers)], dealt)
-    assert read == {"A": answers, "B": {}}
+    chosen = _items(HANGING, 2)
+    answers = {item.id: _answer(HANGING, MATE) for item in chosen}
+    path = tmp_path / "a"
+    path.write_text(json.dumps(_saved(chosen, answers)))
+    assert blind_review.read_answers([path], chosen) == {"A": answers, "B": {}}
 
 
 @pytest.mark.parametrize(
-    "problem",
-    ["missing move", "unknown cause", "no cause", "other booklet", "twice", "other coach"],
+    "change,message",
+    [
+        ({"answers": {}}, "exactly the moves"),
+        ({"booklet": 0}, "exactly the moves"),
+        ({"coach": "C"}, "not a complete answer file"),
+        ({"sample": "other"}, "another sample"),
+        ({"protocol": "other"}, "another sample"),
+        ({"cause": "tactics.pin"}, "unknown cause"),
+        ({"cause": None}, "not a complete answer file"),
+        ({"also": "none"}, "not a complete answer file"),
+        ({"also": ["tactics.pin"]}, "unknown cause"),
+    ],
 )
-def test_an_answer_file_that_does_not_fit_is_refused(tmp_path: Path, problem: str) -> None:
-    dealt = [_items(HANGING, 2)]
-    answers: dict[str, dict[str, Any]] = {item.id: _answer(HANGING) for item in dealt[0]}
-    if problem == "missing move":
-        answers.popitem()
-    elif problem == "unknown cause":
-        answers[dealt[0][0].id] = _answer("tactics.pin")
-    elif problem == "no cause":
-        answers[dealt[0][0].id]["cause"] = None
-    path = _file(
-        tmp_path / "a",
-        "C" if problem == "other coach" else "A",
-        0 if problem == "other booklet" else 1,
-        answers,
-    )
-    with pytest.raises(blind_review.AnswerError):
-        blind_review.read_answers([path] * (2 if problem == "twice" else 1), dealt)
+def test_an_answer_file_that_does_not_fit_is_refused(
+    tmp_path: Path, change: dict[str, Any], message: str
+) -> None:
+    chosen = _items(HANGING, 2)
+    saved = _saved(chosen, {item.id: _answer(HANGING) for item in chosen})
+    target = saved if set(change) <= set(saved) else saved["answers"][chosen[0].id]
+    target.update(change)
+    path = tmp_path / "a"
+    path.write_text(json.dumps(saved))
+    with pytest.raises(blind_review.AnswerError, match=message):
+        blind_review.read_answers([path], chosen)
+
+
+def test_a_booklet_cannot_be_counted_twice(tmp_path: Path) -> None:
+    chosen = _items(HANGING, 2)
+    path = tmp_path / "a"
+    path.write_text(json.dumps(_saved(chosen, {item.id: _answer(HANGING) for item in chosen})))
+    with pytest.raises(blind_review.AnswerError, match="came twice"):
+        blind_review.read_answers([path, path], chosen)
