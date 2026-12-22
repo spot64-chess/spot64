@@ -99,6 +99,20 @@ describe('Foundations screens', () => {
     expect(screen.getByRole('button', { name: 'Back to the unit' })).toBeEnabled();
   });
 
+  it('shows how much of the path is checked, only while it is being checked', async () => {
+    vi.mocked(FoundationsApi.open).mockResolvedValue({ ...path, state: 'verifying', pages_checked: 12, pages_total: 128 });
+    const rendered = render(view(''));
+    const bar = await screen.findByRole('progressbar', { name: 'Checking positions with the engine' });
+    expect(bar).toHaveAttribute('aria-valuetext', '12 of 128');
+    // The count changes all the time, so it stays out of the announced status.
+    expect(screen.getByRole('status')).toHaveTextContent(/^Checking positions…$/);
+    rendered.unmount();
+    vi.mocked(FoundationsApi.open).mockResolvedValue(path);
+    render(view(''));
+    expect(await screen.findByText('Positions checked')).toBeVisible();
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+  });
+
   it('shows a resume link instead of starting an attempt again', async () => {
     vi.mocked(FoundationsApi.open).mockResolvedValue({ ...path, units: [{ ...unit, state: 'in_progress', open_attempt: open.id }] });
     render(view('?unit=hanging'));
