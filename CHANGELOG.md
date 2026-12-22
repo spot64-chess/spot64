@@ -116,6 +116,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- Deleting your data takes seconds instead of half a minute when you have hundreds of analysed games, and saving a player archive is faster.
 - In game review, a move that the endgame tables show gave away a win or a draw gets the sentence that explains the difference also when the engine rated it an inaccuracy, not only when it rated it sound ([endgame tables](docs/endgame-tables.md#game-review)).
 - For contributors, a CI run of the UI access, picture or layout checks that stalls now ends before the job's time limit, and its log names the test and the step it was in, instead of being cancelled without a log.
 - In the desktop app, the licence and notice links under **Settings → About and licences** open the file in a reader over Settings, in the app's theme, instead of replacing the app in its window with no way back. **Back to Settings**, the close button, Escape or a click outside the reader returns to the link; links between the bundled files stay in the reader, and a link to a website shows its address.
