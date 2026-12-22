@@ -277,6 +277,27 @@ async def test_an_illegal_move_hidden_deep_in_another_answer_rejects_the_lesson(
 
 
 @pytest.mark.asyncio
+async def test_an_explanation_may_mean_any_position_along_the_accepted_lines(
+    pack_engine: Engine,
+) -> None:
+    # Nf3 is legal, and its target stands on e5, only after the first answer and its reply.
+    supported = page("supported", answers()) | {
+        "explanation": "Nf3 attacks the pawn on e5. White's pawn on d4 takes the centre at once."
+    }
+    # No accepted line puts a pawn on d5.
+    unsupported = page("unsupported", answers()) | {"explanation": "Nf3 meets the pawn on d5."}
+    pack_id = install(pack_engine, course(supported, unsupported))
+    await verify_pack(pack_engine, pack_id, manager_for(ScriptedAdapter()))
+    rows = lessons(pack_engine, pack_id)
+    assert rows["supported"].state == "verified"
+    row = rows["unsupported"]
+    reason = "The explanation puts a pawn on d5, but no position it describes has one there"
+    # The page fails, not one of its answers: none is checked, so none is named.
+    assert (row.state, row.failing_ply, row.reason) == ("rejected", None, reason)
+    assert row.answers == []
+
+
+@pytest.mark.asyncio
 async def test_an_accepted_answer_the_engine_does_not_confirm_rejects_the_lesson(
     pack_engine: Engine,
 ) -> None:
