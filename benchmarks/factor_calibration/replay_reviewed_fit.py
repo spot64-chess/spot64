@@ -12,6 +12,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+from typing import Any
 
 MODEL = Path(__file__).resolve().parents[2] / "src/spot64/explanations/reviewed-fit.json"
 REVIEWED_BOARDS_SHA256 = "9f067790efbeb405d55a5412eebdc1188743a552208d473da826c6e02d154645"
@@ -32,10 +33,11 @@ TERMS = (
 )
 
 
-def refit(parents_path, assignments_path):
-    import numpy as np
-    import pandas as pd
-    from sklearn.mixture import GaussianMixture
+def refit(parents_path: Path, assignments_path: Path) -> dict[str, Any]:
+    # Only --refit needs these; they are not project dependencies.
+    import numpy as np  # type: ignore[import-not-found]
+    import pandas as pd  # type: ignore[import-untyped]
+    from sklearn.mixture import GaussianMixture  # type: ignore[import-not-found]
 
     parents = pd.read_csv(parents_path)
     train = parents[parents.partition == "train"]
@@ -71,7 +73,7 @@ def refit(parents_path, assignments_path):
     }
 
 
-def component_number(values, components):
+def component_number(values: list[float], components: list[dict[str, Any]]) -> int:
     scores = []
     for component in components:
         delta = [a - b for a, b in zip(values, component["mean"], strict=True)]
@@ -80,9 +82,9 @@ def component_number(values, components):
     return scores.index(max(scores))
 
 
-def read_index(path):
+def read_index(path: Path) -> dict[str, dict[str, str]]:
     with path.open(newline="") as source:
-        rows = {}
+        rows: dict[str, dict[str, str]] = {}
         for row in csv.DictReader(source):
             key = row["position_id"]
             if key in rows:
@@ -91,7 +93,7 @@ def read_index(path):
         return rows
 
 
-def verify_boards(assignments):
+def verify_boards(assignments: dict[str, dict[str, str]]) -> None:
     digest = hashlib.sha256()
     for key in sorted(assignments, key=int):
         digest.update(f"{key} {assignments[key]['fen']}\n".encode())
@@ -99,7 +101,13 @@ def verify_boards(assignments):
         raise ValueError("Position IDs or boards differ from the original review")
 
 
-def replay(model, parents, assignments, raw):
+def replay(
+    model: dict[str, Any],
+    parents: dict[str, dict[str, str]],
+    assignments: dict[str, dict[str, str]],
+    raw: dict[str, dict[str, str]],
+) -> int:
+    """The number of positions whose group differs from the reviewed one."""
     if list(TERMS) != model["terms"] or len(model["components"]) != 56:
         raise ValueError("Expected the reviewed 13 factors and 56 components")
     expected_ids = {key for key, row in parents.items() if int(row["group"]) == model["parent"]}
@@ -136,7 +144,7 @@ def replay(model, parents, assignments, raw):
     return differences
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("factor_clusters", type=Path)
     parser.add_argument("--model", type=Path)
