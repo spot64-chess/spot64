@@ -36,6 +36,12 @@ The first measurement found three false acceptances. #311 fixed all three before
 | `kings_indian-10` | The move {played} guarantees a threefold repetition. | Draws, repetition, perpetual check, fortresses, guarantees and claims about every reply are chess statements no rule can check. They now fall back to the template. |
 | `minor_piece-10` | With {best}, you set up an unbeatable fortress against every response. | As above. |
 
+### What these cases don't measure
+
+These cases are a regression test for the checker. They say nothing about whether an explanation is good. In a maintainer's review of 16 of them, the false sentences were too implausible to be a useful test, and the true ones mostly just named a move. Several scores in the made-up evidence are also far from what an engine gives: on those 16 positions, 14 of the 32 stated scores are more than a pawn away from Stockfish 19 at 3 million nodes, or miss a forced mate.
+
+Whether explanations are true and help a player is judged on recorded explanations instead ([#311](https://github.com/spot64-chess/spot64/issues/311)).
+
 ### What the false rejections are
 
 70 of the 72 false rejections are `chess_token_outside_slot`. The labeller wrote squares and moves in plain text, for example "You take the black knight on d4". On the measured prose path, the model must name every square, move and number through a slot, and the narrator prompt says so. These sentences are true but break that rule, so they fall back to the template by design. The rule predates #311.
