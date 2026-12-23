@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Chess explanations to judge</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 60rem; margin: 0 auto; padding: 1rem 1rem 6rem; color: #222; background: #fff; }
+  article { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 0 1.5rem; border-top: 1px solid #ccc; padding: 1.5rem 0; }
+  article h2 { grid-column: 1 / -1; margin: 0 0 .75rem; font-size: 1.2rem; }
+  article svg { max-width: 100%; height: auto; }
+  article.missing h2 { color: #a40000; }
+  blockquote { margin: 0 0 1rem; padding: .75rem 1rem; border-left: 4px solid #555; background: #f4f4f4; font-size: 1.1rem; }
+  fieldset { border: 0; margin: 0 0 .75rem; padding: 0; }
+  legend { font-weight: 600; padding: 0; }
+  fieldset label { display: inline-block; padding: .25rem 1rem .25rem 0; }
+  textarea { width: 100%; font: inherit; box-sizing: border-box; }
+  footer { position: fixed; inset: auto 0 0; background: #fff; border-top: 1px solid #888; padding: .75rem 1rem; display: flex; gap: 1rem; align-items: center; justify-content: center; }
+  button { font: inherit; padding: .5rem 1rem; }
+  @media (max-width: 760px) { article { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<h1>Chess explanations to judge</h1>
+<p>Each board shows a position from a real game between amateurs. The arrow is the move that was played, a mistake. The highlighted squares are the opponent's move just before it. The player's own side is at the bottom. The grey box is an explanation written for that player.</p>
+<ul>
+  <li><b>True:</b> answer “yes” only if everything it says about this position is right. Answer “unsure” if you can't settle it.</li>
+  <li><b>Helpful:</b> it tells the player what went wrong and gives them something they can use next time. A true text can be unhelpful.</li>
+  <li>Give a short reason for every “no” and “unsure”.</li>
+  <li>The engine lines are the same kind for every position. Scores are in pawns from the player's side: a minus means the player is worse. You may use your own engine.</li>
+  <li>The texts come from more than one source. Please don't use Spot64 or look at its repository, and don't discuss the texts with anyone, before you have finished.</li>
+  <li>You can stop at any time. This browser keeps your answers. At the end, press <b>Save answers</b> and send back the file.</li>
+</ul>
+<main><!--CARDS--></main>
+<footer><span id="progress" role="status"></span><button type="button" id="save">Save answers</button></footer>
+<script>
+  const page = <!--SAMPLE-->;
+  const store = `${page.protocol}-${page.sample}`;
+  const cards = [...document.querySelectorAll('article')];
+  const picked = (card, name) => card.querySelector(`input[name="${card.id}-${name}"]:checked`)?.value ?? null;
+  const read = card => ({ true: picked(card, 'true'), helpful: picked(card, 'helpful'), reason: card.querySelector('textarea').value });
+  const done = card => {
+    const { true: correct, helpful, reason } = read(card);
+    return Boolean(correct && helpful && ((correct === 'yes' && helpful === 'yes') || reason.trim()));
+  };
+  const saved = JSON.parse(localStorage.getItem(store) ?? '{}');
+  for (const card of cards) {
+    const answer = saved[card.id];
+    if (!answer) continue;
+    for (const input of card.querySelectorAll('input')) input.checked = answer[input.name.split('-')[1]] === input.value;
+    card.querySelector('textarea').value = answer.reason;
+  }
+  const collect = () => Object.fromEntries(cards.map(card => [card.id, read(card)]));
+  const missing = () => cards.filter(card => !done(card));
+  function update() {
+    localStorage.setItem(store, JSON.stringify(collect()));
+    for (const card of cards) if (done(card)) card.classList.remove('missing');
+    document.getElementById('progress').textContent = `${cards.length - missing().length} of ${cards.length} finished`;
+  }
+  document.querySelector('main').addEventListener('input', update);
+  document.getElementById('save').addEventListener('click', () => {
+    const open = missing();
+    if (open.length) {
+      for (const card of open) card.classList.add('missing');
+      open[0].scrollIntoView();
+      document.getElementById('progress').textContent = `${open.length} still need both answers, or a reason. The first one is shown.`;
+      return;
+    }
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify({ ...page, answers: collect() }, null, 2)], { type: 'application/json' }));
+    link.download = 'chess-explanations-answers.json';
+    link.click();
+    // Not at once: some browsers would cancel the download.
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  });
+  update();
+</script>
+</html>
