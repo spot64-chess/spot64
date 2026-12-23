@@ -151,6 +151,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- For contributors, a lesson that can't use future wording falls back to a sentence that today's lessons offer, also when the engine's reply line is long, so **Show evidence** can find it later. Lessons still show the same wording.
 - For contributors, future wording for hanging-piece lessons now works when the engine's reply line is long: it cites only the captures on that square. Lessons still show the same wording.
 - For contributors, the [blind comparison of lesson wording](docs/evaluation/grounded-wording.md#blind-comparison-of-new-lesson-wording) page says that each round needs a new folder.
 - For contributors, preparing a [blind comparison of lesson wording](docs/evaluation/grounded-wording.md#blind-comparison-of-new-lesson-wording) can't overwrite the key of an earlier round, and a wrong path gets a plain message.
