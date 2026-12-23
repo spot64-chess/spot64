@@ -1,0 +1,302 @@
+[Event "Rated Classical game"]
+[Site "https://lichess.org/9ef2quev"]
+[Date "????.??.??"]
+[Round "?"]
+[White "MaxPax"]
+[Black "Norb"]
+[Result "1-0"]
+[UTCDate "2013.01.01"]
+[UTCTime "16:53:33"]
+[WhiteElo "1589"]
+[BlackElo "1323"]
+[WhiteRatingDiff "+4"]
+[BlackRatingDiff "-4"]
+[ECO "C41"]
+[Opening "Philidor Defense #3"]
+[TimeControl "480+8"]
+[Termination "Normal"]
+
+1. e4 e5 2. Nf3 d6 3. Bc4 f6 4. d4 exd4 5. Nxd4 Qe7 6. Nc3 Nh6 7. O-O f5 8.
+Bxh6 gxh6 9. exf5 Qg5 10. Re1+ Be7 11. Ne4 Qh4 12. Nf3 Qg4 13. Qd4 Rf8 14. h3
+Qxf5 15. Bb5+ Nc6 16. Bxc6+ bxc6 17. Ng3 Qxc2 18. Qe4 Qxe4 19. Rxe4 Rb8 20. b3
+h5 21. Rae1 Rf7 22. Nxh5 d5 23. R4e3 Kd8 24. Ne5 Rb6 25. Nxf7+ Kd7 26. Rxe7#
+1-0
+
+[Event "Rated Classical game"]
+[Site "https://lichess.org/bugohlid"]
+[Date "????.??.??"]
+[Round "?"]
+[White "Joueurfel"]
+[Black "Antonio69"]
+[Result "0-1"]
+[UTCDate "2013.01.01"]
+[UTCTime "17:12:22"]
+[WhiteElo "1576"]
+[BlackElo "1528"]
+[WhiteRatingDiff "-12"]
+[BlackRatingDiff "+23"]
+[ECO "B45"]
+[Opening "Sicilian Defense: Paulsen Variation, Normal Variation"]
+[TimeControl "420+4"]
+[Termination "Normal"]
+
+1. e4 c5 2. Nf3 e6 3. Nc3 Nc6 4. d4 cxd4 5. Nxd4 Bc5 6. Nxc6 bxc6 7. Be2 Qf6 8.
+O-O Ne7 9. Be3 Bxe3 10. fxe3 Qe5 11. Rf4 O-O 12. Qe1 d5 13. Qh4 d4 14. exd4
+Qxd4+ 15. Kh1 Ng6 16. Qg4 Nxf4 17. Qxf4 e5 18. Qg3 Be6 19. Bg4 Bxg4 20. Qxg4
+Qd2 21. Qd1 Qf2 22. Qe2 Qh4 23. a4 f5 24. b4 fxe4 25. Qxe4 Rf4 26. Qxe5 Rxb4
+27. Qe6+ Kh8 28. Qxc6 Rab8 29. Nb5 Rxa4 30. Rf1 Rf4 31. Rd1 Rbf8 32. g3 Rc4 33.
+gxh4 Rxc6 34. Nxa7 Rxc2 35. Nb5 h6 36. Nd6 Rff2 37. Ra1 Rxh2+ 38. Kg1 Rcf2 39.
+Ra8+ Kh7 40. Ne4 Rfg2+ 41. Kf1 Rg4 42. Ra4 Rgxh4 43. Kg1 Re2 44. Nf6+ gxf6 45.
+Rxh4 Kg6 46. Kf1 Ra2 47. Kg1 Kg5 48. Ra4 0-1
+
+[Event "Rated Blitz game"]
+[Site "https://lichess.org/ttfs6xd6"]
+[Date "????.??.??"]
+[Round "?"]
+[White "hamiakaz"]
+[Black "frenchnovice"]
+[Result "0-1"]
+[UTCDate "2013.01.01"]
+[UTCTime "17:20:31"]
+[WhiteElo "1493"]
+[BlackElo "1271"]
+[WhiteRatingDiff "-17"]
+[BlackRatingDiff "+19"]
+[ECO "D02"]
+[Opening "Queen's Pawn Game: Zukertort Variation"]
+[TimeControl "180+5"]
+[Termination "Normal"]
+
+1. d4 d5 2. Nf3 e6 3. Bf4 Nf6 4. Nc3 Nc6 5. e3 Bb4 6. Bd3 O-O 7. a3 Ba5 8. b4
+Bb6 9. O-O a6 10. Be5 Ba7 11. Bxf6 Qxf6 12. h4 b6 13. Bxh7+ Kxh7 14. Ng5+ Kg8
+15. Qh5 Qh6 16. Qxh6 gxh6 17. Nf3 Bb7 18. Ne2 Ne7 19. Ne5 Rad8 20. f4 f6 21.
+Nd3 e5 22. fxe5 fxe5 23. Nxe5 Kh7 24. Nf4 c5 25. bxc5 bxc5 26. Rfd1 cxd4 27.
+Ne6 dxe3 28. Nxd8 e2+ 29. Kh2 exd1=Q 30. Rxd1 Rxd8 31. Rf1 Bb8 32. Rf7+ Kh8 0-1
+
+[Event "Rated Blitz game"]
+[Site "https://lichess.org/7z7w24mh"]
+[Date "????.??.??"]
+[Round "?"]
+[White "german11"]
+[Black "Kikelius"]
+[Result "0-1"]
+[UTCDate "2013.01.01"]
+[UTCTime "17:42:57"]
+[WhiteElo "1366"]
+[BlackElo "1562"]
+[WhiteRatingDiff "-6"]
+[BlackRatingDiff "+6"]
+[ECO "B20"]
+[Opening "Sicilian Defense: Bowdler Attack"]
+[TimeControl "240+0"]
+[Termination "Time forfeit"]
+
+1. e4 c5 2. Bc4 d6 3. h3 e6 4. c3 Nf6 5. d3 a6 6. Nf3 b5 7. Bb3 Nc6 8. O-O Be7
+9. Re1 O-O 10. d4 cxd4 11. cxd4 Qb6 12. Be3 Qc7 13. Nc3 b4 14. Ne2 Nxe4 15. Bc2
+Nf6 16. Qd3 Bb7 17. b3 Na5 18. Rac1 Bxf3 19. gxf3 Qd7 20. Bg5 g6 21. Bh6 Rfc8
+22. Bb1 d5 23. Rxc8+ Rxc8 24. Qxa6 Nc6 25. Rc1 Rc7 26. Bd3 Nxd4 27. Rxc7 Nxe2+
+28. Bxe2 Qxc7 29. Qa8+ Bd8 30. Bg5 Kg7 31. Qa6 Qb6 32. Qd3 e5 33. Qd2 Kg8 34.
+f4 exf4 35. Qxf4 h6 36. Bxh6 Kh7 37. Qh4 Kg8 38. Bg5 d4 39. Bc4 d3 40. Qh6
+Qxf2+ 0-1
+
+[Event "Rated Blitz game"]
+[Site "https://lichess.org/fg3m7nqa"]
+[Date "????.??.??"]
+[Round "?"]
+[White "maheshpanchal"]
+[Black "Joueurfel"]
+[Result "0-1"]
+[UTCDate "2013.01.01"]
+[UTCTime "17:47:31"]
+[WhiteElo "1412"]
+[BlackElo "1406"]
+[WhiteRatingDiff "-15"]
+[BlackRatingDiff "+10"]
+[ECO "C00"]
+[Opening "Rat Defense: Small Center Defense"]
+[TimeControl "300+0"]
+[Termination "Normal"]
+
+1. e4 e6 2. d4 d6 3. Nc3 c6 4. Be2 Nd7 5. Nf3 Be7 6. O-O g5 7. Be3 h5 8. Qd2 g4
+9. Ng5 Nf8 10. e5 d5 11. f3 Ng6 12. fxg4 Nh4 13. Nh3 Nxg2 14. Kxg2 hxg4 15. Ng1
+Qc7 16. Bxg4 Bd7 17. Bg5 f6 18. exf6 Bxf6 19. Bxf6 Nxf6 20. Rxf6 O-O-O 21. Raf1
+Rxh2+ 22. Kf3 Rxd2 23. Bxe6 Bxe6 24. Rxe6 Qf7+ 25. Ke3 Qxe6+ 26. Kxd2 Qh6+ 27.
+Kd3 Rg8 28. Nge2 Qh3+ 29. Kd2 Qxf1 30. a4 Rh8 31. b4 Rh2 32. b5 Qf4+ 33. Kd3
+Rh3+ 34. Ng3 Rxg3+ 35. Ke2 Qe3+ 36. Kd1 Rg1# 0-1
+
+[Event "Rated Classical game"]
+[Site "https://lichess.org/j52xtilf"]
+[Date "????.??.??"]
+[Round "?"]
+[White "Rodney"]
+[Black "engineabuser"]
+[Result "1-0"]
+[UTCDate "2013.01.01"]
+[UTCTime "18:08:56"]
+[WhiteElo "1502"]
+[BlackElo "1562"]
+[WhiteRatingDiff "+13"]
+[BlackRatingDiff "-14"]
+[ECO "E00"]
+[Opening "Indian Game: Seirawan Attack"]
+[TimeControl "480+0"]
+[Termination "Time forfeit"]
+
+1. d4 Nf6 2. c4 e6 3. Bg5 b6 4. e4 Bb7 5. e5 h6 6. exf6 hxg5 7. fxg7 Bxg7 8.
+Nf3 g4 9. Ne5 f5 10. Be2 Bxg2 11. Rg1 Rxh2 12. f3 Qh4+ 13. Kd2 Bxf3 14. Re1
+Bxe5 15. dxe5 g3 16. Nc3 Nc6 17. Ke3 Qf4+ 18. Kd3 Qe3+ 19. Kc2 Nb4+ 20. Kb3 a5
+21. Bxf3 O-O-O 22. Rxe3 Na6 23. Qg1 Nc5+ 24. Ka3 Na6 25. Qxg3 Rdh8 26. Re2 R2h3
+27. Qg2 Nb4 28. Rd1 c6 29. Kb3 b5 30. cxb5 cxb5 31. a3 1-0
+
+[Event "Rated Blitz game"]
+[Site "https://lichess.org/prrvudus"]
+[Date "????.??.??"]
+[Round "?"]
+[White "ale226571"]
+[Black "CHUSOCK"]
+[Result "1-0"]
+[UTCDate "2013.01.01"]
+[UTCTime "18:24:36"]
+[WhiteElo "1519"]
+[BlackElo "1370"]
+[WhiteRatingDiff "+7"]
+[BlackRatingDiff "-8"]
+[ECO "B02"]
+[Opening "Alekhine Defense: Scandinavian Variation"]
+[TimeControl "300+0"]
+[Termination "Time forfeit"]
+
+1. e4 Nf6 2. Nc3 d5 3. e5 Ng4 4. h3 Nxe5 5. d4 Nc4 6. b3 Nb6 7. Nf3 e6 8. Ne5
+c5 9. Qf3 Qe7 10. dxc5 N6d7 11. Bb5 a6 12. Ba4 b5 13. cxb6 f6 14. Qh5+ Kd8 15.
+b7 Bxb7 16. Nxd7 Nxd7 17. O-O Ne5 18. b4 Qxb4 19. Qe8+ Kc7 20. Nxd5+ exd5 21.
+Qe6 Bc5 22. Bb3 Rhe8 23. Qf7+ Re7 24. Qh5 g6 25. Qd1 Qh4 26. Bxd5 Bxd5 27. Qxd5
+Bxf2+ 28. Rxf2 Rd8 29. Qc5+ 1-0
+
+[Event "Rated Classical game"]
+[Site "https://lichess.org/glw1l1zb"]
+[Date "????.??.??"]
+[Round "?"]
+[White "Antonio69"]
+[Black "Vagulo"]
+[Result "0-1"]
+[UTCDate "2013.01.01"]
+[UTCTime "18:53:10"]
+[WhiteElo "1507"]
+[BlackElo "1563"]
+[WhiteRatingDiff "-14"]
+[BlackRatingDiff "+10"]
+[ECO "D06"]
+[Opening "Queen's Gambit Refused: Marshall Defense"]
+[TimeControl "60+20"]
+[Termination "Normal"]
+
+1. d4 Nf6 2. c4 d5 3. cxd5 Qxd5 4. Nf3 Bg4 5. Nc3 Qa5 6. e3 Ne4 7. Bd2 Bxf3 8.
+Nxe4 Bxd1 9. Bxa5 Bc2 10. Bxc7 Bxe4 11. Bb5+ Bc6 12. Bxc6+ Nxc6 13. Rc1 Rc8 14.
+Bg3 e6 15. O-O Be7 16. b3 O-O 17. Rc4 b5 18. Rc3 Bb4 19. Rd3 a5 20. e4 Rfd8 21.
+f4 Nxd4 22. Rfd1 Bc5 23. Bf2 Ne2+ 24. Kf1 Rxd3 25. Rxd3 Nxf4 26. Rf3 Bxf2 27.
+Rxf4 Be3 28. Rf3 Bd4 29. Rd3 e5 30. h3 Rc1+ 31. Ke2 Rc2+ 32. Rd2 Rxd2+ 33. Kxd2
+g5 34. g4 b4 35. Kd3 Kg7 36. Kc4 Bb6 37. Kb5 Bd8 38. Kc4 Kg6 39. Kd5 h5 40.
+Kxe5 hxg4 41. hxg4 f6+ 42. Kd5 Kf7 43. Kd6 Be7+ 44. Kd5 Bd8 45. e5 f5 46. gxf5
+g4 47. e6+ Kf6 48. Ke4 g3 49. Kf3 Bc7 50. Kg2 Bd6 51. Kf3 Kxf5 52. e7 Bxe7 53.
+Kxg3 Ke4 54. Kf2 Kd3 55. Ke1 Kc2 56. Ke2 Kb2 57. Kd2 Kxa2 58. Kc2 Bf6 59. Kd3
+Kxb3 0-1
+
+[Event "Rated Blitz game"]
+[Site "https://lichess.org/omenxi2n"]
+[Date "????.??.??"]
+[Round "?"]
+[White "Kyklades"]
+[Black "aminemaxime"]
+[Result "0-1"]
+[UTCDate "2013.01.01"]
+[UTCTime "18:56:11"]
+[WhiteElo "1511"]
+[BlackElo "1361"]
+[WhiteRatingDiff "-16"]
+[BlackRatingDiff "+16"]
+[ECO "C20"]
+[Opening "King's Pawn Opening: 2.b3"]
+[TimeControl "240+0"]
+[Termination "Normal"]
+
+1. e4 e5 2. b3 g6 3. Bb2 Bg7 4. d4 d6 5. Nf3 exd4 6. Nxd4 c5 7. Bb5+ Bd7 8.
+Bxd7+ Nxd7 9. O-O Bxd4 10. Bxd4 cxd4 11. Qxd4 Ndf6 12. Re1 Qc7 13. e5 dxe5 14.
+Rxe5+ Ne7 15. Rc5 Qb6 16. Qxf6 Rg8 17. Qxb6 axb6 18. Re5 f6 19. Re6 Rf8 20.
+Rxb6 Rd8 21. Nc3 Rc8 22. Nb5 Rxc2 23. Rxb7 Kf7 24. Nd6+ Kg8 25. Rxe7 Rd8 26.
+Rd1 Rc6 27. Re6 Rc2 28. a4 Rb2 29. Re8+ Rxe8 30. Nxe8 Kf8 31. Nxf6 Kf7 32. Nxh7
+Rxb3 33. Ng5+ Kf6 34. Ne4+ Kg7 35. Nc5 Rb4 36. Rd7+ Kh6 37. a5 Rb1+ 38. Rd1
+Rxd1# 0-1
+
+[Event "Rated Bullet game"]
+[Site "https://lichess.org/ohc1tj22"]
+[Date "????.??.??"]
+[Round "?"]
+[White "LEGENDARY_ERFAN"]
+[Black "AndRay"]
+[Result "0-1"]
+[UTCDate "2013.01.01"]
+[UTCTime "19:04:26"]
+[WhiteElo "1436"]
+[BlackElo "1456"]
+[WhiteRatingDiff "-15"]
+[BlackRatingDiff "+148"]
+[ECO "C00"]
+[Opening "French Defense #2"]
+[TimeControl "60+0"]
+[Termination "Time forfeit"]
+
+1. e4 e6 2. Bc4 g6 3. d3 Bg7 4. Nf3 d6 5. O-O c6 6. h3 b5 7. Bb3 a5 8. c4 a4 9.
+Bc2 bxc4 10. dxc4 Ne7 11. b3 O-O 12. bxa4 d5 13. cxd5 cxd5 14. exd5 Ba6 15.
+dxe6 Bxf1 16. Qxf1 fxe6 17. Ng5 Nf5 18. Qe1 Qxg5 19. Qxe6+ Rf7 20. Qe8+ Rf8 0-1
+
+[Event "Rated Classical game"]
+[Site "https://lichess.org/c4jyst8v"]
+[Date "????.??.??"]
+[Round "?"]
+[White "pasam"]
+[Black "Buick_jr"]
+[Result "1/2-1/2"]
+[UTCDate "2013.01.01"]
+[UTCTime "19:22:24"]
+[WhiteElo "1518"]
+[BlackElo "1533"]
+[WhiteRatingDiff "+1"]
+[BlackRatingDiff "+0"]
+[ECO "B00"]
+[Opening "Owen Defense"]
+[TimeControl "360+7"]
+[Termination "Normal"]
+
+1. e4 b6 2. Qf3 Bb7 3. Bc4 e6 4. d4 d5 5. Bd3 dxe4 6. Bxe4 Nc6 7. Ne2 Rb8 8. c3
+Nge7 9. O-O f5 10. Bc2 Nb4 11. Qxb7 Rxb7 12. cxb4 Nd5 13. Bb3 Qd6 14. g3 Qxb4
+15. Nf4 Nxf4 16. Bxf4 c5 17. Re1 Qxe1+ 18. Kg2 Qe4+ 19. f3 Qxd4 20. Nc3 a6 21.
+Re1 Be7 22. Bxe6 g5 23. Bc1 f4 24. Bd5 Rd7 25. Bc6 fxg3 26. hxg3 b5 27. Bxd7+
+Kxd7 28. Rd1 b4 29. Rxd4+ cxd4 30. Nd5 d3 31. Nxe7 Kxe7 32. Bd2 Rc8 33. Kf2 h6
+34. Bxb4+ Ke6 35. Bc3 Rd8 36. Ke3 Kf5 37. g4+ Ke6 38. a3 Kd5 39. Kd2 Kc4 40.
+Bg7 Re8 41. Bxh6 Re2+ 42. Kd1 Kb3 43. Bg7 Rf2 44. Bh6 Rxf3 45. Bxg5 Kxb2 46.
+Kd2 Kxa3 47. Be3 Rg3 48. g5 a5 49. Kxd3 a4 50. Ke4 Kb2 51. Bd4+ Kc2 52. Kf5 Rd3
+53. Ba1 Rd5+ 54. Kf6 Rd8 55. g6 a3 56. Be5 a2 57. g7 Kd3 58. Ke7 Ra8 59. Kf7
+Ke4 60. Bb2 Kf5 61. g8=Q Rxg8 62. Kxg8 Ke4 63. Kf7 Kd3 64. Ke6 Kc2 65. Bh8 Kb1
+66. Kd5 a1=Q 67. Bxa1 1/2-1/2
+
+[Event "Rated Classical game"]
+[Site "https://lichess.org/v58bskd3"]
+[Date "????.??.??"]
+[Round "?"]
+[White "TwoKings"]
+[Black "andy327354"]
+[Result "0-1"]
+[UTCDate "2013.01.01"]
+[UTCTime "19:30:57"]
+[WhiteElo "1483"]
+[BlackElo "1494"]
+[WhiteRatingDiff "-11"]
+[BlackRatingDiff "+13"]
+[ECO "B01"]
+[Opening "Scandinavian Defense: Main Line"]
+[TimeControl "720+0"]
+[Termination "Time forfeit"]
+
+1. e4 d5 2. exd5 Qxd5 3. Nc3 Qa5 4. Nf3 Nf6 5. d4 Nc6 6. d5 Nb4 7. Bc4 Qc5 8.
+Bb3 Ng4 9. O-O e6 10. dxe6 Bxe6 11. Be3 Qh5 12. h3 Nxe3 13. fxe3 Qg6 14. Nd4
+Bxh3 0-1
