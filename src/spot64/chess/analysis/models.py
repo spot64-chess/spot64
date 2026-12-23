@@ -145,6 +145,8 @@ class PersistedLessonOpportunity(SQLModel, table=True):
     verification_error: str | None = None
     # SHA-256 of the explanation text and claims the server accepted when it
     # saved this lesson. Older rows and edited text get the strict text check.
+    # A ``teaching-<format>:`` digest also covers the receipt in the lesson's
+    # evidence (``lesson_receipts``).
     explanation_digest: str | None = None
     # Per-claim sentence ends and witnessing plies from the slot validator.
     explanation_sentence_proofs: StoredSentenceProofs | None = Field(
