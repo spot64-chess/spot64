@@ -545,7 +545,7 @@ def main() -> None:
         print(
             f"\n{len(rows)} texts. Send only {arguments.out / 'send'}; the key names the wording."
         )
-    except ComparisonError as error:
+    except (ComparisonError, OSError) as error:
         raise SystemExit(str(error)) from error
 
 
