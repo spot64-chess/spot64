@@ -103,8 +103,8 @@ def _options(
         (
             "grcc15yt:30",
             TeachingGuard.MATING_LINE,
-            "{played}|{reply}|{line_mate_distance}",
-            "f4|Rh1+|3",
+            "{played}|{reply}",
+            "f4|Rh1+",
             "f4 Rh1+ Kxh1 Qh4+ Kg1 Qh2#",
             6,
         ),
@@ -208,6 +208,9 @@ def test_mate_fallback_does_not_generalize_a_single_recorded_line(
     assert proof.moves == [chess.Board(position.fen).parse_san("f4").uci()]
     with pytest.raises(ValidationError, match="forced_mate"):
         TeachingSentence.model_validate({"guard": "forced_mate", "template": "{mate_distance}"})
+    for blank in ("line_mate_distance", "mate_distance"):
+        with pytest.raises(ValidationError, match="Invalid teaching blank"):
+            TeachingSentence(guard=TeachingGuard.MATING_LINE, template=f"{{reply}} {{{blank}}}")
 
 
 @pytest.mark.parametrize(

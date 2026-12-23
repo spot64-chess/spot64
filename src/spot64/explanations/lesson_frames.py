@@ -927,9 +927,6 @@ def _teaching_witness(
         if reply is None:
             return None
         blanks = {"played": c.played.san, "reply": reply.san}
-        if guard == TeachingGuard.MATING_LINE:
-            # Count the attacking moves in this recorded line, not in a proof tree.
-            blanks["line_mate_distance"] = str(len(prefix) // 2)
         move = reply
     else:
         move = c.move_at(prefix)
