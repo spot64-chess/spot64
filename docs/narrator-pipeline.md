@@ -130,7 +130,7 @@ Lessons don't use teaching versions yet (#631). When they do, each lesson saves 
 
 The function returns the lesson's `explanation_digest`, `teaching-1:` and a SHA-256 of the receipt with the text and claims. The prefix marks the lesson as needing its receipt. When the lesson is read, `read_teaching_receipt` checks the digest, the position and the claims, then checks every premise against the searches saved for the game: same field, ID and rank, and legal moves that the search's line begins with. If anything is missing, edited or in a format the reader doesn't know, or if two evidence rows hold a receipt, the lesson keeps its words and shows no moves as evidence. It never falls back to the reader for older lessons. Lessons without a receipt are read as before.
 
-A Spot64 version from before receipts treats such a lesson as edited text, for example after a downgrade or when it restores a newer archive. It shows the words, marks every sentence's evidence unavailable, and keeps a claim's moves only where its own check can verify them. It doesn't change the saved lesson or the receipt, so a newer version shows the evidence again.
+A Spot64 version from before receipts treats such a lesson as edited text, for example after a downgrade or when it restores a newer archive. It shows the words and marks each sentence's evidence unavailable, unless the sentence is one of that version's own template sentences and its check verifies it. It keeps a claim's moves only where its own check can verify them. It doesn't change the saved lesson or the receipt, so a newer version shows the evidence again.
 
 ### Lessons saved with model prose
 
