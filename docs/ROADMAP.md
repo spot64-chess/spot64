@@ -1,6 +1,6 @@
 # Spot64 roadmap
 
-Roadmap version 3 · 2026-12-22 · baseline Spot64 0.2.0
+Roadmap version 4 · 2026-12-23 · baseline Spot64 0.2.0
 
 This roadmap describes how Spot64 is expected to grow. It is a growth plan, not a release schedule: waves order the work by dependency and carry no dates. Each item is written so that one person can pick it up, study the code involved, plan the work and take it to completion. A visual version with a filterable feature explorer is in [roadmap.html](roadmap.html); GitHub shows that file as source, so open it from a checkout or from the project's pages site.
 
@@ -122,9 +122,9 @@ Waves order the work by dependency and by how much can be done at once: no featu
 |---:|---|---|---|
 | 1 | Reproducible measurement and verifiable builds | Evaluation results sit beside their methods, independent coaches have reviewed the diagnoses blind, releases publish attestations and a component list, every screen is checked in the build, and the full server test suite runs on all three operating systems. | P3.M1.F03, P3.M1.F04, P7.M1.F01, P7.M5.F01, P7.M5.F02 |
 | 2 | An honest picture of the player | Anyone can re-run the diagnosis benchmark, players see how often each mistake happens in their games apart from how well they solve its lessons, and unseen positions test whether training carries over. | P3.M1.F01, P3.M3.F01, P3.M4.F01, P5.M6.F01 |
-| 3 | Checked evidence and more patterns | Losses are expressed as expected score, stored analysis is held to written invariants, every chess statement in generated wording is checked, and more tactical patterns become lessons once measured. | P1.M1.F03, P1.M3.F01, P3.M2.F01, P4.M1.F01 |
-| 4 | Bounded storage, background analysis and documented rules | Stored engine output follows a retention policy, long analysis jobs can be resumed and controlled, the Windows installer carries a publisher signature, and licences, project marks and specification changes have documented rules. | P1.M2.F01, P1.M2.F02, P6.M4.F01, P7.M1.F04 |
-| Later | Not yet placed in a wave | Ordered by dependency only | 61 items |
+| 3 | Lessons that teach, on checked evidence | Lessons say in plain words why a move fails, every chess statement in generated wording is checked, losses are expressed as expected score, and stored analysis is held to written invariants. | P1.M1.F03, P1.M3.F01, P4.M1.F01, P4.M1.F05 |
+| 4 | More patterns, bounded storage and documented rules | More tactical patterns become lessons once measured, stored engine output follows a retention policy, the Windows installer carries a publisher signature, and licences, project marks and specification changes have documented rules. | P1.M2.F01, P3.M2.F01, P6.M4.F01, P7.M1.F04 |
+| Later | Not yet placed in a wave | Ordered by dependency only | 62 items |
 
 ### The longest dependency chain
 
@@ -144,12 +144,12 @@ flowchart LR
 
 | Item | Unblocks directly | Unblocks in total | Status |
 |---|---:|---:|---|
-| P1.M1.F01 Full engine output from any configured engine | 9 | 32 | Done |
-| P1.M1.F02 Line provenance and replay | 6 | 16 | Done |
+| P1.M1.F01 Full engine output from any configured engine | 9 | 33 | Done |
+| P1.M1.F02 Line provenance and replay | 6 | 17 | Done |
 | P1.M2.F02 Background analysis queue | 4 | 14 | Ready |
 | P1.M1.F03 Expected score as the common unit | 5 | 12 | Ready |
+| P4.M1.F02 Fact sheets | 7 | 11 | Done |
 | P3.M1.F04 Independent blind review of diagnoses | 2 | 10 | Ready |
-| P4.M1.F02 Fact sheets | 6 | 10 | Done |
 | P6.M1.F05 Concept ontology | 4 | 9 | Done |
 | P3.M1.F01 Public diagnosis benchmark | 6 | 8 | Ready |
 | P4.M1.F01 Grounded claim text | 4 | 8 | Ready |
@@ -267,6 +267,7 @@ The checks between engine facts and generated wording.
 - [x] **P4.M1.F02** Fact sheets: The wording model receives a structured fact sheet for each move, with an explicit size budget, instead of raw engine text. · Depends on: P1.M1.F01 (required), P1.M1.F02 (required) · Size: M
 - [x] **P4.M1.F03** Explanation source and acceptance rate: Each explanation records where its wording came from and why a fallback happened, and the acceptance rate shows in Settings. · Depends on: none · Size: S
 - [ ] **P4.M1.F04** Verified concept facts: Deterministic, engine-checked facts about piece roles, lasting threats, pawn structure and king safety are available to explanations. · Depends on: P6.M1.F05 (required), P1.M1.F02 (required) · Size: L
+- [ ] **P4.M1.F05** Lessons that say why: Each lesson from your games says in plain words why the move fails and what to look for next time, in teaching text written by a person and filled with checked facts. · Depends on: P4.M1.F02 (required) · Size: M
 
 #### P4.M2 · Explanation surfaces
 
@@ -282,7 +283,7 @@ Where a player meets explanations.
 
 Choosing, measuring and running the optional local language model.
 
-- [ ] **P4.M3.F01** Narrator benchmark: A public fixed benchmark reports how often generated wording passes the checks, false statements per explanation, notation correctness and speed. · Depends on: P4.M1.F01 (required), P4.M1.F02 (required) · Size: M
+- [ ] **P4.M3.F01** Narrator benchmark: A public fixed benchmark reports how often generated wording passes the checks, false statements per explanation, how often it helps a player, notation correctness and speed. · Depends on: P4.M1.F01 (required), P4.M1.F02 (required) · Size: M
 - [ ] **P4.M3.F02** Recommended models by hardware tier: Settings recommends a tested model for the machine's class, from measured speed and memory on each tier. · Depends on: P4.M3.F01 (required) · Size: M
 - [ ] **P4.M3.F03** Built-in model runtime: Spot64 downloads and runs a recommended model itself, with no separate runtime to install. · Depends on: P4.M3.F02 (required) · Size: L
 - [ ] **P4.M3.F04** Open narrator model with its recipe: An open-weights narrator trained on evidence-to-explanation pairs is published with its training recipe and benchmark score. · Depends on: P4.M3.F01 (required) · Size: XL · Waiting on a decision: results of the narrator benchmark
@@ -610,3 +611,4 @@ Version 1 of this roadmap used a different ID scheme. Earlier IDs are never reus
 | 1 | 2026-11-26 | First public roadmap: 156 items in 8 areas, baseline Spot64 0.1.0. |
 | 2 | 2026-12-05 | Regrouped into 7 pillars, 28 modules and 89 features with new IDs; 133 earlier items merged into them and 23 set aside. Each feature gained scope, acceptance criteria, risk and a place in the dependency graph. Baseline Spot64 0.2.0. |
 | 3 | 2026-12-22 | Revised after an outside review. Error rates in real games, the mastery map and transfer probes move forward; bulk import, external plugins and the stable local API move back. Four features added, 93 in all: an independent blind review of diagnoses, clearer diagnosis names and coverage, exact endgame mistakes, and a signed Windows installer. The benchmark gains a stricter gate and results per analysis engine and rating band. |
+| 4 | 2026-12-23 | One feature added, 94 in all: lessons that say why a move fails, in teaching text written by a person and filled with checked facts. It goes ahead of the other wave 3 work, so further tactical patterns move to wave 4 and the background analysis queue moves past it. The narrator benchmark also reports how often an explanation helps a player. |
