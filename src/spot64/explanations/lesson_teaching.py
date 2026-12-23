@@ -33,7 +33,8 @@ _BLANKS = {
     TeachingGuard.ALTERNATIVE_CHECK: _ALTERNATIVE_BLANKS,
     TeachingGuard.ALTERNATIVE_CAPTURE: _ALTERNATIVE_BLANKS,
     TeachingGuard.KNIGHT_FORK: _ALTERNATIVE_BLANKS | {"targets", "target_count"},
-    TeachingGuard.MATING_LINE: _REPLY_BLANKS | {"line_mate_distance"},
+    # No mate distance: one recorded line does not prove that mate is forced.
+    TeachingGuard.MATING_LINE: _REPLY_BLANKS,
 }
 
 
