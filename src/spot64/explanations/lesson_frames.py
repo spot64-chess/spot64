@@ -957,15 +957,15 @@ def build_lesson_teaching_facts(
     witnesses = {
         TeachingGuard.PLAYED: TeachingWitness({"played": c.played.san}, (_played(c),)),
     }
-    fallback = next(_offers(c, ((_CORE_MOVES[0],),), set()))
     if (binding := next(iter(source.lead.bind(c)), None)) is not None:
         witness = _teaching_witness(c, guard, binding)
         if witness is not None:
             witnesses[guard] = witness
-            if guard != TeachingGuard.MATING_LINE:
-                # Today's mate lead is absolute. A single line cannot back it here.
-                text = source.lead.template.format(*binding.words)
-                fallback = _offer(c, 1, source.lead.code, source.lead.role, text, witness.premises)
+    # A sentence of today's menu with the menu's own proof, because a lesson saved with it
+    # has no receipt: its reader looks for the sentence there. Today's mate lead is absolute,
+    # and a single line cannot back it here.
+    leads = () if guard == TeachingGuard.MATING_LINE else ((source.lead,),)
+    fallback = next(_offers(c, (*leads, (_CORE_MOVES[0],)), set()))
     return LessonTeachingFacts(
         c.item.evidence_id,
         witnesses,
