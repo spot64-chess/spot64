@@ -14,12 +14,13 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import gzip
 import hashlib
 import html
 import json
 import subprocess
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -45,6 +46,8 @@ from spot64.learning.exercises.sound_moves import sound_moves
 REVISION = "lesson-comparison-v1"
 ENGINE = "stockfish-18"
 RECORDING = engine_gate.DIRECTORY / engine_gate.recording_name(ENGINE)
+# Recorded by scripts/record_lesson_games.py with the gate's engine and settings.
+MORE_GAMES = Path(__file__).with_name("lesson_games")
 PER_KIND = 3
 SHOWN_PLIES = 6
 PAGE = Path(__file__).with_name("lesson_comparison.html")
@@ -111,9 +114,31 @@ def _score(line: dict[str, Any], sign: int) -> str:
     return f"{line['score_cp'] * sign / 100:+.2f}"
 
 
-async def cases(versions: Sequence[TeachingVersion]) -> list[Case]:
+def recordings(directory: Path = MORE_GAMES) -> dict[Path, dict[str, Any]]:
+    """The gate's games and the ones added for their knight forks, by file."""
+    gate = engine_gate.load()[ENGINE]
+    path = directory / RECORDING.name
+    with gzip.open(path, "rt", encoding="utf-8") as stream:
+        more: dict[str, Any] = json.load(stream)
+    if any(more[part] != gate[part] for part in ("identity", "fast_config", "deep_config")):
+        raise ComparisonError(f"{path}: recorded with another engine or other settings")
+    return {RECORDING: gate, path: more}
+
+
+async def cases(
+    versions: Sequence[TeachingVersion], recorded: Mapping[Path, dict[str, Any]] | None = None
+) -> list[Case]:
     """Every lesson-worthy mistake in the held-out games, whether or not a version fits it."""
-    protocol, recording = engine_gate.load_protocol(), engine_gate.load()[ENGINE]
+    found = []
+    for path, recording in (recordings() if recorded is None else recorded).items():
+        found += await _cases(versions, path, recording)
+    return found
+
+
+async def _cases(
+    versions: Sequence[TeachingVersion], path: Path, recording: dict[str, Any]
+) -> list[Case]:
+    protocol = engine_gate.load_protocol()
     detectors, provider = _detectors(), TemplateExplanationProvider()
     found = []
     for game in recording["games"]:
@@ -127,7 +152,7 @@ async def cases(versions: Sequence[TeachingVersion]) -> list[Case]:
                 for lines in (game["deep"][str(index)][side] for side in ("before", "after"))
             )
             record = await diagnose_candidate(
-                corpus_path=RECORDING,
+                corpus_path=path,
                 game=game,
                 fens=fens,
                 candidate=candidate,
@@ -390,7 +415,10 @@ def prepare(
     key: dict[str, Any] = {
         "protocol": REVISION,
         "commit": commit,
-        "recording": engine_gate.digest(RECORDING),
+        "recordings": {
+            path.relative_to(REPO_ROOT).as_posix(): engine_gate.digest(path)
+            for path in (RECORDING, MORE_GAMES / RECORDING.name)
+        },
         "catalogue": [version.model_dump(mode="json") for version in versions],
         "coverage": list(table),
         "rows": [asdict(row) for row in rows],

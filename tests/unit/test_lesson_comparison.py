@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import chess
+import chess.pgn
 import pytest
 
 from benchmarks.narrator import lesson_comparison
@@ -38,8 +39,10 @@ from benchmarks.narrator.lesson_comparison import (
 )
 from spot64.explanations.lesson_frames import TEACHING_GUARDS, TeachingGuard
 from spot64.explanations.lesson_teaching import TeachingVersion
+from spot64.learning.evaluation.engine_gate import digest, write_recording
 
 _ROOT = Path(__file__).resolve().parents[2]
+_FORK = "tactics.fork.knight"
 _BLANKS = {
     TeachingGuard.HANGING_EXCHANGE: "{reply}",
     TeachingGuard.DIRECT_THREAT: "{reply}",
@@ -125,14 +128,53 @@ def test_the_sample_is_fixed_by_the_positions(
     ]
 
 
-def test_a_repeat_round_needs_other_games(
+def test_a_second_round_has_enough_other_games(
     pool: list[Case], rows: list[Row], versions: tuple[TeachingVersion, ...]
 ) -> None:
+    first = {row.case.game for row in rows}
+    again = sample(pool, versions, first)
+    assert Counter((row.group, row.case.code) for row in again) == Counter(
+        (row.group, row.case.code) for row in rows
+    )
+    assert not first & {row.case.game for row in again}
+
+
+def test_a_round_without_enough_games_says_what_is_missing(
+    pool: list[Case], versions: tuple[TeachingVersion, ...]
+) -> None:
+    forks = {case.game for case in pool if case.code == _FORK}
     with pytest.raises(ComparisonError, match="Knight fork: no unused game"):
-        sample(pool, versions, {row.case.game for row in rows})
-    spare = {row.case.game for row in rows if row.case.code == "board_awareness.hanging_piece"}
-    again = sample(pool, versions, spare)
-    assert len(again) == len(rows) and not spare & {row.case.game for row in again}
+        sample(pool, versions, forks)
+
+
+def test_the_added_games_were_chosen_by_the_rule(pool: list[Case]) -> None:
+    recorded = lesson_comparison.recordings()
+    gate, more = recorded.values()
+    assert digest(list(recorded)[1]) == (
+        "860338377fa74d181a13c3deb79332993df362c9fed994bc97718a19e7896ebf"
+    )
+    ordinals = more["ordinals"]
+    assert ordinals == sorted(set(ordinals)) and ordinals[0] > 640
+    games = [game["id"] for game in more["games"]]
+    assert len(games) == len(ordinals) == 12
+    assert not set(games) & {game["id"] for game in gate["games"]}
+    # The rule asks for a knight-fork lesson. The games' other mistakes count too.
+    assert set(games) <= {case.game for case in pool if case.code == _FORK}
+    with (lesson_comparison.MORE_GAMES / "games.pgn").open(encoding="utf-8") as stream:
+        for game in more["games"]:
+            read = chess.pgn.read_game(stream)
+            assert read is not None and read.headers["Site"] == game["id"]
+            board = read.board()
+            assert [board.san_and_push(move) for move in read.mainline_moves()] == game["moves"]
+
+
+def test_games_from_another_engine_are_refused(tmp_path: Path) -> None:
+    name = lesson_comparison.RECORDING.name
+    more = lesson_comparison.recordings()[lesson_comparison.MORE_GAMES / name]
+    more["deep_config"]["nodes"] = 10
+    write_recording(tmp_path / name, more)
+    with pytest.raises(ComparisonError, match="another engine or other settings"):
+        lesson_comparison.recordings(tmp_path)
 
 
 def test_the_page_does_not_say_which_wording_a_text_is(rows: list[Row]) -> None:
