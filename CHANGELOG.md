@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- For contributors, a saved receipt for future lesson wording: it names the search behind each sentence, so **Show evidence** can keep working after the wording changes. Lessons don't use it yet ([narrator pipeline](docs/narrator-pipeline.md#receipts-for-teaching-versions)).
 - For contributors, checks for choosing future lesson wording from verified facts, with replay tests on recorded games. Lessons still show the same wording.
 - **Settings → Save and restore your record** saves your player archive and your training record as files on your computer and restores them, and says in plain words why a file is refused ([user guide](docs/user-guide.md#save-and-restore-your-record)).
 - A training record imports into a Spot64 that already has you as a player: `POST /v1/players/{player_id}/training-record` adds what is new, skips what is already there and never counts a review twice, and moves a schedule only when replaying the new reviews gives exactly the exported state. An import that conflicts with your records, names records this Spot64 does not have, or is not a supported training record is refused and changes nothing ([training record](docs/training-record.md#import)).
