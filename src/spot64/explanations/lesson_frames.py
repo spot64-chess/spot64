@@ -821,10 +821,9 @@ def _frame_source(
     return _FrameSource(fen, lead, sheet, stored, tuple(measurements))
 
 
-def _menu(
-    source: _FrameSource, sheet: LessonFactSheet, limit: int, legacy_factor_wording: bool
-) -> LessonFrameOffers:
-    fen, lead, measurements = source.fen, source.lead, source.measurements
+def _frame_context(
+    source: _FrameSource, sheet: LessonFactSheet, *, legacy_factor_wording: bool = False
+) -> _Context:
     position = sheet.position
     best, played = available(position.best_move), position.played_move
     item = sheet.evidence[0]
@@ -834,16 +833,23 @@ def _menu(
         or not any("fast_line" in line.origins and line.uci[0] == best.uci for line in lines)
     ):
         best = None
-    c = _Context(
+    return _Context(
         sheet,
         source.evidence,
         item,
-        chess.Board(fen),
+        chess.Board(source.fen),
         played,
         best,
         lines,
         legacy_factor_wording,
     )
+
+
+def _menu(
+    source: _FrameSource, sheet: LessonFactSheet, limit: int, legacy_factor_wording: bool
+) -> LessonFrameOffers:
+    fen, lead, measurements = source.fen, source.lead, source.measurements
+    c = _frame_context(source, sheet, legacy_factor_wording=legacy_factor_wording)
     seen: set[str] = set()
     frames = list(islice(_offers(c, ((lead,), _CORE_MOVES), seen), limit))
     pairs: list[tuple[int, int]] = []
