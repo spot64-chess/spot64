@@ -12,7 +12,7 @@ from pydantic import ValidationError
 from benchmarks.narrator.run_benchmark import Position, load_positions
 from spot64.chess.analysis.forced_mate import MateLimits, MateVerdict
 from spot64.explanations import lesson_teaching
-from spot64.explanations.lesson_frames import TeachingGuard
+from spot64.explanations.lesson_frames import TeachingGuard, build_lesson_frame_offers
 from spot64.explanations.lesson_teaching import (
     LessonTeachingOptions,
     TeachingSentence,
@@ -187,15 +187,17 @@ def test_full_versions_keep_order_and_stable_variety(positions: dict[str, Positi
     assert chosen == {"Nxf6+", "Nxf6+|gxf6"}
 
 
-def test_a_long_reply_line_keeps_the_hanging_piece_wording(positions: dict[str, Position]) -> None:
-    position = positions["fl7asfa0:23"]
-    assert len(position.evidence[0].payload["proving_line"]) > 8
-    options = _options(position)
-    assert options.versions == ()
-    assert "black rook on d2" in options.default.explanation.text
-    (proof,) = options.default.evidence()
-    board = chess.Board(position.fen)
-    assert proof.moves == [board.push_san(san).uci() for san in ("Rxd2", "Nxd2")]
+def test_the_fallback_is_a_sentence_of_todays_menu(positions: dict[str, Position]) -> None:
+    """A lesson saved with the fallback has no receipt; its reader finds it in the menu."""
+    for position in positions.values():
+        fallback = _options(position).default
+        menu = build_lesson_frame_offers(position.diagnosis, position.evidence, position.fen)
+        offered = [(frame.claim, frame.proof) for frame in menu.frames]
+        assert (fallback.explanation.claims[0], fallback.proofs[0]) in offered
+    # A reply line too long for today's menu gives new wording, but not today's lead.
+    long = positions["fl7asfa0:23"]
+    assert len(long.evidence[0].payload["proving_line"]) > 8
+    assert _options(long).default.explanation.text == "You played Rxd2."
 
 
 def test_guard_mismatch_uses_only_verified_played_move(positions: dict[str, Position]) -> None:
