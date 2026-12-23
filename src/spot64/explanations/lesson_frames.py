@@ -7,8 +7,9 @@ advice. The legacy free-prose validator is not the authority for these sentences
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from enum import StrEnum
 from functools import cached_property
 from itertools import islice, zip_longest
 
@@ -821,10 +822,9 @@ def _frame_source(
     return _FrameSource(fen, lead, sheet, stored, tuple(measurements))
 
 
-def _menu(
-    source: _FrameSource, sheet: LessonFactSheet, limit: int, legacy_factor_wording: bool
-) -> LessonFrameOffers:
-    fen, lead, measurements = source.fen, source.lead, source.measurements
+def _frame_context(
+    source: _FrameSource, sheet: LessonFactSheet, *, legacy_factor_wording: bool = False
+) -> _Context:
     position = sheet.position
     best, played = available(position.best_move), position.played_move
     item = sheet.evidence[0]
@@ -834,16 +834,23 @@ def _menu(
         or not any("fast_line" in line.origins and line.uci[0] == best.uci for line in lines)
     ):
         best = None
-    c = _Context(
+    return _Context(
         sheet,
         source.evidence,
         item,
-        chess.Board(fen),
+        chess.Board(source.fen),
         played,
         best,
         lines,
         legacy_factor_wording,
     )
+
+
+def _menu(
+    source: _FrameSource, sheet: LessonFactSheet, limit: int, legacy_factor_wording: bool
+) -> LessonFrameOffers:
+    fen, lead, measurements = source.fen, source.lead, source.measurements
+    c = _frame_context(source, sheet, legacy_factor_wording=legacy_factor_wording)
     seen: set[str] = set()
     frames = list(islice(_offers(c, ((lead,), _CORE_MOVES), seen), limit))
     pairs: list[tuple[int, int]] = []
@@ -864,6 +871,116 @@ def _menu(
         tuple(frames),
         tuple(_offers(c, (openers,), set(), start=len(frames) + 1)),
         tuple(pairs),
+    )
+
+
+class TeachingGuard(StrEnum):
+    PLAYED = "played"
+    ADVICE = "advice"
+    HANGING_EXCHANGE = "hanging_exchange"
+    ALTERNATIVE_CHECK = "alternative_check"
+    ALTERNATIVE_CAPTURE = "alternative_capture"
+    DIRECT_THREAT = "direct_threat"
+    KNIGHT_FORK = "knight_fork"
+    MATING_LINE = "mating_line"
+
+
+TEACHING_GUARDS: Mapping[str, TeachingGuard] = {
+    _HANGING: TeachingGuard.HANGING_EXCHANGE,
+    _CHECK: TeachingGuard.ALTERNATIVE_CHECK,
+    _CAPTURE: TeachingGuard.ALTERNATIVE_CAPTURE,
+    _THREAT: TeachingGuard.DIRECT_THREAT,
+    _FORK: TeachingGuard.KNIGHT_FORK,
+    _MATE: TeachingGuard.MATING_LINE,
+}
+
+
+@dataclass(frozen=True)
+class TeachingWitness:
+    blanks: Mapping[str, str]
+    premises: tuple[SentencePremise, ...]
+    reply_premise: SentencePremise | None = None
+
+
+@dataclass(frozen=True)
+class LessonTeachingFacts:
+    evidence_id: str
+    witnesses: Mapping[TeachingGuard, TeachingWitness]
+    fallback: RenderedLessonFrames
+
+
+def _teaching_witness(
+    c: _Context, guard: TeachingGuard, binding: _Binding
+) -> TeachingWitness | None:
+    premises = binding.premises
+    if any(len(p.moves) > MAX_LINE_PLIES for p in premises):
+        return None
+    prefix = premises[0].moves
+    move: SheetMove | None
+    reply_premise = None
+    if guard in {
+        TeachingGuard.HANGING_EXCHANGE,
+        TeachingGuard.DIRECT_THREAT,
+        TeachingGuard.MATING_LINE,
+    }:
+        reply = c.move_at(prefix[:2])
+        if reply is None:
+            return None
+        blanks = {"played": c.played.san, "reply": reply.san}
+        if guard == TeachingGuard.MATING_LINE:
+            # Count the attacking moves in this recorded line, not in a proof tree.
+            blanks["line_mate_distance"] = str(len(prefix) // 2)
+        move = reply
+    else:
+        move = c.move_at(prefix)
+        if move is None:
+            return None
+        blanks = {
+            "alternative": move.san,
+            "moving_piece": move.piece,
+            "destination": chess.square_name(chess.Move.from_uci(move.uci).to_square),
+        }
+        if guard == TeachingGuard.KNIGHT_FORK:
+            targets = [piece for piece in c.item.pieces if piece.role == "targets"]
+            blanks["targets"] = binding.words[2]
+            blanks["target_count"] = str(len(targets))
+        follow = c.pv("fast_line")[:2]
+        if len(follow) == 2 and follow[:1] == prefix and (reply := c.move_at(follow)) is not None:
+            blanks["reply"] = reply.san
+            reply_premise = _ply_premise("fast_line", "opponent", 2, follow)
+    if (victim := move.captures) is not None:
+        blanks["victim"] = f"{victim.colour} {victim.piece}"
+        blanks["victim_square"] = victim.square
+    return TeachingWitness(blanks, premises, reply_premise)
+
+
+def build_lesson_teaching_facts(
+    diagnosis: Diagnosis, evidence: Sequence[Evidence], fen: str
+) -> LessonTeachingFacts | None:
+    """Reuse the detector's checked branch without changing the live narrator menu."""
+    source = _frame_source(diagnosis, evidence, fen)
+    if source is None:
+        return None
+    c = _frame_context(source, source.sheet)
+    guard = TEACHING_GUARDS[diagnosis.primary]
+    witnesses = {
+        TeachingGuard.PLAYED: TeachingWitness({"played": c.played.san}, (_played(c),)),
+    }
+    fallback = next(_offers(c, ((_CORE_MOVES[0],),), set()))
+    if (binding := next(iter(source.lead.bind(c)), None)) is not None:
+        witness = _teaching_witness(c, guard, binding)
+        if witness is not None:
+            witnesses[guard] = witness
+            if guard != TeachingGuard.MATING_LINE:
+                # Today's mate lead is absolute. A single line cannot back it here.
+                text = source.lead.template.format(*binding.words)
+                fallback = _offer(c, 1, source.lead.code, source.lead.role, text, binding.premises)
+    return LessonTeachingFacts(
+        c.item.evidence_id,
+        witnesses,
+        RenderedLessonFrames(
+            Explanation(text=fallback.text, claims=[fallback.claim]), (fallback.proof,), fen
+        ),
     )
 
 
