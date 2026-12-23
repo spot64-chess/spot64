@@ -143,6 +143,45 @@ Run `uv run --frozen python -m benchmarks.narrator.summarize_frame_models benchm
 
 To collect a new baseline with the same settings, start an idle local Ollama with both tags installed and run `uv run --frozen python -m benchmarks.narrator.run_frame_models /tmp/new-frame-runs.jsonl` from the repository root. The runner unloads models between runs. Use a new results path rather than rewriting a recorded measurement.
 
+## Blind comparison of new lesson wording
+
+[#631](https://github.com/spot64-chess/spot64/issues/631) adds human-written lesson texts. Before lessons use them, an independent strong player compares them with today's built-in wording. **No result yet:** the texts are not approved. The rules below were fixed before any answer. This comparison is separate from the #311 measurements above.
+
+**The judge** plays strong chess, did not write or approve the texts, does not use Spot64 and does not look at this repository before finishing. The positions come from the same games as the [blind review of diagnoses](blind-review.md), so nobody can take part in both, and no text or position from this comparison is published while that review is open.
+
+**The positions** come from the 200 games of the [engine gate](engine-gate.md#games), as recorded with Stockfish 18 at a million nodes. None of these games is in the narrator benchmark or the real-game corpora used to develop the lessons. The sample has 36 texts from 36 games:
+
+- For each of the six mistakes, each of the three new versions once and today's wording three times.
+- Both groups come from positions where a lesson would use a new version, so that the wording differs and not the kind of position.
+- A version is judged where a lesson would show it. If a full version always goes first, a short one is judged where it fits, and the report says so.
+- A hash of each position fixes the order. Nobody picks positions, and what a text says does not affect the choice.
+
+**The page** shows the board, the move, the text, and the engine's score and line after the move and for its own choice, from the player's side. Every position gets the same evidence. The page works offline and does not say which wording a text is, or that there are two groups of equal size.
+
+**The questions** are the same for every text, answered yes, no or unsure, with a reason for a no or an unsure:
+
+- Is everything it says about this position true?
+- Would it help this player next time? A helpful text says what went wrong and gives the player something to use again.
+
+**The release gate** needs both: no new text marked false or unsure on truth, and more new texts marked helpful than texts in today's wording. It is a release check on a small sample, not an estimate for all lessons. The report gives every count for both groups, and how many of all the positions a new version fits. A flagged text is corrected and approved again, then the comparison is repeated on games it has not used.
+
+Two limits are known before the first round:
+
+- **Hanging pieces.** New wording fits only 59 of the 241 hanging-piece positions. The proof cites the whole reply line, and the others run past the eight-ply limit. Those lessons would keep the existing wording.
+- **Knight forks.** The recording has 11 positions, enough for one round. A second round needs more recorded games.
+
+```sh
+uv run python -m benchmarks.narrator.lesson_comparison prepare CATALOGUE.json FOLDER
+```
+
+writes `send/comparison.html` for the judge and `key.json`, which names the wording of each text and stays with whoever runs the comparison. `CATALOGUE.json` is a list of 18 `TeachingVersion` objects. The catalogue and the folder hold lesson texts, so they stay out of the repository; the command refuses a folder that git would track, and uncommitted changes in `src` or `benchmarks`. `--exclude` takes the `key.json` of an earlier round and leaves out its games. The judge's browser keeps the answers and saves one file at the end.
+
+```sh
+uv run python -m benchmarks.narrator.lesson_comparison score FOLDER ANSWERS.json
+```
+
+prints the report from the key and the answers alone. It refuses a changed key, answers to another page and missing answers or reasons.
+
 ## Limits
 
 What the validator checks on the slot path:
