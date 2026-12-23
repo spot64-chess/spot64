@@ -146,6 +146,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- For contributors, [grounded wording](docs/evaluation/grounded-wording.md#what-these-cases-dont-measure) now gives the right number of made-up scores that are far from the engine's: 10 of 32, not 14.
 - The transfer test is withdrawn, because its positions could not show whether training carries over: three of the six were lost whatever you played and two were won with every move. Reaching the mastery threshold no longer adds one, and one you had not answered no longer takes a place in Daily Training. Results you already have are kept and still restore, and the transfer report says they are not valid evidence ([user guide](docs/user-guide.md#transfer-measurement)).
 - For contributors, the analysis event stream test no longer fails on a busy machine: it waits for the real engine's analysis to end before it gives the stream 5 s to deliver the result. A late or lost event still fails it.
 - Deleting your data takes seconds instead of half a minute when you have hundreds of analysed games, and saving a player archive is faster.
