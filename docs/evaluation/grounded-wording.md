@@ -174,7 +174,7 @@ Two limits are known before the first round:
 uv run python -m benchmarks.narrator.lesson_comparison prepare CATALOGUE.json FOLDER
 ```
 
-writes `send/comparison.html` for the judge and `key.json`, which names the wording of each text and stays with whoever runs the comparison. `CATALOGUE.json` is a list of 18 `TeachingVersion` objects. The catalogue and the folder hold lesson texts, so they stay out of the repository; the command refuses a folder that git would track, and uncommitted changes in `src` or `benchmarks`. `--exclude` takes the `key.json` of an earlier round and leaves out its games. The judge's browser keeps the answers and saves one file at the end.
+writes `send/comparison.html` for the judge and `key.json`, which names the wording of each text and stays with whoever runs the comparison. `CATALOGUE.json` is a list of 18 `TeachingVersion` objects. The catalogue and the folder hold lesson texts, so they stay out of the repository; the command refuses a folder that git would track. It also refuses a folder that already exists, so that no earlier key is overwritten, and uncommitted changes in `src` or `benchmarks`. `--exclude` takes the `key.json` of an earlier round and leaves out its games. The judge's browser keeps the answers and saves one file at the end.
 
 ```sh
 uv run python -m benchmarks.narrator.lesson_comparison score FOLDER ANSWERS.json
