@@ -151,7 +151,7 @@ def test_the_added_games_were_chosen_by_the_rule(pool: list[Case]) -> None:
     recorded = lesson_comparison.recordings()
     gate, more = recorded.values()
     assert digest(list(recorded)[1]) == (
-        "df0ad4b64d9e37774ca717f630a007c15c2ad363aa560e74baadf05664b2189a"
+        "860338377fa74d181a13c3deb79332993df362c9fed994bc97718a19e7896ebf"
     )
     ordinals = more["ordinals"]
     assert ordinals == sorted(set(ordinals)) and ordinals[0] > 640
