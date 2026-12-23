@@ -10,6 +10,8 @@ import pytest
 from pydantic import ValidationError
 
 from benchmarks.narrator.run_benchmark import Position, load_positions
+from spot64.chess.analysis.forced_mate import MateLimits, MateVerdict
+from spot64.explanations import lesson_teaching
 from spot64.explanations.lesson_frames import TeachingGuard
 from spot64.explanations.lesson_teaching import (
     LessonTeachingOptions,
@@ -206,11 +208,63 @@ def test_mate_fallback_does_not_generalize_a_single_recorded_line(
     assert options.default.explanation.text == "You played f4."
     (proof,) = options.default.evidence()
     assert proof.moves == [chess.Board(position.fen).parse_san("f4").uci()]
-    with pytest.raises(ValidationError, match="forced_mate"):
-        TeachingSentence.model_validate({"guard": "forced_mate", "template": "{mate_distance}"})
-    for blank in ("line_mate_distance", "mate_distance"):
+    for blank in ("line_mate_distance", "mate_distance", "mate_within"):
         with pytest.raises(ValidationError, match="Invalid teaching blank"):
             TeachingSentence(guard=TeachingGuard.MATING_LINE, template=f"{{reply}} {{{blank}}}")
+
+
+def test_a_forced_mate_needs_a_finished_check(positions: dict[str, Position]) -> None:
+    position = positions["grcc15yt:30"]
+    forced = _version(position, TeachingGuard.FORCED_MATE, "{played}|{reply}|{mate_within}")
+    line = _version(position, TeachingGuard.MATING_LINE, "{reply}", id_="line", tier="short")
+
+    result = _options(position, forced, line)
+    assert result.chosen is not None and result.chosen.id == forced.id
+    (claim,) = result.default.explanation.claims
+    assert claim.text == "f4|Rh1+|3"
+    (evidence,) = result.default.evidence()
+    mating, checked = evidence.premises
+    assert evidence.moves == mating.moves == list(claim.line)
+    # The line shows one defence; the check speaks for the others.
+    assert checked.moves == list(claim.line[:2])
+    assert checked.detail is not None and "Every legal defence was checked" in checked.detail
+
+    def limited(*versions: TeachingVersion, game: chess.Board | None = None) -> str:
+        options = lesson_teaching_options(
+            position.diagnosis,
+            position.evidence,
+            position.fen,
+            versions,
+            lesson_key="recorded",
+            game=game,
+            mate_limits=MateLimits() if game else MateLimits(positions=1),
+        )
+        assert options is not None
+        return options.default.explanation.text
+
+    # An unfinished check, or a game that reached another position, leaves the line only.
+    assert limited(forced, line) == "Rh1+"
+    assert limited(forced, line, game=chess.Board()) == "Rh1+"
+    assert limited(forced) == "You played f4."
+
+
+def test_only_an_allowed_mate_can_claim_a_forced_mate(positions: dict[str, Position]) -> None:
+    with pytest.raises(ValidationError, match="its own diagnosis guard"):
+        _version(positions["a301qp92:20"], TeachingGuard.FORCED_MATE, "{reply}")
+
+
+def test_no_mate_search_runs_unless_a_version_asks(
+    positions: dict[str, Position], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def search(*_: object, **__: object) -> MateVerdict:
+        raise AssertionError("searched")
+
+    monkeypatch.setattr(lesson_teaching, "check_forced_mate", search)
+    position = positions["grcc15yt:30"]
+    line = _version(position, TeachingGuard.MATING_LINE, "{reply}")
+    assert _options(position, line).default.explanation.text == "Rh1+"
+    with pytest.raises(AssertionError, match="searched"):
+        _options(position, _version(position, TeachingGuard.FORCED_MATE, "{reply}"))
 
 
 @pytest.mark.parametrize(

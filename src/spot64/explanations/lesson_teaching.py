@@ -4,20 +4,28 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cached_property
 from string import Formatter
 from typing import Literal, Self
 
+import chess
 from chess_lesson_spec import Diagnosis, Explanation, ExplanationClaim
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from spot64.explanations.lesson_frame_proofs import LessonFrameProof
+from spot64.chess.analysis.forced_mate import (
+    DEFAULT_LIMITS,
+    MateLimits,
+    MateVerdict,
+    check_forced_mate,
+)
+from spot64.explanations.lesson_frame_proofs import LessonFrameProof, mate_check_premise
 from spot64.explanations.lesson_frames import (
     TEACHING_GUARDS,
     LessonTeachingFacts,
     RenderedLessonFrames,
     TeachingGuard,
+    TeachingWitness,
     build_lesson_teaching_facts,
 )
 from spot64.learning.evidence.models import Evidence
@@ -35,6 +43,8 @@ _BLANKS = {
     TeachingGuard.KNIGHT_FORK: _ALTERNATIVE_BLANKS | {"targets", "target_count"},
     # No mate distance: one recorded line does not prove that mate is forced.
     TeachingGuard.MATING_LINE: _REPLY_BLANKS,
+    # An upper bound. The check does not rule out a shorter mate.
+    TeachingGuard.FORCED_MATE: _REPLY_BLANKS | {"mate_within"},
 }
 
 
@@ -85,11 +95,17 @@ class TeachingVersion(BaseModel):
     def _validate_guards(self) -> Self:
         lead = TEACHING_GUARDS.get(self.diagnosis)
         guards = {sentence.guard for sentence in self.sentences}
-        if lead is None or not {lead} <= guards <= {
-            lead,
-            TeachingGuard.PLAYED,
-            TeachingGuard.ADVICE,
-        }:
+        own = {lead, TeachingGuard.FORCED_MATE} if lead == TeachingGuard.MATING_LINE else {lead}
+        if (
+            lead is None
+            or not guards & own
+            or guards
+            - own
+            - {
+                TeachingGuard.PLAYED,
+                TeachingGuard.ADVICE,
+            }
+        ):
             raise ValueError("A teaching version needs its own diagnosis guard and no other kind")
         return self
 
@@ -112,6 +128,23 @@ class LessonTeachingOptions:
     @property
     def default(self) -> RenderedLessonFrames:
         return self.fallback if self.chosen is None else self.chosen.frames
+
+
+def _forced_mate_witness(
+    line_witness: TeachingWitness, before: chess.Board, limits: MateLimits
+) -> TeachingWitness | None:
+    """Turn a mating line into a forced mate, if every legal defence ends the same way."""
+    mating = line_witness.premises[0]
+    played, *line = mating.moves
+    within = len(mating.moves) // 2
+    reached = before.copy()
+    reached.push_uci(played)
+    if check_forced_mate(reached, line, within, limits=limits) != MateVerdict.PROVED:
+        return None
+    return TeachingWitness(
+        {**line_witness.blanks, "mate_within": str(within)},
+        (mating, mate_check_premise(mating.moves)),
+    )
 
 
 def _bind_version(
@@ -153,12 +186,18 @@ def lesson_teaching_options(
     versions: Sequence[TeachingVersion],
     *,
     lesson_key: str,
+    game: chess.Board | None = None,
+    mate_limits: MateLimits = DEFAULT_LIMITS,
 ) -> LessonTeachingOptions | None:
     """Choose only whole eligible versions; return checked fallback if none bind.
 
     `versions` is a caller-supplied catalogue, not model output. The live narrator
     does not call this path. `None` means that even the played-move fact could not
     be grounded for this diagnosis. A mating line is not a forced-mate guard.
+
+    ``game`` is the lesson's position with the moves that led to it, for repetition
+    draws. A version that claims a forced mate runs a search of up to
+    ``mate_limits``, so call this when preparing a lesson, never when showing one.
     """
     if len({version.id for version in versions}) != len(versions):
         raise ValueError("A teaching catalogue must have unique active version IDs")
@@ -166,6 +205,14 @@ def lesson_teaching_options(
     if facts is None:
         return None
     matching = [version for version in versions if version.diagnosis == diagnosis.primary]
+    before = chess.Board(fen) if game is None else game
+    if (
+        any(s.guard == TeachingGuard.FORCED_MATE for v in matching for s in v.sentences)
+        and before.fen() == chess.Board(fen).fen()
+        and (line := facts.witnesses.get(TeachingGuard.MATING_LINE)) is not None
+        and (forced := _forced_mate_witness(line, before, mate_limits)) is not None
+    ):
+        facts = replace(facts, witnesses={**facts.witnesses, TeachingGuard.FORCED_MATE: forced})
     for tier in ("full", "short"):
         eligible = [
             rendered
