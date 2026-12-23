@@ -71,7 +71,10 @@ def _show(spec: LessonSpec, payload: dict[str, Any] = PAYLOAD) -> LessonSpec:
         payload=payload,
     )
     # A lesson without claims or example lines never reads the database.
-    check_saved_replays(spec, cast(Any, None), [evidence], cast(Any, None))
+    opportunity = PersistedLessonOpportunity(
+        game_id=uuid4(), source_position_id=uuid4(), lesson_spec=spec.model_dump(mode="json")
+    )
+    check_saved_replays(spec, opportunity, [evidence], cast(Any, None))
     return spec
 
 
