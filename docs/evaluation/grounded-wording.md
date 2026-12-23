@@ -38,7 +38,7 @@ The first measurement found three false acceptances. #311 fixed all three before
 
 ### What these cases don't measure
 
-These cases are a regression test for the checker. They say nothing about whether an explanation is good. In a maintainer's review of 16 of them, the false sentences were too implausible to be a useful test, and the true ones mostly just named a move. Several scores in the made-up evidence are also far from what an engine gives: on those 16 positions, 14 of the 32 stated scores are more than a pawn away from Stockfish 19 at 3 million nodes, or miss a forced mate.
+These cases are a regression test for the checker. They say nothing about whether an explanation is good. In a maintainer's review of 16 of the 156 cases, covering 12 of the 16 positions they use, the false sentences were too implausible to be a useful test, and the true ones mostly just named a move. Several scores in the made-up evidence are also far from what an engine gives: each of the 16 positions states two scores, and 10 of those 32 are more than a pawn away from Stockfish 19 at 3 million nodes, or miss a forced mate.
 
 Whether explanations are true and help a player is judged on recorded explanations instead ([#311](https://github.com/spot64-chess/spot64/issues/311)).
 
