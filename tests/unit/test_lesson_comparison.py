@@ -321,6 +321,35 @@ def test_a_changed_key_or_another_page_is_refused(
         read_key(path)
 
 
+def test_an_earlier_round_keeps_its_key(
+    tmp_path: Path, rows: list[Row], pool: list[Case], versions: tuple[TeachingVersion, ...]
+) -> None:
+    key = _prepared(tmp_path, rows, pool, versions)
+    out = tmp_path / "out"
+    # The page was moved out to send it, so only the key is left.
+    (out / "send").rename(tmp_path / "sent")
+    with pytest.raises(FileExistsError):
+        prepare(out, rows[::-1], versions, [], "another commit")
+    assert read_key(out / "key.json") == key
+
+
+@pytest.mark.parametrize(
+    ("arguments", "message"),
+    [
+        (["prepare", "{tmp}/none.json", "{tmp}/new"], "none.json"),
+        (["prepare", "{tmp}/none.json", "{tmp}"], "already exists"),
+        (["score", "{tmp}/none", "{tmp}/answers.json"], "key.json"),
+    ],
+)
+def test_a_wrong_path_gets_a_message(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, arguments: list[str], message: str
+) -> None:
+    monkeypatch.setattr(lesson_comparison, "source_commit", lambda: "commit")
+    monkeypatch.setattr("sys.argv", ["", *(part.format(tmp=tmp_path) for part in arguments)])
+    with pytest.raises(SystemExit, match=re.escape(message)):
+        lesson_comparison.main()
+
+
 def test_lesson_texts_stay_out_of_the_repository(tmp_path: Path) -> None:
     assert lesson_comparison._tracked(_ROOT / "docs/comparison")
     assert not lesson_comparison._tracked(_ROOT / ".docs/comparison")

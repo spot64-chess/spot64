@@ -396,7 +396,9 @@ def prepare(
         "rows": [asdict(row) for row in rows],
     }
     key["sample"] = _digest(key)
-    (out / "send").mkdir(parents=True)
+    # Never into an existing folder: an overwritten key makes that round's answers useless.
+    out.mkdir(parents=True)
+    (out / "send").mkdir()
     (out / "send" / "comparison.html").write_text(page(rows, key["sample"]), encoding="utf-8")
     (out / KEY).write_text(json.dumps(key, indent=2, ensure_ascii=False), encoding="utf-8")
 
@@ -530,6 +532,8 @@ def main() -> None:
             return
         if _tracked(arguments.out):
             raise ComparisonError(f"{arguments.out}: lesson texts must stay out of the repository")
+        if arguments.out.exists():
+            raise ComparisonError(f"{arguments.out}: already exists. Give a new folder.")
         commit = source_commit()
         versions = read_catalogue(arguments.catalogue)
         used = {row.case.game for path in arguments.exclude for row in _rows(read_key(path))}
@@ -541,7 +545,7 @@ def main() -> None:
         print(
             f"\n{len(rows)} texts. Send only {arguments.out / 'send'}; the key names the wording."
         )
-    except ComparisonError as error:
+    except (ComparisonError, OSError) as error:
         raise SystemExit(str(error)) from error
 
 
