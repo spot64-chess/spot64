@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- For contributors, the [narrator pipeline](docs/narrator-pipeline.md#receipts-for-teaching-versions) says what an older Spot64 version shows for a lesson saved with a receipt.
 - For contributors, a saved receipt for future lesson wording: it names the search behind each sentence, so **Show evidence** can keep working after the wording changes. Lessons don't use it yet ([narrator pipeline](docs/narrator-pipeline.md#receipts-for-teaching-versions)).
 - For contributors, checks for choosing future lesson wording from verified facts, with replay tests on recorded games. Lessons still show the same wording.
 - **Settings → Save and restore your record** saves your player archive and your training record as files on your computer and restores them, and says in plain words why a file is refused ([user guide](docs/user-guide.md#save-and-restore-your-record)).
