@@ -185,7 +185,7 @@ The engine gate's games have only 11 knight-fork positions, enough for one round
 
 They were chosen for their forks, so they say nothing about how often a mistake happens, and no precision is measured on them. Both groups of texts draw on them alike. The engine gate's own files and results do not change.
 
-The recording uses the gate's Stockfish 18 binary and settings, and `prepare` refuses it if either differs. It holds the rule, the game numbers, the commit of `src` and the SHA-256 of the script that made it. To repeat it, remove the folder, then run the script with the archive and the app's resources folder that the [engine gate](engine-gate.md#recording-and-replay) names, and a folder for partial results:
+The recording uses the gate's Stockfish 18 binary and settings, and `prepare` refuses it if either differs. It holds the rule, the game numbers, the commit of `src` and the SHA-256 of each script that decides which games are taken. An interrupted run goes on only if all of these are unchanged. To repeat it, remove the folder, then run the script with the archive and the app's resources folder that the [engine gate](engine-gate.md#recording-and-replay) names, and a folder for partial results:
 
 ```sh
 PYTHONPATH=. uv run python scripts/record_lesson_games.py ARCHIVE RESOURCES WORK
