@@ -38,6 +38,7 @@ from spot64.explanations.lesson_frame_proofs import (
     ScoreMoment,
     SentencePremise,
     ply_moment,
+    replay_source,
 )
 from spot64.explanations.sentence_evidence import SentenceEvidence
 from spot64.explanations.slots import (
@@ -151,12 +152,9 @@ class LessonFrameOffer:
             # Factor values describe the board, not the rank or score of a search.
             return any(citation.replays(board, self.claim.line) for citation in verified)
         for premise in self.proof.premises:
-            source = _REPLAY_SOURCES.get(premise.source)
+            source = replay_source(premise.source)
             if source is None:
-                field, _, ordinal = premise.source.partition(":rank-")
-                if not ordinal:
-                    return False
-                source = (field, int(ordinal) - 1)
+                return False
             field, rank = source
             if not any(
                 citation.analysis_field == field
@@ -166,16 +164,6 @@ class LessonFrameOffer:
             ):
                 return False
         return bool(self.claim.line)
-
-
-_REPLAY_SOURCES = {
-    "fast_line": ("fast_analysis_id", 0),
-    "fast_pass": ("fast_analysis_id", 0),
-    "reply_pass": ("reply_analysis_id", 0),
-    "proving_line": ("reply_analysis_id", 0),
-    "mating_line": ("reply_analysis_id", 0),
-    "mate_source_pass": ("mate_source_analysis_id", 0),
-}
 
 
 @dataclass(frozen=True)

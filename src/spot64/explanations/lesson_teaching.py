@@ -103,8 +103,15 @@ class RenderedTeachingVersion:
 
 @dataclass(frozen=True)
 class LessonTeachingOptions:
-    default: RenderedLessonFrames
+    # Today's checked wording, shown when no version binds. It needs no receipt.
+    fallback: RenderedLessonFrames
+    # The version to show without a model's choice, one of ``versions``.
+    chosen: RenderedTeachingVersion | None = None
     versions: tuple[RenderedTeachingVersion, ...] = ()
+
+    @property
+    def default(self) -> RenderedLessonFrames:
+        return self.fallback if self.chosen is None else self.chosen.frames
 
 
 def _bind_version(
@@ -171,5 +178,5 @@ def lesson_teaching_options(
             if len(eligible) > 1:
                 number = int.from_bytes(hashlib.sha256(lesson_key.encode()).digest()[:8], "big")
                 index = number % len(eligible)
-            return LessonTeachingOptions(eligible[index].frames, tuple(eligible))
+            return LessonTeachingOptions(facts.fallback, eligible[index], tuple(eligible))
     return LessonTeachingOptions(facts.fallback)

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 import chess
-from chess_lesson_spec import ExplanationClaim, LessonSpec
+from chess_lesson_spec import ExplanationClaim, LessonSpec, VisualizationType
 from sqlmodel import Session, select
 
 from spot64.chess.analysis.models import (
@@ -26,6 +26,7 @@ from spot64.chess.variants import (
     board_variant,
     variant_of,
 )
+from spot64.explanations.lesson_receipts import needs_teaching_receipt, read_teaching_receipt
 from spot64.explanations.lesson_sentence_proofs import sentence_ranges, unavailable_sentences
 from spot64.explanations.move_text import DisplayedLine
 from spot64.explanations.score_text import supports_stated_score
@@ -588,12 +589,16 @@ def _check_saved_lines(
     if explanation is not None:
         drawings.append(explanation.visualizations)
     has_animations = any(d.command == "animate_line" for group in drawings for d in group)
+    teaching = explanation is not None and needs_teaching_receipt(
+        opportunity.explanation_digest, evidence
+    )
     # The legacy mate template named the reply in a fixed SAN sentence, before
     # it emitted structured claims. Only that original evidence can restore it.
     legacy = [
         item
         for item in evidence
         if explanation is not None
+        and not teaching
         and not claims
         and spec.diagnosis is not None
         and spec.diagnosis.primary == "threat_processing.allowed_mate"
@@ -604,6 +609,7 @@ def _check_saved_lines(
     bare_template = (
         sentences is not None
         and explanation is not None
+        and not teaching
         and not claims
         and opportunity.explanation_outcome != "accepted"
         and explanation.deterministic_text in (None, explanation.text)
@@ -613,6 +619,7 @@ def _check_saved_lines(
     if (
         not bare_template
         and not legacy
+        and not teaching
         and not has_animations
         and not stored_proofs
         and not any(c.line for c in claims)
@@ -631,9 +638,31 @@ def _check_saved_lines(
         and (
             item in legacy
             or bare_template
+            or teaching
             or any((c.line or stored_proofs) and c.evidence_ref == item.evidence_id for c in claims)
         )
     }
+    if teaching:
+        assert explanation is not None
+        # Never the older reader: it would look for the sentences in today's menu.
+        shown = (
+            read_teaching_receipt(
+                explanation,
+                opportunity.explanation_digest,
+                evidence,
+                {ref: saved.verified for ref, saved in sources.items()},
+                board,
+            )
+            if board is not None
+            else None
+        )
+        if shown is None:
+            claims[:] = [claim.model_copy(update={"line": ()}) for claim in claims]
+        elif sentences is not None:
+            sentences.extend(shown)
+        if has_animations:
+            _keep_verified_animations(spec, opportunity, claims, drawings, board, session)
+        return
     summary = explanation.text if explanation is not None else ""
     # The narrator has already attributed every part of a joined summary.
     # A separately written overview still needs checking alongside the claim.
@@ -791,16 +820,27 @@ def _check_saved_lines(
                     sentences[:] = _mate_template_sentences(spec, claims[-1], board, item, saved)
                 break
     if has_animations:
-        verified = [tuple(c.line) for c in claims if c.line]
-        if board is not None:
-            verified.extend(_objective_lines(spec, opportunity, board, session))
-        for group in drawings:
-            group[:] = [
-                d
-                for d in group
-                if d.command != "animate_line"
-                or (d.moves and any(line[: len(d.moves)] == tuple(d.moves) for line in verified))
-            ]
+        _keep_verified_animations(spec, opportunity, claims, drawings, board, session)
+
+
+def _keep_verified_animations(
+    spec: LessonSpec,
+    opportunity: PersistedLessonOpportunity,
+    claims: Sequence[ExplanationClaim],
+    drawings: Sequence[list[VisualizationType]],
+    board: chess.Board | None,
+    session: Session,
+) -> None:
+    verified = [tuple(c.line) for c in claims if c.line]
+    if board is not None:
+        verified.extend(_objective_lines(spec, opportunity, board, session))
+    for group in drawings:
+        group[:] = [
+            d
+            for d in group
+            if d.command != "animate_line"
+            or (d.moves and any(line[: len(d.moves)] == tuple(d.moves) for line in verified))
+        ]
 
 
 def _model_sentences(

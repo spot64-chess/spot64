@@ -21,11 +21,12 @@ from typing import Any
 
 import chess
 import pytest
-from chess_lesson_spec import Diagnosis, Explanation, ExplanationClaim
+from chess_lesson_spec import Diagnosis, Explanation, ExplanationClaim, LessonSpec
 from fastapi.testclient import TestClient
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 import spot64.chess.analysis.jobs as jobs
+import spot64.explanations.lesson_frames as lesson_frames
 from spot64.chess.analysis.models import (
     EngineAnalysis,
     PersistedLessonOpportunity,
@@ -33,6 +34,13 @@ from spot64.chess.analysis.models import (
 )
 from spot64.chess.games.models import Game
 from spot64.explanations.assembly import ExplanationOutcome, grounding_context_for
+from spot64.explanations.lesson_frames import TeachingGuard
+from spot64.explanations.lesson_receipts import RECEIPT_KEY, save_teaching_receipt
+from spot64.explanations.lesson_teaching import (
+    TeachingSentence,
+    TeachingVersion,
+    lesson_teaching_options,
+)
 from spot64.explanations.move_text import DisplayedLine
 from spot64.explanations.score_text import supports_stated_score
 from spot64.explanations.settings import OPERATOR_LLM_CONFIG, LocalNarratorProvider
@@ -314,6 +322,127 @@ async def test_local_frame_job_saves_and_replays_each_chosen_sentence(
     for move in sentences[-1]["moves"]:
         board.push_uci(move)
     assert board.is_checkmate()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("outcome", "model"), [("accepted", "ollama/frame-fixture"), ("not_attempted", None)]
+)
+async def test_teaching_receipt_survives_saving_and_restoring(
+    client: TestClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    outcome: str,
+    model: str | None,
+) -> None:
+    monkeypatch.delenv(OPERATOR_LLM_CONFIG, raising=False)
+    game, token = await _analyse(client, db_session, FOOLS_MATE)
+    headers = {"Authorization": f"Bearer {token}"}
+    row = db_session.exec(
+        select(PersistedLessonOpportunity).where(PersistedLessonOpportunity.game_id == game.id)
+    ).one()
+    lesson = LessonSpec.model_validate(row.lesson_spec)
+    assert lesson.diagnosis is not None
+    evidence = db_session.exec(
+        select(Evidence).where(col(Evidence.evidence_id).in_(lesson.diagnosis.evidence_refs))
+    ).all()
+    # Nothing saves receipts yet, so save one the way a lesson job will. The
+    # templates hold only fact tokens and a placeholder, not lesson text.
+    version = TeachingVersion(
+        id="receipt-probe",
+        revision=1,
+        diagnosis=lesson.diagnosis.primary,
+        tier="full",
+        sentences=(
+            TeachingSentence(guard=TeachingGuard.PLAYED, template="{played}"),
+            TeachingSentence(guard=TeachingGuard.MATING_LINE, template="{reply}"),
+            TeachingSentence(guard=TeachingGuard.ADVICE, template="Placeholder."),
+        ),
+    )
+    options = lesson_teaching_options(
+        lesson.diagnosis, evidence, lesson.source.fen, (version,), lesson_key=str(row.id)
+    )
+    assert options is not None and options.chosen is not None
+    explanation = options.default.explanation
+    cited = next(e for e in evidence if e.evidence_id == explanation.claims[0].evidence_ref)
+    row.explanation_digest = save_teaching_receipt(options.chosen, cited)
+    row.lesson_spec = lesson.model_copy(
+        update={
+            "explanation": explanation.model_copy(update={"deterministic_text": explanation.text})
+        }
+    ).model_dump(mode="json")
+    row.explanation_sentence_proofs = None
+    row.explanation_outcome, row.explanation_model = outcome, model
+    db_session.commit()
+    db_session.expire_all()
+    db_session.refresh(game)
+    db_session.expunge(game)  # Its ID outlives the deletion below.
+
+    def menu(*_: object, **__: object) -> None:
+        raise AssertionError("Reading a teaching lesson looked for its words in today's menu")
+
+    monkeypatch.setattr(lesson_frames, "_menu", menu)
+
+    def shown() -> tuple[list[tuple[str, str, list[str]]], list[list[str]]]:
+        [read] = (body := _lesson_response(client, game, token))["lessons"]
+        assert read["explanation"]["text"] == "g4 Qh4# Placeholder."
+        return (
+            [
+                (sentence["text"], sentence["kind"], sentence["moves"])
+                for sentence in body["explanation_sentences"][read["lesson_id"]]
+            ],
+            [claim["line"] for claim in read["explanation"]["claims"]],
+        )
+
+    proved = (
+        [
+            ("g4", "line", ["g2g4"]),
+            ("Qh4#", "line", ["g2g4", "d8h4"]),
+            ("Placeholder.", "advice", []),
+        ],
+        [["g2g4"], ["g2g4", "d8h4"], []],
+    )
+    assert shown() == proved
+
+    exported = client.post("/v1/exports", json={"player_id": "narrated"}, headers=headers)
+    assert exported.status_code == 200
+    archive = exported.json()
+
+    def restore(document: dict[str, Any]) -> None:
+        deleted = client.request(
+            "DELETE",
+            "/v1/players/narrated/data",
+            json={"dry_run": False, "confirmation": "delete-narrated"},
+            headers=headers,
+        )
+        assert deleted.status_code == 200
+        db_session.expire_all()
+        restored = client.post("/v1/imports", json=document, headers=headers)
+        assert restored.status_code == 200, restored.text
+        db_session.expire_all()
+
+    restore(archive)
+    assert shown() == proved
+
+    # An archive whose receipt or search was changed keeps the words and shows no evidence.
+    without_receipt = copy.deepcopy(archive)
+    for item in without_receipt["evidence"]:
+        item["payload"].pop(RECEIPT_KEY, None)
+    other_search = copy.deepcopy(archive)
+    reply_id = _cited_payload(archive)["reply_analysis_id"]
+    for search in other_search["engine_analyses"]:
+        if search["id"] == reply_id:
+            search["raw_result"] = [{"pv": ["e5e4"], "score_cp": 0}]
+    for changed in (without_receipt, other_search):
+        restore(changed)
+        sentences, lines = shown()
+        assert [kind for _, kind, _ in sentences] == ["unavailable"] * len(sentences)
+        assert not any(lines)
+
+
+def _cited_payload(archive: dict[str, Any]) -> dict[str, Any]:
+    [payload] = [i["payload"] for i in archive["evidence"] if RECEIPT_KEY in i["payload"]]
+    return dict(payload)
 
 
 async def _analyse(client: TestClient, db_session: Session, moves: list[str]) -> tuple[Game, str]:
