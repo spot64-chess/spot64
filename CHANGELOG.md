@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- For contributors, a tool that prepares and scores a blind comparison of new lesson wording with today's, on games not used to develop the lessons ([grounded wording](docs/evaluation/grounded-wording.md#blind-comparison-of-new-lesson-wording)). There is no result yet.
 - For contributors, a check that a short mate works against every legal defence, so future lesson wording can say a mate is forced only when it is. Lessons don't use it yet ([narrator pipeline](docs/narrator-pipeline.md#forced-mates-in-teaching-versions)).
 - For contributors, the [narrator pipeline](docs/narrator-pipeline.md#receipts-for-teaching-versions) says what an older Spot64 version shows for a lesson saved with a receipt.
 - For contributors, a saved receipt for future lesson wording: it names the search behind each sentence, so **Show evidence** can keep working after the wording changes. Lessons don't use it yet ([narrator pipeline](docs/narrator-pipeline.md#receipts-for-teaching-versions)).
