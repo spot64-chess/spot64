@@ -871,6 +871,8 @@ class TeachingGuard(StrEnum):
     DIRECT_THREAT = "direct_threat"
     KNIGHT_FORK = "knight_fork"
     MATING_LINE = "mating_line"
+    # Only with a finished check of every defence, never from the line alone.
+    FORCED_MATE = "forced_mate"
 
 
 TEACHING_GUARDS: Mapping[str, TeachingGuard] = {

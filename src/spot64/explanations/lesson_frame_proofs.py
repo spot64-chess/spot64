@@ -38,6 +38,7 @@ PremiseMoment = Literal[
     "local_exchange",
     "full_reply_material",
     "opponent_mate",
+    "mate_check",
 ]
 ScoreMoment = Literal["before", "after", "best"]
 
@@ -64,7 +65,9 @@ _LABELS = {
     "local_exchange": "The exchange",
     "full_reply_material": "The full reply",
     "opponent_mate": "The mating line",
+    "mate_check": "Every defence checked",
 }
+MATE_CHECK = "mate_check"
 
 
 def premise_label(premise: SentencePremise) -> str:
@@ -85,6 +88,17 @@ _REPLAY_SOURCES = {
     "mating_line": ("reply_analysis_id", 0),
     "mate_source_pass": ("mate_source_analysis_id", 0),
 }
+
+
+def mate_check_premise(line: tuple[str, ...]) -> SentencePremise:
+    """What the check of every defence adds to a mating line that starts with the played move."""
+    within = len(line) // 2
+    detail = (
+        "This is checkmate."
+        if within == 1
+        else f"Every legal defence was checked: checkmate follows within {within} moves."
+    )
+    return SentencePremise(source=MATE_CHECK, moment=MATE_CHECK, moves=line[:2], detail=detail)
 
 
 def replay_source(source: str) -> tuple[str, int] | None:
