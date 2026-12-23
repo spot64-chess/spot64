@@ -165,16 +165,13 @@ To collect a new baseline with the same settings, start an idle local Ollama wit
 
 **The release gate** needs both: no new text marked false or unsure on truth, and more new texts marked helpful than texts in today's wording. It is a release check on a small sample, not an estimate for all lessons. The report gives every count for both groups, and how many of all the positions a new version fits. A flagged text is corrected and approved again, then the comparison is repeated on games it has not used.
 
-Two limits are known before the first round:
-
-- **Hanging pieces.** New wording fits only 59 of the 241 hanging-piece positions. The proof cites the whole reply line, and the others run past the eight-ply limit. Those lessons would keep the existing wording.
-- **Knight forks.** The recording has 11 positions, enough for one round. A second round needs more recorded games.
+One limit is known before the first round: the recording has 11 knight-fork positions, enough for one round. A second round needs more recorded games.
 
 ```sh
 uv run python -m benchmarks.narrator.lesson_comparison prepare CATALOGUE.json FOLDER
 ```
 
-writes `send/comparison.html` for the judge and `key.json`, which names the wording of each text and stays with whoever runs the comparison. `CATALOGUE.json` is a list of 18 `TeachingVersion` objects. The catalogue and the folder hold lesson texts, so they stay out of the repository; the command refuses a folder that git would track. It also refuses a folder that already exists, so that no earlier key is overwritten, and uncommitted changes in `src` or `benchmarks`. `--exclude` takes the `key.json` of an earlier round and leaves out its games. The judge's browser keeps the answers and saves one file at the end.
+writes `send/comparison.html` for the judge and `key.json`, which names the wording of each text and stays with whoever runs the comparison. `CATALOGUE.json` is a list of 18 `TeachingVersion` objects. The catalogue and the folder hold lesson texts, so they stay out of the repository: the command refuses a folder that git would track. It also refuses to run with uncommitted changes in `src` or `benchmarks`. Each round needs a new folder: the command refuses an existing one, so an earlier key can't be overwritten. `--exclude` takes the `key.json` of an earlier round and leaves out its games. The judge's browser keeps the answers and saves one file at the end.
 
 ```sh
 uv run python -m benchmarks.narrator.lesson_comparison score FOLDER ANSWERS.json

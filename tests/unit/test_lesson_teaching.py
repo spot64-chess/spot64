@@ -67,7 +67,16 @@ def _options(
             TeachingGuard.HANGING_EXCHANGE,
             "{played}|{reply}|{victim}|{victim_square}",
             "Nd4|Nxd4|white knight|d4",
-            "Nd4 Nxd4 Bg5 Be7 Nc3",
+            "Nd4 Nxd4",
+            2,
+        ),
+        (
+            # The engine's reply line is 15 plies long. The exchange is what counts.
+            "fl7asfa0:23",
+            TeachingGuard.HANGING_EXCHANGE,
+            "{played}|{reply}|{victim}|{victim_square}",
+            "Rxd2|Nxd2|black rook|d2",
+            "Rxd2 Nxd2",
             2,
         ),
         (
@@ -176,6 +185,17 @@ def test_full_versions_keep_order_and_stable_variety(positions: dict[str, Positi
         assert options.default.explanation.claims[0].text == "Nh3"
         chosen.add(options.default.explanation.claims[1].text)
     assert chosen == {"Nxf6+", "Nxf6+|gxf6"}
+
+
+def test_a_long_reply_line_keeps_the_hanging_piece_wording(positions: dict[str, Position]) -> None:
+    position = positions["fl7asfa0:23"]
+    assert len(position.evidence[0].payload["proving_line"]) > 8
+    options = _options(position)
+    assert options.versions == ()
+    assert "black rook on d2" in options.default.explanation.text
+    (proof,) = options.default.evidence()
+    board = chess.Board(position.fen)
+    assert proof.moves == [board.push_san(san).uci() for san in ("Rxd2", "Nxd2")]
 
 
 def test_guard_mismatch_uses_only_verified_played_move(positions: dict[str, Position]) -> None:
