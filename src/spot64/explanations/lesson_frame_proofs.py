@@ -77,6 +77,25 @@ def premise_label(premise: SentencePremise) -> str:
     return _LABELS[premise.moment]
 
 
+_REPLAY_SOURCES = {
+    "fast_line": ("fast_analysis_id", 0),
+    "fast_pass": ("fast_analysis_id", 0),
+    "reply_pass": ("reply_analysis_id", 0),
+    "proving_line": ("reply_analysis_id", 0),
+    "mating_line": ("reply_analysis_id", 0),
+    "mate_source_pass": ("mate_source_analysis_id", 0),
+}
+
+
+def replay_source(source: str) -> tuple[str, int] | None:
+    """The evidence field and zero-based rank of the search a premise reads, if it reads one."""
+    known = _REPLAY_SOURCES.get(source)
+    if known is not None:
+        return known
+    field, _, ordinal = source.partition(":rank-")
+    return (field, int(ordinal) - 1) if ordinal else None
+
+
 @dataclass(frozen=True)
 class LessonFrameProof(SentenceProof):
     """A frame's proof before projection into display evidence."""
