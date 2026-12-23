@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 import chess
-from chess_lesson_spec import ExplanationClaim, LessonSpec
+from chess_lesson_spec import ExplanationClaim, LessonSpec, VisualizationType
 from sqlmodel import Session, select
 
 from spot64.chess.analysis.models import (
@@ -791,16 +791,27 @@ def _check_saved_lines(
                     sentences[:] = _mate_template_sentences(spec, claims[-1], board, item, saved)
                 break
     if has_animations:
-        verified = [tuple(c.line) for c in claims if c.line]
-        if board is not None:
-            verified.extend(_objective_lines(spec, opportunity, board, session))
-        for group in drawings:
-            group[:] = [
-                d
-                for d in group
-                if d.command != "animate_line"
-                or (d.moves and any(line[: len(d.moves)] == tuple(d.moves) for line in verified))
-            ]
+        _keep_verified_animations(spec, opportunity, claims, drawings, board, session)
+
+
+def _keep_verified_animations(
+    spec: LessonSpec,
+    opportunity: PersistedLessonOpportunity,
+    claims: Sequence[ExplanationClaim],
+    drawings: Sequence[list[VisualizationType]],
+    board: chess.Board | None,
+    session: Session,
+) -> None:
+    verified = [tuple(c.line) for c in claims if c.line]
+    if board is not None:
+        verified.extend(_objective_lines(spec, opportunity, board, session))
+    for group in drawings:
+        group[:] = [
+            d
+            for d in group
+            if d.command != "animate_line"
+            or (d.moves and any(line[: len(d.moves)] == tuple(d.moves) for line in verified))
+        ]
 
 
 def _model_sentences(
