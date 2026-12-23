@@ -326,7 +326,11 @@ async def test_local_frame_job_saves_and_replays_each_chosen_sentence(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("outcome", "model"), [("accepted", "ollama/frame-fixture"), ("not_attempted", None)]
+    ("outcome", "model", "guard"),
+    [
+        ("accepted", "ollama/frame-fixture", TeachingGuard.MATING_LINE),
+        ("not_attempted", None, TeachingGuard.FORCED_MATE),
+    ],
 )
 async def test_teaching_receipt_survives_saving_and_restoring(
     client: TestClient,
@@ -334,6 +338,7 @@ async def test_teaching_receipt_survives_saving_and_restoring(
     monkeypatch: pytest.MonkeyPatch,
     outcome: str,
     model: str | None,
+    guard: TeachingGuard,
 ) -> None:
     monkeypatch.delenv(OPERATOR_LLM_CONFIG, raising=False)
     game, token = await _analyse(client, db_session, FOOLS_MATE)
@@ -355,7 +360,7 @@ async def test_teaching_receipt_survives_saving_and_restoring(
         tier="full",
         sentences=(
             TeachingSentence(guard=TeachingGuard.PLAYED, template="{played}"),
-            TeachingSentence(guard=TeachingGuard.MATING_LINE, template="{reply}"),
+            TeachingSentence(guard=guard, template="{reply}"),
             TeachingSentence(guard=TeachingGuard.ADVICE, template="Placeholder."),
         ),
     )

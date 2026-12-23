@@ -17,12 +17,14 @@ import pytest
 from chess_lesson_spec import Explanation
 
 from benchmarks.narrator.run_benchmark import Position, load_positions
+from spot64.chess.analysis import forced_mate
 from spot64.chess.analysis.models import explanation_digest
 from spot64.explanations.citations import (
     LineCitation,
     lesson_citations,
     supports_lesson_replay,
 )
+from spot64.explanations.lesson_frame_proofs import mate_check_premise
 from spot64.explanations.lesson_frames import TEACHING_GUARDS, TeachingGuard
 from spot64.explanations.lesson_receipts import (
     RECEIPT_KEY,
@@ -42,11 +44,13 @@ from spot64.explanations.sentence_evidence import SentenceEvidence
 from spot64.learning.evidence.models import Evidence
 
 _CHECK = "8dqmtc5l:26"
-_RECORDS = ("a301qp92:20", _CHECK, "6x5nq6qd:25", "55a83jiu:49", "wkc0hzao:30", "grcc15yt:30")
+_MATE = "grcc15yt:30"
+_RECORDS = ("a301qp92:20", _CHECK, "6x5nq6qd:25", "55a83jiu:49", "wkc0hzao:30", _MATE)
 _PLAYED_GUARDS = {
     TeachingGuard.HANGING_EXCHANGE,
     TeachingGuard.DIRECT_THREAT,
     TeachingGuard.MATING_LINE,
+    TeachingGuard.FORCED_MATE,
 }
 
 
@@ -59,8 +63,14 @@ def positions() -> dict[str, Position]:
     }
 
 
-def _render(position: Position, *, revision: int = 1, mark: str = "") -> RenderedTeachingVersion:
-    guard = TEACHING_GUARDS[position.code]
+def _render(
+    position: Position,
+    *,
+    revision: int = 1,
+    mark: str = "",
+    guard: TeachingGuard | None = None,
+) -> RenderedTeachingVersion:
+    guard = guard or TEACHING_GUARDS[position.code]
     template = "{reply}" if guard in _PLAYED_GUARDS else "{alternative}|{reply}"
     version = TeachingVersion(
         id="receipt-probe",
@@ -84,8 +94,8 @@ def _render(position: Position, *, revision: int = 1, mark: str = "") -> Rendere
 class _Saved:
     """A lesson after a JSON round trip, with the searches its evidence names."""
 
-    def __init__(self, position: Position) -> None:
-        self.version = _render(position)
+    def __init__(self, position: Position, guard: TeachingGuard | None = None) -> None:
+        self.version = _render(position, guard=guard)
         self.board = chess.Board(position.fen)
         (original,) = position.evidence
         item = Evidence.model_validate(original.model_dump())
@@ -283,6 +293,51 @@ def test_a_matching_digest_does_not_replace_the_search_checks(
 ) -> None:
     saved = _Saved(positions[_CHECK])
     edit(saved)
+    saved.sign()
+    assert saved.read() is None
+
+
+def test_a_forced_mate_is_restored_without_searching_again(
+    positions: dict[str, Position], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    saved = _Saved(positions[_MATE], TeachingGuard.FORCED_MATE)
+
+    def search(*_: object, **__: object) -> None:
+        raise AssertionError("Showing a lesson must not search")
+
+    monkeypatch.setattr(forced_mate, "_Search", search)
+    shown = saved.read()
+    assert shown == saved.version.frames.evidence()
+    assert shown is not None
+    assert [premise.text for premise in shown[1].premises] == [
+        "The mating line",
+        "Every defence checked",
+    ]
+
+
+def _shorter_claim(premises: list[Any]) -> None:
+    premises[1]["premise"]["detail"] = premises[1]["premise"]["detail"].replace("3", "2")
+
+
+def _another_reply(premises: list[Any]) -> None:
+    premises[1]["premise"]["moves"] = premises[1]["premise"]["moves"][:1]
+
+
+def _cut_line(premises: list[Any]) -> None:
+    moves = premises[0]["premise"]["moves"][:4]
+    premises[0]["premise"]["moves"] = moves
+    premises[1]["premise"] = mate_check_premise(tuple(moves)).model_dump(mode="json")
+
+
+@pytest.mark.parametrize("edit", [_shorter_claim, _another_reply, _cut_line])
+def test_a_mate_check_has_to_fit_its_line(
+    positions: dict[str, Position], edit: Callable[[list[Any]], None]
+) -> None:
+    saved = _Saved(positions[_MATE], TeachingGuard.FORCED_MATE)
+    edit(saved.receipt["sentences"][1]["premises"])
+    line = tuple(saved.receipt["sentences"][1]["premises"][0]["premise"]["moves"])
+    claims = saved.explanation.claims
+    claims[1] = claims[1].model_copy(update={"line": line})
     saved.sign()
     assert saved.read() is None
 

@@ -15,10 +15,13 @@ import chess
 from chess_lesson_spec import Explanation
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from spot64.chess.analysis.forced_mate import MAX_ATTACKING_MOVES
 from spot64.chess.analysis.models import explanation_digest
 from spot64.explanations.lesson_frame_proofs import (
+    MATE_CHECK,
     LessonFrameProof,
     SentencePremise,
+    mate_check_premise,
     premise_label,
     replay_source,
 )
@@ -47,14 +50,14 @@ class _SavedSearch(BaseModel):
 class _SavedPremise(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    # None for the move played in the game, which no search supplies.
+    # None for the move played in the game and for the check of every defence.
     search: _SavedSearch | None
     premise: SentencePremise
 
     @model_validator(mode="after")
     def _validate_premise(self) -> Self:
-        if (self.search is None) != (self.premise.source == _PLAYED):
-            raise ValueError("Only the played move has no search")
+        if (self.search is None) != (self.premise.source in (_PLAYED, MATE_CHECK)):
+            raise ValueError("Only the played move and the mate check have no search")
         try:
             premise_label(self.premise)
         except KeyError as error:
@@ -77,6 +80,26 @@ class _SavedSentence(BaseModel):
 
     def line(self) -> tuple[str, ...]:
         return max((saved.premise.moves for saved in self.premises), key=len, default=())
+
+    def _proves_mate(self, board: chess.Board) -> bool:
+        """The search is not repeated here, but its claim must fit the line it was made for."""
+        line = self.line()
+        checks = [saved.premise for saved in self.premises if saved.premise.source == MATE_CHECK]
+        if not checks:
+            return True
+        if checks != [mate_check_premise(line)] or len(line) % 2:
+            return False
+        replay = board.copy(stack=False)
+        for uci in line:
+            replay.push_uci(uci)
+        return len(line) <= 2 * MAX_ATTACKING_MOVES and replay.is_checkmate()
+
+    def holds(
+        self, evidence: Evidence, verified: Sequence[LineCitation], board: chess.Board
+    ) -> bool:
+        return self._proves_mate(board) and all(
+            _still_holds(saved, evidence, verified, board) for saved in self.premises
+        )
 
 
 class TeachingReceipt(BaseModel):
@@ -108,7 +131,7 @@ def _search_id(evidence: Evidence, field: str) -> object:
 
 
 def _saved_premise(premise: SentencePremise, evidence: Evidence) -> _SavedPremise:
-    if premise.source == _PLAYED:
+    if premise.source in (_PLAYED, MATE_CHECK):
         return _SavedPremise(search=None, premise=premise)
     source = replay_source(premise.source)
     if source is None:
@@ -184,9 +207,8 @@ def read_teaching_receipt(
             or [(claim.text, claim.evidence_ref, tuple(claim.line)) for claim in claims]
             != [(saved.text, item.evidence_id, saved.line()) for saved in receipt.sentences]
             or not all(
-                _still_holds(saved, item, verified.get(item.evidence_id, ()), board)
+                sentence.holds(item, verified.get(item.evidence_id, ()), board)
                 for sentence in receipt.sentences
-                for saved in sentence.premises
             )
         ):
             return None
@@ -205,9 +227,13 @@ def _still_holds(
     moves, search = saved.premise.moves, saved.search
     if search is None:
         # A verified search from this lesson's game also vouches for the move that led to it.
+        # A mate check starts with that move too; its line is another premise.
         played = evidence.payload.get(_PLAYED)
         return (
-            bool(verified) and isinstance(played, str) and moves == (board.parse_san(played).uci(),)
+            bool(verified)
+            and isinstance(played, str)
+            and moves[:1] == (board.parse_san(played).uci(),)
+            and (saved.premise.source == MATE_CHECK or len(moves) == 1)
         )
     return _search_id(evidence, search.field) == search.analysis_id and any(
         citation.analysis_id == search.analysis_id
