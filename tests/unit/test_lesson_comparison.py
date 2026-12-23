@@ -172,8 +172,8 @@ def test_coverage_counts_every_position(
     counts = [[int(cell) for cell in cells[1:]] for cells in table]
     assert all(total == full + short + none for total, full, short, none in counts)
     assert sum(total for total, *_ in counts) == len(pool)
-    # Most hanging-piece lessons can't use new wording yet, and the report has to show it.
-    assert counts[0][3] > counts[0][1] > 0
+    # A long reply line must not cost a hanging-piece lesson its new wording.
+    assert counts[0][0] > 200 and counts[0][3] == 0
 
 
 def _without_short(versions: list[dict[str, Any]]) -> None:
