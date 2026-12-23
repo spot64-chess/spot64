@@ -149,7 +149,7 @@ To collect a new baseline with the same settings, start an idle local Ollama wit
 
 **The judge** plays strong chess, did not write or approve the texts, does not use Spot64 and does not look at this repository before finishing. The positions come from the same games as the [blind review of diagnoses](blind-review.md), so nobody can take part in both, and no text or position from this comparison is published while that review is open.
 
-**The positions** come from the 200 games of the [engine gate](engine-gate.md#games), as recorded with Stockfish 18 at a million nodes. None of these games is in the narrator benchmark or the real-game corpora used to develop the lessons. The sample has 36 texts from 36 games:
+**The positions** come from the 200 games of the [engine gate](engine-gate.md#games), as recorded with Stockfish 18 at a million nodes, and from [12 more games](#more-games-with-knight-forks). None of these games is in the narrator benchmark or the real-game corpora used to develop the lessons. The sample has 36 texts from 36 games:
 
 - For each of the six mistakes, each of the three new versions once and today's wording three times.
 - Both groups come from positions where a lesson would use a new version, so that the wording differs and not the kind of position.
@@ -165,7 +165,7 @@ To collect a new baseline with the same settings, start an idle local Ollama wit
 
 **The release gate** needs both: no new text marked false or unsure on truth, and more new texts marked helpful than texts in today's wording. It is a release check on a small sample, not an estimate for all lessons. The report gives every count for both groups, and how many of all the positions a new version fits. A flagged text is corrected and approved again, then the comparison is repeated on games it has not used.
 
-One limit is known before the first round: the recording has 11 knight-fork positions, enough for one round. A second round needs more recorded games.
+There are enough games for two rounds. Knight forks are the scarcest mistake, with 24 positions in 21 games. A third round would need more of them.
 
 ```sh
 uv run python -m benchmarks.narrator.lesson_comparison prepare CATALOGUE.json FOLDER
@@ -178,6 +178,18 @@ uv run python -m benchmarks.narrator.lesson_comparison score FOLDER ANSWERS.json
 ```
 
 prints the report from the key and the answers alone. It refuses a changed key, answers to another page and missing answers or reasons.
+
+### More games with knight forks
+
+The engine gate's games have only 11 knight-fork positions, enough for one round. `benchmarks/narrator/lesson_games` adds 12 games from the same archive. The rule was fixed before the search: after the gate's last game, number 640, take the first 12 qualifying games in the archive's order in which Spot64 finds a knight-fork lesson. They are numbers 657 to 843. Every lesson in these games is used, not only the knight forks.
+
+They were chosen for their forks, so they say nothing about how often a mistake happens, and no precision is measured on them. Both groups of texts draw on them alike. The engine gate's own files and results do not change.
+
+The recording uses the gate's Stockfish 18 binary and settings, and `prepare` refuses it if either differs. It holds the rule, the game numbers, the commit of `src` and the SHA-256 of the script that made it. To repeat it, remove the folder, then run the script with the archive and the app's resources folder that the [engine gate](engine-gate.md#recording-and-replay) names, and a folder for partial results:
+
+```sh
+PYTHONPATH=. uv run python scripts/record_lesson_games.py ARCHIVE RESOURCES WORK
+```
 
 ## Limits
 
