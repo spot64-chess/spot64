@@ -34,6 +34,14 @@ from spot64.learning.evaluation.engine_gate import (
 from spot64.providers.engine.config import EngineConfig
 from spot64.providers.stockfish.pool import PooledStockfishAdapter
 
+# Together with ``src``, everything that decides which games are taken.
+CODE = (
+    "scripts/record_lesson_games.py",
+    "scripts/record_engine_gate.py",
+    "scripts/record_diagnosis_reference.py",
+    "benchmarks/narrator/lesson_comparison.py",
+    "benchmarks/narrator/build_positions.py",
+)
 FORK = "tactics.fork.knight"
 WANTED = 12
 # Searched side by side, and only then read in order, so the batch cannot change the choice.
@@ -67,7 +75,7 @@ async def record(archive: Path, resources: Path, work: Path) -> None:
         "qualifier": protocol["selection"]["qualifier"],
         "rule": f"the first {WANTED} games from ordinal {first} with a {FORK} lesson",
         "source_commit": source_commit(),
-        "recorder_sha256": digest(Path(__file__)),
+        "code_sha256": {name: digest(ROOT / name) for name in CODE},
     }
     work.mkdir(parents=True, exist_ok=True)
     if not (work / "run.json").exists():
