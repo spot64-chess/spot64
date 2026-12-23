@@ -151,6 +151,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- For contributors, the [blind comparison of lesson wording](docs/evaluation/grounded-wording.md#blind-comparison-of-new-lesson-wording) page says that each round needs a new folder.
 - For contributors, preparing a [blind comparison of lesson wording](docs/evaluation/grounded-wording.md#blind-comparison-of-new-lesson-wording) can't overwrite the key of an earlier round, and a wrong path gets a plain message.
 - For contributors, the [narrator pipeline](docs/narrator-pipeline.md#receipts-for-teaching-versions) no longer says that an older Spot64 version hides the evidence of every sentence in a lesson with a receipt: it can still verify its own template sentences.
 - For contributors, the checks for future lesson wording no longer offer a mate distance, because one recorded line doesn't prove that mate is forced. Lessons still show the same wording.
