@@ -903,6 +903,10 @@ def _teaching_witness(
     c: _Context, guard: TeachingGuard, binding: _Binding
 ) -> TeachingWitness | None:
     premises = binding.premises
+    if guard == TeachingGuard.HANGING_EXCHANGE:
+        # The text names only the captures on one square. The detector has already checked
+        # that the whole reply line wins material, and that line is often too long to show.
+        premises = premises[:1]
     if any(len(p.moves) > MAX_LINE_PLIES for p in premises):
         return None
     prefix = premises[0].moves
@@ -961,7 +965,7 @@ def build_lesson_teaching_facts(
             if guard != TeachingGuard.MATING_LINE:
                 # Today's mate lead is absolute. A single line cannot back it here.
                 text = source.lead.template.format(*binding.words)
-                fallback = _offer(c, 1, source.lead.code, source.lead.role, text, binding.premises)
+                fallback = _offer(c, 1, source.lead.code, source.lead.role, text, witness.premises)
     return LessonTeachingFacts(
         c.item.evidence_id,
         witnesses,
