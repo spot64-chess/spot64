@@ -319,9 +319,9 @@ def collection_problems(positions: Sequence[ProbePosition]) -> list[str]:
         problems.append(f"the two kinds of safe position are not balanced: {dict(decoys)}")
     ratings = {
         group: mean(
-            position.rating or 0
+            position.rating
             for position in positions
-            if (position.idea, position.test_set) == group
+            if position.rating is not None and (position.idea, position.test_set) == group
         )
         for group in expected
         if group[0] is not None

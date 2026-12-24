@@ -10,6 +10,7 @@ from typing import Any
 
 import chess
 import pytest
+from pydantic import ValidationError
 
 from benchmarks.transfer_probes.recheck import read_recheck
 from benchmarks.transfer_probes.rules import (
@@ -85,6 +86,16 @@ def test_the_ideas_are_the_mistakes_that_become_lessons() -> None:
 def test_no_withdrawn_position_returns() -> None:
     withdrawn = {chess.Board(position.fen).board_fen() for position in WITHDRAWN_TRANSFER_POSITIONS}
     assert withdrawn.isdisjoint(chess.Board(p.fen).board_fen() for p in probe_positions())
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"rating": None}, {"safe_kind": "fork"}, {"idea": None}, {"idea": None, "rating": None}],
+)
+def test_a_position_measures_a_rated_idea_or_is_safe(change: dict[str, Any]) -> None:
+    position = _first(idea=HANGING).model_dump()
+    with pytest.raises(ValidationError, match="an idea and a rating"):
+        ProbePosition(**{**position, **change})
 
 
 def _first(**fields: Any) -> ProbePosition:

@@ -9,9 +9,9 @@ from __future__ import annotations
 
 from functools import cache
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, TypeAdapter
+from pydantic import BaseModel, ConfigDict, TypeAdapter, model_validator
 
 PROBES_PATH = Path(__file__).with_name("transfer_probes.json")
 
@@ -39,6 +39,13 @@ class ProbePosition(BaseModel):
     # three, ``tempting_move`` is the move a real player fell for.
     safe_kind: SafeKind | None = None
     tempting_move: str | None = None
+
+    @model_validator(mode="after")
+    def _is_measured_or_safe(self) -> Self:
+        measured = self.idea is not None
+        if measured != (self.rating is not None) or measured == (self.safe_kind is not None):
+            raise ValueError("a position has an idea and a rating, or it is safe and has neither")
+        return self
 
 
 _POSITIONS = TypeAdapter(tuple[ProbePosition, ...])
