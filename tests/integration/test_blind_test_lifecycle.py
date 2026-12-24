@@ -272,6 +272,9 @@ ORDER = "blind test position order outside its test"
         (_row(POSITIONS, "first-0", test_id=f"{OWNER}-declined"), ANSWER),
         (_row(POSITIONS, "first-0", served_at=EARLY), ANSWER),
         (_row(POSITIONS, "first-0", served_at=LATE), ANSWER),
+        # Nothing is shown or answered once the test is closed.
+        (_row(POSITIONS, "first-0", served_at=LATE, answered_at=LATE), ANSWER),
+        (_row(POSITIONS, "first-0", answered_at=LATE), ANSWER),
         (_row(POSITIONS, "first-0", served_at=None), ANSWER),
         (_row(POSITIONS, "first-0", answered_at=None), ANSWER),
         (_row(POSITIONS, "first-0", move=None), ANSWER),

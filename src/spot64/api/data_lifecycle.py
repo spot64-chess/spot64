@@ -2113,8 +2113,11 @@ def _validate_blind_test_archive(
         if position.position_id in shown:
             raise ValueError("a position appears twice in the player's blind tests")
         shown.add(position.position_id)
+        times = [at for at in (position.served_at, position.answered_at) if at is not None]
         if (
             owner.opened_at is None
+            or owner.closed_at is not None
+            and any(at > owner.closed_at for at in times)
             or (position.answered_at is None) != (position.move is None)
             or (position.move is None) != (position.passed is None)
             or position.served_at is not None
