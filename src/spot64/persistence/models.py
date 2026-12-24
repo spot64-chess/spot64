@@ -13,6 +13,7 @@ def load_models() -> None:
     from spot64.content import puzzle_mode_models, puzzle_practice_models, puzzle_runs
     from spot64.explanations import settings as explanation_settings
     from spot64.learning import (
+        blind_test_models,
         curriculum_models,
         habit_models,
         repertoire,
@@ -40,6 +41,7 @@ def load_models() -> None:
         puzzle_mode_models,
         puzzle_practice_models,
         explanation_settings,
+        blind_test_models,
         curriculum_models,
         habit_models,
         repertoire,

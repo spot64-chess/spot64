@@ -4563,7 +4563,15 @@ export interface components {
              * Archive Version
              * @constant
              */
-            archive_version: 5;
+            archive_version: 6;
+            /** Blind Test Positions */
+            blind_test_positions: {
+                [key: string]: unknown;
+            }[];
+            /** Blind Tests */
+            blind_tests: {
+                [key: string]: unknown;
+            }[];
             /** Checkpoint Attempts */
             checkpoint_attempts: {
                 [key: string]: unknown;

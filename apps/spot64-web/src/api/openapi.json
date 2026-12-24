@@ -8122,9 +8122,25 @@
             "type": "array"
           },
           "archive_version": {
-            "const": 5,
+            "const": 6,
             "title": "Archive Version",
             "type": "integer"
+          },
+          "blind_test_positions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Blind Test Positions",
+            "type": "array"
+          },
+          "blind_tests": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Blind Tests",
+            "type": "array"
           },
           "checkpoint_attempts": {
             "items": {
@@ -8518,6 +8534,8 @@
           "sparring_attempts",
           "checkpoint_attempts",
           "checkpoint_positions",
+          "blind_tests",
+          "blind_test_positions",
           "repertoires",
           "repertoire_attempts",
           "games",

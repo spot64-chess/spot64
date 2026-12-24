@@ -44,22 +44,22 @@ RELEASE_VERSIONS = {
     "0.3.8": 1,
     "0.3.9": 2,
     "0.3.11": 3,
+    "0.3.16": 5,
 }
+_BLIND_TESTS = {"blind_tests", "blind_test_positions"}
+_CHECKPOINTS = {"checkpoint_attempts", "checkpoint_positions"}
 # Sections a release did not write yet; import restores them as empty.
 SECTIONS_ADDED_SINCE = {
-    "0.1.0": {
-        "uncounted_content_attempts",
-        "checkpoint_attempts",
-        "checkpoint_positions",
-    },
-    "0.2.0": {"checkpoint_attempts", "checkpoint_positions"},
-    "0.3.0": {"checkpoint_attempts", "checkpoint_positions"},
-    "0.3.2": {"checkpoint_attempts", "checkpoint_positions"},
-    "0.3.4": {"checkpoint_attempts", "checkpoint_positions"},
-    "0.3.5": {"checkpoint_attempts", "checkpoint_positions"},
-    "0.3.8": {"checkpoint_attempts", "checkpoint_positions"},
-    "0.3.9": set(),
-    "0.3.11": set(),
+    "0.1.0": {"uncounted_content_attempts", *_CHECKPOINTS, *_BLIND_TESTS},
+    "0.2.0": _CHECKPOINTS | _BLIND_TESTS,
+    "0.3.0": _CHECKPOINTS | _BLIND_TESTS,
+    "0.3.2": _CHECKPOINTS | _BLIND_TESTS,
+    "0.3.4": _CHECKPOINTS | _BLIND_TESTS,
+    "0.3.5": _CHECKPOINTS | _BLIND_TESTS,
+    "0.3.8": _CHECKPOINTS | _BLIND_TESTS,
+    "0.3.9": _BLIND_TESTS,
+    "0.3.11": _BLIND_TESTS,
+    "0.3.16": _BLIND_TESTS,
 }
 # Lesson opportunities gained these in three steps (0.3.2 only the digest, 0.3.4 all
 # but the sentence proofs, 0.3.5 all five); a missing one was not recorded.

@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- Player archives rise to version 6, with room for the results of a new blind transfer test. The test itself isn't in Spot64 yet. Every older archive still imports, but an older Spot64 refuses a version 6 archive and asks you to update ([player archive](docs/player-archive.md#versions)).
 - For contributors, 240 positions for a new blind transfer test, with the scores of both bundled engines and the rules every position must pass ([transfer test positions](docs/evaluation/transfer-probes.md)). No part of the app uses them yet.
 - For contributors, 12 more recorded games with knight forks, so that the blind comparison of lesson wording can be repeated once on games it has not used ([grounded wording](docs/evaluation/grounded-wording.md#more-games-with-knight-forks)).
 - For contributors, a tool that prepares and scores a blind comparison of new lesson wording with today's, on games not used to develop the lessons ([grounded wording](docs/evaluation/grounded-wording.md#blind-comparison-of-new-lesson-wording)). There is no result yet.

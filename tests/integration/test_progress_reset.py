@@ -53,6 +53,7 @@ from spot64.content.models import ContentItem, LessonAttempt, StudySession
 from spot64.content.puzzle_practice import lock_puzzle_player
 from spot64.content.puzzle_practice_models import INITIAL_RATING, PuzzleRating
 from spot64.content.puzzle_runs import PuzzleRun
+from spot64.learning.blind_test_models import BlindTest, BlindTestPosition
 from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosition
 from spot64.learning.diagnosis.detectors.registration import register_seeded_detectors
 from spot64.learning.evidence.models import Evidence
@@ -291,6 +292,23 @@ def test_reset_clears_learning_preserves_sources_settings_and_other_player(
             position_key="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -",
         )
         for attempt in attempts
+    )
+    tests = [
+        BlindTest(player_id=player_id, kind="first", test_set=1, opened_at=datetime.now(UTC))
+        for player_id in (OWNER, OTHER)
+    ]
+    db_session.add_all(tests)
+    db_session.flush()
+    db_session.add_all(
+        BlindTestPosition(
+            test_id=test.id,
+            player_id=test.player_id,
+            part=1,
+            number=0,
+            position_id="probe-1",
+            fen="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+        )
+        for test in tests
     )
     db_session.commit()
     preserved = snapshot(db_session, PRESERVED)

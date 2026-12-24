@@ -1,6 +1,6 @@
 # Player archive
 
-**Specification:** [version 5](#versions). It changes only as [Changing a specification](../CONTRIBUTING.md#changing-a-specification) says.
+**Specification:** [version 6](#versions). It changes only as [Changing a specification](../CONTRIBUTING.md#changing-a-specification) says.
 
 A player archive is one JSON file holding every record a player owns. **Settings → Save and restore your record** saves and restores it ([user guide](user-guide.md#save-and-restore-your-record)). In the API, `POST /v1/exports` writes it and `POST /v1/imports` restores it into a Spot64 where that player does not exist yet. Both run on the local server; nothing is sent anywhere else.
 
@@ -34,6 +34,8 @@ Every section is present in an archive this version writes, even when it is empt
 | `sparring_attempts` | Sparring attempts from reviewed positions |
 | `checkpoint_attempts` | Foundations checkpoint attempts |
 | `checkpoint_positions` | The positions and answers of each checkpoint attempt |
+| `blind_tests` | [Blind transfer tests](evaluation/transfer-probes.md#what-spot64-saves), and the rest agreed before one |
+| `blind_test_positions` | The positions and answers of each blind transfer test |
 | `repertoires` | Opening repertoires |
 | `repertoire_attempts` | Repertoire training answers |
 | `games` | The player's games |
@@ -82,7 +84,8 @@ The schema checks the envelope, the sections and each record's fields and JSON t
 | 2 | 0.3.9 | Adds `checkpoint_attempts` and `checkpoint_positions`. |
 | 3 | 0.3.10 and 0.3.11 | Adds `format`. |
 | 4 | Previews 0.3.12 and 0.3.13 | Adds `foreign_reviews`. |
-| 5 | Releases after 0.3.13 | Removes `foreign_reviews`. |
+| 5 | 0.3.14 to 0.3.16 | Removes `foreign_reviews`. |
+| 6 | Releases after 0.3.16 | Adds `blind_tests` and `blind_test_positions`. |
 
 Import upgrades an older archive one version at a time before checking it. It fills in only what that version could not have written, and drops only a section a later version removed:
 
@@ -91,6 +94,7 @@ Import upgrades an older archive one version at a time before checking it. It fi
 - **2 → 3:** the format name.
 - **3 → 4:** `foreign_reviews` becomes empty; no foreign review could be brought in.
 - **4 → 5:** `foreign_reviews` is dropped; it must be present.
+- **5 → 6:** `blind_tests` and `blind_test_positions` become empty; no blind test could be taken.
 
 After these steps the archive must be complete. Import refuses, naming the section and field:
 
@@ -100,7 +104,7 @@ After these steps the archive must be complete. Import refuses, naming the secti
 
 Files from development builds before 0.1.0, such as review schedules with an interval and ease instead of scheduling state, are refused.
 
-`tests/fixtures/player_archives` holds archives written by the code of 0.1.0, 0.2.0, 0.3.0, 0.3.2, 0.3.4, 0.3.5, 0.3.8, 0.3.9 and 0.3.11, and a test restores each one.
+`tests/fixtures/player_archives` holds archives written by the code of 0.1.0, 0.2.0, 0.3.0, 0.3.2, 0.3.4, 0.3.5, 0.3.8, 0.3.9, 0.3.11 and 0.3.16, and a test restores each one.
 
 ## What import changes on purpose
 
