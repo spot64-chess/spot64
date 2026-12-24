@@ -54,3 +54,9 @@ _POSITIONS = TypeAdapter(tuple[ProbePosition, ...])
 @cache
 def probe_positions() -> tuple[ProbePosition, ...]:
     return _POSITIONS.validate_json(PROBES_PATH.read_bytes())
+
+
+@cache
+def probe_item_ids() -> frozenset[str]:
+    """The puzzles the positions come from, by content item ID; no puzzle mode offers them."""
+    return frozenset(f"lichess:{position.puzzle_id}" for position in probe_positions())

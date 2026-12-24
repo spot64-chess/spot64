@@ -11,6 +11,7 @@ from spot64.content.puzzle_mode_models import PuzzleModeBinding
 from spot64.content.puzzle_practice import rating_for
 from spot64.content.puzzle_practice_models import PuzzleDailySet, PuzzleDailySlot
 from spot64.content.puzzle_runs import PuzzleRun
+from spot64.content.transfer_probes import probe_item_ids
 
 PracticeMode = Literal["daily", "theme", "streak"]
 
@@ -67,6 +68,7 @@ def select_mode_item(
             ~col(ContentItem.id).in_(seen),
             ~col(ContentItem.id).in_(attempted),
             ~col(ContentItem.id).in_(reserved),
+            ~col(ContentItem.id).in_(probe_item_ids()),
         )
         if theme is not None:
             statement = statement.where(

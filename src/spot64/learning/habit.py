@@ -33,6 +33,7 @@ from spot64.content.puzzle_import import PUZZLE_LESSON_VERSIONS
 from spot64.content.puzzle_practice import lock_puzzle_player
 from spot64.content.puzzle_practice_models import PuzzleDailySet, PuzzleDailySlot
 from spot64.content.puzzle_runs import PuzzleRun, matches_completed_solution
+from spot64.content.transfer_probes import probe_item_ids
 from spot64.learning.diagnosis.trust import TRUSTED_CODES
 from spot64.learning.diagnosis.visibility import visible_game_lesson
 from spot64.learning.habit_models import (
@@ -874,6 +875,7 @@ def _supply(player_id: str, today: str, session: Session) -> dict[str, Any]:
         ContentItem.domain == "puzzles",
         ~col(ContentItem.id).in_(seen),
         ~col(ContentItem.id).in_(attempted),
+        ~col(ContentItem.id).in_(probe_item_ids()),
     )
     if slots:
         extra = extra.where(~col(ContentItem.id).in_([slot.item_id for slot in slots]))
