@@ -95,4 +95,4 @@ uv run python -m benchmarks.transfer_probes.recheck --stockfish PATH
 
 The first takes about half an hour on ten cores and the second about ten minutes. [`manifest.json`](../../benchmarks/transfer_probes/recorded/manifest.json) names the catalogue file, the engines, the settings, the commit and the code of the recorded run, and the counts above. The recorded scores are beside it, and `recheck.jsonl` starts with the same facts about the longer search. Neither command runs with uncommitted code.
 
-`tests/unit/test_transfer_probes.py` checks every rule on this page against the recorded scores, and that each rule refuses a broken example.
+`tests/unit/test_transfer_probes.py` checks the rules on this page against the recorded scores, and that each of them refuses a broken example. One rule it can't check: that all positions come from different games. The builder makes sure of that, but the file doesn't name the games.
