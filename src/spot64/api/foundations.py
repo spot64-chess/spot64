@@ -50,7 +50,7 @@ from spot64.learning.curriculum import (
     unit_status,
     units_for_code,
 )
-from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosition
+from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosition, UnitOpening
 from spot64.learning.diagnosis.trust import TRUSTED_CODES
 from spot64.learning.exercises.sound_moves import analyze_lesson_source, sound_moves
 from spot64.lesson_packs.course import find_page
@@ -212,6 +212,12 @@ class CheckpointAttemptRead(BaseModel):
     # The position to answer now, while the attempt is open.
     current: CheckpointPositionRead | None
     practice: list[UnitPracticeRead]
+
+
+class UnitOpeningRead(BaseModel):
+    unit_id: str
+    first_opened_at: datetime
+    last_opened_at: datetime
 
 
 class CheckpointAnswerCreate(BaseModel):
@@ -678,6 +684,40 @@ async def open_foundations(request: Request, session: Session = Depends(get_sess
     if check:
         enqueue_verification(request, cast(Engine, engine), installed_id)
     return result
+
+
+@router.post("/units/{unit_id}/openings", response_model=UnitOpeningRead)
+def record_opening(
+    unit_id: str, request: Request, session: Session = Depends(get_session)
+) -> UnitOpeningRead:
+    """Record that the player opened the unit: the first and the last time are kept."""
+    player_id = write_owner(request, session)
+    unit = _unit(_document(_installed(player_id, session)), unit_id)
+    now = _now()
+    opening = session.exec(
+        select(UnitOpening).where(
+            UnitOpening.player_id == player_id,
+            UnitOpening.pack_id == PATH_PACK_ID,
+            UnitOpening.unit_id == unit.id,
+        )
+    ).one_or_none()
+    if opening is None:
+        first = last = now
+        opening = UnitOpening(
+            player_id=player_id,
+            pack_id=PATH_PACK_ID,
+            unit_id=unit.id,
+            first_opened_at=first,
+            last_opened_at=last,
+        )
+    else:
+        first = opening.first_opened_at.replace(tzinfo=UTC)
+        # A clock set back never moves the last opening back.
+        last = max(opening.last_opened_at.replace(tzinfo=UTC), now)
+        opening.last_opened_at = last
+    session.add(opening)
+    session.commit()
+    return UnitOpeningRead(unit_id=unit.id, first_opened_at=first, last_opened_at=last)
 
 
 @router.post("/units/{unit_id}/attempts", response_model=CheckpointAttemptRead, status_code=201)

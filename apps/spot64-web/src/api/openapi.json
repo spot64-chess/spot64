@@ -8519,6 +8519,14 @@
             },
             "title": "Uncounted Content Attempts",
             "type": "array"
+          },
+          "unit_openings": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Unit Openings",
+            "type": "array"
           }
         },
         "required": [
@@ -8534,6 +8542,7 @@
           "sparring_attempts",
           "checkpoint_attempts",
           "checkpoint_positions",
+          "unit_openings",
           "blind_tests",
           "blind_test_positions",
           "repertoires",
@@ -12198,6 +12207,31 @@
         "title": "TransferSuccessMeasurement",
         "type": "object"
       },
+      "UnitOpeningRead": {
+        "properties": {
+          "first_opened_at": {
+            "format": "date-time",
+            "title": "First Opened At",
+            "type": "string"
+          },
+          "last_opened_at": {
+            "format": "date-time",
+            "title": "Last Opened At",
+            "type": "string"
+          },
+          "unit_id": {
+            "title": "Unit Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit_id",
+          "first_opened_at",
+          "last_opened_at"
+        ],
+        "title": "UnitOpeningRead",
+        "type": "object"
+      },
       "UnitPracticeRead": {
         "description": "Somewhere to practise a unit's idea, computed from what exists, never a placeholder.",
         "properties": {
@@ -13923,6 +13957,49 @@
           }
         },
         "summary": "Start Attempt",
+        "tags": [
+          "foundations"
+        ]
+      }
+    },
+    "/v1/foundations/units/{unit_id}/openings": {
+      "post": {
+        "description": "Record that the player opened the unit: the first and the last time are kept.",
+        "operationId": "record_opening_v1_foundations_units__unit_id__openings_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "unit_id",
+            "required": true,
+            "schema": {
+              "title": "Unit Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitOpeningRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Opening",
         "tags": [
           "foundations"
         ]

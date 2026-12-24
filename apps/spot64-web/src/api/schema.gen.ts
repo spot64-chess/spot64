@@ -470,6 +470,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/foundations/units/{unit_id}/openings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Opening
+         * @description Record that the player opened the unit: the first and the last time are kept.
+         */
+        post: operations["record_opening_v1_foundations_units__unit_id__openings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/games": {
         parameters: {
             query?: never;
@@ -4755,6 +4775,10 @@ export interface components {
             uncounted_content_attempts: {
                 [key: string]: unknown;
             }[];
+            /** Unit Openings */
+            unit_openings: {
+                [key: string]: unknown;
+            }[];
         };
         /** PlayerCreate */
         PlayerCreate: {
@@ -6076,6 +6100,21 @@ export interface components {
             /** Successful Count */
             successful_count: number;
         };
+        /** UnitOpeningRead */
+        UnitOpeningRead: {
+            /**
+             * First Opened At
+             * Format: date-time
+             */
+            first_opened_at: string;
+            /**
+             * Last Opened At
+             * Format: date-time
+             */
+            last_opened_at: string;
+            /** Unit Id */
+            unit_id: string;
+        };
         /**
          * UnitPracticeRead
          * @description Somewhere to practise a unit's idea, computed from what exists, never a placeholder.
@@ -7206,6 +7245,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CheckpointAttemptRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_opening_v1_foundations_units__unit_id__openings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitOpeningRead"];
                 };
             };
             /** @description Validation Error */
