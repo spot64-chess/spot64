@@ -34,6 +34,7 @@ Every section is present in an archive this version writes, even when it is empt
 | `sparring_attempts` | Sparring attempts from reviewed positions |
 | `checkpoint_attempts` | Foundations checkpoint attempts |
 | `checkpoint_positions` | The positions and answers of each checkpoint attempt |
+| `unit_openings` | When the player first and last opened each [foundations unit](foundations-path.md#progress-records) |
 | `blind_tests` | [Blind transfer tests](evaluation/transfer-probes.md#what-spot64-saves), and the rest agreed before one |
 | `blind_test_positions` | The positions and answers of each blind transfer test |
 | `repertoires` | Opening repertoires |
@@ -85,7 +86,7 @@ The schema checks the envelope, the sections and each record's fields and JSON t
 | 3 | 0.3.10 and 0.3.11 | Adds `format`. |
 | 4 | Previews 0.3.12 and 0.3.13 | Adds `foreign_reviews`. |
 | 5 | 0.3.14 to 0.3.16 | Removes `foreign_reviews`. |
-| 6 | Releases after 0.3.16 | Adds `blind_tests` and `blind_test_positions`. |
+| 6 | Releases after 0.3.16 | Adds `unit_openings`, `blind_tests` and `blind_test_positions`. |
 
 Import upgrades an older archive one version at a time before checking it. It fills in only what that version could not have written, and drops only a section a later version removed:
 
@@ -94,7 +95,7 @@ Import upgrades an older archive one version at a time before checking it. It fi
 - **2 → 3:** the format name.
 - **3 → 4:** `foreign_reviews` becomes empty; no foreign review could be brought in.
 - **4 → 5:** `foreign_reviews` is dropped; it must be present.
-- **5 → 6:** `blind_tests` and `blind_test_positions` become empty; no blind test could be taken.
+- **5 → 6:** `unit_openings`, `blind_tests` and `blind_test_positions` become empty; opened units were not recorded, and no blind test could be taken.
 
 After these steps the archive must be complete. Import refuses, naming the section and field:
 

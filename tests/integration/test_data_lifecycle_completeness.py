@@ -53,7 +53,7 @@ from spot64.content.puzzle_practice_models import (
 from spot64.content.puzzle_runs import PuzzleRun
 from spot64.explanations.settings import OwnerExplanationSettings
 from spot64.learning.blind_test_models import BlindTest, BlindTestPosition
-from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosition
+from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosition, UnitOpening
 from spot64.learning.evaluation.transfer_measurement import (
     MeasurementPoint,
     TransferMeasurement,
@@ -94,6 +94,7 @@ PLAYER_LIFECYCLE_TABLES = frozenset(
         SparringAttempt.__tablename__,
         CheckpointAttempt.__tablename__,
         CheckpointPosition.__tablename__,
+        UnitOpening.__tablename__,
         BlindTest.__tablename__,
         BlindTestPosition.__tablename__,
         Repertoire.__tablename__,
@@ -552,6 +553,7 @@ def test_complete_lifecycle_roundtrip_has_no_player_residual_rows(
         "sparring_attempts": 1,
         "checkpoint_attempts": 0,
         "checkpoint_positions": 0,
+        "unit_openings": 0,
         "blind_tests": 0,
         "blind_test_positions": 0,
         "repertoires": 0,
