@@ -77,6 +77,7 @@ Each engine is a separate program that Spot64 starts. Its source archive and lic
 |---|---|---|---|---|
 | `src/spot64/content/tablebases/*.rtbw`, `src/spot64/content/tablebases/*.rtbz` | Syzygy endgame tables for 3 and 4 pieces | No SPDX licence; the generator's author allows free redistribution | Nothing | [Notices](../THIRD_PARTY_NOTICES.md#syzygy-3--and-4-piece-tablebase-data) |
 | `src/spot64/learning/foundations-path.json` | The Foundations path | CC0-1.0 | Nothing | [`licence` in the file](../src/spot64/learning/foundations-path.json) |
+| `src/spot64/content/transfer_probes.json` | 240 positions for the blind transfer test, from the Lichess puzzle database | CC0-1.0 | Nothing | [Notices](../THIRD_PARTY_NOTICES.md#lichess-puzzle-database) |
 | `src/spot64/content/tablebases/manifest.json`, `src/spot64/explanations/reviewed-fit.json`, `src/spot64/learning/concept-graph.json` | Table checksums, the explanation fit and the concept graph | GPL-3.0-or-later | As for Spot64 | [LICENSE](../LICENSE) |
 
 Some content is part of the server's Python code and carries its licence in each item: the curated openings, endgames and tactics are CC0-1.0. In **Famous games**, the score is in the public domain and Spot64's study of it is GPL-3.0-or-later.

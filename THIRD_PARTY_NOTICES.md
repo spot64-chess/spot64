@@ -321,7 +321,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ## Lichess puzzle database
 - **License**: CC0-1.0 (public-domain dedication).
 - **Source**: https://database.lichess.org/#puzzles and https://database.lichess.org/lichess_db_puzzle.csv.zst.
-- **Usage**: Optional operator-imported puzzle catalog; no dataset is bundled or downloaded at startup. The explicit download saves the entire compressed database (roughly 310 MB, growing over time) before streaming local import.
+- **Usage**: Optional operator-imported puzzle catalog; it is not bundled or downloaded at startup. Spot64 ships 240 positions made from it, `src/spot64/content/transfer_probes.json`, with their puzzle ids and ratings; `benchmarks/transfer_probes/build.py` chose them from the file of 2026-12-01 (SHA-256 `5ca83388981ff2f480ebc2e18f532bef820ec89312ec0583cd5c19a9d52ef12a`). The explicit download saves the entire compressed database (roughly 310 MB, growing over time) before streaming local import.
 - **Provenance**: Each imported item and import summary records the compressed file's operator-computed SHA256 and byte size, local path and download URL/HTTP ETag/Last-Modified when available. Local imports explicitly record unavailable HTTP fields as null. This checksum records reproducibility, not independently authenticated upstream integrity or engine certification.
 
 ## Lichess tournament games
