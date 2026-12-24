@@ -401,14 +401,23 @@ def digest(path: Path) -> str:
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
-def identity(catalogue: Path, binaries: dict[str, Path]) -> dict[str, Any]:
-    """What decided the result. Refuses code that no commit holds."""
+def committed_code(files: Iterable[str]) -> dict[str, Any]:
+    """The commit and the digests of the code behind a result. Refuses uncommitted code."""
 
     def git(*arguments: str) -> str:
         return subprocess.check_output(("git", *arguments), cwd=ROOT, text=True).strip()
 
     if git("status", "--porcelain", "--", "src/*.py", "benchmarks/*.py"):
         raise SystemExit("commit the code first")
+    return {
+        "commit": git("rev-parse", "HEAD"),
+        "code_sha256": {name: digest(ROOT / name) for name in files},
+    }
+
+
+def identity(catalogue: Path, binaries: dict[str, Path]) -> dict[str, Any]:
+    """What decided the result."""
+    code = committed_code(CODE)
     engines = {}
     for name, binary in binaries.items():
         with chess.engine.SimpleEngine.popen_uci(str(binary)) as engine:
@@ -420,8 +429,7 @@ def identity(catalogue: Path, binaries: dict[str, Path]) -> dict[str, Any]:
             }
     return {
         "catalogue_sha256": digest(catalogue),
-        "commit": git("rev-parse", "HEAD"),
-        "code_sha256": {name: digest(ROOT / name) for name in CODE},
+        **code,
         "search": {
             "first_nodes": FIRST_NODES,
             "nodes": NODES,

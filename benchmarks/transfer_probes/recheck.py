@@ -14,7 +14,7 @@ import json
 import os
 from pathlib import Path
 
-from benchmarks.transfer_probes.build import HASH_MB, NODES, digest, score
+from benchmarks.transfer_probes.build import CODE, HASH_MB, NODES, committed_code, digest, score
 from benchmarks.transfer_probes.rules import (
     ENGINES,
     MANIFEST,
@@ -62,6 +62,7 @@ def main() -> None:
     parser.add_argument("--stockfish", type=Path, required=True)
     parser.add_argument("--processes", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     arguments = parser.parse_args()
+    code = committed_code(("benchmarks/transfer_probes/recheck.py", *CODE))
     binary = digest(arguments.stockfish)
     engines = json.loads(MANIFEST.read_text(encoding="utf-8"))["engines"]
     if binary != engines[ENGINES[0]]["binary_sha256"]:
@@ -69,6 +70,7 @@ def main() -> None:
     positions, nodes = probe_positions(), 10 * NODES
     found = score([p.fen for p in positions], arguments.stockfish, nodes, arguments.processes)
     run = {
+        **code,
         "positions_sha256": digest(PROBES_PATH),
         "binary_sha256": binary,
         "nodes": nodes,
