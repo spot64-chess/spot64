@@ -240,9 +240,32 @@ export interface paths {
         put?: never;
         /**
          * Decline Blind Test
-         * @description Skip the first test; it is not offered again.
+         * @description Decline what is on offer, or stop a rest early.
+         *
+         *     A declined test is not offered again. Without a rest, the second test is still offered
+         *     should an idea happen to go untrained for long enough.
          */
         post: operations["decline_blind_test_v1_blind_test_decline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/blind-test/rest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Agree To Rest
+         * @description Pause the lessons on the proposed ideas until the second test.
+         */
+        post: operations["agree_to_rest_v1_blind_test_rest_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -260,7 +283,7 @@ export interface paths {
         put?: never;
         /**
          * Open Blind Test
-         * @description Open the first test and show the first position of its first part.
+         * @description Open the test on offer and show the first position of its first part.
          */
         post: operations["open_blind_test_v1_blind_test_tests_post"];
         delete?: never;
@@ -2154,6 +2177,21 @@ export interface components {
             /** Number */
             number: number;
         };
+        /**
+         * BlindRestRead
+         * @description A rest before the second test: lessons on these ideas pause until then.
+         */
+        BlindRestRead: {
+            /** Agreed */
+            agreed: boolean;
+            /** Ideas */
+            ideas: components["schemas"]["RestingIdeaRead"][];
+            /**
+             * Until
+             * Format: date-time
+             */
+            until: string;
+        };
         /** BlindTestRead */
         BlindTestRead: {
             /** Answered */
@@ -2170,8 +2208,9 @@ export interface components {
         };
         /** BlindTestStateRead */
         BlindTestStateRead: {
-            /** Offered */
-            offered: boolean;
+            /** Offer */
+            offer: ("first" | "second" | "rest") | null;
+            rest: components["schemas"]["BlindRestRead"] | null;
             test: components["schemas"]["BlindTestRead"] | null;
         };
         /** BlockRead */
@@ -5654,6 +5693,13 @@ export interface components {
             /** Nodes */
             nodes: components["schemas"]["RepertoireNode"][];
         };
+        /** RestingIdeaRead */
+        RestingIdeaRead: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
         /** ResultsWindow */
         ResultsWindow: {
             /**
@@ -6963,6 +7009,26 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlindTestStateRead"];
+                };
+            };
+        };
+    };
+    agree_to_rest_v1_blind_test_rest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

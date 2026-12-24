@@ -1,14 +1,17 @@
-"""Taking a blind transfer test: opening it, its parts, its answers and stopping it.
+"""Taking the blind transfer tests, and the rest before the second one.
 
 What a response says is all a player may know before the last test: a board and how
-far the test is. It never names an idea, a position's ID or set, or whether an answer
-passed. An answer is graded from the shipped file, without an engine. Nothing here
-updates a rating, a streak, a review schedule or a skill estimate.
+far the test is. During a test it never names an idea, a position's ID or set, or
+whether an answer passed. A rest names the ideas whose lessons pause. An answer is
+graded from the shipped file, without an engine. Nothing here updates a rating, a
+streak, a review schedule or a skill estimate.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
+from typing import Literal
 
 import chess
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -17,9 +20,19 @@ from sqlmodel import Session, col, select
 
 from spot64.api.auth import require_authenticated_player
 from spot64.api.lesson_packs import write_owner
+from spot64.api.skill_names import skill_name
 from spot64.chess.games.clocks import as_utc
 from spot64.content.transfer_probes import ProbePosition, probe_positions
-from spot64.learning.blind_test import choose_set, last_trained, next_part, unmet
+from spot64.learning.blind_test import (
+    Offer,
+    ideas_to_show,
+    last_trained,
+    next_part,
+    offer,
+    player_tests,
+    ready_from,
+    unmet,
+)
 from spot64.learning.blind_test_models import TEST_PARTS, BlindTest, BlindTestPosition
 from spot64.lesson_packs.schema import Uci
 from spot64.persistence.database import get_session
@@ -47,9 +60,25 @@ class BlindTestRead(BaseModel):
     current: BlindPositionRead | None
 
 
+class RestingIdeaRead(BaseModel):
+    code: str
+    name: str
+
+
+class BlindRestRead(BaseModel):
+    """A rest before the second test: lessons on these ideas pause until then."""
+
+    # Agreed and running, or only proposed.
+    agreed: bool
+    ideas: list[RestingIdeaRead]
+    # When the second test can open; later than agreed if the player trained since.
+    until: datetime
+
+
 class BlindTestStateRead(BaseModel):
-    # The first test is offered once, while an idea is untrained: open it or decline it.
-    offered: bool
+    # What the player can open, agree to or decline now. A rest is agreed to, a test opened.
+    offer: Literal["first", "second", "rest"] | None
+    rest: BlindRestRead | None
     # The test under way, which resumes where it stopped.
     test: BlindTestRead | None
 
@@ -63,10 +92,6 @@ class BlindAnswerCreate(BaseModel):
 
 def _now() -> datetime:
     return datetime.now(UTC)
-
-
-def _tests(player_id: str, session: Session) -> list[BlindTest]:
-    return list(session.exec(select(BlindTest).where(BlindTest.player_id == player_id)).all())
 
 
 def _rows(test: BlindTest, session: Session) -> list[BlindTestPosition]:
@@ -99,17 +124,12 @@ def _current(rows: list[BlindTestPosition]) -> BlindTestPosition | None:
     return next((row for row in rows if row.answered_at is None and _shipped(row)), None)
 
 
-def _untrained(player_id: str, session: Session) -> set[str]:
-    ideas = {position.idea for position in probe_positions() if position.idea is not None}
-    return ideas - last_trained(player_id, session).keys()
-
-
 def _part(test: BlindTest, rows: list[BlindTestPosition], session: Session) -> list[ProbePosition]:
-    """The next part's positions; a first test leaves out an idea trained since it opened."""
+    """The next part's positions; an idea trained since the test opened is left out."""
     if test.test_set is None or rows and rows[-1].part >= TEST_PARTS:
         return []
     left = unmet(test.player_id, probe_positions(), session)
-    return next_part(test.id, test.test_set, _untrained(test.player_id, session), left)
+    return next_part(test.id, test.test_set, ideas_to_show(test, _now(), session), left)
 
 
 def _add_part(
@@ -138,30 +158,66 @@ def _add_part(
     session.flush()
 
 
-def _offered(player_id: str, session: Session) -> bool:
-    if _tests(player_id, session):
-        return False
-    ideas = _untrained(player_id, session)
-    return any(one.idea in ideas for one in unmet(player_id, probe_positions(), session))
+def _waiting(player_id: str, session: Session) -> BlindTest | None:
+    """The second test the player agreed to, while it has not opened."""
+    return next(
+        (
+            test
+            for test in player_tests(player_id, session)
+            if test.kind == "second" and test.opened_at is None and test.closed_at is None
+        ),
+        None,
+    )
+
+
+def _choices(player_id: str, session: Session) -> BlindTestStateRead:
+    """The state without a test under way."""
+    offered = offer(player_id, _now(), session)
+    waiting = _waiting(player_id, session)
+    ideas: Sequence[str] = ()
+    until = None
+    if waiting is not None:
+        ideas, until = waiting.rest_ideas, ready_from(waiting, session)
+    elif offered is not None and offered.kind == "rest":
+        ideas, until = offered.ideas, offered.until
+    return BlindTestStateRead(
+        offer=None if offered is None else offered.kind,
+        rest=(
+            None
+            if until is None
+            else BlindRestRead(
+                agreed=waiting is not None,
+                ideas=[RestingIdeaRead(code=code, name=skill_name(code)) for code in ideas],
+                until=until,
+            )
+        ),
+        test=None,
+    )
 
 
 def _under_way(player_id: str, session: Session) -> BlindTest | None:
     return next(
-        (one for one in _tests(player_id, session) if one.opened_at and one.closed_at is None), None
+        (
+            one
+            for one in player_tests(player_id, session)
+            if one.opened_at and one.closed_at is None
+        ),
+        None,
     )
 
 
 def _state(player_id: str, session: Session) -> BlindTestStateRead:
     test = _under_way(player_id, session)
     if test is None:
-        return BlindTestStateRead(offered=_offered(player_id, session), test=None)
+        return _choices(player_id, session)
     rows = _rows(test, session)
     part = rows[-1].part if rows else 1
     current = _current(rows)
     # A withdrawn position no longer counts, unless it was answered.
     shown = [row for row in rows if row.part == part and (row.answered_at or _shipped(row))]
     return BlindTestStateRead(
-        offered=False,
+        offer=None,
+        rest=None,
         test=BlindTestRead(
             id=test.id,
             part=part,
@@ -218,20 +274,36 @@ def read_blind_test(
 def open_blind_test(
     request: Request, session: Session = Depends(get_session)
 ) -> BlindTestStateRead:
-    """Open the first test and show the first position of its first part."""
+    """Open the test on offer and show the first position of its first part."""
     player_id = write_owner(request, session)
-    if _tests(player_id, session):
-        raise HTTPException(status_code=409, detail=NOT_OFFERED)
     now = _now()
-    ideas = _untrained(player_id, session)
-    left = unmet(player_id, probe_positions(), session)
-    test = BlindTest(player_id=player_id, kind="first", created_at=now, opened_at=now)
-    test.test_set = choose_set(test.id, (), ideas, left)
-    if test.test_set is None:
+    offered = offer(player_id, now, session)
+    if offered is None or offered.test_set is None:
         raise HTTPException(status_code=409, detail=NOT_OFFERED)
+    test = _waiting(player_id, session)
+    if test is None:
+        test = BlindTest(player_id=player_id, kind=offered.kind, created_at=now)
+    test.opened_at, test.test_set = _moment(test, []), offered.test_set
     session.add(test)
     session.flush()
-    _add_part(test, [], next_part(test.id, test.test_set, ideas, left), now, session)
+    left = unmet(player_id, probe_positions(), session)
+    positions = next_part(test.id, offered.test_set, offered.ideas, left)
+    _add_part(test, [], positions, _moment(test, []), session)
+    result = _state(player_id, session)
+    session.commit()
+    return result
+
+
+@router.post("/rest", response_model=BlindTestStateRead, status_code=201)
+def agree_to_rest(request: Request, session: Session = Depends(get_session)) -> BlindTestStateRead:
+    """Pause the lessons on the proposed ideas until the second test."""
+    player_id = write_owner(request, session)
+    now = _now()
+    offered = offer(player_id, now, session)
+    if offered is None or offered.kind != "rest":
+        raise HTTPException(status_code=409, detail="No rest is proposed to you now.")
+    session.add(_rest(player_id, offered, now))
+    session.flush()
     result = _state(player_id, session)
     session.commit()
     return result
@@ -241,14 +313,38 @@ def open_blind_test(
 def decline_blind_test(
     request: Request, session: Session = Depends(get_session)
 ) -> BlindTestStateRead:
-    """Skip the first test; it is not offered again."""
+    """Decline what is on offer, or stop a rest early.
+
+    A declined test is not offered again. Without a rest, the second test is still offered
+    should an idea happen to go untrained for long enough.
+    """
     player_id = write_owner(request, session)
-    if not _offered(player_id, session):
-        raise HTTPException(status_code=409, detail=NOT_OFFERED)
     now = _now()
-    session.add(BlindTest(player_id=player_id, kind="first", created_at=now, closed_at=now))
+    offered = offer(player_id, now, session)
+    test = _waiting(player_id, session)
+    if test is None:
+        if offered is None:
+            raise HTTPException(status_code=409, detail=NOT_OFFERED)
+        if offered.kind == "rest":
+            test = _rest(player_id, offered, now)
+        else:
+            test = BlindTest(player_id=player_id, kind=offered.kind, created_at=now)
+    test.closed_at = _moment(test, [])
+    session.add(test)
+    session.flush()
+    result = _state(player_id, session)
     session.commit()
-    return BlindTestStateRead(offered=False, test=None)
+    return result
+
+
+def _rest(player_id: str, offered: Offer, now: datetime) -> BlindTest:
+    return BlindTest(
+        player_id=player_id,
+        kind="second",
+        created_at=now,
+        rest_ideas=list(offered.ideas),
+        rest_until=offered.until,
+    )
 
 
 @router.post("/tests/{test_id}/parts", response_model=BlindTestStateRead)
@@ -319,5 +415,7 @@ def close_blind_test(
     test = _open_test(test_id, player_id, session)
     test.closed_at = _moment(test, _rows(test, session))
     session.add(test)
+    session.flush()
+    result = _state(player_id, session)
     session.commit()
-    return BlindTestStateRead(offered=False, test=None)
+    return result

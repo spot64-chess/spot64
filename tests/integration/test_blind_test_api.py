@@ -28,6 +28,7 @@ OWNER = "blind-player"
 BASE = "/v1/blind-test"
 START = datetime(2026, 12, 25, 10, tzinfo=UTC)
 BY_ID = {position.id: position for position in probe_positions()}
+NOTHING: dict[str, Any] = {"offer": None, "rest": None, "test": None}
 IDEAS = {position.idea for position in probe_positions() if position.idea is not None}
 FORK, HANGING = "tactics.fork.knight", "board_awareness.hanging_piece"
 CAPTURE, CHECK = "threat_processing.missed_capture", "threat_processing.missed_check"
@@ -119,7 +120,7 @@ def _restores(client: TestClient, headers: dict[str, str]) -> None:
 def test_a_whole_first_test_shows_80_positions_and_is_offered_once(
     client: TestClient, db_session: Session, headers: dict[str, str]
 ) -> None:
-    assert _state(client, headers) == {"offered": True, "test": None}
+    assert _state(client, headers) == {"offer": "first", "rest": None, "test": None}
     test = _open(client, headers)
     for part in range(1, 6):
         assert (test["part"], test["positions"], test["answered"]) == (part, 16, 0)
@@ -133,7 +134,7 @@ def test_a_whole_first_test_shows_80_positions_and_is_offered_once(
             assert following.status_code == 200, following.text
             test = following.json()["test"]
     # The last answer ends the test, and there is no second one to open yet.
-    assert state == {"offered": False, "test": None} == _state(client, headers)
+    assert state == NOTHING == _state(client, headers)
     assert client.post(f"{BASE}/tests", headers=headers).status_code == 409
 
     rows = _rows(db_session)
@@ -159,7 +160,7 @@ def test_a_response_says_nothing_about_the_idea_the_position_or_the_result(
     states = [_answer(client, headers, test, right=True)]
     states.append(_answer(client, headers, states[0]["test"], right=False))
     for state in states:
-        assert set(state) == {"offered", "test"}
+        assert set(state) == {"offer", "rest", "test"}
         assert set(state["test"]) == keys and set(state["test"]["current"]) == {"number", "fen"}
 
 
@@ -189,7 +190,7 @@ def test_an_open_test_resumes_and_refuses_a_stale_illegal_or_foreign_answer(
     assert [row.answered_at is not None for row in _rows(db_session)].count(True) == 1
 
     closed = client.post(f"{path}/close", headers=headers)
-    assert closed.json() == {"offered": False, "test": None} == _state(client, headers)
+    assert closed.json() == NOTHING == _state(client, headers)
     after = client.post(f"{path}/answers", json={"number": 1, "move": legal}, headers=headers)
     assert (after.status_code, after.json()["detail"]) == (409, api.CLOSED)
     _restores(client, headers)
@@ -199,7 +200,7 @@ def test_a_declined_test_is_not_offered_again(
     client: TestClient, db_session: Session, headers: dict[str, str]
 ) -> None:
     declined = client.post(f"{BASE}/decline", headers=headers)
-    assert declined.json() == {"offered": False, "test": None} == _state(client, headers)
+    assert declined.json() == NOTHING == _state(client, headers)
     saved = db_session.exec(select(BlindTest)).one()
     assert saved.opened_at is None and saved.closed_at is not None and _rows(db_session) == []
     assert client.post(f"{BASE}/decline", headers=headers).status_code == 409
@@ -207,7 +208,7 @@ def test_a_declined_test_is_not_offered_again(
     _restores(client, headers)
 
 
-def _lesson(session: Session, code: str) -> None:
+def _lesson(session: Session, code: str, at: datetime = START) -> None:
     game = Game(owner_player_id=OWNER, pgn="", white=OWNER, black="other", result="*", moves=[])
     session.add(game)
     session.flush()
@@ -240,7 +241,7 @@ def _lesson(session: Session, code: str) -> None:
             success=False,
             grading_status="graded",
             profile_update_result="applied",
-            completed_at=START,
+            completed_at=at,
         )
     )
 
@@ -351,7 +352,7 @@ def test_a_player_who_has_trained_every_idea_gets_no_first_test(
     ):
         _unit(db_session, unit)
     db_session.commit()
-    assert _state(client, headers) == {"offered": False, "test": None}
+    assert _state(client, headers) == NOTHING
     for action in ("tests", "decline"):
         assert client.post(f"{BASE}/{action}", headers=headers).status_code == 409
     assert db_session.exec(select(BlindTest)).all() == []
@@ -386,8 +387,8 @@ def test_training_the_last_idea_between_two_parts_ends_the_test(
     if action == "parts":
         ended = client.post(f"{BASE}/tests/{test['id']}/parts", headers=headers)
         assert ended.status_code == 200, ended.text
-        assert ended.json() == {"offered": False, "test": None}
-    assert _state(client, headers) == {"offered": False, "test": None}
+        assert ended.json() == NOTHING
+    assert _state(client, headers) == NOTHING
     db_session.expire_all()
     assert db_session.exec(select(BlindTest)).one().closed_at is not None
     _restores(client, headers)
@@ -425,7 +426,7 @@ def test_a_position_the_player_has_met_is_never_shown(
     assert Counter(row.idea for row in rows) == {FORK: 2, None: 4}
     assert not met & {row.position_id for row in rows}
     # No fork is left, so the test ends after one part instead of showing only safe positions.
-    assert state == {"offered": False, "test": None}
+    assert state == NOTHING
 
 
 def _game_position(session: Session, fen: str, canonical_id: str) -> None:
