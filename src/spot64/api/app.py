@@ -13,6 +13,7 @@ from sqlmodel import Session
 
 import spot64.persistence.database as database
 from spot64.api.analysis_explanation import router as analysis_explanation_router
+from spot64.api.blind_test import router as blind_test_router
 from spot64.api.coach import router as coach_router
 from spot64.api.coach_linkage import router as coach_linkage_router
 from spot64.api.content import router as content_router
@@ -165,6 +166,7 @@ app.include_router(puzzles_router)
 app.include_router(repertoire_router)
 app.include_router(lesson_packs_router)
 app.include_router(foundations_router)
+app.include_router(blind_test_router)
 
 app.include_router(puzzle_mistakes_router)
 

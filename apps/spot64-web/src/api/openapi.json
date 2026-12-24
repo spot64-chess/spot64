@@ -552,6 +552,113 @@
         "title": "AttemptRead",
         "type": "object"
       },
+      "BlindAnswerCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "move": {
+            "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+            "title": "Move",
+            "type": "string"
+          },
+          "number": {
+            "minimum": 0.0,
+            "title": "Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "number",
+          "move"
+        ],
+        "title": "BlindAnswerCreate",
+        "type": "object"
+      },
+      "BlindPositionRead": {
+        "properties": {
+          "fen": {
+            "title": "Fen",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "number",
+          "fen"
+        ],
+        "title": "BlindPositionRead",
+        "type": "object"
+      },
+      "BlindTestRead": {
+        "properties": {
+          "answered": {
+            "title": "Answered",
+            "type": "integer"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlindPositionRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "part": {
+            "title": "Part",
+            "type": "integer"
+          },
+          "parts": {
+            "title": "Parts",
+            "type": "integer"
+          },
+          "positions": {
+            "title": "Positions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "part",
+          "parts",
+          "positions",
+          "answered",
+          "current"
+        ],
+        "title": "BlindTestRead",
+        "type": "object"
+      },
+      "BlindTestStateRead": {
+        "properties": {
+          "offered": {
+            "title": "Offered",
+            "type": "boolean"
+          },
+          "test": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlindTestRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "offered",
+          "test"
+        ],
+        "title": "BlindTestStateRead",
+        "type": "object"
+      },
       "BlockRead": {
         "properties": {
           "caption": {
@@ -13295,6 +13402,210 @@
         "summary": "Import Events",
         "tags": [
           "app"
+        ]
+      }
+    },
+    "/v1/blind-test": {
+      "get": {
+        "operationId": "read_blind_test_v1_blind_test_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlindTestStateRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Blind Test",
+        "tags": [
+          "blind test"
+        ]
+      }
+    },
+    "/v1/blind-test/decline": {
+      "post": {
+        "description": "Skip the first test; it is not offered again.",
+        "operationId": "decline_blind_test_v1_blind_test_decline_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlindTestStateRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Decline Blind Test",
+        "tags": [
+          "blind test"
+        ]
+      }
+    },
+    "/v1/blind-test/tests": {
+      "post": {
+        "description": "Open the first test and show the first position of its first part.",
+        "operationId": "open_blind_test_v1_blind_test_tests_post",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlindTestStateRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Open Blind Test",
+        "tags": [
+          "blind test"
+        ]
+      }
+    },
+    "/v1/blind-test/tests/{test_id}/answers": {
+      "post": {
+        "description": "Save the answer and show the next position; a last part's last answer ends the test.",
+        "operationId": "answer_position_v1_blind_test_tests__test_id__answers_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "test_id",
+            "required": true,
+            "schema": {
+              "title": "Test Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlindAnswerCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlindTestStateRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer Position",
+        "tags": [
+          "blind test"
+        ]
+      }
+    },
+    "/v1/blind-test/tests/{test_id}/close": {
+      "post": {
+        "description": "Stop the test. Its answers stay, and it does not open again.",
+        "operationId": "close_blind_test_v1_blind_test_tests__test_id__close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "test_id",
+            "required": true,
+            "schema": {
+              "title": "Test Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlindTestStateRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Close Blind Test",
+        "tags": [
+          "blind test"
+        ]
+      }
+    },
+    "/v1/blind-test/tests/{test_id}/parts": {
+      "post": {
+        "description": "Start the next part once the one before is answered, or end a test that has none.",
+        "operationId": "start_part_v1_blind_test_tests__test_id__parts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "test_id",
+            "required": true,
+            "schema": {
+              "title": "Test Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlindTestStateRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Part",
+        "tags": [
+          "blind test"
         ]
       }
     },

@@ -19,6 +19,7 @@ from spot64.content.puzzle_practice_models import (
     elo_after,
 )
 from spot64.content.puzzle_runs import PuzzleRun
+from spot64.content.transfer_probes import probe_item_ids
 from spot64.learning.concept_graph import load_concept_graph
 from spot64.learning.diagnosis.trust import TRUSTED_CODES
 from spot64.learning.profiling.models import SkillState
@@ -127,6 +128,7 @@ def _pool(player_id: str, rating: float, now: datetime, session: Session) -> lis
                 ContentItem.domain == "puzzles",
                 ~col(ContentItem.id).in_(seen),
                 ~col(ContentItem.id).in_(attempted),
+                ~col(ContentItem.id).in_(probe_item_ids()),
             )
             if bucket == "mistakes":
                 if not weak_themes:
