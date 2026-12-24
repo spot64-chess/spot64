@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -61,6 +61,26 @@ for (const [theme, tokens] of [['light', root], ['dark', { ...root, ...darkRoles
     }
   });
 }
+
+describe('text sizes', () => {
+  const size = (name: string) => Number.parseFloat(root[`--type-${name}`]);
+
+  it('are four, each clearly apart from the next', () => {
+    expect(Object.keys(root).filter(name => name.startsWith('--type-'))).toEqual(['--type-title', '--type-heading', '--type-body', '--type-note']);
+    expect(size('title')).toBeGreaterThanOrEqual(size('heading') * 1.3);
+    expect(size('heading')).toBeGreaterThanOrEqual(size('body') * 1.3);
+    expect(size('body')).toBeGreaterThanOrEqual(size('note') * 1.2);
+  });
+
+  // The player sets the notation size, so moves follow it instead.
+  const allowed = /var\(--(?:type-(?:title|heading|body|note)|notation-size)\)|^inherit$/;
+  const files = readdirSync(resolve(process.cwd(), 'src'), { recursive: true, encoding: 'utf8' }).filter(name => name.endsWith('.css'));
+  it.each(files)('%s sets no other', name => {
+    const styles = readFileSync(resolve(process.cwd(), 'src', name), 'utf8').replace(/@font-face \{[^}]*\}/g, '');
+    const others = [...styles.matchAll(/(?<![-\w])font(?:-size)?:\s*([^;}]+)/g)].map(([, value]) => value.trim()).filter(value => !allowed.test(value));
+    expect(others).toEqual([]);
+  });
+});
 
 it('the device dark theme and the chosen dark theme are the same', () => {
   expect(block(":root:not([data-appearance='light']):not([data-appearance='dark'])")).toEqual(darkRoles);

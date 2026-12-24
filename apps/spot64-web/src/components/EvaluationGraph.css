@@ -1,6 +1,6 @@
 /* White's chances in maple on walnut: the same in light and dark. */
 .evaluation-graph { display: grid; gap: 6px; padding: 8px 12px 14px; color: var(--ink); background: var(--surface) var(--tex-grain); border: 1px solid var(--walnut-3); border-radius: 4px; box-shadow: 0 0 0 1px var(--brass); }
-.evaluation-graph figcaption { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); font-size: var(--type-label); line-height: 1.3; }
+.evaluation-graph figcaption { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); font-size: var(--type-note); line-height: 1.3; }
 .evaluation-graph__title { flex: none; font-weight: 600; }
 .evaluation-graph__read { min-width: 0; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .evaluation-graph__plot { position: relative; height: 72px; background: var(--walnut-2); border-radius: 2px; box-shadow: 0 0 0 1px var(--brass), inset 0 1px 4px var(--wood-edge); cursor: pointer; touch-action: manipulation; }
@@ -24,7 +24,7 @@
 .evaluation-bar__white { position: absolute; inset: auto 2px 2px; height: calc((100% - 4px) * var(--share)); background: var(--maple); border-top: 1px solid var(--brass); transition: height var(--motion-in) var(--ease); }
 .evaluation-bar[data-unknown] > .evaluation-bar__white { opacity: .45; }
 .evaluation-bar::after { content: ''; position: absolute; inset: 50% 0 auto; height: 2px; margin-top: -1px; background: var(--brass); }
-.evaluation-bar__score { position: absolute; left: 0; right: 0; z-index: 1; font: 600 10px/1 var(--sans); letter-spacing: -.03em; font-variant-numeric: tabular-nums; text-align: center; writing-mode: vertical-rl; transform: rotate(180deg); display: grid; place-items: center; }
+.evaluation-bar__score { position: absolute; left: 0; right: 0; z-index: 1; font: 600 var(--type-note)/1 var(--sans); letter-spacing: -.03em; font-variant-numeric: tabular-nums; text-align: center; writing-mode: vertical-rl; transform: rotate(180deg); display: grid; place-items: center; }
 .evaluation-bar__score[data-leads='white'] { bottom: 7px; color: var(--mark-ink); background-color: var(--maple); }
 .evaluation-bar__score[data-leads='black'] { top: 7px; color: var(--wood-ink); background-color: var(--walnut-2); }
 /* A turned board turns the bar with it. */
@@ -35,6 +35,6 @@
   .evaluation-bar { position: relative; inset: auto; flex: none; width: 100%; height: 16px; max-width: min(var(--board-max), calc(100svh - var(--shell-clearance, 0px) - var(--space-8))); }
   .board-workspace__board .evaluation-bar > .evaluation-bar__white, .board-workspace__board:has(.orientation-black) > .evaluation-bar > .evaluation-bar__white { inset: 2px auto 2px 2px; width: calc((100% - 4px) * var(--share)); height: auto; border: 0; border-inline-end: 1px solid var(--brass); }
   .evaluation-bar::after { inset: 0 auto 0 50%; width: 2px; height: auto; margin: 0 0 0 -1px; }
-  .board-workspace__board .evaluation-bar > .evaluation-bar__score, .board-workspace__board:has(.orientation-black) > .evaluation-bar > .evaluation-bar__score { inset: 0 auto 0 8px; writing-mode: horizontal-tb; transform: none; font-size: 11px; }
+  .board-workspace__board .evaluation-bar > .evaluation-bar__score, .board-workspace__board:has(.orientation-black) > .evaluation-bar > .evaluation-bar__score { inset: 0 auto 0 8px; writing-mode: horizontal-tb; transform: none; font-size: var(--type-note); }
   .board-workspace__board .evaluation-bar > [data-leads='black'], .board-workspace__board:has(.orientation-black) > .evaluation-bar > [data-leads='black'] { inset: 0 8px 0 auto; }
 }

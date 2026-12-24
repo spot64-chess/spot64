@@ -141,13 +141,11 @@
   --sans: 'Inter', 'Host Grotesk', system-ui, sans-serif;
   --heading: 'Playfair Display', 'Host Grotesk', Georgia, serif;
   --mono: 'JetBrains Mono', monospace;
-  --type-label: 13px;
-  --type-small: 16px;
+  /* The only text sizes. A note is help, a status or a caveat; what a player reads to play is body. */
+  --type-title: 32px;
+  --type-heading: 22px;
   --type-body: 16px;
-  --type-h4: 17px;
-  --type-h3: 19px;
-  --type-h2: 23px;
-  --type-title: clamp(30px, 3vw, 42px);
+  --type-note: 13px;
 
   /* Radius: worked wood has small, crisp edges. */
   --radius-sm: 6px;

@@ -9,7 +9,7 @@
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font: var(--type-label)/1.6 var(--mono);
+  font: var(--type-note)/1.6 var(--mono);
 }
 
 .document-viewer__page {

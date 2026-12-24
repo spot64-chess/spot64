@@ -1,15 +1,15 @@
 /* Game review and the Analysis Board: the board, then one column with the engine or the score sheet first. */
 .analysis-screen > .analysis-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-6); }
 .analysis-header__title { flex: 1 1 14rem; }
-.analysis-header__title > h2 { margin: 0; font-size: 28px; letter-spacing: -.012em; }
+.analysis-header__title > h2 { margin: 0; font-size: var(--type-heading); letter-spacing: -.012em; }
 .analysis-header__title > :is(h3, p) { margin: 0; color: var(--muted); }
-.analysis-header__title > h3 { font: 500 var(--type-label)/1.5 var(--sans); }
+.analysis-header__title > h3 { font: 500 var(--type-note)/1.5 var(--sans); }
 .analysis-header__variant { display: grid; grid-template-columns: auto auto auto; align-items: center; justify-content: end; gap: var(--space-1) var(--space-2); }
 .analysis-header__variant > p { grid-column: 1 / -1; margin: 0; max-width: 60ch; text-align: end; }
 /* One line for the title and the rules of the game, so the board starts high. The note shows with the choice it explains. */
 .analysis-header__variant > p[data-quiet] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .analysis-header__variant > button:disabled { display: none; }
-.analysis-header__variant > label { color: var(--muted); font-size: var(--type-label); font-weight: 500; }
+.analysis-header__variant > label { color: var(--muted); font-size: var(--type-note); font-weight: 500; }
 /* An empty live region stays in the page for screen readers and takes no row. */
 .analysis-status:empty { position: absolute; }
 .analysis-status:not(:empty), .analysis-screen > [data-testid] > [role='alert'], .analysis-screen > [role='alert'] { margin: 0; padding: var(--space-2) var(--space-4); background: var(--surface); border: 1px solid var(--line); border-inline-start: 3px solid var(--accent); border-radius: var(--radius-sm); }
@@ -19,7 +19,7 @@
 
 .analysis-screen .board-workspace__side .meta { line-height: 1.5; }
 .analysis-screen .board-workspace__side.ui-panel { padding: var(--space-4); }
-.analysis-screen .working-controls__section > h3 { font-size: var(--type-h3); }
+.analysis-screen .working-controls__section > h3 { font-size: var(--type-heading); }
 
 /* Moves are text, as on a score sheet. The open move is a maple square. */
 .analysis-screen :is(.analysis-variations, .analysis-engine-lines, .review-moves) button { min-width: 0; min-height: 28px; padding: 1px 6px; background: var(--transparent); border: 1px solid var(--transparent); border-radius: 4px; box-shadow: none; font-variant-numeric: tabular-nums; }
@@ -35,14 +35,14 @@
 .analysis-screen .analysis-variations > li[data-starts] + li:not([data-variation])::before,
 .analysis-screen .analysis-variations > li[data-variation][data-starts]::before { content: '\A'; white-space: pre; }
 .analysis-screen .analysis-variations > li[data-variation] > button:not([aria-current]) { color: var(--muted); }
-.analysis-screen .analysis-variation-origin { display: inline; padding-inline-start: 6px; color: var(--muted); font-size: var(--type-label); font-style: italic; }
+.analysis-screen .analysis-variation-origin { display: inline; padding-inline-start: 6px; color: var(--muted); font-size: var(--type-note); font-style: italic; }
 
 /* The engine pane is a felt plaque with a brass edge. */
 .analysis-screen .analysis-engine { padding: var(--space-4); border: 1px solid var(--felt-2); border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--wood-line), inset 0 2px 8px var(--felt-2), var(--shadow-sm); }
 .analysis-engine .working-actions { gap: 0; }
 .analysis-screen .analysis-engine-lines { gap: 0; }
 .analysis-screen .analysis-engine-lines > li { grid-template-columns: 60px minmax(0, 1fr); align-items: start; gap: var(--space-3); padding-block: var(--space-2); border-top: 1px solid var(--wood-line); }
-.analysis-engine-lines > li > strong { padding: 2px 4px; color: var(--mark-ink); background: var(--maple) var(--tex-maple) center / 600px 300px; border-radius: 4px; box-shadow: inset 0 1px 0 var(--wood-sheen), 0 1px 3px var(--wood-edge); font-size: 15px; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
+.analysis-engine-lines > li > strong { padding: 2px 4px; color: var(--mark-ink); background: var(--maple) var(--tex-maple) center / 600px 300px; border-radius: 4px; box-shadow: inset 0 1px 0 var(--wood-sheen), 0 1px 3px var(--wood-edge); font-size: var(--type-body); font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
 .analysis-screen .analysis-engine-lines :is(.working-actions > button:first-child, .engine-line__move:first-child > button) { font-weight: 700; }
 /* Highlights must not change layout: hovering a claim must not move the claim list. */
 .analysis-engine-lines > li[data-highlighted='true'] { box-shadow: -6px 0 0 -3px var(--brass-2); }
@@ -50,13 +50,13 @@
 
 .analysis-line-explanation { display: grid; gap: var(--space-2); min-width: 0; }
 .analysis-line-explanation > button { justify-self: start; }
-.analysis-line-explanation__source { color: var(--muted); font-size: var(--type-label); }
+.analysis-line-explanation__source { color: var(--muted); font-size: var(--type-note); }
 .analysis-line-claims { display: grid; margin: 0; padding: 0; list-style: none; max-height: 20rem; overflow: auto; border-top: 1px solid var(--wood-line); }
-.analysis-line-claim { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; gap: var(--space-2); width: 100%; min-height: 36px; padding: var(--space-1) var(--space-2); border: 1px solid var(--transparent); border-radius: var(--radius-sm); background: none; box-shadow: none; color: inherit; font: inherit; font-size: 15px; text-align: start; overflow-wrap: anywhere; }
+.analysis-line-claim { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; gap: var(--space-2); width: 100%; min-height: 36px; padding: var(--space-1) var(--space-2); border: 1px solid var(--transparent); border-radius: var(--radius-sm); background: none; box-shadow: none; color: inherit; font: inherit; font-size: var(--type-body); text-align: start; overflow-wrap: anywhere; }
 .analysis-line-claim:is(:hover, :focus-within, [data-selected='true']) { background: var(--wood-line); box-shadow: inset 3px 0 var(--brass-2); }
 .analysis-line-claim__line {
   min-height: 32px; padding: 0 var(--space-1); border: 0; border-radius: var(--radius-sm);
-  background: none; color: var(--brass-2); font: inherit; font-size: var(--type-label); font-weight: 600;
+  background: none; color: var(--brass-2); font: inherit; font-size: var(--type-note); font-weight: 600;
   white-space: nowrap; text-decoration: underline; text-underline-offset: 0.18em;
 }
 
@@ -90,9 +90,9 @@
 
 /* Annotation tools fold under one line at the foot of the moves; the open one keeps its tools as before. */
 .analysis-annotate { flex: none; border-top: 1px solid var(--line); background: var(--surface) var(--tex-grain); }
-.analysis-annotate > summary { display: list-item; min-height: 32px; padding: 6px 10px; color: var(--muted); font-size: var(--type-label); font-weight: 600; cursor: pointer; }
+.analysis-annotate > summary { display: list-item; min-height: 32px; padding: 6px 10px; color: var(--muted); font-size: var(--type-note); font-weight: 600; cursor: pointer; }
 .analysis-annotate > .notation-tools { border-top: 0; padding-top: 0; }
 @media (pointer: coarse) { .analysis-annotate > summary { min-height: 40px; padding-block: 10px; } }
 /* Messages about loading, copying and playing a position stand with those tools. */
 .analysis-desk__tools > .analysis-status:not(:empty), .analysis-desk__tools > [role='alert'] { margin: 0; }
-.analysis-fen__note { margin: 0; color: var(--muted); font-size: var(--type-label); }
+.analysis-fen__note { margin: 0; color: var(--muted); font-size: var(--type-note); }
