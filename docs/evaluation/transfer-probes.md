@@ -61,7 +61,7 @@ Both engines Spot64 ships, Stockfish 18 and Caissa 2.0, score every legal move, 
 | Safe: tempting check | 52,769 | 160 | 67 |
 | Safe: only looks attacked | 268,276 | 236 | 43 |
 
-The three mistakes to avoid share 5,449 candidates: quiet defensive moves. All of them got a short search with Stockfish 18, which shows the mistake that threatens. Of the other candidates only a sample was searched, so the last column is not the whole supply.
+The three mistakes to avoid share 5,449 candidates: quiet defensive moves. All of them got a short search with Stockfish 18, which shows the mistake that threatens. Of the other candidates only a sample was searched, so the last column is not the whole supply. The scores of rejected candidates aren't kept: checking these counts takes a new run.
 
 **Allowed checkmate is the scarce one.** Only 36 positions pass and 30 are used, so a larger set needs a wider range of ratings.
 
@@ -93,6 +93,6 @@ uv run python -m benchmarks.transfer_probes.build CATALOGUE.csv.zst --stockfish 
 uv run python -m benchmarks.transfer_probes.recheck --stockfish PATH
 ```
 
-The first takes about half an hour on ten cores and the second about ten minutes. [`manifest.json`](../../benchmarks/transfer_probes/recorded/manifest.json) names the catalogue file, the engines, the settings and the code of the recorded run, and the counts above. The recorded scores are beside it.
+The first takes about half an hour on ten cores and the second about ten minutes. [`manifest.json`](../../benchmarks/transfer_probes/recorded/manifest.json) names the catalogue file, the engines, the settings, the commit and the code of the recorded run, and the counts above. The recorded scores are beside it, and `recheck.jsonl` starts with the same facts about the longer search. Neither command runs with uncommitted code.
 
 `tests/unit/test_transfer_probes.py` checks every rule on this page against the recorded scores, and that each rule refuses a broken example.
