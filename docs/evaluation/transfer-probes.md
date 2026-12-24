@@ -2,7 +2,7 @@
 
 Spot64 can show that you solve your own lessons again. It can't yet show whether you find the same idea in a position you have never seen, or avoid the same mistake there. The first test that tried was withdrawn: some of its positions were lost whatever you played, and others had several good answers. This page fixes how the positions for its replacement are chosen and checked.
 
-**Status: the positions are ready. No part of the app uses them yet, no player has taken the test, and there is no result.**
+**Status: the positions and the tables for the results are ready. No part of the app uses them yet, no player has taken the test, and there is no result.**
 
 ## What the file holds
 
@@ -74,6 +74,27 @@ An engine that divides 2 million nodes among 30 moves doesn't look very far. So 
 - **Some doubtful moves pass.** Of the 1,132 accepted moves in safe positions, 53 (5%) now cost 20 points or more.
 
 This compares one engine with itself. It isn't proof: the exact endgame tables cover at most seven pieces, and these mistakes hardly occur there.
+
+## What Spot64 saves
+
+Two tables are ready for the test's results. Nothing fills them yet.
+
+**`blind_tests`**, one record for each test:
+
+- `kind`: `first`, before the first lesson on an idea, or `second`, at least 21 days after the last one.
+- `created_at`, `opened_at` and `closed_at`: when the test was offered, opened and ended. A test that was closed without being opened was declined. A test that was opened but not closed is still running, and a player has at most one test that isn't closed.
+- `test_set`: which of the three sets it uses, chosen when it opens.
+- `rest_ideas` and `rest_until`: the ideas whose lessons pause before a second test, and until when. Only what the player agreed to.
+
+**`blind_test_positions`**, one record for each position of a test:
+
+- `part` and `number`: the part it belongs to, from 1 to 5, and its place in the whole test, from 0.
+- `position_id`, `fen` and `idea`: the position, its board and the mistake it measures, or no idea for a safe position.
+- `served_at` and `answered_at`: when it was shown and answered. A position that was shown counts as seen, answered or not, and a player gets each position only once.
+- `move` and `passed`: the answer and its result, empty until answered.
+- `last_trained_at`: when the player had last trained that idea at the time of the answer, or empty for never. It is saved with the answer, because deleting a game later removes its lessons.
+
+A finished test keeps its boards and results even if the positions in the file change later. The results never move a rating, a streak, a review schedule or a skill estimate. They are part of the [player archive](../player-archive.md) from version 6 on, but not of the [training record](../training-record.md). Deleting your player data or using **Reset learning progress** removes them; after a reset, a new test can show positions you have met before.
 
 ## Limits
 
