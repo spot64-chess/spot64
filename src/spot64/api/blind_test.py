@@ -158,7 +158,8 @@ def _state(player_id: str, session: Session) -> BlindTestStateRead:
     rows = _rows(test, session)
     part = rows[-1].part if rows else 1
     current = _current(rows)
-    shown = [row for row in rows if row.part == part]
+    # A withdrawn position no longer counts, unless it was answered.
+    shown = [row for row in rows if row.part == part and (row.answered_at or _shipped(row))]
     return BlindTestStateRead(
         offered=False,
         test=BlindTestRead(

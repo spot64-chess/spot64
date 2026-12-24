@@ -450,7 +450,7 @@ def test_a_withdrawn_position_is_passed_over(
     left = tuple(position for position in probe_positions() if position.id not in gone)
     monkeypatch.setattr(api, "probe_positions", lambda: left)
     test = _state(client, headers)["test"]
-    assert test["current"]["number"] == 2
+    assert (test["current"]["number"], test["positions"], test["answered"]) == (2, 14, 0)
     test = _answer(client, headers, test)["test"]
     assert (test["current"]["number"], test["answered"]) == (3, 1)
     assert [row.answered_at is not None for row in _rows(db_session)[:4]] == [
