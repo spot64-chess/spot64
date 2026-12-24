@@ -61,6 +61,225 @@
       "type": "object",
       "additionalProperties": false
     },
+    "BlindTest": {
+      "description": "One test. Its times say where it stands:\n\n- not opened, not closed: waiting, while the ideas in ``rest_ideas`` rest;\n- opened, not closed: under way;\n- opened and closed: finished, or stopped after a part;\n- closed without being opened: the player declined it.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "rest_ideas": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Rest Ideas",
+          "type": "array"
+        },
+        "rest_until": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rest Until"
+        },
+        "test_set": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Test Set"
+        },
+        "opened_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Opened At"
+        },
+        "closed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Closed At"
+        }
+      },
+      "required": [
+        "id",
+        "player_id",
+        "kind",
+        "created_at",
+        "rest_ideas",
+        "rest_until",
+        "test_set",
+        "opened_at",
+        "closed_at"
+      ],
+      "title": "BlindTest",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "BlindTestPosition": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "test_id": {
+          "title": "Test Id",
+          "type": "string"
+        },
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "part": {
+          "title": "Part",
+          "type": "integer"
+        },
+        "number": {
+          "title": "Number",
+          "type": "integer"
+        },
+        "position_id": {
+          "title": "Position Id",
+          "type": "string"
+        },
+        "fen": {
+          "title": "Fen",
+          "type": "string"
+        },
+        "idea": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Idea"
+        },
+        "served_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Served At"
+        },
+        "answered_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Answered At"
+        },
+        "move": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Move"
+        },
+        "passed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Passed"
+        },
+        "last_trained_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Trained At"
+        }
+      },
+      "required": [
+        "id",
+        "test_id",
+        "player_id",
+        "part",
+        "number",
+        "position_id",
+        "fen",
+        "idea",
+        "served_at",
+        "answered_at",
+        "move",
+        "passed",
+        "last_trained_at"
+      ],
+      "title": "BlindTestPosition",
+      "type": "object",
+      "additionalProperties": false
+    },
     "CheckpointAttempt": {
       "properties": {
         "id": {
@@ -3236,7 +3455,7 @@
       "type": "string"
     },
     "archive_version": {
-      "const": 5,
+      "const": 6,
       "title": "Archive Version",
       "type": "integer"
     },
@@ -3310,6 +3529,20 @@
         "$ref": "#/$defs/CheckpointPosition"
       },
       "title": "Checkpoint Positions",
+      "type": "array"
+    },
+    "blind_tests": {
+      "items": {
+        "$ref": "#/$defs/BlindTest"
+      },
+      "title": "Blind Tests",
+      "type": "array"
+    },
+    "blind_test_positions": {
+      "items": {
+        "$ref": "#/$defs/BlindTestPosition"
+      },
+      "title": "Blind Test Positions",
       "type": "array"
     },
     "repertoires": {
@@ -3586,6 +3819,8 @@
     "sparring_attempts",
     "checkpoint_attempts",
     "checkpoint_positions",
+    "blind_tests",
+    "blind_test_positions",
     "repertoires",
     "repertoire_attempts",
     "games",
@@ -3626,6 +3861,6 @@
   ],
   "title": "Spot64 player archive",
   "type": "object",
-  "$id": "urn:spot64:player-archive:5",
-  "description": "A Spot64 player archive, format version 5: every record a player owns, written by POST /v1/exports and restored by POST /v1/imports. Every field is present and null means not recorded. Rules that span records (ownership, references between records, replayed moves and schedules) and earlier versions are in docs/player-archive.md."
+  "$id": "urn:spot64:player-archive:6",
+  "description": "A Spot64 player archive, format version 6: every record a player owns, written by POST /v1/exports and restored by POST /v1/imports. Every field is present and null means not recorded. Rules that span records (ownership, references between records, replayed moves and schedules) and earlier versions are in docs/player-archive.md."
 }

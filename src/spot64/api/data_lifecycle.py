@@ -96,6 +96,14 @@ from spot64.content.puzzle_themes import replace_puzzle_themes
 from spot64.content.validate import validate_solution_line
 from spot64.core.batches import execute_in, select_in
 from spot64.explanations.settings import OwnerExplanationSettings
+from spot64.learning.blind_test_models import (
+    BLIND_TEST_KINDS,
+    TEST_PARTS,
+    TEST_POSITIONS,
+    TEST_SETS,
+    BlindTest,
+    BlindTestPosition,
+)
 from spot64.learning.curriculum_models import (
     ATTEMPT_STATES,
     VERDICTS,
@@ -170,6 +178,8 @@ class ExportArchive(BaseModel):
     sparring_attempts: list[dict[str, Any]] = Field(default_factory=list)
     checkpoint_attempts: list[dict[str, Any]] = Field(default_factory=list)
     checkpoint_positions: list[dict[str, Any]] = Field(default_factory=list)
+    blind_tests: list[dict[str, Any]] = Field(default_factory=list)
+    blind_test_positions: list[dict[str, Any]] = Field(default_factory=list)
     repertoires: list[dict[str, Any]] = Field(default_factory=list)
     repertoire_attempts: list[dict[str, Any]] = Field(default_factory=list)
     games: list[dict[str, Any]] = Field(default_factory=list)
@@ -1967,13 +1977,13 @@ def _validate_credit_archive(
             raise ValueError("Conflicting positive credit")
 
 
-def _checkpoint_records[Row: (CheckpointAttempt, CheckpointPosition)](
-    session: Session, model: type[Row], records: list[dict[str, Any]], player_id: str
+def _player_records[Row: (CheckpointAttempt, CheckpointPosition, BlindTest, BlindTestPosition)](
+    session: Session, kind: str, model: type[Row], records: list[dict[str, Any]], player_id: str
 ) -> list[Row]:
     rows: dict[str, Row] = {}
     for data in records:
         if data.keys() != model.model_fields.keys():
-            raise ValueError("malformed checkpoint fields")
+            raise ValueError(f"malformed {kind} fields")
         values = data.copy()
         for name, field in model.model_fields.items():
             if field.annotation not in (datetime, datetime | None):
@@ -1981,13 +1991,13 @@ def _checkpoint_records[Row: (CheckpointAttempt, CheckpointPosition)](
             value = values[name]
             if value is not None:
                 if not isinstance(value, str) or "T" not in value:
-                    raise ValueError("malformed checkpoint timestamp")
+                    raise ValueError(f"malformed {kind} timestamp")
                 values[name] = utc(datetime.fromisoformat(value))
         row = model.model_validate(values, strict=True)
         if row.player_id != player_id:
-            raise ValueError("checkpoint record belongs to another player")
+            raise ValueError(f"{kind} record belongs to another player")
         if row.id in rows or session.get(model, row.id) is not None:
-            raise ValueError("duplicate or existing checkpoint record ID")
+            raise ValueError(f"duplicate or existing {kind} record ID")
         rows[row.id] = row
     return list(rows.values())
 
@@ -2048,16 +2058,92 @@ def _validate_checkpoint_archive(
             and position.served_at < owner.started_at
         ):
             raise ValueError("invalid checkpoint position verdict, answer state or timestamps")
-        if position.move is not None and not _is_legal(position.position_key, position.move):
+        if position.move is not None and not _is_legal(
+            chess.Board.from_epd(position.position_key)[0], position.move
+        ):
             raise ValueError(
                 f"checkpoint move {position.move!r} is not legal in position "
                 f"{position.position} of attempt {position.attempt_id}"
             )
 
 
-def _is_legal(position_key: str, uci: str) -> bool:
-    """Whether ``uci`` is a move the answer route would store in this position."""
-    board, _ = chess.Board.from_epd(position_key)
+def _validate_blind_test_archive(
+    tests: list[BlindTest], positions: list[BlindTestPosition]
+) -> None:
+    by_id = {test.id: test for test in tests}
+    for test in tests:
+        if (
+            test.kind not in BLIND_TEST_KINDS
+            or (test.test_set is None) != (test.opened_at is None)
+            or test.test_set is not None
+            and not 1 <= test.test_set <= TEST_SETS
+            or test.opened_at is not None
+            and test.opened_at < test.created_at
+            or test.closed_at is not None
+            and test.closed_at < (test.opened_at or test.created_at)
+        ):
+            raise ValueError("invalid blind test kind, set or timestamps")
+        if (
+            (test.rest_until is None) != (not test.rest_ideas)
+            or len(set(test.rest_ideas)) != len(test.rest_ideas)
+            or test.rest_until is not None
+            and (test.kind != "second" or test.rest_until <= test.created_at)
+        ):
+            raise ValueError("invalid blind test rest")
+    if sum(test.closed_at is None for test in tests) > 1:
+        raise ValueError("more than one unclosed blind test")
+
+    slots: set[tuple[str, int]] = set()
+    shown: set[str] = set()
+    parts: dict[str, int] = {}
+    for position in sorted(positions, key=lambda row: row.number):
+        owner = by_id.get(position.test_id)
+        if owner is None:
+            raise ValueError("blind test position references a test outside the archive")
+        if (
+            not 0 <= position.number < TEST_POSITIONS
+            or not parts.get(owner.id, 1) <= position.part <= TEST_PARTS
+        ):
+            raise ValueError("blind test position order outside its test")
+        parts[owner.id] = position.part
+        slot = (owner.id, position.number)
+        if slot in slots:
+            raise ValueError("duplicate position order in a blind test")
+        slots.add(slot)
+        if position.position_id in shown:
+            raise ValueError("a position appears twice in the player's blind tests")
+        shown.add(position.position_id)
+        if (
+            owner.opened_at is None
+            or (position.answered_at is None) != (position.move is None)
+            or (position.move is None) != (position.passed is None)
+            or position.served_at is not None
+            and position.served_at < owner.opened_at
+            or position.answered_at is not None
+            and (position.served_at is None or position.answered_at < position.served_at)
+            or position.last_trained_at is not None
+            and (
+                position.idea is None
+                or position.answered_at is None
+                or position.last_trained_at > position.answered_at
+            )
+        ):
+            raise ValueError("invalid blind test position answer state or timestamps")
+        try:
+            board = chess.Board(position.fen)
+        except ValueError as error:
+            raise ValueError("malformed blind test board") from error
+        if not board.is_valid():
+            raise ValueError("malformed blind test board")
+        if position.move is not None and not _is_legal(board, position.move):
+            raise ValueError(
+                f"blind test move {position.move!r} is not legal in position "
+                f"{position.number} of test {owner.id}"
+            )
+
+
+def _is_legal(board: chess.Board, uci: str) -> bool:
+    """Whether ``uci`` is a move an answer route would store in this position."""
     try:
         return chess.Move.from_uci(uci) in board.legal_moves
     except ValueError:
@@ -2339,6 +2425,16 @@ def export_player_data(
         .where(col(CheckpointPosition.player_id) == player_id)
         .order_by(col(CheckpointPosition.attempt_id), col(CheckpointPosition.position))
     ).all()
+    blind_tests = session.exec(
+        select(BlindTest)
+        .where(col(BlindTest.player_id) == player_id)
+        .order_by(col(BlindTest.created_at), col(BlindTest.id))
+    ).all()
+    blind_test_positions = session.exec(
+        select(BlindTestPosition)
+        .where(col(BlindTestPosition.player_id) == player_id)
+        .order_by(col(BlindTestPosition.test_id), col(BlindTestPosition.number))
+    ).all()
     games = session.exec(select(Game).where(col(Game.owner_player_id) == player_id)).all()
     game_ids = [game.id for game in games]
     archived_game_ids = set(game_ids)
@@ -2462,6 +2558,8 @@ def export_player_data(
         sparring_attempts=[attempt.model_dump(mode="json") for attempt in sparring_attempts],
         checkpoint_attempts=[attempt.model_dump(mode="json") for attempt in checkpoint_attempts],
         checkpoint_positions=[row.model_dump(mode="json") for row in checkpoint_positions],
+        blind_tests=[test.model_dump(mode="json") for test in blind_tests],
+        blind_test_positions=[row.model_dump(mode="json") for row in blind_test_positions],
         repertoires=[
             row.model_dump(mode="json")
             for row in session.exec(
@@ -2758,16 +2856,23 @@ def import_player_data(
         raise HTTPException(status_code=409, detail="Player already exists")
 
     try:
-        checkpoint_attempts = _checkpoint_records(
-            session, CheckpointAttempt, archive.checkpoint_attempts, player_id
+        checkpoint_attempts = _player_records(
+            session, "checkpoint", CheckpointAttempt, archive.checkpoint_attempts, player_id
         )
-        checkpoint_positions = _checkpoint_records(
-            session, CheckpointPosition, archive.checkpoint_positions, player_id
+        checkpoint_positions = _player_records(
+            session, "checkpoint", CheckpointPosition, archive.checkpoint_positions, player_id
         )
         _validate_checkpoint_archive(checkpoint_attempts, checkpoint_positions)
+        blind_tests = _player_records(
+            session, "blind test", BlindTest, archive.blind_tests, player_id
+        )
+        blind_test_positions = _player_records(
+            session, "blind test", BlindTestPosition, archive.blind_test_positions, player_id
+        )
+        _validate_blind_test_archive(blind_tests, blind_test_positions)
     except ValidationError as error:
         raise HTTPException(
-            status_code=400, detail="Invalid archive: malformed checkpoint records"
+            status_code=400, detail="Invalid archive: malformed checkpoint or blind test records"
         ) from error
     except (ValueError, TypeError, OverflowError) as error:
         raise HTTPException(status_code=400, detail=f"Invalid archive: {error}") from error
@@ -3281,9 +3386,11 @@ def import_player_data(
     session.add_all(sparring_attempts)
     session.add_all(repertoires)
     session.add_all(checkpoint_attempts)
+    session.add_all(blind_tests)
     session.flush()
     session.add_all(repertoire_attempts)
     session.add_all(checkpoint_positions)
+    session.add_all(blind_test_positions)
 
     for skill_state in skill_states:
         session.add(skill_state)
@@ -3551,6 +3658,14 @@ def delete_player_data(
             select(CheckpointPosition).where(col(CheckpointPosition.player_id) == player_id)
         ).all()
     )
+    affected_rows["blind_tests"] = len(
+        session.exec(select(BlindTest).where(col(BlindTest.player_id) == player_id)).all()
+    )
+    affected_rows["blind_test_positions"] = len(
+        session.exec(
+            select(BlindTestPosition).where(col(BlindTestPosition.player_id) == player_id)
+        ).all()
+    )
     affected_rows["sparring_attempts"] = len(
         session.exec(
             select(SparringAttempt).where(col(SparringAttempt.player_id) == player_id)
@@ -3608,6 +3723,8 @@ def delete_player_data(
     session.exec(delete(SparringAttempt).where(col(SparringAttempt.player_id) == player_id))
     session.exec(delete(CheckpointPosition).where(col(CheckpointPosition.player_id) == player_id))
     session.exec(delete(CheckpointAttempt).where(col(CheckpointAttempt.player_id) == player_id))
+    session.exec(delete(BlindTestPosition).where(col(BlindTestPosition.player_id) == player_id))
+    session.exec(delete(BlindTest).where(col(BlindTest.player_id) == player_id))
     session.exec(delete(PuzzleModeBinding).where(col(PuzzleModeBinding.player_id) == player_id))
     session.exec(delete(PuzzleRatingEvent).where(col(PuzzleRatingEvent.player_id) == player_id))
     session.exec(delete(PuzzleDailySlot).where(col(PuzzleDailySlot.player_id) == player_id))

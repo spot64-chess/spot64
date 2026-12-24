@@ -44,6 +44,7 @@ from spot64.content.puzzle_practice_models import (
     PuzzleRatingEvent,
 )
 from spot64.content.puzzle_runs import PuzzleRun
+from spot64.learning.blind_test_models import BlindTest, BlindTestPosition
 from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosition
 from spot64.learning.evaluation.transfer_measurement import TransferMeasurement
 from spot64.learning.evidence.models import Evidence
@@ -88,7 +89,8 @@ ARCHIVE_FORMAT = "spot64-player-archive"
 # 3: archives name their format (`format`).
 # 4: archives carry foreign reviews (`foreign_reviews`).
 # 5: archives carry no foreign reviews; a version 4 archive's are dropped on import.
-ARCHIVE_VERSION = 5
+# 6: archives carry the player's blind transfer tests and their positions.
+ARCHIVE_VERSION = 6
 # The first version whose archives name their format; earlier ones never do.
 FIRST_NAMED_VERSION = 3
 # SHA-256 of the generated schema of each version from the first published one.
@@ -96,6 +98,7 @@ ARCHIVE_SCHEMA_DIGESTS = {
     3: "aa9a1da221697ba7c4063459649f715946dc156ca6704c1ff7c6bf6e74cf7873",
     4: "39bc252938cb41cc90b33324f1e878808407de95cd33b6824059f241c9595018",
     5: "268bef54ebc46a6d36735200bb26c3b970a5fc26a276a5c9a8f3e7301976143d",
+    6: "a3c7389724ce186876ee36556788c62bcfc1b8ba12b0aeffdbcb944ae5415f90",
 }
 
 # The export's response header naming a written archive that import would refuse as too large.
@@ -116,6 +119,8 @@ ARCHIVE_SECTIONS: dict[str, RecordSection] = {
     "sparring_attempts": RecordSection(SparringAttempt, "many"),
     "checkpoint_attempts": RecordSection(CheckpointAttempt, "many"),
     "checkpoint_positions": RecordSection(CheckpointPosition, "many"),
+    "blind_tests": RecordSection(BlindTest, "many"),
+    "blind_test_positions": RecordSection(BlindTestPosition, "many"),
     "repertoires": RecordSection(Repertoire, "many"),
     "repertoire_attempts": RecordSection(RepertoireAttempt, "many"),
     "games": RecordSection(Game, "many"),
@@ -224,6 +229,12 @@ def _upgrade_4_to_5(archive: dict[str, Any]) -> None:
     del archive["foreign_reviews"]
 
 
+def _upgrade_5_to_6(archive: dict[str, Any]) -> None:
+    # No blind test could be taken before version 6.
+    archive.setdefault("blind_tests", [])
+    archive.setdefault("blind_test_positions", [])
+
+
 # The step that turns each version into the next; nothing else is ever filled in or
 # dropped.
 UPGRADES: dict[int, Callable[[dict[str, Any]], None]] = {
@@ -232,6 +243,7 @@ UPGRADES: dict[int, Callable[[dict[str, Any]], None]] = {
     2: _upgrade_2_to_3,
     3: _upgrade_3_to_4,
     4: _upgrade_4_to_5,
+    5: _upgrade_5_to_6,
 }
 
 
