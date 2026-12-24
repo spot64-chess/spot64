@@ -212,6 +212,123 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/blind-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Blind Test */
+        get: operations["read_blind_test_v1_blind_test_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/blind-test/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline Blind Test
+         * @description Skip the first test; it is not offered again.
+         */
+        post: operations["decline_blind_test_v1_blind_test_decline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/blind-test/tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Blind Test
+         * @description Open the first test and show the first position of its first part.
+         */
+        post: operations["open_blind_test_v1_blind_test_tests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/blind-test/tests/{test_id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Position
+         * @description Save the answer and show the next position; a last part's last answer ends the test.
+         */
+        post: operations["answer_position_v1_blind_test_tests__test_id__answers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/blind-test/tests/{test_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close Blind Test
+         * @description Stop the test. Its answers stay, and it does not open again.
+         */
+        post: operations["close_blind_test_v1_blind_test_tests__test_id__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/blind-test/tests/{test_id}/parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Part
+         * @description Start the next part, once every position of the one before is answered.
+         */
+        post: operations["start_part_v1_blind_test_tests__test_id__parts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/bots": {
         parameters: {
             query?: never;
@@ -2022,6 +2139,42 @@ export interface components {
             scored: boolean;
             /** Success */
             success: boolean;
+        };
+        /** BlindAnswerCreate */
+        BlindAnswerCreate: {
+            /** Move */
+            move: string;
+            /** Number */
+            number: number;
+        };
+        /** BlindPositionRead */
+        BlindPositionRead: {
+            /** Fen */
+            fen: string;
+            /** Number */
+            number: number;
+        };
+        /** BlindTestRead */
+        BlindTestRead: {
+            /** Answered */
+            answered: number;
+            current: components["schemas"]["BlindPositionRead"] | null;
+            /** Id */
+            id: string;
+            /** Next Part */
+            next_part: boolean;
+            /** Part */
+            part: number;
+            /** Parts */
+            parts: number;
+            /** Positions */
+            positions: number;
+        };
+        /** BlindTestStateRead */
+        BlindTestStateRead: {
+            /** Offered */
+            offered: boolean;
+            test: components["schemas"]["BlindTestRead"] | null;
         };
         /** BlockRead */
         BlockRead: {
@@ -6777,6 +6930,163 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    read_blind_test_v1_blind_test_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlindTestStateRead"];
+                };
+            };
+        };
+    };
+    decline_blind_test_v1_blind_test_decline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlindTestStateRead"];
+                };
+            };
+        };
+    };
+    open_blind_test_v1_blind_test_tests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlindTestStateRead"];
+                };
+            };
+        };
+    };
+    answer_position_v1_blind_test_tests__test_id__answers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                test_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlindAnswerCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlindTestStateRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_blind_test_v1_blind_test_tests__test_id__close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                test_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlindTestStateRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_part_v1_blind_test_tests__test_id__parts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                test_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlindTestStateRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -2,7 +2,7 @@
 
 Spot64 can show that you solve your own lessons again. It can't yet show whether you find the same idea in a position you have never seen, or avoid the same mistake there. The first test that tried was withdrawn: some of its positions were lost whatever you played, and others had several good answers. This page fixes how the positions for its replacement are chosen and checked.
 
-**Status: the positions and the tables for the results are ready. No part of the app uses them yet, no player has taken the test, and there is no result.**
+**Status: the positions are ready, and Spot64's API can give the first test. No screen offers it yet, no player has taken it, and there is no result.**
 
 ## What the file holds
 
@@ -75,9 +75,27 @@ An engine that divides 2 million nodes among 30 moves doesn't look very far. So 
 
 This compares one engine with itself. It isn't proof: the exact endgame tables cover at most seven pieces, and these mistakes hardly occur there.
 
+## How the first test runs
+
+`/v1/blind-test` opens the test, shows a position, takes an answer and stops. The rules are in [`blind_test.py`](../../src/spot64/learning/blind_test.py).
+
+**Who gets it.** A player who hasn't trained every idea yet, once. Declining it or stopping early uses it up. Only untrained ideas are in it, because a trained one has no "before". An idea counts as trained once you have:
+
+- answered a lesson on it, right or wrong;
+- started a puzzle in a theme you chose that practises it, by the [concept graph](../concept-ontology.md) (only allowed checkmate has no such theme);
+- opened a [Foundations unit](../foundations-path.md#progress-records) that teaches it, or been shown a checkpoint position that tests it.
+
+Training that Spot64 no longer knows about doesn't count: lessons of a game you deleted, or units opened before Spot64 saved that.
+
+**Which positions.** The whole test uses one of the three sets: the one with the most positions left for you. Positions you have met in a puzzle, a checkpoint or one of your games are left out and not replaced. No puzzle mode offers a test position.
+
+**Parts.** Up to five, each with two positions for each untrained idea and four safe ones, in an arbitrary order. An idea you train between two parts leaves the rest of the test. The test resumes where you left it, and ends when no idea has a position left.
+
+**Answers.** One try for each position, graded from the list of accepted moves. The response holds only the next board and how far the test is: no idea, no position ID, and not whether the answer passed.
+
 ## What Spot64 saves
 
-Two tables are ready for the test's results. Nothing fills them yet.
+Two tables hold the test's results.
 
 **`blind_tests`**, one record for each test:
 
