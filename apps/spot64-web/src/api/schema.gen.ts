@@ -320,7 +320,7 @@ export interface paths {
         put?: never;
         /**
          * Start Part
-         * @description Start the next part, once every position of the one before is answered.
+         * @description Start the next part once the one before is answered, or end a test that has none.
          */
         post: operations["start_part_v1_blind_test_tests__test_id__parts_post"];
         delete?: never;
@@ -2161,8 +2161,6 @@ export interface components {
             current: components["schemas"]["BlindPositionRead"] | null;
             /** Id */
             id: string;
-            /** Next Part */
-            next_part: boolean;
             /** Part */
             part: number;
             /** Parts */

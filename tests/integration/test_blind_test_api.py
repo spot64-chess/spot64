@@ -128,7 +128,7 @@ def test_a_whole_first_test_shows_80_positions_and_is_offered_once(
         for place in range(16):
             state = _answer(client, headers, state["test"], right=place % 2 == 0)
         if part < 5:
-            assert state["test"]["current"] is None and state["test"]["next_part"]
+            assert state["test"]["current"] is None
             following = client.post(f"{BASE}/tests/{test['id']}/parts", headers=headers)
             assert following.status_code == 200, following.text
             test = following.json()["test"]
@@ -138,7 +138,7 @@ def test_a_whole_first_test_shows_80_positions_and_is_offered_once(
 
     rows = _rows(db_session)
     saved = db_session.exec(select(BlindTest)).one()
-    assert saved.kind == "first" and saved.closed_at == rows[-1].answered_at
+    assert saved.kind == "first" and saved.closed_at >= rows[-1].answered_at
     assert [row.number for row in rows] == list(range(80))
     assert {BY_ID[row.position_id].test_set for row in rows} == {saved.test_set}
     for part in range(1, 6):
@@ -154,7 +154,7 @@ def test_a_response_says_nothing_about_the_idea_the_position_or_the_result(
     client: TestClient, headers: dict[str, str]
 ) -> None:
     test = _open(client, headers)
-    keys = {"id", "part", "parts", "positions", "answered", "current", "next_part"}
+    keys = {"id", "part", "parts", "positions", "answered", "current"}
     assert set(test) == keys and set(test["current"]) == {"number", "fen"}
     states = [_answer(client, headers, test, right=True)]
     states.append(_answer(client, headers, states[0]["test"], right=False))
@@ -367,8 +367,30 @@ def test_training_during_a_test_is_saved_with_the_answer_and_leaves_the_next_par
     answered = _rows(db_session)
     assert {row.idea for row in answered if row.last_trained_at} == {FORK}
     following = client.post(f"{BASE}/tests/{test['id']}/parts", headers=headers).json()["test"]
-    assert state["test"]["next_part"] and following["positions"] == 14
+    assert state["test"]["current"] is None and following["positions"] == 14
     assert {row.idea for row in _rows(db_session) if row.part == 2} == {*IDEAS - {FORK}, None}
+
+
+@pytest.mark.parametrize("action", ["read", "parts"])
+def test_training_the_last_idea_between_two_parts_ends_the_test(
+    client: TestClient, db_session: Session, headers: dict[str, str], action: str
+) -> None:
+    for unit in ("hanging-pieces", "mate-threats", "forcing-moves", "opponent-threats"):
+        _unit(db_session, unit)
+    db_session.commit()
+    test = _open(client, headers)
+    state = _finish_part(client, headers, test)
+    assert state["test"]["current"] is None and _state(client, headers) == state
+    _unit(db_session, "double-attacks-and-forks")
+    db_session.commit()
+    if action == "parts":
+        ended = client.post(f"{BASE}/tests/{test['id']}/parts", headers=headers)
+        assert ended.status_code == 200, ended.text
+        assert ended.json() == {"offered": False, "test": None}
+    assert _state(client, headers) == {"offered": False, "test": None}
+    db_session.expire_all()
+    assert db_session.exec(select(BlindTest)).one().closed_at is not None
+    _restores(client, headers)
 
 
 def test_a_position_the_player_has_met_is_never_shown(

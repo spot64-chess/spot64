@@ -89,7 +89,7 @@ Training that Spot64 no longer knows about doesn't count: lessons of a game you 
 
 **Which positions.** The whole test uses one of the three sets: the one with the most positions left for you. Positions you have met in a puzzle, a checkpoint or one of your games are left out and not replaced. No puzzle mode offers a test position.
 
-**Parts.** Up to five, each with two positions for each untrained idea and four safe ones, in an arbitrary order. An idea you train between two parts leaves the rest of the test. The test resumes where you left it, and ends when no idea has a position left.
+**Parts.** Up to five, each with two positions for each untrained idea and four safe ones, in an arbitrary order. An idea you train between two parts leaves the rest of the test. The test resumes where you left it, and ends by itself when no untrained idea has a position left, also between two parts.
 
 **Answers.** One try for each position, graded from the list of accepted moves. The response holds only the next board and how far the test is: no idea, no position ID, and not whether the answer passed.
 

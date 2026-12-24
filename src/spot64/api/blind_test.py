@@ -43,10 +43,8 @@ class BlindTestRead(BaseModel):
     # In the current part: how many positions it has, and how many are answered.
     positions: int
     answered: int
-    # The position to answer, or null when the part is finished.
+    # The position to answer, or null when the part is finished and the next one can start.
     current: BlindPositionRead | None
-    # The part is finished and another can start.
-    next_part: bool
 
 
 class BlindTestStateRead(BaseModel):
@@ -147,10 +145,14 @@ def _offered(player_id: str, session: Session) -> bool:
     return any(one.idea in ideas for one in unmet(player_id, probe_positions(), session))
 
 
-def _state(player_id: str, session: Session) -> BlindTestStateRead:
-    test = next(
+def _under_way(player_id: str, session: Session) -> BlindTest | None:
+    return next(
         (one for one in _tests(player_id, session) if one.opened_at and one.closed_at is None), None
     )
+
+
+def _state(player_id: str, session: Session) -> BlindTestStateRead:
+    test = _under_way(player_id, session)
     if test is None:
         return BlindTestStateRead(offered=_offered(player_id, session), test=None)
     rows = _rows(test, session)
@@ -170,9 +172,18 @@ def _state(player_id: str, session: Session) -> BlindTestStateRead:
                 if current is None
                 else BlindPositionRead(number=current.number, fen=current.fen)
             ),
-            next_part=current is None and bool(_part(test, rows, session)),
         ),
     )
+
+
+def _end_if_done(test: BlindTest, rows: list[BlindTestPosition], session: Session) -> bool:
+    """End a test that has nothing left to answer and no further part."""
+    if _current(rows) is not None or _part(test, rows, session):
+        return False
+    test.closed_at = _moment(test, rows)
+    session.add(test)
+    session.flush()
+    return True
 
 
 def _open_test(test_id: str, player_id: str, session: Session) -> BlindTest:
@@ -188,7 +199,18 @@ def _open_test(test_id: str, player_id: str, session: Session) -> BlindTest:
 def read_blind_test(
     request: Request, session: Session = Depends(get_session)
 ) -> BlindTestStateRead:
-    return _state(require_authenticated_player(request, session), session)
+    player_id = require_authenticated_player(request, session)
+    state = _state(player_id, session)
+    if state.test is None or state.test.current is not None:
+        return state
+    # Between two parts, training the last untrained idea leaves nothing to test.
+    player_id = write_owner(request, session)
+    test = _under_way(player_id, session)
+    if test is not None:
+        _end_if_done(test, _rows(test, session), session)
+    state = _state(player_id, session)
+    session.commit()
+    return state
 
 
 @router.post("/tests", response_model=BlindTestStateRead, status_code=201)
@@ -232,16 +254,14 @@ def decline_blind_test(
 def start_part(
     test_id: str, request: Request, session: Session = Depends(get_session)
 ) -> BlindTestStateRead:
-    """Start the next part, once every position of the one before is answered."""
+    """Start the next part once the one before is answered, or end a test that has none."""
     player_id = write_owner(request, session)
     test = _open_test(test_id, player_id, session)
     rows = _rows(test, session)
     if _current(rows) is not None:
         raise HTTPException(status_code=409, detail="Finish this part first.")
-    positions = _part(test, rows, session)
-    if not positions:
-        raise HTTPException(status_code=409, detail="This blind test has no further part.")
-    _add_part(test, rows, positions, _moment(test, rows), session)
+    if not _end_if_done(test, rows, session):
+        _add_part(test, rows, _part(test, rows, session), _moment(test, rows), session)
     result = _state(player_id, session)
     session.commit()
     return result
@@ -283,10 +303,7 @@ def answer_position(
         following.served_at = row.answered_at
         session.add(following)
     session.flush()
-    if following is None and not _part(test, rows, session):
-        test.closed_at = row.answered_at
-        session.add(test)
-        session.flush()
+    _end_if_done(test, rows, session)
     result = _state(player_id, session)
     session.commit()
     return result

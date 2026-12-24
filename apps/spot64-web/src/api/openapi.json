@@ -611,10 +611,6 @@
             "title": "Id",
             "type": "string"
           },
-          "next_part": {
-            "title": "Next Part",
-            "type": "boolean"
-          },
           "part": {
             "title": "Part",
             "type": "integer"
@@ -634,8 +630,7 @@
           "parts",
           "positions",
           "answered",
-          "current",
-          "next_part"
+          "current"
         ],
         "title": "BlindTestRead",
         "type": "object"
@@ -13573,7 +13568,7 @@
     },
     "/v1/blind-test/tests/{test_id}/parts": {
       "post": {
-        "description": "Start the next part, once every position of the one before is answered.",
+        "description": "Start the next part once the one before is answered, or end a test that has none.",
         "operationId": "start_part_v1_blind_test_tests__test_id__parts_post",
         "parameters": [
           {
