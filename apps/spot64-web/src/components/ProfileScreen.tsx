@@ -196,7 +196,7 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
 
   return (
     <div className="profile-screen working-screen" data-testid="profile-screen">
-      <header><p className="eyebrow">Your progress</p><h1>Profile</h1></header>
+      <header><h1>Profile</h1></header>
       <section aria-label="Profile reports" className="profile-sections">
         <SkillsPanel progress={progress} error={progressError} onRetry={() => setProgressRequest(value => value + 1)}
           source={recurrence} onNavigate={onNavigate} />

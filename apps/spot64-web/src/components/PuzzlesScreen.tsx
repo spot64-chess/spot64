@@ -335,7 +335,7 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
       next={active ? null : <Button variant="primary" disabled={pending} onClick={() => void startSelected()}>{run.mode === 'streak' && run.state !== 'solved' ? 'Start a new streak' : 'Next puzzle'}</Button>}
       onMove={move => mutate('move', move)}
       onRunChange={updated => setRun(current => current?.run_id === run.run_id ? updated : current)}>
-        <p className="eyebrow">{run.mode === 'streak' ? 'Solve streak' : run.mode === 'daily' ? 'Daily puzzle' : 'Theme puzzle'}{run.theme ? ` · ${themeLabel(run.theme)}` : ''}</p>
+        <p className="meta">{run.mode === 'streak' ? 'Solve streak' : run.mode === 'daily' ? 'Daily puzzle' : 'Theme puzzle'}{run.theme ? ` · ${themeLabel(run.theme)}` : ''}</p>
         <h2 ref={puzzleHeading} tabIndex={-1} className="study-task">{active ? `${run.fen.split(' ')[1] === 'b' ? 'Black' : 'White'} to move` : 'Your result'}</h2>
         {active ? <p>{lastMoveText(run.fen, run.played_moves.at(-1) ?? run.setup)} Find the best move.</p> : null}
         <p className="meta">{run.rated ? 'Rated: counts towards your puzzle rating.' : run.mode === 'daily' ? 'Not rated: you have seen this puzzle before.' : 'Practice: your puzzle rating does not change.'}</p>

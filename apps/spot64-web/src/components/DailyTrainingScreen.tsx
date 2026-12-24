@@ -181,7 +181,7 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
     </EmptyState>
   </div>);
   if (currentIndex >= sessionLessons.length) return renderScreen(<div data-testid="session-complete"><Panel>
-    <p className="eyebrow">Session finished</p>
+    <p className="meta">Session finished</p>
     <h2>{Object.values(outcomes).includes('solved') ? 'Well done' : 'These lessons will come back'}</h2>
     <p>{summary(Object.values(outcomes))}</p>
     {Object.values(outcomes).includes('skipped') ? <p className="meta">Skipped lessons come back in a later session.</p> : null}
@@ -295,7 +295,7 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
       visualizations={example ? example.marks : heldMarks ?? (ideaShown ? lesson.explanation?.visualizations : finished ? undefined : hint?.visualizations)}
       onMove={submitMove} />
   }>
-    <p className="eyebrow" role="status" aria-label="Lesson progress">Lesson {currentIndex + 1} of {sessionLessons.length}</p>
+    <p className="meta" role="status" aria-label="Lesson progress">Lesson {currentIndex + 1} of {sessionLessons.length}</p>
     {context ? <p data-testid="lesson-context">From your game against {context.opponent}, move {Math.ceil(context.ply / 2)}.
       {revealGameMove ? <> You played {gameMove(context)}.{' '}
         <AppLink className="study-link" path={`/games/${encodeURIComponent(context.game_id)}/analysis?ply=${context.ply}`} onNavigate={onNavigate}>Open the game</AppLink></> : null}</p> : null}

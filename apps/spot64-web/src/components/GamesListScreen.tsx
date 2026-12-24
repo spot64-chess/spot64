@@ -174,7 +174,7 @@ export function GamesListScreen({ onOpenGame, onImportGames, onGamesDeleted }: G
 
   return (
     <section className="working-screen games-screen" data-testid="games-list-screen">
-      <header><p className="eyebrow">Review</p><h1>Your games</h1></header>
+      <header><h1>Your games</h1></header>
       {loading && games.length === 0 && <LoadingLine>Loading games...</LoadingLine>}
       {error && <div className="error" role="alert"><p>{error}</p>{games.length > 0 && nextCursor ? <Button onClick={() => void loadGames(nextCursor)}>Retry</Button> : null}</div>}
       {!loading && !error && games.length === 0 && (

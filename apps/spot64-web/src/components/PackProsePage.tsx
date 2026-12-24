@@ -44,7 +44,7 @@ export function PackProsePage({ page, previous, next, linkTo, onClose }: {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, [page.id]);
   return <Panel aria-labelledby={headingId} className="pack-prose">
-    <p className="eyebrow">{page.chapter_title}</p>
+    <p className="meta">{page.chapter_title}</p>
     <h2 id={headingId} ref={heading} tabIndex={-1}>{page.title}</h2>
     <p className="meta">{page.builtin ? BUILTIN_PATH_LABEL
       : <>Community pack: {page.pack_title} · Author: {page.author}. The author’s text: Spot64 did not check it.</>}</p>
