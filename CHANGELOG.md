@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- For contributors, `/v1/blind-test` gives and grades the first blind transfer test: up to 80 positions about mistakes you haven't trained yet, without a hint or a verdict ([how it runs](docs/evaluation/transfer-probes.md#how-the-first-test-runs)). No screen offers it yet. Puzzles no longer offer the positions it uses.
 - Spot64 saves when you first and last open a Foundations unit, so that the coming blind transfer test can tell which ideas you have studied. Your player archive includes it, and **Reset learning progress** and deleting your data remove it ([foundations path](docs/foundations-path.md#progress-records)).
 - Player archives rise to version 6, with room for the results of a new blind transfer test. The test itself isn't in Spot64 yet. Every older archive still imports, but an older Spot64 refuses a version 6 archive and asks you to update ([player archive](docs/player-archive.md#versions)).
 - For contributors, 240 positions for a new blind transfer test, with the scores of both bundled engines and the rules every position must pass ([transfer test positions](docs/evaluation/transfer-probes.md)). No part of the app uses them yet.
