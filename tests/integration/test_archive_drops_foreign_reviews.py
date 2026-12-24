@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
+from spot64.api.player_archive import ARCHIVE_VERSION
 from tests.integration.database_snapshot import snapshot
 from tests.integration.test_data_lifecycle import authorization_header, create_player_token
 
@@ -65,7 +66,7 @@ def test_a_version_4_archive_restores_without_its_foreign_reviews(
     client: TestClient, archived: tuple[dict[str, Any], str], reviews: list[dict[str, Any]]
 ) -> None:
     archive, token = archived
-    assert archive["archive_version"] == 5
+    assert archive["archive_version"] == ARCHIVE_VERSION
     assert "foreign_reviews" not in archive
     earlier = {**archive, "archive_version": 4, "foreign_reviews": reviews}
 
