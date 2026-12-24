@@ -1,4 +1,4 @@
-"""A player's checkpoint attempts in a course with units, and the positions each one showed.
+"""The units of a course a player opened, their checkpoint attempts and the positions shown.
 
 These rows are the player's own progress: they export in the player archive, and
 deleting the player's data or resetting learning progress removes them. They are
@@ -27,6 +27,22 @@ VERDICTS: tuple[Verdict, ...] = ("accepted", "sound", "not_accepted")
 
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+class UnitOpening(SQLModel, table=True):
+    """When the player first and last opened a unit, which names its idea and teaches it."""
+
+    __table_args__ = (
+        UniqueConstraint("player_id", "pack_id", "unit_id", name="uq_unitopening_unit"),
+        CheckConstraint("last_opened_at >= first_opened_at", name="ck_unitopening_order"),
+    )
+
+    id: str = Field(default_factory=lambda: str(uuid4()), primary_key=True)
+    player_id: str = Field(foreign_key="player.id", index=True)
+    pack_id: str
+    unit_id: str
+    first_opened_at: datetime
+    last_opened_at: datetime
 
 
 class CheckpointAttempt(SQLModel, table=True):
