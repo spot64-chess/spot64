@@ -293,7 +293,7 @@ def offer(player_id: str, now: datetime, session: Session) -> Offer | None:
     if waiting is not None and waiting.rest_until is not None and now < as_utc(waiting.rest_until):
         return None
     # A second test is given once. A rest that was declined or stopped early doesn't use it up.
-    if any(test.closed_at is not None and not _rest_ended_early(test) for test in seconds):
+    if any(test.closed_at is not None and not _only_rest_ended(test) for test in seconds):
         return None
     ideas = ideas_to_show(BlindTest(player_id=player_id, kind="second"), now, session)
     trained = last_trained(player_id, session)
@@ -314,13 +314,9 @@ def offer(player_id: str, now: datetime, session: Session) -> Offer | None:
     return Offer("rest", resting, until=trained[resting[-1]] + REST)
 
 
-def _rest_ended_early(test: BlindTest) -> bool:
-    return (
-        test.opened_at is None
-        and test.closed_at is not None
-        and test.rest_until is not None
-        and as_utc(test.closed_at) < as_utc(test.rest_until)
-    )
+def _only_rest_ended(test: BlindTest) -> bool:
+    """Whether the player declined or stopped a rest; a declined test keeps no rest."""
+    return test.opened_at is None and test.rest_until is not None
 
 
 def ready_from(test: BlindTest, session: Session) -> datetime | None:

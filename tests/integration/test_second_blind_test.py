@@ -297,6 +297,39 @@ def test_training_a_resting_idea_moves_the_date_and_a_late_player_gets_lessons_b
     assert {row.idea for row in rows} == {*IDEAS - {MATE}, None}
 
 
+def test_stopping_a_rest_whose_date_moved_does_not_use_up_the_test(
+    client: TestClient, db_session: Session, headers: dict[str, str], at: Any
+) -> None:
+    _first_test(db_session)
+    _train(db_session, {FORK: 10, MATE: 20})
+    at(21)
+    _post(client, headers, "rest", 201)
+    _train(db_session, {FORK: 30, MATE: 32})
+    # The agreed end, day 31, has passed, but nothing has rested long enough.
+    at(33)
+    assert _state(client, headers)["rest"]["agreed"]
+    assert _post(client, headers, "decline") == NOTHING
+    at(51)
+    assert _state(client, headers)["offer"] == "second"
+    _restores(client, headers)
+
+
+def test_declining_the_test_after_its_rest_is_final(
+    client: TestClient, db_session: Session, headers: dict[str, str], at: Any
+) -> None:
+    _first_test(db_session)
+    _train(db_session, {FORK: 10, MATE: 20})
+    at(21)
+    _post(client, headers, "rest", 201)
+    at(31)
+    assert _state(client, headers)["offer"] == "second"
+    assert _post(client, headers, "decline") == NOTHING
+    assert resting_ideas(OWNER, _day(31), db_session) == frozenset()
+    at(90)
+    assert _state(client, headers) == NOTHING
+    _restores(client, headers)
+
+
 @pytest.mark.parametrize("measured", [set(), {MATE}])
 def test_an_idea_the_first_test_did_not_measure_gives_no_second_test(
     client: TestClient,

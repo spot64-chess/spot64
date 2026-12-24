@@ -329,6 +329,9 @@ def decline_blind_test(
             test = _rest(player_id, offered, now)
         else:
             test = BlindTest(player_id=player_id, kind=offered.kind, created_at=now)
+    elif offered is not None:
+        # The rest is over and the test itself is declined: without a rest, that is final.
+        test.rest_ideas, test.rest_until = [], None
     test.closed_at = _moment(test, [])
     session.add(test)
     session.flush()

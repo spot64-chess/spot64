@@ -118,9 +118,9 @@ Two tables hold the test's results.
 **`blind_tests`**, one record for each test:
 
 - `kind`: `first`, before the first lesson on an idea, or `second`, at least 21 days after the last one.
-- `created_at`, `opened_at` and `closed_at`: when the test was offered, opened and ended. A test that was closed without being opened was declined, or its rest was declined or stopped before `rest_until`. A test that was opened but not closed is still running, and a player has at most one test that isn't closed.
+- `created_at`, `opened_at` and `closed_at`: when the test was offered, opened and ended. A test that was closed without being opened was declined. If it still names a rest, only that rest was declined or stopped. A test that was opened but not closed is still running, and a player has at most one test that isn't closed.
 - `test_set`: which of the three sets it uses, chosen when it opens.
-- `rest_ideas` and `rest_until`: the ideas whose lessons pause before a second test, and until when. A rest that was declined is saved too, already closed, so that it isn't proposed again.
+- `rest_ideas` and `rest_until`: the ideas whose lessons pause before a second test, and until when. A rest that was declined is saved too, already closed, so that it isn't proposed again. Declining the test after its rest clears both.
 
 **`blind_test_positions`**, one record for each position of a test:
 
