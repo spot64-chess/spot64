@@ -121,10 +121,10 @@ Waves order the work by dependency and by how much can be done at once: no featu
 | Wave | Theme | When it is complete | Items |
 |---:|---|---|---|
 | 1 | Reproducible measurement and verifiable builds | Evaluation results sit beside their methods, independent coaches have reviewed the diagnoses blind, releases publish attestations and a component list, every screen is checked in the build, and the full server test suite runs on all three operating systems. | P3.M1.F03, P3.M1.F04, P7.M1.F01, P7.M5.F01, P7.M5.F02 |
-| 2 | An honest picture of the player | Anyone can re-run the diagnosis benchmark, players see how often each mistake happens in their games apart from how well they solve its lessons, and unseen positions test whether training carries over. | P3.M1.F01, P3.M3.F01, P3.M4.F01, P5.M6.F01 |
-| 3 | Lessons that teach, on checked evidence | Lessons say in plain words why a move fails, every chess statement in generated wording is checked, losses are expressed as expected score, and stored analysis is held to written invariants. | P1.M1.F03, P1.M3.F01, P4.M1.F01, P4.M1.F05 |
-| 4 | More patterns, bounded storage and documented rules | More tactical patterns become lessons once measured, stored engine output follows a retention policy, the Windows installer carries a publisher signature, and licences, project marks and specification changes have documented rules. | P1.M2.F01, P3.M2.F01, P6.M4.F01, P7.M1.F04 |
-| Later | Not yet placed in a wave | Ordered by dependency only | 62 items |
+| 2 | An honest picture of the player, and lessons that say why | Anyone can re-run the diagnosis benchmark, players see what they know of each chess idea with games, lessons and new puzzles kept apart, unseen positions test whether training carries over, and lessons say in plain words why a move fails. | P3.M1.F01, P3.M4.F01, P4.M1.F05, P5.M6.F01 |
+| 3 | More patterns, on checked evidence | More tactical patterns become lessons once measured, every chess statement in generated wording is checked, losses are expressed as expected score, and stored analysis is held to written invariants. | P1.M1.F03, P1.M3.F01, P3.M2.F01, P4.M1.F01 |
+| 4 | Background analysis, bounded storage and documented rules | Large game libraries are analysed in the background, stored engine output follows a retention policy, the Windows installer carries a publisher signature, and licences, project marks and specification changes have documented rules. | P1.M2.F01, P1.M2.F02, P6.M4.F01, P7.M1.F04 |
+| Later | Not yet placed in a wave | Ordered by dependency only | 61 items |
 
 ### The longest dependency chain
 
@@ -243,7 +243,7 @@ Widening the set of mistake types that become lessons.
 
 A report across all of a player's games.
 
-- [ ] **P3.M3.F01** Recurring-weakness report: Recurring errors across all imported games show counts, rates, intervals and not-enough-data states, each linked to practice. · Depends on: P2.M1.F01 (helpful) · Size: M
+- [x] **P3.M3.F01** Recurring-weakness report: Recurring errors across all imported games show counts, rates, intervals and not-enough-data states, each linked to practice. · Depends on: P2.M1.F01 (helpful) · Size: M
 - [ ] **P3.M3.F02** Focus areas by cost, context and time: Focus areas rank by expected score lost and split by position type, advantage state and time use, with the change since the last report. · Depends on: P3.M3.F01 (required), P1.M1.F03 (required) · Size: L
 
 #### P3.M4 · Skill model
