@@ -1,11 +1,11 @@
 {
   "catalogue_sha256": "5ca83388981ff2f480ebc2e18f532bef820ec89312ec0583cd5c19a9d52ef12a",
-  "commit": "20086b4afe2ecc53498438bda34df6ec1f275666",
+  "commit": "97cd174a737efb6c7d284abedb86ff324f9561b7",
   "code_sha256": {
-    "benchmarks/transfer_probes/build.py": "b4c62146a9219e074fafe3d3ae15e2427f8abf35fcd02dbd7b3488390209ffe0",
-    "benchmarks/transfer_probes/rules.py": "043f3655c6e1522d172d94867b71743b9cb37f69c78a6c22a4651d894eba17fc",
+    "benchmarks/transfer_probes/build.py": "1bd88ed88daa151f727aa6a6af935b79fc253dd0aa7096ed2b7d38eaa38015d1",
+    "benchmarks/transfer_probes/rules.py": "e888055ea904bad955dd3ed5da16e6655c3cb3758e3c31626472b607e7f55791",
     "src/spot64/content/puzzle_import.py": "c9b37224353daf10a4ba421734c8820e33ea763f3ef9c6899c52a47993f938fc",
-    "src/spot64/content/transfer_probes.py": "a2dc1d561554ec74274d0f64c74bd068e8d7cf79cd71119b98c6e063143030fb",
+    "src/spot64/content/transfer_probes.py": "16101c36a343442a92a5fbef99efcc7b0dec391a2ba77e5a283f0ba23fc77445",
     "src/spot64/learning/evidence/composer.py": "7407b6086b5dc10924aa4ee0b8315b4985ad531e052b5fca006cea75e53d559e",
     "src/spot64/learning/tolerance.py": "830430d5f1d68efc301492eb71b2af3a80a1b3e6635e1a747475e662cb3d1c03"
   },
