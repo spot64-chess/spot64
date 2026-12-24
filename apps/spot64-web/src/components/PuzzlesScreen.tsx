@@ -385,7 +385,7 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
         </div> : null}
         {Object.values(mistakes.excluded).some(count => count > 0) ? <details className="puzzles-disclosure">
           <summary>Mistakes not shown</summary>
-          <p>Not shown on this page: {mistakes.excluded.no_review_schedule} not scheduled for review; {mistakes.excluded.retired} retired; {mistakes.excluded.untrusted} not reliable enough; {mistakes.excluded.exhausted} out of tries.</p>
+          <p>Not shown on this page: {mistakes.excluded.no_review_schedule} not scheduled for review; {mistakes.excluded.retired} retired; {mistakes.excluded.untrusted} not reliable enough; {mistakes.excluded.exhausted} out of tries{mistakes.excluded.resting > 0 && `; ${mistakes.excluded.resting} resting until your second blind test`}.</p>
         </details> : null}
       </> : null}
     </Panel> : null}

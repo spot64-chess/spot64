@@ -9816,6 +9816,11 @@
             "title": "No Review Schedule",
             "type": "integer"
           },
+          "resting": {
+            "default": 0,
+            "title": "Resting",
+            "type": "integer"
+          },
           "retired": {
             "default": 0,
             "title": "Retired",
@@ -9831,6 +9836,7 @@
           "no_review_schedule",
           "retired",
           "untrusted",
+          "resting",
           "exhausted"
         ],
         "title": "PuzzleMistakeExclusionsRead",

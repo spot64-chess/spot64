@@ -5358,6 +5358,11 @@ export interface components {
              */
             no_review_schedule: number;
             /**
+             * Resting
+             * @default 0
+             */
+            resting: number;
+            /**
              * Retired
              * @default 0
              */

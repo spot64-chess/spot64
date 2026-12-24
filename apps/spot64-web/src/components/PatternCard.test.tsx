@@ -11,7 +11,7 @@ const report: PatternsReport = {
     scored_occurrences: 3, total_occurrences: 4, practice_themes: ['fork'],
     supporting_moves: [{ game_id: 'one', ply: 7, lesson_id: 'lesson', loss: 0.25 }] }],
 };
-const excluded = { no_review_schedule: 0, retired: 0, untrusted: 0, exhausted: 0 };
+const excluded = { no_review_schedule: 0, retired: 0, untrusted: 0, resting: 0, exhausted: 0 };
 afterEach(() => vi.restoreAllMocks());
 
 describe('PatternCard', () => {

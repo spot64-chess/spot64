@@ -26,6 +26,7 @@ from spot64.content.models import LessonAttempt, StudySession
 from spot64.content.puzzle_practice import lock_puzzle_player
 from spot64.explanations.assembly import ExplanationOutcome
 from spot64.explanations.sentence_evidence import SentenceEvidence
+from spot64.learning.blind_test import resting_ideas
 from spot64.learning.diagnosis.visibility import verify_game_lesson_result, visible_game_lesson
 from spot64.learning.evaluation.transfer_measurement import (
     PRODUCTION_TRANSFER_LIFECYCLE_PREFIX,
@@ -427,6 +428,7 @@ def get_training_session(
         ).all()
         if opportunity_id is not None
     }
+    resting = resting_ideas(player_id, now, db)
     fallbacks_remaining = 1
     available_sentences: dict[str, list[SentenceEvidence]] = {}
     for opportunity in opportunities:
@@ -436,6 +438,8 @@ def get_training_session(
         sentences: list[SentenceEvidence] = []
         spec = visible_game_lesson(opportunity, db, sentences=sentences)
         if spec is None or opportunity.verification_status == "invalid":
+            continue
+        if spec.diagnosis is not None and spec.diagnosis.primary in resting:
             continue
         if mode == "safe_or_blunder":
             if attempt_counts.get(opportunity.id, 0) >= spec.interaction.maximum_attempts:
