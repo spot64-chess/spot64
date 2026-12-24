@@ -88,6 +88,18 @@ describe('Foundations screens', () => {
     await vi.waitFor(() => expect(screen.queryByText(/Couldn't save/)).not.toBeInTheDocument());
   });
 
+  it.each(['', '?unit=hanging'])('leaves a failed save behind on going to "%s", and saves again on coming back', async next => {
+    vi.mocked(FoundationsApi.openUnit).mockRejectedValueOnce(new ApiRequestError('failed', 500));
+    const { rerender } = render(view('?unit=attack'));
+    expect(await screen.findByText(/Couldn't save that you opened this unit/)).toBeVisible();
+    rerender(view(next));
+    expect(screen.queryByText(/Couldn't save/)).not.toBeInTheDocument();
+    rerender(view('?unit=attack'));
+    await vi.waitFor(() => expect(FoundationsApi.openUnit).toHaveBeenLastCalledWith('attack'));
+    expect(FoundationsApi.openUnit).toHaveBeenCalledTimes(next === '' ? 2 : 3);
+    expect(screen.queryByText(/Couldn't save/)).not.toBeInTheDocument();
+  });
+
   it('moves focus to the path heading when going back from a unit', async () => {
     const { rerender } = render(view('?unit=hanging'));
     expect(await screen.findByRole('heading', { level: 1, name: unit.title })).toHaveFocus();

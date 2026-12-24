@@ -39,7 +39,8 @@ function FoundationsPath({ unitId, pageId, onNavigate, onOpenPuzzleLibrary }: {
   unitId: string | null; pageId: string | null; onNavigate: Navigate; onOpenPuzzleLibrary: OpenPuzzleLibrary;
 }) {
   const [path, setPath] = useState<PathRead>();
-  const [error, setError] = useState<{ cause: unknown; action: string }>();
+  const [error, setError] = useState<unknown>();
+  const [unsaved, setUnsaved] = useState<unknown>();
   const [refresh, setRefresh] = useState(0);
   const reload = () => { setError(undefined); setRefresh(value => value + 1); };
   useEffect(() => {
@@ -55,7 +56,7 @@ function FoundationsPath({ unitId, pageId, onNavigate, onOpenPuzzleLibrary }: {
         if (checking(data.state)) timer = setTimeout(() => void load(false), 1500);
         else if (Number.isFinite(retryAt)) timer = setTimeout(() => void load(false), Math.max(1500, retryAt - Date.now()));
       } catch (failure) {
-        if (current) setError({ cause: failure, action: 'load the foundations path' });
+        if (current) setError(failure);
       }
     }
     void load(true);
@@ -67,13 +68,14 @@ function FoundationsPath({ unitId, pageId, onNavigate, onOpenPuzzleLibrary }: {
   useEffect(() => {
     if (openedId === undefined) return;
     let current = true;
-    FoundationsApi.openUnit(openedId).catch((failure: unknown) => {
-      if (current) setError({ cause: failure, action: 'save that you opened this unit' });
-    });
-    return () => { current = false; };
+    FoundationsApi.openUnit(openedId).catch((failure: unknown) => { if (current) setUnsaved(failure); });
+    // The notice belongs to this unit, so leaving it takes the notice away.
+    return () => { current = false; setUnsaved(undefined); };
   }, [openedId, refresh]);
   return <Column className="foundations">
-    {error !== undefined && <div><ErrorNotice error={error.cause} action={error.action} />
+    {error !== undefined && <div><ErrorNotice error={error} action="load the foundations path" />
+      <Button onClick={reload}>Try again</Button></div>}
+    {unsaved !== undefined && <div><ErrorNotice error={unsaved} action="save that you opened this unit" />
       <Button onClick={reload}>Try again</Button></div>}
     {!path ? <>
       <h1>{FOUNDATIONS_TITLE}</h1>
