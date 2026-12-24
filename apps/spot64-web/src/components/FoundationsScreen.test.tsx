@@ -47,6 +47,7 @@ beforeEach(() => {
   vi.restoreAllMocks();
   vi.spyOn(FoundationsApi, 'open').mockResolvedValue(path);
   vi.spyOn(FoundationsApi, 'path').mockResolvedValue(path);
+  vi.spyOn(FoundationsApi, 'openUnit').mockResolvedValue({ unit_id: unit.id, first_opened_at: '2026-01-02T12:00:00Z', last_opened_at: '2026-01-02T12:00:00Z' });
 });
 
 describe('Foundations screens', () => {
@@ -66,6 +67,25 @@ describe('Foundations screens', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start checkpoint' }));
     expect(start).toHaveBeenCalledWith(unit.id);
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/foundations?attempt=attempt'));
+  });
+
+  it('records a unit the player opens, not the list of units, and says so when that fails', async () => {
+    const { rerender } = render(view(''));
+    await screen.findByRole('list', { name: 'Units' });
+    expect(FoundationsApi.openUnit).not.toHaveBeenCalled();
+    rerender(view('?unit=unknown'));
+    expect(FoundationsApi.openUnit).not.toHaveBeenCalled();
+    rerender(view('?unit=hanging'));
+    rerender(view('?unit=hanging&page=example'));
+    expect(FoundationsApi.openUnit).toHaveBeenCalledExactlyOnceWith('hanging');
+    vi.mocked(FoundationsApi.openUnit).mockRejectedValueOnce(new ApiRequestError('failed', 500));
+    rerender(view('?unit=attack'));
+    expect(await screen.findByText(/Couldn't save that you opened this unit/)).toBeVisible();
+    // The unit stays readable, and trying again saves the opening.
+    expect(screen.getByRole('heading', { level: 1, name: first.title })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await vi.waitFor(() => expect(FoundationsApi.openUnit).toHaveBeenCalledTimes(3));
+    await vi.waitFor(() => expect(screen.queryByText(/Couldn't save/)).not.toBeInTheDocument());
   });
 
   it('moves focus to the path heading when going back from a unit', async () => {

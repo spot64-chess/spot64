@@ -310,6 +310,7 @@ describe('App', () => {
       passed_version: null, retry_from: null, open_attempt: null, practice: [], suggested: [] };
     const open = vi.spyOn(FoundationsApi, 'open').mockResolvedValue({ pack_id: 'spot64-foundations', title: 'Foundations',
       version: '1.0', sha256: 'example', state: 'verified', reason: null, licence: 'CC0-1.0', attribution: null, pages_checked: 3, pages_total: 3, units: [unit] });
+    vi.spyOn(FoundationsApi, 'openUnit').mockResolvedValue({ unit_id: 'hanging', first_opened_at: '2026-01-02T12:00:00Z', last_opened_at: '2026-01-02T12:00:00Z' });
     window.history.replaceState({}, '', '/foundations');
     render(<App />);
     const link = await screen.findByRole('link', { name: unit.title });
