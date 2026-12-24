@@ -100,7 +100,7 @@ describe('PuzzlesScreen server-authoritative practice', () => {
   it('keeps mistakes from your games reachable without a puzzle library', async () => {
     vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'empty', run: null, message: '', daily, streak });
     vi.mocked(ApiClient.getPuzzleMistakes).mockResolvedValue({ items: [], offset: 0, limit: 10, has_more: false,
-      excluded: { no_review_schedule: 0, retired: 0, untrusted: 0, exhausted: 0 }, skill_names: {} });
+      excluded: { no_review_schedule: 0, retired: 0, untrusted: 0, resting: 0, exhausted: 0 }, skill_names: {} });
     const navigate = vi.fn();
     render(<PuzzlesScreen onNavigate={navigate} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Practise mistakes from your games' }));
@@ -513,7 +513,7 @@ describe('PuzzlesScreen server-authoritative practice', () => {
   });
 
   it('paginates sparse owned mistake pages and links game and ply without hidden lessons', async () => {
-    const excluded = { no_review_schedule: 1, retired: 2, untrusted: 3, exhausted: 4 };
+    const excluded = { no_review_schedule: 1, retired: 2, untrusted: 3, resting: 5, exhausted: 4 };
     vi.mocked(ApiClient.getPuzzleMistakes).mockResolvedValueOnce({ items: [], excluded, offset: 0, limit: 20, has_more: true, skill_names: {} })
       .mockResolvedValueOnce({ items: [{ lesson_id: 'lesson-1', game_id: 'game-1', ply: 12, provisional: false, attempts_remaining: 2, diagnosis: 'threat_processing.missed_capture' }],
         excluded, offset: 20, limit: 20, has_more: false, skill_names: { 'threat_processing.missed_capture': 'Missed capture' } });
@@ -521,6 +521,7 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Your mistakes' }));
     expect(await screen.findByText(/No mistakes to practise yet/)).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Puzzle workspace' })).not.toBeInTheDocument();
+    expect(screen.getByText(/4 out of tries; 5 resting until your second blind test\./)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'More mistakes' }));
     expect(ApiClient.getPuzzleMistakes).toHaveBeenLastCalledWith(20);
     expect(await screen.findByText(/2 attempts remaining/)).toBeInTheDocument();
@@ -531,7 +532,7 @@ describe('PuzzlesScreen server-authoritative practice', () => {
   });
   it.each([[1, '· 1 attempt remaining'], [0, '· 0 attempts remaining'], [2, '· 2 attempts remaining']])('words a mistake with %i attempts left as "%s"', async (count, text) => {
     vi.mocked(ApiClient.getPuzzleMistakes).mockResolvedValue({ items: [{ lesson_id: 'lesson-1', game_id: 'game-1', ply: 12, provisional: false, attempts_remaining: count, diagnosis: 'threat_processing.missed_capture' }],
-      excluded: { no_review_schedule: 0, retired: 0, untrusted: 0, exhausted: 0 }, offset: 0, limit: 20, has_more: false,
+      excluded: { no_review_schedule: 0, retired: 0, untrusted: 0, resting: 0, exhausted: 0 }, offset: 0, limit: 20, has_more: false,
       skill_names: { 'threat_processing.missed_capture': 'Missed capture' } });
     await mount(run({ state: 'solved' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Your mistakes' }));
@@ -541,7 +542,7 @@ describe('PuzzlesScreen server-authoritative practice', () => {
   it('opens an owned retry with its server session and lifetime lesson budget', async () => {
     vi.mocked(ApiClient.getPuzzleMistakes).mockResolvedValue({
       items: [{ lesson_id: reviewLesson.lesson_id, game_id: 'game-1', ply: 3, provisional: false, attempts_remaining: 2, diagnosis: 'threat_processing.missed_capture' }],
-      excluded: { no_review_schedule: 0, retired: 0, untrusted: 0, exhausted: 0 },
+      excluded: { no_review_schedule: 0, retired: 0, untrusted: 0, resting: 0, exhausted: 0 },
       offset: 0, limit: 20, has_more: false, skill_names: { 'threat_processing.missed_capture': 'Missed capture' },
     });
     vi.mocked(ApiClient.startPuzzleMistake).mockResolvedValue({
@@ -572,7 +573,7 @@ describe('pattern practice routes', () => {
   it('opens Your mistakes from the foundations practice link without starting a puzzle', async () => {
     window.history.replaceState(null, '', '/puzzles?mode=mistakes');
     vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'ready', run: null, message: '', daily, streak });
-    vi.mocked(ApiClient.getPuzzleMistakes).mockResolvedValue({ items: [], excluded: { no_review_schedule: 0, retired: 0, untrusted: 0, exhausted: 0 },
+    vi.mocked(ApiClient.getPuzzleMistakes).mockResolvedValue({ items: [], excluded: { no_review_schedule: 0, retired: 0, untrusted: 0, resting: 0, exhausted: 0 },
       offset: 0, limit: 20, has_more: false, skill_names: {} });
     render(<PuzzlesScreen onNavigate={vi.fn()} />);
     await waitFor(() => expect(ApiClient.getPuzzleMistakes).toHaveBeenCalledOnce());

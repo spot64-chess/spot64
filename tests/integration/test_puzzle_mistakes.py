@@ -205,7 +205,13 @@ def test_list_is_engine_free_write_free_and_spoiler_free(
                 "provisional": False,
             }
         ],
-        "excluded": {"no_review_schedule": 0, "retired": 0, "untrusted": 0, "exhausted": 0},
+        "excluded": {
+            "no_review_schedule": 0,
+            "retired": 0,
+            "untrusted": 0,
+            "resting": 0,
+            "exhausted": 0,
+        },
         "offset": 0,
         "limit": 20,
         "has_more": False,
@@ -249,6 +255,7 @@ def test_list_exclusions_are_page_local_reason_counts_without_hidden_diagnoses(
         "no_review_schedule": 1,
         "retired": 1,
         "untrusted": 1,
+        "resting": 0,
         "exhausted": 1,
     }
     assert "private" not in response.text.lower()
@@ -294,6 +301,7 @@ def test_list_pages_bounded_candidates_before_visibility_and_can_have_empty_item
         "no_review_schedule": 2,
         "retired": 0,
         "untrusted": 0,
+        "resting": 0,
         "exhausted": 0,
     }
     assert empty["has_more"]

@@ -591,6 +591,34 @@
         "title": "BlindPositionRead",
         "type": "object"
       },
+      "BlindRestRead": {
+        "description": "A rest before the second test: lessons on these ideas pause until then.",
+        "properties": {
+          "agreed": {
+            "title": "Agreed",
+            "type": "boolean"
+          },
+          "ideas": {
+            "items": {
+              "$ref": "#/components/schemas/RestingIdeaRead"
+            },
+            "title": "Ideas",
+            "type": "array"
+          },
+          "until": {
+            "format": "date-time",
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "agreed",
+          "ideas",
+          "until"
+        ],
+        "title": "BlindRestRead",
+        "type": "object"
+      },
       "BlindTestRead": {
         "properties": {
           "answered": {
@@ -637,9 +665,31 @@
       },
       "BlindTestStateRead": {
         "properties": {
-          "offered": {
-            "title": "Offered",
-            "type": "boolean"
+          "offer": {
+            "anyOf": [
+              {
+                "enum": [
+                  "first",
+                  "second",
+                  "rest"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer"
+          },
+          "rest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlindRestRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "test": {
             "anyOf": [
@@ -653,7 +703,8 @@
           }
         },
         "required": [
-          "offered",
+          "offer",
+          "rest",
           "test"
         ],
         "title": "BlindTestStateRead",
@@ -9765,6 +9816,11 @@
             "title": "No Review Schedule",
             "type": "integer"
           },
+          "resting": {
+            "default": 0,
+            "title": "Resting",
+            "type": "integer"
+          },
           "retired": {
             "default": 0,
             "title": "Retired",
@@ -9780,6 +9836,7 @@
           "no_review_schedule",
           "retired",
           "untrusted",
+          "resting",
           "exhausted"
         ],
         "title": "PuzzleMistakeExclusionsRead",
@@ -10746,6 +10803,24 @@
           "nodes"
         ],
         "title": "RepertoireTree",
+        "type": "object"
+      },
+      "RestingIdeaRead": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "RestingIdeaRead",
         "type": "object"
       },
       "ResultsWindow": {
@@ -13428,7 +13503,7 @@
     },
     "/v1/blind-test/decline": {
       "post": {
-        "description": "Skip the first test; it is not offered again.",
+        "description": "Decline what is on offer, or stop a rest early.\n\nA declined test is not offered again. Without a rest, the second test is still offered\nshould an idea happen to go untrained for long enough.",
         "operationId": "decline_blind_test_v1_blind_test_decline_post",
         "responses": {
           "200": {
@@ -13448,9 +13523,31 @@
         ]
       }
     },
+    "/v1/blind-test/rest": {
+      "post": {
+        "description": "Pause the lessons on the proposed ideas until the second test.",
+        "operationId": "agree_to_rest_v1_blind_test_rest_post",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlindTestStateRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Agree To Rest",
+        "tags": [
+          "blind test"
+        ]
+      }
+    },
     "/v1/blind-test/tests": {
       "post": {
-        "description": "Open the first test and show the first position of its first part.",
+        "description": "Open the test on offer and show the first position of its first part.",
         "operationId": "open_blind_test_v1_blind_test_tests_post",
         "responses": {
           "201": {

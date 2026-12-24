@@ -1,6 +1,8 @@
 """Bounded, read-only mistake discovery and owned lesson retry admission."""
 
+from collections.abc import Collection
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -22,12 +24,13 @@ from spot64.content.models import LessonAttempt, StudySession
 from spot64.content.puzzle_practice import lock_puzzle_player
 from spot64.content.puzzle_runs import PuzzleRun
 from spot64.explanations.sentence_evidence import SentenceEvidence
+from spot64.learning.blind_test import resting_ideas
 from spot64.learning.diagnosis.visibility import is_provisional_lesson, visible_game_lesson
 from spot64.learning.scheduling.spaced_repetition import ReviewSchedule
 from spot64.persistence.database import get_session
 
 router = APIRouter(prefix="/v1/puzzles/mistakes", tags=["puzzles"])
-ExclusionReason = Literal["no_review_schedule", "retired", "untrusted", "exhausted"]
+ExclusionReason = Literal["no_review_schedule", "retired", "untrusted", "resting", "exhausted"]
 
 
 class PuzzleMistakeRead(BaseModel):
@@ -44,6 +47,8 @@ class PuzzleMistakeExclusionsRead(BaseModel):
     no_review_schedule: int = 0
     retired: int = 0
     untrusted: int = 0
+    # The player agreed to rest its idea before the second blind transfer test.
+    resting: int = 0
     exhausted: int = 0
 
 
@@ -74,7 +79,11 @@ class _EligibleMistake:
 
 
 def _eligible_mistake(
-    opportunity: PersistedLessonOpportunity, game: Game, player_id: str, session: Session
+    opportunity: PersistedLessonOpportunity,
+    game: Game,
+    player_id: str,
+    resting: Collection[str],
+    session: Session,
 ) -> _EligibleMistake | ExclusionReason:
     schedule = session.get(ReviewSchedule, (player_id, str(opportunity.id)))
     if schedule is None:
@@ -92,6 +101,8 @@ def _eligible_mistake(
         return "untrusted"
     if spec is None:
         return "untrusted"
+    if spec.diagnosis is not None and spec.diagnosis.primary in resting:
+        return "resting"
     position = session.get(Position, opportunity.source_position_id)
     analysis = session.get(EngineAnalysis, opportunity.verification_analysis_id)
     if (
@@ -162,11 +173,13 @@ def read_puzzle_mistakes(
         "no_review_schedule": 0,
         "retired": 0,
         "untrusted": 0,
+        "resting": 0,
         "exhausted": 0,
     }
+    resting = resting_ideas(player_id, datetime.now(UTC), session)
     items = []
     for opportunity, game in candidates[:limit]:
-        candidate = _eligible_mistake(opportunity, game, player_id, session)
+        candidate = _eligible_mistake(opportunity, game, player_id, resting, session)
         if isinstance(candidate, str):
             excluded[candidate] += 1
             continue
@@ -225,12 +238,14 @@ def start_puzzle_mistake(
             status_code=409,
             detail="Finish or abandon the active puzzle before practicing a mistake",
         )
-    candidate = _eligible_mistake(opportunity, game, player_id, session)
+    resting = resting_ideas(player_id, datetime.now(UTC), session)
+    candidate = _eligible_mistake(opportunity, game, player_id, resting, session)
     if isinstance(candidate, str):
         details = {
             "no_review_schedule": "Persisted lesson has no review schedule",
             "retired": "Persisted lesson is retired",
             "untrusted": "Persisted lesson is not available for practice",
+            "resting": "This idea rests until your second blind test",
             "exhausted": "Maximum attempts reached for persisted lesson",
         }
         session.rollback()

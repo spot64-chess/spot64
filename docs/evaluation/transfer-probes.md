@@ -2,7 +2,7 @@
 
 Spot64 can show that you solve your own lessons again. It can't yet show whether you find the same idea in a position you have never seen, or avoid the same mistake there. The first test that tried was withdrawn: some of its positions were lost whatever you played, and others had several good answers. This page fixes how the positions for its replacement are chosen and checked.
 
-**Status: the positions are ready, and Spot64's API can give the first test. No screen offers it yet, no player has taken it, and there is no result.**
+**Status: the positions are ready, and Spot64's API can give both tests. No screen offers them yet, no player has taken one, and there is no result.**
 
 ## What the file holds
 
@@ -79,7 +79,7 @@ This compares one engine with itself. It isn't proof: the exact endgame tables c
 
 `/v1/blind-test` opens the test, shows a position, takes an answer and stops. The rules are in [`blind_test.py`](../../src/spot64/learning/blind_test.py).
 
-**Who gets it.** A player who hasn't trained every idea yet, once. Declining it or stopping early uses it up. Only untrained ideas are in it, because a trained one has no "before". An idea counts as trained once you have:
+**Who gets it.** A player who hasn't trained every idea yet, once. Declining it or stopping early uses it up; only **Reset learning progress** offers it again. Only untrained ideas are in it, because a trained one has no "before". An idea counts as trained once you have:
 
 - answered a lesson on it, right or wrong;
 - started a puzzle in a theme you chose that practises it, by the [concept graph](../concept-ontology.md) (only allowed checkmate has no such theme);
@@ -93,6 +93,24 @@ Training that Spot64 no longer knows about doesn't count: lessons of a game you 
 
 **Answers.** One try for each position, graded from the list of accepted moves. The response holds only the next board and how far the test is: no idea, no position ID, and not whether the answer passed.
 
+## How the second test runs
+
+It asks again about the ideas the first test measured, with one of the two sets you haven't seen. Parts, answers and grading are the same.
+
+**Which ideas.** An idea you trained since the first test is in it once you haven't trained it for 21 days. Ideas you never trained are in it too: they show what changes without training. An idea trained more recently is left out, and so is one the first test didn't measure.
+
+**The rest.** Lessons keep coming back, so 21 days without one rarely happen by themselves. Three weeks after the first test, Spot64 can propose a rest:
+
+- **At most half of your ideas rest,** counting those you have trained or have lessons on, and rounding down. The ones untouched the longest are chosen. With only one idea there is no rest, because all your lessons would stop.
+- **Until when:** 21 days after the last training on any of them, so the time they already rested counts.
+- **What pauses:** lessons on these ideas in **Train** and **Your mistakes**. Daily puzzles, game reviews and everything else go on, and reviews that fall due wait.
+- **If you train a resting idea anyway,** nothing stops you. That idea needs 21 days again.
+- **If you come back late,** the lessons stay paused for up to 14 more days, or until the test ends.
+
+You can decline a rest or stop it early. That doesn't use up the test: it is still offered once an idea happens to rest for 21 days.
+
+**When it is offered.** After an agreed rest, once a trained idea has rested for 21 days. Without one, once as many ideas have rested as Spot64 would have asked for. It is given once; declining it or stopping early uses it up.
+
 ## What Spot64 saves
 
 Two tables hold the test's results.
@@ -100,9 +118,9 @@ Two tables hold the test's results.
 **`blind_tests`**, one record for each test:
 
 - `kind`: `first`, before the first lesson on an idea, or `second`, at least 21 days after the last one.
-- `created_at`, `opened_at` and `closed_at`: when the test was offered, opened and ended. A test that was closed without being opened was declined. A test that was opened but not closed is still running, and a player has at most one test that isn't closed.
+- `created_at`, `opened_at` and `closed_at`: when the test was offered, opened and ended. A test that was closed without being opened was declined. If it still names a rest, only that rest was declined or stopped. A test that was opened but not closed is still running, and a player has at most one test that isn't closed.
 - `test_set`: which of the three sets it uses, chosen when it opens.
-- `rest_ideas` and `rest_until`: the ideas whose lessons pause before a second test, and until when. Only what the player agreed to.
+- `rest_ideas` and `rest_until`: the ideas whose lessons pause before a second test, and until when. A rest that was declined is saved too, already closed, so that it isn't proposed again. Declining the test after its rest clears both.
 
 **`blind_test_positions`**, one record for each position of a test:
 

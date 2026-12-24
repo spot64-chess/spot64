@@ -34,6 +34,7 @@ from spot64.content.puzzle_practice import lock_puzzle_player
 from spot64.content.puzzle_practice_models import PuzzleDailySet, PuzzleDailySlot
 from spot64.content.puzzle_runs import PuzzleRun, matches_completed_solution
 from spot64.content.transfer_probes import probe_item_ids
+from spot64.learning.blind_test import resting_ideas
 from spot64.learning.diagnosis.trust import TRUSTED_CODES
 from spot64.learning.diagnosis.visibility import visible_game_lesson
 from spot64.learning.habit_models import (
@@ -896,10 +897,16 @@ def _supply(player_id: str, today: str, session: Session) -> dict[str, Any]:
             )
         ).all()
     )
+    resting = resting_ideas(player_id, _now(), session)
     retry_epds = set()
     for opportunity in opportunities:
         source = _lesson_source(opportunity, player_id, session)
-        if source is not None and source[0].interaction.maximum_attempts > 0:
+        if source is None or source[0].diagnosis is None:
+            continue
+        # Train doesn't offer a lesson on an idea that rests before a blind test.
+        if source[0].diagnosis.primary in resting:
+            continue
+        if source[0].interaction.maximum_attempts > 0:
             epd = chess.Board(source[1].fen).epd()
             if epd not in credited_epds:
                 retry_epds.add(epd)
