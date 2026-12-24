@@ -1,0 +1,98 @@
+# Positions for the blind transfer test
+
+Spot64 can show that you solve your own lessons again. It can't yet show whether you find the same idea in a position you have never seen, or avoid the same mistake there. The first test that tried was withdrawn: some of its positions were lost whatever you played, and others had several good answers. This page fixes how the positions for its replacement are chosen and checked.
+
+**Status: the positions are ready. No part of the app uses them yet, no player has taken the test, and there is no result.**
+
+## What the file holds
+
+[`transfer_probes.json`](../../src/spot64/content/transfer_probes.json) holds 240 positions:
+
+- **30 for each of the six mistakes that become lessons**, in three sets of ten with equal difficulty. Two sets are for the two tests, and the third is a spare.
+- **60 safe positions**, 20 in each set, where nothing special is needed.
+
+Every position lists the moves it accepts. Grading an answer looks it up in that list, so the same answer always gets the same result and no engine runs.
+
+## Where they come from
+
+They come from the [imported puzzle catalogue](../../THIRD_PARTY_NOTICES.md#lichess-puzzle-database), 6.2 million puzzles. Only well-tested puzzles rated 1000 to 1599 count, and the 50,000 that a normal import adds are left out. The rating is the puzzle's own.
+
+Nobody picks a position by hand. [`build.py`](../../benchmarks/transfer_probes/build.py) takes candidates in a fixed arbitrary order (a hash of the puzzle's id), scores them, and keeps those that pass every rule.
+
+## The rules
+
+Both engines Spot64 ships, Stockfish 18 and Caissa 2.0, score every legal move, with 2 million nodes for each position. A position must pass with both. "Points" are points of winning chances for the side to move.
+
+**Every position**
+
+- The side to move isn't lost: at least 40%.
+- It isn't in check, has at least ten legal moves, and there are at least eight pieces on the board.
+- All 240 come from different games, and any two differ on at least ten squares.
+
+**A position for a mistake**
+
+- Exactly one move is good. Every other move costs at least 20 points, so no answer is a matter of opinion. Spot64 calls a move sound up to 8 points.
+- **To find** (knight fork, winning capture, winning check): the good move carries out the idea, and missing it would give exactly that lesson. A knight fork that is also a check counts as a knight fork, as in your lessons.
+- **To avoid** (hanging piece, missed direct threat, allowed checkmate): at least 60% of the wrong moves make exactly that mistake, by the rules that name it in your games. The good move is not a capture, a check or a promotion, because then the player might only be looking for a tactic.
+
+**A safe position**
+
+- At least half of the moves are fine, at least three are sound, and at least a fifth clearly fail. A move fails when it costs 20 points or more, and both engines must agree on every move.
+- The side to move isn't already winning: at most 75%.
+- In half of them a fork, a capture or a check looks good and fails. A real player fell for it. In the others a piece looks attacked and doesn't need saving.
+
+**The sets**
+
+- The average rating of any two groups of ten differs by at most 15 points.
+- In each set, safe positions have about as many pieces and legal moves as the others, so they don't stand out.
+
+## What the search found
+
+| Idea | Candidates in the catalogue | Searched in depth | Passed |
+|---|---:|---:|---:|
+| Knight fork | 106,462 | 166 | 156 |
+| Missed capture | 341,771 | 162 | 152 |
+| Missed check | 645,407 | 158 | 156 |
+| Hanging piece | | 170 | 144 |
+| Missed direct threat | | 212 | 175 |
+| Allowed checkmate | | 36 | 36 |
+| Safe: tempting fork | 29,974 | 160 | 52 |
+| Safe: tempting capture | 134,308 | 128 | 19 |
+| Safe: tempting check | 52,769 | 160 | 67 |
+| Safe: only looks attacked | 268,276 | 236 | 43 |
+
+The three mistakes to avoid share 5,449 candidates: quiet defensive moves. All of them got a short search with Stockfish 18, which shows the mistake that threatens. Of the other candidates only a sample was searched, so the last column is not the whole supply.
+
+**Allowed checkmate is the scarce one.** Only 36 positions pass and 30 are used, so a larger set needs a wider range of ratings.
+
+## Does a longer search agree?
+
+An engine that divides 2 million nodes among 30 moves doesn't look very far. So Stockfish 18 searched the 240 chosen positions again with 20 million nodes each ([`recheck.py`](../../benchmarks/transfer_probes/recheck.py)):
+
+- **All 180 answers hold.** For every mistake position, the accepted move is still the only good one.
+- **Practically nobody fails a safe position unfairly.** Of the 715 moves that count as failures, one now costs slightly less than 20 points (17.8).
+- **Some doubtful moves pass.** Of the 1,132 accepted moves in safe positions, 53 (5%) now cost 20 points or more.
+
+This compares one engine with itself. It isn't proof: the exact endgame tables cover at most seven pieces, and these mistakes hardly occur there.
+
+## Limits
+
+- **The rules are mechanical.** They can't tell whether a position is instructive. A strong player looks through all of them before a player gets the test.
+- **Safe positions have no rating of their own.** They are matched by how they look, so their result will be shown apart.
+- **Direct threats come mostly from endgames.** Those positions have 13 pieces on average, the others 18 to 22.
+- **One range of difficulty.** Very weak and very strong players will get nearly all wrong or nearly all right.
+- **The answers are public.** The file is in this repository, and a player may know a position from elsewhere.
+- **Caissa's scores are read on Stockfish's scale**, as Spot64 does everywhere ([engines](../engines.md)).
+
+## Do it again
+
+`spot64-cli puzzles import --download` saves the catalogue file. Commit any change to the code first. Then:
+
+```bash
+uv run python -m benchmarks.transfer_probes.build CATALOGUE.csv.zst --stockfish PATH --caissa PATH
+uv run python -m benchmarks.transfer_probes.recheck --stockfish PATH
+```
+
+The first takes about half an hour on ten cores and the second about ten minutes. [`manifest.json`](../../benchmarks/transfer_probes/recorded/manifest.json) names the catalogue file, the engines, the settings and the code of the recorded run, and the counts above. The recorded scores are beside it.
+
+`tests/unit/test_transfer_probes.py` checks every rule on this page against the recorded scores, and that each rule refuses a broken example.
