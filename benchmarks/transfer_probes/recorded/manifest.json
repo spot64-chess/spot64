@@ -1,0 +1,87 @@
+{
+  "catalogue_sha256": "5ca83388981ff2f480ebc2e18f532bef820ec89312ec0583cd5c19a9d52ef12a",
+  "commit": "97cd174a737efb6c7d284abedb86ff324f9561b7",
+  "code_sha256": {
+    "benchmarks/transfer_probes/build.py": "1bd88ed88daa151f727aa6a6af935b79fc253dd0aa7096ed2b7d38eaa38015d1",
+    "benchmarks/transfer_probes/rules.py": "e888055ea904bad955dd3ed5da16e6655c3cb3758e3c31626472b607e7f55791",
+    "src/spot64/content/puzzle_import.py": "c9b37224353daf10a4ba421734c8820e33ea763f3ef9c6899c52a47993f938fc",
+    "src/spot64/content/transfer_probes.py": "16101c36a343442a92a5fbef99efcc7b0dec391a2ba77e5a283f0ba23fc77445",
+    "src/spot64/learning/evidence/composer.py": "7407b6086b5dc10924aa4ee0b8315b4985ad531e052b5fca006cea75e53d559e",
+    "src/spot64/learning/tolerance.py": "830430d5f1d68efc301492eb71b2af3a80a1b3e6635e1a747475e662cb3d1c03"
+  },
+  "search": {
+    "first_nodes": 200000,
+    "nodes": 2000000,
+    "threads": 1,
+    "hash_mb": 64,
+    "reset": "ucinewgame before each position"
+  },
+  "engines": {
+    "stockfish-18": {
+      "engine_name": "Stockfish 18",
+      "binary_sha256": "3d2a830475a02f1bd9142babab64368ce0b5ec5e38357d04c629bba5faf76fdc",
+      "network_sha256": {
+        "nn-37f18f62d772.nnue": "37f18f62d772f3107e1d6aaca3898c130c3c86f2ab63e6555fbbca20635a899d",
+        "nn-c288c895ea92.nnue": "c288c895ea924429ea9092e3f36b2b3c1f00f2a3a4c759ff7e57e79e3b43e4a7"
+      }
+    },
+    "caissa-2.0": {
+      "engine_name": "Caissa 2.0 ARM NEON",
+      "binary_sha256": "92c7ec176b1e22ac8333bd45a7df5b5c944b0cb3c73c0ff5c8821c61187ac114",
+      "network_sha256": {
+        "eval-ml-8-152B-spsa.pnn": "ee9f6bbb0ef6cd1f38a13cf095340968c2ad18d0fa1359d493043e61acc829fa"
+      }
+    }
+  },
+  "counts": {
+    "in_catalogue": {
+      "attacked": 268276,
+      "avoid": 5449,
+      "capture": 134308,
+      "check": 52769,
+      "fork": 29974,
+      "tactics.fork.knight": 106462,
+      "threat_processing.missed_capture": 341771,
+      "threat_processing.missed_check": 645407
+    },
+    "short_search": {
+      "attacked": 18000,
+      "avoid": 5449,
+      "capture": 4800,
+      "check": 1500,
+      "fork": 1000,
+      "tactics.fork.knight": 180,
+      "threat_processing.missed_capture": 180,
+      "threat_processing.missed_check": 180
+    },
+    "long_searches": {
+      "attacked": 236,
+      "board_awareness.hanging_piece": 170,
+      "capture": 128,
+      "check": 160,
+      "fork": 160,
+      "tactics.fork.knight": 166,
+      "threat_processing.allowed_mate": 36,
+      "threat_processing.missed_capture": 162,
+      "threat_processing.missed_check": 158,
+      "threat_processing.missed_direct_threat": 212
+    },
+    "passed": {
+      "attacked": 43,
+      "board_awareness.hanging_piece": 144,
+      "capture": 19,
+      "check": 67,
+      "fork": 52,
+      "tactics.fork.knight": 156,
+      "threat_processing.allowed_mate": 36,
+      "threat_processing.missed_capture": 152,
+      "threat_processing.missed_check": 156,
+      "threat_processing.missed_direct_threat": 175
+    }
+  },
+  "sha256": {
+    "transfer_probes.json": "79ff6e71a6c3c0071da0e1c8666323f9b56061e81bbb5138c1b4696371e0cfdc",
+    "stockfish-18.jsonl": "3813b136d4a09da33e8e8769eaf05bb97b6a89f3f827d6d491252a38db9a2072",
+    "caissa-2.0.jsonl": "05e201f6fa040b3614f49dc67b2f8c74ce3b268de300015b2aa41d45c83c6b10"
+  }
+}
