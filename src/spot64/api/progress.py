@@ -37,7 +37,7 @@ from spot64.content.puzzle_practice_models import (
 )
 from spot64.content.puzzle_runs import PuzzleRun
 from spot64.learning.blind_test_models import BlindTest, BlindTestPosition
-from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosition
+from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosition, UnitOpening
 from spot64.learning.evaluation.transfer_measurement import TransferMeasurement
 from spot64.learning.habit_models import (
     HabitCredit,
@@ -66,6 +66,7 @@ CLEARED_MODELS: tuple[tuple[str, type[SQLModel]], ...] = (
     ("sparring_attempts", SparringAttempt),
     ("checkpoint_positions", CheckpointPosition),
     ("checkpoint_attempts", CheckpointAttempt),
+    ("unit_openings", UnitOpening),
     ("blind_test_positions", BlindTestPosition),
     ("blind_tests", BlindTest),
     ("repertoire_attempts", RepertoireAttempt),

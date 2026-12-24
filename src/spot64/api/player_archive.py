@@ -45,7 +45,7 @@ from spot64.content.puzzle_practice_models import (
 )
 from spot64.content.puzzle_runs import PuzzleRun
 from spot64.learning.blind_test_models import BlindTest, BlindTestPosition
-from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosition
+from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosition, UnitOpening
 from spot64.learning.evaluation.transfer_measurement import TransferMeasurement
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.exchange_records import (
@@ -89,7 +89,8 @@ ARCHIVE_FORMAT = "spot64-player-archive"
 # 3: archives name their format (`format`).
 # 4: archives carry foreign reviews (`foreign_reviews`).
 # 5: archives carry no foreign reviews; a version 4 archive's are dropped on import.
-# 6: archives carry the player's blind transfer tests and their positions.
+# 6: archives carry the player's blind transfer tests and their positions, and when
+#    the player opened each foundations unit.
 ARCHIVE_VERSION = 6
 # The first version whose archives name their format; earlier ones never do.
 FIRST_NAMED_VERSION = 3
@@ -98,7 +99,7 @@ ARCHIVE_SCHEMA_DIGESTS = {
     3: "aa9a1da221697ba7c4063459649f715946dc156ca6704c1ff7c6bf6e74cf7873",
     4: "39bc252938cb41cc90b33324f1e878808407de95cd33b6824059f241c9595018",
     5: "268bef54ebc46a6d36735200bb26c3b970a5fc26a276a5c9a8f3e7301976143d",
-    6: "a3c7389724ce186876ee36556788c62bcfc1b8ba12b0aeffdbcb944ae5415f90",
+    6: "4bc81a7230c687d36f511bbf1383eecbec07b5707941d5063ddaaece45c2bf1c",
 }
 
 # The export's response header naming a written archive that import would refuse as too large.
@@ -119,6 +120,7 @@ ARCHIVE_SECTIONS: dict[str, RecordSection] = {
     "sparring_attempts": RecordSection(SparringAttempt, "many"),
     "checkpoint_attempts": RecordSection(CheckpointAttempt, "many"),
     "checkpoint_positions": RecordSection(CheckpointPosition, "many"),
+    "unit_openings": RecordSection(UnitOpening, "many"),
     "blind_tests": RecordSection(BlindTest, "many"),
     "blind_test_positions": RecordSection(BlindTestPosition, "many"),
     "repertoires": RecordSection(Repertoire, "many"),
@@ -230,7 +232,8 @@ def _upgrade_4_to_5(archive: dict[str, Any]) -> None:
 
 
 def _upgrade_5_to_6(archive: dict[str, Any]) -> None:
-    # No blind test could be taken before version 6.
+    # No blind test could be taken before version 6, and no opened unit was recorded.
+    archive.setdefault("unit_openings", [])
     archive.setdefault("blind_tests", [])
     archive.setdefault("blind_test_positions", [])
 

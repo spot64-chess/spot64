@@ -109,6 +109,7 @@ from spot64.learning.curriculum_models import (
     VERDICTS,
     CheckpointAttempt,
     CheckpointPosition,
+    UnitOpening,
 )
 from spot64.learning.diagnosis.trust import HISTORICALLY_TRUSTED_CODES
 from spot64.learning.evaluation.transfer_measurement import TransferMeasurement
@@ -178,6 +179,7 @@ class ExportArchive(BaseModel):
     sparring_attempts: list[dict[str, Any]] = Field(default_factory=list)
     checkpoint_attempts: list[dict[str, Any]] = Field(default_factory=list)
     checkpoint_positions: list[dict[str, Any]] = Field(default_factory=list)
+    unit_openings: list[dict[str, Any]] = Field(default_factory=list)
     blind_tests: list[dict[str, Any]] = Field(default_factory=list)
     blind_test_positions: list[dict[str, Any]] = Field(default_factory=list)
     repertoires: list[dict[str, Any]] = Field(default_factory=list)
@@ -1977,7 +1979,9 @@ def _validate_credit_archive(
             raise ValueError("Conflicting positive credit")
 
 
-def _player_records[Row: (CheckpointAttempt, CheckpointPosition, BlindTest, BlindTestPosition)](
+def _player_records[
+    Row: (CheckpointAttempt, CheckpointPosition, UnitOpening, BlindTest, BlindTestPosition)
+](
     session: Session, kind: str, model: type[Row], records: list[dict[str, Any]], player_id: str
 ) -> list[Row]:
     rows: dict[str, Row] = {}
@@ -2065,6 +2069,17 @@ def _validate_checkpoint_archive(
                 f"checkpoint move {position.move!r} is not legal in position "
                 f"{position.position} of attempt {position.attempt_id}"
             )
+
+
+def _validate_unit_opening_archive(openings: list[UnitOpening]) -> None:
+    units: set[tuple[str, str]] = set()
+    for opening in openings:
+        if opening.last_opened_at < opening.first_opened_at:
+            raise ValueError("a unit's last opening is before its first")
+        unit = (opening.pack_id, opening.unit_id)
+        if unit in units:
+            raise ValueError("more than one opening record for the same unit")
+        units.add(unit)
 
 
 def _validate_blind_test_archive(
@@ -2428,6 +2443,11 @@ def export_player_data(
         .where(col(CheckpointPosition.player_id) == player_id)
         .order_by(col(CheckpointPosition.attempt_id), col(CheckpointPosition.position))
     ).all()
+    unit_openings = session.exec(
+        select(UnitOpening)
+        .where(col(UnitOpening.player_id) == player_id)
+        .order_by(col(UnitOpening.first_opened_at), col(UnitOpening.id))
+    ).all()
     blind_tests = session.exec(
         select(BlindTest)
         .where(col(BlindTest.player_id) == player_id)
@@ -2561,6 +2581,7 @@ def export_player_data(
         sparring_attempts=[attempt.model_dump(mode="json") for attempt in sparring_attempts],
         checkpoint_attempts=[attempt.model_dump(mode="json") for attempt in checkpoint_attempts],
         checkpoint_positions=[row.model_dump(mode="json") for row in checkpoint_positions],
+        unit_openings=[opening.model_dump(mode="json") for opening in unit_openings],
         blind_tests=[test.model_dump(mode="json") for test in blind_tests],
         blind_test_positions=[row.model_dump(mode="json") for row in blind_test_positions],
         repertoires=[
@@ -2866,6 +2887,10 @@ def import_player_data(
             session, "checkpoint", CheckpointPosition, archive.checkpoint_positions, player_id
         )
         _validate_checkpoint_archive(checkpoint_attempts, checkpoint_positions)
+        unit_openings = _player_records(
+            session, "unit opening", UnitOpening, archive.unit_openings, player_id
+        )
+        _validate_unit_opening_archive(unit_openings)
         blind_tests = _player_records(
             session, "blind test", BlindTest, archive.blind_tests, player_id
         )
@@ -2875,7 +2900,8 @@ def import_player_data(
         _validate_blind_test_archive(blind_tests, blind_test_positions)
     except ValidationError as error:
         raise HTTPException(
-            status_code=400, detail="Invalid archive: malformed checkpoint or blind test records"
+            status_code=400,
+            detail="Invalid archive: malformed checkpoint, unit or blind test records",
         ) from error
     except (ValueError, TypeError, OverflowError) as error:
         raise HTTPException(status_code=400, detail=f"Invalid archive: {error}") from error
@@ -3389,6 +3415,7 @@ def import_player_data(
     session.add_all(sparring_attempts)
     session.add_all(repertoires)
     session.add_all(checkpoint_attempts)
+    session.add_all(unit_openings)
     session.add_all(blind_tests)
     session.flush()
     session.add_all(repertoire_attempts)
@@ -3661,6 +3688,9 @@ def delete_player_data(
             select(CheckpointPosition).where(col(CheckpointPosition.player_id) == player_id)
         ).all()
     )
+    affected_rows["unit_openings"] = len(
+        session.exec(select(UnitOpening).where(col(UnitOpening.player_id) == player_id)).all()
+    )
     affected_rows["blind_tests"] = len(
         session.exec(select(BlindTest).where(col(BlindTest.player_id) == player_id)).all()
     )
@@ -3726,6 +3756,7 @@ def delete_player_data(
     session.exec(delete(SparringAttempt).where(col(SparringAttempt.player_id) == player_id))
     session.exec(delete(CheckpointPosition).where(col(CheckpointPosition.player_id) == player_id))
     session.exec(delete(CheckpointAttempt).where(col(CheckpointAttempt.player_id) == player_id))
+    session.exec(delete(UnitOpening).where(col(UnitOpening.player_id) == player_id))
     session.exec(delete(BlindTestPosition).where(col(BlindTestPosition.player_id) == player_id))
     session.exec(delete(BlindTest).where(col(BlindTest.player_id) == player_id))
     session.exec(delete(PuzzleModeBinding).where(col(PuzzleModeBinding.player_id) == player_id))

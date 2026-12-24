@@ -289,6 +289,7 @@ export type CheckpointAttemptRead = Schemas['CheckpointAttemptRead'];
 export type CheckpointPositionRead = Schemas['CheckpointPositionRead'];
 export type CheckpointAnswerCreate = Schemas['CheckpointAnswerCreate'];
 export type CheckpointAnswerRead = Schemas['CheckpointAnswerRead'];
+export type UnitOpeningRead = Schemas['UnitOpeningRead'];
 
 export type PackConceptRead = Schemas['ConceptRead'];
 

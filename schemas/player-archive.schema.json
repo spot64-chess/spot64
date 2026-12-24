@@ -3445,6 +3445,48 @@
       "title": "UncountedContentAttempt",
       "type": "object",
       "additionalProperties": false
+    },
+    "UnitOpening": {
+      "description": "When the player first and last opened a unit, which names its idea and teaches it.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "player_id": {
+          "title": "Player Id",
+          "type": "string"
+        },
+        "pack_id": {
+          "title": "Pack Id",
+          "type": "string"
+        },
+        "unit_id": {
+          "title": "Unit Id",
+          "type": "string"
+        },
+        "first_opened_at": {
+          "format": "date-time",
+          "title": "First Opened At",
+          "type": "string"
+        },
+        "last_opened_at": {
+          "format": "date-time",
+          "title": "Last Opened At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "player_id",
+        "pack_id",
+        "unit_id",
+        "first_opened_at",
+        "last_opened_at"
+      ],
+      "title": "UnitOpening",
+      "type": "object",
+      "additionalProperties": false
     }
   },
   "additionalProperties": false,
@@ -3529,6 +3571,13 @@
         "$ref": "#/$defs/CheckpointPosition"
       },
       "title": "Checkpoint Positions",
+      "type": "array"
+    },
+    "unit_openings": {
+      "items": {
+        "$ref": "#/$defs/UnitOpening"
+      },
+      "title": "Unit Openings",
       "type": "array"
     },
     "blind_tests": {
@@ -3819,6 +3868,7 @@
     "sparring_attempts",
     "checkpoint_attempts",
     "checkpoint_positions",
+    "unit_openings",
     "blind_tests",
     "blind_test_positions",
     "repertoires",

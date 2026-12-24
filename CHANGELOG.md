@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- Spot64 saves when you first and last open a Foundations unit, so that the coming blind transfer test can tell which ideas you have studied. Your player archive includes it, and **Reset learning progress** and deleting your data remove it ([foundations path](docs/foundations-path.md#progress-records)).
 - Player archives rise to version 6, with room for the results of a new blind transfer test. The test itself isn't in Spot64 yet. Every older archive still imports, but an older Spot64 refuses a version 6 archive and asks you to update ([player archive](docs/player-archive.md#versions)).
 - For contributors, 240 positions for a new blind transfer test, with the scores of both bundled engines and the rules every position must pass ([transfer test positions](docs/evaluation/transfer-probes.md)). No part of the app uses them yet.
 - For contributors, 12 more recorded games with knight forks, so that the blind comparison of lesson wording can be repeated once on games it has not used ([grounded wording](docs/evaluation/grounded-wording.md#more-games-with-knight-forks)).

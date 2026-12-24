@@ -40,6 +40,7 @@ function FoundationsPath({ unitId, pageId, onNavigate, onOpenPuzzleLibrary }: {
 }) {
   const [path, setPath] = useState<PathRead>();
   const [error, setError] = useState<unknown>();
+  const [unsaved, setUnsaved] = useState<unknown>();
   const [refresh, setRefresh] = useState(0);
   const reload = () => { setError(undefined); setRefresh(value => value + 1); };
   useEffect(() => {
@@ -63,8 +64,18 @@ function FoundationsPath({ unitId, pageId, onNavigate, onOpenPuzzleLibrary }: {
   }, [refresh]);
 
   const unit = unitId === null ? undefined : path?.units.find(item => item.id === unitId);
+  const openedId = unit?.id;
+  useEffect(() => {
+    if (openedId === undefined) return;
+    let current = true;
+    FoundationsApi.openUnit(openedId).catch((failure: unknown) => { if (current) setUnsaved(failure); });
+    // The notice belongs to this unit, so leaving it takes the notice away.
+    return () => { current = false; setUnsaved(undefined); };
+  }, [openedId, refresh]);
   return <Column className="foundations">
     {error !== undefined && <div><ErrorNotice error={error} action="load the foundations path" />
+      <Button onClick={reload}>Try again</Button></div>}
+    {unsaved !== undefined && <div><ErrorNotice error={unsaved} action="save that you opened this unit" />
       <Button onClick={reload}>Try again</Button></div>}
     {!path ? <>
       <h1>{FOUNDATIONS_TITLE}</h1>

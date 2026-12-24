@@ -54,7 +54,7 @@ from spot64.content.puzzle_practice import lock_puzzle_player
 from spot64.content.puzzle_practice_models import INITIAL_RATING, PuzzleRating
 from spot64.content.puzzle_runs import PuzzleRun
 from spot64.learning.blind_test_models import BlindTest, BlindTestPosition
-from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosition
+from spot64.learning.curriculum_models import CheckpointAttempt, CheckpointPosition, UnitOpening
 from spot64.learning.diagnosis.detectors.registration import register_seeded_detectors
 from spot64.learning.evidence.models import Evidence
 from spot64.learning.exercises.transfer import TransferPosition
@@ -292,6 +292,16 @@ def test_reset_clears_learning_preserves_sources_settings_and_other_player(
             position_key="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -",
         )
         for attempt in attempts
+    )
+    db_session.add_all(
+        UnitOpening(
+            player_id=player_id,
+            pack_id="spot64-foundations",
+            unit_id="fork",
+            first_opened_at=datetime.now(UTC),
+            last_opened_at=datetime.now(UTC),
+        )
+        for player_id in (OWNER, OTHER)
     )
     tests = [
         BlindTest(player_id=player_id, kind="first", test_set=1, opened_at=datetime.now(UTC))
