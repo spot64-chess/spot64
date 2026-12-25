@@ -20,9 +20,13 @@ export function PatternCard({ report, owner = true, onNavigate, children, compac
   children?: ReactNode;
 }) {
   const patterns = report.recurring_diagnoses;
-  const pattern = compact ? patterns.reduce<(typeof patterns)[number] | undefined>(
-    (most, item) => !most || item.occurrence_count > most.occurrence_count ? item : most, undefined,
-  ) : patterns[0];
+  let first = 0;
+  if (compact) {
+    for (let index = 1; index < patterns.length; index++) {
+      if (patterns[index].occurrence_count > patterns[first].occurrence_count) first = index;
+    }
+  }
+  const pattern = report.recurring_diagnoses[first];
   // A coach's view of a student's pattern has no supporting moves or practice themes.
   const practiceThemes = pattern && 'practice_themes' in pattern ? pattern.practice_themes : [];
   const supportingMoves = pattern && 'supporting_moves' in pattern ? pattern.supporting_moves : [];
