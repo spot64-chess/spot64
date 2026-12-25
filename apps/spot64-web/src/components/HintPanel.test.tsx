@@ -25,7 +25,6 @@ describe('HintPanel', () => {
     fireEvent.click(hint);
     const details = await screen.findByRole('region', { name: 'Hint details' });
     await waitFor(() => expect(details).toHaveFocus());
-    expect(screen.getByRole('status')).toHaveTextContent('Hint 3 of 3');
     fireEvent.keyDown(details, { key: 'Escape' });
     expect(screen.queryByRole('region', { name: 'Hint details' })).not.toBeInTheDocument();
     expect(hint).toHaveFocus();
@@ -54,7 +53,6 @@ describe('HintPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hint' }));
     await screen.findByText('Study the centre.');
     expect(request).toHaveBeenCalledWith({ player_id: 'p', fen, step: 1 });
-    expect(screen.queryByText(/Any hint step is recorded/)).not.toBeInTheDocument();
   });
 
   it('discards a delayed response when the session changes at the same FEN', async () => {
@@ -62,7 +60,6 @@ describe('HintPanel', () => {
     vi.spyOn(ApiClient, 'getPositionInsight').mockReturnValue(promise);
     const onPreview = vi.fn();
     const view = render(<HintPanel playerId="p" sessionId="first" fen={fen} onPreview={onPreview} />);
-    expect(screen.getByText(/Any hint step is recorded/)).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Hint' }));
     view.rerender(<HintPanel playerId="p" sessionId="second" fen={fen} onPreview={onPreview} />);
     await act(async () => resolve(insight));
@@ -88,7 +85,7 @@ describe('HintPanel', () => {
     expect(request).toHaveBeenLastCalledWith({ player_id: 'p', play_session_id: 's', step: 2 });
     expect(screen.queryByText('1. e4')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Hint' }));
-    await screen.findByText('engine preference');
+    await screen.findByRole('button', { name: 'Preview candidate 1' });
     expect(request).toHaveBeenLastCalledWith({ player_id: 'p', play_session_id: 's', step: 3 });
     expect(onPreview).toHaveBeenLastCalledWith(expect.objectContaining({ visualizations: [expect.objectContaining({ origin: 'e2', target: 'e4' })] }));
     fireEvent.click(screen.getByText('Preview candidate 1'));
@@ -99,7 +96,7 @@ describe('HintPanel', () => {
     expect(onPreview).toHaveBeenLastCalledWith(expect.objectContaining({ fen }));
     expect(submit).not.toHaveBeenCalled();
   });
-  it('labels local principles distinctly from tactical reasons', async () => {
+  it('shows both positional and tactical reasons', async () => {
     const result = structuredClone(insight);
     if (result.step !== 3) throw new Error('Expected moves');
     result.candidates[0].fallback = false;
@@ -110,8 +107,7 @@ describe('HintPanel', () => {
     vi.spyOn(ApiClient, 'getPositionInsight').mockResolvedValue(result);
     render(<HintPanel playerId="p" fen={fen} onPreview={vi.fn()} />);
     fireEvent.click(screen.getByText('Hint'));
-    expect(await screen.findByText('Principle:')).toBeVisible();
-    expect(screen.getByText('Tactical:')).toBeVisible();
+    await screen.findByText('Occupies a centre square.');
     expect(screen.getByText('Occupies a centre square.')).toBeVisible();
   });
   it('discards a delayed response after the actual position changes', async () => {

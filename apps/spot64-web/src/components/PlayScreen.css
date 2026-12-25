@@ -97,7 +97,6 @@
 /* Help: the hint and the engine's checks, with the long rules folded. */
 .play-game :is(.hint-panel, .play-assist, .play-health) { padding: var(--space-3) var(--space-4); }
 .play-game .hint-panel > button { width: 100%; margin: 0; }
-.play-game .hint-panel__note { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .play-game .hint-panel [role='status']:empty { display: none; }
 .play-game .hint-panel [role='status'] { margin-top: var(--space-2); }
 .play-game .hint-panel ol { padding-inline-start: 0; list-style: none; }
