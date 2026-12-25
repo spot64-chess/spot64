@@ -81,7 +81,7 @@ function FoundationsPath({ unitId, pageId, onNavigate, onOpenPuzzleLibrary }: {
       <h1>{FOUNDATIONS_TITLE}</h1>
       {error === undefined && <LoadingLine>Loading the foundations path…</LoadingLine>}
     </> : unitId === null ? <PathOutline path={path} onNavigate={onNavigate} /> : !unit ?
-      <EmptyState title="Unit not found" action={<AppLink className="study-link" path={FOUNDATIONS_ROUTE} onNavigate={onNavigate}>Back to Foundations</AppLink>}>{null}</EmptyState>
+      <EmptyState title="Unit not found" action={<AppLink className="study-link" path={FOUNDATIONS_ROUTE} onNavigate={onNavigate}>Back to Foundations</AppLink>} />
       : pageId === null ? <UnitOverview key={unit.id} unit={unit} packState={path.state} onNavigate={onNavigate} onOpenPuzzleLibrary={onOpenPuzzleLibrary} />
         : <UnitPage key={`${path.sha256}:${unit.id}:${pageId}`} packId={path.pack_id} packState={path.state} unit={unit} pageId={pageId} onNavigate={onNavigate} />}
   </Column>;
@@ -172,7 +172,8 @@ function UnitOverview({ unit, packState, onNavigate, onOpenPuzzleLibrary }: {
     </Panel>
     <Panel title="Checkpoint">
       <p><strong>{foundationsUnitState[unit.state]}</strong></p>
-      {unit.state !== 'checking' && unit.reason && <p>You can’t open this unit right now.</p>}
+      {unit.state === 'used_up' ? <p>You have seen every checkpoint position. Practise with the links below.</p>
+        : unit.state === 'unavailable' ? <p>This checkpoint can’t start on this computer.</p> : null}
       <RetryDate date={unit.retry_from} />
       {unit.open_attempt ? <AppLink className="btn btn--primary" path={foundationsAttemptPath(unit.open_attempt)} onNavigate={onNavigate}>Resume checkpoint</AppLink>
         : unit.state === 'ready' ? <Button variant="primary" disabled={starting} onClick={() => void start()}>{starting ? 'Opening checkpoint…' : 'Start checkpoint'}</Button> : null}
@@ -217,7 +218,7 @@ function UnitPage({ packId, packState, unit, pageId, onNavigate }: { packId: str
   };
   return <>
     <header><h1>{unit.title}</h1></header>
-    {!page ? <EmptyState title="Page not found" action={<Button onClick={onClose}>Back to the unit</Button>}>{null}</EmptyState>
+    {!page ? <EmptyState title="Page not found" action={<Button onClick={onClose}>Back to the unit</Button>} />
       : !kind ? <>
         {checking(packState) ? <LoadingLine>Checking the path before this page can open…</LoadingLine>
           : <p>You can’t open this page right now.</p>}

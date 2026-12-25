@@ -145,6 +145,14 @@ describe('Foundations screens', () => {
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
 
+  it('keeps the pages open and points to practice when every checkpoint position has been seen', async () => {
+    vi.mocked(FoundationsApi.open).mockResolvedValue({ ...path, units: [{ ...unit, state: 'used_up', reason: 'Every position was shown.' }] });
+    render(view('?unit=hanging'));
+    expect(await screen.findByText('You have seen every checkpoint position. Practise with the links below.')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Take the rook' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Start checkpoint' })).not.toBeInTheDocument();
+  });
+
   it('shows a resume link instead of starting an attempt again', async () => {
     vi.mocked(FoundationsApi.open).mockResolvedValue({ ...path, units: [{ ...unit, state: 'in_progress', open_attempt: open.id }] });
     render(view('?unit=hanging'));
