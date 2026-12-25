@@ -274,6 +274,8 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
           <Button disabled={selected === 0} onClick={() => goTo(selected - 1)} title="Previous" data-step="Previous"><Icon name="Previous" /><span className="visually-hidden">Previous</span></Button>
           <Button disabled={selected >= moves.length} onClick={() => goTo(selected + 1)} title="Next" data-step="Next"><Icon name="Next" /><span className="visually-hidden">Next</span></Button>
           <Button disabled={selected >= moves.length} onClick={() => goTo(moves.length)} title="Last" data-step="Last"><Icon name="Last" /><span className="visually-hidden">Last</span></Button>
+          <input type="range" className="replay-rail__slider" aria-label="Move on the board" min={0} max={Math.max(1, moves.length)} value={selected}
+            disabled={!moves.length} onChange={event => goTo(Number(event.target.value))} />
         </div>
         {read === null && position.state !== 'error' && <LoadingLine>Loading position…</LoadingLine>}
         <p role="status" data-testid="variant-position-status">
