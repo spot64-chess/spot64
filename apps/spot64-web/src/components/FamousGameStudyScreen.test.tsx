@@ -39,7 +39,7 @@ const question = {
   played_move: 'Nf3',
   accepted_moves: ['Nf3'],
   verified_alternatives: [{ san: 'Bc4', explanation: 'An active bishop but it does not attack e5.' }],
-  hints: ['Develop a piece.', 'Use the knight.'],
+  hints: ['Develop a piece.', 'Use the knight on g1.'],
   comparison: 'Nf3 attacks e5.',
 };
 const game: FamousGameRead = {
@@ -171,10 +171,11 @@ describe('FamousGameStudyScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show hint' }));
     expect(screen.getByText('Develop a piece.')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Next hint' }));
-    expect(screen.getByText('Use the knight.')).toBeVisible();
+    expect(screen.getByText('Use the knight on g1.', { selector: '[role=status]' })).toBeVisible();
+    expect(screen.getByRole('list', { name: 'Board annotations' })).toHaveTextContent('Use the knight on g1.');
     fireEvent.click(screen.getByRole('button', { name: 'Show the move' }));
     expect(await screen.findByText('The answer is revealed.')).toBeVisible();
-    expect(screen.getByText('Use the knight.')).toBeVisible();
+    expect(screen.getByText('Use the knight on g1.', { selector: '[role=status]' })).toBeVisible();
     expect(ApiClient.recordFamousGameAttempt).toHaveBeenCalledWith(game.id, {
       player_id: 'player-1', decision_id: question.id, hint_assisted: true, response_payload: { revealed: true },
     });
