@@ -1425,7 +1425,7 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
         </Button>
       ) : null}
       {/* A failed sync has its own line above, which matters more. */}
-      {active && !online && !syncRetrySessionId && <p className="play-offline" role="status">{session.clock ? 'Reconnect to move. Your clock keeps running.'
+      {active && !online && (session.clock || !syncRetrySessionId) && <p className="play-offline" role="status">{session.clock ? 'Reconnect to move. Your clock keeps running.'
         : guardEnabled ? 'You’re offline. Turn off blunder guard to move.' : 'You’re offline. Your moves play when you reconnect.'}</p>}
       {opponentRetry && !opponentPending && session?.status === 'active' ? <Button type="button"
         disabled={!online || queuedMoveNeedsRefreshRef.current.has(session.id)}
