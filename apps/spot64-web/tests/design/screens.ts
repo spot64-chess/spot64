@@ -138,9 +138,9 @@ test.describe('play', () => {
     await photograph(page, info, 'play-game');
     for (let step = 1; step <= 3; step += 1) {
       await button(page, 'Hint').click();
-      if (step < 3) await expect(button(page, 'Hint')).toBeEnabled();
-      else await expect(button(page, 'Preview candidate 1')).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Hint details' })).toBeVisible({ timeout: 60_000 });
     }
+    await shows(page, 'Explore a line without playing a move.');
     await photograph(page, info, 'play-hint');
   });
 
