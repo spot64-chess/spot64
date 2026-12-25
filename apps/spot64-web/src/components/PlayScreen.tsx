@@ -149,7 +149,7 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
     void ApiClient.getPlayerOnboarding(playerId).then(result => {
       if (cancelled) return;
       botChoicePlayer.current = playerId;
-      setBotLevel(String(result.manual_bot_level ?? result.suggested_bot_level ?? DEFAULT_BOT_LEVEL));
+      setBotLevel(String(result.manual_bot_level ?? DEFAULT_BOT_LEVEL));
       setBotChoiceReady(true);
     }).catch(cause => {
       if (!cancelled) setBotChoiceError(errorNotice(cause, 'load your bot choice'));

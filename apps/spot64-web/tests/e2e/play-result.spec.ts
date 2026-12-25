@@ -46,6 +46,7 @@ for (const width of [1440, 390]) {
     await page.getByRole('button', { name: 'Resign game', exact: true }).click();
 
     const result = page.getByTestId('game-result');
+    await expect(result.getByRole('status')).toBeFocused();
     await expect(result.getByRole('link', { name: 'Review this game' })).toHaveAttribute('href', `/games/${gameId}/analysis`);
     expect(statusRequests).toBe(0);
     await result.getByRole('button', { name: 'Play again' }).click();

@@ -1,5 +1,6 @@
 import type { BotRead, PlaySessionRead } from '../api/types';
 import type { Chess } from 'chess.js';
+import { useEffect, useRef } from 'react';
 import { AppLink } from './AppLink';
 import { Button } from './Primitives';
 export function PlayResult({ session, resigned, conversionRefreshFailed,
@@ -10,8 +11,10 @@ export function PlayResult({ session, resigned, conversionRefreshFailed,
   bots: BotRead[]; retryConversion: () => void; serverResult: string | null; chess: Chess;
   onNavigate?: (path: string) => void; canStartNewGame: boolean; newGame: () => void; playAgain: () => void; starting: boolean;
 }) {
+  const result = useRef<HTMLDivElement>(null);
+  useEffect(() => { result.current?.focus(); }, [session.id]);
   return <div data-testid="game-result" className="play-result">
-    <div className="play-result__text" role="status">
+    <div ref={result} tabIndex={-1} className="play-result__text" role="status">
     {session.sparring ? <section aria-label="Conversion result">
       {conversionRefreshFailed && <Button type="button" onClick={() => void refreshConversionResult(session.id)}>Show result</Button>}
       {!conversionRefreshing && !conversionRefreshFailed && <p>{session.sparring.outcome === 'win' ? 'You win.'
