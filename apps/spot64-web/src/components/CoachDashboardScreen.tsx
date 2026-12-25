@@ -70,7 +70,7 @@ function StudentList({ students, onOpen }: { students: CoachStudentSummary[]; on
   </Panel>;
 }
 
-function StudentSkills({ student }: { student: CoachStudentSummary }) {
+function StudentSkills({ student, provisional }: { student: CoachStudentSummary; provisional: boolean }) {
   return <Panel title="Skills">
     <MistakeCounts report={student.patterns} />
     <OtherSkills skills={student.skills} counted={tooFewGames(student.patterns) ? [] : student.patterns.recent_mistakes.map(mistake => mistake.concept)} />
@@ -78,7 +78,7 @@ function StudentSkills({ student }: { student: CoachStudentSummary }) {
       <CountingRules />
       <p>Before and after compares games played before and after the student first practised the mistake.</p>
       <p>Bot results compare the last five games with the five before at the same bot level and clock.</p>
-      {student.patterns.provisional.length > 0 ? <ProvisionalRule /> : null}
+      {provisional ? <ProvisionalRule /> : null}
     </Rules>
   </Panel>;
 }
@@ -116,7 +116,8 @@ function StudentView({ coachId, student, onBack, onGone, onNavigate }: {
   const failed = error ? <div role="alert"><p>{error}</p><Button onClick={() => setRequest(value => value + 1)}>Try again</Button></div> : null;
   return <>
     <div className="working-actions"><Button onClick={onBack}>Back to all students</Button></div>
-    <StudentSkills student={student} />
+    <StudentSkills student={student} provisional={student.patterns.provisional.length > 0 ||
+      Boolean(detail?.recurrence.patterns.some(pattern => pattern.provisional))} />
     <PatternCard report={student.patterns} owner={false} onNavigate={onNavigate} />
     <Panel title="Ratings"><StrengthSummary strength={student.strength} forCoach /></Panel>
     <Panel title="Before and after practice" className="pattern-progress">

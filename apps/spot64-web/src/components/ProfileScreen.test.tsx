@@ -83,7 +83,11 @@ describe('Your progress', () => {
     render(<ProfileScreen onNavigate={onNavigate} />);
     const region = await screen.findByRole('region', { name: 'Your most frequent mistake' });
     expect(within(region).getByText('Pin (provisional)')).toBeVisible();
-    expect(screen.getByText('How this works').closest('details')).toHaveTextContent('passed Spot64’s accuracy check');
+    const notes = screen.getAllByText(/hasn’t passed Spot64’s accuracy check/);
+    expect(notes).toHaveLength(1);
+    const rules = notes[0].closest('details');
+    expect(rules).toHaveTextContent('How this works');
+    expect(rules).not.toHaveAttribute('open');
     fireEvent.click(within(region).getByRole('button', { name: 'Practise' }));
     await vi.waitFor(() => expect(onNavigate).toHaveBeenCalledWith('/puzzles?lesson=lesson&game=game'));
   });

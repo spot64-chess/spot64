@@ -49,11 +49,12 @@ describe('Today', () => {
   it('opens the matching game, lesson, puzzle and progress in order', async () => {
     vi.mocked(ApiClient.getPuzzleMistakes).mockResolvedValueOnce({ ...mistakes, has_more: true })
       .mockResolvedValueOnce({ ...mistakes, offset: 20, items: [{ lesson_id: 'lesson', game_id: 'earlier-game', ply: 1,
-        diagnosis: 'tactics.pin', attempts_remaining: 2, provisional: false }] });
+        diagnosis: 'tactics.pin', attempts_remaining: 2, provisional: true }] });
     vi.mocked(ApiClient.getGameReview).mockResolvedValue({ moves: [{ ply: 1, san: 'e4' }] } as GameReviewRead);
     const navigate = vi.fn();
     render(<TodayScreen onNavigate={navigate} />);
-    await screen.findByText('Find a better move than 1. e4.');
+    await screen.findByText('Find a better move than 1. e4 (provisional).');
+    expect(screen.getByText('How this works').closest('details')).not.toHaveAttribute('open');
     const [gameRow, lesson, puzzle, progress] = screen.getAllByRole('listitem');
     expect(within(gameRow).getByRole('link', { name: 'Review' })).toHaveAttribute('href', '/games/game-1/analysis');
     expect(gameRow.querySelector('a .board-picture')).not.toBeNull();

@@ -10,6 +10,7 @@ import { gamePlayers, resultText } from './gameLabel';
 import { Column } from './Layout';
 import { Button, LoadingLine } from './Primitives';
 import { puzzleRatingText } from './puzzleRating';
+import { mistakeName, ProvisionalNote } from './provisional';
 import './TodayProgress.css';
 
 interface TodayLine {
@@ -17,6 +18,7 @@ interface TodayLine {
   text: ReactNode;
   action: string;
   path: string;
+  provisional?: boolean;
 }
 
 interface TodayData {
@@ -61,7 +63,9 @@ async function nextLesson(): Promise<TodayLine | null> {
   const review = await ApiClient.getGameReview(lesson.game_id);
   const move = review.moves.find(move => move.ply === lesson.ply);
   const query = new URLSearchParams({ lesson: lesson.lesson_id, game: lesson.game_id });
-  return { title: 'Today’s lesson', text: move ? `Find a better move than ${Math.ceil(move.ply / 2)}${move.ply % 2 ? '.' : '…'} ${move.san}.` : 'Find a better move.', action: 'Practise', path: `/puzzles?${query}` };
+  const label = move ? mistakeName(`${Math.ceil(move.ply / 2)}${move.ply % 2 ? '.' : '…'} ${move.san}`, lesson.provisional) : null;
+  return { title: 'Today’s lesson', text: label ? `Find a better move than ${label}.` : 'Find a better move.',
+    action: 'Practise', path: `/puzzles?${query}`, provisional: Boolean(label && lesson.provisional) };
 }
 
 async function loadToday(): Promise<TodayData> {
@@ -134,7 +138,7 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
         </AppLink>
       </li>
       {data.lines.map(line => <li key={line.title}>
-        <div><h2>{line.title}</h2>{line.text ? <p>{line.text}</p> : null}</div>
+        <div><h2>{line.title}</h2>{line.text ? <p>{line.text}</p> : null}{line.provisional ? <ProvisionalNote /> : null}</div>
         {data.startPuzzle && line.path === '/puzzles' ? <Button disabled={starting} onClick={() => void solve()}>{line.action}</Button>
           : <AppLink className="btn" path={line.path} onNavigate={onNavigate}>{line.action}</AppLink>}
       </li>)}

@@ -131,7 +131,7 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
   }, [reports]);
   const empty = reports && !reports.errors.length && !hasFigures(reports);
   return <Column className="profile-screen" data-testid="profile-screen">
-    <header><h1>Your progress</h1>{reports && !empty ? <AppLink path="/" onNavigate={onNavigate}>Today</AppLink> : null}</header>
+    <header><h1>Your progress</h1></header>
     {!reports ? <LoadingLine>Loading your progress…</LoadingLine> : empty
       ? <EmptyState title="Not enough games yet" action={<AppLink className="btn btn--primary progress-play" path="/play" onNavigate={onNavigate}>Play a game</AppLink>}>{null}</EmptyState>
       : <section className="progress-overview" aria-label="Progress summary">
