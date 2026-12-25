@@ -119,10 +119,10 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
         if (cancelled) return;
         if (mode === 'safe_or_blunder' && session.lessons.some(
           lesson => session.move_choices[lesson.lesson_id]?.length !== 2,
-        )) throw new Error('The server did not supply two drill choices');
+        )) throw new Error('Could not find two choices for this drill');
         if (session.lessons.some(
           lesson => typeof session.attempts_used[lesson.lesson_id] !== 'number',
-        )) throw new Error('The server did not supply lesson attempt counts');
+        )) throw new Error('Could not read how many tries this lesson gives you');
         if (!session.lessons.length) {
           // The games only choose the next step, so Train opens without them.
           const games = await ApiClient.getPlayerGames(getOrCreatePlayerId()).catch(() => null);

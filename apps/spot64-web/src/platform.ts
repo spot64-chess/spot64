@@ -184,10 +184,14 @@ export interface UpdateStatus {
 export const browserUpdateStatus: UpdateStatus = {
   revision: 0, state: 'unavailable', installedVersion: 'Browser version', availableVersion: null,
   percent: null, lastChecked: null, checkAutomatically: false, preview: false,
-  reason: 'In-app updates are available in the Spot64 desktop app. Your browser uses the version served by your Spot64 server.',
+  reason: 'In-app updates are available in the Spot64 desktop app.',
   downloadUrl: 'https://github.com/spot64-chess/spot64/releases/latest',
   releaseNotesUrl: 'https://github.com/spot64-chess/spot64/releases/latest',
 };
+
+export function subscribeDesktopMenu(onRoute: (route: string) => void): Promise<UnlistenFn> {
+  return listen<string>('spot64-menu-route', event => onRoute(event.payload));
+}
 
 export async function updateStatus(): Promise<UpdateStatus> {
   return isDesktop() ? invoke<UpdateStatus>('update_status') : browserUpdateStatus;
@@ -241,6 +245,14 @@ export async function checkUpdates(): Promise<UpdateStatus> {
 
 export async function downloadUpdate(): Promise<UpdateStatus> {
   return isDesktop() ? invoke<UpdateStatus>('download_update') : browserUpdateStatus;
+}
+
+export async function cancelUpdateDownload(): Promise<UpdateStatus> {
+  return isDesktop() ? invoke<UpdateStatus>('cancel_update_download') : browserUpdateStatus;
+}
+
+export async function retryUpdate(): Promise<UpdateStatus> {
+  return isDesktop() ? invoke<UpdateStatus>('retry_update') : browserUpdateStatus;
 }
 
 export async function restartToUpdate(): Promise<UpdateStatus> {

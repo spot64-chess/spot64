@@ -33,7 +33,9 @@ You start on **Play**, without giving a name. Later visits open **Today**, unles
 
 Find **Today**, **Play**, **Review**, **Train**, **Puzzles** and **Settings** on the left or along the bottom. Choose **Expand sidebar** for names or **Collapse sidebar** for icons. Close an overlay with Escape, a click outside or a navigation choice. Wide windows remember your choice. If a screen fails, choose **Reload screen**.
 
-Close the desktop window to quit. On Mac, use ⌘Q or quit from the Dock too. On Linux, **Spot64 → Quit Spot64** is greyed out. A second launch brings the existing window forward.
+The desktop window opens in the centre the first time. After that, it opens at its last size and place. If you unplug a display, it fits on one that is still connected. A second launch brings the same window forward.
+
+Use **Spot64 → Settings…** (⌘,) on a Mac or **File → Settings** on Windows and Linux. **View** changes the zoom or opens full screen. **Help** opens this guide or feedback. Close the window to quit, or choose **Quit Spot64** under **Spot64** on a Mac or **File** on Windows and Linux.
 
 ## Today
 
@@ -275,15 +277,15 @@ Use **Import a puzzle file → Choose a file…** for a compressed `.csv.zst` fi
 
 #### Endgame tables
 
-You get exact results for up to four pieces. In the desktop app, choose **Download five-piece tables** for five-piece endings. After **Cancel**, choose it again to get the rest. Settings shows how much remains.
+You get exact results for up to four pieces. In the desktop app, **Review** and the Analysis board offer the rest when you reach a five-piece ending. Choose **Download**, or **Not now** to stop seeing the offer. You can also choose **Download five-piece tables** here. After **Cancel**, choose it again to get the rest. Settings shows how much remains.
 
 **Remove five-piece tables** frees space after you confirm. The included tables stay. Drills that need the five-piece tables pause until you download them again. A reset or player deletion does not remove the download. See [how to add tables to a browser copy](endgame-tables.md#install-and-remove-the-five-piece-set).
 
 #### Updates
 
-In the desktop app, open **Updates → Check for updates**. On a Mac, **Check for Updates…** is in the Spot64 menu. On Windows and Linux, it is in the Help menu.
+A dot by **Settings** tells you there is an update. Open **Updates** and choose **Update** to download it. You can **Cancel**, or leave and come back. Choose **Try again** if it fails. Choose **Restart to update** when it is ready. Spot64 never downloads an update or restarts by itself.
 
-**Automatically check for updates** starts on and downloads signed updates for you. With it off, choose **Check for updates** and **Download** yourself. Check progress here. Choose **Retry** if it fails. Choose **Restart to update** when ready. Spot64 never restarts by itself.
+**Automatically check for updates** starts on. To check now, choose **Check for updates…** in the **Spot64** menu on a Mac or in the **File** menu on Windows and Linux. The updates row has the same button when no update is waiting.
 
 **Get Preview builds** starts off. Preview brings changes sooner. Spot64 tests Stable releases on every platform. Changing this choice checks for an update. Turning Preview off keeps your version until a newer Stable release arrives. Keep your own [backup](#back-up) as well as Spot64's.
 

@@ -16,7 +16,7 @@ The unified desktop app opens Spot64 in one window, without a browser tab. It bu
 
 See [Open an unsigned installer safely](#open-an-unsigned-installer-safely) before the first launch on macOS or Windows.
 
-The desktop app includes signed in-app updates: **Settings → Downloads → Updates** checks GitHub Releases, downloads in the background by default, and waits for **Restart to update**. It never restarts automatically. Linux `.deb` installs do not check for updates; the panel links to the release download instead. See the [updates guide](user-guide.md#updates).
+The desktop app checks for signed updates. In **Settings → Downloads**, choose **Update** to download, then **Restart to update** to install. Linux `.deb` installs link to the release download instead. See the [updates guide](user-guide.md#updates).
 
 ## Open an unsigned installer safely
 

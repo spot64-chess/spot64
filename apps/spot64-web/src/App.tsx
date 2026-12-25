@@ -10,7 +10,7 @@ import { clearActivePlayerId, ensureActivePlayer, getStoredPlayerId, isSavedPlay
 import { BrandMark } from './components/BrandMark';
 import './components/Study.css';
 import { Button, EmptyState, LoadingLine, StatusLine } from './components/Primitives';
-import { isDesktop } from './platform';
+import { isDesktop, subscribeDesktopMenu } from './platform';
 import { BoardChromeContext, type BoardChrome } from './boardChrome';
 import './components/WorkingScreens.css';
 import { initializeAppearance } from './appearance';
@@ -300,13 +300,28 @@ function App() {
 
   const navigate = useCallback((nextPathname: string) => {
     if (drawerWasOpen.current) dismissDrawer('main');
-    // A link to the same page with a different query (Coach's open student) still navigates.
-    if (nextPathname === window.location.pathname + window.location.search) return;
+    // Queries and bookmarks can open a specific action without changing the screen.
+    if (nextPathname === window.location.pathname + window.location.search + window.location.hash) return;
     if (nextPathname !== '/play') setActivePlaySession(null);
     window.history.pushState({}, '', nextPathname);
     setPathname(window.location.pathname);
     setSearch(window.location.search);
   }, [dismissDrawer]);
+  useEffect(() => {
+    if (!isDesktop()) return;
+    let stopped = false;
+    let unlisten: (() => void) | undefined;
+    void subscribeDesktopMenu(route => {
+      if (stopped) return;
+      navigate(route);
+      if (window.location.hash) window.dispatchEvent(new Event('hashchange'));
+    }).then(stop => {
+      if (stopped) stop(); else unlisten = stop;
+    }, error => {
+      if (!stopped) console.error('Could not listen for desktop menu actions', error);
+    });
+    return () => { stopped = true; unlisten?.(); };
+  }, [navigate]);
   const clearDeletedGames = (ids: string[]) => {
     const deleted = new Set(ids);
     setActiveAnalysisGameId(current => current && deleted.has(current) ? undefined : current);

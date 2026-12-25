@@ -222,7 +222,7 @@ def assert_trace(records: list[dict[str, object]], mode: str) -> None:
     if mode == "observe":
         terminal = states[-1]
         expected_text = {
-            "failed": "Update failed.",
+            "failed": "Could not check for updates. Check your connection.",
             "upToDate": "Spot64 is up to date.",
         }
         assert terminal["state"] in expected_text, states
@@ -242,7 +242,13 @@ def assert_trace(records: list[dict[str, object]], mode: str) -> None:
             ("terminal", expected_text[terminal["state"]], terminal["revision"]),
         ], records
         return
-    assert any(row["state"] == "downloading" for row in states), states
+    download_click = next(
+        (index for index, row in enumerate(records) if row.get("event") == "download-click"), None
+    )
+    assert download_click is not None, records
+    assert any(row.get("state") == "available" for row in records[:download_click]), records
+    assert not any(row.get("state") == "downloading" for row in records[:download_click]), records
+    assert any(row.get("state") == "downloading" for row in records[download_click:]), records
     if mode == "reject":
         assert states[-1]["state"] == "failed", states
         assert "signature" in str(states[-1].get("reason", "")).lower(), states
@@ -428,7 +434,9 @@ def check_metadata_recovery(
         terminal = result["states"][-1]
         assert terminal["state"] == expected, result
         if expected == "failed":
-            assert "retry" in str(terminal.get("reason", "")).lower(), terminal
+            assert (
+                terminal.get("reason") == "Could not check for updates. Check your connection."
+            ), terminal
         else:
             assert terminal["reason"] is None, terminal
         assert digest(binary) == before, "Metadata check changed the installed app"

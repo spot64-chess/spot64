@@ -7,7 +7,7 @@ import { UpdateAbout, UpdatesPanel, UpdatesProvider, useUpdateAvailable } from '
 vi.mock('../platform', async (original) => ({
   ...await original<typeof platform>(),
   isDesktop: vi.fn(() => true), updateStatus: vi.fn(), subscribeUpdateStatus: vi.fn(),
-  checkUpdates: vi.fn(), downloadUpdate: vi.fn(), restartToUpdate: vi.fn(), setCheckAutomatically: vi.fn(), setPreviewUpdates: vi.fn(), openReleaseUrl: vi.fn(),
+  checkUpdates: vi.fn(), downloadUpdate: vi.fn(), cancelUpdateDownload: vi.fn(), retryUpdate: vi.fn(), restartToUpdate: vi.fn(), setCheckAutomatically: vi.fn(), setPreviewUpdates: vi.fn(), openReleaseUrl: vi.fn(),
 }));
 const base: UpdateStatus = {
   revision: 0, state: 'idle', installedVersion: '0.6.1', availableVersion: '0.6.2', percent: null,
@@ -32,6 +32,8 @@ beforeEach(() => {
   });
   vi.mocked(platform.checkUpdates).mockResolvedValue(base);
   vi.mocked(platform.downloadUpdate).mockResolvedValue(base);
+  vi.mocked(platform.cancelUpdateDownload).mockResolvedValue(base);
+  vi.mocked(platform.retryUpdate).mockResolvedValue(base);
   vi.mocked(platform.restartToUpdate).mockResolvedValue(base);
   vi.mocked(platform.setCheckAutomatically).mockImplementation(async (enabled) => ({ ...initialStatus, checkAutomatically: enabled, revision: 1 }));
   vi.mocked(platform.setPreviewUpdates).mockImplementation(async (enabled) => ({ ...initialStatus, preview: enabled, revision: 1 }));
@@ -43,11 +45,11 @@ function renderUpdates() {
 
 describe('Updates', () => {
   it.each([
-    ['idle', 'Ready to check for updates.'], ['checking', 'Checking for updates…'],
-    ['upToDate', 'Spot64 is up to date.'], ['available', 'Version 0.6.2 is available.'],
-    ['downloading', 'Downloading 0.6.2 · 42%'],
-    ['ready', 'Version 0.6.2 is ready. Restart when you are ready to update.'],
-    ['installing', 'Installing update and restarting…'], ['failed', 'Update failed.'],
+    ['idle', 'Ready to check for updates.'],
+    ['upToDate', 'Spot64 is up to date.'], ['available', 'Version 0.6.2 is ready to download.'],
+    ['downloading', 'Downloading the update · 42%'],
+    ['ready', 'Version 0.6.2 is ready to install.'],
+    ['installing', 'Updating Spot64…'], ['failed', 'Could not update Spot64.'],
     ['unavailable', 'Download a new copy to update.'],
   ] as const)('renders %s state', async (state, text) => {
     initialStatus = { ...base, state, percent: 42 };
@@ -71,7 +73,7 @@ describe('Updates', () => {
     initialStatus = { ...base, checkAutomatically: false };
     renderUpdates();
     const toggle = await screen.findByRole('checkbox', { name: 'Automatically check for updates' });
-    expect(toggle).toHaveAccessibleDescription('When this is on, Spot64 downloads updates by itself. You choose when to restart.');
+    expect(toggle).toHaveAccessibleDescription('Looks for updates. You choose when to download.');
     await waitFor(() => expect(toggle).toBeEnabled());
     expect(toggle).not.toBeChecked();
     fireEvent.click(toggle);
@@ -99,8 +101,8 @@ describe('Updates', () => {
     expect(screen.queryByRole('button', { name: 'Restart to update' })).not.toBeInTheDocument();
   });
   it.each([
-    ['available', 'Download', 'downloadUpdate'], ['ready', 'Restart to update', 'restartToUpdate'],
-    ['failed', 'Retry', 'checkUpdates'],
+    ['available', 'Update', 'downloadUpdate'], ['ready', 'Restart to update', 'restartToUpdate'],
+    ['failed', 'Try again', 'retryUpdate'],
   ] as const)('invokes the explicit %s action', async (state, name, command) => {
     initialStatus = { ...base, state, checkAutomatically: false };
     renderUpdates();
@@ -163,7 +165,7 @@ describe('Updates', () => {
     renderUpdates();
     const link = await screen.findByRole('link', { name: 'Read release notes' });
     fireEvent.click(link);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Cannot open release link');
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't open the release information.");
     expect(link).toHaveAttribute('href', base.releaseNotesUrl);
   });
   it.each(['Read release notes', 'Download Spot64'])('keeps normal browser %s navigation without invoking the shell', (name) => {
@@ -201,7 +203,7 @@ describe('Updates', () => {
     fireEvent.click(check);
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent("Couldn't check for updates.");
-    expect(alert).toHaveTextContent('Network unavailable');
+    expect(within(screen.getByRole('group', { name: 'Updates' })).getAllByRole('button')).toEqual([screen.getByRole('button', { name: 'Try again' })]);
   });
   it('names a failed setting save as a setting, not as an update', async () => {
     vi.mocked(platform.setPreviewUpdates).mockRejectedValueOnce(new Error('Cannot save the update preference'));
@@ -224,13 +226,22 @@ describe('Updates', () => {
     await act(async () => { pushStatus({ ...base, revision: 1, state: 'ready' }); });
     expect(vi.getTimerCount()).toBe(0);
   });
-  it('keeps pushed download and restart state in Settings without polling', async () => {
+  it('offers a checked update without downloading and can cancel an in-flight download', async () => {
+    const pending = Promise.withResolvers<UpdateStatus>();
+    vi.mocked(platform.downloadUpdate).mockReturnValueOnce(pending.promise);
+    vi.mocked(platform.cancelUpdateDownload).mockResolvedValueOnce({ ...base, revision: 3, state: 'available' });
     renderUpdates();
-    expect(platform.subscribeUpdateStatus).toHaveBeenCalledOnce();
-    await act(async () => { pushStatus({ ...base, revision: 1, state: 'downloading', percent: 42 }); });
+    await act(async () => { pushStatus({ ...base, revision: 1, state: 'available' }); });
+    expect(platform.downloadUpdate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /^Update$/ }));
+    await act(async () => { pushStatus({ ...base, revision: 2, state: 'downloading', percent: 42 }); });
     expect(screen.getByRole('progressbar', { name: 'Update download' })).toHaveAttribute('value', '42');
-    await act(async () => { pushStatus({ ...base, revision: 2, state: 'ready' }); });
-    expect(screen.getByText('Version 0.6.2 is ready. Restart when you are ready to update.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Restart to update' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(platform.cancelUpdateDownload).toHaveBeenCalledOnce());
+    await act(async () => { pending.resolve({ ...base, revision: 3, state: 'available' }); });
+    expect(screen.getByRole('button', { name: /^Update$/ })).toBeEnabled();
+    expect(platform.restartToUpdate).not.toHaveBeenCalled();
     expect(platform.subscribeUpdateStatus).toHaveBeenCalledOnce();
     expect(platform.updateStatus).not.toHaveBeenCalled();
   });
@@ -263,14 +274,16 @@ describe('Updates', () => {
     expect(screen.queryByText('Stale failure')).not.toBeInTheDocument();
     await act(async () => { pushStatus({ ...base, revision: 4, state: 'failed', reason: 'Download failed' }); });
     expect(screen.getByRole('alert')).toHaveTextContent('Download failed');
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(platform.updateStatus).not.toHaveBeenCalled();
   });
   it('surfaces subscription startup failure rather than silently polling', async () => {
     vi.mocked(platform.subscribeUpdateStatus).mockRejectedValueOnce(new Error('Listener unavailable'));
     renderUpdates();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Listener unavailable');
-    expect(platform.subscribeUpdateStatus).toHaveBeenCalledOnce();
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't read the update status.");
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('button', { name: 'Check for updates' })).toBeEnabled();
+    expect(platform.subscribeUpdateStatus).toHaveBeenCalledTimes(2);
     expect(platform.updateStatus).not.toHaveBeenCalled();
   });
 });

@@ -12,7 +12,7 @@ Desktop installers bundle Python and four engines, including Stockfish 11 for co
 
 ### Desktop first run and data
 
-Closing the window stops the desktop server and engines. A second launch focuses the existing window. Games survive relaunch in `spot64.db` under the OS app-data directory:
+Closing the window stops the desktop server and engines, and so does **Quit Spot64**. A second launch focuses the existing window. The window keeps its size, place, and whether it was maximised or full screen. Games survive relaunch in `spot64.db` under the OS app-data directory:
 
 - macOS: `~/Library/Application Support/org.spot64.desktop`
 - Windows: `%APPDATA%\org.spot64.desktop`
@@ -560,7 +560,7 @@ See [Endgame tables](endgame-tables.md) for the verification, fifty-move rule, d
 
 ### Updates
 
-**Automatically check for updates** is on by default. The app checks ten seconds after launch and every 24 hours while it stays open, and downloads signed updates in the background. Turn the box off to check only when you choose **Check for updates**, use the application menu or change the update channel; then use **Download** for an available version. You must always explicitly choose **Restart to update**, which stops the local server before installation and relaunch.
+**Automatically check for updates** is on by default. The app checks ten seconds after launch and every 24 hours while it stays open, but downloads nothing until the player chooses **Update**. Turn the box off to check only when you choose **Check for updates**, use the application menu or change the update channel. You must always explicitly choose **Restart to update**, which stops the local server before installation and relaunch.
 
 **Get Preview builds** is off by default. Stable builds are tested on every platform before release, usually every few weeks. Preview brings the newest features, usually every day or two. Your data is backed up before every update. Changing this choice checks the selected channel immediately. When you switch back to Stable, Spot64 stays on your installed Preview version until a newer Stable release is available. Both checkboxes are saved across launches.
 

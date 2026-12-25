@@ -16,6 +16,7 @@ class TableInstallation(BaseModel):
     complete: bool
     materials_covered: int
     materials_total: int
+    covered_materials: tuple[str, ...]
     files_on_disk: int
     bytes_on_disk: int
     rejected_files: tuple[str, ...]

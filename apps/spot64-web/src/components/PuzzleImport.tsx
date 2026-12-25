@@ -6,6 +6,7 @@ import { ApiClient, requestFailure } from '../api/client';
 import type { PuzzleImportStart, PuzzleImportState } from '../api/types';
 import { readProgress } from '../api/progress';
 import { Button, ProgressBar, SettingRow, StatusLine } from './Primitives';
+import './PuzzleImport.css';
 
 const idle: PuzzleImportState = { revision: 0, status: 'idle', phase: null, done: 0, total: null, unit: 'puzzles', bytes_per_second: null, error: null, summary: null };
 const activeJob = (state: PuzzleImportState) => state.status === 'running' || state.status === 'cancelling';

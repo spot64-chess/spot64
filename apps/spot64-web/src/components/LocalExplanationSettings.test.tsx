@@ -356,7 +356,7 @@ describe('Local explanation settings', () => {
     owner();
     fetchMock.mockResolvedValue(response({ mode: 'operator', model: 'managed' }));
     renderSettings();
-    await screen.findByText('The person who runs your Spot64 server chooses how explanations are worded.');
+    await screen.findByText('Whoever runs this copy of Spot64 chooses how explanations are worded.');
     expect(screen.getByRole('dialog')).toBeVisible();
     expect(within(screen.getByRole('dialog')).getAllByRole('button')).toEqual([
       screen.getByRole('button', { name: 'Close dialog' }),

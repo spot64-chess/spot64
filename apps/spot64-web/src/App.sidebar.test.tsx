@@ -10,6 +10,7 @@ import { isDesktop } from './platform';
 vi.mock('./platform', async importOriginal => ({
   ...await importOriginal<typeof PlatformModule>(),
   isDesktop: vi.fn(() => false),
+  subscribeDesktopMenu: async () => () => undefined,
 }));
 
 vi.mock('./components/TodayScreen', () => ({ TodayScreen: () => <h1>Today</h1> }));

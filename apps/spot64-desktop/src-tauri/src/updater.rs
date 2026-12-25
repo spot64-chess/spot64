@@ -1,13 +1,19 @@
 use serde::{Deserialize, Serialize};
 use std::{
     fs::{self, OpenOptions},
+    future::{poll_fn, Future},
     io::Write,
     path::{Path, PathBuf},
+    pin::pin,
     sync::{Arc, Mutex},
+    task::Poll,
     thread,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
-use tauri::{AppHandle, Emitter, Manager, Runtime};
+use tauri::{
+    async_runtime::{channel, Sender},
+    AppHandle, Emitter, Manager, Runtime,
+};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 const DOWNLOAD_URL: &str = "https://github.com/spot64-chess/spot64/releases/latest";
@@ -38,7 +44,7 @@ impl Phase {
             (Idle | UpToDate | Available | Failed, Checking)
                 | (Checking, UpToDate | Available | Failed)
                 | (Available | Failed, Downloading)
-                | (Downloading, Ready | Failed)
+                | (Downloading, Available | Ready | Failed)
                 | (Ready, Checking | Installing)
                 | (Installing, Failed)
         )
@@ -94,10 +100,6 @@ impl UpdateStatus {
             self.reason = None;
         }
         Ok(())
-    }
-
-    fn should_download(&self) -> bool {
-        self.check_automatically && self.state == Phase::Available
     }
 
     fn waiting_for_stable(&self) -> bool {
@@ -188,6 +190,7 @@ pub struct Controller<R: Runtime = tauri::Wry> {
     update: Option<Update>,
     // Only bytes returned by the plugin's signature-verifying download reach Ready.
     bytes: Option<Vec<u8>>,
+    cancel_download: Option<Sender<()>>,
 }
 
 pub type SharedUpdater = Arc<Mutex<Controller>>;
@@ -216,6 +219,7 @@ impl Controller {
             preferences,
             update: None,
             bytes: None,
+            cancel_download: None,
         }
     }
 }
@@ -300,6 +304,14 @@ impl<R: Runtime> Controller<R> {
         }
     }
 
+    fn cancelled(&mut self) {
+        self.status.percent = None;
+        self.status
+            .transition(Phase::Available)
+            .expect("download owns state");
+        self.publish();
+    }
+
     fn ready(&mut self, bytes: Vec<u8>) {
         self.bytes = Some(bytes);
         self.status.percent = Some(100);
@@ -366,22 +378,15 @@ async fn perform_check(app: AppHandle, preview: bool) -> Result<UpdateStatus, St
         Ok(updater) => updater.check().await,
         Err(error) => Err(error),
     };
-    let automatic = {
-        let mut state = shared.lock().map_err(|_| "Update state unavailable")?;
-        match result {
-            Ok(update) => state.checked(update),
-            Err(_) => {
-                state.status.last_checked = Some(now_ms());
-                state.failed("Cannot check for updates. Check your connection and retry.");
-            }
+    let mut state = shared.lock().map_err(|_| "Update state unavailable")?;
+    match result {
+        Ok(update) => state.checked(update),
+        Err(_) => {
+            state.status.last_checked = Some(now_ms());
+            state.failed("Could not check for updates. Check your connection.");
         }
-        state.status.should_download()
-    };
-    if automatic {
-        download(app, true).await
-    } else {
-        update_status(app)
     }
+    Ok(state.status.clone())
 }
 
 fn permitted_download(update: &Update) -> bool {
@@ -404,52 +409,72 @@ fn download_failure(error: &tauri_plugin_updater::Error) -> &'static str {
     use tauri_plugin_updater::Error;
     match error {
         Error::SignedVersionMismatch { .. } | Error::MissingSignedVersion => {
-            "The update signature does not authenticate the announced version. Retry or download Spot64 from GitHub."
+            "The update signature does not match this version."
         }
         Error::Minisign(_) | Error::Base64(_) | Error::SignatureUtf8(_) => {
-            "The update signature verification failed. Retry or download Spot64 from GitHub."
+            "Could not verify the update signature."
         }
-        _ => "The update download failed. Check your connection and retry.",
+        _ => "Could not download the update. Check your connection.",
     }
 }
 
 #[tauri::command]
-pub async fn download_update(app: AppHandle) -> Result<UpdateStatus, String> {
-    download(app, false).await
-}
-
-async fn download(app: AppHandle, automatic_only: bool) -> Result<UpdateStatus, String> {
-    crate::allow_update()?;
-    let shared = controller(&app);
-    let update = {
-        let mut state = shared.lock().map_err(|_| "Update state unavailable")?;
-        // Re-read the preference under the operation lock: switching off after
-        // a check's network response must not start a queued automatic download.
-        if automatic_only && !state.status.should_download() {
+pub async fn retry_update(app: AppHandle) -> Result<UpdateStatus, String> {
+    let download = {
+        let shared = controller(&app);
+        let state = shared.lock().map_err(|_| "Update state unavailable")?;
+        if state.status.state != Phase::Failed {
             return Ok(state.status.clone());
         }
+        state.update.is_some()
+    };
+    if download {
+        download_update(app).await
+    } else {
+        check_updates(app).await
+    }
+}
+
+#[tauri::command]
+pub fn cancel_update_download(app: AppHandle) -> Result<UpdateStatus, String> {
+    let shared = controller(&app);
+    let state = shared.lock().map_err(|_| "Update state unavailable")?;
+    if let Some(cancel) = &state.cancel_download {
+        let _ = cancel.try_send(());
+    }
+    Ok(state.status.clone())
+}
+
+#[tauri::command]
+pub async fn download_update(app: AppHandle) -> Result<UpdateStatus, String> {
+    crate::allow_update()?;
+    let shared = controller(&app);
+    let (update, mut cancelled) = {
+        let mut state = shared.lock().map_err(|_| "Update state unavailable")?;
         if state.update.is_none() || !matches!(state.status.state, Phase::Available | Phase::Failed)
         {
             return Ok(state.status.clone());
         }
+        let (cancel, cancelled) = channel(1);
+        state.cancel_download = Some(cancel);
         state.status.transition(Phase::Downloading)?;
         state.status.percent = Some(0);
         state.publish();
-        state.update.take().expect("update checked")
+        (state.update.take().expect("update checked"), cancelled)
     };
     if !permitted_download(&update) {
         let mut state = shared.lock().map_err(|_| "Update state unavailable")?;
         state.update = Some(update);
-        state.failed(
-            "The update download address is not secure. Download Spot64 from GitHub instead.",
-        );
-        drop(state);
-        return update_status(app);
+        state.cancel_download = None;
+        state.failed("Could not open the update download.");
+        return Ok(state.status.clone());
     }
     let progress = shared.clone();
     let mut received = 0_u64;
-    let result = update
-        .download(
+    let result = {
+        // The plugin holds partial bytes only in this future. Dropping it
+        // stops the transfer without writing or installing anything.
+        let mut download = pin!(update.download(
             move |count, total| {
                 received = received.saturating_add(count as u64);
                 if let Ok(mut state) = progress.lock() {
@@ -457,17 +482,28 @@ async fn download(app: AppHandle, automatic_only: bool) -> Result<UpdateStatus, 
                 }
             },
             || {},
-        )
-        .await;
-    {
-        let mut state = shared.lock().map_err(|_| "Update state unavailable")?;
-        state.update = Some(update);
-        match result {
-            Ok(bytes) => state.ready(bytes),
-            Err(error) => state.failed(download_failure(&error)),
-        }
+        ));
+        let mut cancel = pin!(cancelled.recv());
+        poll_fn(|cx| {
+            if cancel.as_mut().poll(cx).is_ready() {
+                Poll::Ready(None)
+            } else {
+                download.as_mut().poll(cx).map(Some)
+            }
+        })
+        .await
+    };
+    let mut state = shared.lock().map_err(|_| "Update state unavailable")?;
+    state.cancel_download = None;
+    state.update = Some(update);
+    match result {
+        // A cancellation racing the last chunk still wins until Ready is published.
+        _ if cancelled.try_recv().is_ok() => state.cancelled(),
+        None => state.cancelled(),
+        Some(Ok(bytes)) => state.ready(bytes),
+        Some(Err(error)) => state.failed(download_failure(&error)),
     }
-    update_status(app)
+    Ok(state.status.clone())
 }
 
 #[tauri::command]
@@ -477,11 +513,8 @@ pub async fn set_check_automatically(
 ) -> Result<UpdateStatus, String> {
     crate::allow_update()?;
     let shared = controller(&app);
-    let automatic = {
-        let mut state = shared.lock().map_err(|_| "Update state unavailable")?;
-        if state.status.state == Phase::Unavailable {
-            return Ok(state.status.clone());
-        }
+    let mut state = shared.lock().map_err(|_| "Update state unavailable")?;
+    if state.status.state != Phase::Unavailable {
         save_preferences(
             &state.preferences,
             Preferences {
@@ -491,13 +524,8 @@ pub async fn set_check_automatically(
         )?;
         state.status.check_automatically = enabled;
         state.publish();
-        state.status.should_download()
-    };
-    if automatic {
-        download(app, true).await
-    } else {
-        update_status(app)
     }
+    Ok(state.status.clone())
 }
 
 #[tauri::command]
@@ -567,9 +595,9 @@ pub async fn restart_to_update(app: AppHandle) -> Result<UpdateStatus, String> {
         .await;
         let recovered = matches!(recovery, Ok(Ok(_)));
         let reason = if recovered {
-            "Update installation failed. Your server has restarted; retry the update check."
+            "Could not install the update."
         } else {
-            "Update installation failed and the server could not restart. Restart Spot64 to recover."
+            "Could not install the update. Close and reopen Spot64."
         };
         shared
             .lock()
@@ -727,6 +755,7 @@ mod tests {
             preferences: PathBuf::new(),
             update: None,
             bytes: None,
+            cancel_download: None,
         }
     }
 
@@ -821,6 +850,7 @@ mod tests {
             (Available, Downloading),
             (Ready, Checking),
             (Failed, Downloading),
+            (Downloading, Available),
             (Downloading, Ready),
             (Downloading, Failed),
             (Ready, Installing),
@@ -847,37 +877,27 @@ mod tests {
     }
 
     #[test]
-    fn enabling_automatic_checks_downloads_an_existing_offer_but_disabling_during_check_does_not() {
-        let mut available = state(Phase::Available);
-        available.check_automatically = false;
-        assert!(!available.should_download());
-        available.check_automatically = true;
-        assert!(available.should_download());
-        assert_eq!(available.state, Phase::Available);
-        let mut checking = state(Phase::Checking);
-        checking.check_automatically = false;
-        checking.transition(Phase::Available).unwrap();
-        assert!(!checking.should_download());
+    fn scheduled_checks_do_not_override_a_saved_opt_out() {
+        let mut updater = controller(Phase::Idle);
+        updater.status.check_automatically = false;
+        assert!(!updater.begin_check(CheckSource::Scheduled));
+        assert_eq!(updater.status.state, Phase::Idle);
+        assert!(updater.begin_check(CheckSource::Manual));
+        updater.checked(None);
+        updater.status.check_automatically = true;
+        assert!(updater.begin_check(CheckSource::Scheduled));
     }
 
     #[test]
-    fn automatic_download_never_means_automatic_install() {
-        for phase in [
-            Phase::Idle,
-            Phase::Checking,
-            Phase::UpToDate,
-            Phase::Available,
-            Phase::Downloading,
-            Phase::Ready,
-            Phase::Installing,
-            Phase::Failed,
-            Phase::Unavailable,
-        ] {
-            let mut status = state(phase);
-            assert_eq!(status.should_download(), phase == Phase::Available);
-            status.check_automatically = false;
-            assert!(!status.should_download());
-        }
+    fn cancellation_keeps_the_offer_without_download_progress_or_verified_bytes() {
+        let mut updater = controller(Phase::Downloading);
+        updater.status.available_version = Some("0.6.2".to_owned());
+        updater.progress(4, Some(10));
+        updater.cancelled();
+        assert_eq!(updater.status.state, Phase::Available);
+        assert_eq!(updater.status.available_version.as_deref(), Some("0.6.2"));
+        assert_eq!(updater.status.percent, None);
+        assert!(updater.bytes.is_none());
     }
 
     #[test]

@@ -9,7 +9,7 @@ const url = '/v1/app/endgame-tables';
 const initial: EndgameTableState = {
   revision: 1, status: 'idle', files_done: 0, files_total: 220, bytes_done: 0, bytes_total: 979_000_000,
   bytes_per_second: null, error: null, error_code: null, installed: {
-    complete: false, materials_covered: 0, materials_total: 110, files_on_disk: 0, bytes_on_disk: 0, rejected_files: [],
+    complete: false, materials_covered: 0, materials_total: 110, covered_materials: [], files_on_disk: 0, bytes_on_disk: 0, rejected_files: [],
   },
 };
 const partial: EndgameTableState = {
@@ -47,7 +47,7 @@ it('downloads only on demand, shows streamed progress, and can resume after canc
     .mockResolvedValueOnce(new Response(new ReadableStream({ start(controller) { stream = controller; send(next); } })))
     .mockResolvedValueOnce(Response.json({ ...next, revision: 4, status: 'cancelling' }));
   render(<EndgameTablesPanel />);
-  await screen.findByText('934 MiB. No games are sent.');
+  await screen.findByText('979 MB. No games are sent.');
   const start = screen.getByRole('button', { name: 'Download five-piece tables' });
   expect(apiFetch).toHaveBeenCalledTimes(1);
   fireEvent.click(start);
@@ -59,7 +59,7 @@ it('downloads only on demand, shows streamed progress, and can resume after canc
   await screen.findByText('Cancelling…');
   await act(async () => send({ ...partial, revision: 5 }));
   expect(screen.getByRole('button', { name: 'Download five-piece tables' })).toBeVisible();
-  expect(screen.getByRole('status')).toHaveTextContent('Download cancelled. Download again to get the remaining 915 MiB. No games are sent.');
+  expect(screen.getByRole('status')).toHaveTextContent('Download cancelled. Download again to get the remaining 959 MB. No games are sent.');
 });
 
 it('keeps files when confirmation is dismissed and removes them only after confirmation', async () => {
@@ -74,7 +74,7 @@ it('keeps files when confirmation is dismissed and removes them only after confi
   fireEvent.click(remove);
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove tables' }));
   expect(apiFetch).toHaveBeenCalledWith(url + '/files', { method: 'DELETE' });
-  expect(await screen.findByText('934 MiB. No games are sent.')).toBeVisible();
+  expect(await screen.findByText('979 MB. No games are sent.')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Remove five-piece tables' })).toBeDisabled();
 });
 
@@ -87,7 +87,7 @@ it('shows a worker’s free-space refusal and allows another download', async ()
       error_code: 'endgame_table_space',
     })));
   render(<EndgameTablesPanel />);
-  await screen.findByText('934 MiB. No games are sent.');
+  await screen.findByText('979 MB. No games are sent.');
   fireEvent.click(screen.getByRole('button', { name: 'Download five-piece tables' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Free some disk space and try again.');
   expect(screen.getByRole('button', { name: 'Download five-piece tables' })).toBeEnabled();

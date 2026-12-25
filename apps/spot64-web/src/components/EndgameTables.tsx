@@ -16,24 +16,16 @@ const actions = {
   remove: { method: 'DELETE', path: '/files', label: 'remove the five-piece tables' },
 } as const;
 
-function DesktopEndgameTables() {
+export function useEndgameTables() {
   const [state, setState] = useState<EndgameTableState | null>(null);
   const latest = useRef<EndgameTableState | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [connectionError, setConnectionError] = useState<unknown>(null);
   const [actionError, setActionError] = useState<unknown>(null);
   const [pending, setPending] = useState(false);
-  const [confirmRemove, setConfirmRemove] = useState(false);
   const busy = useRef(false);
   const stream = useRef<AbortController | null>(null);
   const mounted = useRef(false);
-  const controls = useRef<HTMLDivElement>(null);
-  const cancelButton = useRef<HTMLButtonElement>(null);
-  const statusLine = useRef<HTMLParagraphElement>(null);
-  const downloadButton = useRef<HTMLButtonElement>(null);
-  const removeButton = useRef<HTMLButtonElement>(null);
-  const pendingFocus = useRef(false);
-  const restoreRemoveFocus = useRef(false);
 
   const accept = useCallback((next: EndgameTableState) => {
     if (!mounted.current || (latest.current && next.revision <= latest.current.revision)) return;
@@ -72,6 +64,46 @@ function DesktopEndgameTables() {
 
   const running = active(state);
   const status = state?.status;
+
+  async function act(action: keyof typeof actions, accepted?: () => void) {
+    if (busy.current || (action === 'cancel' ? status !== 'running' : running)) return;
+    busy.current = true;
+    setPending(true);
+    setActionError(null);
+    const { method, path, label } = actions[action];
+    try {
+      const response = await apiFetch(base() + path, { method });
+      if (!response.ok) {
+        if (mounted.current && (response.status === 409 || action === 'remove')) void connect();
+        throw await requestFailure(response, label);
+      }
+      const next = await response.json() as EndgameTableState;
+      if (!mounted.current) return;
+      accepted?.();
+      accept(next);
+      if (active(latest.current) && (action === 'download' || !stream.current)) void connect();
+    } catch (error) {
+      if (mounted.current) setActionError(error);
+    } finally {
+      busy.current = false;
+      if (mounted.current) setPending(false);
+    }
+  }
+
+  return { state, running, unavailable, connectionError, actionError, setActionError, pending, connect, act };
+}
+
+function DesktopEndgameTables() {
+  const { state, running, unavailable, connectionError, actionError, setActionError, pending, connect, act } = useEndgameTables();
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const controls = useRef<HTMLDivElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const statusLine = useRef<HTMLParagraphElement>(null);
+  const downloadButton = useRef<HTMLButtonElement>(null);
+  const removeButton = useRef<HTMLButtonElement>(null);
+  const pendingFocus = useRef(false);
+  const restoreRemoveFocus = useRef(false);
+  const status = state?.status;
   useEffect(() => {
     if (!pendingFocus.current) return;
     if (document.activeElement !== document.body && !controls.current?.contains(document.activeElement)) {
@@ -92,41 +124,22 @@ function DesktopEndgameTables() {
   }, [confirmRemove]);
 
   function closeConfirmation() {
-    if (!busy.current) {
+    if (!pending) {
       restoreRemoveFocus.current = true;
       setConfirmRemove(false);
     }
   }
 
-  async function act(action: keyof typeof actions) {
-    if (busy.current || (action === 'cancel' ? status !== 'running' : running)) return;
-    busy.current = true;
-    setPending(true);
-    setActionError(null);
-    const { method, path, label } = actions[action];
-    try {
-      const response = await apiFetch(base() + path, { method });
-      if (!response.ok) {
-        if (mounted.current && (response.status === 409 || action === 'remove')) void connect();
-        throw await requestFailure(response, label);
-      }
-      const next = await response.json() as EndgameTableState;
-      if (!mounted.current) return;
+  function change(action: keyof typeof actions) {
+    return act(action, () => {
       if (action === 'remove') setConfirmRemove(false);
       pendingFocus.current = true;
-      accept(next);
-      if (active(latest.current) && (action === 'download' || !stream.current)) void connect();
-    } catch (error) {
-      if (mounted.current) setActionError(error);
-    } finally {
-      busy.current = false;
-      if (mounted.current) setPending(false);
-    }
+    });
   }
 
   const installed = state?.installed;
-  const remaining = state ? Math.max(1, Math.round((state.bytes_total - state.bytes_done) / (1024 * 1024))) : 934;
-  const size = `${remaining} MiB${state?.bytes_done ? ' left' : ''}. No games are sent.`;
+  const remaining = state ? Math.max(1, Math.ceil((state.bytes_total - state.bytes_done) / 1_000_000)) : 980;
+  const size = `${remaining} MB${state?.bytes_done ? ' left' : ''}. No games are sent.`;
   let line: React.ReactNode = unavailable ? browserInfo : 'Checking your endgame tables…';
   let error = false;
   if (connectionError !== null) {
@@ -143,7 +156,7 @@ function DesktopEndgameTables() {
         : <>{errorNotice(new ApiRequestError(state.error ?? 'Download failed', 500, state.error_code), 'download the tables')} {size}</>;
       error = true;
     } else if (installed.complete) line = `Installed · ${megabytes(installed.bytes_on_disk)}.`;
-    else if (status === 'cancelled') line = `Download cancelled. Download again to get the remaining ${remaining} MiB. No games are sent.`;
+    else if (status === 'cancelled') line = `Download cancelled. Download again to get the remaining ${remaining} MB. No games are sent.`;
     else if (installed.rejected_files.length > 0) line = `Some files need replacing. ${size}`;
     else line = size;
   }
@@ -154,19 +167,19 @@ function DesktopEndgameTables() {
     } control={<div className="settings-download-action" ref={controls}>
       {running ? <>
         <progress aria-label="Downloading tables" aria-valuetext={state ? `${megabytes(state.bytes_done)} of ${megabytes(state.bytes_total)}` : undefined} value={state?.bytes_done} max={state?.bytes_total} />
-        <Button ref={cancelButton} aria-disabled={pending || status === 'cancelling'} onClick={() => void act('cancel')}>Cancel</Button>
+        <Button ref={cancelButton} aria-disabled={pending || status === 'cancelling'} onClick={() => void change('cancel')}>Cancel</Button>
       </> : connectionError !== null ? <Button onClick={() => void connect()}>Reconnect</Button>
-        : !unavailable && !installed?.complete ? <Button ref={downloadButton} disabled={!state} aria-disabled={pending} onClick={() => void act('download')}>Download five-piece tables</Button> : null}
+        : !unavailable && !installed?.complete ? <Button ref={downloadButton} disabled={!state} aria-disabled={pending} onClick={() => void change('download')}>Download five-piece tables</Button> : null}
     </div>} />
     <SettingRow title="Remove five-piece tables" note="Tables for up to four pieces stay." control={
       <Button ref={removeButton} disabled={!installed?.files_on_disk || running || pending} onClick={() => {
-        if (!busy.current) { setActionError(null); setConfirmRemove(true); }
+        if (!pending) { setActionError(null); setConfirmRemove(true); }
       }}>Remove five-piece tables</Button>
     }>
     {confirmRemove ? <Dialog open title="Remove five-piece tables?" description="The included tables for up to four pieces will stay." onClose={closeConfirmation} closeDisabled={pending}>
       <div className="settings-actions">
         <Button disabled={pending} onClick={closeConfirmation}>Keep tables</Button>
-        <Button variant="primary" disabled={pending || running} onClick={() => void act('remove')}>{pending ? 'Removing…' : 'Remove tables'}</Button>
+        <Button variant="primary" disabled={pending || running} onClick={() => void change('remove')}>{pending ? 'Removing…' : 'Remove tables'}</Button>
       </div>
       {actionError !== null ? <StatusLine kind="error">{errorNotice(actionError)}</StatusLine> : null}
     </Dialog> : null}

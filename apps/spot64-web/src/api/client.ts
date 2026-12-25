@@ -140,7 +140,7 @@ export type BotPlayUnavailableKind = 'missing_capability' | 'policy_mismatch' | 
 
 const BOT_PLAY_ADVICE: Record<BotPlayUnavailableKind, string> = {
   missing_capability: BOT_PLAY_UNAVAILABLE_MESSAGE,
-  policy_mismatch: 'This game was started under another bot ladder than the server plays now, so it cannot continue. Start a new game.',
+  policy_mismatch: 'This game uses an older set of bot levels. Start a new game.',
   elo_out_of_range: "The engine profile asks the engine for a strength it does not accept. Correct the profile's [ladder] elo values.",
 };
 
@@ -574,7 +574,7 @@ export class ApiClient {
       const body: unknown = await response.json().catch(() => null);
       const detail = body !== null && typeof body === 'object' && 'detail' in body ? body.detail : null;
       if (response.status === 409 && detail !== null && typeof detail === 'object' && 'code' in detail && detail.code === 'duplicate_game') {
-        if (!('game_id' in detail) || typeof detail.game_id !== 'string') throw new Error('The server did not name the saved copy of a duplicate game');
+        if (!('game_id' in detail) || typeof detail.game_id !== 'string') throw new Error('Could not find the saved copy of this game');
         throw new DuplicateGameError(detail.game_id);
       }
       throw await requestFailure(response, 'import your game', `Failed to create game: ${errorDetailText(body, response.statusText)}`, body);

@@ -162,6 +162,7 @@ const SCREENS: Screen[] = [
   { name: 'settings endgame tables confirmation', path: () => '/settings', open: async page => {
     await asDesktopApp(page);
     await page.reload();
+    await expect(page.getByRole('group', { name: 'Updates', exact: true }).getByRole('button', { name: 'Update', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Remove five-piece tables' }).click();
     await expect(page.getByRole('dialog', { name: 'Remove five-piece tables?' })).toBeVisible();
   } },
