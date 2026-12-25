@@ -138,8 +138,8 @@ function DesktopEndgameTables() {
   }
 
   const installed = state?.installed;
-  const remaining = state ? Math.max(1, Math.round((state.bytes_total - state.bytes_done) / (1024 * 1024))) : 934;
-  const size = `${remaining} MiB${state?.bytes_done ? ' left' : ''}. No games are sent.`;
+  const remaining = state ? Math.max(1, Math.ceil((state.bytes_total - state.bytes_done) / 1_000_000)) : 980;
+  const size = `${remaining} MB${state?.bytes_done ? ' left' : ''}. No games are sent.`;
   let line: React.ReactNode = unavailable ? browserInfo : 'Checking your endgame tables…';
   let error = false;
   if (connectionError !== null) {
@@ -156,7 +156,7 @@ function DesktopEndgameTables() {
         : <>{errorNotice(new ApiRequestError(state.error ?? 'Download failed', 500, state.error_code), 'download the tables')} {size}</>;
       error = true;
     } else if (installed.complete) line = `Installed · ${megabytes(installed.bytes_on_disk)}.`;
-    else if (status === 'cancelled') line = `Download cancelled. Download again to get the remaining ${remaining} MiB. No games are sent.`;
+    else if (status === 'cancelled') line = `Download cancelled. Download again to get the remaining ${remaining} MB. No games are sent.`;
     else if (installed.rejected_files.length > 0) line = `Some files need replacing. ${size}`;
     else line = size;
   }

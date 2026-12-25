@@ -6,8 +6,8 @@ Spot64 gives the exact result of a position with few pieces from Syzygy endgame 
 
 | Set | Materials | Files | Size | How Spot64 gets them |
 |---|---|---|---|---|
-| Three and four pieces | 35 | 70 | 4.1 MiB | Bundled with Spot64 |
-| Five pieces | 110 | 220 | 934 MiB | Optional desktop download or manual install |
+| Three and four pieces | 35 | 70 | 4.3 MB | Bundled with Spot64 |
+| Five pieces | 110 | 220 | 980 MB | Optional desktop download or manual install |
 
 Each material has a results file (`.rtbw`, win, draw or loss) and a distance file (`.rtbz`, plies to the next capture or pawn move). Both are needed: the distance is what applies the fifty-move rule.
 
