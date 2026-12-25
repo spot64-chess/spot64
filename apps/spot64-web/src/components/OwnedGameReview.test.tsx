@@ -411,7 +411,7 @@ describe('owned move-by-move review', () => {
     view.unmount();
     render(<AnalysisScreen gameId="game-1" initialPly={3} />);
     const result = await screen.findByRole('region', { name: 'Convert the win' });
-    expect(within(result).getByText('1/2-1/2')).toBeVisible();
+    expect(within(result).getByText('You drew · 1/2-1/2 (not verified)')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Resume conversion practice' })).not.toBeInTheDocument();
   });
 

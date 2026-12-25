@@ -537,7 +537,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
           {(sparringEligible || sparring) && <section aria-label="Convert the win" className="working-controls__section">
             <h3>Convert the win</h3>
             {sparring && <>
-              {sparring.result && <p>{sparring.result}</p>}
+              {sparring.result && <p>{sparring.outcome && { win: 'You won', draw: 'You drew', loss: 'You lost' }[sparring.outcome]} · {sparring.result}{sparring.verification_status === 'historical' && ' (not verified)'}</p>}
               {!sparring.completed_at && sparring.verification_status === 'verified' && <button type="button"
                 disabled={busy !== null || !onPlayFromHere} onClick={() => void convertTheWin(true)}>Resume conversion practice</button>}
             </>}
