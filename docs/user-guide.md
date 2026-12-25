@@ -62,7 +62,7 @@ For board standards, artwork credits and software licences, open **Settings → 
 - **Your annotations:** right-drag on any board for a purple arrow; right-click a square for a purple circle. Click the board to clear your drawings. These unnumbered marks stay on your device and are separate from numbered coach/hint arrows; clearing them does not remove server annotations.
 - **Flip board:** Play, Review, Analysis and Puzzles each have a **Flip board** button. It reverses the pieces and coordinates for that board without changing the position, your playing colour or legal moves. **Read board position** reports the same position and viewing side.
 - **Move sounds:** Moves, captures, checks and game endings make a quiet sound after your first interaction. Looking back through a line is silent. Turn sounds off in **Settings → Board → Move sounds**, and the movement of the pieces with **Slide pieces** below it. Your choices survive restarts.
-- **Replay bar:** Review, Analysis, the Opening Explorer, Famous games and lesson packs have the same step buttons and slider under the board. The arrow keys, **Home**, **End** and the wheel over the board do the same.
+- **Replay bar:** Review, Analysis, the Opening Explorer, Your repertoires, Famous games, lesson packs and a puzzle’s solution have the same step buttons and slider under the board. The arrow keys, **Home**, **End** and the wheel over the board do the same.
 
 ### Endgame tables
 
