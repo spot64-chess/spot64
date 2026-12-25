@@ -103,11 +103,11 @@ The development-only `scripts/run.sh` instead uses the API on port 8001 and Vite
 
 The one-port source command is `uv run spot64-cli serve` after building the web client. It serves the UI, API and API reference at `http://127.0.0.1:8001`; use `--port PORT` to choose another port and `--no-browser` to suppress browser launch. Docker serves the same application on container port 8001 and keeps its database in `/data/spot64.db`; retain the `/data` volume. Source operation defaults to `database.db` in the working directory unless `SPOT64_DATABASE_URL` is set. Browser identity is tied to the exact browser origin, so changing hostname or port does not carry the stored token across.
 
-Spot64 opens on **Play** the first time. Select **Start game** to play the level 1 bot, or change **Bot level**. Spot64 keeps the last level you chose. To add or clear your name, use **Settings → Display name**.
+Spot64 opens on **Play** the first time. Select **Start game** to play the level 1 bot, or change **Bot level**. Spot64 keeps the last level you chose; your results never change it. To add, change or clear your name, use **Settings → Display name**. Your games and progress stay with the same player. Spot64 creates that player once and keeps its key in this browser's local storage, so use a separate browser profile for a separate player.
 
 If Spot64 says it can’t find your saved player here, choose **Try again** to check again or **Start as a new player** to open Play with a new player.
 
-Returning visits open **Today**, unless you open a link to another screen. **Your next step** links to useful play or practice. Recent games and progress appear when available.
+Returning visits open **Today**, unless you open a link to another screen. **Your next step** links to useful play or practice, followed by your latest game and progress. Puzzle practice, skills, recurring patterns and daily goals appear only when there is something to show. **Skills to practise** names your three most frequent mistakes and in how many of your last analysed games each was found. The navigation groups game history and **Import games** under **Review**, daily lessons under **Train**, and Opening Explorer and Famous Games under **Library**, which also links to Import games. **Profile** counts the mistakes found in your last games and links to the moves; **Coach** opens the existing linked-student dashboard. The shell follows your system's light or dark colour scheme.
 
 Screen code loads when you first visit that screen. A loading status keeps navigation available, and a failed screen download offers **Reload screen**. Browser installs cache visited screen code for offline reuse rather than downloading every screen at startup; an uncached screen needs a connection. Cached code does not make live server operations available offline.
 
@@ -135,7 +135,7 @@ Coach shows ratings for students who share their progress.
 ## Play a game
 
 1. Open **Play**.
-2. Your existing player identity is used without asking for your name again.
+2. No name is needed.
 3. Keep the preselected **Bot level**, or explicitly change it to save your manual preference, and choose **Play as** (White, Black or Random). As Black, the opponent makes the opening move before you play.
 4. Select **Coach mode** only for opt-in, post-move interruptions; start the game and use the labelled move field, source/destination taps or drag-and-drop. The SAN move list includes both sides' moves.
 5. If a pawn reaches the last rank, choose the queen, knight, rook or bishop from the pieces shown on the board; that exact promotion is played. Press Escape or click away from the pieces to take the move back. Play, Daily Training and critical-moment lessons share this board.
