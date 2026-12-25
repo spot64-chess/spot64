@@ -219,6 +219,96 @@ it('every variable a style reads is defined somewhere', () => {
   expect([...read].filter(name => !defined.has(name))).toEqual([]);
 });
 
+const scale = { '--motion-small': '150ms', '--motion-panel': '250ms' };
+const durations = new Set(Object.keys(scale).map(token => `var(${token})`));
+const ease = 'var(--ease)';
+const waitBars = ".ui-loading::before,.play-strip[data-thinking]::after";
+
+it('the motion scale contains only the two shared durations and has a reduced-motion state', () => {
+  expect(Object.fromEntries(Object.entries(root).filter(([token]) => token.startsWith('--motion-')))).toEqual(scale);
+  const reduced = css.match(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*:root\s*\{([^}]*)\}/)?.[1] ?? '';
+  expect(Object.fromEntries([...reduced.matchAll(/(--motion-[\w-]+):\s*(\S+);/g)].map(([, token, value]) => [token, value]))).toEqual({
+    '--motion-small': '0ms', '--motion-panel': '0ms',
+  });
+});
+
+function allowedMotion(property: string, track: string, wait: boolean): boolean {
+  if (track === 'none') return true;
+  // Showing the bar after a wait is an instantaneous change, even with reduced motion.
+  if (wait && property === 'animation' && track === 'ui-wait-show 0s var(--wait-shown-after) forwards') return true;
+  if (property.endsWith('-duration')) return durations.has(track);
+  if (property.endsWith('-delay')) return /^(?:0s|0ms)$/.test(track);
+  if (property.endsWith('-timing-function')) return track === ease;
+  if (property === 'animation-iteration-count') return track === '1';
+
+  const parts = spacingParts(track);
+  if (parts.filter(part => durations.has(part)).length !== 1 || !parts.includes(ease)) return false;
+  if (parts.some(part => !durations.has(part) && part !== ease && !/^[a-z][\w-]*$/i.test(part))) return false;
+  return !parts.some(part => /^infinite$/i.test(part)) || (wait && property === 'animation' && parts[0] === 'ui-wait-run');
+}
+
+it.each(stylesheets)('%s uses only shared UI timing', name => {
+  const source = contents(name).replace(/\/\*[\s\S]*?\*\//g, '');
+  const unexpected: string[] = [];
+  const motion = /(?:^|;)\s*((?:transition|animation)(?:-duration|-delay|-timing-function|-iteration-count)?):\s*([^;]+)/gi;
+  for (const [, selector, declarations] of source.matchAll(/([^{}]+)\{([^{}]+)\}/g)) {
+    const wait = name === 'components/Primitives.css' && selector.replace(/\s/g, '') === waitBars;
+    for (const [, property, value] of declarations.matchAll(motion)) {
+      const tracks = value.replace(/\s*!important\s*$/i, '').split(/,(?![^()]*\))/).map(track => track.trim());
+      if (tracks.some(track => !allowedMotion(property, track, wait))) unexpected.push(`${selector.trim()} { ${property}: ${value.trim()} }`);
+    }
+  }
+  expect(unexpected).toEqual([]);
+});
+
+const scripts = files.filter(name => /\.[cm]?[jt]sx?$/.test(name) && !/\.test\./.test(name));
+// Chessground uses the piece glide setting; lesson playback schedules positions, not UI animations.
+const chessgroundGlide = new Map([
+  ['components/CoachBoard.tsx', 'boardAnimation(motion?.matches)'],
+  ['components/VariantAnalysisBoard.tsx', 'animation()'],
+]);
+const motionName = /^(?:(?:animation|transition)(?:-?(?:duration|delay|timing-?function|iteration-?count))?|--motion-[\w-]+)$/i;
+const motionApi = /^(?:animate|Animation|KeyframeEffect|updateTiming|startViewTransition)$/;
+const inlineMotion = /(?:^|[;{])\s*(?:animation|transition)(?:-[\w-]+)?\s*:/i;
+
+function memberName(node: ts.Node | undefined): string {
+  if (!node) return '';
+  if (ts.isPropertyAccessExpression(node)) return node.name.text;
+  if (ts.isElementAccessExpression(node)) return memberName(node.argumentExpression);
+  return ts.isIdentifier(node) || ts.isStringLiteralLike(node) ? node.text : '';
+}
+
+it('runtime scripts leave UI motion timing to the shared stylesheet scale', () => {
+  const unexpected: string[] = [];
+  for (const name of scripts) {
+    const text = contents(name);
+    if (!/animation|transition|animate|keyframe|updateTiming/i.test(text)) continue;
+    const script = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true);
+    const visit = (node: ts.Node) => {
+      let found = false;
+      if (ts.isPropertyAssignment(node) || ts.isJsxAttribute(node) || ts.isShorthandPropertyAssignment(node)) {
+        const member = memberName(node.name);
+        found = motionName.test(member) && !(member === 'animation' && ts.isPropertyAssignment(node)
+          && node.initializer.getText(script) === chessgroundGlide.get(name));
+      } else if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+        found = motionName.test(memberName(node.left));
+      } else if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
+        const member = memberName(node.expression);
+        found = motionApi.test(member) || (member === 'setProperty' && motionName.test(memberName(node.arguments?.[0])));
+      } else if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node)) {
+        found = inlineMotion.test(node.text);
+      }
+      if (found) {
+        const { line } = script.getLineAndCharacterOfPosition(node.getStart(script));
+        unexpected.push(`${name}:${line + 1}: ${node.getText(script).split('\n')[0]}`);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(script);
+  }
+  expect(unexpected).toEqual([]);
+});
+
 it('each shared token has a use outside the style guide', () => {
   const runtime = files.filter(name => /\.(?:ts|tsx|css)$/.test(name) && !/\.test\.|StyleGuideScreen/.test(name));
   const defined = new Set([...css.matchAll(/(--[\w-]+):/g)].map(([, token]) => token));

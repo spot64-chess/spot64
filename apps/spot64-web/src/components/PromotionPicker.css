@@ -32,9 +32,10 @@
 }
 .promotion-picker button:hover { background: var(--surface-2); }
 .promotion-picker button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
-.promotion-picker img { width: 82%; height: 82%; pointer-events: none; transition: transform .08s; }
-.promotion-picker button:hover img, .promotion-picker button:focus-visible img { transform: scale(1.08); }
-@media (prefers-reduced-motion: reduce) { .promotion-picker img { transition: none; } }
+.promotion-picker img { width: 82%; height: 82%; pointer-events: none; transition: transform var(--motion-small) var(--ease); }
+@media (prefers-reduced-motion: no-preference) {
+  .promotion-picker button:hover img, .promotion-picker button:focus-visible img { transform: scale(1.08); }
+}
 
 /* Vertical: one square wide on the promotion file, the queen on the promotion square. */
 .promotion-picker--vertical { display: flex; flex-direction: column; width: 12.5%; overflow: hidden; border-radius: var(--radius); }

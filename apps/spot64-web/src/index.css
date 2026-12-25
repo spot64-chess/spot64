@@ -31,9 +31,9 @@ button, input, select, textarea { font: inherit; }
   border-radius: var(--radius);
   font-weight: 650;
   cursor: pointer;
-  transition: transform var(--motion-out) var(--ease), opacity var(--motion-out) var(--ease);
+  transition: transform var(--motion-small) var(--ease), opacity var(--motion-small) var(--ease);
 }
-.btn:active:not(:disabled):not([aria-disabled="true"]) { transform: translateY(1px) scale(.985); transition-duration: var(--motion-press); }
+.btn:active:not(:disabled):not([aria-disabled="true"]) { transform: translateY(1px) scale(.985); }
 button:is(:disabled, [aria-disabled="true"]) { opacity: .55; cursor: not-allowed; }
 .btn--primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 650; }
 a.btn { display: inline-flex; align-items: center; text-decoration: none; }
@@ -91,7 +91,7 @@ th, td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--
 thead th { background: var(--surface-2); color: var(--muted); font-size: var(--type-note); font-weight: 600; }
 @media (hover: hover) and (pointer: fine) {
   /* Weaker than any rule that colours a state, such as a mistake's dot or the current move. */
-  .btn:where(:not(.btn--primary):hover:not(:disabled)) { background-color: var(--surface-2); transition-duration: var(--motion-in); }
+  .btn:where(:not(.btn--primary):hover:not(:disabled)) { background-color: var(--surface-2); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

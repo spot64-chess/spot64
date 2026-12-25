@@ -35,8 +35,7 @@
 .play-clock[data-low] { color: var(--warning); border-color: var(--surface-2); background: var(--surface-2); }
 .play-clock[data-low][data-active] { color: var(--ink); background: var(--surface); border-color: var(--accent); }
 .play-clock[data-low]::after { background: var(--accent); height: 4px; }
-.play-clock[data-last][data-active] { animation: play-clock-beat 1s var(--ease) infinite; }
-@keyframes play-clock-beat { 50% {} }
+.play-clock[data-last][data-active] { color: var(--warning); font-weight: 700; }
 
 /* The score sheet. */
 .play-sheet { order: 1; display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
@@ -68,12 +67,12 @@
 .play-sheet__wait p { margin: 0; font-size: var(--type-note); line-height: 1.35; }
 .play-sheet__wait button { flex: none; max-width: 50%; padding-inline: var(--space-3); }
 
-.play-result { flex: none; scroll-margin-bottom: calc(var(--shell-clearance, 0) + var(--space-4)); display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-4); border-top: 1px solid var(--accent); text-align: center; overflow-wrap: anywhere; animation: play-settle .5s var(--ease) both; }
+.play-result { flex: none; scroll-margin-bottom: calc(var(--shell-clearance, 0) + var(--space-4)); display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-4); border-top: 1px solid var(--accent); text-align: center; overflow-wrap: anywhere; animation: play-settle var(--motion-panel) var(--ease) both; }
 .play-result__outcome { margin: 0; color: var(--muted); font-size: var(--type-note); font-weight: 600; letter-spacing: .03em; }
 .play-result__score { display: flex; align-items: center; justify-content: center; gap: var(--space-4); color: var(--accent); font: 700 var(--type-title)/1.1 var(--sans); font-variant-numeric: lining-nums; }
 .play-result__king { display: grid; width: 72px; place-items: center; line-height: 1;  }
 .play-result__king > .play-piece { width: 64px; height: 64px; transform-origin: 50% 90%; }
-.play-result__king[data-fallen] > .play-piece { transform: translate(-18px, -14px) rotate(80deg); animation: play-fall .9s .25s var(--ease) backwards; }
+.play-result__king[data-fallen] > .play-piece { transform: translate(-18px, -14px) rotate(80deg); animation: play-fall var(--motion-panel) var(--ease) backwards; }
 .play-result__king[data-fallen]:first-child > .play-piece { transform: translate(18px, -14px) rotate(-80deg); }
 @keyframes play-fall { from { transform: none; } }
 @keyframes play-settle { from { opacity: 0; } }

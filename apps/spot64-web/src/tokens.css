@@ -133,10 +133,9 @@
   --layout-gap: var(--space-6);
   --page-padding: var(--space-6);
 
-  /* Motion: a felted piece, smooth and quiet. */
-  --motion-in: 180ms;
-  --motion-out: 140ms;
-  --motion-press: 90ms;
+  /* UI motion; the piece glide setting is separate. */
+  --motion-small: 150ms;
+  --motion-panel: 250ms;
   --ease: cubic-bezier(.2,.8,.2,1);
 }
 :root, [data-board-theme] {
@@ -191,5 +190,5 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  :root { --motion-in: 0ms; --motion-out: 0ms; --motion-press: 0ms; }
+  :root { --motion-small: 0ms; --motion-panel: 0ms; }
 }
