@@ -143,7 +143,7 @@ async function capture() {
   await lines.getByRole('button', { name: 'Explain lines' }).waitFor();
   await page.getByPlaceholder('Paste FEN here').fill(before.fen());
   await page.getByRole('button', { name: 'Load FEN' }).click();
-  await page.getByText('Position loaded. Started a new variation tree.').waitFor();
+  await page.getByText(`New position. ${before.turn() === 'w' ? 'White' : 'Black'} to move.`, { exact: true }).waitFor({ state: 'attached' });
   await lines.getByRole('button', { name: 'Explain lines' }).waitFor();
   await top();
   await board.frame(3);
