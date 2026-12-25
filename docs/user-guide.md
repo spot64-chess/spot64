@@ -4,12 +4,12 @@ Play a game, see where it turned and practise a better move. You can also solve 
 
 - [Install and start](#install-and-start)
 - [Today](#today)
+- [Your progress](#your-progress)
 - [Play](#play)
 - [Review](#review)
 - [Train](#train)
 - [Puzzles](#puzzles)
 - [Library](#library)
-- [Your progress](#your-progress)
 - [Settings](#settings)
 - [Keyboard, touch and screen readers](#keyboard-touch-and-screen-readers)
 - [Your data](#your-data)
@@ -40,6 +40,36 @@ Close the desktop window to quit. On Mac, use ⌘Q or quit from the Dock too. On
 Choose **Play your first game** if you have no games yet. Otherwise, choose **Continue** for your unfinished game or **Review** for your latest saved game. The small board opens the same game.
 
 Choose **Practise** when a move from one of your games is ready to retry. Choose **Solve** when there is a puzzle to start or finish. Choose **See more** under **Your progress** for your results.
+
+## Your progress
+
+On **Today**, choose **Your progress → See more**. See your puzzle rating and bot results. Compare **Accuracy in your games** by **Phase**, **Colour** or **Opening**. A missing figure does not mean zero. Open **How this works** for what counts.
+
+<a id="transfer-measurement"></a>
+
+These results do not prove that practice improves your play over the board. Spot64 no longer offers its old test of whether practice carries over to new positions. It keeps answers you already gave in your saved records.
+
+### Daily goal
+
+Under **More progress → Daily goal**, see today's solves, your streak and **Day history**. Choose **Edit goal** and set **Puzzles and lessons to solve each day**. Choose **Save goal** to change tomorrow's goal.
+
+Solve without hints to count towards the goal. For a lesson, only your first try counts. The same position counts once each day. A missed day breaks your streak when the day ends. This streak is different from **Streak** in Puzzles. Reaching your goal does not add to a rating.
+
+### Your skills and what you know
+
+Open **More progress → Your skills** for mistake rates per 100 of your moves. You see a likely range and how many moves and games count. Older or practised ideas can appear without a rate. Choose a link under **Where … showed up** to open the move in Review.
+
+<a id="what-you-know"></a>
+
+Open **What you know** for results by chess idea. See mistakes in your games, first tries at your lessons and first tries at new puzzles separately. Parts of an idea can have their own lines. A result shared by several ideas appears without a figure. Open **Good moves** to see the moves in Review. **Ideas to practise** lists ideas without results yet.
+
+### Patterns and practice
+
+Choose **Practise** beside **Your most frequent mistake** for a retry or a related theme. If neither is ready, the Daily puzzle may be unrelated. Open **Recurring pattern** to replay the moves. **See the cost of these moves** counts winning chances lost in scored moves, not every mistake.
+
+**Before and after practice** compares online games around your first practice. Import games with their original dates. Use **See the games counted** and **Refresh** to check the totals. A lower rate does not prove that practice caused it.
+
+Choose **Track my progress on** the named mistake to keep following it. **Practice progress** shows the tries and games that count. If a game blocks the count, choose **Resume or resign this game** or **Review the game awaiting analysis**. **Practice goal reached** means the mistake does not appear in the five games counted.
 
 ## Play
 
@@ -227,36 +257,6 @@ Open **Famous games** and choose a game. Guess what the player moves next. Choos
 
 Open **Community lesson packs → Add a lesson pack file**. Open the pack to see its author, source, licence and contents. Choose **Read** beside a page or **Open** beside a lesson. **Back to lesson packs** returns to the list. Choose **Save pack file** to keep the file separately. Your player archive does not include pack files. See the [lesson pack guide](lesson-packs.md).
 
-## Your progress
-
-On **Today**, choose **Your progress → See more**. See your puzzle rating and bot results. Compare **Accuracy in your games** by **Phase**, **Colour** or **Opening**. A missing figure does not mean zero. Open **How this works** for what counts.
-
-<a id="transfer-measurement"></a>
-
-These results do not prove that practice improves your play over the board. Spot64 no longer offers its old test of whether practice carries over to new positions. It keeps answers you already gave in your saved records. Read [why the test stopped](how-it-works.md#transfer-measurement).
-
-### Daily goal
-
-Under **More progress → Daily goal**, see today's solves, your streak and **Day history**. Choose **Edit goal** and set **Puzzles and lessons to solve each day**. Choose **Save goal** to change tomorrow's goal.
-
-Solve without hints to count towards the goal. For a lesson, only your first try counts. The same position counts once each day. A missed day breaks your streak when the day ends. This streak is different from **Streak** in Puzzles. Reaching your goal does not add to a rating.
-
-### Your skills and what you know
-
-Open **More progress → Your skills** for mistake rates per 100 of your moves. You see a likely range and how many moves and games count. Older or practised ideas can appear without a rate. Choose a link under **Where … showed up** to open the move in Review.
-
-<a id="what-you-know"></a>
-
-Open **What you know** for results by chess idea. See mistakes in your games, first tries at your lessons and first tries at new puzzles separately. Parts of an idea can have their own lines. A result shared by several ideas appears without a figure. Open **Good moves** to see the moves in Review. **Ideas to practise** lists ideas without results yet.
-
-### Patterns and practice
-
-Choose **Practise** beside **Your most frequent mistake** for a retry or a related theme. If neither is ready, the Daily puzzle may be unrelated. Open **Recurring pattern** to replay the moves. **See the cost of these moves** counts winning chances lost in scored moves, not every mistake.
-
-**Before and after practice** compares online games around your first practice. Import games with their original dates. Use **See the games counted** and **Refresh** to check the totals. A lower rate does not prove that practice caused it.
-
-Choose **Track my progress on** the named mistake to keep following it. **Practice progress** shows the tries and games that count. If a game blocks the count, choose **Resume or resign this game** or **Review the game awaiting analysis**. **Practice goal reached** means the mistake does not appear in the five games counted.
-
 ## Settings
 
 <a id="board-appearance"></a>
@@ -273,7 +273,7 @@ Use **Pieces in notation** for **Figurines** or **Letters** and **Notation size*
 
 In the desktop app, choose **Puzzle library → Download puzzles**. The Lichess download is about 310 MB. Return for progress or to **Cancel** before Spot64 saves the puzzles. **Reconnect to import progress** checks the same import without restarting it.
 
-Use **Import a puzzle file → Choose a file…** for a compressed `.csv.zst` file. Spot64 never deletes it. A browser copy shows how many puzzles are installed. The person who runs it can [add more](how-it-works.md#import-a-puzzle-catalog).
+Use **Import a puzzle file → Choose a file…** for a compressed `.csv.zst` file. Spot64 never deletes it. A browser copy shows how many puzzles are installed. The person who runs it can [add more](getting-started.md#your-first-session).
 
 #### Endgame tables
 
@@ -299,7 +299,7 @@ Built-in wording needs no language model. If you want different wording, choose 
 
 <a id="the-recommended-narrator-model"></a>
 
-You install a model separately. See [the recommended model and install steps](how-it-works.md#the-recommended-narrator-model). Spot64 does not include the model files. The recommended model uses the [Apache-2.0 licence](https://ai.google.dev/gemma/docs/gemma_4_license).
+You install a model separately. [Get started](getting-started.md#optional-extras) leads to the recommended model and how to install it. Spot64 does not include the model files. The recommended model uses the [Apache-2.0 licence](https://ai.google.dev/gemma/docs/gemma_4_license).
 
 Choose a **Language model** and **Explanation voice**. Tick the agreement and choose **Use this language model**. To switch voices, look again and confirm. The voice changes wording, not chess facts. Slow, missing or rejected wording uses the built-in version. Settings shows how often the wording passes.
 
@@ -345,7 +345,13 @@ Spot64 aims for WCAG 2.2 AA but does not claim certification. The hands-on macOS
 
 ### What stays on your computer
 
-Your desktop games, reviews, lessons and progress stay on your computer. Data from the older desktop app does not move across. Keep your player key by using the same app or browser profile and address. Clearing stored data can lose the key. See [where the desktop app keeps your data](how-it-works.md#desktop-first-run-and-data).
+Your desktop games, reviews, lessons and progress stay on your computer. Data from the older desktop app does not move across. Keep your player key by using the same app or browser profile and address. Clearing stored data can lose the key.
+
+The desktop app keeps your data in one folder:
+
+- **Mac:** `~/Library/Application Support/org.spot64.desktop`
+- **Windows:** `%APPDATA%\org.spot64.desktop`
+- **Linux:** `~/.local/share/org.spot64.desktop`
 
 Analysis board variations and comments stay only in your open tab or window. Leaving the screen or reloading keeps them. Closing the window or [resetting learning](#reset-learning-progress) clears them. Save the moves first to keep them.
 
@@ -368,7 +374,7 @@ Open **Settings → You**. Choose **Save a copy…** or **Restore a copy…**. K
 
 Restore your player archive with the app or browser that saved it. That copy keeps the key that proves the archive is yours. If Spot64 has another player's key, it asks you before switching to that player. Save your own archive first so you can switch back. An unfinished timed game keeps its original deadline after restore. Time away from the app still counts.
 
-Use a Spot64 version at least as new as the one that saved the file. Do not edit the file. If Spot64 refuses a file, it tells you why and changes nothing. A large archive can save in full but be too big to restore. If you see that warning, make a [full backup](#back-up). See [file limits and compatibility](how-it-works.md#save-and-restore-your-record).
+Use a Spot64 version at least as new as the one that saved the file. Do not edit the file. If Spot64 refuses a file, it tells you why and changes nothing. Spot64 restores a player archive of up to 256 MiB and a training record of up to 64 MiB. A larger archive still saves in full, with a warning. Make a [full backup](#back-up) then.
 
 ### Delete games
 
@@ -382,12 +388,12 @@ In **Settings → You → Start over**, choose **Review reset**, then **Reset le
 
 Read the confirmation and type **RESET PROGRESS**. Choose **Permanently reset learning progress** to keep games. If you ticked the box, the button says **Permanently reset learning progress and delete all games**. You cannot undo this. Choose **Continue and reload** and reopen other Spot64 windows. Rechecking or finishing a game you kept does not bring back old progress.
 
-Settings can reset your progress, but does not offer full player deletion. For full deletion, see [the contributor reference](how-it-works.md#file-formats-and-the-api).
+Settings can reset your progress, but does not offer full player deletion.
 
 ### Back up
 
 Before an upgrade or rollback, save a player archive and a full copy of the saved data. Quit Spot64 before copying. Store the copy outside the live folder, with the matching Spot64 version. Test recovery on a separate copy first.
 
-The desktop app stops if it cannot make a required backup. If the new app cannot start, keep your backups and reinstall a trusted earlier version. Restore its matching backup. It does not contain later games, practice or settings changes. See [backup locations and rules](how-it-works.md#back-up-before-upgrading-or-rolling-back).
+The desktop app stops if it cannot make a required backup. If the new app cannot start, keep your backups and reinstall a trusted earlier version. Restore its matching backup. It does not contain later games, practice or settings changes. You find the three newest backups in the `backups` folder of the [data folder](#what-stays-on-your-computer).
 
 For how Spot64 checks moves and counts results, see [How Spot64 works](how-it-works.md).
