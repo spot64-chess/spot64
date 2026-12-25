@@ -97,7 +97,7 @@ describe('Material boards', () => {
     const base = blocks.slice(0, supportsIndex);
     expect(blocks.slice(supportsIndex + 1), 'nothing after the @supports block').toEqual([]);
     expect(base.map((block) => block.prelude)).toEqual(
-      manifest.boards.map((board) => `:root[data-board-theme='${board.id}']`),
+      manifest.boards.map((board) => `${board.id === 'walnut-maple' ? ':root:not([data-board-theme]), ' : ''}[data-board-theme='${board.id}']`),
     );
     for (const [index, block] of base.entries()) {
       const board = manifest.boards[index];

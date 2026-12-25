@@ -118,6 +118,7 @@ async function capture() {
   await gameLink.click();
   await page.getByRole('heading', { name: 'Key moments' }).waitFor();
   await page.getByTestId(`review-move-${ply}`).click();
+  await page.getByTestId('review-accuracy').evaluate(element => element.closest('.analysis-desk__panel')?.scrollTo(0, 0));
   await top();
   await turning.frame(3);
   // The probability graph is already visible alongside the board on desktop.
@@ -166,6 +167,7 @@ async function capture() {
   // The two-column desktop layout has room for all the individual meter segments.
   await page.setViewportSize({ width: 1200, height: 1000 });
   const health = page.getByRole('region', { name: 'Position health' });
+  await health.getByRole('button', { name: 'Show factors' }).click();
   await health.getByRole('table').waitFor();
   await page.locator('.analysis-health').screenshot({ path: `${args.out}/position-health.png` });
   await page.setViewportSize({ width: 1440, height: 1000 });

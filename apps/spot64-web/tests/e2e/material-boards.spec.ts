@@ -42,10 +42,69 @@ function recordFirstBoardFrame(): void {
 // SPOT64_BOARD_BASE_URL measures a production bundle (`pnpm build && pnpm preview`) instead of the dev server.
 if (process.env.SPOT64_BOARD_BASE_URL) test.use({ baseURL: process.env.SPOT64_BOARD_BASE_URL });
 
+test('chessboard swatches show their palettes and work with the keyboard', async ({ page }) => {
+  await prepareToday(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/settings');
+  const settings = page.getByRole('region', { name: 'Chessboard' });
+  const pieces = settings.getByRole('group', { name: 'Piece set' });
+  const boards = settings.getByRole('group', { name: 'Board palette' });
+  const classic = pieces.getByRole('radio', { name: 'Classic Staunton' });
+  const walnut = boards.getByRole('radio', { name: 'Walnut and maple' });
+  const brown = boards.getByRole('radio', { name: 'Brown and cream' });
+  const preview = settings.locator('.board-picture__squares');
+
+  await expect(classic).toBeChecked();
+  await expect(walnut).toBeChecked();
+  for (const [radio, background] of [[walnut, /board-walnut-maple.webp/], [brown, /conic-gradient/]] as const) {
+    const swatch = radio.locator('~ .board-swatch');
+    await expect(swatch).toHaveCSS('background-image', background);
+    const target = await radio.boundingBox();
+    const picture = await swatch.boundingBox();
+    expect(target?.height).toBeGreaterThanOrEqual(44);
+    expect(target?.width).toBeGreaterThanOrEqual(44);
+    expect(picture?.height).toBeGreaterThanOrEqual(40);
+  }
+  await walnut.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(brown).toBeChecked();
+  await expect(brown).toBeFocused();
+  await expect(brown.locator('..')).toHaveCSS('outline-style', 'solid');
+  await expect(preview).toHaveAttribute('data-board-theme', 'brown');
+  await page.reload();
+  await expect(brown).toBeChecked();
+  await expect(classic).toBeChecked();
+});
+
+test('Welcome keeps its layout without painting a flat board while the default wood loads', async ({ page }) => {
+  const { promise: textureHeld, resolve: releaseTexture } = Promise.withResolvers<void>();
+  await page.route('**/boards/walnut-maple.avif', async route => {
+    await textureHeld;
+    await route.continue();
+  });
+
+  const drawing = page.locator('.identity-screen .board-picture__squares');
+  try {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('button', { name: 'Start learning' })).toBeVisible();
+    await expect(drawing).toBeAttached();
+    expect(await drawing.evaluate(board => board.getBoundingClientRect().width)).toBeGreaterThan(0);
+    await expect(drawing).toBeHidden();
+  } finally {
+    releaseTexture();
+  }
+  await expect(drawing).toBeVisible();
+  await expect(drawing).toHaveCSS('background-image', /walnut-maple.avif/);
+});
+
 for (const board of manifest.boards) {
   test(`${board.label} board renders its matte texture within budget`, async ({ page }, testInfo) => {
-    await prepareToday(page);
-    await page.addInitScript((id) => localStorage.setItem('spot64-board-theme', id), board.id);
+    // No route mocks here: Playwright disables the HTTP cache once routing is enabled.
+    await page.addInitScript(id => {
+      localStorage.setItem('spot64_player_id', 'material-test');
+      localStorage.setItem('spot64_player_token:material-test', 'material-test-token');
+      localStorage.setItem('spot64-board-theme', id);
+    }, board.id);
     await page.addInitScript(recordFirstBoardFrame);
     const textureRequests: Request[] = [];
     page.on('request', (request) => { if (request.url().endsWith(board.files.avif.url)) textureRequests.push(request); });

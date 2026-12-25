@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import type { ComponentPropsWithRef, ComponentPropsWithoutRef, HTMLAttributes, ReactNode } from 'react';
-import { DEFAULT_BOARD_APPEARANCE } from '../boardAppearance';
+import { DEFAULT_BOARD_APPEARANCE, pieceImage } from '../boardAppearance';
 import './Primitives.css';
 
 export type ButtonProps = ComponentPropsWithRef<'button'> & {
@@ -52,7 +52,7 @@ export interface SegmentedOption<Value extends string> {
   value: Value;
   label: string;
   disabled?: boolean;
-  /** A decorative picture of the choice, above its label. */
+  /** A thumbnail replaces the visible label; its name remains available to the player. */
   preview?: ReactNode;
 }
 
@@ -61,29 +61,29 @@ export interface SegmentedControlProps<Value extends string> {
   value: Value;
   options: readonly SegmentedOption<Value>[];
   onChange: (value: Value) => void;
-  name?: string;
+  className?: string;
   describedBy?: string;
   disabled?: boolean;
 }
 
-export function SegmentedControl<Value extends string>({ label, value, options, onChange, name, describedBy, disabled }: SegmentedControlProps<Value>) {
-  const generatedName = useId();
+export function SegmentedControl<Value extends string>({ label, value, options, onChange, className, describedBy, disabled }: SegmentedControlProps<Value>) {
+  const name = useId();
   return (
-    <fieldset className="ui-segmented" aria-describedby={describedBy} disabled={disabled}>
+    <fieldset className={className ? `ui-segmented ${className}` : 'ui-segmented'} aria-describedby={describedBy} disabled={disabled}>
       <legend>{label}</legend>
       <div className="ui-segmented__options">
         {options.map((option) => (
-          <label key={option.value}>
+          <label key={option.value} title={option.preview ? option.label : undefined}>
             <input
               type="radio"
-              name={name ?? generatedName}
+              name={name}
+              aria-label={option.preview ? option.label : undefined}
               value={option.value}
               checked={value === option.value}
               disabled={option.disabled}
               onChange={() => onChange(option.value)}
             />
-            {option.preview}
-            <span>{option.label}</span>
+            {option.preview ?? <span>{option.label}</span>}
           </label>
         ))}
       </div>
@@ -186,9 +186,9 @@ export function ListRow({ label, description, trailing, className = '', children
   );
 }
 
-/** One wooden piece on a round of felt with a brass rim. */
+/** One white piece on a round of felt with a brass rim. */
 export function FeltMark({ piece }: { piece: 'wN' | 'wB' | 'wK' | 'wP' | 'wR' }) {
-  return <span className="ui-felt-mark" aria-hidden="true"><img alt="" src={`/pieces/${DEFAULT_BOARD_APPEARANCE.pieceSet}/${piece}.svg`} /></span>;
+  return <span className="ui-felt-mark" aria-hidden="true"><img alt="" src={pieceImage(DEFAULT_BOARD_APPEARANCE.pieceSet, piece[1])} /></span>;
 }
 
 /** A thin bar that appears when a wait passes a second. Only a screen reader gets the words. */
@@ -200,7 +200,7 @@ export interface EmptyStateProps {
   title: ReactNode;
   children: ReactNode;
   action?: ReactNode;
-  /** The wooden piece that stands on the felt. */
+  /** The piece that stands on the felt. */
   piece?: 'wN' | 'wB' | 'wK' | 'wP' | 'wR';
 }
 

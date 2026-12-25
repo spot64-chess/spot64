@@ -1,6 +1,6 @@
 /* Training, puzzles, lessons, progress, games and openings. */
 
-.piece-mark { flex: none; display: block; width: 32px; height: 32px; color: var(--success); }
+.piece-mark { flex: none; display: block; width: 32px; height: 32px; }
 
 /* A heading takes the focus after an action, but it is not a control. */
 .working-screen :is(h1, h2)[tabindex='-1']:focus-visible { outline: none; }
@@ -73,7 +73,6 @@
 .study-card span { font-weight: 400; }
 a.study-card { text-decoration: none; }
 .study-card.btn--primary { background: linear-gradient(var(--wood-shade), var(--wood-shade)), var(--walnut-2) var(--tex-walnut) center / 900px 450px; color: var(--wood-ink); border-color: var(--walnut-3); box-shadow: inset 0 1px 0 var(--wood-sheen), var(--shadow); }
-.study-card.btn--primary .piece-mark { color: var(--brass-2); }
 .study-link, .support-list a, .puzzles-mistake-list a { display: inline-block; min-height: 28px; }
 .study-link { font-weight: 600; }
 .today-skills { margin: 0; padding: 0; list-style: none; counter-reset: skill; }

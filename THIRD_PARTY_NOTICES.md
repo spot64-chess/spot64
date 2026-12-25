@@ -231,9 +231,10 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 - **Usage**: Board piece graphics in the web client, selected under **Settings → Chessboard**. Original Spot64 artwork uses GPL-3.0-or-later. Third-party artwork retains its original licences.
 - **Full attribution and licence texts**: `apps/spot64-web/public/pieces/NOTICE.txt`, served locally and linked from `licenses.html`.
 - **Changes (2026-12-01)**: Spot64 translated the viewBox origins of board piece SVGs where needed to centre them in their squares without rescaling or changing the drawing. Each changed file carries a dated notice and retains its set's original licence.
+- **Changes (2026-12-25)**: Spot64 added a light silhouette rim to the six black Classic Staunton (`cburnett`) SVGs.
 
 ### Wooden Staunton and the notation figurines
-- The five board diagrams in `benchmarks/narrator/voice/results/vlm/` (`P1-greedy-knight.svg`, `P2-boxed-king.svg`, `P3-back-rank.svg`, `P4-fork.svg` and `P5-shut-bishop.svg`) also embed Burnett’s piece drawings under GPL-2.0-or-later.
+- The README banner (`assets/banner.svg` and the derived `assets/social-preview.png`) and the five board diagrams in `benchmarks/narrator/voice/results/vlm/` (`P1-greedy-knight.svg`, `P2-boxed-king.svg`, `P3-back-rank.svg`, `P4-fork.svg` and `P5-shut-bishop.svg`) also embed Burnett’s piece drawings under GPL-2.0-or-later. The banner adds a light rim to the black silhouettes and crops the bundled CC0 walnut and maple board texture.
 - **Author of the original**: Colin M.L. Burnett (https://en.wikipedia.org/wiki/User:Cburnett).
 - **License**: GPL-2.0-or-later. Full text: `apps/spot64-web/public/pieces/GPL-2.0.txt`.
 - **Source**: the bundled cburnett set, https://github.com/lichess-org/lila/tree/47948db658a1678d14e97d41c1bcf82958e70ded/public/piece/cburnett.
@@ -251,10 +252,10 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 - **Source**: https://gitlab.gnome.org/GNOME/gnome-chess/-/tree/de63bdec5cf9f0770890086262e6a127d5c4a619/data/pieces/simple.
 - **Bundled files**: `apps/spot64-web/public/pieces/sophia/{w,b}{K,Q,R,B,N,P}.svg`. Files renamed on 2026-11-25 from `whiteKing.svg` … `blackPawn.svg`.
 
-## Interface wood textures and piece marks
+## Interface wood textures
 - **Author**: Sydney Lewis, who drew them for karchess.in.
 - **License**: contributed to Spot64 under GPL-3.0-or-later.
-- **Files**: the SVG wood textures `apps/spot64-web/public/textures/wood-*.svg`, and the flat piece marks in `apps/spot64-web/src/components/PieceMark.tsx`, used on Today and Library.
+- **Files**: the SVG wood textures `apps/spot64-web/public/textures/wood-*.svg`.
 
 ## Material board textures
 - **License**: CC0-1.0 (public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/. Compatible with GPL-3.0-or-later.

@@ -1,8 +1,7 @@
 .settings-screen { grid-template-columns: 220px minmax(0, 1fr); gap: var(--space-4) var(--space-8); max-width: 1100px; }
 .settings-screen > h1 { grid-column: 1 / -1; }
 .settings-panels, .settings-panels .ui-panel { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-4); }
-/* The panels' width, not the window's, decides how Chessboard lays out its pickers. */
-.settings-panels { gap: var(--space-6); container: settings-panels / inline-size; }
+.settings-panels { gap: var(--space-6); }
 .settings-panels .ui-panel { scroll-margin-top: var(--space-4); padding: var(--space-8); }
 .settings-panels .ui-panel > :is(h2, h3, p, ul, pre) { margin: 0; }
 .settings-panels .ui-panel > h2 { padding-bottom: var(--space-3); border-bottom: 1px solid var(--line); box-shadow: 0 1px 0 var(--edge-light); }
@@ -19,37 +18,22 @@
 .settings-index a:hover { background: var(--wood-line); }
 .settings-index a:focus-visible { outline-offset: -2px; }
 
-/* Choices with a picture: the player sees the piece and the square before the choice. Small tiles,
-   with the preview beside the pickers when there is room, keep the section near one screen tall.
-   The piece sets and board palettes stack, so neither list ends far above the other. */
-:is(.settings-piece-sets, .settings-board-themes) .ui-segmented__options { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(64px, 100%), 1fr)); gap: 6px; }
-:is(.settings-piece-sets, .settings-board-themes) .ui-segmented__options > label { align-content: space-between; min-height: 0; }
-:is(.settings-piece-sets, .settings-board-themes) .ui-segmented__options span:last-child { min-height: 30px; padding: 2px var(--space-1); font-size: var(--type-note); line-height: 1.2; overflow-wrap: normal; hyphens: auto; }
-.settings-board-pickers { display: grid; gap: var(--space-4); min-width: 0; }
-:is(.settings-board-pickers, .settings-promotion-picker) > .ui-segmented > legend { margin-bottom: 0; color: var(--ink); font: 700 var(--type-body)/1.2 var(--heading); }
-.settings-promotion-picker > .ui-segmented > .ui-segmented__options { margin-top: var(--space-2); }
+.settings-board-appearance > .board-picture { width: 100%; max-width: 256px; margin-block: var(--space-1); }
+.settings-board-appearance .ui-segmented > legend { color: var(--ink); font: 700 var(--type-body)/1.2 var(--heading); }
 .settings-promotion-picker > .meta { margin-block: var(--space-2) 0; }
-.settings-board-appearance .ui-segmented .ui-segmented { margin-top: var(--space-2); }
-.settings-board-appearance > .board-picture { justify-self: center; width: 100%; max-width: 320px; margin-block: var(--space-1); }
-.ui-segmented__options > label > :is(.piece-swatch, .board-swatch) { height: 36px; padding: 0; border-bottom: 1px solid var(--border); }
-.ui-segmented__options > label > .piece-swatch { display: grid; grid-template-columns: 1fr 1fr; background: linear-gradient(90deg, var(--board-dark) 50%, var(--board-light) 50%); }
-.piece-swatch img { justify-self: center; align-self: center; width: 30px; height: 30px; }
-.ui-segmented__options > label > .board-swatch { background: repeating-conic-gradient(var(--board-dark) 0 25%, var(--board-light) 0 50%) 0 0 / 36px 36px; }
-.ui-segmented__options > label > .board-swatch[style] { background-size: 72px 36px; }
-/* Wide panels: the preview beside the pickers. */
-@container settings-panels (min-width: 760px) {
-  .settings-panels .settings-board-appearance { grid-template-columns: minmax(180px, 220px) minmax(0, 1fr); column-gap: var(--space-6); }
-  .settings-board-appearance > * { grid-column: 1 / -1; }
-  .settings-board-appearance > .board-picture { grid-column: 1; grid-row: 3; align-self: start; position: sticky; top: var(--space-4); margin: 0; }
-  .settings-board-appearance > .settings-board-pickers { grid-column: 2; grid-row: 3; }
-}
+.settings-piece-sets .ui-segmented__options > label { flex: 0 0 56px; }
+.settings-board-themes .ui-segmented__options > label { flex: 0 0 46px; }
+:is(.settings-piece-sets, .settings-board-themes) .ui-segmented__options > label { min-height: 46px; }
+:is(.settings-piece-sets, .settings-board-themes) .ui-segmented__options input[type='radio'] { width: 100%; height: 100%; }
+.settings-board-appearance .ui-segmented__options > label > :is(.piece-swatch, .board-swatch) { align-self: stretch; padding: 0; pointer-events: none; }
+.piece-swatch { grid-template-columns: 1fr 1fr; background: linear-gradient(90deg, var(--walnut-3) 50%, var(--maple) 50%); }
+.piece-swatch img { width: 100%; height: auto; }
+.board-swatch { background: var(--board-checkerboard) 0 0 / 100% 100%; }
+.board-swatch[style] { background-size: 200% 100%; }
 
 /* Phones only: Jump to replaces the index. */
 .settings-jump { display: none; }
 
-.settings-notes { border-top: 1px solid var(--line); }
-.settings-notes > p:last-child { margin-bottom: 0; }
-.settings-notes > summary { padding-block: var(--space-3); color: var(--muted); cursor: pointer; }
 .settings-switch { display: grid; gap: var(--space-1); }
 .settings-switch + .settings-switch { padding-top: var(--space-4); border-top: 1px solid var(--line); }
 .settings-switch > label { font-weight: 600; }

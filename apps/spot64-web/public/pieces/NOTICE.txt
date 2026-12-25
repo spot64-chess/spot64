@@ -36,6 +36,8 @@ https://en.wikipedia.org/wiki/User:Cburnett
 https://github.com/lichess-org/lila/tree/master/public/piece/cburnett
 GNU General Public License, version 2 or (at your option) any later version.
 Full terms: GPL-2.0.txt
+Changes (2026-12-25): added a light silhouette rim to the six black pieces.
+Each changed SVG carries this notice.
 
 merida/ — Merida, Armando Hernandez Marroquin
 https://github.com/lichess-org/lila/tree/master/public/piece/merida

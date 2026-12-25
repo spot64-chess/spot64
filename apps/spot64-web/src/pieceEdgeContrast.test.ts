@@ -4,8 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { DEFAULT_BOARD_APPEARANCE } from './boardAppearance';
 
-// #51: the edge of a Satin Wood White piece is its dark outline. It must stand out
-// from both squares of the default Green and buff board at the 3:1 non-text level.
+// Preserve the 3:1 outline guard for the former default, now a saved combination.
 const WHITE = ['wK', 'wQ', 'wR', 'wB', 'wN', 'wP'];
 const PIECE_DIR = join(__dirname, '../public/pieces/satin-wood');
 
@@ -40,23 +39,21 @@ function outline(name: string): string {
 
 beforeEach(() => {
   const style = document.createElement('style');
-  style.textContent = readFileSync(join(__dirname, 'tokens.css'), 'utf8');
+  style.textContent = ['tokens.css', 'components/boardMaterials.generated.css']
+    .map(path => readFileSync(join(__dirname, path), 'utf8')).join('\n');
   document.head.append(style);
-  document.documentElement.dataset.boardTheme = DEFAULT_BOARD_APPEARANCE.boardTheme;
 });
 
 afterEach(() => {
   document.head.querySelector('style')?.remove();
+  delete document.documentElement.dataset.pieceSet;
   delete document.documentElement.dataset.boardTheme;
   delete document.documentElement.dataset.appearance;
 });
 
-it('uses Satin Wood on Green and buff by default', () => {
-  expect(DEFAULT_BOARD_APPEARANCE).toEqual({ pieceSet: 'satin-wood', boardTheme: 'green' });
-});
-
-it.each(['light', 'dark'])('gives every White piece an outline of at least 3:1 on both squares (%s mode)', appearance => {
+it.each(['light', 'dark'])('keeps every saved Satin Wood white outline at 3:1 on green and buff (%s mode)', appearance => {
   document.documentElement.dataset.appearance = appearance;
+  document.documentElement.dataset.boardTheme = 'green';
   const board = getComputedStyle(document.documentElement);
   const squares = { light: board.getPropertyValue('--board-light').trim(), dark: board.getPropertyValue('--board-dark').trim() };
   expect(squares).toEqual({ light: '#e3d4ad', dark: '#70876c' });
@@ -65,5 +62,30 @@ it.each(['light', 'dark'])('gives every White piece an outline of at least 3:1 o
     for (const [square, colour] of Object.entries(squares)) {
       expect(contrast(stroke, colour), `${name} outline ${stroke} on the ${square} square ${colour}`).toBeGreaterThanOrEqual(3);
     }
+  }
+});
+
+it.each(['light', 'dark'])('separates both classic silhouettes from walnut and maple at 3:1 (%s mode)', appearance => {
+  const root = document.documentElement;
+  root.dataset.appearance = appearance;
+  Object.assign(root.dataset, DEFAULT_BOARD_APPEARANCE);
+  const board = getComputedStyle(root);
+  const light = board.getPropertyValue('--board-light').trim();
+  const dark = board.getPropertyValue('--board-dark').trim();
+  for (const name of WHITE) {
+    const svg = new DOMParser().parseFromString(
+      readFileSync(join(__dirname, '../public/pieces', DEFAULT_BOARD_APPEARANCE.pieceSet, `${name}.svg`), 'utf8'), 'image/svg+xml',
+    );
+    const silhouette = svg.querySelector('[stroke="#000"]');
+    expect(silhouette, `${name} has a dark stroke`).not.toBeNull();
+    expect(contrast('#000000', light), `${name} against maple`).toBeGreaterThanOrEqual(3);
+
+    const blackName = `b${name[1]}`;
+    const black = new DOMParser().parseFromString(
+      readFileSync(join(__dirname, '../public/pieces', DEFAULT_BOARD_APPEARANCE.pieceSet, `${blackName}.svg`), 'utf8'), 'image/svg+xml',
+    );
+    const rim = black.documentElement.firstElementChild;
+    expect(rim?.getAttribute('fill'), `${blackName} has a silhouette underlay`).toBe('none');
+    expect(contrast(rim?.getAttribute('stroke') ?? '', dark), `${blackName} outline against walnut`).toBeGreaterThanOrEqual(3);
   }
 });

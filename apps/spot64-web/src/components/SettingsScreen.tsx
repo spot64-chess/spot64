@@ -10,10 +10,10 @@ import { RecordFiles } from './RecordFiles';
 import { DocumentLink, DocumentViewer } from './DocumentViewer';
 import type { BundledDocument } from './DocumentViewer';
 import { useEffect, useId, useState } from 'react';
-import { BoardPicture, pieceImage } from './BoardPicture';
+import { BoardPicture } from './BoardPicture';
 import './SettingsScreen.css';
 import { ListRow, Panel, SegmentedControl, StatusLine } from './Primitives';
-import { applyBoardAppearance, GLIDE_OPTIONS, readGlide, saveGlide, BOARD_THEME_OPTIONS, PIECE_SET_OPTIONS, PROMOTION_PICKER_OPTIONS, readBoardAppearance, readPromotionPicker, saveBoardChoice, savePromotionPicker } from '../boardAppearance';
+import { applyBoardAppearance, GLIDE_OPTIONS, readGlide, saveGlide, BOARD_THEME_OPTIONS, PIECE_SET_OPTIONS, PROMOTION_PICKER_OPTIONS, pieceImage, readBoardAppearance, readPromotionPicker, saveBoardChoice, savePromotionPicker } from '../boardAppearance';
 import type { BoardTheme, Glide, PieceSet, PromotionPickerLayout } from '../boardAppearance';
 import { readBoardSounds, saveBoardSounds } from '../boardSounds';
 import { NOTATION_SIZES, readNotationStyle, saveNotationStyle, type NotationStyle } from '../notationStyle';
@@ -31,7 +31,7 @@ const APPEARANCE_OPTIONS = [
 
 const PIECE_SETS = PIECE_SET_OPTIONS.map((option) => ({
   ...option,
-  preview: <span className="piece-swatch" aria-hidden="true">{['K', 'n'].map((code) => <img key={code} alt="" loading="lazy" src={pieceImage(option.value, code)} />)}</span>,
+  preview: <span className="piece-swatch" aria-hidden="true">{['K', 'p'].map((code) => <img key={code} alt="" loading="lazy" src={pieceImage(option.value, code)} />)}</span>,
 }));
 const BOARD_THEMES = BOARD_THEME_OPTIONS.map((option) => ({
   ...option,
@@ -40,11 +40,6 @@ const BOARD_THEMES = BOARD_THEME_OPTIONS.map((option) => ({
 }));
 const NOTATION_PIECES = [{ value: 'figurines', label: 'Figurines' }, { value: 'letters', label: 'Letters' }] as const;
 const NOTATION_LAYOUTS = [{ value: 'notation', label: 'Notation' }, { value: 'sheet', label: 'Score sheet' }] as const;
-const STAUNTON_PIECE_SETS = PIECE_SETS.filter((option) => option.staunton);
-const OTHER_PIECE_SETS = PIECE_SETS.filter((option) => !option.staunton);
-const FLAT_BOARDS = BOARD_THEMES.filter((option) => option.material === 'flat');
-const WOOD_BOARDS = BOARD_THEMES.filter((option) => option.material === 'wood');
-const STONE_BOARDS = BOARD_THEMES.filter((option) => option.material === 'stone');
 
 // Each label is its section's heading, so the index and the page use the same words.
 const SECTIONS: [group: string, links: [label: string, id: string][]][] = [
@@ -90,8 +85,6 @@ export function SettingsScreen() {
   const [healthSaveError, setHealthSaveError] = useState(false);
   const [promotionPicker, setPromotionPicker] = useState(readPromotionPicker);
   const [promotionSaveError, setPromotionSaveError] = useState(false);
-  const pieceSetName = useId();
-  const boardThemeName = useId();
   const switchId = useId();
 
   useEffect(() => {
@@ -154,35 +147,17 @@ export function SettingsScreen() {
         ) : null}
       </Panel>
       <Panel id="settings-chessboard" tabIndex={-1} title="Chessboard" className="settings-board-appearance">
-        <p>Piece graphics and square colours apply to every board, independently of the app colour scheme.</p>
-        <BoardPicture pieceSet={boardAppearance.pieceSet} ranks="1bPPn3/2N2N2/PPQ1PPPP/R1B1KB1R" />
-        <div className="settings-board-pickers">
-          <fieldset className="ui-segmented settings-piece-sets">
-            <legend>Piece set</legend>
-            <SegmentedControl label="Staunton pattern" name={pieceSetName} value={boardAppearance.pieceSet} options={STAUNTON_PIECE_SETS} onChange={changePieceSet} />
-            <SegmentedControl label="Other designs" name={pieceSetName} value={boardAppearance.pieceSet} options={OTHER_PIECE_SETS} onChange={changePieceSet} />
-          </fieldset>
-          {pieceSaveError ? <StatusLine kind="error">Piece set changed for this session. Your browser did not allow saving the preference.</StatusLine> : null}
-          <fieldset className="ui-segmented settings-board-themes">
-            <legend>Board palette</legend>
-            <SegmentedControl label="Flat colours" name={boardThemeName} value={boardAppearance.boardTheme} options={FLAT_BOARDS} onChange={changeBoardTheme} />
-            <SegmentedControl label="Wood" name={boardThemeName} value={boardAppearance.boardTheme} options={WOOD_BOARDS} onChange={changeBoardTheme} />
-            <SegmentedControl label="Stone" name={boardThemeName} value={boardAppearance.boardTheme} options={STONE_BOARDS} onChange={changeBoardTheme} />
-          </fieldset>
-          {boardSaveError ? <StatusLine kind="error">Board palette changed for this session. Your browser did not allow saving the preference.</StatusLine> : null}
-          <div className="settings-promotion-picker">
-            <SegmentedControl<PromotionPickerLayout> label="Promotion picker" value={promotionPicker} options={PROMOTION_PICKER_OPTIONS}
-              describedBy={`${switchId}-promotion`} onChange={next => { setPromotionPicker(next); setPromotionSaveError(!savePromotionPicker(next)); }} />
-            <p className="meta" id={`${switchId}-promotion`}>When a pawn reaches the last rank, choose its piece from a column on its file, with the queen on the square, or from a row next to the square. Press Escape or click away from the pieces to take the move back.</p>
-            {promotionSaveError ? <StatusLine kind="error">Promotion picker changed for this session. Your browser did not allow saving the preference.</StatusLine> : null}
-          </div>
+        <BoardPicture appearance={boardAppearance} ranks="1bPPn3/2N2N2/PPQ1PPPP/R1B1KB1R" />
+        <SegmentedControl className="settings-piece-sets" label="Piece set" value={boardAppearance.pieceSet} options={PIECE_SETS} onChange={changePieceSet} />
+        {pieceSaveError ? <StatusLine kind="error">Piece set changed for this session. Your browser did not allow saving the preference.</StatusLine> : null}
+        <SegmentedControl className="settings-board-themes" label="Board palette" value={boardAppearance.boardTheme} options={BOARD_THEMES} onChange={changeBoardTheme} />
+        {boardSaveError ? <StatusLine kind="error">Board palette changed for this session. Your browser did not allow saving the preference.</StatusLine> : null}
+        <div className="settings-promotion-picker">
+          <SegmentedControl<PromotionPickerLayout> label="Promotion picker" value={promotionPicker} options={PROMOTION_PICKER_OPTIONS}
+            describedBy={`${switchId}-promotion`} onChange={next => { setPromotionPicker(next); setPromotionSaveError(!savePromotionPicker(next)); }} />
+          <p className="meta" id={`${switchId}-promotion`}>Choose the piece in a row or column when your pawn promotes.</p>
+          {promotionSaveError ? <StatusLine kind="error">Promotion picker changed for this session. Your browser did not allow saving the preference.</StatusLine> : null}
         </div>
-        <details className="settings-notes"><summary>Standards and licences of these sets</summary>
-          <p>Staunton-pattern sets follow the piece form that the FIDE equipment standard requires for tournament play (FIDE Handbook C.02: Staunton style, light and dark sets, matte finish). Satin Wood Staunton pieces on the Green and buff board are the default. Pair Deep Sea with Tidewater and slate, or Arcade Robots with Lavender and plum.</p>
-          <p>Each set keeps its own licence; see the artwork notices below.</p>
-          <p>Brown and cream and Classic brown use the square colours named in the FIDE equipment standard for tournament boards (FIDE Handbook C.02: cream or buff light squares, brown dark squares). Green and buff and Classic green follow earlier editions of that standard, which also named green.</p>
-          <p>Wood and stone boards use photographed veneer and stone with a matte finish: no gloss or glare. Every square has its own grain or veining, and light and dark squares keep at least the contrast of Brown and cream. Textures are public-domain (CC0) and load when a board first shows.</p>
-        </details>
       </Panel>
       <Panel id="settings-moves" tabIndex={-1} title="Moves and notation">
         <SegmentedControl<Glide> label="Glide speed" value={glide} options={GLIDE_OPTIONS} onChange={next => { setGlide(next); setMoveSaveError(!saveGlide(next)); }} />
@@ -228,8 +203,6 @@ export function SettingsScreen() {
         <p>Spot64 is free software licensed under the GNU General Public License, version 3 or later (GPL-3.0-or-later). Stockfish, python-chess and Chessground are also licensed under GPL-3.0-or-later.</p>
         <p><DocumentLink path="/licenses.html" onOpen={setLicence}>Read software and artwork licences</DocumentLink></p>
         <p>Inter, Playfair Display, Host Grotesk and JetBrains Mono are bundled with the app under the SIL Open Font License 1.1. No font service is contacted.</p>
-        <p>Original Spot64 artwork uses GPL-3.0-or-later. Third-party sets retain their original licences. Staunton (Colin M.L. Burnett) and Merida (Armando Hernandez Marroquin): GPL-2.0-or-later. Chessnut (Alexis Luengas): Apache 2.0. Spatial (Maurizio Monge): MIT. Firi (James Faure): CC BY 4.0. mpchess (Maxime Chupin): GPL-3.0-or-later. Sophia (GNOME Chess, after Max Froumentin): W3C Software Notice and License.</p>
-        <p><DocumentLink path="/pieces/NOTICE.txt" onOpen={setLicence}>Piece artwork attribution and licence notices</DocumentLink></p>
         <ul className="settings-licences" aria-label="Bundled font licences">
           <ListRow label={<DocumentLink path="/fonts/inter-OFL.txt" onOpen={setLicence}>Inter licence</DocumentLink>} />
           <ListRow label={<DocumentLink path="/fonts/playfair-display-OFL.txt" onOpen={setLicence}>Playfair Display licence</DocumentLink>} />

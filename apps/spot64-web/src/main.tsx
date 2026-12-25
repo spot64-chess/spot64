@@ -41,6 +41,25 @@ if (!isDesktop()) {
 }
 
 initializeBoardAppearance()
+
+// Reuse the parser's preloads. Leave space for the chessboard while the first images decode,
+// so the surrounding screen can paint without showing an empty or flat-coloured board.
+const boardTexture = document.querySelector<HTMLLinkElement>('link[data-board-texture]')!.href
+const texture = CSS.supports('background-image', 'image-set(url("probe.avif") type("image/avif"))')
+  ? boardTexture : boardTexture.replace(/\.avif$/, '.webp')
+function decodeBoardArtwork(flag: 'pendingBoardTexture' | 'pendingBoardPieces', urls: string[]) {
+  const { dataset } = document.documentElement
+  dataset[flag] = ''
+  // If a file is unavailable, reveal the board and let its normal image/colour fallback draw.
+  void Promise.allSettled(urls.map(url => {
+    const image = new Image()
+    image.src = url
+    return image.decode()
+  })).then(() => { delete dataset[flag] })
+}
+decodeBoardArtwork('pendingBoardTexture', [texture])
+decodeBoardArtwork('pendingBoardPieces', Array.from(document.querySelectorAll<HTMLLinkElement>('link[data-board-piece]'), link => link.href))
+
 applyNotationStyle(readNotationStyle())
 initializeBoardSounds()
 
