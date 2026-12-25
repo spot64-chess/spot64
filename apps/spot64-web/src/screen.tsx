@@ -20,20 +20,11 @@ export function screen<Code extends ComponentType<any>>(fetchCode: () => Promise
   return Object.assign(LoadedScreen, { load }) as unknown as Code & LoadsAhead;
 }
 
-/** Fetches the screens one after another while nothing else is going on. Returns a way to stop. */
+/** Fetches the screens a moment after the first one has drawn, none waiting for another. Returns a way to stop. */
 export function loadAhead(screens: LoadsAhead[]): () => void {
-  let stopped = false;
   const timer = setTimeout(() => {
-    void (async () => {
-      for (const next of screens) {
-        if (stopped) return;
-        // A screen that can't be fetched now is asked for again, and explained, when the player opens it.
-        await next.load().catch(() => undefined);
-      }
-    })();
+    // A screen that can't be fetched now is asked for again, and explained, when the player opens it.
+    for (const next of screens) void next.load().catch(() => undefined);
   }, 200);
-  return () => {
-    stopped = true;
-    clearTimeout(timer);
-  };
+  return () => clearTimeout(timer);
 }
