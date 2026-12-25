@@ -211,23 +211,38 @@ function BrowserPuzzleRow() {
     <Button onClick={() => { setError(false); setStatus('Checking your puzzle library…'); setAttempt(value => value + 1); }}>Try again</Button> : null} />;
 }
 
-export function PuzzleLibraryPanel() {
-  const controller = usePuzzleImport();
+function DesktopPuzzleLibraryRows({ controller }: { controller: Controller }) {
   const action = useRef<HTMLButtonElement>(null);
-  if (!controller?.desktop) return <BrowserPuzzleRow />;
+  const file = useRef<HTMLButtonElement>(null);
+  const statusLine = useRef<HTMLParagraphElement>(null);
   const { state, pending, error, reconnect } = controller;
+  const jobStatus = state.status;
+  const previousStatus = useRef(jobStatus);
+  useEffect(() => {
+    if (previousStatus.current === jobStatus) return;
+    previousStatus.current = jobStatus;
+    const focused = document.activeElement;
+    if (focused !== document.body && focused !== action.current && focused !== file.current && !statusLine.current?.contains(focused)) return;
+    if (jobStatus === 'running') action.current?.focus();
+    else if (jobStatus === 'cancelled' || jobStatus === 'failed' || jobStatus === 'succeeded') statusLine.current?.focus();
+  }, [jobStatus]);
   const running = activeJob(state);
   const ready = state.status === 'succeeded' && (state.summary?.accepted ?? 0) > 0;
   const failed = state.status === 'failed' || error !== null;
-  let status: ReactNode = 'About 310 MB from Lichess. No games are sent.';
+  let status: ReactNode = 'About 310 MB. No games are sent.';
   if (error) status = error;
   else if (running) status = importProgressText(state);
   else if (state.status === 'succeeded') status = ready ? `${state.summary?.inserted.toLocaleString()} added. Another download is about 310 MB.` : 'No puzzles matched. Try another file or download again (about 310 MB).';
   else if (state.status === 'cancelled') status = 'Cancelled. Your library is unchanged. Download again (about 310 MB).';
-  else if (state.status === 'failed') status = 'Could not import puzzles. Choose another file or download again (about 310 MB).';
+  else if (state.status === 'failed') status = state.error
+    ? errorNotice(new Error(state.error), 'import puzzles', 'Choose another file or download again.')
+    : 'Could not import puzzles. Choose another file or download again.';
 
   return <>
-    <SettingRow id="puzzle-library" title="Puzzle library" className="settings-download" note={<StatusLine kind={failed ? 'error' : 'status'}>{status}</StatusLine>} control={
+    <SettingRow id="puzzle-library" title="Puzzle library" className="settings-download" note={<>
+      <StatusLine ref={statusLine} tabIndex={-1} kind={failed ? 'error' : 'status'}>{status}</StatusLine>
+      {!running ? <p>Lichess puzzles, CC0.</p> : null}
+    </>} control={
       <div className="settings-download-action">
         {running ? <progress aria-label="Puzzle import progress" max={state.total ?? undefined} value={state.total === null ? undefined : state.done} /> : null}
         <Button ref={action} aria-disabled={pending || state.status === 'cancelling'} onClick={running ? controller.cancel : controller.download}>
@@ -236,11 +251,15 @@ export function PuzzleLibraryPanel() {
       </div>
     } />
     <SettingRow title="Import a puzzle file" note="Use a puzzle file from your computer." control={
-      <Button disabled={pending || running} onClick={controller.chooseFile}>Choose a file…</Button>
+      <Button ref={file} disabled={pending || running} onClick={controller.chooseFile}>Choose a file…</Button>
     } />
-    <SettingRow title="Play puzzles" control={<Button onClick={controller.startPuzzles}>Start puzzles</Button>} />
     {reconnect ? <SettingRow title="Puzzle import progress" control={
       <Button onClick={() => { action.current?.focus(); reconnect(); }}>Reconnect to import progress</Button>
     } /> : null}
   </>;
+}
+
+export function PuzzleLibraryPanel() {
+  const controller = usePuzzleImport();
+  return controller?.desktop ? <DesktopPuzzleLibraryRows controller={controller} /> : <BrowserPuzzleRow />;
 }
