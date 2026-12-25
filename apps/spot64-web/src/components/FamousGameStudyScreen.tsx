@@ -135,7 +135,7 @@ export function FamousGameStudyScreen({ onPlayFromHere }: FamousGameStudyScreenP
             {games.map((game) => (
               <li key={game.id} className="famous-games-list__item">
                 <Button onClick={() => selectGame(game)} disabled={!game.payload.decisions.length}>{game.payload.title}</Button>
-                <p>{game.payload.strategic_context}</p>
+                <p>{game.payload.strategic_context}{game.payload.decisions.length ? '' : ' No questions for this game yet.'}</p>
               </li>
             ))}
           </ul>
