@@ -300,13 +300,13 @@ Choose **Show evidence** beside a lesson sentence to see the position or line it
 
 Select **Safe or blunder** to choose between the move you actually played and a good move from the same diagnosed position. Answer with one of the two move buttons; the board is read-only. Until you answer, the lesson names the game and move number but not the move you played. One answer ends the drill: with two choices, a wrong answer gives the other away. After the answer the buttons are labelled **Your game move** and **The good move**, and the explanation opens. The three-try limit is shared with other training modes. Spot64 offers the drill only when the endgame tables or saved engine analysis can show that your game move was worse. It does not start a new engine search to find a drill. Already-exhausted, retired, unsupported or ambiguous positions are not offered.
 
-Open **Profile** after completing an attempt. **Your skills** says how often each kind of mistake happens in **100 of your own moves**, with the range the true figure most likely lies in, and how many mistakes, moves and games it was counted from, for example "Hanging piece: 3.0 (1.9–4.5), 24 in 800 moves, 20 games". It counts every fully analysed game, also one that gave no lesson: games you imported, pasted, or played in Spot64 without help. Two copies of a game count once, unless you saved it once for each side. Newer games count more, by the date they were played; after 90 days a game counts about a third as much as today's. A game without a date uses the day you added it. A figure needs 3 games and 100 moves, and until then the table says what is missing. A game that can't show whether a mistake happened is left out and named under **How this works**, never counted as zero. **Where … showed up** links to the newest moves behind each figure (for example "Move 22 as White, Bxe5, against arion_6") and opens the game at that move. Skills you have practised, or that showed up only in older games, are named below the counts without a number, including the Famous Games skills (development, sacrifice, king safety, centre control, king attack, outpost, space). Spot64 no longer shows a mastery percentage or a level: the score behind it fell as you played more games, however well you played. Daily Training still uses that score to choose lessons. Profile no longer lists raw evidence records; they stay in the account export.
+Open **Profile** after completing an attempt. **Your skills** shows how often each mistake happens in **100 of your own moves**, with a likely range and the number of moves and games counted. **Where … showed up** links to the newest moves behind each figure and opens the game at that move. Skills you've practised or seen in older games appear below the counts without a number.
 
 ### What you know
 
 On **Profile**, open an idea under **What you know** to see its results separately: mistakes per 100 moves in your games, first tries at lessons from your games, and first tries at new puzzles. Part of an idea has its own line. Evidence shared by several ideas is named without a figure.
 
-Only the first checked lesson answer or finished puzzle run counts. A hint, a wrong lesson answer or a wrong move in a puzzle means it was not solved at the first try. Each lesson or puzzle figure needs five results. Newer results count more. Famous Games answers are not included. **Good moves** shows checked moves from your games, says when they show only a part of the idea, and opens them in Review. Ideas with no evidence are listed at the end.
+**Good moves** shows checked moves from your games and opens them in Review. **Ideas to practise** lists ideas with no results yet.
 
 ### FSRS review scheduling
 
@@ -458,13 +458,7 @@ the window restarts after it and five already-analysed clean games can qualify i
 that same transaction. Incomplete or partially scored evidence never earns an
 award. A page read or refresh never mints it.
 
-The card says **Pattern practice target met**, separately from **not observed in
-the last five eligible games**. Inspect its practice count, game count, window
-coverage and saved evidence. The award's five-game evidence remains the same after
-export and restore. Absence is bounded by the chosen games and the
-**>150cp fast-pass diagnosis swing threshold**; smaller or undetected errors can
-remain. It is not a permanent cure, cleared weakness, strength estimate, causal
-improvement result or mastery measurement.
+The card says **Practice goal reached** when the mistake is not found in the five games counted.
 
 Reading Today/Profile only projects current evidence and invalidity; it does not
 persist invalidation, grade practice or mint awards. **Refresh tracked evidence**
