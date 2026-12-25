@@ -52,6 +52,8 @@ function onlineTablesHold(fen: string): boolean {
   return castling === '-' && [...placement].filter(char => /[a-z]/i.test(char)).length <= 7;
 }
 
+const UNKNOWN_SIDE = 'This game doesn’t say which side you played, so Spot64 can’t show your accuracy or mistakes. You can still replay it.';
+
 function moveRole(review: GameReviewRead, move: ReviewMove, band?: ReviewBand | null, onlyMove?: boolean | null): string {
   const only = onlyMove ? ' · Only move' : '';
   if (review.owner_color === null) return `${move.mover === 'white' ? 'White' : 'Black'}${only}`;
@@ -436,12 +438,13 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
                 if (moves !== null) lessonPlayback.clear();
                 setPreview(moves && { id: selected, from: selected - 1, moves, marks, sentence });
               }} />}
-          {completed && <section className="review-summary" aria-label="Your moves">
-            <div><h3>Accuracy</h3><p data-testid="review-accuracy">{review.owner_color === null || review.accuracy === null
+          {review.owner_color === null ? <p className="review-notice" data-testid="review-unknown-owner">{UNKNOWN_SIDE}</p>
+            : completed && <section className="review-summary" aria-label="Your moves">
+            <div><h3>Accuracy</h3><p data-testid="review-accuracy">{review.accuracy === null
               ? 'Accuracy needs more checked moves' : `${review.accuracy.toFixed(1)}%`}</p></div>
             <dl className="review-band-counts" data-testid="review-band-counts">
               {Object.entries(BAND_LABELS).map(([band, label]) => <div key={band} data-band={band}>
-                <dt>{label}</dt><dd>{review.owner_color === null || review.scored_moves === 0 ? '—' : review.band_counts[band as keyof typeof BAND_LABELS]}</dd>
+                <dt>{label}</dt><dd>{review.scored_moves === 0 ? '—' : review.band_counts[band as keyof typeof BAND_LABELS]}</dd>
               </div>)}
             </dl>
           </section>}

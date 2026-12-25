@@ -770,7 +770,7 @@ In the move list, ?! marks an inaccuracy, ? marks a mistake, and ?? marks a blun
 
 The grade follows the winning chance a move gave away: more than 8 points is an **inaccuracy**, more than 15 a **mistake** and more than 30 a **blunder**.
 
-**Accuracy** is 100 minus the average of what your checked moves gave away, so a perfect game scores 100%. It uses only your checked moves. **Inaccuracies**, **Mistakes** and **Blunders** count your moves in each grade. If the score is missing, you see **Accuracy needs more checked moves**.
+**Accuracy** is 100 minus the average of what your checked moves gave away, so a perfect game scores 100%. It uses only your checked moves. **Inaccuracies**, **Mistakes** and **Blunders** count your moves in each grade. If the score is missing, you see **Accuracy needs more checked moves**. A game that doesn’t say which side you played has no accuracy or mistakes; you can still replay it.
 
 When local endgame tables cover the positions before and after a move, **Exact** shows what the player making it can achieve. For example, **Exact: winning → drawn** means the move lets the opponent draw. The exact result does not change the grade or accuracy.
 

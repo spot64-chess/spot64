@@ -564,9 +564,20 @@ describe('owned move-by-move review', () => {
       moves: review.moves.map(move => ({ ...move, is_owner_move: false, band: null })), key_moments: [], session_id: null,
     });
     render(<AnalysisScreen gameId="game-1" />);
-    expect(await screen.findByTestId('review-accuracy')).toHaveTextContent('Accuracy needs more checked moves');
+    expect(await screen.findByTestId('review-unknown-owner')).toHaveTextContent('This game doesn’t say which side you played');
+    expect(screen.queryByTestId('review-accuracy')).not.toBeInTheDocument();
     expect(screen.getByTestId('review-move-1')).toHaveTextContent('White');
     expect(screen.queryByRole('button', { name: /^Retry$/ })).not.toBeInTheDocument();
+  });
+
+  it('says why an old game without a side offers no analysis', async () => {
+    const review = makeGameReview();
+    vi.mocked(ApiClient.getGameReview).mockResolvedValue({ ...review, owner_color: null, accuracy: null, scored_moves: 0,
+      moves: review.moves.map(move => ({ ...move, is_owner_move: false, band: null })), key_moments: [], session_id: null });
+    vi.mocked(ApiClient.getGameAnalysisStatus).mockResolvedValue({ status: 'not_analysed' });
+    render(<AnalysisScreen gameId="game-1" />);
+    expect(await screen.findByTestId('review-unknown-owner')).toHaveTextContent('You can still replay it.');
+    expect(screen.queryByRole('button', { name: 'Analyse game' })).not.toBeInTheDocument();
   });
 
   it('offers explicit review-only backfill and then GETs the learning context separately', async () => {
