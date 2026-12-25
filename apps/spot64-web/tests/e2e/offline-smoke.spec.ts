@@ -69,13 +69,13 @@ test.describe('Offline and Phase 2 Exit Criterion', () => {
       await testWindow.__e2e_move();
     });
 
-    // Check offline indicator or queued message
-    const errorMsg = page.locator('.error');
-    await expect(errorMsg).toContainText("You're offline. Your moves are saved and played when you're back.");
+    const offline = page.getByRole('status').filter({ hasText: 'Your moves play when you reconnect.' });
+    await expect(offline).toBeVisible();
 
     // Go back online
     isOffline = false;
     await context.setOffline(false);
+    await expect(offline).toHaveCount(0);
     
     // The first reconnect makes one failed request, retains the queued move, and reports it.
     await expect.poll(() => onlineMoveRequests).toBe(1);

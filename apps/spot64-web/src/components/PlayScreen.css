@@ -135,7 +135,7 @@
   .play-moves__number { width: auto; padding-inline: var(--space-2) 0; border: 0; }
   .play-moves__san { min-height: var(--control); padding-inline: var(--space-2); }
 }
-.app-shell[data-viewport='phone'] .play-screen:has(> :is(.play-game, .play-setup)) > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.app-shell[data-viewport='phone'] .play-screen:has(> .play-game) > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .app-shell[data-viewport='phone'] .play-game .board-workspace__board > .coach-board > .coach-board__frame { width: calc(100% + 2 * var(--page-padding)); }
 .app-shell[data-viewport='phone'] :is(.play-strip, .play-sheet) { border-radius: 0; }
 .app-shell[data-viewport='phone'] .play-clock { font-size: var(--type-heading); min-width: 88px; }

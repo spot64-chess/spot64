@@ -1369,7 +1369,7 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
   const [setupReady, setSetupReady] = useState(false);
   if (!setupReady && botsRead && (botChoiceReady || botChoiceError !== null)) setSetupReady(true);
 
-  useBoardChrome(resuming ? { title: 'Play', desk: true } : session ? { title: session.sparring ? 'Convert the win' : `You – ${bots.find(bot => String(bot.level) === session.opponent_config.bot_level)?.name ?? 'Bot'}`, desk: true } : { title: 'Play a bot', desk: true });
+  useBoardChrome(resuming ? { title: 'Play', desk: true } : session ? { title: session.sparring ? 'Convert the win' : `You – ${bots.find(bot => String(bot.level) === session.opponent_config.bot_level)?.name ?? 'Bot'}`, desk: true } : null);
 
   const recovery = <>
       {playerError}
