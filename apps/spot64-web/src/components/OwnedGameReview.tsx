@@ -1,6 +1,6 @@
 import { errorNotice } from './ErrorNotice';
-import type { ReactNode } from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useAnalysisControls } from './AnalysisKeyboard';
 import { AnalysisDesk } from './AnalysisDesk';
 import { analysisMoveLabel, analysisPath, analysisReplay, commitAnalysisMoves, createAnalysisTree, type AnalysisTree } from './analysisTree';
 import { EnginePane } from './EnginePane';
@@ -10,24 +10,20 @@ import { useLessonEvidence } from './useLessonEvidence';
 import { evaluationLabel, lineProbability } from './evaluation';
 import { useEngine } from './useEngine';
 import { useLineKeys } from './useLineKeys';
-import { PositionHealthPanel } from './PositionHealthPanel';
-import { readHealthPanel } from '../healthPanel';
-import { analysisIsActive, ApiClient, ApiRequestError, ensurePlayerAuthorization, getActivePlayerId } from '../api/client';
+import { analysisIsActive, ApiClient, ApiRequestError } from '../api/client';
 import { analysisStopped } from '../errorWords';
-import { DEFAULT_BOT_LEVEL } from '../api/opponent';
-import type { AnalysisProgress, BotRead, GameAnalysisStatusRead, GameReviewRead, PlaySessionRead, PositionExplanationClaim, ReviewBand, ReviewExactRead, SentenceEvidence, Visualization } from '../api/types';
+import type { AnalysisProgress, GameAnalysisStatusRead, GameReviewRead, PlaySessionRead, PositionExplanationClaim, ReviewBand, ReviewExactRead, SentenceEvidence, Visualization } from '../api/types';
 import { CoachBoard } from './CoachBoard';
-import { CriticalMomentReview } from './CriticalMomentReview';
-import { openBoardAnchor } from './useBoardFit';
+import { ReviewMistakes, reviewGrade } from './ReviewMistakes';
+import { ReviewRetry, useReviewRetry } from './ReviewRetry';
+import { ReviewTools } from './ReviewTools';
 import { ReviewProbabilityGraph } from './ReviewProbabilityGraph';
-import { ReviewMoveExplanation } from './ReviewMoveExplanation';
+import { requestMoveExplanation, ReviewMoveExplanation, type MoveExplanation } from './ReviewMoveExplanation';
 import { reviewTurningPoints } from './turningPoints';
 import { exactResultWords, exactReviewDisagreement, numberedMove, skillLabel } from '../labels';
-import { mistakeName, ProvisionalRule } from './provisional';
-import { gamePlayers } from './gameLabel';
-import { GameDeletionDialog } from './GameDeletionDialog';
+import { ProvisionalRule } from './provisional';
 import './OwnedGameReview.css';
-import { Button, LoadingLine, Panel } from './Primitives';
+import { Button, LoadingLine } from './Primitives';
 import './WorkingScreens.css';
 import './AnalysisScreen.css';
 
@@ -69,7 +65,7 @@ function withBetterMoves(tree: AnalysisTree, review: GameReviewRead): AnalysisTr
     }, current), tree);
 }
 
-const BAND_LABELS = { inaccuracy: 'Inaccuracies', mistake: 'Mistakes', blunder: 'Blunders' } as const;
+type Detail = { kind: 'lesson' } | { kind: 'move'; response?: MoveExplanation };
 
 async function readReviewState(gameId: string, signal: AbortSignal) {
   // A completed status must not be paired with a replay read before the job committed.
@@ -102,7 +98,8 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   const [progress, setProgress] = useState<AnalysisProgress | null>(null);
   const [connectionError, setConnectionError] = useState<ReactNode>(null);
   const [showWaiting, setShowWaiting] = useState(false);
-  const [selectedId, setSelectedPly] = useState(0);
+  const [selectedId, setSelectedPly] = useState<number | null>(null);
+  const [detail, setDetail] = useState<Detail | null>(null);
   const [explored, setExplored] = useState<{ base: AnalysisTree; tree: AnalysisTree } | null>(null);
   const [preview, setPreview] = useState<{ id: number; from?: number; moves: string[]; claim?: PositionExplanationClaim; marks?: Visualization[]; sentence?: SentenceEvidence } | null>(null);
   const [retryLessonId, setRetryLessonId] = useState<string | null>(null);
@@ -110,22 +107,22 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   // AnalysisScreen keys this component by game, so a new game starts empty.
   const [onlineExact, setOnlineExact] = useState<Record<number, ReviewExactRead | { error: ReactNode }>>({});
   const [lookingUp, setLookingUp] = useState<number | null>(null);
-  const [openedRetries, setOpenedRetries] = useState<string[]>([]);
-  const [busy, setBusy] = useState<'load' | 'analysis' | 'backfill' | 'play' | 'sparring' | 'delete-title' | null>('load');
-  const [bots, setBots] = useState<BotRead[]>([]);
-  const [botLevel, setBotLevel] = useState(DEFAULT_BOT_LEVEL);
+  const [busy, setBusy] = useState<'load' | 'analysis' | 'backfill' | null>('load');
   const [error, setError] = useState<ReactNode>(null);
-  const [deleteTitle, setDeleteTitle] = useState<string | null>(null);
   const [deleted, setDeleted] = useState(false);
-  const retryPanel = useRef<HTMLDivElement>(null);
   const retryButton = useRef<HTMLButtonElement | null>(null);
+  const retryAction = useRef<HTMLButtonElement | null>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
-  const keyMoments = useRef<HTMLElement>(null);
+  const detailHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    setPreview(current => current?.sentence ? null : current);
-    if (retryLessonId) openBoardAnchor(retryPanel.current);
-    else if (retryButton.current) (retryButton.current.isConnected ? retryButton.current : reviewHeading.current)?.focus();
+    if (retryLessonId === null && retryButton.current) {
+      const previous = retryButton.current;
+      retryButton.current = null;
+      (retryAction.current ?? (previous.isConnected ? previous : reviewHeading.current))?.focus({ preventScroll: true });
+    }
   }, [retryLessonId]);
+  const detailKind = detail?.kind;
+  useEffect(() => { if (detailKind) detailHeading.current?.focus({ preventScroll: true }); }, [detailKind]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -133,8 +130,11 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
       if (controller.signal.aborted) return;
       setPreview(null);
       setReview(data.review);
-      setSelectedPly(Number.isSafeInteger(initialPly)
-        ? Math.max(0, Math.min(initialPly, data.review?.moves.length ?? 0)) : 0);
+      // App also passes 0 when a plain game link has no ply query. An explicit ply=0
+      // remains a bookmark for the starting position, rather than the first mistake.
+      const bookmarked = initialPly !== 0 || new URLSearchParams(window.location.search).has('ply');
+      setSelectedPly(bookmarked
+        ? (Number.isSafeInteger(initialPly) ? Math.max(0, Math.min(initialPly, data.review?.moves.length ?? 0)) : 0) : null);
       setStatus(data.status);
       setError(data.error);
       setBusy(null);
@@ -184,22 +184,23 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   const turns = useMemo(() => completed && review ? reviewTurningPoints(review) : undefined, [completed, review]);
   const verdicts = progress?.moves;
   const liveMoves = useMemo(() => verdicts ? new Map(verdicts.map(move => [move.ply, move])) : null, [verdicts]);
-  const selected = tree?.nodes[selectedId] ? selectedId : 0;
+  const moments = useMemo(() => new Map((completed ? review?.key_moments : undefined)?.map(item => [item.ply, item])), [completed, review?.key_moments]);
+  const mistakes = useMemo(() => {
+    if (!review || (!completed && !active)) return [];
+    return review.moves.flatMap(move => {
+      const band = completed ? move.band : liveMoves?.get(move.ply)?.band;
+      const moment = moments.get(move.ply);
+      return (completed ? moment : move.is_owner_move && reviewGrade(band)) ? [{ move, band, provisional: moment?.provisional }] : [];
+    });
+  }, [review, completed, active, liveMoves, moments]);
+  const chosen = selectedId ?? (completed ? mistakes[0]?.move.ply : null) ?? 0;
+  const selected = tree?.nodes[chosen] ? chosen : 0;
   const lessonPlayback = useLessonEvidence(`${gameId}:${selected}:${retryLessonId ?? ''}`);
   const lessonExample = lessonPlayback.preview;
   const boardFrame = lessonPlayback.board;
   const onGame = selected <= lastPly;
   // In a variation, the game's own lists and graph stay at the move the variation leaves from.
   const selectedPly = useMemo(() => tree && !onGame ? analysisPath(tree, selected).filter(id => id <= lastPly).at(-1)! : selected, [tree, onGame, selected, lastPly]);
-  // When playback stops at a key moment, or the player selects one, its card and retry come into view in the
-  // panel's own scroll. On a phone the panel doesn't scroll by itself, and the page stays on the board.
-  useEffect(() => {
-    const card = keyMoments.current?.querySelector<HTMLElement>(`[data-testid="review-key-moment-${selectedPly}"]`);
-    const panel = card?.closest<HTMLElement>('.analysis-desk__panel');
-    if (!card || !panel || getComputedStyle(panel).overflowY !== 'auto') return;
-    const top = card.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop;
-    if (top < panel.scrollTop || top + card.offsetHeight > panel.scrollTop + panel.clientHeight) panel.scrollTo({ top });
-  }, [selectedPly]);
   const pgn = useMemo(() => base ? analysisReplay(base, 0).pgn : '', [base]);
   const replay = useMemo(() => {
     if (!tree) return null;
@@ -207,15 +208,22 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
       try {
         const line = commitAnalysisMoves(tree, preview.from ?? selected, preview.moves);
         const previewLabel = !preview.moves.length
-          ? (preview.from !== undefined ? 'Before your move' : 'Start of the example')
-          : `Preview after ${analysisMoveLabel(line.tree, line.selected)}`;
+          ? (preview.from !== undefined ? 'Before your move.' : 'Start of the example.')
+          : `Preview after ${analysisMoveLabel(line.tree, line.selected)}.`;
         return { ...analysisReplay(line.tree, line.selected), previewLabel };
       } catch { /* An illegal line is not shown. */ }
     }
     return { ...analysisReplay(tree, selected), previewLabel: null };
   }, [tree, selected, preview]);
-  const select = (id: number) => { lessonPlayback.clear(); setPreview(null); setSelectedPly(id); };
-  useLineKeys(tree, selected, select, busy !== 'load');
+  const clearExample = () => { lessonPlayback.clear(); setPreview(null); };
+  const select = (id: number) => {
+    retryButton.current = null;
+    setRetryLessonId(null);
+    if (id !== selected) setDetail(null);
+    clearExample();
+    setSelectedPly(id);
+  };
+  useLineKeys(tree, selected, select, busy !== 'load' && retryLessonId === null);
 
   const startAnalysis = async () => {
     setBusy('analysis');
@@ -241,7 +249,16 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     } finally { setBusy(null); }
   };
 
-  const selectedMove = review?.moves.find(move => move.ply === selected);
+  const selectedMove = onGame ? review?.moves[selected - 1] : undefined;
+  const selectedMoment = moments.get(selectedPly);
+  const goodMoves = useMemo(() => new Map((completed ? review?.good_moments : undefined)?.map(move => [move.ply, move])), [completed, review?.good_moments]);
+  const selectedGood = goodMoves.get(selectedPly);
+  const retry = useReviewRetry(selectedMoment?.lesson_id === retryLessonId ? selectedMoment : undefined, review?.session_id ?? null,
+    (id, count) => setReview(current => current === null ? null : {
+      ...current, key_moments: current.key_moments.map(item => item.lesson_id !== id ? item : {
+        ...item, attempts_remaining: Math.max(0, item.attempts_remaining - (count - item.attempts_used)), attempts_used: count,
+      }),
+    }));
   const online = selectedMove ? onlineExact[selectedMove.ply] : undefined;
   const exact = selectedMove?.exact ?? (online && 'verdict' in online ? online : undefined);
   const selectedBand = completed ? selectedMove?.band : liveMoves?.get(selected)?.band;
@@ -269,56 +286,9 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
       : (selected === 0 ? progress?.initial_white_probability : liveMoves?.get(selected)?.white_probability) ?? null;
   const sparringEligible = completed && (selected === 0 ? review?.initial_sparring_eligible : selectedMove?.sparring_eligible);
   const sparring = completed && (selected === 0 ? review?.initial_sparring : selectedMove?.sparring);
-  useEffect(() => {
-    if (!sparringEligible) return;
-    let cancelled = false;
-    void ApiClient.getBots().then(result => { if (!cancelled) setBots(result); })
-      .catch(caught => { if (!cancelled) setError(errorNotice(caught, 'load bots')); });
-    return () => { cancelled = true; };
-  }, [sparringEligible, review]);
-
-  const convertTheWin = async (resume = false) => {
-    if (!onPlayFromHere || busy !== null) return;
-    setBusy('sparring');
-    setError(null);
-    try {
-      const playerId = await ensurePlayerAuthorization(getActivePlayerId());
-      const session = resume && sparring
-        ? await ApiClient.getPlaySession(sparring.play_session_id)
-        : await ApiClient.createPlaySession({
-          player_id: playerId,
-          opponent_config: { provider: 'stockfish', bot_level: botLevel },
-          sparring_source: { game_id: gameId, ply: selected },
-        });
-      if (!session.sparring) throw new Error('Conversion practice metadata is unavailable.');
-      onPlayFromHere(session, session.sparring.source_fen);
-    } catch (caught) {
-      setError(errorNotice(caught, 'start conversion practice'));
-    } finally { setBusy(null); }
-  };
-  const playFromHere = async () => {
-    if (!onPlayFromHere || !replay) return;
-    setBusy('play');
-    setError(null);
-    try { onPlayFromHere(await startPlayFromPosition(replay.fen), replay.fen); }
-    catch (caught) { setError(errorNotice(caught, 'start the game')); }
-    finally { setBusy(null); }
-  };
-
-  const requestDeletion = async () => {
-    if (busy !== null) return;
-    setBusy('delete-title');
-    setError(null);
-    try {
-      const game = await ApiClient.getGame(gameId);
-      setDeleteTitle(gamePlayers(game, getActivePlayerId()).players);
-    } catch (cause) {
-      setError(errorNotice(cause, 'load the game before deletion'));
-    } finally { setBusy(null); }
-  };
+  const keyboard = useAnalysisControls(() => { clearExample(); engine.toggle(); }, deleted, retry !== null);
 
   const finishDeletion = (ids: string[]) => {
-    setDeleteTitle(null);
     setReview(null);
     setStatus(null);
     setProgress(null);
@@ -327,9 +297,9 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     onGameDeleted?.(ids);
   };
 
-  const momentMove = (ply: number, san?: string) => {
+  const momentMove = (ply: number) => {
     const move = review?.moves[ply - 1];
-    return move && numberedMove(move.source_fen, san ?? move.san);
+    return move ? numberedMove(move.source_fen, move.san) : '';
   };
   const movesChecked = review || progress ? `${progress?.moves.length ?? 0} of ${progress?.moves_total ?? lastPly} moves checked` : undefined;
   const progressLine = active && <div className="review-progress" data-testid="analysis-in-progress">
@@ -338,46 +308,88 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
       : movesChecked && <p>{movesChecked}</p>}
   </div>;
 
-  return <div className="analysis-screen owned-game-review working-screen">
+  const analysisAction = status?.status === 'failed'
+    ? <><p role="alert" data-testid="analysis-failed">{analysisStopped}</p>
+      <Button variant="primary" data-testid="retry-analysis" onClick={startAnalysis} disabled={busy !== null}>Analyse again</Button></>
+    : status?.status === 'not_analysed' && (review === null || review.owner_color !== null)
+      ? <Button variant="primary" data-testid="start-analysis" onClick={startAnalysis} disabled={busy !== null}>Analyse game</Button> : null;
+  const closeRetry = () => setRetryLessonId(null);
+  const closeDetail = () => {
+    clearExample();
+    setDetail(null);
+    reviewHeading.current?.focus({ preventScroll: true });
+  };
+  const explainMove = (move: NonNullable<typeof selectedMove>) => {
+    clearExample();
+    const pending = { kind: 'move' } as const;
+    setDetail(pending);
+    void requestMoveExplanation(gameId, move).then(response => {
+      setDetail(current => current === pending ? { ...pending, response } : current);
+    });
+  };
+  const choice = selectedMove && selectedMoment && review?.session_id && selectedMoment.attempts_remaining > 0
+    ? <Button ref={retryAction} variant="primary" onClick={event => {
+      retryButton.current = event.currentTarget;
+      setDetail(null);
+      clearExample();
+      setRetryLessonId(selectedMoment.lesson_id);
+    }}>Retry</Button> : null;
+  const more = detail && selectedMove && <div className="review-detail">
+    <div className="review-retry__head">
+      <h4 ref={detailHeading} tabIndex={-1}>{detail.kind === 'lesson' ? 'Lesson lines' : 'Explain my move'}</h4>
+      <Button onClick={closeDetail}>Close</Button>
+    </div>
+    {detail.kind === 'lesson' && selectedMoment
+      ? <>
+        {selectedMoment.lesson.diagnosis && <p>{skillLabel(selectedMoment.lesson.diagnosis.primary, review?.skill_names ?? {})}</p>}
+        <LessonExplanationText lesson={selectedMoment.lesson} evidence={selectedMoment} board={boardFrame}
+          selected={lessonExample?.sentence} returnLabel="Return to game" onPreview={(moves, sentence, marks) => {
+            if (moves !== null) setPreview(null);
+            lessonPlayback.onPreview(moves, sentence, marks);
+          }} />
+      </> : detail.kind === 'move' && (detail.response
+        ? <ReviewMoveExplanation response={detail.response} move={selectedMove} board={boardFrame}
+          preview={preview?.id === selected && preview.from === selected - 1 ? preview.moves : null}
+          pinnedSentence={preview?.from === selected - 1 ? preview.sentence : undefined}
+          onPreview={(moves, marks, sentence) => {
+            if (moves !== null) lessonPlayback.clear();
+            setPreview(moves && { id: selected, from: selected - 1, moves, marks, sentence });
+          }} />
+        : <LoadingLine>Explaining your move…</LoadingLine>)}
+  </div>;
+
+  return <div className="analysis-screen owned-game-review working-screen" onKeyDown={event => {
+    if (event.key === 'Escape' && !event.defaultPrevented && retry) { event.preventDefault(); closeRetry(); }
+  }}>
     <header className="analysis-header">
-      <div className="analysis-header__title">
-        <h2 ref={reviewHeading} tabIndex={-1}>Game review</h2>
-            {review?.owner_color && <p className="meta">You played {review.owner_color === 'white' ? 'White' : 'Black'}.</p>}
-      </div>
-      {!deleted && (review || status) && <Button type="button" disabled={busy !== null} onClick={() => void requestDeletion()}>
-        Delete game…
-      </Button>}
-      {busy === 'delete-title' && <LoadingLine>Loading game…</LoadingLine>}
+      <div className="analysis-header__title"><h2 ref={reviewHeading} tabIndex={-1}>Game review</h2></div>
+      {!deleted && (review || status) && <ReviewTools gameId={gameId} review={review} keyboard={keyboard} retrying={retry !== null}
+        position={replay && node ? { ply: selected, fen: lessonExample?.fen ?? replay.fen, pgn,
+          previousFen: node.parent === null ? null : selectedMove?.source_fen ?? tree!.nodes[node.parent].fen } : null}
+        canPractise={!!sparringEligible} sparring={sparring || null} startPlay={startPlayFromPosition} onPlay={onPlayFromHere} onDeleted={finishDeletion}
+        backfill={completed && review?.backfill_required && busy === null ? () => void backfill() : undefined}
+        explain={completed && selectedMove?.is_owner_move && selectedMove.before_probability !== null ? () => explainMove(selectedMove) : undefined}
+        lines={selectedMoment?.lesson.explanation?.text ? () => { clearExample(); setDetail({ kind: 'lesson' }); } : undefined} />}
     </header>
-    {deleted ? <p role="status">Game deleted.</p> : null}
-    {deleteTitle ? <GameDeletionDialog title="Delete game?" description={deleteTitle} onClose={() => setDeleteTitle(null)}
-      onDelete={() => ApiClient.deleteGame(gameId)} onDeleted={result => finishDeletion(result.deleted_game_ids)} /> : null}
-    {error && <p role="alert">{error}</p>}
-    {connectionError && <p role="status">{connectionError}</p>}
-    {busy === 'load' && <LoadingLine>Loading…</LoadingLine>}
-    {status?.status === 'not_analysed' && <>
-      {(review === null || review.owner_color !== null) && <Button variant="primary" type="button" data-testid="start-analysis" onClick={startAnalysis} disabled={busy !== null}>Analyse game</Button>}
-    </>}
-    {!review && progressLine}
-    {status?.status === 'failed' && <>
-      <p role="alert" data-testid="analysis-failed">{analysisStopped}</p>
-      <Button variant="primary" type="button" data-testid="retry-analysis" onClick={startAnalysis} disabled={busy !== null}>Analyse again</Button>
-    </>}
-    {review && <>
-      {tree && replay && node && <AnalysisDesk boardLabel="Selected game position" panesLabel="Review controls" title="Game review"
-        replayLabel="Replay controls" replayRole="navigation" tree={tree} selected={selected} onSelect={select} turns={turns}
-        engineOn={engine.evaluation.state !== 'off'} onEngine={() => { setPreview(null); engine.toggle(); }} probability={probability}
-        score={best ? evaluationLabel(best) : probability === null ? null : `${Math.round(probability * 100)}%`}
-        board={(bar, flipped) => <div className="owned-review-board">
-          <CoachBoard controls={bar} flipped={flipped} fen={lessonExample?.fen ?? review.initial_fen}
-            pgn={lessonExample ? undefined : replay.pgn} selectedPly={lessonExample ? undefined : replay.selectedPly}
-            positionLabel={selected === 0 ? 'Start of the game.' : `${analysisMoveLabel(tree, selected)}.`}
-            preview={lessonExample !== null || preview?.id === selected} lastMove={lessonExample?.lastMove}
-            orientation={review.owner_color ?? 'white'} disabled testId="review-board" showMoves={false} frameRef={boardFrame}
-            visualizations={lessonExample ? lessonExample.marks : preview?.id === selected ? preview.marks : undefined} />
-        </div>}
-        panes={<>
+    {deleted && <p role="status">Game deleted.</p>}
+    {error && <div className="analysis-tool-error" role="alert">{error}</div>}
+    {busy === 'load' && <LoadingLine>Loading game review…</LoadingLine>}
+    {!review && <>{analysisAction}{connectionError && <p role="status">{connectionError}</p>}{progressLine}</>}
+    {review && tree && replay && node && <AnalysisDesk boardLabel="Selected game position" panesLabel="Review controls"
+      desk={keyboard.desk} flipped={keyboard.flipped} onFlip={keyboard.flip} paused={retry !== null}
+      replayLabel="Replay controls" replayRole="navigation" tree={tree} selected={selected} onSelect={select} turns={turns}
+      probability={retry ? null : probability} score={retry ? null : best ? evaluationLabel(best) : probability === null ? null : `${Math.round(probability * 100)}%`}
+      board={bar => <CoachBoard controls={bar} flipped={keyboard.flipped} fen={lessonExample?.fen ?? review.initial_fen}
+        pgn={lessonExample ? undefined : replay.pgn} selectedPly={lessonExample ? undefined : replay.selectedPly}
+        positionLabel={selected === 0 ? 'Start of the game.' : `${analysisMoveLabel(tree, selected)}.`}
+        preview={lessonExample !== null || preview?.id === selected} previewLabel={replay.previewLabel ?? undefined} lastMove={lessonExample?.lastMove}
+        orientation={review.owner_color ?? 'white'} disabled testId="review-board" showMoves={false} frameRef={boardFrame}
+        visualizations={lessonExample ? lessonExample.marks : preview?.id === selected ? preview.marks : undefined} {...retry?.board} />}
+      panes={<>
+        <div className="review-engine" inert={retry !== null}>
           <EnginePane engine={engine} fen={selectedFen!} selectedClaim={preview?.claim} pinnedSentence={preview?.sentence} board={boardFrame}
+            title={review.owner_color === null ? undefined : <p className="review-accuracy" data-testid="review-accuracy">{completed && review.accuracy !== null
+              ? <>Accuracy <strong>{review.accuracy.toFixed(1)}%</strong></> : 'Accuracy needs more checked moves'}</p>}
             onPreview={(moves, claim, marks, sentence) => {
               if (moves !== null) lessonPlayback.clear();
               setPreview(moves && { id: selected, moves, claim, marks, sentence });
@@ -389,30 +401,39 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
                 select(next.selected);
               } catch { setError('The engine line is not legal in this position. Retry analysis.'); }
             }} />
-          <section aria-label="Every game move" className="analysis-notation review-moves">
-            <h3 className="visually-hidden">Move by move</h3>
-            {progressLine}
-            <NotationFrame fen={selectedFen!} showDisplayControls={false}
-                  foot={<div className="review-move-note meta">
-                    {exact && <p className="review-move-note__exact">{exactResultWords(exact)}</p>}
-                    {exactDifference && <p>{exactDifference}</p>}
-                    {canLookUpOnline && <p className="review-move-note__online">
-                      <Button type="button" disabled={lookingUp !== null} onClick={() => void lookUpOnline(selectedMove.ply)}>
-                        {lookingUp === selectedMove.ply ? 'Looking up…' : 'Send this move’s positions to look up the result online'}
-                      </Button>
-                    </p>}
-                    {online && 'error' in online && online.error}
-                    <p aria-hidden="true">{selectedMove
-                      ? moveRole(review, selectedMove, selectedBand, completed && selectedMove.only_move)
-                      : onGame ? `?! inaccuracy, ? mistake, ?? blunder${completed ? `, ${ONLY_MOVE_MARK} only move, ★ retry` : ''}` : 'Press ↑ to return to the game.'}</p>
-                  </div>}>
+        </div>
+        {review.owner_color === null ? <section className="review-mistakes" aria-label="About this game">
+          <p data-testid="review-unknown-owner">{UNKNOWN_SIDE}</p>
+        </section> : <ReviewMistakes entries={mistakes} move={selectedMove} moment={selectedMoment} band={selectedBand} good={selectedGood}
+          pending={active} complete={completed} onSelect={select} action={choice} board={boardFrame} selected={lessonExample?.sentence}
+          detail={retry ? <ReviewRetry key={retry.moment.lesson_id} retry={retry} move={momentMove(selectedPly)} onClose={closeRetry} /> : more}
+          onPreview={(moves, sentence, marks) => {
+            if (moves !== null) setPreview(null);
+            lessonPlayback.onPreview(moves, sentence, marks);
+          }} />}
+        <section aria-label="Every game move" className="analysis-notation review-moves">
+          <header className="review-move-head">
+            <h3>Moves</h3>
+            {progressLine}{analysisAction}
+            {connectionError && <p role="status">{connectionError}</p>}
+          </header>
+          <NotationFrame fen={retry?.board.fen ?? selectedFen!} showDisplayControls={false}
+            foot={<div className="review-move-note meta">
+              {exact && <p className="review-move-note__exact">{exactResultWords(exact)}</p>}
+              {exactDifference && <p>{exactDifference}</p>}
+              {canLookUpOnline && <Button disabled={lookingUp !== null || retry !== null} onClick={() => void lookUpOnline(selectedMove.ply)}>
+                {lookingUp === selectedMove.ply ? 'Looking up…' : 'Send this move’s positions to look up the result online'}
+              </Button>}
+              {online && 'error' in online && online.error}
+            </div>}>
             <NotationPane tree={tree} selected={selected} onSelect={select} data-testid="review-move-list" aria-label="Game moves"
               extras={ply => {
                 const move = review.moves[ply - 1];
-                const moment = completed && review.key_moments.find(item => item.ply === ply);
+                const moment = moments.get(ply);
                 const band = completed ? move.band : liveMoves?.get(ply)?.band;
                 const only = completed && move.only_move;
                 const mark = move.is_owner_move && band ? BAND_MARKS[band] : undefined;
+                const good = goodMoves.has(ply);
                 return {
                   item: { 'data-mover': move.mover },
                   button: { 'data-testid': `review-move-${ply}`, 'data-band': move.is_owner_move ? band ?? undefined : undefined },
@@ -420,139 +441,25 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
                     {mark && <span className="notation-symbol" data-symbol={mark} aria-hidden="true">{mark}</span>}
                     {only && <span className="notation-symbol" data-symbol={ONLY_MOVE_MARK} aria-hidden="true">{ONLY_MOVE_MARK}</span>}
                     {' '}<span className="visually-hidden">{moveRole(review, move, band, only)}</span>
+                    {good && <span className="review-move__good" role="img" aria-label="Good move">+</span>}
                     {moment && <span className="review-move__star" role="img" aria-label="Retry">★</span>}
                   </>,
                 };
               }} />
-            </NotationFrame>
-          </section>
-          <ReviewProbabilityGraph review={review} completed={completed} liveMoves={liveMoves} initialLiveProbability={progress?.initial_white_probability}
-            selectedPly={selectedPly} onSelectedPlyChange={select} />
-        </>}
-        panel={<>
-          {completed && selectedMove?.is_owner_move && selectedMove.before_probability !== null &&
-            <ReviewMoveExplanation key={`${gameId}-${selected}`} gameId={gameId} move={selectedMove} board={boardFrame}
-              preview={preview?.id === selected && preview.from === selected - 1 ? preview.moves : null}
-              pinnedSentence={preview?.from === selected - 1 ? preview.sentence : undefined}
-              onPreview={(moves, marks, sentence) => {
-                if (moves !== null) lessonPlayback.clear();
-                setPreview(moves && { id: selected, from: selected - 1, moves, marks, sentence });
-              }} />}
-          {review.owner_color === null ? <p className="review-notice" data-testid="review-unknown-owner">{UNKNOWN_SIDE}</p>
-            : completed && <section className="review-summary" aria-label="Your moves">
-            <div><h3>Accuracy</h3><p data-testid="review-accuracy">{review.accuracy === null
-              ? 'Accuracy needs more checked moves' : `${review.accuracy.toFixed(1)}%`}</p></div>
-            <dl className="review-band-counts" data-testid="review-band-counts">
-              {Object.entries(BAND_LABELS).map(([band, label]) => <div key={band} data-band={band}>
-                <dt>{label}</dt><dd>{review.scored_moves === 0 ? '—' : review.band_counts[band as keyof typeof BAND_LABELS]}</dd>
-              </div>)}
-            </dl>
-          </section>}
-      {completed && <>
-      {review.backfill_required && <section className="review-notice" aria-label="Missing move review">
-          <Button type="button" data-testid="backfill-review" onClick={backfill} disabled={busy !== null}>
-            {busy === 'backfill' ? 'Checking moves…' : 'Check missing moves'}
-        </Button>
-      </section>}
-        {review.key_moments.length > 0 && <section className="review-key-moments" aria-label="Your mistakes" ref={keyMoments}>
-          <h3>Your mistakes</h3>
-        {review.key_moments.map(moment => <article className="ui-panel" key={moment.lesson_id} data-testid={`review-key-moment-${moment.ply}`}>
-            <Button type="button" aria-current={selectedPly === moment.ply ? 'step' : undefined} onClick={() => select(moment.ply)}>{momentMove(moment.ply)}</Button>
-            {moment.lesson.diagnosis && <h4>{mistakeName(skillLabel(moment.lesson.diagnosis.primary, review.skill_names), moment.provisional)}</h4>}
-          <LessonExplanationText lesson={moment.lesson} evidence={moment} board={boardFrame}
-            selected={lessonExample?.sentence} returnLabel="Return to game"
-            onPreview={(moves, sentence, marks) => {
-              if (moves !== null) setPreview(null);
-              lessonPlayback.onPreview(moves, sentence, marks);
-            }} />
-            {moment.attempts_remaining === 0 ? <p>Better moves: {moment.lesson.interaction.accepted_moves.map(move => momentMove(moment.ply, move.san)).join(', ')}</p>
-              : review.session_id === null ? null :
-            <Button type="button" aria-expanded={retryLessonId === moment.lesson_id}
-              aria-controls={openedRetries.includes(moment.lesson_id) ? `retry-${moment.lesson_id}` : undefined}
-              onClick={event => {
-              retryButton.current = event.currentTarget;
-              select(moment.ply);
-              setRetryLessonId(retryLessonId === moment.lesson_id ? null : moment.lesson_id);
-              setOpenedRetries(ids => ids.includes(moment.lesson_id) ? ids : [...ids, moment.lesson_id]);
-              }}>{retryLessonId === moment.lesson_id ? 'Close retry' : 'Retry'}</Button>}
-          {openedRetries.includes(moment.lesson_id) && review.session_id !== null && <div
-            id={`retry-${moment.lesson_id}`} ref={retryLessonId === moment.lesson_id ? retryPanel : undefined}
-              tabIndex={-1} data-board-anchor role="region" aria-label={`Retry ${momentMove(moment.ply)}`}
-            hidden={retryLessonId !== moment.lesson_id} onKeyDown={event => {
-              if (event.key === 'Escape' && !event.defaultPrevented) setRetryLessonId(null);
-            }}>
-            <CriticalMomentReview key={moment.lesson_id}
-              lesson={moment.lesson} opportunityId={moment.lesson_id} sessionId={review.session_id}
-                evidence={moment} visible={retryLessonId === moment.lesson_id} playedMove={momentMove(moment.ply)}
-              initialAttemptsUsed={moment.attempts_used} initialAttemptsRemaining={moment.attempts_remaining}
-              onAttemptRecorded={attemptsUsed => setReview(current => current === null ? null : {
-                ...current, key_moments: current.key_moments.map(item => item.lesson_id !== moment.lesson_id ? item : {
-                  ...item, attempts_remaining: Math.max(0, item.attempts_remaining - (attemptsUsed - item.attempts_used)), attempts_used: attemptsUsed,
-                }),
-              })}
-              onComplete={() => setRetryLessonId(null)} />
-          </div>}
-        </article>)}
-        </section>}
-        {review.good_moments.length > 0 && <div className="review-good">
-        <section className="ui-panel" aria-label="Good moves">
-          <h3>Good moves</h3>
-        <ul>{review.good_moments.map(moment => <li key={moment.ply}>
-          <Button type="button" aria-current={selectedPly === moment.ply ? 'step' : undefined}
-              onClick={() => select(moment.ply)}>{momentMove(moment.ply)}</Button>
-          <p>{moment.explanation}</p>
-        </li>)}</ul>
-      </section>
-      </div>}
-      <details className="review-rules"><summary>How this works</summary>
-        <p>Accuracy only counts your checked moves.</p>
-        <p>A move appears in Your mistakes only when Spot64 can check why it lost ground.</p>
-        <p>The graph shows White’s winning chances and leaves gaps for moves without scores.</p>
-        <p>{ONLY_MOVE_MARK} marks a move that is much better than any other move.</p>
-        <p>Retry takes you back to the position before that move.</p>
-        {review.key_moments.some(moment => moment.provisional) ? <ProvisionalRule /> : null}
-      </details>
-      </>}
-          {readHealthPanel() && <Panel className="analysis-health">
-          <PositionHealthPanel learner={review.owner_color ?? undefined} fen={selectedFen!}
-            previousFen={node.parent === null ? null : selectedMove?.source_fen ?? tree.nodes[node.parent].fen} />
-        </Panel>}
-        </>}
-        tools={<>
-          <p data-testid="review-selected-position">{replay.previewLabel ?? (selected === 0 ? 'Initial position'
-            : selectedMove ? momentMove(selected)
-              : `Variation: ${analysisMoveLabel(tree, selected)}`)}</p>
-          <div className="analysis-tools">
-            <Button variant={status?.status === 'not_analysed' || status?.status === 'failed' || retryLessonId !== null ? 'secondary' : 'primary'} type="button" data-testid="play-from-here" disabled={busy !== null || !onPlayFromHere} onClick={playFromHere}>{busy === 'play' ? 'Starting...' : 'Play from here'}</Button>
-            <Button type="button" onClick={() => navigator.clipboard.writeText(replay.fen)}>Copy FEN</Button>
-            <Button type="button" onClick={() => {
-              const url = URL.createObjectURL(new Blob([pgn], { type: 'text/plain' }));
-              const link = document.createElement('a');
-              link.href = url;
-              link.download = 'analysis.pgn';
-              link.click();
-              URL.revokeObjectURL(url);
-            }}>Download PGN</Button>
+          </NotationFrame>
+        </section>
+        <ReviewProbabilityGraph review={review} completed={completed} liveMoves={liveMoves} initialLiveProbability={progress?.initial_white_probability}
+          selectedPly={selectedPly} onSelectedPlyChange={select} />
+        <details className="review-rules"><summary>How this works</summary>
+          <div className="review-rules__body">
+            <p>Accuracy only counts your checked moves.</p>
+            <p>Your mistakes shows moves with checked explanations when analysis ends.</p>
+            <p>The graph shows White’s winning chances and leaves gaps for moves without scores.</p>
+            <p>?! marks an inaccuracy, ? a mistake and ?? a blunder.</p>
+            <p>{ONLY_MOVE_MARK} marks the only move that holds and ★ marks a move you can retry.</p>
+            {completed && review.key_moments.some(moment => moment.provisional) && <ProvisionalRule />}
           </div>
-          {(sparringEligible || sparring) && <section aria-label="Convert the win" className="working-controls__section">
-            <h3>Convert the win</h3>
-            {sparring && <>
-              {sparring.result && <p>{sparring.outcome && { win: 'You won', draw: 'You drew', loss: 'You lost' }[sparring.outcome]} · {sparring.result}{sparring.verification_status === 'historical' && ' (not verified)'}</p>}
-              {!sparring.completed_at && sparring.verification_status === 'verified' && <Button type="button"
-                disabled={busy !== null || !onPlayFromHere} onClick={() => void convertTheWin(true)}>Resume conversion practice</Button>}
-            </>}
-            {sparringEligible && <>
-              <label>Conversion bot level
-                <select value={botLevel} disabled={busy !== null || bots.length === 0}
-                  onChange={event => setBotLevel(event.target.value)}>
-                  {bots.map(bot => <option key={bot.level} value={String(bot.level)}>{bot.level}. {bot.name}</option>)}
-                </select>
-              </label>
-              <Button type="button" variant="primary" disabled={busy !== null || !onPlayFromHere || bots.length === 0}
-                onClick={() => void convertTheWin()}>{busy === 'sparring' ? 'Starting...' : 'Convert the win'}</Button>
-            </>}
-          </section>}
-        </>} />}
-    </>}
+        </details>
+      </>} />}
   </div>;
 }

@@ -4,10 +4,18 @@ import type { GameMoveReviewRead, ReviewBranchRead, ReviewComparisonRead, Senten
 import { ExplanationSentences } from './ExplanationSentences';
 import { errorNotice } from './ErrorNotice';
 import { LinePlayback } from './LinePlayback';
-import { Button, LoadingLine } from './Primitives';
+import { Button } from './Primitives';
+
+export type MoveExplanation = { result: ReviewComparisonRead | null } | { error: ReactNode };
+
+export function requestMoveExplanation(gameId: string, move: GameMoveReviewRead): Promise<MoveExplanation> {
+  return ApiClient.explainReviewMove(gameId, move.ply).then(data => ({
+    result: data?.source_fen === move.source_fen && data.played.moves[0]?.uci === move.move_uci ? data : null,
+  }), cause => ({ error: errorNotice(cause, 'explain this move') }));
+}
 
 interface Props {
-  gameId: string;
+  response: MoveExplanation;
   move: GameMoveReviewRead;
   preview: string[] | null;
   pinnedSentence?: SentenceEvidence;
@@ -25,24 +33,11 @@ function movesOf(line: ReviewBranchRead): string[] {
   return moves;
 }
 
-export function ReviewMoveExplanation({ gameId, move, preview, pinnedSentence, onPreview, board }: Props) {
-  const [result, setResult] = useState<ReviewComparisonRead | null>();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<ReactNode>(null);
+export function ReviewMoveExplanation({ response, move, preview, pinnedSentence, onPreview, board }: Props) {
   // The branch whose example the board shows; a move button or "Return to game" takes the board back.
   const [playing, setPlaying] = useState<string | null>(null);
   const show = (moves: string[] | null) => { setPlaying(null); onPreview(moves); };
-  const explain = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await ApiClient.explainReviewMove(gameId, move.ply);
-      setResult(data?.source_fen === move.source_fen && data.played.moves[0]?.uci === move.move_uci ? data : null);
-    } catch (caught) {
-      setError(errorNotice(caught, 'explain this move'));
-    } finally { setLoading(false); }
-  };
-
+  const result = 'result' in response ? response.result : null;
   const number = Number(move.source_fen.split(' ')[5]);
   const black = move.mover === 'black';
   const branch = (title: string, line: ReviewBranchRead) => <div role="group" aria-label={title}>
@@ -68,10 +63,7 @@ export function ReviewMoveExplanation({ gameId, move, preview, pinnedSentence, o
   </div>;
 
   return <section className="review-explanation" aria-label="Move explanation">
-    {result === undefined && !loading && <Button onClick={() => { void explain(); }}>Explain my move</Button>}
-    {loading && <LoadingLine>Explaining your move…</LoadingLine>}
-    {error}
-    {result === null && <p>No line is available for this move.</p>}
+    {'error' in response ? response.error : result === null && <p>No line is available for this move.</p>}
     {result && <>
       {branch('You played', result.played)}
       {result.preferred && branch('Better move', result.preferred)}

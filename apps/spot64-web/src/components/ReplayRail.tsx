@@ -12,16 +12,13 @@ interface Props extends Omit<ComponentPropsWithoutRef<'div'>, 'onSelect'> {
   onSelect: (id: number) => void;
   flipped: boolean;
   onFlip: () => void;
-  engineOn: boolean;
-  onEngine: () => void;
-  moreOpen: boolean;
-  onMore: () => void;
+  paused?: boolean;
   /** A review's turning points, as node ids on the game's line. Without them there is no Auto speed. */
   turns?: readonly number[];
 }
 
 /** The slim bar right under the board. At phone width it is the toolbar at the foot of the window. */
-export function ReplayRail({ tree, selected, onSelect, flipped, onFlip, engineOn, onEngine, moreOpen, onMore, turns, ...group }: Props) {
+export function ReplayRail({ tree, selected, onSelect, flipped, onFlip, paused = false, turns, ...group }: Props) {
   const { parent, children } = tree.nodes[selected];
   const { path, selectedPly } = useMemo(() => analysisReplay(tree, selected), [tree, selected]);
   const [playing, setPlaying] = useState(false);
@@ -34,6 +31,7 @@ export function ReplayRail({ tree, selected, onSelect, flipped, onFlip, engineOn
   useEffect(() => { step.current = onSelect; });
   useEffect(() => {
     if (!playing) return;
+    if (paused) { setPlaying(false); return; }
     if (next === undefined) { setPlaying(false); return; }
     // Auto slows down for the move that reaches a turning point, and stops there.
     const stop = pace === 'auto' && stops.has(next);
@@ -42,7 +40,7 @@ export function ReplayRail({ tree, selected, onSelect, flipped, onFlip, engineOn
       if (stop) setPlaying(false);
     }, speedOf(stop ? '1x' : pace).ms);
     return () => window.clearTimeout(timer);
-  }, [playing, next, pace, stops]);
+  }, [playing, next, pace, paused, stops]);
   const changeSpeed = () => {
     const choices = REPLAY_SPEED_OPTIONS.map(option => option.value).filter(value => turns || value !== 'auto');
     const chosen = choices[(choices.indexOf(pace) + 1) % choices.length];
@@ -52,7 +50,7 @@ export function ReplayRail({ tree, selected, onSelect, flipped, onFlip, engineOn
   };
   const go = (to: number) => { setPlaying(false); onSelect(to); };
   const key = (name: 'First' | 'Previous' | 'Next' | 'Last', shortcut: string, to: number | null | undefined) =>
-    <Button iconOnly data-step={name} disabled={to === null || to === undefined} title={`${name} (${shortcut})`} onClick={() => go(to!)}>
+    <Button iconOnly data-step={name} disabled={paused || to === null || to === undefined} title={`${name} (${shortcut})`} onClick={() => go(to!)}>
       <Icon name={name} /><span className="visually-hidden">{name}</span>
     </Button>;
   const last = Math.max(1, path.length - 1);
@@ -62,15 +60,13 @@ export function ReplayRail({ tree, selected, onSelect, flipped, onFlip, engineOn
     {key('Next', '→', next)}
     {key('Last', 'End', children.length ? analysisLineEnd(tree, selected) : null)}
     <input type="range" className="replay-rail__slider" aria-label="Move on the board" min={0} max={last} value={selectedPly}
-      disabled={path.length < 2} aria-valuetext={analysisMoveLabel(tree, selected)}
+      disabled={paused || path.length < 2} aria-valuetext={analysisMoveLabel(tree, selected)}
       onChange={event => go(path[Number(event.target.value)])} />
     <Button iconOnly data-tool="flip" className="replay-rail__tool" aria-pressed={flipped} aria-label="Flip board" title="Flip board" onClick={onFlip}><Icon name="flip" /></Button>
-    <Button iconOnly data-tool="play" className="replay-rail__tool" aria-pressed={playing} aria-label="Autoplay" title="Autoplay" disabled={!playing && next === undefined}
+    <Button iconOnly data-tool="play" className="replay-rail__tool" aria-pressed={playing} aria-label="Autoplay" title="Autoplay" disabled={paused || (!playing && next === undefined)}
       onClick={() => setPlaying(on => !on)}><Icon name={playing ? 'pause' : 'play'} /></Button>
     <Button iconOnly data-tool="speed" className="replay-rail__tool" aria-label={`Replay speed ${speedOf(pace).label}`} title="Replay speed" onClick={changeSpeed}>
       {speedOf(pace).label}
     </Button>
-    <Button iconOnly className="replay-rail__phone" aria-pressed={engineOn} aria-label="Engine lines" onClick={onEngine}><Icon name="engine" /></Button>
-    <Button iconOnly className="replay-rail__phone" aria-expanded={moreOpen} aria-label="More" onClick={onMore}><Icon name="more" /></Button>
   </div>;
 }
