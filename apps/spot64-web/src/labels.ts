@@ -37,6 +37,12 @@ export function exactReviewDisagreement(exact: ReviewExact, band: GameMoveReview
   return change ? `The endgame tables show this move ${change}; the engine's estimate rated it ${band === 'sound' ? 'sound' : 'only an inaccuracy'}.` : null;
 }
 
+export function numberedMove(fen: string, san: string, offset = 0): string {
+  const fields = fen.split(' ');
+  const halfMove = offset + (fields[1] === 'b' ? 1 : 0);
+  return `${Number(fields[5]) + Math.floor(halfMove / 2)}${halfMove % 2 ? '...' : '.'} ${san}`;
+}
+
 export const FOUNDATIONS_TITLE = 'Foundations';
 export const FOUNDATIONS_DESCRIPTION = 'Learn basic chess ideas and test what you know';
 export const BUILTIN_PATH_LABEL = 'Spot64 foundations path';

@@ -89,7 +89,7 @@ function FreeAnalysis({ onPlayFromHere }: Pick<AnalysisScreenProps, 'onPlayFromH
           {(Object.keys(VARIANT_NAMES) as VariantName[]).map(name => <option key={name} value={name}>{VARIANT_NAMES[name]}</option>)}
         </select>
         <Button type="submit" disabled={pending === variant}>Open {VARIANT_NAMES[pending]} board</Button>
-        <p id="analysis-variant-note" className="meta" data-quiet={pending === variant ? 'true' : undefined}>The Standard board keeps its moves while another variant is open; a variant board starts from its start position each time it is opened.</p>
+        <p id="analysis-variant-note" className="meta" data-quiet={pending === variant ? 'true' : undefined}>Your moves stay on the Standard board. Other boards start again when you reopen them.</p>
       </form>
     </header>
     <FreeAnalysisBoard onPlayFromHere={onPlayFromHere} hidden={variant !== 'chess'} />
@@ -175,11 +175,11 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
     }
     const candidateFen = nextTree.nodes[0].fen;
     setError(null);
-    setStatus('Validating FEN. The existing tree remains available.');
+    setStatus('');
     const accept = (result: Extract<Evaluation, { state: 'ready' | 'error' }>) => {
       selectPosition(nextTree, 0);
       engine.accept(revision.current, result);
-      setStatus('Position loaded. Started a new variation tree.');
+      setStatus('Position loaded.');
     };
     try {
       const playerId = await ensurePlayerAuthorization(getOrCreatePlayerId());
@@ -196,7 +196,7 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
       } else if (caught instanceof ApiRequestError && caught.status === 503) {
         // A busy engine: load the position and let the board ask the engine again, as after a move.
         selectPosition(nextTree, 0);
-        setStatus('Position loaded. Started a new variation tree.');
+        setStatus('Position loaded.');
       } else {
         setStatus('');
         setError(caught instanceof ApiRequestError && caught.status === 422
@@ -297,7 +297,7 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
           <Field ref={fenField} label="FEN" id="analysis-fen" type="text" value={fenInput} onChange={event => setFenInput(event.target.value)} placeholder="Paste FEN here"
             aria-describedby="analysis-fen-note" />
           <Button onClick={handleLoadFen} disabled={loading}>Load FEN</Button>
-          <p id="analysis-fen-note" className="analysis-fen__note">Loading a position starts a new analysis and replaces these moves.</p>
+          <p id="analysis-fen-note" className="analysis-fen__note">Loading a position replaces these moves.</p>
         </section>
         {error && <p role="alert">{error}</p>}
         <p role="status" className="analysis-status">{status}</p>

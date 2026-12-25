@@ -48,7 +48,7 @@ export function EvaluationGraph({ title, points, selected, onSelect, testId }: P
       <span className="evaluation-graph__title">{title}</span>
       <span className="evaluation-graph__read" aria-hidden="true">{read && `${read.label} · ${read.probability === null ? 'no score' : percent(read.probability)}`}</span>
     </figcaption>
-    <div className="evaluation-graph__plot" role="group" aria-label="White-perspective win probability by ply"
+    <div className="evaluation-graph__plot" role="group" aria-label="White’s chance of winning by move"
       onMouseMove={event => setHovered(nearest(event))} onMouseLeave={() => setHovered(null)}
       onClick={event => onSelect(points[nearest(event)].id)}>
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -61,7 +61,7 @@ export function EvaluationGraph({ title, points, selected, onSelect, testId }: P
       {points.map((point, index) => {
         const text = point.probability === null ? 'probability unavailable' : `${percent(point.probability)} White win probability`;
         return <button key={point.id} type="button" data-testid={`${testId}-${index}`}
-          className="evaluation-graph__point" aria-label={`${point.label}, ${text}${point.moment ? ', key moment' : ''}`}
+          className="evaluation-graph__point" aria-label={`${point.label}, ${text}${point.moment ? ', retry' : ''}`}
           aria-pressed={point.id === selected} tabIndex={index === Math.max(0, selectedIndex) ? 0 : -1}
           data-band={point.band ?? undefined} data-moment={point.moment || undefined} data-unscored={point.probability === null || undefined}
           style={{ insetInlineStart: `${x(index)}%`, top: `${point.probability === null ? 100 : y(point.probability)}%` }}

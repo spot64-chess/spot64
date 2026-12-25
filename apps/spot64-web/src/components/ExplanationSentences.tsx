@@ -46,11 +46,11 @@ function EvidenceDisclosure({ sentence, textId, open, label, returnLabel, board,
   return <>
     {' '}<Button ref={button} className="sentence-evidence__button" aria-expanded={open} aria-controls={id} aria-describedby={textId}
       onClick={() => open ? close() : show(own)}>
-      {open ? 'Hide evidence' : 'Show evidence'}
+      {open ? 'Hide on the board' : 'Show on the board'}
     </Button>
     <div id={id} className="sentence-evidence__detail" hidden={!open}>
       {open && premises.length > 0 &&
-        <ul className="sentence-evidence__premises" aria-label="Evidence behind this sentence">
+        <ul className="sentence-evidence__premises" aria-label="Positions to show on the board">
           {premises.map((premise, index) => <li key={index}>
             <Button aria-pressed={index === active} onClick={() => show(index)}>{premise.text}</Button>
           </li>)}
@@ -64,8 +64,7 @@ function EvidenceDisclosure({ sentence, textId, open, label, returnLabel, board,
       </>}
       {open && shown.kind === 'fact' && <>
         {shown !== sentence && shown.detail !== shown.text && <p>{shown.detail}</p>}
-        <p role="status">{shown.squares.length
-          ? `The position is shown with ${shown.squares.join(', ')} marked.` : 'The position is shown.'}</p>
+        {shown.squares.length > 0 && <p role="status">Marked squares: {shown.squares.join(', ')}.</p>}
         <Button onClick={returnToText}>{returnLabel}</Button>
       </>}
     </div>
@@ -83,8 +82,6 @@ export function ExplanationSentences({ sentences, selected, label, returnLabel, 
       {(sentence.kind === 'line' || sentence.kind === 'fact') && sentence.origin_fen &&
         <EvidenceDisclosure sentence={sentence} textId={`${id}-${index}`} open={selected === sentence}
           label={label} returnLabel={returnLabel} board={board} onPreview={onPreview} />}
-      {sentence.kind === 'advice' && <>{' '}<span className="sentence-evidence__note">Advice</span></>}
-      {sentence.kind === 'unavailable' && <>{' '}<span className="sentence-evidence__note">Evidence unavailable</span></>}
     </Fragment>)}
   </div>;
 }
