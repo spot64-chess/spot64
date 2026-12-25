@@ -143,7 +143,7 @@ test('desktop review keeps the board visible while selecting a late move', async
   await page.goto(`/games/${id}/analysis`);
   const history = page.getByTestId('review-move-list');
   await expect(history.getByRole('listitem')).toHaveCount(80);
-  expect((await history.boundingBox())!.height).toBeLessThanOrEqual(450);
+  await expect(history).toBeInViewport({ ratio: 1 });
   expect(await history.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
   await page.getByTestId('review-move-80').click();
   await expect(page.getByTestId('review-move-80')).toHaveAttribute('aria-current', 'step');
