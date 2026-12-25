@@ -103,7 +103,6 @@
 .app-shell[data-viewport='phone'] .analysis-desk .replay-rail > button { flex: 1 1 0; min-height: 55px; min-width: 36px; }
 .app-shell[data-viewport='phone'] .analysis-desk .replay-rail > :is([data-step='First'], [data-step='Last'], .replay-rail__slider) { display: none; }
 .app-shell[data-viewport='phone'] .analysis-desk .replay-rail > .replay-rail__phone { display: grid; }
-.app-shell[data-viewport='phone'] .analysis-desk .replay-rail svg { width: 26px; height: 26px; }
 .app-shell[data-viewport='phone'] .analysis-desk__table { gap: 0; }
 .app-shell[data-viewport='phone'] .analysis-screen > .analysis-header .analysis-header__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .app-shell[data-viewport='phone'] .analysis-screen:has(.analysis-desk) { gap: 0; }
