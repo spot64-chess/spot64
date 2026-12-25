@@ -34,7 +34,7 @@ Before bypassing any warning, follow [Open an unsigned installer safely](getting
 
 ### Desktop first run and data
 
-The desktop app opens one window containing Spot64, not a browser tab. Closing it stops its server and engines; on macOS, Dock Quit or ⌘Q also quits. On Linux, close the window: **Spot64 → Quit Spot64** is greyed out. A second launch focuses the existing window. Games survive relaunch in `spot64.db` under the OS app-data directory:
+The desktop app opens to a Spot64 screen instead of a blank window with a start-up message. Closing the window stops its server and engines; on macOS, Dock Quit or ⌘Q also quits. On Linux, close the window: **Spot64 → Quit Spot64** is greyed out. A second launch focuses the existing window. Games survive relaunch in `spot64.db` under the OS app-data directory:
 
 - macOS: `~/Library/Application Support/org.spot64.desktop`
 - Windows: `%APPDATA%\org.spot64.desktop`
