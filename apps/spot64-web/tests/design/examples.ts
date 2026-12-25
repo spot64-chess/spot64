@@ -1,9 +1,9 @@
-/* One example plays per page (#206). On a phone, Game Review keeps a key-moment lesson example and the review's own
-   examples on one page; each has a bar fixed at the foot of the window while it plays. Starting one stops the other,
-   and only the playing example gives the page room for its bar. Real server, real clicks; phone projects only.
+/* One example plays per page (#206). Retry shares the review board; its examples remain reachable after the answer.
+   Only the playing example gives the page room for the fixed bar. Real server, real clicks; phone projects only.
      pnpm exec playwright test -c tests/design/playwright.config.ts examples.ts --project light-phone */
 import { expect, test as base, type Locator, type Page } from '@playwright/test';
 import { seed, signIn, type Seed } from './seed';
+import { boardTool } from '../e2e/game-analysis';
 
 const test = base.extend<object, { data: Seed }>({
   data: [async ({ playwright }, use, info) => {
@@ -21,38 +21,25 @@ const room = (page: Page) => page.evaluate(() => ({
 const fixedBars = (page: Page) => page.locator('.line-playback__bar').evaluateAll(bars =>
   bars.filter(bar => getComputedStyle(bar).position === 'fixed').map(bar => bar.closest('[role="group"]')!.getAttribute('aria-label')));
 
-/** The page's lowest control, at the page end: is it under something else, such as a fixed bar? */
-const lastControlCovered = (page: Page) => page.evaluate(() => {
-  window.scrollTo(0, document.documentElement.scrollHeight);
-  const offPage = (item: HTMLElement) => {
-    for (let node: HTMLElement | null = item; node; node = node.parentElement) {
-      const style = getComputedStyle(node);
-      if (style.position === 'fixed' || (node.getBoundingClientRect().height <= 1 && style.overflow !== 'visible')) return true;
-    }
-    return false;
-  };
-  const controls = [...document.querySelectorAll<HTMLElement>('main button, main a[href], main summary')]
-    .filter(item => item.getClientRects().length && !offPage(item));
-  const last = controls.reduce((low, item) => item.getBoundingClientRect().bottom > low.getBoundingClientRect().bottom ? item : low);
-  const box = last.getBoundingClientRect();
-  const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-  return { name: last.textContent?.trim(), covered: !hit || !(last === hit || last.contains(hit)) };
-});
-
-/** First seeded game at ply 25: retry the key moment and step the lesson on to its answer, which has an example line. */
-async function openLessonExample(page: Page, data: Seed): Promise<{ lesson: Locator; show: Locator }> {
+/** Finish the retry on the game board after watching the answer's example. */
+async function finishRetry(page: Page, data: Seed) {
   await signIn(page, data.player);
   await page.goto(`/games/${data.games[0]}/analysis?ply=25`);
-  await page.getByRole('region', { name: 'Your mistakes' })
-    .getByRole('button', { name: 'Retry', exact: true }).first().click({ timeout: 30_000 });
+  const selected = page.getByTestId('review-move-25');
+  await expect(selected).toHaveAttribute('aria-current', 'step');
+  await page.getByRole('region', { name: 'Your mistakes' }).getByRole('button', { name: 'Retry', exact: true }).click();
   const retry = page.getByRole('region', { name: /^Retry \d/ });
-  await expect(retry).toBeVisible();
-  const lesson = retry.getByRole('group', { name: /^Example: / }).first();
   await retry.getByRole('button', { name: 'Show answer' }).click();
-  const show = retry.getByRole('button', { name: 'Show on the board' }).first();
-  await show.click();
-  await expect(lesson.getByRole('status')).toBeVisible();
-  return { lesson, show };
+  await retry.getByRole('button', { name: 'Lesson lines' }).click();
+  await retry.getByRole('button', { name: 'Show on the board' }).first().click();
+  const example = retry.getByRole('group', { name: /^Example: / }).first();
+  await next(example);
+  await expectActive(page, example, /^Example: /);
+  await retry.getByRole('button', { name: 'Finish retry' }).click();
+  await expect(retry).toHaveCount(0);
+  await expect(selected).toHaveAttribute('aria-current', 'step');
+  expect(await fixedBars(page)).toEqual([]);
+  await expect(page.locator('main cg-board')).toHaveCount(1);
 }
 
 /** A real click on an example's Next move. On a phone the board stays at the top of the window, so a player
@@ -63,21 +50,10 @@ async function next(example: Locator) {
   await button.click();
 }
 
-async function pair(page: Page, { lesson, show }: { lesson: Locator; show: Locator }, review: Locator, label: RegExp) {
-  const status = (example: Locator) => example.getByRole('status');
-  // Lesson first, then the review example: the lesson stops, and only the review bar shows.
-  await next(lesson);
-  await expect(status(lesson)).toContainText(/^Move 1 of \d+/);
-  await next(review);
-  await expect(status(review)).toContainText(/^Move 1 of \d+/);
-  await expect(show).toBeVisible();
+async function expectActive(page: Page, example: Locator, label: RegExp) {
+  await expect(example.getByRole('status')).toContainText(/^Move 1 of \d+/);
   expect(await fixedBars(page)).toEqual([expect.stringMatching(label)]);
-  // The review bar is on top: its own controls take real clicks.
-  await review.getByRole('button', { name: 'Previous move' }).click();
-  await expect(status(review)).toContainText(/^Start of the example\./);
-  await review.getByRole('button', { name: 'Next move' }).click();
-  await expect(status(review)).toContainText(/^Move 1 of \d+/);
-  const bar = await review.locator('.line-playback__bar').boundingBox();
+  const bar = await example.locator('.line-playback__bar').boundingBox();
   const given = await room(page);
   expect(parseFloat(given.room)).toBeCloseTo(bar!.height, 2);
   expect(parseFloat(given.padding)).toBeCloseTo(bar!.height, 2);
@@ -85,41 +61,58 @@ async function pair(page: Page, { lesson, show }: { lesson: Locator; show: Locat
   const header = await page.locator('.app-header').boundingBox();
   const board = await page.getByTestId('review-board').boundingBox();
   expect(board!.y).toBeGreaterThanOrEqual(header!.y + header!.height - 1);
-
-  // Back to the lesson: the review example stops, and the room is the lesson bar's.
-  await show.click();
-  await next(lesson);
-  await expect(status(lesson)).toContainText(/^Move 1 of \d+/);
-  await expect(status(review)).toContainText(/^\d+-move example\./);
-  expect(await fixedBars(page)).toEqual([expect.stringMatching(/^Example: /)]);
-  expect((await room(page)).room).not.toBe('');
-
-  // The lesson stops on its own: no bar is left, the room is gone, and the page's last control is clear.
-  await page.getByRole('button', { name: 'Return to lesson' }).click();
-  expect(await fixedBars(page)).toEqual([]);
-  expect(await room(page)).toEqual({ room: '', padding: '0px' });
-  expect(await lastControlCovered(page)).toEqual({ name: expect.any(String), covered: false });
 }
 
-test('a lesson example and an Explain my move example take turns', async ({ page, data }) => {
+async function expectReleased(page: Page) {
+  expect(await fixedBars(page)).toEqual([]);
+  expect(await room(page)).toEqual({ room: '', padding: '0px' });
+  // The notation can scroll within its own pane; test a real action in the surrounding Review page.
+  const close = page.getByRole('region', { name: 'Your mistakes' }).getByRole('button', { name: 'Close', exact: true });
+  await close.evaluate(item => item.scrollIntoView({ block: 'center' }));
+  await close.click();
+  await expect(close).toHaveCount(0);
+}
+
+test('a retry example and an Explain my move example share the review board', async ({ page, data }) => {
   test.slow();
-  const lesson = await openLessonExample(page, data);
-  await page.getByRole('button', { name: 'Explain my move' }).click();
+  await finishRetry(page, data);
+  await boardTool(page, 'Review', 'Explain my move');
   const played = page.getByRole('group', { name: 'Example: You played' });
   await expect(played).toBeVisible({ timeout: 60_000 });
-  await pair(page, lesson, played, /^Example: You played$/);
+  await next(played);
+  await expectActive(page, played, /^Example: You played$/);
+  await played.getByRole('button', { name: 'Previous move' }).click();
+  await expect(played.getByRole('status')).toContainText(/^Start of the example\./);
+  await page.getByRole('region', { name: 'Move explanation' }).getByRole('button', { name: 'Return to game' }).click();
+  await expectReleased(page);
 });
 
-test('a lesson example and an Explain lines example take turns', async ({ page, data }) => {
+test('a saved lesson example and an Explain lines example take turns after retry', async ({ page, data }) => {
   test.slow();
-  const lesson = await openLessonExample(page, data);
-  // On a phone the engine lines open from the replay bar.
-  await page.getByRole('button', { name: 'Engine lines' }).click();
+  await finishRetry(page, data);
   const engine = page.getByTestId('multipv-lines');
+  await engine.getByRole('switch', { name: 'Engine' }).click();
   await engine.getByRole('button', { name: 'Explain lines' }).click({ timeout: 60_000 });
   const claim = page.getByRole('list', { name: 'Explanation claims' }).getByRole('button', { name: /^Line \d/ }).first();
-  await claim.click({ timeout: 60_000 });
+  await expect(claim).toBeVisible({ timeout: 60_000 });
   const line = page.getByRole('group', { name: /^Example: Line \d/ }).first();
-  await expect(line).toBeVisible();
-  await pair(page, lesson, line, /^Example: Line \d/);
+  await boardTool(page, 'Review', 'Lesson lines');
+  const mistakes = page.getByRole('region', { name: 'Your mistakes' });
+  const show = mistakes.getByRole('button', { name: 'Show on the board' }).first();
+  const lesson = mistakes.getByRole('group', { name: /^Example: / }).first();
+
+  await show.click();
+  await next(lesson);
+  await expectActive(page, lesson, /^Example: /);
+  await claim.press('Enter');
+  await next(line);
+  await expectActive(page, line, /^Example: Line \d/);
+  await expect(lesson).toHaveCount(0);
+
+  await show.click();
+  await next(lesson);
+  await expectActive(page, lesson, /^Example: /);
+  await expect(line).toHaveCount(0);
+  await lesson.getByRole('button', { name: 'Return to game' }).click();
+  await expectReleased(page);
 });

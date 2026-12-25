@@ -480,7 +480,7 @@ describe('owned move-by-move review', () => {
     review.key_moments[0].provisional = true;
     vi.mocked(ApiClient.getGameReview).mockResolvedValue(review);
     render(<AnalysisScreen gameId="game-1" />);
-    await screen.findByRole('radio', { name: '2. Bc4 (provisional) Inaccuracy' });
+    await screen.findByRole('radio', { name: '2. Bc4 (provisional), Inaccuracy' });
     const area = within(mistakes());
     expect(area.getByRole('heading', { level: 4 })).toHaveTextContent('2. Bc4 (provisional) Inaccuracy');
     expect(screen.getByText('How this works').closest('details')).toHaveTextContent('passed Spot64’s accuracy check');
