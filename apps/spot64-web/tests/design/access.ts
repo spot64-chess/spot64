@@ -137,6 +137,8 @@ for (const [name, path] of SCREENS) {
     test.slow();
     await signIn(page, data.player);
     await page.goto(typeof path === 'string' ? path : path(data));
+    if (name === 'today') await expect(page.getByRole('link', { name: 'See more' })).toBeVisible();
+    if (name === 'profile') await expect(page.getByRole('radio', { name: 'Phase' })).toBeVisible();
     await settle(page);
     const problems = [...await motion(page), ...await lowContrast(page), ...await keyboard(page)];
     expect(problems).toEqual([]);

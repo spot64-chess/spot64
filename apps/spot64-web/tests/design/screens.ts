@@ -43,10 +43,10 @@ test.describe('without data', () => {
   });
 
   for (const [name, path, text] of [
-    ['today-empty', '/', 'Your next step'],
+    ['today-empty', '/', 'Play your first game'],
     ['games-empty', '/games', 'No games yet'],
     ['training-empty', '/training', 'No lessons yet'],
-    ['profile-empty', '/profile', 'Your skills'],
+    ['profile-empty', '/profile', 'Accuracy in your games'],
     ['coach-empty', '/coach', 'Your coach code'],
     ['not-found', '/no-such-page', 'Page not found'],
   ] as const) {
@@ -71,7 +71,7 @@ test.describe('without data', () => {
 test.describe('errors', () => {
   test('today-error', async ({ page, data }, info) => {
     await signIn(page, data.player);
-    await page.route('**/v1/reports/weekly?*', route => route.fulfill({ status: 503, json: { detail: 'The server is busy.' } }));
+    await page.route('**/v1/players/*/games', route => route.fulfill({ status: 503, json: { detail: 'The server is busy.' } }));
     await page.goto('/');
     await shows(page, 'Try again');
     await photograph(page, info, 'today-error');
@@ -408,8 +408,8 @@ test.describe('study, progress and settings', () => {
   });
 
   for (const [name, path, text] of [
-    ['today', '/', 'Your latest game'],
-    ['profile', '/profile', 'Your skills'],
+    ['today', '/', 'See more'],
+    ['profile', '/profile', 'Accuracy in your games'],
     ['explorer', '/explorer', 'Opening Explorer'],
     ['famous', '/famous', 'Famous games'],
     ['settings', '/settings', 'About and licences'],
@@ -417,7 +417,6 @@ test.describe('study, progress and settings', () => {
     test(name, async ({ page }, info) => {
       await page.goto(path);
       await shows(page, text);
-      if (name === 'profile') await shows(page, 'Ideas to practise');
       if (name === 'explorer') await expect(page.getByRole('list', { name: 'Opening families' })).toBeVisible();
       await photograph(page, info, name);
     });
@@ -473,7 +472,7 @@ test.describe('desktop app', () => {
     await signIn(page, data.player);
     await asDesktopApp(page);
     await page.goto('/');
-    await shows(page, 'Your latest game');
+    await shows(page, 'See more');
     await photograph(page, info, 'desktop-today');
   });
 

@@ -57,7 +57,7 @@ describe('StrengthSummary', () => {
       puzzle_rating: 1200, puzzle_rated_count: 0, puzzle_events: [], bot_cohorts: [] }} />);
     expect(screen.getByLabelText('Ratings in figures')).toHaveTextContent('Puzzle ratingNot enough puzzles yet');
     expect(screen.getByText('Solve a rated puzzle to start your rating.')).toBeInTheDocument();
-    expect(screen.getByText('Finish a game against the bot to see your results here.')).toBeInTheDocument();
+    expect(screen.getByText('Not enough games yet.')).toBeInTheDocument();
   });
 
   it('words a student\'s ratings for their coach', () => {

@@ -42,13 +42,13 @@ it('draws Today for a stored player and fills it in after a ten-second desktop s
     vi.useFakeTimers();
     await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
     expect(today).toBeVisible();
-    expect(screen.getByText('Loading your study table…')).toBeVisible();
+    expect(screen.getByText('Loading Today…')).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(fetch).not.toHaveBeenCalled();
     expect(invoke.mock.calls.filter(([command]) => command === 'desktop_connection')).toHaveLength(1);
 
     await act(async () => { connecting.resolve({ port: 43123, token: 'shell-token', smoke: false }); });
-    expect(screen.getByRole('heading', { name: 'Your next step' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Play your first game' })).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     const request = fetch.mock.calls.find(([url]) => url === 'http://127.0.0.1:43123/v1/players/player-1/games');
     const headers = new Headers(request?.[1]?.headers);

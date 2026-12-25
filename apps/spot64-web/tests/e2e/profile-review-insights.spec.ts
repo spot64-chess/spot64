@@ -10,9 +10,11 @@ test('Profile shows accuracy in plain words and never loads the evidence list', 
   await page.route('**/v1/players/*/progress', route => route.fulfill({ json: { player_id: 'player-1', skills: [] } }));
   await page.route('**/v1/players/*/evidence', route => { evidenceRequests += 1; return route.fulfill({ json: { player_id: 'player-1', evidence_items: [] } }); });
   await page.goto('/profile');
-  await expect(page.getByText('Overall 86.0% over 5 of 8 of your moves.')).toBeVisible();
-  await expect(page.getByRole('row', { name: /Caro-Kann Defense Not enough moves 0 of 1/ })).toBeVisible();
-  await expect(page.getByText('Time pressure: 50.0% of your moves were played with 30 seconds or less left (2 of 4).')).toBeVisible();
+  await expect(page.getByRole('row', { name: /Opening 86\.0% 5 of 8/ })).toBeVisible();
+  await page.getByRole('radio', { name: 'Opening' }).check();
+  await expect(page.getByRole('row', { name: /Caro-Kann Defense Not enough games yet/ })).toBeVisible();
+  await page.getByText('More progress', { exact: true }).click();
+  await expect(page.getByText('Time pressure: 50.0% of your moves (2 of 4).')).toBeVisible();
   expect(evidenceRequests).toBe(0);
 });
 

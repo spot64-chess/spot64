@@ -124,7 +124,11 @@ const openAndWatch = async (path: string) => {
 };
 
 /** `shown`: what is there once the page's data has arrived. */
-const PAGES: { name: string; path: (data: Seed) => string; shown: string; local?: true }[] = [
+const PAGES: { name: string; path: (data: Seed) => string; shown: string; empty?: boolean; local?: true }[] = [
+  { name: 'Today with games', path: () => '/', shown: '.today-first-action[href^="/games/"]' },
+  { name: 'Today without games', path: () => '/', shown: '.today-first-action[href="/play"]', empty: true },
+  { name: 'Your progress with games', path: () => '/profile', shown: '.progress-overview .meter-table' },
+  { name: 'Your progress without games', path: () => '/profile', shown: '.progress-overview .progress-figures', empty: true },
   { name: 'play', path: () => '/play', shown: '[data-testid="start-btn"]' },
   { name: 'train', path: () => '/training', shown: 'cg-board' },
   { name: 'puzzles', path: () => '/puzzles', shown: '[data-testid="puzzle-board"]' },
@@ -212,7 +216,7 @@ for (const [size, viewport] of stillViewports) {
       const context = await browser.newContext({ baseURL, viewport, hasTouch: size === 'phone', serviceWorkers: 'block', reducedMotion: 'reduce' });
       try {
         const page: Page = await context.newPage();
-        await signIn(page, data.player);
+        await signIn(page, target.empty ? data.fresh : data.player);
         // Settings asks for nothing that the next page could reuse, and its code is there once it shows.
         await page.goto('/settings');
         await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();

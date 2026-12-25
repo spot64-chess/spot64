@@ -103,7 +103,7 @@ const closeMistakeRetry = async (page: Page) => {
 };
 
 const SCREENS: Screen[] = [
-  { name: 'today', path: () => '/' },
+  { name: 'today', path: () => '/', open: page => expect(page.getByRole('link', { name: 'See more' })).toBeVisible() },
   { name: 'play', path: () => '/play', board: true, open: async page => {
     await expect(page.locator('.play-setup cg-board')).toBeInViewport({ ratio: 1 });
     await expect(page.getByTestId('bot-level-select')).toBeInViewport({ ratio: 1 });
@@ -132,7 +132,7 @@ const SCREENS: Screen[] = [
   { name: 'puzzles', path: () => '/puzzles', board: true },
   { name: 'puzzles retry', path: () => '/puzzles', board: true, opensBoard: true, open: openMistakeRetry },
   { name: 'puzzles after retry', path: () => '/puzzles', open: closeMistakeRetry },
-  { name: 'profile', path: () => '/profile' },
+  { name: 'your-progress', path: () => '/profile', open: page => expect(page.getByRole('radio', { name: 'Phase' })).toBeVisible() },
   { name: 'library', path: () => '/library' },
   { name: 'library course text page', path: () => '/library', open: openCoursePage(/^Read What checkmate is/) },
   // The text page keeps the reading canvas; a lesson is a board page.

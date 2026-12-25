@@ -1,164 +1,88 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiClient } from '../api/client';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiClient, getActivePlayerId } from '../api/client';
+import { ACTIVE_PLAY_SESSION_STORAGE_KEY } from '../api/playSessionStorage';
+import type { GameReviewRead, PlaySessionRead, PuzzleStartRead } from '../api/types';
 import type * as ClientModule from '../api/client';
-import type { HabitSummaryRead, PatternsReport, PuzzleDailyRead, PuzzleRunRead, WeeklyReport } from '../api/types';
+import { insightsFixture } from './profile.test-fixtures';
 import { TodayScreen } from './TodayScreen';
 
 vi.mock('../api/client', async importOriginal => {
   const actual = await importOriginal<typeof ClientModule>();
-  return { ...actual, getActivePlayerId: () => 'player-1', ensurePlayerAuthorization: async () => 'player-1',
-    ApiClient: { ...actual.ApiClient, getPlayerGames: vi.fn(), getWeeklyReport: vi.fn(), getPlayerPatterns: vi.fn(),
-      getActivePuzzleRun: vi.fn(),
-      getPlayerHabit: vi.fn(), getPuzzleModes: vi.fn(), startPuzzleRun: vi.fn() } };
+  return { ...actual, getActivePlayerId: () => 'player-1', ensurePlayerAuthorization: async (id: string) => id, ApiClient: {
+    getPlayerGames: vi.fn(), getPlaySession: vi.fn(), getGame: vi.fn(), getGameReview: vi.fn(), getPuzzleMistakes: vi.fn(),
+    getActivePuzzleRun: vi.fn(), startPuzzleRun: vi.fn(), getPlayerInsights: vi.fn(),
+  } };
 });
 
-const daily: PuzzleDailyRead = {
-  utc_day: '2026-11-13', rating: 1200, rated_count: 0, provisional: true,
-  overdue_count: 0, total: 0, completed: 0, remaining: 0,
-  actual_mix: { due: 0, weak: 0, exploration: 0 }, message: 'No puzzle supply.',
+const game = { id: 'game-1', white: 'player-1', black: 'Bot', result: '0-1', date: '', created_at: '', diagnosis_count: 3, variant: 'chess' };
+const pgn = '[Result "0-1"]\n\n1. e4 e5 0-1';
+const catalog: PuzzleStartRead = { status: 'idle', run: null, message: '',
+  streak: { current: 0, best: 0, reset_reason: null },
+  daily: { utc_day: '2026-11-13', rating: 1512, provisional: false, rated_count: 25, completed: 2, total: 10, remaining: 8,
+    overdue_count: 0, actual_mix: {}, message: '' },
 };
-const streak = { current: 0, best: 0, reset_reason: null };
-const weekly: WeeklyReport = {
-  player_id: 'player-1', games_played: 0, active_concepts_observed: 0, active_mastery: [], top_recurring_diagnosis: null,
-};
-const patterns: PatternsReport = {
-  player_id: 'player-1', minimum_occurrences: 3, eligible_game_count: 0, recent_game_count: 0, provisional: [], recent_mistakes: [], status: 'insufficient_data', recurring_diagnoses: [], study_units: {}, skill_moves: {},
-};
-const habit: HabitSummaryRead = {
-  utc_day: daily.utc_day, goal: 3, qualifying_solves: 0, remaining: 3,
-  pending_goal: null, pending_effective_day: null, current_streak: 0, best_streak: 0,
-  reset_at: '2026-11-14T00:00:00Z', day_status: 'in_progress',
-  days: [{ utc_day: daily.utc_day, goal: 3, qualifying_solves: 0, met: false, withdrawn_sources: 0 }],
-  supply: { remaining_daily_slots: 0, eligible_lesson_retries: 0, extra_modes_available: false },
-  targets: [], evidence_limits: 'Only qualifying results count.',
-};
-const pattern = {
-  diagnosis: 'tactics.pin', name: 'Pin', template: 'A pinned piece cannot move.', occurrence_count: 3,
-  game_ids: ['one', 'two', 'three'], evidence_references: [], total_occurrences: 3, scored_occurrences: 3, observed_loss: 0.2,
-  practice_themes: [], supporting_moves: [],
-};
-const game = { id: 'game-1', white: 'Ada', black: 'Bot', result: '1-0', date: '', created_at: '', diagnosis_count: 1, variant: 'chess' };
+const mistakes = { items: [], excluded: { no_review_schedule: 0, retired: 0, untrusted: 0, resting: 0, exhausted: 0 }, skill_names: {}, has_more: false, limit: 20, offset: 0 };
 
 beforeEach(() => {
-  vi.setSystemTime(new Date('2026-11-13T12:00:00Z'));
-  vi.clearAllMocks();
-  vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({ items: [], next_cursor: null });
-  vi.mocked(ApiClient.getWeeklyReport).mockResolvedValue(weekly);
-  vi.mocked(ApiClient.getPlayerPatterns).mockResolvedValue(patterns);
-  vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'empty', run: null, daily, streak, message: '' });
-  vi.mocked(ApiClient.getPlayerHabit).mockResolvedValue(habit);
-  vi.mocked(ApiClient.getPuzzleModes).mockResolvedValue({ themes: [], streak });
+  vi.resetAllMocks();
+  localStorage.clear();
+  vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({ items: [game], next_cursor: null });
+  vi.mocked(ApiClient.getGame).mockResolvedValue({ ...game, pgn });
+  vi.mocked(ApiClient.getPuzzleMistakes).mockResolvedValue(mistakes);
+  vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue(catalog);
+  vi.mocked(ApiClient.startPuzzleRun).mockResolvedValue(catalog);
+  vi.mocked(ApiClient.getPlayerInsights).mockResolvedValue(insightsFixture);
 });
-afterEach(() => vi.useRealTimers());
-
-const panelHeadings = () => screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent);
-
-async function showToday() {
-  const navigate = vi.fn();
-  render(<TodayScreen onNavigate={navigate} />);
-  await screen.findByRole('heading', { name: 'Your next step' });
-  await act(async () => {});
-  return navigate;
-}
 
 describe('Today', () => {
-  it('offers one next step and hides empty progress', async () => {
-    const navigate = await showToday();
-    expect(panelHeadings()).toEqual(['Your next step']);
-    const next = within(screen.getByRole('region', { name: 'Your next step' }));
-    expect(next.getAllByRole('button')).toHaveLength(1);
-    fireEvent.click(next.getByRole('button', { name: /^Play/ }));
-    expect(navigate).toHaveBeenCalledWith('/play');
-    expect(screen.queryByLabelText('Today in figures')).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Continue puzzles' })).not.toBeInTheDocument();
-    expect(ApiClient.startPuzzleRun).not.toHaveBeenCalled();
+  it('offers one action for a player without games or a game to resume', async () => {
+    vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({ items: [], next_cursor: null });
+    render(<TodayScreen onNavigate={vi.fn()} />);
+    const action = await screen.findByRole('link', { name: 'Play your first game' });
+    expect(action).toHaveAttribute('href', '/play');
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.getAllByRole('link')).toEqual([action]);
+    expect(ApiClient.getActivePuzzleRun).not.toHaveBeenCalled();
   });
 
-  it('puts the next step before games and progress', async () => {
-    vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({ items: [game], next_cursor: null });
-    vi.mocked(ApiClient.getWeeklyReport).mockResolvedValue({ ...weekly, games_played: 1, active_concepts_observed: 1,
-      active_mastery: [{ concept_code: 'tactics.pin', name: 'Pin', mastery: 0.3 }] });
-    vi.mocked(ApiClient.getPlayerPatterns).mockResolvedValue({ ...patterns, eligible_game_count: 5, recent_game_count: 5, provisional: [],
-      recent_mistakes: [{ concept: 'tactics.pin', name: 'Pin', games: 3 }], status: 'recurring_diagnosis', recurring_diagnoses: [pattern] });
-    vi.mocked(ApiClient.getPlayerHabit).mockResolvedValue({ ...habit, qualifying_solves: 1, remaining: 2 });
-    vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'idle', run: null, daily: { ...daily, rating: 1216, rated_count: 1, total: 10, remaining: 10 }, streak, message: '' });
-    const navigate = await showToday();
-    expect(panelHeadings()).toEqual(['Your next step', 'Your latest game', 'Your puzzle practice', 'Skills to practise', 'Your daily goal', 'Recurring pattern']);
-    expect(screen.getByRole('region', { name: 'Skills to practise' })).toHaveTextContent('Pin in 3 of your last 5 games');
-    const figures = screen.getByLabelText('Today in figures');
-    expect(screen.getByRole('heading', { name: 'Your latest game' }).compareDocumentPosition(figures) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(figures).toHaveTextContent('Games in the last seven days1');
-    expect(figures).toHaveTextContent('Puzzle rating1216 after 1 puzzle');
-    expect(screen.getByRole('link', { name: 'Start puzzles' })).toHaveAttribute('href', '/puzzles');
-    expect(screen.queryByRole('link', { name: 'Continue puzzles' })).not.toBeInTheDocument();
-    fireEvent.click(within(screen.getByRole('region', { name: 'Your next step' })).getByRole('button', { name: /^Train/ }));
-    expect(navigate).toHaveBeenCalledWith('/training');
-  });
-
-  it.each([
-    ['a mistake in the list', { recent_mistakes: [{ concept: 'tactics.pin', name: 'Pin', games: 3 }], status: 'no_recurring_diagnosis' as const }],
-    ['only the recurring pattern', { recent_mistakes: [], status: 'recurring_diagnosis' as const, recurring_diagnoses: [pattern] }],
-  ])('explains a provisional mark on %s, in the one place for rules', async (_name, found) => {
-    vi.mocked(ApiClient.getPlayerPatterns).mockResolvedValue({ ...patterns, eligible_game_count: 5, recent_game_count: 5,
-      provisional: ['tactics.pin'], ...found });
-    vi.mocked(ApiClient.getPlayerHabit).mockResolvedValue({ ...habit, qualifying_solves: 1, remaining: 2 });
-    await showToday();
-    expect(screen.getAllByText(/Pin \(provisional\)/)).toHaveLength(1);
-    const [rules, ...others] = screen.getAllByText('How this works');
-    expect(others).toEqual([]);
-    expect(rules.closest('details')).toHaveTextContent('A position counts once a day.');
-    expect(rules.closest('details')).toHaveTextContent('passed Spot64’s accuracy check');
-  });
-
-  it('counts no mistakes before three analysed games', async () => {
-    vi.mocked(ApiClient.getPlayerPatterns).mockResolvedValue({ ...patterns, eligible_game_count: 2, recent_game_count: 2, provisional: [],
-      recent_mistakes: [{ concept: 'tactics.pin', name: 'Pin', games: 1 }] });
-    await showToday();
-    const skills = screen.getByRole('region', { name: 'Skills to practise' });
-    expect(skills).toHaveTextContent('Not enough games yet. Spot64 counts mistakes once 3 games are analysed.');
-    expect(skills).not.toHaveTextContent('Pin');
-  });
-
-  it.each([
-    [0, /^Review/, '/games/game-1/analysis'],
-    [1, /^Train/, '/training'],
-  ] as const)('suggests the next step for a pending player whose latest game has %s lessons', async (diagnosis_count, label, path) => {
-    vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({ items: [{ ...game, diagnosis_count }], next_cursor: null });
-    const navigate = await showToday();
-    expect(panelHeadings()).toEqual(['Your next step', 'Your latest game']);
-    expect(screen.queryByText('Play your first game against Spot64')).not.toBeInTheDocument();
-    fireEvent.click(within(screen.getByRole('region', { name: 'Your next step' })).getByRole('button', { name: label }));
-    expect(navigate).toHaveBeenCalledWith(path);
-  });
-
-  it('keeps Play, Train and Review available when reports fail to load', async () => {
-    vi.mocked(ApiClient.getWeeklyReport).mockRejectedValueOnce(new Error('Offline'));
+  it('opens the matching game, lesson, puzzle and progress in order', async () => {
+    vi.mocked(ApiClient.getPuzzleMistakes).mockResolvedValueOnce({ ...mistakes, has_more: true })
+      .mockResolvedValueOnce({ ...mistakes, offset: 20, items: [{ lesson_id: 'lesson', game_id: 'earlier-game', ply: 1,
+        diagnosis: 'tactics.pin', attempts_remaining: 2, provisional: false }] });
+    vi.mocked(ApiClient.getGameReview).mockResolvedValue({ moves: [{ ply: 1, san: 'e4' }] } as GameReviewRead);
     const navigate = vi.fn();
     render(<TodayScreen onNavigate={navigate} />);
-    expect(await screen.findByRole('alert')).toHaveTextContent("Today’s reports could not load: Couldn't load your reports.");
-    const actions = within(screen.getByRole('group', { name: 'Choose your next step' }));
-    for (const [label, path] of [[/^Play/, '/play'], [/^Train/, '/training'], [/^Review/, '/games']] as const) {
-      fireEvent.click(actions.getByRole('button', { name: label }));
-      expect(navigate).toHaveBeenLastCalledWith(path);
-    }
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('heading', { name: 'Your next step' })).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  });
-
-  it('suggests continuing only a real active puzzle and keeps unrelated panels hidden', async () => {
-    const run: PuzzleRunRead = { run_id: 'run-1', puzzle_id: 'puzzle-1', fen: '', setup: '', played_moves: [],
-      cursor: 0, revision: 0, wrong_attempts: 0, maximum_wrong_attempts: 3, state: 'active', hint_step: 0, hints: [],
-      selection_reason: null, widening: null, rated: false, daily, mode: 'theme', theme: 'pin', streak };
-    vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'ready', run, daily, streak, message: '' });
-    const navigate = await showToday();
-    expect(panelHeadings()).toEqual(['Your next step', 'Your puzzle practice']);
-    expect(screen.getByRole('link', { name: 'Continue puzzles' })).toHaveAttribute('href', '/puzzles');
-    expect(screen.queryByRole('link', { name: 'Start puzzles' })).not.toBeInTheDocument();
-    fireEvent.click(within(screen.getByRole('region', { name: 'Your next step' })).getByRole('button', { name: /^Continue puzzles/ }));
-    expect(navigate).toHaveBeenCalledWith('/puzzles');
+    await screen.findByText('Find a better move than 1. e4.');
+    const [gameRow, lesson, puzzle, progress] = screen.getAllByRole('listitem');
+    expect(within(gameRow).getByRole('link', { name: 'Review' })).toHaveAttribute('href', '/games/game-1/analysis');
+    expect(gameRow.querySelector('a .board-picture')).not.toBeNull();
+    expect(gameRow).toHaveTextContent('You – Bot, 0–1. 3 mistakes to look at.');
+    expect(within(lesson).getByRole('link', { name: 'Practise' })).toHaveAttribute('href', '/puzzles?lesson=lesson&game=earlier-game');
+    expect(progress).toHaveTextContent('Accuracy: 86%. Puzzle rating: 1512.');
+    expect(within(progress).getByRole('link', { name: 'See more' })).toHaveAttribute('href', '/profile');
+    expect(puzzle).toHaveTextContent('2 of 10 done.');
     expect(ApiClient.startPuzzleRun).not.toHaveBeenCalled();
+    fireEvent.click(within(puzzle).getByRole('button', { name: 'Solve' }));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('/puzzles'));
+    expect(ApiClient.startPuzzleRun).toHaveBeenCalledWith({ mode: 'daily' });
   });
 
+  it('puts an unfinished game ahead of the latest saved game', async () => {
+    localStorage.setItem(ACTIVE_PLAY_SESSION_STORAGE_KEY, 'active-1');
+    vi.mocked(ApiClient.getPlaySession).mockResolvedValue({ id: 'active-1', player_id: getActivePlayerId(), status: 'active', pgn } as PlaySessionRead);
+    render(<TodayScreen onNavigate={vi.fn()} />);
+    const resume = await screen.findByRole('link', { name: 'Continue' });
+    expect(resume).toHaveAttribute('href', '/play');
+    expect(resume.querySelector('.board-picture')).not.toBeNull();
+    expect(screen.queryByRole('link', { name: 'Review' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the game usable when the other figures fail', async () => {
+    vi.mocked(ApiClient.getPlayerInsights).mockRejectedValue(new Error('Connection lost'));
+    render(<TodayScreen onNavigate={vi.fn()} />);
+    expect(await screen.findByRole('link', { name: 'Review' })).toHaveAttribute('href', '/games/game-1/analysis');
+    expect(screen.getByRole('alert')).toHaveTextContent(/load your accuracy/i);
+    expect(screen.queryByText(/accuracy: 0/i)).not.toBeInTheDocument();
+  });
 });

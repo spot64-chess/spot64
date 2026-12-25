@@ -72,7 +72,8 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 640, height: 320 }
 
       await page.goto('/profile');
       await expect(page.getByTestId('profile-screen')).toBeVisible();
-      await expect(page.getByRole('heading', { name: 'Puzzle rating' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Your progress' })).toBeVisible();
+      await page.getByText('More progress', { exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Your skills' })).toBeVisible();
       await capture(page, info, 'profile-populated');
       await page.goto('/coach');
