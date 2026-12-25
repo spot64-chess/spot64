@@ -4,7 +4,7 @@ import App from './App.tsx'
 import { registerSW } from 'virtual:pwa-register'
 import { isDesktop } from './platform'
 import { DesktopHost } from './components/DesktopHost'
-import { initializeBoardAppearance } from './boardAppearance'
+import { DEFAULT_BOARD_APPEARANCE, initializeBoardAppearance, pieceImage } from './boardAppearance'
 import { applyNotationStyle, readNotationStyle } from './notationStyle'
 import { initializeBoardSounds } from './boardSounds'
 
@@ -38,13 +38,10 @@ if (!isDesktop()) {
   registerSW({ immediate: true })
 }
 
-initializeBoardAppearance()
+const board = initializeBoardAppearance()
 
-// Reuse the parser's preloads. Leave space for the chessboard while the first images decode,
+// Leave space for the default chessboard while its images decode (first-paint.js already fetches them),
 // so the surrounding screen can paint without showing an empty or flat-coloured board.
-const boardTexture = document.querySelector<HTMLLinkElement>('link[data-board-texture]')!.href
-const texture = CSS.supports('background-image', 'image-set(url("probe.avif") type("image/avif"))')
-  ? boardTexture : boardTexture.replace(/\.avif$/, '.webp')
 function decodeBoardArtwork(flag: 'pendingBoardTexture' | 'pendingBoardPieces', urls: string[]) {
   const { dataset } = document.documentElement
   dataset[flag] = ''
@@ -55,8 +52,13 @@ function decodeBoardArtwork(flag: 'pendingBoardTexture' | 'pendingBoardPieces', 
     return image.decode()
   })).then(() => { delete dataset[flag] })
 }
-decodeBoardArtwork('pendingBoardTexture', [texture])
-decodeBoardArtwork('pendingBoardPieces', Array.from(document.querySelectorAll<HTMLLinkElement>('link[data-board-piece]'), link => link.href))
+if (board.boardTheme === DEFAULT_BOARD_APPEARANCE.boardTheme) {
+  const avif = CSS.supports('background-image', 'image-set(url("probe.avif") type("image/avif"))')
+  decodeBoardArtwork('pendingBoardTexture', [`/boards/${board.boardTheme}.${avif ? 'avif' : 'webp'}`])
+}
+if (board.pieceSet === DEFAULT_BOARD_APPEARANCE.pieceSet) {
+  decodeBoardArtwork('pendingBoardPieces', [...'KQRBNPkqrbnp'].map(code => pieceImage(board.pieceSet, code)))
+}
 
 applyNotationStyle(readNotationStyle())
 initializeBoardSounds()
