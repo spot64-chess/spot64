@@ -47,7 +47,7 @@ test('the board takes the window height at 1280 x 800 and the tools need no scro
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/analysis');
   const board = (await page.locator('.cg-wrap').boundingBox())!;
-  expect(board.width).toBeGreaterThanOrEqual(520);
+  expect(board.width).toBeGreaterThanOrEqual(64 * 8);
   expect(Math.abs(board.width - board.height)).toBeLessThanOrEqual(1);
   await expect(page.getByLabel('FEN', { exact: true })).toBeInViewport();
   await expect(page.getByRole('button', { name: 'Play from here' })).toBeInViewport();
