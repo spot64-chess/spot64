@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Chess } from 'chess.js';
-import { hintMarks, namedSquares, playbackFrames } from './playbackFrames';
+import { hintMarks, namedSquares, playbackFrames, revealedHintMarks } from './playbackFrames';
 
 // White: king e1, queen d1, knight e5. Black: king e8, bishop b8.
 const FEN = '1b2k3/8/8/4N3/8/8/8/3QK3 w - - 0 1';
@@ -53,6 +53,17 @@ describe('hint marks', () => {
     const opening = new Chess().fen();
     expect(hintMarks(opening, 'Play e4.')).toEqual([{ command: 'draw_arrow', origin: 'e2', target: 'e4', description: 'Play e4.' }]);
     expect(hintMarks(opening, 'Do not play e4.')).toEqual([{ command: 'highlight_square', squares: ['e4'], description: 'Do not play e4.' }]);
+  });
+});
+
+describe('revealed hint marks', () => {
+  it('keeps the marks of an earlier hint when the next one names no square', () => {
+    const opening = new Chess().fen();
+    const first = { text: 'Look at e4.' };
+    const marks = [{ command: 'highlight_square' as const, squares: ['e4'], description: 'Look at e4.' }];
+    expect(revealedHintMarks(opening, [first, { text: 'Use a pawn.' }])).toEqual(marks);
+    expect(revealedHintMarks(opening, [first, { text: 'Play d4.' }])?.[0]).toMatchObject({ command: 'draw_arrow', origin: 'd2' });
+    expect(revealedHintMarks(opening, [])).toBeUndefined();
   });
 });
 

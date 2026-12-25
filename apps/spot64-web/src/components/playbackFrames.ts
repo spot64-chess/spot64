@@ -37,6 +37,11 @@ export function hintMarks(fen: string, text: string): Visualization[] {
     : [{ command: 'highlight_square', squares, description: text }];
 }
 
+/** The marks of the last hint shown that has any: a later hint in words alone leaves the board as it was. */
+export function revealedHintMarks(fen: string, hints: readonly { text: string; visualizations?: Visualization[] | null }[]): Visualization[] | undefined {
+  return hints.map(hint => hint.visualizations?.length ? hint.visualizations : hintMarks(fen, hint.text)).findLast(marks => marks.length > 0);
+}
+
 /** Draw the first solution move when the explanation does not supply its own marks. */
 export function lessonMarks(lesson: LessonSpec): Visualization[] | undefined {
   const marks = lesson.explanation?.visualizations;

@@ -1,4 +1,4 @@
-import { hintMarks } from './playbackFrames';
+import { revealedHintMarks } from './playbackFrames';
 import { errorNotice } from './ErrorNotice';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
@@ -217,7 +217,7 @@ export function PuzzleRound({ position, run, baseline, pending, needsRefresh, ne
     ...(replay?.explanation?.visualizations.filter(item => item.command !== 'animate_line') ?? []),
   ] : replay || practice || !shownHint ? undefined : shownHint.visualizations.length ? shownHint.visualizations
     : shownHint.step === 3 ? shownHint.candidates.map(candidate => ({ command: 'draw_arrow', origin: candidate.move.slice(0, 2), target: candidate.move.slice(2, 4), description: candidate.san }))
-      : hintMarks(position.fen, shownHint.text);
+      : revealedHintMarks(position.fen, run!.hints.filter(hint => hint.step !== 3));
   const solutionOpen = !!replay && !replay.explanation;
 
   const result = run && terminal ? outcome(run, baseline) : null;

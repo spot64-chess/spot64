@@ -9,7 +9,7 @@ import { CoachBoard } from './CoachBoard';
 import { BoardWithPanel } from './Layout';
 import { PackPageDetails, type PackPageLink } from './PackPageDetails';
 import { Button, Panel } from './Primitives';
-import { hintMarks } from './playbackFrames';
+import { revealedHintMarks } from './playbackFrames';
 import { openBoardAnchor } from './useBoardFit';
 import './Study.css';
 
@@ -56,7 +56,7 @@ export function PackLessonPlayer({ lesson, onClose, linkTo, previous, next }: {
         // A hint request changes only the hints: the position and the last move's comment stay.
         return input.hint ? { ...previous, hints } : { ...result, hints };
       });
-      if (input.hint) setMarks(hintMarks(position.fen, result.hints.at(-1) ?? ''));
+      if (input.hint) setMarks(revealedHintMarks(position.fen, result.hints.map(text => ({ text }))));
       if (input.move && result.accepted) setMarks(undefined);
       if (input.move) setMessage(result.accepted ? result.complete ? 'Lesson complete.' : 'Correct. Keep going.' : 'That is not one of the lesson’s accepted moves. Try again.');
     } catch (error) { setMessage(errorNotice(error, 'check the move')); }
