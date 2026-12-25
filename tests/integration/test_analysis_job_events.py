@@ -5,6 +5,7 @@ import json
 from collections.abc import Iterator
 from uuid import UUID, uuid4
 
+import chess
 import httpx
 import pytest
 from fastapi import FastAPI, HTTPException, Request
@@ -19,10 +20,18 @@ from spot64.api.desktop_security import add_desktop_security
 from spot64.api.models import DeletionAudit, Player, PlayerCredential, issue_player_token
 from spot64.chess.analysis import notifications
 from spot64.chess.analysis.admission import AdmissionConfig, AdmissionController
-from spot64.chess.analysis.models import AnalysisJob, PersistedLessonOpportunity
+from spot64.chess.analysis.credit_models import PositiveMoveCredit
+from spot64.chess.analysis.models import (
+    AnalysisJob,
+    EngineAnalysis,
+    GameMoveReview,
+    PersistedLessonOpportunity,
+)
 from spot64.chess.analysis.recovery import recover_analysis_jobs
 from spot64.chess.games.models import Game
 from spot64.explanations.settings import OPERATOR_LLM_CONFIG, OwnerExplanationSettings
+from spot64.learning.plugins.host_registry import initialize_host_registry
+from spot64.learning.scheduling.spaced_repetition import ReviewSchedule
 from spot64.persistence import database
 from spot64.providers.llm import local_ollama
 from tests.streaming import disconnect_stream
@@ -516,6 +525,145 @@ async def test_stream_has_no_open_snapshot_session_while_waiting(
         await asyncio.gather(waiting, return_exceptions=True)
         await body.aclose()
     assert not notifications._listeners
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("outcome", ["completed", "failed", "cancelled", "deleted"])
+async def test_live_verdicts_are_replayable_but_not_saved_until_completion(
+    db_session: Session, monkeypatch: pytest.MonkeyPatch, outcome: str
+) -> None:
+    initialize_host_registry()
+    headers = register(db_session, "push-owner")
+    board = chess.Board()
+    board.push_uci("e2e4")
+    initial_fen = board.fen()
+    moves = ["g8f6", "b1c3", "b8c6", "g1f3"]
+    reached_fens = [initial_fen]
+    for uci in moves:
+        board.push_uci(uci)
+        reached_fens.append(board.fen())
+    game = Game(
+        pgn="",
+        headers={"FEN": initial_fen},
+        moves=moves,
+        owner_player_id="push-owner",
+        owner_color="black",
+    )
+    db_session.add(game)
+    db_session.commit()
+    job = AnalysisJob(game_id=game.id)
+    db_session.add(job)
+    db_session.commit()
+    job_id, game_id = job.id, game.id
+    db_session.close()
+    entered, release = asyncio.Event(), asyncio.Event()
+
+    async def engine_position(_adapter: object, fen: str, **limits: object) -> EngineAnalysis:
+        # Pause the actual worker midway through scoring. Only the engine
+        # result is controlled.
+        index = reached_fens.index(fen)
+        if index == 3:
+            entered.set()
+            await release.wait()
+            if outcome == "failed":
+                raise RuntimeError("Search stopped halfway through the game")
+        return EngineAnalysis(
+            position_id=uuid4(),
+            config=limits,
+            raw_result=[{"score_cp": [100, 40, -60, 30, -45][index]}],
+        )
+
+    monkeypatch.setattr(jobs.StockfishAdapter, "analyze_position", engine_position)
+    response = await games_api.analysis_job_events(
+        job_id, request(headers), Session(database.engine), include_progress=True
+    )
+    early = response.body_iterator
+    assert json.loads(await anext(early))["status"] == "pending"
+    worker = asyncio.create_task(jobs.execute_analysis_job_async(job_id))
+    try:
+        async with asyncio.timeout(10):
+            async for line in early:
+                running = json.loads(line)
+                if running.get("progress", {}).get("moves"):
+                    break
+            else:
+                pytest.fail("The stream closed before the first verdicts")
+            await entered.wait()
+            late_stream = await games_api.analysis_job_events(
+                job_id, request(headers), Session(database.engine), include_progress=True
+            )
+            late = late_stream.body_iterator
+            try:
+                late_state = json.loads(await anext(late))
+            finally:
+                await late.aclose()
+            latest = late_state["progress"]
+            assert late_state["status"] == "running"
+            assert latest["moves_total"] == len(moves)
+            assert {item["ply"] for item in latest["moves"]} == {1, 2}
+            assert latest["moves"][0]["band"] == "inaccuracy"
+            assert 0 < running["progress"]["share"] <= latest["share"] < 1
+            with Session(database.engine) as current:
+                status = games_api.get_game_analysis_status(game_id, request(headers), current)
+                assert status.job_id == job_id
+                assert (
+                    games_api.get_analysis_job(job_id, request(headers), current).progress
+                    is not None
+                )
+                assert not current.exec(select(GameMoveReview)).all()
+                assert not current.exec(select(EngineAnalysis)).all()
+
+            if outcome == "deleted":
+                with Session(database.engine) as current:
+                    deleted = games_api.delete_game(game_id, request(headers), current)
+                assert deleted.deleted_game_ids == [game_id]
+                assert notifications.read_analysis_progress(database.engine, job_id) is None
+                with pytest.raises(StopAsyncIteration):
+                    await anext(early)
+                release.set()
+                await worker
+            elif outcome == "cancelled":
+                worker.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await worker
+                assert read_status(job_id) == "running"  # Recovered on restart.
+            else:
+                release.set()
+                await worker
+                share = latest["share"]
+                async for line in early:
+                    event = json.loads(line)
+                    if "progress" in event:
+                        observed = event["progress"]["share"]
+                        assert share <= observed < 1
+                        share = observed
+                    if event["status"] in {"failed", "completed"}:
+                        assert event["status"] == outcome
+                        assert "progress" not in event
+                        break
+                else:
+                    pytest.fail("The stream closed without the committed result")
+    finally:
+        worker.cancel()
+        await asyncio.gather(worker, return_exceptions=True)
+        await early.aclose()
+
+    assert notifications.read_analysis_progress(database.engine, job_id) is None
+    with Session(database.engine) as current:
+        if outcome == "completed":
+            review = games_api.get_game_review(game_id, request(headers), current)
+            assert latest["initial_white_probability"] == review.initial_white_probability
+            assert len(review.moves) == len(moves)
+            for item in latest["moves"]:
+                move = review.moves[item["ply"] - 1]
+                assert item["band"] == move.band
+                assert item["white_probability"] == move.white_probability
+        else:
+            assert not current.exec(select(GameMoveReview)).all()
+            assert not current.exec(select(EngineAnalysis)).all()
+            assert not current.exec(select(PersistedLessonOpportunity)).all()
+            assert not current.exec(select(PositiveMoveCredit)).all()
+            assert not current.exec(select(ReviewSchedule)).all()
 
 
 @pytest.mark.asyncio
