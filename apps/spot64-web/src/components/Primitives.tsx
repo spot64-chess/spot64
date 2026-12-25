@@ -1,14 +1,15 @@
 import { useEffect, useId, useRef } from 'react';
 import type { ComponentPropsWithRef, ComponentPropsWithoutRef, HTMLAttributes, ReactNode } from 'react';
-import { DEFAULT_BOARD_APPEARANCE, pieceImage } from '../boardAppearance';
+import { Icon } from './Icon';
 import './Primitives.css';
 
 export type ButtonProps = ComponentPropsWithRef<'button'> & {
   variant?: 'primary' | 'secondary';
+  iconOnly?: boolean;
 };
 
-export function Button({ variant = 'secondary', className = '', type = 'button', ...props }: ButtonProps) {
-  return <button {...props} type={type} className={`btn btn--${variant} ${className}`} />;
+export function Button({ variant = 'secondary', iconOnly = false, className = '', type = 'button', title, ...props }: ButtonProps) {
+  return <button {...props} type={type} title={title ?? (iconOnly ? props['aria-label'] : undefined)} className={`btn btn--${variant}${iconOnly ? ' btn--icon' : ''}${className ? ` ${className}` : ''}`} />;
 }
 
 export type PanelProps = Omit<HTMLAttributes<HTMLElement>, 'title'> & {
@@ -159,7 +160,7 @@ export function Dialog({ open, onClose, title, description, closeDisabled = fals
     >
       <header className="ui-dialog__header">
         <h2 id={titleId}>{title}</h2>
-        <Button onClick={onClose} aria-label="Close dialog" disabled={closeDisabled}>Close dialog</Button>
+        <Button iconOnly onClick={onClose} aria-label="Close dialog" disabled={closeDisabled}><Icon name="close" /></Button>
       </header>
       {description ? <p id={descriptionId}>{description}</p> : null}
       {children}
@@ -186,11 +187,6 @@ export function ListRow({ label, description, trailing, className = '', children
   );
 }
 
-/** One white piece on a round of felt with a brass rim. */
-export function FeltMark({ piece }: { piece: 'wN' | 'wB' | 'wK' | 'wP' | 'wR' }) {
-  return <span className="ui-felt-mark" aria-hidden="true"><img alt="" src={pieceImage(DEFAULT_BOARD_APPEARANCE.pieceSet, piece[1])} /></span>;
-}
-
 /** A thin bar that appears when a wait passes a second. Only a screen reader gets the words. */
 export function LoadingLine({ children, ...props }: Omit<ComponentPropsWithRef<'p'>, 'className' | 'role'>) {
   return <p {...props} className="ui-loading" role="status"><span className="visually-hidden">{children}</span></p>;
@@ -200,15 +196,12 @@ export interface EmptyStateProps {
   title: ReactNode;
   children?: ReactNode;
   action?: ReactNode;
-  /** The piece that stands on the felt. */
-  piece?: 'wN' | 'wB' | 'wK' | 'wP' | 'wR';
 }
 
-export function EmptyState({ title, children, action, piece = 'wN' }: EmptyStateProps) {
+export function EmptyState({ title, children, action }: EmptyStateProps) {
   const id = useId();
   return (
     <section className="ui-empty" aria-labelledby={id}>
-      <FeltMark piece={piece} />
       <div className="ui-empty__text">
         <h2 id={id}>{title}</h2>
         {children ? <div>{children}</div> : null}

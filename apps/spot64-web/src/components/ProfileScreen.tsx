@@ -6,7 +6,7 @@ import { ApiClient, getActivePlayerId } from '../api/client';
 import { DECLARED_LEVEL_LABELS } from './OnboardingCard';
 import { StrengthSummary } from './StrengthSummary';
 import { HabitPanel } from './HabitPanel';
-import { LoadingLine, Panel } from './Primitives';
+import { Button, LoadingLine, Panel } from './Primitives';
 import { MeterTable, Rules } from './Study';
 import { ProvisionalRule } from './provisional';
 import { PatternRecurrencePanel, usePatternRecurrence, type RecurrenceSource } from './PatternRecurrencePanel';
@@ -31,10 +31,10 @@ function SkillsPanel({ progress, error, onRetry, source, onNavigate }: {
 }) {
   const rates = source.report?.mistake_rates;
   return <Panel title="Your skills" className="profile-skills">
-    {source.error ? <div role="alert"><p>Mistakes unavailable: {source.error}</p><button onClick={source.refresh}>Try again</button></div>
+    {source.error ? <div role="alert"><p>Mistakes unavailable: {source.error}</p><Button onClick={source.refresh}>Try again</Button></div>
       : !rates ? <LoadingLine>Loading your mistakes…</LoadingLine>
         : <MistakeRates report={rates} onNavigate={onNavigate} />}
-    {error ? <div role="alert" data-testid="profile-error"><p>Skills unavailable: {error}</p><button onClick={onRetry}>Try again</button></div>
+    {error ? <div role="alert" data-testid="profile-error"><p>Skills unavailable: {error}</p><Button onClick={onRetry}>Try again</Button></div>
       : !progress ? <LoadingLine>Loading your skills…</LoadingLine>
         : rates ? <OtherSkills skills={progress.skills} counted={rates.rates.filter(rate => rate.occurrences > 0).map(rate => rate.code)} /> : null}
   </Panel>;
@@ -59,7 +59,7 @@ function AccuracyTable({ title, column, figures }: { title: string; column: stri
 
 function InsightsPanel({ insights, error, onRetry }: { insights: ProfileInsightsRead | null; error: ReactNode | null; onRetry: () => void }) {
   return <Panel title="Accuracy in your games">
-    {error ? <div role="alert"><p>Accuracy unavailable: {error}</p><button onClick={onRetry}>Try again</button></div>
+    {error ? <div role="alert"><p>Accuracy unavailable: {error}</p><Button onClick={onRetry}>Try again</Button></div>
       : !insights ? <LoadingLine>Loading accuracy…</LoadingLine>
         : insights.overall.eligible_moves === 0 ? <p>No analysed moves yet. Analyse a game to see your accuracy.</p>
           : <>
@@ -101,8 +101,8 @@ function LevelLine({ strength, onChange }: { strength: StrengthRead; onChange: (
   };
   return <div className="profile-level">
     <p>Your level: <strong>{strength.declared_level ? DECLARED_LEVEL_LABELS[strength.declared_level] : 'Not set'}</strong>
-      {' '}<button aria-expanded={editing} onClick={() => { setEditing(value => !value); setNotice(''); setError(null); }}>
-        {editing ? 'Close' : strength.declared_level ? 'Change' : 'Set your level'}</button></p>
+      {' '}<Button aria-expanded={editing} onClick={() => { setEditing(value => !value); setNotice(''); setError(null); }}>
+        {editing ? 'Close' : strength.declared_level ? 'Change' : 'Set your level'}</Button></p>
     <p role="status">{notice}</p>
     {editing ? <form onSubmit={event => void save(event)}>
       <fieldset disabled={pending}>
@@ -113,7 +113,7 @@ function LevelLine({ strength, onChange }: { strength: StrengthRead; onChange: (
           {label}
         </label>)}
       </fieldset>
-      <button type="submit" className="btn btn--primary" disabled={pending}>Save level</button>
+      <Button type="submit" variant="primary" disabled={pending}>Save level</Button>
     </form> : null}
     {error ? <p role="alert">{error}</p> : null}
   </div>;
@@ -201,11 +201,11 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
           source={recurrence} onNavigate={onNavigate} />
         <WhatYouKnow key={playerId} playerId={playerId} recurrence={recurrence} onNavigate={onNavigate} />
         {patternsError ? <Panel id="recurring-pattern" title="Recurring pattern"><div role="alert"><p>Patterns unavailable: {patternsError}</p>
-          <button onClick={() => setPatternsRequest(value => value + 1)}>Try again</button></div></Panel>
+          <Button onClick={() => setPatternsRequest(value => value + 1)}>Try again</Button></div></Panel>
           : patterns ? <HabitPanel playerId={playerId} patterns={patterns} onNavigate={onNavigate} />
             : <Panel id="recurring-pattern" title="Recurring pattern"><LoadingLine>Loading patterns…</LoadingLine></Panel>}
         <Panel title="Your ratings">
-          {strengthError ? <div role="alert"><p>Ratings unavailable: {strengthError}</p><button onClick={refreshStrength}>Try again</button></div>
+          {strengthError ? <div role="alert"><p>Ratings unavailable: {strengthError}</p><Button onClick={refreshStrength}>Try again</Button></div>
             : strength ? <>
               <LevelLine strength={strength} onChange={refreshStrength} />
               <StrengthSummary strength={strength} />

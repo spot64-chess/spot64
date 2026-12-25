@@ -1,26 +1,25 @@
-/* The games: a database sheet with a walnut head. */
 .games-screen { gap: var(--space-3); }
 .games-tools { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2) var(--space-3); }
-.games-tools > label { display: grid; gap: 2px; }
+.games-tools > label { display: grid; gap: 0; }
 .games-tools > label > span { color: var(--muted); font-size: var(--type-note); font-weight: 500; }
 .games-tools > .games-tools__search { flex: 1 1 240px; max-width: 400px; }
 .games-tools input { width: 100%; }
-.games-tools__count { margin: 0 0 0 auto; padding-block: 10px; color: var(--muted); font-size: var(--type-note); font-variant-numeric: tabular-nums; }
+.games-tools__count { margin: 0 0 0 auto; padding-block: var(--space-2); color: var(--muted); font-size: var(--type-note); font-variant-numeric: tabular-nums; }
 .games-selection { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); color: var(--muted); }
-.games-sheet { overflow: clip; border: 1px solid var(--line); border-radius: var(--radius-panel); background: var(--surface) var(--tex-grain); box-shadow: inset 0 0 0 1px var(--edge-light), var(--shadow); }
+.games-sheet { overflow: clip; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .games-table { table-layout: fixed; }
 .games-table thead { position: sticky; top: 0; z-index: 2; }
-.games-table thead tr { --focus: var(--brass-2); background: linear-gradient(var(--wood-shade), var(--wood-shade)), var(--walnut-2) var(--tex-walnut) center / 900px 450px; }
-.games-table thead th { padding: 0; border: 0; box-shadow: inset 0 -1px var(--brass); }
-.games-table thead button { width: 100%; min-height: 44px; padding: 0 var(--space-3); color: var(--wood-ink); background: none; border: 0; border-radius: 0; box-shadow: none; font-size: var(--type-note); font-weight: 600; letter-spacing: .04em; text-align: inherit; white-space: nowrap; }
+.games-table thead tr { background: var(--surface-2); }
+.games-table thead th { padding: 0; border: 0; }
+.games-table thead button { width: 100%; min-height: var(--control); padding: 0 var(--space-3); color: var(--ink); background: none; border: 0; border-radius: 0; box-shadow: none; font-size: var(--type-note); font-weight: 600; letter-spacing: .04em; text-align: inherit; white-space: nowrap; }
 .games-table thead button:focus-visible { outline-offset: -3px; }
-.games-table__arrow { display: inline-block; width: 14px; padding-inline-start: var(--space-1); color: var(--brass-2); font-size: var(--type-note); }
-.games-table td { position: relative; height: 40px; padding: 4px var(--space-3); line-height: 1.3; }
+.games-table__arrow { display: inline-block; width: 14px; padding-inline-start: var(--space-1); color: var(--accent); font-size: var(--type-note); }
+.games-table td { position: relative; height: 40px; padding: var(--space-1) var(--space-3); line-height: 1.3; }
 .games-table tbody tr { cursor: pointer; }
 .games-table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--surface-2) 55%, transparent); }
 .games-table tbody tr:last-child td { border-bottom: 0; }
 .games-table td { position: static; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.games-table__select { width: 44px; text-align: center; }
+.games-table__select { width: var(--control); text-align: center; }
 .games-table td.games-table__select { padding-inline: 0; cursor: auto; }
 .games-table__select input { width: 22px; height: 22px; margin: 0; vertical-align: middle; cursor: pointer; }
 .games-table__number { width: 68px; color: var(--muted); }
@@ -30,20 +29,20 @@
 .games-table__variant { width: 140px; }
 .games-table__lessons { width: 170px; }
 .games-table td:is(.games-table__number, .games-table__date, .games-table__variant, .games-table__lessons) { color: var(--muted); font-size: var(--type-body); }
-.games-table td.games-table__lessons[data-found] { color: var(--success); font-weight: 600; }
+.games-table td.games-table__lessons[data-found] { color: var(--ink); font-weight: 650; }
 .games-table td.games-table__black { font-weight: 600; }
 /* The name is a real button; a click anywhere else on the row opens the game too (GamesListScreen). */
 .games-table tbody button { display: block; width: 100%; min-height: 24px; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; background: none; border: 0; border-radius: 0; box-shadow: none; font-weight: 600; text-align: start; transform: none !important; }
 .games-table tbody button:focus-visible { outline: none; }
-.games-table tbody tr:has(button:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; background: var(--surface-2); }
+.games-table tbody tr:has(button:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--surface-2); }
 @media (hover: hover) and (pointer: fine) {
   .games-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 20%, var(--surface)); }
   .games-table tbody button:hover:not(:disabled) { background: none; box-shadow: none; }
-  .games-table thead button:hover:not(:disabled) { color: var(--brass-2); background: none; transform: none; box-shadow: none; }
+  .games-table thead button:hover:not(:disabled) { color: var(--accent); background: none; transform: none; box-shadow: none; }
 }
-.games-table__result > span { display: inline-block; min-width: 54px; padding: 1px 6px; border: 1px solid var(--border); border-radius: 4px; font-family: var(--heading); font-size: var(--type-body); font-weight: 700; font-variant-numeric: lining-nums; }
-.games-table__result > span[data-outcome='won'] { color: var(--wood-ink); background: var(--felt); border-color: var(--felt-2); }
-.games-table__result > span[data-outcome='lost'] { color: var(--wood-ink); background: var(--mahogany); border-color: var(--walnut-3); }
+.games-table__result > span { display: inline-block; min-width: 54px; padding: 0 var(--space-1); border: 1px solid var(--border); border-radius: var(--radius); font-family: var(--sans); font-size: var(--type-body); font-weight: 650; font-variant-numeric: lining-nums; }
+.games-table__result > span[data-outcome='won'] { color: var(--ink); background: var(--surface-2); border-color: var(--line); }
+.games-table__result > span[data-outcome='lost'] { color: var(--ink); background: var(--surface-2); border-color: var(--line); }
 .games-table__result > span[data-outcome='open'] { color: var(--muted); border-color: var(--transparent); }
 .games-sheet__none { margin: 0; padding: var(--space-6); color: var(--muted); text-align: center; }
 
@@ -56,11 +55,11 @@
   .games-table thead { display: block; }
   .games-table thead tr { display: flex; flex-wrap: wrap; }
   .games-table thead th { flex: 1 1 auto; width: auto; text-align: center !important; }
-  .games-table thead button { padding: 0 2px; text-align: center; }
+  .games-table thead button { padding: 0 0; text-align: center; }
   .games-table thead .games-table__number { display: none; }
   .games-table thead .games-table__select { display: none; }
   .games-table tbody tr { display: grid; grid-template-columns: 28px 66px minmax(0, 1fr) auto; grid-template-areas: 'select result white date' 'select result black lessons'; align-items: center; gap: 0 var(--space-3); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line); }
-  .games-table td { display: block; width: auto; height: auto; padding: 2px 0; border: 0; }
+  .games-table td { display: block; width: auto; height: auto; padding: 0 0; border: 0; }
   .games-table td.games-table__number, .games-table td.games-table__variant { display: none; }
   .games-table td.games-table__select { grid-area: select; }
   .games-table td.games-table__date { grid-area: date; text-align: end; }

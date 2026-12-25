@@ -6,7 +6,7 @@ import { AppLink } from './AppLink';
 import { errorNotice } from './ErrorNotice';
 import { moveLabel, movePath } from './moveLabel';
 import type { RecurrenceSource } from './PatternRecurrencePanel';
-import { LoadingLine, Panel } from './Primitives';
+import { Button, LoadingLine, Panel } from './Primitives';
 import { mistakeName } from './provisional';
 import { Rules } from './Study';
 
@@ -110,7 +110,7 @@ function Evidence({ report, recurrence, onNavigate }: {
   }
   return <>
     {recurrence.error ? <div role="alert"><p>Game results unavailable: {recurrence.error}</p>
-      <button onClick={recurrence.refresh}>Try again</button></div>
+      <Button onClick={recurrence.refresh}>Try again</Button></div>
       : !rates ? <LoadingLine>Loading game results…</LoadingLine> : null}
     {rates && areas.size === 0 ? <p>No results yet. Analyse a game, try one of your lessons or finish a puzzle.</p> : null}
     {Array.from(areas, ([area, ideas]) => <section key={area} className="concept-area">
@@ -141,7 +141,7 @@ export function WhatYouKnow({ playerId, recurrence, onNavigate }: {
   }, [playerId, request]);
   return <Panel title="What you know">
     {error ? <div role="alert"><p>Results unavailable: {error}</p>
-      <button onClick={() => setRequest(value => value + 1)}>Try again</button></div>
+      <Button onClick={() => setRequest(value => value + 1)}>Try again</Button></div>
       : !report ? <LoadingLine>Loading your results…</LoadingLine>
         : <Evidence report={report} recurrence={recurrence} onNavigate={onNavigate} />}
   </Panel>;

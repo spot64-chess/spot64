@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 import { errorNotice } from './ErrorNotice';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -127,7 +128,7 @@ export function PuzzleImportFoot({ onOpenSettings }: { onOpenSettings?: () => vo
   return <a className="puzzle-import-foot" href="/settings#puzzle-library" aria-label={`Puzzle import: ${progress}. Open Settings import panel`} title={progress} onClick={event => {
     if (onOpenSettings) { event.preventDefault(); onOpenSettings(); }
   }}>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9M12 7v5l3 2" /></svg>
+    <Icon name="history" />
     <span className="puzzle-import-text">{progress}</span>
   </a>;
 }

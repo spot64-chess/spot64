@@ -1,3 +1,4 @@
+import { Icon, type IconName } from './components/Icon';
 import { errorNotice } from './components/ErrorNotice';
 import { PuzzleImportProvider, PuzzleImportFoot } from './components/PuzzleImport';
 import { UpdatesProvider, UpdatesFoot } from './components/Updates';
@@ -6,14 +7,11 @@ import './App.css';
 import type { PlaySessionRead } from './api/types';
 import { createActivePlayer, getStoredPlayerId } from './api/client';
 import { BrandMark } from './components/BrandMark';
-import { NavigationIcon } from './components/NavigationIcon';
-import { PieceMark } from './components/PieceMark';
 import './components/Study.css';
 import { BoardPicture } from './components/BoardPicture';
 import { Button, EmptyState, Field, LoadingLine } from './components/Primitives';
 import { isDesktop } from './platform';
 import { BoardChromeContext, type BoardChrome } from './boardChrome';
-import { BoardIcon } from './components/BoardIcon';
 import './components/WorkingScreens.css';
 import { initializeAppearance } from './appearance';
 import { loadAhead, screen as screenOf } from './screen';
@@ -53,7 +51,7 @@ class RouteErrorBoundary extends Component<{ children: ReactNode }, { error: Err
 
   override render() {
     if (this.state.error) {
-      return <EmptyState title="Screen unavailable" piece="wR" action={<Button variant="primary" onClick={() => window.location.reload()}>Reload screen</Button>}>
+      return <EmptyState title="Screen unavailable" action={<Button variant="primary" onClick={() => window.location.reload()}>Reload screen</Button>}>
         <p role="alert" className="ui-plain-alert">{errorNotice(this.state.error, 'load this screen', 'Your games and progress are safe.')}</p>
       </EmptyState>;
     }
@@ -79,7 +77,7 @@ function decodeRouteSegment(value: string): string | null {
 
 type SidebarViewport = 'phone' | 'compact' | 'wide';
 /** The navigation, in groups that a fine line separates in the sidebar. */
-const navigation: [label: string, path: string][][] = [
+const navigation: [label: IconName, path: string][][] = [
   [['Today', '/'], ['Play', '/play']],
   [['Review', '/games'], ['Train', '/training'], ['Puzzles', '/puzzles']],
   [['Profile', '/profile'], ['Library', '/library'], ['Coach', '/coach']],
@@ -412,16 +410,16 @@ function App() {
         <section className="library-screen working-screen">
           <header><h1>Library</h1></header>
           <div className="library-links study-cards" role="group" aria-label="Choose a study path">
-            <Button className="study-card" variant="primary" aria-label="Opening Explorer" aria-describedby="library-explorer" onClick={() => navigate('/explorer')}>
-              <PieceMark piece="pawn" /><strong>Opening Explorer</strong><span id="library-explorer">Learn the ideas behind the first moves</span></Button>
+            <Button className="study-card" aria-label="Opening Explorer" aria-describedby="library-explorer" onClick={() => navigate('/explorer')}>
+              <strong>Opening Explorer</strong><span id="library-explorer">Learn the ideas behind the first moves</span></Button>
             <Button className="study-card" aria-label="Your repertoires" aria-describedby="library-repertoires" onClick={() => navigate('/repertoires')}>
-              <PieceMark piece="knight" /><strong>Your repertoires</strong><span id="library-repertoires">Practise the openings you play</span></Button>
+              <strong>Your repertoires</strong><span id="library-repertoires">Practise the openings you play</span></Button>
             <Button className="study-card" aria-label="Famous games" aria-describedby="library-famous" onClick={() => navigate('/famous')}>
-              <PieceMark piece="queen" /><strong>Famous games</strong><span id="library-famous">Find the moves of the masters</span></Button>
+              <strong>Famous games</strong><span id="library-famous">Find the moves of the masters</span></Button>
             <Button className="study-card" aria-label={FOUNDATIONS_TITLE} aria-describedby="library-foundations" onClick={() => navigate(FOUNDATIONS_ROUTE)}>
-              <PieceMark piece="bishop" /><strong>{FOUNDATIONS_TITLE}</strong><span id="library-foundations">{FOUNDATIONS_DESCRIPTION}</span></Button>
+              <strong>{FOUNDATIONS_TITLE}</strong><span id="library-foundations">{FOUNDATIONS_DESCRIPTION}</span></Button>
             <Button className="study-card" aria-label="Import games" aria-describedby="library-import" onClick={() => navigate('/import')}>
-              <PieceMark piece="rook" /><strong>Import games</strong><span id="library-import">Bring your own games to review</span></Button>
+              <strong>Import games</strong><span id="library-import">Bring your own games to review</span></Button>
           </div>
           <Suspense fallback={<LoadingLine>Loading lesson packs…</LoadingLine>}>
             <LessonPacksPanel />
@@ -434,10 +432,10 @@ function App() {
   const isSelected = (path: string) => pathname === path
     || (path === '/games' && (pathname.startsWith('/games/') || ['/analysis', '/import'].includes(pathname)))
     || (path === '/library' && ['/famous', '/explorer', '/repertoires', FOUNDATIONS_ROUTE].includes(pathname));
-  const navigationButton = ([label, path]: [string, string], startsGroup = false) => {
+  const navigationButton = ([label, path]: [IconName, string], startsGroup = false) => {
     const selected = isSelected(path);
     return (
-      <button
+      <Button
         key={path}
         aria-current={selected ? 'page' : undefined}
         aria-label={label}
@@ -452,7 +450,7 @@ function App() {
           }
           navigate(path);
         }}
-      ><NavigationIcon name={label} /><span>{label}</span></button>
+      ><Icon name={label} /><span>{label}</span></Button>
     );
   };
   const places = navigation.flat();
@@ -473,27 +471,28 @@ function App() {
       <aside className="app-sidebar" ref={sidebarRef} role={drawerVisible ? 'dialog' : undefined} aria-modal={drawerVisible ? true : undefined} aria-label={drawerVisible ? 'Navigation menu' : undefined}>
         <header className="app-header">
           {boardBar ? <>
-            <button type="button" className="board-back" aria-label={pathname.startsWith('/games/') ? 'Back to your games' : 'Back to Today'}
-              onClick={() => navigate(pathname.startsWith('/games/') ? '/games' : '/')}><BoardIcon name="back" /></button>
+            <Button type="button" iconOnly className="board-back" aria-label={pathname.startsWith('/games/') ? 'Back to your games' : 'Back to Today'}
+              title={pathname.startsWith('/games/') ? 'Back to your games' : 'Back to Today'}
+              onClick={() => navigate(pathname.startsWith('/games/') ? '/games' : '/')}><Icon name="back" /></Button>
             <p className="board-title">{chrome.title}</p>
           </> : null}
           <div className="app-brand"><BrandMark /><span className="app-brand-name">Spot64</span></div>
-          <button ref={sidebarToggleRef} className="sidebar-toggle" aria-expanded={sidebarExpanded} aria-controls="main-navigation" aria-label={sidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar'} title={sidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar'} onClick={toggleSidebar}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true"><path d={sidebarExpanded ? 'm14 6-6 6 6 6' : 'm10 6 6 6-6 6'} /></svg>
-          </button>
+          <Button ref={sidebarToggleRef} iconOnly className="sidebar-toggle" aria-expanded={sidebarExpanded} aria-controls="main-navigation" aria-label={sidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar'} title={sidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar'} onClick={toggleSidebar}>
+            <Icon name={sidebarExpanded ? 'collapse' : 'expand'} />
+          </Button>
         </header>
       <nav id="main-navigation" className="app-nav" aria-label="Main navigation">
         {viewport === 'phone' ? <>
           {boardBar ? null : places.filter(([, path]) => phonePlaces.includes(path)).map(place => navigationButton(place))}
           <div className="nav-more" ref={moreRef}>
-            <button ref={moreButtonRef} aria-current={places.some(([, path]) => !phonePlaces.includes(path) && isSelected(path)) ? 'true' : undefined} aria-expanded={moreVisible} aria-controls="more-navigation" onClick={() => setMoreOpen(open => !open)}>
-              <NavigationIcon name="More" /><span>{boardBar ? 'Menu' : 'More'}</span>
-            </button>
+            <Button ref={moreButtonRef} aria-current={places.some(([, path]) => !phonePlaces.includes(path) && isSelected(path)) ? 'true' : undefined} aria-expanded={moreVisible} aria-controls="more-navigation" onClick={() => setMoreOpen(open => !open)}>
+              <Icon name="More" /><span>{boardBar ? 'Menu' : 'More'}</span>
+            </Button>
             <div id="more-navigation" className="nav-more-sheet" hidden={!moreVisible}>
               {places.filter(([, path]) => boardBar || !phonePlaces.includes(path)).map(place => navigationButton(place))}
-              {boardBar ? reviewPages.filter(([, path]) => path !== '/games').map(([label, path]) => <button key={path} type="button"
+              {boardBar ? reviewPages.filter(([, path]) => path !== '/games').map(([label, path]) => <Button key={path} type="button"
                 aria-current={pathname === path ? 'page' : undefined}
-                onClick={() => { setMoreOpen(false); mainRef.current?.focus(); navigate(path); }}><NavigationIcon name={path === '/import' ? 'Library' : 'Review'} /><span>{label}</span></button>) : null}
+                onClick={() => { setMoreOpen(false); mainRef.current?.focus(); navigate(path); }}><Icon name={path === '/import' ? 'Library' : 'Review'} /><span>{label}</span></Button>) : null}
               {activity}
             </div>
           </div>
@@ -542,11 +541,11 @@ function App() {
             {['/games', '/analysis', '/import'].includes(pathname) || gameAnalysisId !== null ? (
               <nav className="section-nav" aria-label="Review navigation">
                 {reviewPages.map(([label, path]) => (
-                  <button
+                  <Button
                     key={path}
                     aria-current={pathname === path ? 'page' : path === '/games' && gameAnalysisId !== null ? 'true' : undefined}
                     onClick={() => navigate(path)}
-                  >{label}</button>
+                  >{label}</Button>
                 ))}
               </nav>
             ) : null}

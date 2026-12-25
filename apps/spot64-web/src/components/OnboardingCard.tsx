@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ApiClient, getActivePlayerId } from '../api/client';
 import type { DeclaredLevel, OnboardingAction, PlayerOnboardingRead } from '../api/types';
 import { AppLink } from './AppLink';
-import { LoadingLine, Panel, ProgressBar } from './Primitives';
+import { Button, LoadingLine, Panel, ProgressBar } from './Primitives';
 import './Strength.css';
 
 export const DECLARED_LEVEL_LABELS: Record<DeclaredLevel, string> = {
@@ -71,7 +71,7 @@ export function OnboardingCard({ onNavigate, onChange, initialRecord }: {
     <Panel className="onboarding-card" aria-labelledby={`${id}-title`} aria-busy={pending}>
       <h2 id={`${id}-title`} ref={heading} tabIndex={-1}>Your starting point</h2>
       <p role="status">{notice}</p>
-      {error ? <div role="alert"><p>{error}</p>{!record ? <button onClick={() => { setError(null); setRequest(value => value + 1); }}>Retry introduction</button> : null}</div> : null}
+      {error ? <div role="alert"><p>{error}</p>{!record ? <Button onClick={() => { setError(null); setRequest(value => value + 1); }}>Retry introduction</Button> : null}</div> : null}
       {!record && !error ? <LoadingLine>Loading your introduction…</LoadingLine> : null}
       {record ? <>
         {record.suggested_bot_level !== null ? <p className="onboarding-facts">Bot level: {record.suggested_bot_level}</p> : null}
@@ -84,15 +84,15 @@ export function OnboardingCard({ onNavigate, onChange, initialRecord }: {
             </label>)}
           </fieldset>
           <div className="strength-actions">
-            <button type="submit" className="btn btn--primary" disabled={pending}>Save level</button>
-            <button type="button" disabled={pending} onClick={() => void save({ action: 'skip' })}>Skip introduction</button>
-            <button type="button" disabled={pending} onClick={() => void save({ action: 'continue_later' })}>Continue later</button>
+            <Button type="submit" variant="primary" disabled={pending}>Save level</Button>
+            <Button type="button" disabled={pending} onClick={() => void save({ action: 'skip' })}>Skip introduction</Button>
+            <Button type="button" disabled={pending} onClick={() => void save({ action: 'continue_later' })}>Continue later</Button>
           </div>
         </form> : <div className="strength-actions">
-          <button disabled={pending} onClick={() => { setEditing(true); setDeferred(false); }}>{deferred ? 'Continue introduction' : record.status === 'not_offered' ? 'Set up my starting point' : record.declared_level ? 'Change level' : 'Continue introduction'}</button>
+          <Button disabled={pending} onClick={() => { setEditing(true); setDeferred(false); }}>{deferred ? 'Continue introduction' : record.status === 'not_offered' ? 'Set up my starting point' : record.declared_level ? 'Change level' : 'Continue introduction'}</Button>
           {record.status === 'in_progress' && !deferred ? <>
-            <button disabled={pending} onClick={() => void save({ action: 'skip' })}>Skip introduction</button>
-            <button disabled={pending} onClick={() => void save({ action: 'continue_later' })}>Continue later</button>
+            <Button disabled={pending} onClick={() => void save({ action: 'skip' })}>Skip introduction</Button>
+            <Button disabled={pending} onClick={() => void save({ action: 'continue_later' })}>Continue later</Button>
           </> : null}
         </div>}
         {showProgress ? <div>

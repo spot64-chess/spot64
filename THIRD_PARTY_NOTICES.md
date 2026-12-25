@@ -255,7 +255,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ## Interface wood textures
 - **Author**: Sydney Lewis, who drew them for karchess.in.
 - **License**: contributed to Spot64 under GPL-3.0-or-later.
-- **Files**: the SVG wood textures `apps/spot64-web/public/textures/wood-*.svg`.
+- **Files**: the board frame texture `apps/spot64-web/public/textures/wood-walnut.svg`.
 
 ## Material board textures
 - **License**: CC0-1.0 (public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/. Compatible with GPL-3.0-or-later.

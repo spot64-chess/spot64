@@ -28,12 +28,12 @@
 .coach-board > .coach-board__frame {
   box-sizing: border-box;
   padding: var(--board-frame);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   margin-bottom: var(--space-2);
   background:
     conic-gradient(from -45deg, var(--frame-light) 0 25%, var(--frame-side) 0 50%, var(--frame-shade) 0 75%, var(--frame-edge) 0),
     var(--walnut) var(--tex-walnut) center / 240% 120% no-repeat;
-  box-shadow: inset 0 1px 0 var(--wood-sheen), inset 0 0 0 1px var(--walnut-3), inset 0 0 0 4px var(--wood-edge), inset 0 0 0 5px var(--wood-line), var(--shadow), 0 14px 30px -12px var(--piece-lift);
+  box-shadow: inset 0 1px 0 var(--wood-sheen), inset 0 0 0 1px var(--walnut-3), inset 0 0 0 4px var(--wood-edge), inset 0 0 0 5px var(--wood-line);
 }
 /* Give the playing surface its own ratio inside the padded frame on WebKitGTK. */
 .coach-board__ground { width: 100%; height: auto; aspect-ratio: 1; }
@@ -52,7 +52,7 @@
 .coach-board cg-board square.last-move.move-dest { background-color: var(--board-mark); }
 .coach-board cg-board square.check { background: radial-gradient(circle, var(--board-check) 30%, var(--transparent) 72%); }
 .coach-board cg-board square.current-premove { background: var(--board-premove); }
-.coach-board .cg-wrap coords { color: var(--brass-2); opacity: 1; font: 600 var(--type-note)/1 var(--heading); font-variant-numeric: lining-nums; text-transform: none; text-shadow: 0 -1px 0 var(--walnut-3), 0 1px 0 var(--wood-sheen); }
+.coach-board .cg-wrap coords { color: var(--brass-2); opacity: 1; font: 600 var(--type-note)/1 var(--sans); font-variant-numeric: lining-nums; text-transform: none; text-shadow: 0 -1px 0 var(--walnut-3), 0 1px 0 var(--wood-sheen); }
 .coach-board .cg-wrap coords.ranks { top: 0; left: calc(var(--board-frame) * -1); width: calc(var(--board-frame) - 5px); height: 100%; text-align: center; }
 .coach-board .cg-wrap coords.files { bottom: calc(var(--board-frame) * -1); left: 0; height: calc(var(--board-frame) - 5px); text-transform: none; }
 .coach-board .cg-wrap coords coord { display: flex; flex: 1 1 0; align-items: center; justify-content: center; transform: none; }
@@ -65,50 +65,45 @@
 .coach-board__moves { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; padding: 0; }
 .coach-board p, .coach-board li, .board-annotation-text,
 .hint-panel p, .hint-panel li, .critical-moment-review p,
-.critical-moment-review .hint, .critical-moment-review .objective,
+.critical-moment-review .hint,
 .critical-moment-review .step-content { font-size: var(--type-body); color: var(--ink); line-height: 1.6; }
 .coach-board { position: relative; }
 /* Under the board: the state of the game in one line, and three small tools. Help and the move field open from them. */
 .coach-board__foot { position: relative; display: flex; align-items: center; gap: var(--space-1); min-height: 36px; }
 .coach-board .coach-board__foot > [role='status'] { flex: 1 1 0; margin: 0; min-width: 0; font-size: var(--type-note); line-height: 1.35; }
-.coach-board__tool { display: grid; place-items: center; flex: none; min-width: 36px; min-height: 36px; padding: 0; color: var(--muted); background: var(--transparent); border-color: var(--transparent); border-radius: var(--radius-sm); box-shadow: none; }
-.coach-board__tool:is([aria-expanded='true'], [aria-pressed='true']) { color: var(--ink); background: var(--edge-shadow); }
-@media (hover: hover) and (pointer: fine) { .coach-board__tool:hover { color: var(--ink); background: var(--edge-shadow); } }
-@media (pointer: coarse) { .coach-board__tool { min-width: 44px; min-height: 44px; } }
-.board-icon { display: block; flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.board-icon:is([data-icon='First'], [data-icon='Previous'], [data-icon='Next'], [data-icon='Last'], [data-icon='play']) { fill: currentColor; }
-.board-icon:is([data-icon='more'], [data-icon='keyboard']) { stroke-width: 2.4; }
-.board-icon[data-icon='keyboard'] { stroke-width: 1.8; }
+.coach-board__tool { display: grid; place-items: center; flex: none; min-width: 36px; min-height: 36px; padding: 0; color: var(--muted); background: var(--transparent); border-color: var(--transparent); border-radius: var(--radius); box-shadow: none; }
+.coach-board__tool:is([aria-expanded='true'], [aria-pressed='true']) { color: var(--ink); background: var(--line); }
+@media (hover: hover) and (pointer: fine) { .coach-board__tool:hover { color: var(--ink); background: var(--line); } }
+@media (pointer: coarse) { .coach-board__tool { min-width: var(--control); min-height: var(--control); } }
 /* Closed drawers stay in the tab order, and open when the focus enters them. */
 :is(.coach-board__help, .coach-board__entry):not([data-open], :focus-within) { position: absolute; inset: auto auto 0 0; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .coach-board__help { color: var(--muted); font-size: var(--type-note); }
-.coach-board__help summary { min-height: 36px; padding-block: 6px; cursor: pointer; }
+.coach-board__help summary { min-height: 36px; padding-block: var(--space-1); cursor: pointer; }
 .coach-board__help ul { columns: 10rem; }
-.coach-board__entry { --ink: var(--wood-ink); --focus: var(--brass-2); }
 /* The drawer covers the line of state and moves nothing, so a click outside it lands where the player aimed. */
-.coach-board__entry:is([data-open], :focus-within) { position: absolute; inset: -4px 0 auto; z-index: 3; display: grid; grid-template-columns: auto minmax(72px, 1fr) auto; align-items: center; gap: var(--space-3); padding: 0 0 0 var(--space-3); background: linear-gradient(var(--wood-edge), var(--wood-edge)), var(--walnut-2) var(--tex-walnut) center / 900px 450px; border-radius: var(--radius-sm); box-shadow: inset 0 1px 0 var(--wood-sheen), var(--shadow); }
-.coach-board__entry:is([data-open], :focus-within) > label { margin: 0; color: var(--wood-ink); font-size: var(--type-note); }
-.coach-board .coach-board__entry > input { color: var(--mark-ink); background: var(--ivory); }
-.coach-board__entry > button { color: var(--wood-ink); background: linear-gradient(180deg, var(--wood-button-top), var(--wood-button-bottom)); border-color: var(--oak); }
+.coach-board__entry:is([data-open], :focus-within) { position: absolute; inset: -4px 0 auto; z-index: 3; display: grid; grid-template-columns: auto minmax(72px, 1fr) auto; align-items: center; gap: var(--space-3); padding: 0 0 0 var(--space-3); background: var(--surface-2); border-radius: var(--radius); box-shadow: var(--shadow); }
+.coach-board__entry:is([data-open], :focus-within) > label { margin: 0; color: var(--ink); font-size: var(--type-note); }
+.coach-board .coach-board__entry > input { color: var(--ink); background: var(--surface); }
+.coach-board__entry > button { color: var(--ink); background: var(--surface-2); border-color: var(--border); }
 .player-setup { display: grid; gap: var(--space-3); }
 .coach-board input:not([type='range']), .player-setup input:not([type='checkbox']), .player-setup select { min-width: 0; width: 100%; }
 /* The slim bar under a board. */
-.replay-rail, .play-dock { --ink: var(--wood-ink); --focus: var(--brass-2); display: flex; align-items: stretch; min-height: 42px; background: linear-gradient(var(--wood-shade), var(--wood-shade)), var(--walnut) var(--tex-walnut) center / 900px 450px; border: 1px solid var(--walnut-3); border-radius: var(--radius-sm); box-shadow: inset 0 1px 0 var(--wood-sheen), var(--shadow-sm); }
-:is(.replay-rail, .play-steps) > button { display: grid; place-items: center; flex: none; min-width: 46px; min-height: 40px; padding: 0; color: var(--wood-ink); background: var(--transparent); border: 0; border-radius: 3px; box-shadow: none; }
+.replay-rail, .play-dock { display: flex; align-items: stretch; min-height: var(--control); background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
+:is(.replay-rail, .play-steps) > button { display: grid; place-items: center; flex: none; min-width: var(--control); min-height: var(--control); padding: 0; color: var(--ink); background: var(--transparent); border: 0; border-radius: var(--radius); box-shadow: none; }
 :is(.replay-rail, .play-steps) > button:disabled { opacity: .4; }
 :is(.replay-rail, .play-steps) > button:focus-visible { outline-offset: -3px; }
-.replay-rail > button[aria-pressed='true'] { color: var(--brass-2); background: var(--wood-edge); }
-@media (hover: hover) and (pointer: fine) { :is(.replay-rail, .play-steps) > button:hover:not(:disabled) { transform: none; background-color: var(--wood-line); } }
+.replay-rail > button[aria-pressed='true'] { color: var(--accent); background: var(--surface-2); }
+@media (hover: hover) and (pointer: fine) { :is(.replay-rail, .play-steps) > button:hover:not(:disabled) { transform: none; background-color: var(--line); } }
 .replay-rail > .replay-rail__phone { display: none; }
 .replay-rail > [data-tool='speed'] { min-width: 52px; font: 600 var(--type-note)/1 var(--sans); font-variant-numeric: tabular-nums; }
-@media (min-width: 768px) { .replay-rail { height: 42px; } .replay-rail > :is(button, input):not(#_) { min-height: 0; height: 40px; } }
-/* A brass bead on a brass thread. */
+@media (min-width: 768px) { .replay-rail { height: var(--control); } .replay-rail > :is(button, input):not(#_) { min-height: 0; height: var(--control); } }
+/* Keep the replay slider flat; its thumb marks the current move. */
 .replay-rail__slider { appearance: none; flex: 1 1 60px; min-width: 40px; margin: 0 var(--space-3); padding: 0; background: var(--transparent); border: 0; box-shadow: none; cursor: pointer; }
-.replay-rail__slider:not(#_) { min-height: 40px; }
-.replay-rail__slider::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--brass-2) var(--share, 0%), var(--walnut-3) 0); box-shadow: 0 0 0 1px var(--oak); }
-.replay-rail__slider::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--brass-2) var(--share, 0%), var(--walnut-3) 0); box-shadow: 0 0 0 1px var(--oak); }
-.replay-rail__slider::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -7px; border: 1px solid var(--walnut-3); border-radius: var(--radius-round); background: radial-gradient(circle at 35% 30%, var(--ivory), var(--brass-2) 40%, var(--brass)); box-shadow: 0 1px 3px var(--wood-edge); }
-.replay-rail__slider::-moz-range-thumb { width: 18px; height: 18px; border: 1px solid var(--walnut-3); border-radius: var(--radius-round); background: radial-gradient(circle at 35% 30%, var(--ivory), var(--brass-2) 40%, var(--brass)); }
+.replay-rail__slider:not(#_) { min-height: var(--control); }
+.replay-rail__slider::-webkit-slider-runnable-track { height: var(--space-1); border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--border); }
+.replay-rail__slider::-moz-range-track { height: var(--space-1); border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--border); }
+.replay-rail__slider::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: calc((var(--space-1) - 18px) / 2); border: 1px solid var(--line); border-radius: var(--radius-round); background: var(--accent); }
+.replay-rail__slider::-moz-range-thumb { width: 18px; height: 18px; border: 1px solid var(--line); border-radius: var(--radius-round); background: var(--accent); }
 .replay-rail__slider:disabled { opacity: .4; }
 .hint-panel li + li, .critical-moment-review .step-content > div + div { margin-top: var(--space-4); }
 .hint-panel button, .critical-moment-review .actions button,
@@ -120,7 +115,7 @@
   .board-workspace__board { width: 100%; max-width: min(var(--board-max), calc(100svh - var(--shell-clearance, 0px) - var(--space-8))); }
   .board-workspace__side { width: 100%; max-width: var(--reading-max); }
 }
-/* Phone: the board runs from edge to edge on the wood, and no card stands around it. */
+/* On phones the board runs to the viewport edges. */
 @media (max-width: 767px) {
   .app-shell[data-viewport='phone'] .board-workspace .coach-board { --board-frame: 0px; }
   .app-shell[data-viewport='phone'] .board-workspace .coach-board__frame { width: calc(100% + 2 * var(--page-padding)); max-width: min(100vw, calc(100svh - var(--shell-clearance, 0px) - var(--space-8))); margin-inline: calc(-1 * var(--page-padding)); border-radius: 0; background: none; box-shadow: 0 3px 10px var(--piece-lift); }

@@ -1,3 +1,4 @@
+import { Button } from './Primitives';
 import { useState } from 'react';
 import './EvaluationGraph.css';
 
@@ -66,7 +67,7 @@ export function EvaluationGraph({ title, points, selected, onSelect, testId }: P
       {points.map((point, index) => {
         const text = point.probability === null ? 'probability unavailable' : `${percent(point.probability)} White win probability`;
         const grade = gradeOf(point.band);
-        return <button key={point.id} type="button" data-testid={`${testId}-${index}`}
+        return <Button key={point.id} type="button" data-testid={`${testId}-${index}`}
           className="evaluation-graph__point" aria-label={`${point.label}${grade ? `, ${grade}` : ''}, ${text}${point.moment ? ', retry' : ''}`}
           aria-pressed={point.id === selected} tabIndex={index === Math.max(0, selectedIndex) ? 0 : -1}
           data-band={point.band ?? undefined} data-moment={point.moment || undefined} data-unscored={point.probability === null || undefined}

@@ -1,22 +1,22 @@
 /* The title keeps its place when its line of text or a button arrives. */
 .owned-game-review .analysis-header__title { align-self: start; }
 .owned-game-review .analysis-header > button { flex: none; }
-.review-notice { margin: 0; padding: var(--space-4); background: var(--surface) var(--tex-grain); border: 1px solid var(--line); border-inline-start: 3px solid var(--accent); border-radius: var(--radius-panel); }
+.review-notice { margin: 0; padding: var(--space-4); background: var(--surface); border: 1px solid var(--line); border-inline-start: 3px solid var(--accent); border-radius: var(--radius); }
 .owned-game-review > button { justify-self: start; }
 .review-explanation { display: grid; justify-items: start; gap: var(--space-3); }
 .review-explanation [role='group'] { display: grid; gap: var(--space-2); }
 .review-explanation :is(h4, p) { margin: 0; max-width: 72ch; }
 .review-explanation p { font-size: var(--type-body); line-height: 1.5; }
 .review-explanation__moves { display: flex; flex-wrap: wrap; gap: var(--space-1); }
-.review-explanation__moves [aria-pressed='true'] { font-weight: 700; text-decoration: underline; }
+.review-explanation__moves [aria-pressed='true'] { font-weight: 650; text-decoration: underline; }
 
-/* The result of the review: a felt plaque beside the title. */
-.review-summary { --ink: var(--wood-ink); --muted: var(--wood-muted); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); padding: var(--space-2) var(--space-4); color: var(--ink); background: var(--felt) radial-gradient(120% 140% at 30% 0%, var(--felt-3), var(--felt) 45%, var(--felt-2) 130%); border: 1px solid var(--felt-2); border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--wood-line), var(--shadow-sm); }
+/* Review summary beside the title. */
+.review-summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); padding: var(--space-2) var(--space-4); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .review-summary :is(h3, dt) { margin: 0; color: var(--muted); font: 500 var(--type-note)/1.4 var(--sans); }
 .review-summary p { margin: 0; font-size: var(--type-body); font-variant-numeric: tabular-nums; }
-.review-summary [data-testid='review-accuracy'] { color: var(--brass-2); font: 700 var(--type-heading)/1.1 var(--heading); font-variant-numeric: lining-nums tabular-nums; }
+.review-summary [data-testid='review-accuracy'] { color: var(--accent); font: 700 var(--type-heading)/1.1 var(--sans); font-variant-numeric: lining-nums tabular-nums; }
 .review-band-counts { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0; }
-.review-band-counts dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.review-band-counts dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
 
 /* Rules stand folded behind one line. */
 .review-rules { color: var(--muted); font-size: var(--type-note); }
@@ -26,15 +26,15 @@
 [data-testid='review-selected-position'] { margin: 0; color: var(--muted); font-size: var(--type-note); }
 
 .review-progress { padding: var(--space-2) var(--space-3); display: grid; gap: var(--space-1); color: var(--muted); }
-.review-progress progress { appearance: none; display: block; width: 100%; height: var(--space-1); border: 0; border-radius: var(--radius-sm); background: var(--line); overflow: hidden; }
+.review-progress progress { appearance: none; display: block; width: 100%; height: var(--space-1); border: 0; border-radius: var(--radius); background: var(--line); overflow: hidden; }
 .review-progress progress::-webkit-progress-bar { background: var(--line); }
 .review-progress progress::-webkit-progress-value { background: var(--accent); }
 .review-progress progress::-moz-progress-bar { background: var(--accent); }
 .review-progress p { margin: 0; font-size: var(--type-note); }
 
 /* The score sheet of the game: the symbols carry the band. */
-.review-move__star { color: var(--meter-fair); }
-.review-move-note { flex: none; padding: 4px 12px; border-top: 1px solid var(--line); background: var(--surface) var(--tex-grain); }
+.review-move__star { color: var(--warning); }
+.review-move-note { flex: none; padding: var(--space-1) var(--space-3); border-top: 1px solid var(--line); background: var(--surface); }
 .review-move-note > p { max-width: 80ch; margin: 0; overflow-wrap: anywhere; }
 .review-move-note__exact { color: var(--ink); font-weight: 600; }
 
@@ -44,9 +44,8 @@
 .review-key-moments > article { display: flex; flex-direction: column; align-items: start; gap: var(--space-2); padding: var(--space-4); }
 .review-key-moments > article > :is(p, h4) { margin: 0; }
 .review-key-moments > article > h4::first-letter { text-transform: uppercase; }
-.review-key-moments > article > button:not(.btn) { min-height: 28px; padding: 0; background: none; border: 0; box-shadow: none; color: var(--ink); font-size: var(--type-note); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: .2em; }
-.review-key-moments > article > button:not(.btn)[aria-current] { font-weight: 600; text-decoration-color: currentColor; }
-.review-key-moments > article > .btn { margin-top: auto; }
+.review-key-moments > article > .btn[aria-current] { border-color: var(--accent); background: var(--accent-soft); font-weight: 650; }
+.review-key-moments > article > .btn:last-of-type { margin-top: auto; }
 .review-key-moments > article:has(> [role='region']:not([hidden])) { grid-column: 1 / -1; }
 .review-key-moments > article > [role='region'] { width: 100%; }
 .review-good { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--space-4); }

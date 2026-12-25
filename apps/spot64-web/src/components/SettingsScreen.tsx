@@ -12,7 +12,7 @@ import type { BundledDocument } from './DocumentViewer';
 import { useEffect, useId, useState } from 'react';
 import { BoardPicture } from './BoardPicture';
 import './SettingsScreen.css';
-import { ListRow, Panel, SegmentedControl, StatusLine } from './Primitives';
+import { Button, ListRow, Panel, SegmentedControl, StatusLine } from './Primitives';
 import { applyBoardAppearance, GLIDE_OPTIONS, readGlide, saveGlide, BOARD_THEME_OPTIONS, PIECE_SET_OPTIONS, PROMOTION_PICKER_OPTIONS, pieceImage, readBoardAppearance, readPromotionPicker, saveBoardChoice, savePromotionPicker } from '../boardAppearance';
 import type { BoardTheme, Glide, PieceSet, PromotionPickerLayout } from '../boardAppearance';
 import { readBoardSounds, saveBoardSounds } from '../boardSounds';
@@ -33,7 +33,7 @@ const APPEARANCE_OPTIONS = [
 
 const PIECE_SETS = PIECE_SET_OPTIONS.map((option) => ({
   ...option,
-  preview: <span className="piece-swatch" aria-hidden="true">{['K', 'p'].map((code) => <img key={code} alt="" loading="lazy" src={pieceImage(option.value, code)} />)}</span>,
+  preview: <span className="piece-swatch" aria-hidden="true">{['K', 'p'].map((code) => <img key={code} alt="" src={pieceImage(option.value, code)} />)}</span>,
 }));
 const BOARD_THEMES = BOARD_THEME_OPTIONS.map((option) => ({
   ...option,
@@ -66,7 +66,7 @@ function JumpTo() {
         {links.map(([label, id]) => <option key={id} value={id}>{label}</option>)}
       </optgroup>)}
     </select></label>
-    <button type="submit">Go</button>
+    <Button type="submit">Go</Button>
   </form>;
 }
 
@@ -125,7 +125,7 @@ export function SettingsScreen() {
   return (
     <section className="settings-screen working-screen" aria-labelledby="settings-title">
       <h1 id="settings-title">Settings</h1>
-      <nav className="settings-index on-wood" aria-label="Settings sections">
+      <nav className="settings-index" aria-label="Settings sections">
         {SECTIONS.map(([group, links]) => <div key={group}>
           <p>{group}</p>
           <ul>{links.map(([label, id]) => <li key={id}><a href={`#${id}`} onClick={(event) => {

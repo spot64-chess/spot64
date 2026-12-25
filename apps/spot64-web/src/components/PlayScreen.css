@@ -2,86 +2,76 @@
 .cg-wrap.play-piece { display: inline-block; flex: none; width: 1em; height: 1em; }
 .play-piece piece { position: static; display: block; width: 100%; height: 100%; background-size: cover; }
 
-/* The table beside the board: a walnut frame that holds the players and the score sheet. */
+/* The table beside the board holds the player strips and score sheet. */
 .play-game .play-table {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 8px;
-  background: linear-gradient(var(--wood-edge), var(--wood-edge)), var(--walnut-2) var(--tex-walnut-tall) center / cover;
-  border-color: var(--walnut-3);
-  box-shadow: inset 0 1px 0 var(--wood-sheen), inset 0 0 0 1px var(--wood-edge), var(--shadow);
+  padding: var(--space-2);
+  background: var(--surface);
+  border-color: var(--line);
+
 }
-.play-table > h2 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.play-table > h2 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .play-strips { display: contents; }
 .play-strip { position: relative; display: flex; align-items: center; gap: var(--space-3); min-width: 0; min-height: 60px; padding: var(--space-1) var(--space-2); }
 .play-strip[data-thinking]::after { --wait-shown-after: .3s; position: absolute; inset: auto 0 0; }
 .play-strip[data-place='top'] { order: 0; padding-bottom: var(--space-2); }
 .play-strip[data-place='bottom'] { order: 2; padding-top: var(--space-2); }
-.play-strip > .play-piece { display: grid; place-items: center; width: 44px; height: 44px; padding: 3px; background: var(--maple) var(--tex-maple) center / 600px 300px; border: 1px solid var(--walnut-3); border-radius: var(--radius-sm); box-shadow: inset 0 1px 0 var(--wood-sheen), var(--shadow-sm); }
-/* The side to move: its square has a brass edge. */
-.play-strip[data-to-move] > .play-piece { border-color: var(--brass-2); box-shadow: 0 0 0 2px var(--brass); }
+.play-strip > .play-piece { display: grid; place-items: center; width: var(--control); height: var(--control); padding: var(--space-1); background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
+.play-strip[data-to-move] > .play-piece { border-color: var(--accent); }
 .play-strip__who { flex: 1 1 0; min-width: 0; display: grid; }
-.play-strip__name { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); font-family: var(--heading); font-size: var(--type-body); font-weight: 700; line-height: 1.25; }
-.play-strip__level { color: var(--wood-muted); font: 500 var(--type-note)/1.25 var(--sans); }
+.play-strip__name { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); font-family: var(--sans); font-size: var(--type-body); font-weight: 650; line-height: 1.25; }
+.play-strip__level { color: var(--muted); font: 500 var(--type-note)/1.25 var(--sans); }
 .play-captured { display: flex; flex-wrap: wrap; align-items: center; min-height: 20px; font-size: var(--type-note); line-height: 20px; }
-/* Both colours stay clear on a small maple tray. */
-.play-captured { justify-self: start; padding: 0 8px 0 3px; color: var(--mark-ink); background: var(--maple); border-radius: 3px; }
-.play-captured .play-piece { width: 20px; height: 20px; margin-inline-end: -5px; }
+.play-captured { justify-self: start; padding: 0 var(--space-2) 0 var(--space-1); color: var(--ink); background: var(--accent-soft); border-radius: var(--radius); }
+.play-captured .play-piece { width: 20px; height: 20px; margin-inline-end: calc(-1 * var(--space-1)); }
 .play-captured > span:last-child:not(.play-piece, .visually-hidden) { margin-inline-start: var(--space-2); font-weight: 600; }
-/* A tournament clock: the running side has a lit maple face. */
-.play-clock { position: relative; overflow: hidden; flex: none; min-width: 104px; padding: 2px var(--space-2); color: var(--wood-muted); background: var(--walnut-3); border: 1px solid var(--oak); border-radius: var(--radius-sm); box-shadow: inset 0 2px 5px var(--wood-edge); font: 700 var(--type-title)/1.3 var(--sans); font-variant-numeric: tabular-nums lining-nums; text-align: center; }
-.play-clock[data-active] { color: var(--mark-ink); background: var(--maple) var(--tex-maple) center / 600px 300px; border-color: var(--brass-2); box-shadow: 0 0 0 1px var(--brass); }
+.play-clock { position: relative; overflow: hidden; flex: none; min-width: 104px; padding: 0 var(--space-2); color: var(--muted); background: var(--line); border: 1px solid var(--border); border-radius: var(--radius); font: 650 var(--type-title)/1.3 var(--sans); font-variant-numeric: tabular-nums lining-nums; text-align: center; }
+.play-clock[data-active] { color: var(--ink); background: var(--surface); border-color: var(--accent); }
 .play-clock small { font-size: var(--type-heading); }
-/* A brass thread runs out with the time. */
-.play-clock::after { content: ''; position: absolute; inset: auto 0 0; height: 3px; background: var(--brass); transform: scaleX(var(--clock-left, 1)); transform-origin: left; opacity: .6; }
-.play-clock[data-active]::after { opacity: 1; background: var(--walnut); }
-/* Low time: the face turns to mahogany, with a brass edge on the running clock. */
-.play-clock[data-low] { color: var(--brass-2); border-color: var(--mahogany); background: var(--mahogany); box-shadow: inset 0 0 0 1px var(--wood-edge); }
-.play-clock[data-low][data-active] { color: var(--wood-ink); background: var(--mahogany) var(--tex-mahogany) center / 600px 300px; border-color: var(--brass-2); box-shadow: 0 0 0 2px var(--brass-2); }
-.play-clock[data-low]::after { background: var(--brass-2); height: 4px; }
+.play-clock::after { content: ''; position: absolute; inset: auto 0 0; height: 3px; background: var(--accent); transform: scaleX(var(--clock-left, 1)); transform-origin: left; opacity: .6; }
+.play-clock[data-active]::after { opacity: 1; }
+.play-clock[data-low] { color: var(--warning); border-color: var(--surface-2); background: var(--surface-2); }
+.play-clock[data-low][data-active] { color: var(--ink); background: var(--surface); border-color: var(--accent); }
+.play-clock[data-low]::after { background: var(--accent); height: 4px; }
 .play-clock[data-last][data-active] { animation: play-clock-beat 1s var(--ease) infinite; }
-@keyframes play-clock-beat { 50% { box-shadow: 0 0 0 5px var(--brass); } }
+@keyframes play-clock-beat { 50% {} }
 
 /* The score sheet. */
-.play-sheet { order: 1; display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; color: var(--ink); background: var(--surface) var(--tex-grain); border: 1px solid var(--walnut-3); border-radius: 4px; box-shadow: 0 0 0 1px var(--brass); overflow: hidden; }
+.play-sheet { order: 1; display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .play-sheet__caption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-3); max-width: none; margin: 0; padding: var(--space-1) var(--space-3); color: var(--muted); border-bottom: 1px solid var(--line); font-size: var(--type-note); }
 .play-moves { flex: 1 1 auto; display: grid; grid-template-columns: calc(50% + 22px) 1fr; align-content: start; min-height: 40px; margin: 0; padding: 0; overflow-y: auto; list-style: none; scrollbar-width: thin; scrollbar-color: var(--border) var(--transparent); }
 .play-moves li { position: relative; display: flex; align-items: stretch; min-height: 34px; border-bottom: 1px solid var(--line); line-height: 34px; }
 .play-moves li:is(:nth-child(4n + 1), :nth-child(4n + 2)) { background: var(--surface-2); }
 .play-moves li[data-color='b'] { grid-column: 2; }
-.play-moves__number { flex: none; width: 44px; padding-inline-end: var(--space-2); color: var(--muted); border-inline-end: 1px solid var(--line); text-align: end; font-size: var(--type-note); font-variant-numeric: tabular-nums; }
+.play-moves__number { flex: none; width: var(--control); padding-inline-end: var(--space-2); color: var(--muted); border-inline-end: 1px solid var(--line); text-align: end; font-size: var(--type-note); font-variant-numeric: tabular-nums; }
 .play-moves li[data-color='b']:not([data-opens]) .play-moves__number { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
 .play-moves__san { flex: 1 1 auto; min-width: 0; min-height: 34px; padding: 0 var(--space-3); color: inherit; background: none; border: 0; border-radius: 0; box-shadow: none; font-weight: 500; line-height: inherit; text-align: start; }
 .play-moves .play-moves__san:is(:hover, :active) { transform: none; }
-.play-moves__san:hover { box-shadow: inset 0 -2px 0 var(--accent); }
 .play-moves__san:focus-visible { outline-offset: -3px; }
-.play-moves__san[aria-current] { color: var(--selected-ink); background: var(--selected); font-weight: 600; }
-.play-moves__san[aria-current]:focus-visible { outline-color: var(--brass-2); }
+.play-moves__san[aria-current] { color: var(--ink); background: var(--accent-soft); font-weight: 600; }
 .play-moves:empty::before { content: 'No moves yet.'; grid-column: 1 / -1; padding: var(--space-4) var(--space-3); color: var(--muted); font-size: var(--type-note); }
-.play-dock { flex-wrap: wrap; justify-content: space-between; margin-bottom: 2px; }
+.play-dock { flex-wrap: wrap; justify-content: space-between; margin-bottom: 0; }
 .play-controls { display: flex; flex: none; }
-.play-controls > button { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 40px; padding: 0 10px; color: var(--wood-ink); background: var(--transparent); border: 0; border-inline-start: 1px solid var(--wood-line); border-radius: 0; box-shadow: none; font-size: var(--type-body); line-height: 1.2; }
-.play-controls > button[aria-pressed='true'] { color: var(--brass-2); background: var(--wood-edge); }
+.play-controls > button { display: flex; align-items: center; justify-content: center; gap: var(--space-1); min-width: var(--control); min-height: 40px; padding: 0 var(--space-2); color: var(--ink); background: var(--transparent); border: 0; border-inline-start: 1px solid var(--line); border-radius: 0; box-shadow: none; font-size: var(--type-body); line-height: 1.2; }
+.play-controls > button[aria-pressed='true'] { color: var(--accent); background: var(--surface-2); }
 .play-controls > button:focus-visible { outline-offset: -3px; }
-.play-icon { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .play-steps { display: flex; flex: 1 1 260px; }
-.play-steps .play-icon path { fill: currentColor; }
 /* Resign asks first, in the place of the controls. */
-.play-confirm { flex: 1 1 100%; display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: var(--space-2); padding: 0 var(--space-2); border-top: 1px solid var(--brass); background: var(--mahogany); }
-.play-confirm > p { margin: 0; color: var(--wood-ink); font: 700 var(--type-body)/1.25 var(--heading); }
+.play-confirm { flex: 1 1 100%; display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: var(--space-2); padding: 0 var(--space-2); border-top: 1px solid var(--accent); background: var(--surface-2); }
+.play-confirm > p { margin: 0; color: var(--ink); font: 700 var(--type-body)/1.25 var(--sans); }
 .play-confirm > button { padding-inline: var(--space-2); }
-.play-confirm > .play-confirm__resign { color: var(--mark-ink); background: var(--maple); border-color: var(--walnut-3); font-weight: 600; }
+.play-confirm > .play-confirm__resign { color: var(--warning); border-color: var(--warning); }
 
 .play-sheet__wait { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-top: 1px solid var(--line); }
 .play-sheet__wait p { margin: 0; font-size: var(--type-note); line-height: 1.35; }
 .play-sheet__wait button { flex: none; max-width: 50%; padding-inline: var(--space-3); }
 
-/* The result on green felt. */
-.play-result { flex: none; scroll-margin-bottom: calc(var(--shell-clearance, 0px) + var(--space-4)); display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-4); border-top: 1px solid var(--brass); box-shadow: inset 0 3px 8px var(--wood-edge); text-align: center; overflow-wrap: anywhere; animation: play-settle .5s var(--ease) both; }
-.play-result__outcome { margin: 0; color: var(--wood-muted); font-size: var(--type-note); font-weight: 600; letter-spacing: .03em; }
-.play-result__score { display: flex; align-items: center; justify-content: center; gap: var(--space-4); color: var(--brass-2); font: 700 var(--type-title)/1.1 var(--heading); font-variant-numeric: lining-nums; }
-.play-result__king { display: grid; width: 72px; place-items: center; line-height: 1; filter: drop-shadow(0 3px 3px var(--piece-lift)); }
+.play-result { flex: none; scroll-margin-bottom: calc(var(--shell-clearance, 0) + var(--space-4)); display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-4); border-top: 1px solid var(--accent); text-align: center; overflow-wrap: anywhere; animation: play-settle .5s var(--ease) both; }
+.play-result__outcome { margin: 0; color: var(--muted); font-size: var(--type-note); font-weight: 600; letter-spacing: .03em; }
+.play-result__score { display: flex; align-items: center; justify-content: center; gap: var(--space-4); color: var(--accent); font: 700 var(--type-title)/1.1 var(--sans); font-variant-numeric: lining-nums; }
+.play-result__king { display: grid; width: 72px; place-items: center; line-height: 1;  }
 .play-result__king > .play-piece { width: 64px; height: 64px; transform-origin: 50% 90%; }
 .play-result__king[data-fallen] > .play-piece { transform: translate(-18px, -14px) rotate(80deg); animation: play-fall .9s .25s var(--ease) backwards; }
 .play-result__king[data-fallen]:first-child > .play-piece { transform: translate(18px, -14px) rotate(-80deg); }
@@ -92,7 +82,7 @@
 .play-result__text { font-weight: 500; }
 .play-result__text p { margin-bottom: var(--space-2); }
 .play-result__text :is(label, section) { display: grid; gap: var(--space-2); }
-.play-result__review { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: var(--space-2) var(--space-6); color: var(--mark-ink); background: var(--maple) var(--tex-maple) center / 600px 300px; border: 1px solid var(--walnut-3); border-radius: var(--radius-sm); box-shadow: inset 0 1px 0 var(--wood-sheen), var(--shadow-sm); font-weight: 600; text-decoration: none; }
+.play-result__review { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control); padding: var(--space-2) var(--space-6); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); font-weight: 600; text-decoration: none; }
 
 /* Help: the hint and the engine's checks, with the long rules folded. */
 .play-game :is(.hint-panel, .play-assist, .play-health) { padding: var(--space-3) var(--space-4); }
@@ -120,8 +110,8 @@
 /* The panel already has its title; the heading's place stays for "Updating". */
 .play-health .position-health > h3 { margin: 0; font-size: var(--type-note); }
 .play-health .position-health__note { margin: var(--space-1) 0 0; }
-.play-warning { padding: var(--space-4); border: 1px solid var(--danger); border-inline-start-width: 5px; border-radius: var(--radius-sm); background: var(--surface-2); box-shadow: var(--shadow); }
-.play-warning strong { color: var(--danger); }
+.play-warning { padding: var(--space-4); border: 1px solid var(--warning); border-inline-start-width: 5px; border-radius: var(--radius); background: var(--surface-2); }
+.play-warning strong { color: var(--warning); }
 .play-warning button + button { margin-inline-start: var(--space-3); }
 .play-keys { order: 1; padding-inline: var(--space-1); font-size: var(--type-note); }
 .play-keys > summary { padding-block: var(--space-2); color: var(--muted); cursor: pointer; }
@@ -129,7 +119,7 @@
 .play-keys dl > div { display: flex; gap: var(--space-3); align-items: baseline; }
 .play-keys dt { flex: 0 0 104px; display: flex; gap: var(--space-1); }
 .play-keys dd { margin: 0; }
-.play-keys kbd { min-width: 26px; padding: 1px 6px; color: var(--mark-ink); background: var(--maple); border: 1px solid var(--oak); border-bottom-width: 2px; border-radius: 4px; font: 600 var(--type-note)/1.4 var(--sans); text-align: center; }
+.play-keys kbd { min-width: 26px; padding: 0 var(--space-1); color: var(--ink); background: var(--accent-soft); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: var(--radius); font: 600 var(--type-note)/1.4 var(--sans); text-align: center; }
 .play-keys p { margin: var(--space-2) 0 0; color: var(--muted); }
 .play-game .board-workspace__side > p { margin: 0; }
 .play-panel { position: relative; display: grid; align-content: start; gap: var(--space-4); min-width: 0; }
@@ -161,16 +151,16 @@
 .player-setup > * { width: 100%; }
 .player-setup > label:has(input[type='checkbox']) { width: auto; }
 .player-setup__pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
-.play-opponent { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4); border: 6px solid var(--walnut-2); border-radius: var(--radius-sm); box-shadow: inset 0 0 0 1px var(--brass), var(--shadow); }
-.play-opponent > .play-piece { width: 72px; height: 72px; filter: drop-shadow(0 4px 4px var(--piece-lift)); }
+.play-opponent { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4); background: var(--surface-2); border-radius: var(--radius); }
+.play-opponent > .play-piece { width: 72px; height: 72px;  }
 .play-opponent > div { flex: 1 1 0; min-width: 0; }
 .play-opponent p { margin: 0; line-height: 1.4; }
-.play-opponent .play-opponent__level { color: var(--brass-2); font-size: var(--type-note); font-weight: 600; letter-spacing: .04em; }
-.play-opponent .play-opponent__name { font: 700 var(--type-heading)/1.25 var(--heading); }
-.play-opponent__ladder { display: flex; gap: 4px; margin-top: var(--space-3); }
-.play-opponent__ladder span { flex: 1 1 0; height: 6px; border-radius: 2px; background: var(--wood-line); }
-.play-opponent__ladder span[data-on] { background: var(--brass-2); }
-.play-setup .player-setup > .btn--primary { min-height: 52px; font-size: var(--type-body); }
+.play-opponent .play-opponent__level { color: var(--accent); font-size: var(--type-note); font-weight: 600; letter-spacing: .04em; }
+.play-opponent .play-opponent__name { font: 650 var(--type-heading)/1.25 var(--sans); }
+.play-opponent__ladder { display: flex; gap: var(--space-1); margin-top: var(--space-3); }
+.play-opponent__ladder span { flex: 1 1 0; height: 6px; border-radius: var(--radius); background: var(--line); }
+.play-opponent__ladder span[data-on] { background: var(--accent); }
+.play-setup .player-setup > .btn--primary { min-height: var(--control); font-size: var(--type-body); }
 
 @media (min-width: 960px) {
   /* The board leaves room for its bar and its line of state (96 px, so the column ends inside the window). The table ends with the bar. */
@@ -187,12 +177,12 @@
   /* The left column is narrow: the level word goes under its bar. */
   .play-health .position-health__table col.position-health__name { width: 5.6em; }
   .play-health .health-meter { grid-template-columns: minmax(0, 1fr) 0.8em; row-gap: 0; }
-  .play-health .health-meter__track { gap: 0; overflow: hidden; border-radius: 2px; }
+  .play-health .health-meter__track { gap: 0; overflow: hidden; border-radius: var(--radius); }
   .play-health .health-meter__segment { border-radius: 0; }
   .play-health .health-meter__word { grid-column: 1; grid-row: 2; line-height: 1.2; }
   .play-health thead th { font-size: var(--type-note); overflow-wrap: normal; }
   .play-game .play-assist > :is(h2, label, button):not(#_) { grid-column: 1; }
-  .play-screen:not(:has(> .play-review)) .play-game > .play-panel { grid-column: 1; grid-row: 1; grid-template-columns: minmax(0, 1fr); max-height: calc(var(--play-board) + 90px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) var(--transparent); padding: 2px 4px 2px 2px; }
+  .play-screen:not(:has(> .play-review)) .play-game > .play-panel { grid-column: 1; grid-row: 1; grid-template-columns: minmax(0, 1fr); max-height: calc(var(--play-board) + 90px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) var(--transparent); padding: 0 var(--space-1) 0 0; }
 }
 @media (max-width: 959px) {
   /* Phone and tablet: the opponent, the board, you, the moves, the controls, then the help. */
@@ -205,7 +195,7 @@
   .play-game .coach-board > * { order: 7; }
   .play-game .coach-board > .play-dock { order: 4; }
   .play-screen .play-game .board-workspace__board > .coach-board > .coach-board__frame { order: 1; flex: none; align-self: start; max-width: min(var(--board-max), calc(100svh - var(--shell-clearance, 0px) - var(--space-8))); }
-  .play-strip { min-height: 48px; background: linear-gradient(var(--wood-edge), var(--wood-edge)), var(--walnut-2) var(--tex-walnut) center / 240% 300%; border: 1px solid var(--walnut-3); border-radius: var(--radius-sm); box-shadow: inset 0 1px 0 var(--wood-sheen), var(--shadow-sm); }
+  .play-strip { min-height: 48px; background: var(--surface-2); border-radius: var(--radius); }
   .play-strip:is([data-place='top'], [data-place='bottom']) { padding: var(--space-1) var(--space-2); }
   .play-strip > .play-piece { width: 36px; height: 36px; }
   .play-clock { font-size: var(--type-heading); min-width: 88px; }
@@ -221,21 +211,20 @@
   .play-setup__board { display: none; }
 }
 /* Phone: the same toolbar at the foot of the window, with icons. */
-.app-shell[data-viewport='phone'] .play-game .play-dock { position: fixed; inset: auto 0 0; z-index: 5; max-width: none; flex-wrap: nowrap; min-height: 56px; margin: 0; padding: 0 var(--space-2) env(safe-area-inset-bottom); border: 0; border-top: 1px solid var(--brass); border-radius: 0; }
+.app-shell[data-viewport='phone'] .play-game .play-dock { position: fixed; inset: auto 0 0; z-index: 5; max-width: none; flex-wrap: nowrap; min-height: 56px; margin: 0; padding: 0 var(--space-2) env(safe-area-inset-bottom); border: 0; border-top: 1px solid var(--accent); border-radius: 0; }
 .app-shell[data-viewport='phone'] .play-dock :is(.play-steps, .play-controls) { flex: 2 1 0; }
 .app-shell[data-viewport='phone'] .play-dock .play-controls { flex-grow: 3; }
 .app-shell[data-viewport='phone'] .play-dock :is(.play-steps, .play-controls) > button { flex: 1 1 0; min-height: 55px; padding: 0; border: 0; }
 .app-shell[data-viewport='phone'] .play-steps > :is([aria-label^='First'], [aria-label^='Last'], input) { display: none; }
 .app-shell[data-viewport='phone'] .play-controls > button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.app-shell[data-viewport='phone'] .play-dock .play-icon { width: 26px; height: 26px; }
 .app-shell[data-viewport='phone'] .play-dock:has(.play-confirm) > .play-steps { display: none; }
 .app-shell[data-viewport='phone'] .play-screen:has(> .play-game) > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .app-shell[data-viewport='phone'] .play-game { gap: 0; }
 .app-shell[data-viewport='phone'] .play-game .play-strip { max-width: none; margin-inline: calc(-1 * var(--page-padding)); border-inline: 0; border-radius: 0; box-shadow: none; }
 .app-shell[data-viewport='phone'] .play-game .coach-board__frame { margin-bottom: 0; }
-.app-shell[data-viewport='phone'] .play-game .play-sheet { max-width: none; margin-inline: calc(-1 * var(--page-padding)); border-inline: 0; border-radius: 0; box-shadow: none; background: var(--field); }
+.app-shell[data-viewport='phone'] .play-game .play-sheet { max-width: none; margin-inline: calc(-1 * var(--page-padding)); border-inline: 0; border-radius: 0; box-shadow: none; background: var(--surface); }
 /* The moves run on like a line of text. */
 .app-shell[data-viewport='phone'] .play-game .play-moves { flex-wrap: wrap; max-height: 11rem; overflow: auto; padding: var(--space-1) var(--page-padding); font-size: var(--notation-size); }
 .app-shell[data-viewport='phone'] .play-game .play-moves__number { padding-inline: 0; }
-.app-shell[data-viewport='phone'] .play-game .play-moves__san { min-width: 0; padding-inline: 5px; font-weight: 600; }
+.app-shell[data-viewport='phone'] .play-game .play-moves__san { min-width: 0; padding-inline: var(--space-1); font-weight: 600; }
 .app-shell[data-viewport='phone'] .play-game .play-panel > .ui-panel, .app-shell[data-viewport='phone'] .play-game .play-panel > .hint-panel { padding: var(--space-3) 0; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; }

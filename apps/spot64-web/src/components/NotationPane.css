@@ -1,5 +1,5 @@
 /* The score sheet: two columns, a comment or a variation across both. */
-.analysis-table > .analysis-notation { display: flex; flex-direction: column; min-width: 0; color: var(--ink); background: var(--field); border: 1px solid var(--walnut-3); border-radius: 4px; box-shadow: 0 0 0 1px var(--brass); overflow: hidden; }
+.analysis-table > .analysis-notation { display: flex; flex-direction: column; min-width: 0; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .notation-sheet { position: relative; flex: 1 1 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; min-height: 0; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; scrollbar-width: thin; scrollbar-color: var(--border) var(--transparent); }
 /* The rows of the sheet are its own: a list item only groups a move with its comment and variations. */
 .notation-sheet > li { display: contents; }
@@ -10,23 +10,23 @@
 .notation-sheet > .notation-initial > button:not([aria-current]) { color: var(--muted); }
 .notation-sheet > .notation-initial > button { grid-column: 1 / -1; font-size: var(--type-note); }
 .analysis-screen .notation-sheet button { min-width: 0; min-height: 0; background: var(--transparent); border: 0; border-radius: 0; box-shadow: none; text-align: start; transform: none; font-variant-numeric: tabular-nums; }
-.analysis-screen .notation-sheet > li > button { display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 2px 10px 2px 6px; font-size: var(--notation-size); font-weight: 600; line-height: 1.3; }
+.analysis-screen .notation-sheet > li > button { display: flex; align-items: center; gap: var(--space-1); min-height: 32px; padding: 0 var(--space-2) 0 var(--space-1); font-size: var(--notation-size); font-weight: 600; line-height: 1.3; }
 .notation-sheet > li > :is(button, .notation-gap) { border-bottom: 1px solid var(--line); }
 .notation-sheet > li[data-side='black'] > button { border-inline-start: 1px solid var(--line); }
-.analysis-screen .notation-sheet > li[data-side='black'] > button { padding-inline-start: 12px; }
+.analysis-screen .notation-sheet > li[data-side='black'] > button { padding-inline-start: var(--space-3); }
 .notation-gap { grid-column: 1; display: flex; align-items: center; }
 .notation-sheet > li > .notation-gap, .notation-sheet > li > button > .notation-number { color: var(--muted); font-size: var(--type-note); font-weight: 400; font-variant-numeric: tabular-nums; }
-.notation-sheet > li > .notation-gap { padding-inline-start: 6px; }
+.notation-sheet > li > .notation-gap { padding-inline-start: var(--space-1); }
 .notation-sheet > li > .notation-gap, .notation-sheet > li > button > .notation-number { min-width: 34px; }
 .notation-sheet > li > button > .notation-number { text-align: end; }
 /* The gap cell keeps the rule across its column. */
-.notation-sheet > li > .notation-gap { width: auto; justify-content: flex-start; padding-inline-start: 14px; }
-.analysis-screen .notation-sheet button[aria-current='step'] { color: var(--mark-ink); background: var(--maple) var(--tex-maple) center / 600px 300px; box-shadow: inset 0 0 0 1px var(--oak); font-weight: 650; }
-.analysis-screen .notation-sheet .notation-variation button[aria-current='step'] { color: var(--mark-ink); }
-.notation-sheet button[aria-current='step'] :is(.notation-number, .notation-symbol, .review-move__star) { color: var(--mark-ink); }
+.notation-sheet > li > .notation-gap { width: auto; justify-content: flex-start; padding-inline-start: var(--space-3); }
+.analysis-screen .notation-sheet button[aria-current='step'] { color: var(--ink); background: var(--accent-soft); font-weight: 650; }
+.analysis-screen .notation-sheet .notation-variation button[aria-current='step'] { color: var(--ink); }
+.notation-sheet button[aria-current='step'] :is(.notation-number, .notation-symbol, .review-move__star) { color: var(--ink); }
 .analysis-screen .notation-sheet button:focus-visible { outline-offset: -3px; }
 @media (hover: hover) and (pointer: fine) {
-  .analysis-screen .notation-sheet button:hover:not([aria-current]) { transform: none; filter: none; background: var(--edge-shadow); }
+  .analysis-screen .notation-sheet button:hover:not([aria-current]) { transform: none; filter: none; background: var(--line); }
 }
 
 /* Notation as text: the main line flows in bold, a comment follows its move, and a variation stands one step in. */
@@ -35,64 +35,63 @@
    the UI standard's 80 on every platform's fonts) in a wide pane; the cap follows the comment size, which A− and A+ change.
    The cap is end padding, not a width, so the sheet (which scrolls) and its scrollbar still span the pane. */
 .notation-body[data-layout='notation'] > .notation-sheet {
-  display: block; padding: 10px max(14px, calc(100% - 14px - (var(--notation-size) - 2px) * 44)) 10px 14px; line-height: 1.75;
+  display: block; padding: var(--space-2) max(var(--space-3), calc(100% - var(--space-3) - (var(--notation-size) - 0) * 44)) var(--space-2) var(--space-3); line-height: 1.75;
 }
 .notation-body[data-layout='notation'] .notation-sheet > li { display: inline; }
-.analysis-screen .notation-body[data-layout='notation'] .notation-sheet > li > button { display: inline; min-height: 0; padding: 2px 4px; border: 0; border-radius: 3px; line-height: inherit; }
+.analysis-screen .notation-body[data-layout='notation'] .notation-sheet > li > button { display: inline; min-height: 0; padding: 0 var(--space-1); border: 0; border-radius: var(--radius); line-height: inherit; }
 .notation-body[data-layout='notation'] .notation-sheet > li > button > .notation-number, .notation-body[data-layout='notation'] .notation-sheet > li > .notation-gap { display: inline; min-width: 0; padding: 0; border: 0; font-size: var(--notation-size); }
-.notation-body[data-layout='notation'] .notation-sheet > li > .notation-gap { padding-inline-start: 4px; font-size: var(--notation-size); }
-.notation-body[data-layout='notation'] .notation-sheet > li > .notation-comment { display: inline; margin: 0; padding: 0 4px; border: 0; background: none; }
-.notation-body[data-layout='notation'] .notation-sheet > li > .notation-variations { margin: 2px 0 4px 10px; padding: 0; border: 0; background: none; }
+.notation-body[data-layout='notation'] .notation-sheet > li > .notation-gap { padding-inline-start: var(--space-1); font-size: var(--notation-size); }
+.notation-body[data-layout='notation'] .notation-sheet > li > .notation-comment { display: inline; margin: 0; padding: 0 var(--space-1); border: 0; background: none; }
+.notation-body[data-layout='notation'] .notation-sheet > li > .notation-variations { margin: 0 0 var(--space-1) var(--space-2); padding: 0; border: 0; background: none; }
 .analysis-screen .notation-body[data-layout='notation'] .notation-sheet > .notation-initial > button:not([aria-current]) { color: var(--muted); }
 .analysis-screen .notation-body[data-layout='notation'] .notation-sheet > .notation-initial > button { font-size: var(--type-note); font-weight: 500; }
-.notation-head { flex: none; display: flex; align-items: stretch; gap: 2px; padding: 4px 6px 0; border-bottom: 1px solid var(--line); background: var(--surface-2) var(--tex-grain); }
-.notation-tabs { display: flex; flex: 1 1 auto; gap: 2px; }
-.analysis-screen .notation-head button { min-width: 34px; min-height: 34px; padding: 2px 10px; color: var(--muted); background: none; border: 1px solid var(--transparent); border-radius: 4px 4px 0 0; box-shadow: none; font-size: var(--type-note); font-weight: 600; transform: none; white-space: nowrap; }
-.analysis-screen .notation-tabs > button { margin-bottom: -1px; }
-.analysis-screen .notation-tabs > button[aria-pressed='true'] { color: var(--ink); background: var(--field); border-color: var(--line); border-bottom-color: var(--field); }
+.notation-head { flex: none; display: flex; align-items: stretch; gap: 0; padding: var(--space-1) var(--space-1) 0; border-bottom: 1px solid var(--line); background: var(--surface); }
+.notation-tabs { display: flex; flex: 1 1 auto; gap: 0; }
+.analysis-screen .notation-head button { min-width: 34px; min-height: 34px; padding: 0 var(--space-2); color: var(--muted); background: none; border: 1px solid var(--transparent); border-radius: var(--radius); box-shadow: none; font-size: var(--type-note); font-weight: 600; transform: none; white-space: nowrap; }
+.analysis-screen .notation-tabs > button { margin-bottom: 0; }
+.analysis-screen .notation-tabs > button[aria-pressed='true'] { color: var(--ink); background: var(--surface); border-color: var(--line); border-bottom-color: var(--surface); }
 .notation-zoom { display: flex; }
-.analysis-screen .notation-zoom > button { padding-inline: 4px; }
+.analysis-screen .notation-zoom > button { padding-inline: var(--space-1); }
 .analysis-screen .notation-head button:focus-visible { outline-offset: -2px; }
-.material-line { flex: none; display: flex; align-items: center; gap: var(--space-2); max-width: none; min-height: 30px; margin: 0; padding: 2px 12px; color: var(--muted); border-top: 1px solid var(--line); background: var(--surface) var(--tex-grain); font-size: var(--type-note); }
+.material-line { flex: none; display: flex; align-items: center; gap: var(--space-2); max-width: none; min-height: 30px; margin: 0; padding: 0 var(--space-3); color: var(--muted); border-top: 1px solid var(--line); background: var(--surface); font-size: var(--type-note); }
 .material-line__pieces { color: var(--ink); font-size: var(--type-body); letter-spacing: -.12em; }
-.material-line__pieces > span + span { margin-inline-start: 6px; }
+.material-line__pieces > span + span { margin-inline-start: var(--space-1); }
 .material-line__against { color: var(--muted); letter-spacing: 0; }
 .material-line > strong { margin-inline-start: auto; color: var(--ink); font-variant-numeric: tabular-nums; }
 :root[data-notation='letters'] .material-line__pieces { font-size: var(--type-note); letter-spacing: 0; }
-.notation-symbol { font-weight: 700; }
+.notation-symbol { font-weight: 650; }
 .notation-symbol:is([data-symbol='!!'], [data-symbol='!'], [data-symbol='!?']) { color: var(--success); }
-.notation-symbol[data-symbol='?!'] { color: var(--meter-fair); }
-.notation-symbol:is([data-symbol='?'], [data-symbol='??']) { color: var(--danger); }
+.notation-symbol:is([data-symbol='?!'], [data-symbol='?'], [data-symbol='??']) { color: var(--warning); }
 
-.notation-comment { color: var(--comment); font-size: var(--notation-size); line-height: 1.45; }
-.notation-sheet > li > .notation-comment { max-width: none; margin: 0; padding: 6px 12px 8px; border-bottom: 1px solid var(--line); background: var(--surface); overflow-wrap: anywhere; }
-.notation-variations { padding: 4px 8px 6px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
-.notation-sheet > li > :is(.notation-comment, .notation-variations) { margin-top: -1px; border-top: 1px solid var(--line); }
-/* A variation stands one step further in, with a brass rule down its side. */
-.notation-variation { margin-inline-start: 4px; padding: 1px 0 1px 8px; border-inline-start: 2px solid var(--accent); color: var(--variation); font-size: var(--notation-size); line-height: 1.55; }
-.notation-variation .notation-variation { margin-block: 2px; border-color: var(--border); border-inline-start-style: dotted; }
-.notation-variations > .notation-variation + .notation-variation { margin-top: 5px; }
-.analysis-screen .notation-sheet .notation-variation button { padding: 1px 3px; border-radius: 3px; color: var(--variation); font-size: inherit; font-weight: 450; line-height: 1.4; min-height: 24px; min-width: 24px; }
+.notation-comment { color: var(--success); font-size: var(--notation-size); line-height: 1.45; }
+.notation-sheet > li > .notation-comment { max-width: none; margin: 0; padding: var(--space-1) var(--space-3) var(--space-2); border-bottom: 1px solid var(--line); background: var(--surface); overflow-wrap: anywhere; }
+.notation-variations { padding: var(--space-1) var(--space-2) var(--space-1); border-bottom: 1px solid var(--line); background: var(--surface-2); }
+.notation-sheet > li > :is(.notation-comment, .notation-variations) { margin-top: 0; border-top: 1px solid var(--line); }
+/* Indent each variation and mark its edge. */
+.notation-variation { margin-inline-start: var(--space-1); padding: 0 0 0 var(--space-2); border-inline-start: 2px solid var(--accent); color: var(--ink); font-size: var(--notation-size); line-height: 1.55; }
+.notation-variation .notation-variation { margin-block: 0; border-color: var(--border); border-inline-start-style: dotted; }
+.notation-variations > .notation-variation + .notation-variation { margin-top: var(--space-1); }
+.analysis-screen .notation-sheet .notation-variation button { padding: 0 var(--space-1); border-radius: var(--radius); color: var(--ink); font-size: inherit; font-weight: 450; line-height: 1.4; min-height: 24px; min-width: 24px; }
 .notation-variation .notation-number { color: var(--muted); font-weight: 400; }
-.notation-variation .notation-comment { padding-inline: 4px; font-style: italic; }
+.notation-variation .notation-comment { padding-inline: var(--space-1); font-style: italic; }
 
-.notation-tools { flex: none; display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; border-top: 1px solid var(--line); background: var(--surface) var(--tex-grain); }
-.notation-symbols { display: flex; flex: 1 1 auto; gap: 2px; }
-.analysis-screen .notation-tools button { min-width: 30px; min-height: 30px; padding: 0 6px; font-size: var(--type-note); line-height: 1; }
-.analysis-screen .notation-symbols button { flex: 1 1 0; max-width: 44px; padding: 0; font-weight: 700; font-size: var(--type-note); }
-.analysis-screen .notation-symbols button[aria-pressed='true'] { color: var(--mark-ink); background: var(--maple) var(--tex-maple) center / 600px 300px; border-color: var(--oak); }
-.notation-tools > input { flex: 1 1 100%; width: 100%; padding: 2px 10px; font-size: var(--type-body); }
+.notation-tools { flex: none; display: flex; flex-wrap: wrap; gap: var(--space-1); padding: var(--space-1); border-top: 1px solid var(--line); background: var(--surface); }
+.notation-symbols { display: flex; flex: 1 1 auto; gap: 0; }
+.analysis-screen .notation-tools button { min-width: 30px; min-height: 30px; padding: 0 var(--space-1); font-size: var(--type-note); line-height: 1; }
+.analysis-screen .notation-symbols button { flex: 1 1 0; max-width: var(--control); padding: 0; font-weight: 650; font-size: var(--type-note); }
+.analysis-screen .notation-symbols button[aria-pressed='true'] { color: var(--ink); background: var(--accent-soft); border-color: var(--border); }
+.notation-tools > input { flex: 1 1 100%; width: 100%; padding: 0 var(--space-2); font-size: var(--type-body); }
 .analysis-screen .notation-tools > input:not([type='checkbox']):not([type='radio']) { min-height: 32px; }
 @media (pointer: coarse) {
   .analysis-screen .notation-sheet > li > button { min-height: 40px; }
-  .analysis-screen .notation-sheet .notation-variation button { min-height: 34px; padding-inline: 6px; }
+  .analysis-screen .notation-sheet .notation-variation button { min-height: 34px; padding-inline: var(--space-1); }
   .analysis-screen .notation-tools button { min-height: 40px; }
   .analysis-screen .notation-tools > input:not([type='checkbox']):not([type='radio']) { min-height: 40px; font-size: var(--type-body); }
 }
 /* Phone: the notation is the page. */
 .app-shell[data-viewport='phone'] :is(.notation-sheet, .notation-body) { flex: none; overflow: visible; }
-.app-shell[data-viewport='phone'] .notation-body[data-layout='notation'] > .notation-sheet { padding: 8px var(--page-padding); line-height: 1.9; }
+.app-shell[data-viewport='phone'] .notation-body[data-layout='notation'] > .notation-sheet { padding: var(--space-2) var(--page-padding); line-height: 1.9; }
 @media (pointer: coarse) {
-  .analysis-screen .notation-body[data-layout='notation'] .notation-sheet > li > button { padding: 4px; }
+  .analysis-screen .notation-body[data-layout='notation'] .notation-sheet > li > button { padding: var(--space-1); }
   .analysis-screen .notation-head button { min-height: 40px; }
 }

@@ -29,8 +29,16 @@ There are four, as tokens in `src/tokens.css`. The size says what a text is for:
 
 - Nothing a player must read is a note, such as an error or a mistake's explanation. A caveat is never as large as the content it belongs to.
 - Moves follow **Settings → Moves and notation → Notation size**, which starts at body size.
-- Titles, headings and subheadings use `--heading`, other text `--sans`, and FEN, PGN and code `--mono`.
+- Use `--heading` only for the brand and page titles. Use Inter (`--sans`) at weight 650 for headings, tasks and numbers. FEN, PGN and code use `--mono`.
 - No small capitals above a title. If such a line says something, it is a note.
+
+## Look
+
+- Keep the board rich and the table quiet: only boards, frames and board thumbnails use textures or gradients. Use space before adding a hairline, and don't outline a panel inside another panel.
+- Use the colour roles in `tokens.css`: ground and surface for the page and panels, surface-2 for inset or hovered content, ink and muted for text, line for hairlines, border for controls, accent for actions and focus, accent-ink for text on accent, and accent-soft for the current row or move. Use warning for mistakes and success for good moves. The move mark or label, not colour alone, tells you which.
+- Use `Button` in primary (filled) or secondary (outlined), with at most one primary per region. Icon-only buttons are 44 px squares with an accessible name and tooltip. Use the shared 20 px icons on a 24 px grid.
+- Use the six spacing steps: 4, 8, 12, 16, 24 and 32 px. Use an 8 px radius, round corners, or no radius. Action buttons and fields use a 44 px height. What opens or picks something else takes the height of its content: navigation, cards, table rows, the bars around a board, the moves, the engine lines and the symbol keys.
+- Use the one floating shadow for menus, the promotion picker, dialogs and drawers. A piece keeps its lift while you drag it.
 
 ## Errors
 
@@ -83,7 +91,7 @@ A new page or a page you rework uses these instead of its own grid. Review asks 
 | `spot64-ui/no-code-words` (oxlint) | A code spelled as words outside `src/labels.ts` | `pnpm lint`; CI's web job |
 | `spot64-ui/no-raw-errors` (oxlint) | Raw error text shown from client code in `src/` | `pnpm lint`; CI's web job |
 | Board mark contrast (`apps/spot64-web/src/boardMarkContrast.test.ts`) | A mark ring below 3:1 against a square of any board, in light or dark, or a mark drawn without both rings | `pnpm test`; CI's web job |
-| Text sizes (`apps/spot64-web/src/tokens.test.ts`) | A fifth size token, or a stylesheet that sets a size other than the [four](#text-sizes) | `pnpm test`; CI's web job |
+| UI tokens (`apps/spot64-web/src/tokens.test.ts`) | A fifth text size, an unused token, unapproved spacing or colour, textures or shadows outside their roles, or insufficient contrast in either theme | `pnpm test`; CI's web job |
 | UI layout checks (`apps/spot64-web/tests/design/layout.ts`) | A label that starts with a lowercase letter; a text shown in any other size than the four; an item ending more than 160 px above the tallest item in its grid row; in a window 1,920 px or wider, a board page narrower than 1,600 px or a text page wider than 1,360 px; a paragraph wider than 80 characters; on a desktop, a board page whose first board, with what sits under it, ends below the window; on a desktop, a board that opens below other content (a retry) that is not in a focused board anchor, whose column, measured where the page scrolls it, starts above or ends below the window, or that stays at the 400 px floor with more than 48 px of the window unused under its column; on a phone, a replay bar button past the window's edge | CI's **UI layout checks** job for changes to what a screen can show (the web client, the server code and the files the design suites read); locally `scripts/check.sh ui` |
 | Stillness checks (`apps/spot64-web/tests/design/still.ts`) | Play, Train, Puzzles, an opened game or the opening explorer moves something after it has opened, on a desktop or a phone, while the server's answers arrive one by one | With the layout checks |
 | UI access checks (`apps/spot64-web/tests/design/access.ts`) | Text below WCAG AA contrast against the pixels behind it, a visible control that Tab doesn't reach or that shows no focus, and movement while reduced motion is on, in light and dark, on a desktop and a phone | CI's **UI access checks and pictures** jobs, one per project, for the same changes; locally `scripts/check.sh ui-access`, or `UI_PROJECTS=<project> scripts/check.sh ui-access` for one project |

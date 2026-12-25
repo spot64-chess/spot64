@@ -177,7 +177,7 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
       <div className="lesson-study working-screen" ref={reviewContainer} tabIndex={-1} role="region" aria-label="Imported game lesson" onKeyDown={event => {
         if (event.key === 'Escape' && !event.defaultPrevented) setSelectedLesson(null);
       }}>
-        <button onClick={() => setSelectedLesson(null)}>Back to Import</button>
+        <Button onClick={() => setSelectedLesson(null)}>Back to Import</Button>
         <CriticalMomentReview
           lesson={selectedLesson}
           opportunityId={selectedLesson.lesson_id}
@@ -286,13 +286,13 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
                     <span className="pgn-import__lesson">{mistakeName(skillLabel(lesson.diagnosis.primary, skillNames), provisional.includes(lesson.lesson_id))}</span>
                   </>
                 ) : lesson.objective.instruction}
-                <button 
+                <Button 
                   ref={button => { if (button) reviewButtons.current.set(lesson.lesson_id, button); else reviewButtons.current.delete(lesson.lesson_id); }}
                   data-testid={`review-btn-${lesson.lesson_id}`}
                   onClick={() => { reviewOpener.current = lesson.lesson_id; setSelectedLesson(lesson); }}
                 >
                   Review
-                </button>
+                </Button>
               </li>
             ))}
           </ul>

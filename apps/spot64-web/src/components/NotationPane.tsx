@@ -1,3 +1,4 @@
+import { Button } from './Primitives';
 import { useEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { analysisLineEnd, analysisMoveLabel, type AnalysisTree } from './analysisTree';
 import { MaterialLine } from './MaterialLine';
@@ -45,11 +46,11 @@ function VariationLine({ tree, start, selected, onSelect }: Pick<Props, 'tree' |
   for (let id: number | undefined = start; id !== undefined; id = tree.nodes[id].children[0]) {
     const node = tree.nodes[id];
     const move = id;
-    parts.push(<button key={move} type="button" aria-current={selected === move ? 'step' : undefined}
+    parts.push(<Button key={move} type="button" aria-current={selected === move ? 'step' : undefined}
       aria-label={`Variation: ${analysisMoveLabel(tree, move)}${node.symbol ?? ''}`} onClick={() => onSelect(move)}>
       {(numbered || whiteMoved(tree, move)) && <span className="notation-number">{printedNumber(tree, move)} </span>}
       <San>{node.san!}</San><Symbol symbol={node.symbol} />
-    </button>);
+    </Button>);
     numbered = false;
     if (node.comment) {
       parts.push(<span key={`c${move}`} className="notation-comment">{node.comment}</span>);
@@ -74,14 +75,14 @@ function Variation({ tree, start, selected, onSelect }: Pick<Props, 'tree' | 'se
 export function NotationFrame({ fen, showDisplayControls = true, children, foot }: { fen: string; showDisplayControls?: boolean; children: ReactNode; foot?: ReactNode }) {
   const [style, setStyle] = useState(readNotationStyle);
   const change = (next: Parameters<typeof saveNotationStyle>[0]) => setStyle(saveNotationStyle(next).style);
-  const view = (layout: typeof style.layout, label: string) => <button type="button" aria-pressed={style.layout === layout}
-    onClick={() => change({ layout })}>{label}</button>;
+  const view = (layout: typeof style.layout, label: string) => <Button type="button" aria-pressed={style.layout === layout}
+    onClick={() => change({ layout })}>{label}</Button>;
   return <>
     {showDisplayControls && <div className="notation-head">
       <div className="notation-tabs" role="group" aria-label="Moves shown as">{view('notation', 'Notation')}{view('sheet', 'Score sheet')}</div>
       <div className="notation-zoom" role="group" aria-label="Size of the notation">
-        <button type="button" aria-label="Smaller" title="Smaller" disabled={style.size <= NOTATION_SIZES.min} onClick={() => change({ size: Math.max(NOTATION_SIZES.min, style.size - NOTATION_SIZES.step) })}>A−</button>
-        <button type="button" aria-label="Larger" title="Larger" disabled={style.size >= NOTATION_SIZES.max} onClick={() => change({ size: Math.min(NOTATION_SIZES.max, style.size + NOTATION_SIZES.step) })}>A+</button>
+        <Button iconOnly type="button" aria-label="Smaller" title="Smaller" disabled={style.size <= NOTATION_SIZES.min} onClick={() => change({ size: Math.max(NOTATION_SIZES.min, style.size - NOTATION_SIZES.step) })}>A−</Button>
+        <Button iconOnly type="button" aria-label="Larger" title="Larger" disabled={style.size >= NOTATION_SIZES.max} onClick={() => change({ size: Math.min(NOTATION_SIZES.max, style.size + NOTATION_SIZES.step) })}>A+</Button>
       </div>
     </div>}
     <div className="notation-body" data-layout={style.layout}>{children}</div>
@@ -126,12 +127,12 @@ export function NotationPane({ tree, selected, onSelect, initial = false, extras
     const broken = Boolean(comment) || sides.length > 0;
     items.push(<li key={next} {...extra.item} data-side={white ? 'white' : 'black'}>
       {!white && !shared && <span className="notation-gap" aria-hidden="true">{number}</span>}
-      <button type="button" aria-label={extras ? undefined : `${analysisMoveLabel(tree, next)}${node.symbol ?? ''}`}
+      <Button type="button" aria-label={extras ? undefined : `${analysisMoveLabel(tree, next)}${node.symbol ?? ''}`}
         {...extra.button} aria-current={selected === next ? 'step' : undefined} onClick={() => onSelect(next)}>
         <span className={white ? 'notation-number' : 'visually-hidden'}>{number}</span>
         {' '}<span className="notation-san"><San>{node.san!}</San></span>
         {extra.mark ?? <Symbol symbol={node.symbol} />}
-      </button>
+      </Button>
       {extra.note}
       {comment && <p className="notation-comment">{comment}</p>}
       {sides.length > 0 && <div className="notation-variations">
@@ -143,7 +144,7 @@ export function NotationPane({ tree, selected, onSelect, initial = false, extras
   }
   return <ol {...list} ref={sheet} className={`notation-sheet ${className}`}>
     {initial && <li className="notation-initial">
-      <button type="button" aria-current={selected === 0 ? 'step' : undefined} onClick={() => onSelect(0)}>Initial position</button>
+      <Button type="button" aria-current={selected === 0 ? 'step' : undefined} onClick={() => onSelect(0)}>Initial position</Button>
     </li>}
     {items}
   </ol>;

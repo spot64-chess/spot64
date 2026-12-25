@@ -1,4 +1,5 @@
 import { numberedMove } from '../labels';
+import { Icon } from './Icon';
 import { errorNotice } from './ErrorNotice';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -14,7 +15,6 @@ import 'chessground/assets/chessground.base.css';
 import './Board.css';
 import { useBoardFit } from './useBoardFit';
 import { useBoardChrome } from '../boardChrome';
-import { BoardIcon } from './BoardIcon';
 import { San } from './San';
 import { boardAnimation } from '../boardAppearance';
 import { PromotionPicker, promotionPieces } from './PromotionPicker';
@@ -240,10 +240,10 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
             onCancel={() => setPromotions(null)} />}
         </div>
         <div className="replay-rail" role="group" aria-label="Replay navigation">
-          <Button disabled={selected === 0} onClick={() => goTo(0)} title="First" data-step="First"><BoardIcon name="First" /><span className="visually-hidden">First</span></Button>
-          <Button disabled={selected === 0} onClick={() => goTo(selected - 1)} title="Previous" data-step="Previous"><BoardIcon name="Previous" /><span className="visually-hidden">Previous</span></Button>
-          <Button disabled={selected >= moves.length} onClick={() => goTo(selected + 1)} title="Next" data-step="Next"><BoardIcon name="Next" /><span className="visually-hidden">Next</span></Button>
-          <Button disabled={selected >= moves.length} onClick={() => goTo(moves.length)} title="Last" data-step="Last"><BoardIcon name="Last" /><span className="visually-hidden">Last</span></Button>
+          <Button disabled={selected === 0} onClick={() => goTo(0)} title="First" data-step="First"><Icon name="First" /><span className="visually-hidden">First</span></Button>
+          <Button disabled={selected === 0} onClick={() => goTo(selected - 1)} title="Previous" data-step="Previous"><Icon name="Previous" /><span className="visually-hidden">Previous</span></Button>
+          <Button disabled={selected >= moves.length} onClick={() => goTo(selected + 1)} title="Next" data-step="Next"><Icon name="Next" /><span className="visually-hidden">Next</span></Button>
+          <Button disabled={selected >= moves.length} onClick={() => goTo(moves.length)} title="Last" data-step="Last"><Icon name="Last" /><span className="visually-hidden">Last</span></Button>
         </div>
         {read === null && position.state !== 'error' && <LoadingLine>Loading position…</LoadingLine>}
         <p role="status" data-testid="variant-position-status">
@@ -295,7 +295,7 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
         })}
         {pocketPiece && <p role="status">Select a square to drop the {PIECE_NAMES[pocketPiece]}.</p>}
       </section>}
-      <section className="working-controls__section analysis-engine on-wood felt" data-testid="variant-engine-lines" aria-label="Engine evaluation"
+      <section className="working-controls__section analysis-engine" data-testid="variant-engine-lines" aria-label="Engine evaluation"
         aria-busy={evaluation.state === 'loading'}>
         <h3>Engine evaluation</h3>
         <p className="visually-hidden">White perspective: positive favours White.</p>

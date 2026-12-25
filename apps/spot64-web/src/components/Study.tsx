@@ -1,3 +1,4 @@
+import { Button } from './Primitives';
 import { useState, type ReactNode } from 'react';
 import './Study.css';
 
@@ -8,9 +9,9 @@ export interface Figure {
   note?: ReactNode;
 }
 
-/** A felt plate in a walnut frame. It holds the few numbers that matter on a screen. */
+/** The few numbers that matter on a screen, in one row. */
 export function FeltPlate({ figures, label }: { figures: Figure[]; label: string }) {
-  return <dl className="felt-plate on-wood" aria-label={label}>
+  return <dl className="stats-strip" aria-label={label}>
     {figures.map(figure => <div key={figure.label}>
       <dt>{figure.label}</dt>
       <dd><strong>{figure.value}</strong>{figure.note ? <span>{figure.note}</span> : null}</dd>
@@ -54,8 +55,8 @@ export function LongList<Item>({ items, noun, limit = 8, children }: {
   const [all, setAll] = useState(false);
   return <>
     {children(all ? items : items.slice(0, limit))}
-    {items.length > limit ? <button className="long-list__more" aria-expanded={all} onClick={() => setAll(value => !value)}>
+    {items.length > limit ? <Button className="long-list__more" aria-expanded={all} onClick={() => setAll(value => !value)}>
       {all ? `Show the first ${limit} ${noun}` : `Show all ${items.length} ${noun}`}
-    </button> : null}
+    </Button> : null}
   </>;
 }

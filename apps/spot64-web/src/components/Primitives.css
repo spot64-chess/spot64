@@ -1,10 +1,10 @@
 .ui-panel,
 .ui-empty {
   padding: var(--space-6);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-panel);
-  background: var(--surface) var(--tex-grain);
-  box-shadow: inset 0 0 0 1px var(--edge-light), var(--shadow);
+
+  border-radius: var(--radius);
+  background: var(--surface);
+
   color: var(--ink);
 }
 
@@ -29,7 +29,7 @@
 
 .ui-field > input {
   width: 100%;
-  min-height: 44px;
+  min-height: var(--control);
 }
 
 .ui-field > p {
@@ -43,7 +43,7 @@
 }
 
 .ui-field > input[aria-invalid='true'] {
-  border-color: var(--danger);
+  border-color: var(--warning);
   border-width: 2px;
 }
 
@@ -69,12 +69,12 @@
   position: relative;
   display: grid;
   flex: 1 1 88px;
-  min-height: 44px;
+  min-height: var(--control);
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: linear-gradient(180deg, var(--button-top), var(--button-bottom));
-  box-shadow: inset 0 1px 0 var(--edge-light), var(--shadow-sm);
+  border-radius: var(--radius);
+  background: var(--surface);
+
   color: var(--ink);
   cursor: pointer;
 }
@@ -99,25 +99,15 @@
 }
 
 .ui-segmented__options > label:has(input:checked) {
-  border-color: var(--felt-2);
-  background: var(--selected);
-  box-shadow: inset 0 1px 4px var(--scrim);
-  color: var(--selected-ink);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+
+  color: var(--ink);
   font-weight: 600;
 }
 
-.ui-segmented__options > label:has(input:checked)::after {
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  height: var(--space-1);
-  background: var(--accent);
-  content: '';
-  pointer-events: none;
-}
-
 .ui-segmented__options > label:has(input:focus-visible) {
-  outline: 2px solid var(--focus);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -156,14 +146,14 @@
   height: var(--space-3);
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--field);
+  border-radius: var(--radius);
+  background: var(--surface);
   color: var(--accent);
   accent-color: var(--accent);
 }
 
 .ui-progress > progress::-webkit-progress-bar {
-  background: var(--field);
+  background: var(--surface);
 }
 
 .ui-progress > progress::-webkit-progress-value {
@@ -187,11 +177,11 @@
 p.ui-status[role='alert'] {
   font-size: var(--type-body);
   padding-inline-start: var(--space-3);
-  border-inline-start: 3px solid var(--danger);
+  border-inline-start: 3px solid var(--warning);
 }
 
 .ui-status[role='alert'] > strong {
-  color: var(--danger);
+  color: var(--warning);
 }
 
 .ui-toast {
@@ -201,11 +191,10 @@ p.ui-status[role='alert'] {
   gap: var(--space-4);
   max-width: 36rem;
   padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--walnut-3);
-  border-inline-start: 4px solid var(--brass);
-  border-radius: var(--radius-panel);
-  background: var(--walnut-2) var(--tex-grain);
-  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+
 }
 
 .ui-toast > p {
@@ -217,10 +206,10 @@ p.ui-status[role='alert'] {
   max-height: calc(100dvh - var(--space-8));
   padding: var(--space-6);
   overflow: auto;
-  border: 10px solid var(--transparent);
-  border-radius: var(--radius-dialog);
-  background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--walnut-2) var(--tex-walnut) border-box;
-  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
   color: var(--ink);
   font-family: var(--sans);
   font-size: var(--type-body);
@@ -232,21 +221,20 @@ p.ui-status[role='alert'] {
 }
 
 .ui-dialog::backdrop {
-  background: rgba(42, 20, 7, .55);
-  background: var(--scrim, rgba(42, 20, 7, .55));
+  background: var(--scrim);
 }
 
 .ui-dialog__header {
   display: flex;
-  flex-wrap: wrap;
-  align-items: start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
   margin-bottom: var(--space-4);
 }
 
 .ui-dialog__header > h2 {
-  flex: 1 1 12rem;
+  flex: 1;
+  min-width: 0;
   margin: 0;
 }
 
@@ -282,13 +270,8 @@ p.ui-status[role='alert'] {
   margin-top: var(--space-4);
 }
 
-
-/* An empty place: one wooden piece on felt, and the next step. */
+/* Empty state and its next action. */
 .ui-empty {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-8);
   width: 100%;
   max-width: 720px;
   margin: var(--space-8) auto;
@@ -311,22 +294,6 @@ p.ui-status[role='alert'] {
   overflow-wrap: anywhere;
 }
 
-.ui-felt-mark {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--felt-mark, 128px);
-  aspect-ratio: 1;
-  border-radius: var(--radius-round);
-  background: radial-gradient(circle at 40% 25%, var(--felt-3), var(--felt) 50%, var(--felt-2));
-  box-shadow: inset 0 2px 8px var(--wood-edge), 0 0 0 1px var(--walnut-3), 0 0 0 4px var(--brass), 0 0 0 5px var(--walnut-3), var(--shadow);
-}
-
-.ui-felt-mark > img {
-  width: 72%;
-  filter: drop-shadow(0 4px 5px var(--wood-edge));
-}
-
 /* Waiting: nothing for a second, then a thin bar. The same bar runs under the bot's name while it thinks. */
 .ui-loading {
   --wait-shown-after: 1s;
@@ -345,12 +312,11 @@ p.ui-status[role='alert'] {
   content: '';
   display: block;
   height: 3px;
-  border-radius: 2px;
-  background:
-    linear-gradient(var(--brass), var(--brass)) -70% 0 / 40% 100% no-repeat,
-    var(--line);
+  border-radius: var(--radius);
+  background: var(--accent);
+  transform-origin: left;
   opacity: 0;
-  animation: ui-wait-show 0s var(--wait-shown-after) forwards, ui-wait-run 1.2s linear infinite;
+  animation: ui-wait-show 0s var(--wait-shown-after) forwards, ui-wait-run 1.2s ease-in-out infinite alternate;
 }
 
 @keyframes ui-wait-show {
@@ -358,29 +324,24 @@ p.ui-status[role='alert'] {
 }
 
 @keyframes ui-wait-run {
-  from { background-position: -70% 0; }
-  to { background-position: 170% 0; }
+  from { transform: scaleX(.2); }
+  to { transform: scaleX(1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ui-loading::before,
   .play-strip[data-thinking]::after {
-    background: var(--brass);
+    background: var(--accent);
     animation: ui-wait-show 0s var(--wait-shown-after) forwards !important;
-  }
+}
 }
 
-/* An error: a mahogany edge and a mark. A whole panel that is an alert keeps its own look. */
+/* An error uses the warning outline. */
 main :is(p, div)[role='alert']:not(:empty, .ui-plain-alert, .visually-hidden, .critical-moment-review *) {
-  padding: var(--space-3) var(--space-4) var(--space-3) 52px;
-  border: 1px solid var(--danger);
-  border-inline-start-width: 4px;
-  border-radius: var(--radius-sm);
-  background:
-    radial-gradient(circle at 26px 25px, var(--surface) 0 1.5px, var(--transparent) 2px),
-    linear-gradient(var(--surface), var(--surface)) 25px 17px / 2px 6px no-repeat,
-    radial-gradient(circle at 26px 22px, var(--danger) 0 10px, var(--transparent) 10.5px),
-    var(--surface-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius);
+  background: var(--surface);
   color: var(--ink);
 }
 
@@ -389,8 +350,7 @@ main :is(p, div)[role='alert']:not(:empty, .ui-plain-alert, .visually-hidden, .c
 }
 
 /* A command to copy. */
-.command-line,
-.puzzles-library > code { display: block; padding: var(--space-3) var(--space-4); color: var(--wood-ink); background: var(--walnut-3); border: 1px solid var(--oak); border-radius: var(--radius-sm); box-shadow: inset 0 2px 6px var(--wood-edge); font-size: var(--type-note); overflow-wrap: anywhere; }
+.puzzles-library > code { display: block; padding: var(--space-3) var(--space-4); color: var(--ink); background: var(--line); border: 1px solid var(--border); border-radius: var(--radius); font-size: var(--type-note); overflow-wrap: anywhere; }
 .puzzles-library > button { justify-self: start; }
 
 @media (max-width: 479px) {
@@ -398,22 +358,16 @@ main :is(p, div)[role='alert']:not(:empty, .ui-plain-alert, .visually-hidden, .c
   .ui-empty,
   .ui-dialog {
     padding: var(--space-4);
-  }
+}
 
-  .ui-dialog {
-    border-width: 6px;
-  }
 
   .ui-empty {
-    --felt-mark: 88px;
-    grid-template-columns: minmax(0, 1fr);
     justify-items: center;
-    gap: var(--space-4);
     padding: var(--space-6) var(--space-4);
     text-align: center;
-  }
+}
 
   .ui-empty__text summary {
     margin-inline: auto;
-  }
+}
 }

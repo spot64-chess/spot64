@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 import { errorNotice } from './ErrorNotice';
 import type { ReactNode } from 'react';
 import {
@@ -26,8 +27,8 @@ import { HintPanel, type HintPreview } from './HintPanel';
 import { PlayHealth } from './PlayHealth';
 import { Chess } from 'chess.js';
 
-import { LoadingLine, Panel } from './Primitives';
-import { gameMoves, KeyboardHelp, MoveSheet, MoveSteps, OpponentCard, PlayerStrips, PlayIcon, ResultBoard, SetupBoard } from './PlayTable';
+import { Button, LoadingLine, Panel } from './Primitives';
+import { gameMoves, KeyboardHelp, MoveSheet, MoveSteps, OpponentCard, PlayerStrips, ResultBoard, SetupBoard } from './PlayTable';
 import { playMoveSound } from '../boardSounds';
 
 const SINGLE_KEYS_STORAGE_KEY = 'spot64_play_single_keys';
@@ -1353,28 +1354,28 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
   // A linked game, a drill, or a visit that left another game unfinished has its own way back.
   const canStartNewGame = !initialSession && !session?.sparring && !preservedSessionId.current;
 
-  const dock = session ? <div className="play-dock on-wood">
+  const dock = session ? <div className="play-dock">
       <MoveSteps count={moves.length} current={currentPly} onSelect={showPly} />
       {session.status === 'active' && confirmingResign ? <div className="play-confirm" role="group" aria-label="Confirm resignation"
         onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); setConfirmingResign(false); } }}>
         <p>Resign this game?</p>
-        <button ref={keepPlayingButton} type="button" onClick={() => setConfirmingResign(false)} disabled={resigning}>Keep playing</button>
-        <button type="button" className="play-confirm__resign" onClick={() => void resign()}
+        <Button ref={keepPlayingButton} type="button" onClick={() => setConfirmingResign(false)} disabled={resigning}>Keep playing</Button>
+        <Button type="button" className="play-confirm__resign" onClick={() => void resign()}
           disabled={movePending || resigning || takingBack || assistance?.pending || queuedMoveNeedsRefreshRef.current.has(session.id)}>
           {resigning ? 'Resigning…' : 'Resign game'}
-        </button>
+        </Button>
       </div> : <div className="play-controls">
-        <button type="button" title="Flip board" aria-pressed={flipped} onClick={() => setFlipped(value => !value)}><PlayIcon name="flip" /><span>Flip board</span></button>
-        {session.status === 'active' && !session.coach_mode && <button type="button"
+        <Button type="button" title="Flip board" aria-pressed={flipped} onClick={() => setFlipped(value => !value)}><Icon name="flip" /><span>Flip board</span></Button>
+        {session.status === 'active' && !session.coach_mode && <Button type="button"
           data-testid="takeback-btn" onClick={() => void takeback()}
           disabled={!!session.clock || movePending || resigning || takingBack || assistance?.pending || !navigator.onLine ||
             chessRef.current.history().length < 2 || queuedMoveNeedsRefreshRef.current.has(session.id)}>
-          <PlayIcon name="takeback" /><span>{takingBack ? 'Taking back…' : 'Take back'}</span>
-        </button>}
-        {session.status === 'active' && <button ref={resignButton} type="button" onClick={() => setConfirmingResign(true)}
+          <Icon name="takeback" /><span>{takingBack ? 'Taking back…' : 'Take back'}</span>
+        </Button>}
+        {session.status === 'active' && <Button ref={resignButton} type="button" onClick={() => setConfirmingResign(true)}
           disabled={movePending || resigning || takingBack || assistance?.pending || queuedMoveNeedsRefreshRef.current.has(session.id)}>
-          <PlayIcon name="resign" /><span>{resigning ? 'Resigning…' : 'Resign'}</span>
-        </button>}
+          <Icon name="resign" /><span>{resigning ? 'Resigning…' : 'Resign'}</span>
+        </Button>}
       </div>}
       </div> : null;
 
@@ -1425,7 +1426,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
               {bots.map(bot => <option key={bot.level} value={String(bot.level)}>{bot.level}. {bot.name}</option>)}
             </select>
           </label>
-          {botChoiceError ? <div role="alert"><p>{botChoiceError}</p><button onClick={() => setBotChoiceRequest(value => value + 1)}>Get your bot level</button></div> : null}
+          {botChoiceError ? <div role="alert"><p>{botChoiceError}</p><Button onClick={() => setBotChoiceRequest(value => value + 1)}>Get your bot level</Button></div> : null}
           <div className="player-setup__pair">
           <label>Play as
             <select data-testid="player-color-select" value={playerColor}
@@ -1458,7 +1459,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
             />
             Coach mode
           </label>
-          <button className="btn btn--primary" onClick={startGame} disabled={!botChoiceReady || botChoicePending || startingGame} data-testid="start-btn">Start game</button>
+          <Button variant="primary" onClick={startGame} disabled={!botChoiceReady || botChoicePending || startingGame} data-testid="start-btn">Start game</Button>
           {(botChoicePending || (!botChoiceReady && botChoiceError === null)) && <LoadingLine>{botChoicePending ? 'Keeping your bot level…' : 'Getting your bot ready…'}</LoadingLine>}
         </Panel> : <LoadingLine>Getting your bot ready…</LoadingLine>
       )}
@@ -1466,38 +1467,38 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       {error && <div className="error report-error" role="alert">{error}</div>}
       {syncRetrySessionId ? (
         <>
-          <button
+          <Button
             type="button"
             data-testid="retry-move-sync"
             disabled={!online || discardingLegacy || legacyDiscard?.sessionId === syncRetrySessionId}
             onClick={() => synchronizeQueuedSession(syncRetrySessionId)}
           >
             Play saved moves
-          </button>
+          </Button>
           {session && legacyQueuedMoves.some(move => move.sessionId === session.id) && (
-            <button type="button" disabled={discardingLegacy || !online || legacyDiscard !== null}
+            <Button type="button" disabled={discardingLegacy || !online || legacyDiscard !== null}
               onClick={() => setLegacyDiscard({
                 sessionId: session.id, playerId: session.player_id, moves: legacyQueuedMoves,
               })}>
               Discard older moves…
-            </button>
+            </Button>
           )}
         </>
       ) : null}
       {legacyDiscard && legacyDiscard.sessionId === session?.id && (
         <div role="region" aria-label="Discard older moves" aria-busy={discardingLegacy}>
           <p>You lose only the older unsent moves from this game. Your other moves stay saved.</p>
-          <button type="button" disabled={discardingLegacy || !online}
+          <Button type="button" disabled={discardingLegacy || !online}
             onClick={() => void discardLegacyQueuedMoves()}>
             Discard older moves
-          </button>
-          <button type="button" disabled={discardingLegacy} onClick={() => setLegacyDiscard(null)}>
+          </Button>
+          <Button type="button" disabled={discardingLegacy} onClick={() => setLegacyDiscard(null)}>
             Keep moves
-          </button>
+          </Button>
         </div>
       )}
       {refreshSessionId ? (
-        <button
+        <Button
           type="button"
           data-testid="retry-game-refresh"
           onClick={() => {
@@ -1506,12 +1507,12 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
           }}
         >
           Open saved position
-        </button>
+        </Button>
       ) : null}
       {session?.clock && session.status === 'active' && !online ? <p role="status">Reconnect to move. Your clock keeps running.</p> : null}
-      {opponentRetry && !opponentPending && session?.status === 'active' ? <button type="button"
+      {opponentRetry && !opponentPending && session?.status === 'active' ? <Button type="button"
         disabled={!online || queuedMoveNeedsRefreshRef.current.has(session.id)}
-        onClick={() => void resumeOpponent()}>Let the bot move</button> : null}
+        onClick={() => void resumeOpponent()}>Let the bot move</Button> : null}
       {session && <Panel title="Current game" className="play-table">
         <PlayerStrips bottom={bottomSide} player={playerSide} active={session.status === 'active'}
           bot={bots.find(bot => String(bot.level) === session.opponent_config.bot_level)}
@@ -1530,16 +1531,16 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
           <span className="visually-hidden" aria-hidden="true" data-testid="session-info">Status: {session.status}</span></p>
         <MoveSheet moves={moves} current={currentPly} onSelect={showPly} testId="chessground-board-san-move-list" />
       {botTurnPending && !movePending && <div className="play-sheet__wait" role="status">
-        <button type="button" onClick={() => void resumeBotTurn()}
+        <Button type="button" onClick={() => void resumeBotTurn()}
           disabled={resigning || takingBack || !online || criticalInterruption !== null}>
           Let the bot move
-        </button>
+        </Button>
       </div>}
-      {session && session.status !== 'active' && <div ref={resultPanel} role={resigned ? 'status' : undefined} data-testid="game-result" className="play-result felt on-wood">
+      {session && session.status !== 'active' && <div ref={resultPanel} role={resigned ? 'status' : undefined} data-testid="game-result" className="play-result">
         {score && !session.sparring ? <ResultBoard score={score} player={playerSide} /> : null}
         <div className="play-result__text">
         {session.sparring ? <section aria-label="Conversion result">
-          {conversionRefreshFailed && <button type="button" onClick={() => void refreshConversionResult(session.id)}>Show result</button>}
+          {conversionRefreshFailed && <Button type="button" onClick={() => void refreshConversionResult(session.id)}>Show result</Button>}
           {!conversionRefreshing && !conversionRefreshFailed && <p>{session.sparring.outcome === 'win' ? 'You win.'
             : session.sparring.outcome === 'draw' ? 'Draw.' : session.sparring.outcome === 'loss' ? 'You lose.' : 'Result unavailable.'}</p>}
           {session.sparring.outcome === 'win' && session.sparring.verification_status === 'historical' &&
@@ -1551,10 +1552,10 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
                 {bots.map(bot => <option key={bot.level} value={String(bot.level)}>{bot.level}. {bot.name}</option>)}
               </select>
             </label>
-            <button type="button" onClick={() => void retryConversion()}
+            <Button type="button" onClick={() => void retryConversion()}
               disabled={conversionRetrying || conversionRefreshing || conversionRefreshFailed || bots.length === 0}>
               Retry position
-            </button>
+            </Button>
           </>}
         </section> : session.clock ? <>
           {serverResult === '1-0' ? 'White wins.' : serverResult === '0-1' ? 'Black wins.'
@@ -1569,7 +1570,7 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
         <div className="play-result__actions">
         {session.game_id && <AppLink className="play-result__review" path={`/games/${encodeURIComponent(session.game_id)}/analysis`}
           onNavigate={onNavigate}>Review game</AppLink>}
-        {canStartNewGame ? <button type="button" onClick={newGame}>New game</button> : null}
+        {canStartNewGame ? <Button type="button" onClick={newGame}>New game</Button> : null}
         </div>
       </div>}
         </div>
@@ -1606,18 +1607,18 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
         {candidateMoves.length > 0 ? <ul aria-label="Selected candidates">
           {candidateMoves.map(move => <li key={move}>
             {legalCandidates.find(candidate => candidate.move === move)?.san}
-            {' '}<button type="button" disabled={movePending || assistance?.pending}
+            {' '}<Button type="button" disabled={movePending || assistance?.pending}
               onClick={() => { clearAssistance(); setCandidateMoves(previous => previous.filter(value => value !== move)); }}>
               Remove {legalCandidates.find(candidate => candidate.move === move)?.san}
-            </button>
+            </Button>
           </li>)}
         </ul> : null}
-        <button type="button" disabled={assistanceBlocked || assistance?.pending || candidateMoves.length === 0}
-          onClick={() => void gradeMoves('candidates', candidateMoves)}>Check moves</button>
-        {candidateMoves.length > 0 || assistance ? <button type="button" disabled={movePending}
+        <Button type="button" disabled={assistanceBlocked || assistance?.pending || candidateMoves.length === 0}
+          onClick={() => void gradeMoves('candidates', candidateMoves)}>Check moves</Button>
+        {candidateMoves.length > 0 || assistance ? <Button type="button" disabled={movePending}
           onClick={() => { clearAssistance(); setCandidateMoves([]); }}>
           {assistance?.pending ? 'Cancel check' : 'Clear moves'}
-        </button> : null}
+        </Button> : null}
         {assistance?.pending ? <p role="status" aria-live="polite">
           Checking your {assistance.mode === 'guard' ? 'move' : 'moves'}…
         </p> : null}
@@ -1625,8 +1626,8 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
         {assistance && !assistance.pending && assistance.mode === 'candidates' ? <ul aria-label="Candidate grades">
           {assistance.result.grades.map(grade => <li key={grade.move}>
             <strong>{chessRef.current.moveNumber()}{chessRef.current.turn() === 'w' ? '. ' : '... '}{grade.san}: {grade.band === 'sound' ? 'good move' : grade.band}</strong>
-            {' '}<button type="button" disabled={assistanceBlocked}
-              onClick={() => void commitProtectedMove(grade.move, assistance)}>Play {grade.san}</button>
+            {' '}<Button type="button" disabled={assistanceBlocked}
+              onClick={() => void commitProtectedMove(grade.move, assistance)}>Play {grade.san}</Button>
           </li>)}
         </ul> : null}
         {assistance && !assistance.pending && assistance.mode === 'guard' ? <div role="alertdialog" className="play-warning"
@@ -1634,9 +1635,9 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
             if (event.key === 'Escape') { clearAssistance(); guardToggle.current?.focus(); }
           }}>
           <p id="play-blunder-warning"><strong>{chessRef.current.moveNumber()}{chessRef.current.turn() === 'w' ? '. ' : '... '}{assistance.result.grades[0].san} is a blunder.</strong></p>
-          <button ref={guardCancel} type="button" className="btn btn--primary" onClick={() => { clearAssistance(); guardToggle.current?.focus(); }}>Cancel</button>
-          <button type="button" disabled={assistanceBlocked}
-            onClick={() => void commitProtectedMove(assistance.result.grades[0].move, assistance)}>Play anyway</button>
+          <Button ref={guardCancel} type="button" variant="primary" onClick={() => { clearAssistance(); guardToggle.current?.focus(); }}>Cancel</Button>
+          <Button type="button" disabled={assistanceBlocked}
+            onClick={() => void commitProtectedMove(assistance.result.grades[0].move, assistance)}>Play anyway</Button>
         </div> : null}
         <details className="play-how">
           <summary>How this works</summary>

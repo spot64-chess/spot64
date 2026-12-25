@@ -1,3 +1,4 @@
+import { Icon } from './Icon';
 import { errorNotice } from './ErrorNotice';
 import { errorWords } from '../errorWords';
 import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
@@ -129,9 +130,9 @@ export function UpdatesFoot({ onOpenSettings }: { onOpenSettings: () => void }) 
   const message = updater.error ? `${statusText(status)} ${errorWords(updater.error.failure, updater.error.action)}` : statusText(status);
   return <div className="updates-foot" aria-label="App update">
     <p className="visually-hidden" role="status">{message}</p>
-    <button className="updates-indicator" aria-label={`Updates: ${message} Open Settings`} title={message} onClick={onOpenSettings}>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4" /></svg>
-    </button>
+    <Button iconOnly className="updates-indicator" aria-label={`Updates: ${message} Open Settings`} title={message} onClick={onOpenSettings}>
+      <Icon name="download" />
+    </Button>
     <div className="updates-foot-details">
       <p>{status.state === 'ready' ? `Version ${status.availableVersion} is ready` : statusText(status)}</p>
       <UpdateActions updater={updater} />

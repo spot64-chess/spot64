@@ -64,6 +64,8 @@ function expectWholeSquares(measured: Awaited<ReturnType<typeof pitch>>, label: 
   expect(measured.offset, `${label}: largest piece or mark offset`).toBeLessThanOrEqual(0.5);
 }
 
+// Measure settled geometry, not the intermediate position of an animating piece.
+test.use({ reducedMotion: 'reduce' });
 test.beforeEach(async ({ page }) => { await prepareToday(page); });
 
 for (const size of SIZES) {
@@ -84,13 +86,12 @@ for (const size of SIZES) {
     const wrap = page.getByTestId('chessground-board');
     const board = wrap.locator('cg-board');
     await movePiece(page, wrap, 'e2', 'e4');
-    await expect(board.locator('square.last-move')).toHaveCount(2);
-    await expect(board.locator('piece.pawn.black')).toHaveCount(8);
-    // Let the opponent's move finish its animation.
-    await expect.poll(async () => (await pitch(board)).offset).toBeLessThanOrEqual(0.5);
-    const during = await pitch(board);
-    expect(during.pieces).toBe(32);
-    expect(during.marks).toBe(2);
-    expectWholeSquares(during, 'game board');
+    await expect(page.getByText('e5', { exact: true }).and(page.locator('.play-moves__san'))).toBeVisible();
+    await expect(async () => {
+      const during = await pitch(board);
+      expect(during.pieces).toBe(32);
+      expect(during.marks).toBe(2);
+      expectWholeSquares(during, 'game board');
+    }).toPass();
   });
 }

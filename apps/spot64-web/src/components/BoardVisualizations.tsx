@@ -17,6 +17,7 @@ const SQUARE_MARKS: string[] = ['highlight_square', 'highlight_region', 'highlig
 const isSquareMark = (v: Visualization): v is SquareMark => SQUARE_MARKS.includes(v.command);
 const marked = (v: Visualization): string[] => 'square' in v ? [v.square] : 'squares' in v ? v.squares : [];
 
+const annotationColours = { best: 'var(--annotation-best)', threat: 'var(--annotation-threat)', alternative: 'var(--annotation-alternative)' } as const;
 const annotationNames = { best: 'Main move', threat: 'Threat', alternative: 'Alternative' } as const;
 
 function defenders(fen: string, target: string): string[] {
@@ -84,7 +85,7 @@ export function BoardVisualizations({ visualizations, orientation, fen }: { visu
   let arrow = 0;
   return <svg aria-hidden="true" focusable="false" viewBox="0 0 100 100" className="board-visualizations">
     <defs>{(['best', 'threat', 'alternative'] as const).map(kind =>
-      <marker key={kind} id={`${id}-${kind}`} markerWidth="4" markerHeight="4" refX="3" refY="2" orient="auto"><path d="M0,0 L4,2 L0,4 Z" fill={`var(--annotation-${kind})`} /></marker>)}</defs>
+      <marker key={kind} id={`${id}-${kind}`} markerWidth="4" markerHeight="4" refX="3" refY="2" orient="auto"><path d="M0,0 L4,2 L0,4 Z" fill={annotationColours[kind]} /></marker>)}</defs>
     {visualizations.map((v, index) => {
       if (v.command === 'draw_arrow') {
         arrow += 1;
@@ -94,7 +95,7 @@ export function BoardVisualizations({ visualizations, orientation, fen }: { visu
         const labelX = from[0] + (to[0] - from[0]) * 0.75;
         const labelY = from[1] + (to[1] - from[1]) * 0.75;
         const kind = annotationKind(v, game, arrow);
-        return <g key={index} aria-label={`${label}: ${v.description}`}><line x1={from[0]} y1={from[1]} x2={to[0]} y2={to[1]} stroke={`var(--annotation-${kind})`} strokeWidth="1.4" strokeLinecap="round" markerEnd={`url(#${id}-${kind})`} opacity="0.8" /><circle cx={labelX} cy={labelY} r="2.7" fill="var(--ground)" /><text x={labelX} y={labelY} dy="1.3" textAnchor="middle" fontSize="3.8" fill="var(--ink)">{label}</text></g>;
+        return <g key={index} aria-label={`${label}: ${v.description}`}><line x1={from[0]} y1={from[1]} x2={to[0]} y2={to[1]} stroke={annotationColours[kind]} strokeWidth="1.4" strokeLinecap="round" markerEnd={`url(#${id}-${kind})`} opacity="0.8" /><circle cx={labelX} cy={labelY} r="2.7" fill="var(--ground)" /><text x={labelX} y={labelY} dy="1.3" textAnchor="middle" fontSize="3.8" fill="var(--ink)">{label}</text></g>;
       }
       if (v.command === 'draw_defence_map') {
         return <g key={index} aria-label={v.description}>{marked(v).flatMap(square => {
@@ -104,7 +105,7 @@ export function BoardVisualizations({ visualizations, orientation, fen }: { visu
             const from = point(origin)!;
             return <line key={`${origin}-${square}`} aria-label={`Defender ${origin} to ${square}`}
               x1={from[0]} y1={from[1]} x2={to[0]} y2={to[1]}
-              stroke="var(--annotation-alternative)" strokeWidth="1.4" markerEnd={`url(#${id}-alternative)`} opacity="0.85" />;
+              stroke={annotationColours.alternative} strokeWidth="1.4" markerEnd={`url(#${id}-alternative)`} opacity="0.85" />;
           });
         })}</g>;
       }

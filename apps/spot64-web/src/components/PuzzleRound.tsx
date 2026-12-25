@@ -225,7 +225,7 @@ export function PuzzleRound({ run, baseline, pending, needsRefresh, next, onMove
         disabled={blocked || !!attempt || !!replay || (practice ? practice.complete : !active)}
         resetAfterAttempt showMoves={!!replay} testId="puzzle-board" onMove={play} visualizations={annotations} />
   }>
-    {run.state === 'solved' ? <section ref={element => { outcomePanel.current = element; if (!attempt) feedback.current = element; }} tabIndex={-1} className="puzzle-result puzzle-result--solved felt on-wood" role="status">
+    {run.state === 'solved' ? <section ref={element => { outcomePanel.current = element; if (!attempt) feedback.current = element; }} tabIndex={-1} className="puzzle-result puzzle-result--solved" role="status">
       <span className="puzzle-result__mark" aria-hidden="true">✓</span>
       <div><h2>Puzzle solved</h2>{result ? <p>{result}</p> : null}</div>
     </section> : run.state === 'failed' || run.state === 'abandoned' ? <section ref={element => { outcomePanel.current = element; if (!attempt) feedback.current = element; }} tabIndex={-1} className="puzzle-result" role="status">

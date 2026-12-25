@@ -211,7 +211,7 @@ export function RepertoireStudy() {
         <Button disabled={blocked || !node.children.length} onClick={() => select(selected.id, node.children[0])}>Next position</Button>
       </div>
       {!drilling && <ol className="repertoire-moves" aria-label="Your lines">
-        {analysisEntries(selected.tree).map(({ id, depth }) => <li key={id} style={{ paddingInlineStart: `${Math.min(depth, 4) * 0.75}rem` }}>
+        {analysisEntries(selected.tree).map(({ id, depth }) => <li key={id} data-depth={Math.min(depth, 4)}>
           <Button disabled={blocked} aria-current={nodeId === id ? 'step' : undefined} onClick={() => select(selected.id, id)}>
             {depth ? 'Variation: ' : ''}{analysisMoveLabel(selected.tree, id)}
           </Button>

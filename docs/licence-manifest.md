@@ -71,8 +71,7 @@ Classic Staunton (`cburnett`) on Walnut and maple is the default. The [in-app li
 | Files | Asset | Licence | What you must do | Full text |
 |---|---|---|---|---|
 | `apps/spot64-web/public/boards/*`, `apps/spot64-web/public/textures/board-*.webp` | Wood and stone boards and their previews, from Poly Haven and ambientCG photographs | CC0-1.0 | Nothing | [Notice](../apps/spot64-web/public/boards/NOTICE.txt) |
-| `apps/spot64-web/public/textures/wood-*.svg` | Interface wood textures by Sydney Lewis | GPL-3.0-or-later | As for Spot64 | [Notices](../THIRD_PARTY_NOTICES.md#interface-wood-textures) |
-| `apps/spot64-web/public/textures/mark-check.svg` | The tick in a checkbox | GPL-3.0-or-later | As for Spot64 | [LICENSE](../LICENSE) |
+| `apps/spot64-web/public/textures/wood-walnut.svg` | Board frame texture by Sydney Lewis | GPL-3.0-or-later | As for Spot64 | [Notices](../THIRD_PARTY_NOTICES.md#interface-wood-textures) |
 
 ## Datasets and chess content
 

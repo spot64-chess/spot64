@@ -253,14 +253,14 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
             <summary>Annotate</summary>
             <div className="notation-tools">
               <div className="notation-symbols" role="group" aria-label="Annotation symbol">
-                {ANNOTATION_SYMBOLS.map(([symbol, name]) => <button key={symbol} type="button" data-symbol={symbol} aria-label={name} title={name}
+                {ANNOTATION_SYMBOLS.map(([symbol, name]) => <Button iconOnly key={symbol} type="button" data-symbol={symbol} aria-label={name} title={name}
                   aria-pressed={node.symbol === symbol} disabled={selected === 0}
-                  onClick={() => editTree(current => annotateMove(current, selected, { symbol: node.symbol === symbol ? undefined : symbol }))}>{symbol}</button>)}
+                  onClick={() => editTree(current => annotateMove(current, selected, { symbol: node.symbol === symbol ? undefined : symbol }))}>{symbol}</Button>)}
               </div>
-              <button type="button" disabled={promoteVariation(tree, selected) === tree} title="Make this variation the main line"
-                onClick={() => editTree(current => promoteVariation(current, selected))}>Promote</button>
-              <button type="button" disabled={selected === 0} title="Delete this move and the moves after it"
-                onClick={() => { const cut = deleteMove(tree, selected); selectPosition(cut.tree, cut.selected); }}>Delete</button>
+              <Button type="button" disabled={promoteVariation(tree, selected) === tree} title="Make this variation the main line"
+                onClick={() => editTree(current => promoteVariation(current, selected))}>Promote</Button>
+              <Button type="button" disabled={selected === 0} title="Delete this move and the moves after it"
+                onClick={() => { const cut = deleteMove(tree, selected); selectPosition(cut.tree, cut.selected); }}>Delete</Button>
               <input type="text" aria-label="Comment on this move" placeholder={selected === 0 ? 'Select a move to add a comment' : `Comment on ${node.san}`}
                 disabled={selected === 0} value={node.comment ?? ''} autoComplete="off"
                 onChange={event => { const comment = event.target.value; editTree(current => annotateMove(current, selected, { comment: comment || undefined })); }} />

@@ -7,7 +7,7 @@
 .import-controls label { display: grid; gap: var(--space-2); }
 .import-controls fieldset > :is(input, select) { margin-bottom: var(--space-2); }
 .import-controls :is(select, input) { width: 100%; color: var(--ink); font-size: var(--type-body); font-weight: 400; }
-.import-controls input[type='file'] { padding: 7px; }
+.import-controls input[type='file'] { padding: var(--space-2); }
 .import-controls textarea { font: var(--type-note)/1.6 var(--mono); resize: vertical; }
 .import-controls form button { margin-top: var(--space-2); }
 .import-controls fieldset > p { color: var(--muted); font-size: var(--type-note); }
@@ -16,6 +16,6 @@
 .import-controls li, .pgn-import [data-testid='lessons-list'] li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); padding-block: var(--space-3); border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .pgn-import [data-testid='lessons-list'] li { flex-wrap: nowrap; }
 .pgn-import [data-testid='import-status']::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-inline-end: var(--space-3); border-radius: var(--radius-round); background: var(--accent); }
-.pgn-import__lesson { font: 700 var(--type-body)/1.3 var(--heading); }
+.pgn-import__lesson { font: 700 var(--type-body)/1.3 var(--sans); }
 .pgn-import__lesson { display: block; }
 @media (max-width: 959px) { .pgn-import { grid-template-columns: minmax(0, 1fr); } }

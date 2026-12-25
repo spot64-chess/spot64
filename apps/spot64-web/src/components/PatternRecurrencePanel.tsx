@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { ApiClient } from '../api/client';
 import type { PatternRecurrenceReport, PlayerRecurrenceReport, RecurrencePeriod } from '../api/types';
-import { LoadingLine, Panel } from './Primitives';
+import { Button, LoadingLine, Panel } from './Primitives';
 import { mistakeName } from './provisional';
 import { Rules } from './Study';
 
@@ -60,7 +60,7 @@ export function usePatternRecurrence(playerId: string): RecurrenceSource {
 export function PatternRecurrencePanel({ source: { report, error, refresh }, practice }: { source: RecurrenceSource; practice: PracticeState }) {
   return <Panel className="pattern-progress" title="Before and after practice" aria-label="Before and after practice">
     {error ? <div role="alert"><p>Pattern comparison unavailable: {error}</p>
-      <button onClick={refresh}>Try again</button></div> : null}
+      <Button onClick={refresh}>Try again</Button></div> : null}
     {!report && !error ? <LoadingLine>Loading pattern comparison…</LoadingLine> : null}
     {report ? <RecurrenceReportBody report={report} practice={practice} onRefresh={refresh} /> : null}
   </Panel>;
@@ -98,7 +98,7 @@ export function RecurrenceReportBody({ report, forCoach = false, practice = 'non
         <PeriodDetails name="Before practice" period={pattern.before} forCoach={forCoach} />
         <PeriodDetails name="After practice" period={pattern.after} forCoach={forCoach} />
       </div>)}
-      {onRefresh ? <button onClick={onRefresh}>Refresh</button> : null}
+      {onRefresh ? <Button onClick={onRefresh}>Refresh</Button> : null}
     </Rules>
   </>;
 }

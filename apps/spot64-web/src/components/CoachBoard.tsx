@@ -1,3 +1,5 @@
+import { Button } from './Primitives';
+import { Icon } from './Icon';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Chess, type Move } from 'chess.js';
 import { Chessground } from 'chessground';
@@ -12,7 +14,6 @@ import { playBoardSound, playMoveSound } from '../boardSounds';
 
 import 'chessground/assets/chessground.base.css';
 import './Board.css';
-import { BoardIcon } from './BoardIcon';
 import { useBoardFit } from './useBoardFit';
 import '../pieces.css';
 import { boardAnimation } from '../boardAppearance';
@@ -371,7 +372,7 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
     </div>
     {controls}
     {premove && <div role="status">Premove {premove.slice(0, 2)} to {premove.slice(2)} queued.
-      <button type="button" onClick={cancelPremove}>Cancel premove</button>
+      <Button type="button" onClick={cancelPremove}>Cancel premove</Button>
     </div>}
     <VisualizationDescriptions visualizations={shownVisualizations} fen={selectedFen ?? chess.current.fen()} />
     <div className="coach-board__foot">
@@ -380,12 +381,12 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
       {(!controlled || (editableReplay && positionLabel === undefined && announcedFen.current === selectedFen)) && !animationFen && !preview && announcement ? `${announcement} ` : ''}{statusLabel ?? result}
       {verdict && !animationFen && !preview ? ` ${verdict}` : ''}
     </>}</p>
-      {flippable && turned === undefined && <button className="coach-board__tool" type="button" aria-pressed={flipped} aria-label="Flip board" title="Flip board"
-        onClick={() => setFlipped(value => !value)}><BoardIcon name="flip" /></button>}
-      {typed && <button ref={entryButton} className="coach-board__tool" type="button" aria-label="Type a move" title="Type a move" aria-expanded={entryOpen}
-        onClick={() => { setEntryOpen(true); entry.current?.focus(); }}><BoardIcon name="keyboard" /></button>}
-      <button className="coach-board__tool" type="button" aria-label="Board help" title="Board help" aria-expanded={helpOpen} aria-controls={`${entryId}-board-help`}
-        onClick={() => setHelpOpen(open => !open)}><BoardIcon name="help" /></button>
+      {flippable && turned === undefined && <Button iconOnly className="coach-board__tool" type="button" aria-pressed={flipped} aria-label="Flip board" title="Flip board"
+        onClick={() => setFlipped(value => !value)}><Icon name="flip" /></Button>}
+      {typed && <Button ref={entryButton} iconOnly className="coach-board__tool" type="button" aria-label="Type a move" title="Type a move" aria-expanded={entryOpen}
+        onClick={() => { setEntryOpen(true); entry.current?.focus(); }}><Icon name="keyboard" /></Button>}
+      <Button iconOnly className="coach-board__tool" type="button" aria-label="Board help" title="Board help" aria-expanded={helpOpen} aria-controls={`${entryId}-board-help`}
+        onClick={() => setHelpOpen(open => !open)}><Icon name="help" /></Button>
       {typed && <form className="coach-board__entry" data-open={entryOpen || undefined} onBlur={event => {
       if (!event.currentTarget.contains(event.relatedTarget)) setEntryOpen(false);
     }} onKeyDown={event => {
@@ -406,7 +407,7 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
         aria-describedby={`${entryId}-help`} aria-invalid={entryError ? true : undefined}
         onChange={event => { setMoveText(event.target.value); setEntryError(''); }} />
       <p id={`${entryId}-help`} className="visually-hidden">For example e2e4 or Nf3. Tap two squares or enter a move; dragging is optional.</p>
-      <button className="btn btn--secondary" type="submit" disabled={blocked}>Make move</button>
+      <Button type="submit" disabled={blocked}>Make move</Button>
     </form>}
     </div>
     <div className="coach-board__help" onFocus={() => setHelpOpen(true)} id={`${entryId}-board-help`} data-open={helpOpen || undefined}>
@@ -433,16 +434,16 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
         explanation={visualization.description} label={visualization.description} markMove active={animation?.line === index} board={frame}
         onFrame={frame => setAnimation({ line: index, fen: frame.fen, step: frame.step, marks: frame.marks })}
         onStop={() => setAnimation(current => current?.line === index ? null : current)} /> : null}
-      {visualization.command === 'animate_line' && animation?.line === index && <button type="button" onClick={() => setAnimation(null)}>Return to original position</button>}
+      {visualization.command === 'animate_line' && animation?.line === index && <Button type="button" onClick={() => setAnimation(null)}>Return to original position</Button>}
     </div>)}
     {showMoves && <ol aria-label="Moves" data-testid={`${testId}-san-move-list`} className="coach-board__moves">
-      {controlled && <li><button type="button" aria-current={selectedPly === 0 ? 'step' : undefined}
-        disabled={onSelectedPlyChange === undefined} onClick={() => onSelectedPlyChange?.(0)}>Initial position</button></li>}
+      {controlled && <li><Button type="button" aria-current={selectedPly === 0 ? 'step' : undefined}
+        disabled={onSelectedPlyChange === undefined} onClick={() => onSelectedPlyChange?.(0)}>Initial position</Button></li>}
       {moves.map((move, index) => <li key={index}>
-        {controlled ? <button type="button" aria-current={selectedPly === index + 1 ? 'step' : undefined}
+        {controlled ? <Button type="button" aria-current={selectedPly === index + 1 ? 'step' : undefined}
           disabled={onSelectedPlyChange === undefined} onClick={() => onSelectedPlyChange?.(index + 1)}>
           {move.before.split(' ')[5]}{move.color === 'w' ? '.' : '...'} {move.san}
-        </button> : <>{move.before.split(' ')[5]}{move.color === 'w' ? '.' : '...'} {move.san}</>}
+        </Button> : <>{move.before.split(' ')[5]}{move.color === 'w' ? '.' : '...'} {move.san}</>}
       </li>)}
     </ol>}
   </div>;

@@ -7,7 +7,6 @@ import { ApiClient, ensurePlayerAuthorization, getActivePlayerId } from '../api/
 import type { PatternsReport, PlayerGamesPage, PlayerOnboardingRead, PuzzleStartRead, WeeklyReport } from '../api/types';
 import { OnboardingCard } from './OnboardingCard';
 import { latestGameLabel, resultText } from './gameLabel';
-import { PieceMark } from './PieceMark';
 import { CardRow, Column } from './Layout';
 import { Button, LoadingLine, Panel } from './Primitives';
 import { mistakeName } from './provisional';
@@ -68,12 +67,12 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
   if (data?.weekly.games_played) figures.push({ label: 'Games in the last seven days', value: data.weekly.games_played });
 
   const puzzleLabel = activePuzzle ? 'Continue puzzles' : 'Start puzzles';
-  const nextStep = activePuzzle ? { label: puzzleLabel, path: '/puzzles', piece: 'knight' as const }
-    : data?.onboarding?.status === 'pending' && !latestGame ? { label: 'Play', path: '/play', piece: 'king' as const }
-    : latestGame && latestGame.diagnosis_count === 0 ? { label: 'Review', path: `/games/${encodeURIComponent(latestGame.id)}/analysis`, piece: 'bishop' as const }
-    : latestGame && latestGame.diagnosis_count > 0 ? { label: 'Train', path: '/training', piece: 'knight' as const }
-    : data?.puzzles.status === 'idle' ? { label: puzzleLabel, path: '/puzzles', piece: 'knight' as const }
-    : { label: 'Play', path: '/play', piece: 'king' as const };
+  const nextStep = activePuzzle ? { label: puzzleLabel, path: '/puzzles' }
+    : data?.onboarding?.status === 'pending' && !latestGame ? { label: 'Play', path: '/play' }
+    : latestGame && latestGame.diagnosis_count === 0 ? { label: 'Review', path: `/games/${encodeURIComponent(latestGame.id)}/analysis` }
+    : latestGame && latestGame.diagnosis_count > 0 ? { label: 'Train', path: '/training' }
+    : data?.puzzles.status === 'idle' ? { label: puzzleLabel, path: '/puzzles' }
+    : { label: 'Play', path: '/play' };
 
   function updateOnboarding(onboarding: PlayerOnboardingRead) {
     setData(current => current ? { ...current, onboarding } : current);
@@ -94,13 +93,13 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
       {error ? (
         <>
           <div className="study-cards" role="group" aria-label="Choose your next step">
-            <Button className="study-card" variant="primary" onClick={() => onNavigate('/play')}><PieceMark piece="king" /><strong>Play</strong></Button>
-            <Button className="study-card" onClick={() => onNavigate('/training')}><PieceMark piece="knight" /><strong>Train</strong></Button>
-            <Button className="study-card" onClick={() => onNavigate('/games')}><PieceMark piece="bishop" /><strong>Review</strong></Button>
+            <Button className="study-card" onClick={() => onNavigate('/play')}><strong>Play</strong></Button>
+            <Button className="study-card" onClick={() => onNavigate('/training')}><strong>Train</strong></Button>
+            <Button className="study-card" onClick={() => onNavigate('/games')}><strong>Review</strong></Button>
           </div>
           <div role="alert" className="report-error">
             <p>Today’s reports could not load: {error}</p>
-            <button onClick={() => { setError(null); setRequest(value => value + 1); }}>Try again</button>
+            <Button onClick={() => { setError(null); setRequest(value => value + 1); }}>Try again</Button>
           </div>
         </>
       ) : !data ? <LoadingLine>Loading your study table…</LoadingLine> : (
@@ -109,12 +108,12 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
             ? <OnboardingCard initialRecord={data.onboarding} onNavigate={onNavigate} onChange={updateOnboarding} /> : null}
           <Panel title="Your next step" className="today-next" data-span="row">
             {onboardingNotice ? <p role="status">{onboardingNotice}</p> : null}
-            <Button ref={nextStepButton} className="study-card" variant="primary" onClick={() => onNavigate(nextStep.path)}>
-              <PieceMark piece={nextStep.piece} /><strong>{nextStep.label}</strong>
+            <Button ref={nextStepButton} className="study-card" onClick={() => onNavigate(nextStep.path)}>
+              <strong>{nextStep.label}</strong>
             </Button>
             {data.onboardingError ? <div role="alert">
               <p>Introduction could not load: {data.onboardingError}</p>
-              <button onClick={() => setRequest(value => value + 1)}>Retry introduction</button>
+              <Button onClick={() => setRequest(value => value + 1)}>Retry introduction</Button>
             </div> : null}
           </Panel>
           {latestGame ? (
