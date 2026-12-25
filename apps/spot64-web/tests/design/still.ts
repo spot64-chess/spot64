@@ -12,6 +12,90 @@ test.beforeAll(async ({ playwright, baseURL }) => {
   await request.dispose();
 });
 
+test('two first-launch tabs reuse the player even when a registration answer is lost', async ({ page, context, request }) => {
+  const second = await context.newPage();
+  const bothSent = Promise.withResolvers<void>();
+  const ids: string[] = [];
+  await context.route('**/v1/players', async route => {
+    ids.push(route.request().postDataJSON().id as string);
+    if (ids.length === 2) bothSent.resolve();
+    await bothSent.promise;
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    await route.abort();
+  });
+  await Promise.all([page.goto('/'), second.goto('/analysis')]);
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await context.unroute('**/v1/players');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('button', { name: 'Start game' })).toBeEnabled();
+  await expect(second.getByRole('heading', { name: 'Analysis Board' })).toBeVisible();
+  expect(ids).toHaveLength(2);
+  expect(new Set(ids).size).toBe(1);
+  const active = await page.evaluate(() => {
+    const id = localStorage.getItem('spot64_player_id')!;
+    return { id, token: localStorage.getItem(`spot64_player_token:${id}`) };
+  });
+  expect(active.id).toBe(ids[0]);
+  const profile = await request.get(`/v1/players/${active.id}/profile`, {
+    headers: { Authorization: `Bearer ${active.token}` },
+  });
+  expect(profile.ok()).toBe(true);
+  expect(await profile.json()).toMatchObject({ display_name: null });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
+});
+
+test('opens Play as a new player after the server deletes the stored player', async ({ page, request }) => {
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Start game' })).toBeEnabled();
+  const removed = await page.evaluate(() => {
+    const id = localStorage.getItem('spot64_player_id')!;
+    return { id, token: localStorage.getItem(`spot64_player_token:${id}`) };
+  });
+  const response = await request.delete(`/v1/players/${removed.id}/data`, {
+    headers: { Authorization: `Bearer ${removed.token}` },
+    data: { dry_run: false, confirmation: `delete-${removed.id}` },
+  });
+  expect(response.ok()).toBe(true);
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Start game' })).toBeEnabled();
+  const replacement = await page.evaluate(() => localStorage.getItem('spot64_player_id'));
+  expect(replacement).toBeTruthy();
+  expect(replacement).not.toBe(removed.id);
+});
+
+test('restores another player’s archive from a fresh nameless player when its key is held', async ({ page, request }) => {
+  const id = crypto.randomUUID();
+  const created = await request.post('/v1/players', { data: { id, display_name: 'Restored Ada' } });
+  expect(created.ok()).toBe(true);
+  const { access_token: key } = await created.json() as { access_token: string };
+  const headers = { Authorization: `Bearer ${key}` };
+  const archive = await request.post('/v1/exports', { data: { player_id: id }, headers });
+  expect(archive.ok()).toBe(true);
+  expect((await request.delete(`/v1/players/${id}/data`, {
+    headers, data: { dry_run: false, confirmation: `delete-${id}` },
+  })).ok()).toBe(true);
+  await page.addInitScript(({ tokenId, token }) => {
+    localStorage.setItem(`spot64_player_token:${tokenId}`, token);
+  }, { tokenId: id, token: key });
+  await page.goto('/settings');
+  await expect(page.getByRole('textbox', { name: 'Display name' })).toHaveValue('');
+  await page.getByLabel('Restore a player archive…').setInputFiles({
+    name: 'archive.json', mimeType: 'application/json', buffer: await archive.body(),
+  });
+  await page.getByRole('button', { name: 'Restore and switch player' }).click();
+  await page.getByRole('button', { name: 'Continue and reload' }).click();
+  const displayName = page.getByRole('textbox', { name: 'Display name' });
+  await expect(displayName).toHaveValue('Restored Ada');
+  await displayName.fill('');
+  await page.getByRole('region', { name: 'Display name' }).getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Display name saved.')).toBeVisible();
+  const profile = await request.get(`/v1/players/${id}/profile`, { headers });
+  expect(await profile.json()).toMatchObject({ display_name: null });
+  expect(await page.evaluate(() => localStorage.getItem('spot64_player_id'))).toBe(id);
+});
+
 type Move = { value: number; what: string[] };
 type Watch = { moves: Move[] };
 
@@ -43,6 +127,30 @@ const PAGES: { name: string; path: (data: Seed) => string; shown: string }[] = [
 ];
 
 for (const [size, viewport] of [['desktop', { width: 1200, height: 792 }], ['phone', { width: 390, height: 844 }]] as const) {
+  test(`first launch stays still on a ${size}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const registration = Promise.withResolvers<void>();
+    await page.route('**/v1/players', async route => {
+      await registration.promise;
+      await route.continue();
+    });
+    const board = page.locator('main .play-setup__board');
+    const start = page.getByRole('button', { name: 'Start game' });
+    try {
+      await page.goto('/', { waitUntil: 'domcontentloaded' });
+      await expect(board).toBeVisible();
+      await expect(start).toBeDisabled();
+      const boardAtOpen = await board.boundingBox();
+      const startAtOpen = await start.boundingBox();
+      registration.resolve();
+      await expect(start).toBeEnabled();
+      expect(await board.boundingBox()).toEqual(boardAtOpen);
+      expect(await start.boundingBox()).toEqual(startAtOpen);
+    } finally {
+      registration.resolve();
+    }
+  });
+
   for (const target of PAGES) {
     test(`${target.name} stays still on a ${size}`, async ({ browser, baseURL }) => {
       const context = await browser.newContext({ baseURL, viewport, hasTouch: size === 'phone', serviceWorkers: 'block', reducedMotion: 'reduce' });

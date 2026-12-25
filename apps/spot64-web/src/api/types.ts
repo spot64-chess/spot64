@@ -55,11 +55,9 @@ export type PositionInsight = Schemas['PositionInsight'];
 /** The server's three-step hint union, shared with position hints. */
 export type InsightStep = Schemas['NudgeInsight'] | Schemas['IdeaInsight'] | Schemas['PositionInsight'];
 
-export type DeclaredLevel = NonNullable<Schemas['OnboardingUpdate']['declared_level']>;
 
 export type PlayerOnboardingRead = Schemas['OnboardingRead'];
 
-export type OnboardingAction = Schemas['OnboardingUpdate'];
 
 export type BotResultsSample = Schemas['ResultsWindow'];
 

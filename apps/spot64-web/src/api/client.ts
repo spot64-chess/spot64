@@ -1,3 +1,4 @@
+import { update } from 'idb-keyval';
 import { apiBase, apiFetch } from '../platform';
 import { readProgress } from './progress';
 import { discardDeletedSessionState } from './playSessionStorage';
@@ -49,7 +50,6 @@ import type {
   PlayerCreate,
   PlayerRead,
   PlayerOnboardingRead,
-  OnboardingAction,
   StrengthRead,
   PlayerGamesPage,
   PlayerRecurrenceReport,
@@ -274,10 +274,10 @@ export function getOrCreatePlayerId(): string {
   return playerId;
 }
 
-async function registerPlayer(data: PlayerCreate): Promise<PlayerRegistration> {
+async function registerPlayer(data: PlayerCreate, registrationKey?: string): Promise<PlayerRegistration> {
   const response = await apiFetch(`${apiBase()}/players`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(registrationKey && { Authorization: `Bearer ${registrationKey}` }) },
     body: JSON.stringify(data),
   });
   if (response.status === 409) {
@@ -297,15 +297,54 @@ async function registerPlayer(data: PlayerCreate): Promise<PlayerRegistration> {
   };
 }
 
-/** Create a named identity before mounting any player-scoped screen. */
-export async function createActivePlayer(displayName: string): Promise<string> {
-  const name = displayName.trim();
-  if (!name) throw new Error('Enter a display name');
-  const id = crypto.randomUUID();
-  const registration = await registerPlayer({ id, display_name: name });
-  if (!registration.issuedToken) throw new Error('Could not create a new player identity');
-  setActivePlayerId(id);
-  return id;
+type PendingPlayer = { id: string; key: string };
+const PENDING_PLAYER = 'pending-player-registration';
+let pendingFirstPlayer: Promise<string> | undefined;
+
+async function registerFirstPlayer(): Promise<string> {
+  let pending: PendingPlayer | undefined;
+  // A transaction chooses one identity and recovery key for all tabs of this installation.
+  await update<PendingPlayer | undefined>(PENDING_PLAYER, previous => {
+    if (getStoredPlayerId() !== null) return previous;
+    pending = previous ?? {
+      id: crypto.randomUUID(),
+      key: Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join(''),
+    };
+    return pending;
+  });
+  const stored = getStoredPlayerId();
+  if (stored !== null) return stored;
+  if (pending === undefined) throw new Error('No pending player registration');
+  const { id, key } = pending;
+  const registration = await registerPlayer({ id, display_name: null }, key);
+  if (!registration.issuedToken) throw new Error('Could not register a player');
+  const active = getStoredPlayerId();
+  if (active === null) setActivePlayerId(id);
+  await update<PendingPlayer | undefined>(PENDING_PLAYER, previous => previous?.id === id ? undefined : previous);
+  return active ?? id;
+}
+
+export function ensureActivePlayer(): Promise<string> {
+  const stored = getStoredPlayerId();
+  if (stored !== null) return Promise.resolve(stored);
+  pendingFirstPlayer ??= registerFirstPlayer().finally(() => { pendingFirstPlayer = undefined; });
+  return pendingFirstPlayer;
+}
+
+export async function forgetUnavailablePlayer(playerId: string): Promise<boolean> {
+  if (localStorage.getItem(`${PLAYER_TOKEN_STORAGE_PREFIX}${playerId}`) === null) return false;
+  try {
+    await ApiClient.getPlayerProfile(playerId);
+    return false;
+  } catch (error) {
+    if (!(error instanceof ApiRequestError)) return false;
+    const missing = error.status === 404 && error.technicalDetail === 'Profile not found';
+    const refused = error.status === 403 && error.technicalDetail === 'Player bearer token does not match';
+    if (!missing && !refused) return false;
+    if (getStoredPlayerId() !== playerId) return false;
+    localStorage.removeItem(PLAYER_ID_STORAGE_KEY);
+    return true;
+  }
 }
 
 export async function ensurePlayerAuthorization(playerId: string): Promise<string> {
@@ -314,11 +353,11 @@ export async function ensurePlayerAuthorization(playerId: string): Promise<strin
   if (existing !== undefined) return await existing;
 
   const request = (async (): Promise<string> => {
-    const registration = await registerPlayer({ id: playerId, display_name: 'Anonymous' });
+    const registration = await registerPlayer({ id: playerId, display_name: null });
     if (registration.issuedToken) return playerId;
 
     const freshPlayerId = crypto.randomUUID();
-    const freshRegistration = await registerPlayer({ id: freshPlayerId, display_name: 'Anonymous' });
+    const freshRegistration = await registerPlayer({ id: freshPlayerId, display_name: null });
     if (!freshRegistration.issuedToken) {
       throw new Error(`Could not authorize a new player identity for ${playerId}`);
     }
@@ -1048,7 +1087,7 @@ export class ApiClient {
     return this.getPlayerResource<PlayerProfileRead>(playerId, 'profile', 'load your profile');
   }
 
-  static async updatePlayerDisplayName(playerId: string, displayName: string): Promise<PlayerProfileRead> {
+  static async updatePlayerDisplayName(playerId: string, displayName: string | null): Promise<PlayerProfileRead> {
     const response = await apiFetch(`${apiBase()}/players/${encodeURIComponent(playerId)}/profile`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', ...getPlayerAuthorizationHeader(playerId) },
@@ -1103,29 +1142,16 @@ export class ApiClient {
     return this.habitRequest(playerId, `/targets/${encodeURIComponent(targetId)}/refresh`, 'POST', {});
   }
 
-  private static async updatePlayerChoice(
-    playerId: string,
-    resource: 'onboarding' | 'bot-choice',
-    method: 'POST' | 'PUT',
-    data: OnboardingAction | BotChoice,
-  ): Promise<PlayerOnboardingRead> {
-    const response = await apiFetch(`${apiBase()}/players/${encodeURIComponent(playerId)}/${resource}`, {
-      method,
+  static async setPlayerBotChoice(playerId: string, botLevel: number): Promise<PlayerOnboardingRead> {
+    const response = await apiFetch(`${apiBase()}/players/${encodeURIComponent(playerId)}/bot-choice`, {
+      method: 'PUT',
       headers: { 'Content-Type': 'application/json', ...getPlayerAuthorizationHeader(playerId) },
-      body: JSON.stringify(data),
+      body: JSON.stringify({ bot_level: botLevel } satisfies BotChoice),
     });
     if (!response.ok) {
-      throw await requestFailure(response, resource === 'bot-choice' ? 'save your bot choice' : 'save your introduction choice', `Could not save ${resource}: ${response.statusText}`);
+      throw await requestFailure(response, 'save your bot choice', `Could not save bot choice: ${response.statusText}`);
     }
     return await response.json() as PlayerOnboardingRead;
-  }
-
-  static updatePlayerOnboarding(playerId: string, data: OnboardingAction): Promise<PlayerOnboardingRead> {
-    return this.updatePlayerChoice(playerId, 'onboarding', 'POST', data);
-  }
-
-  static setPlayerBotChoice(playerId: string, botLevel: number): Promise<PlayerOnboardingRead> {
-    return this.updatePlayerChoice(playerId, 'bot-choice', 'PUT', { bot_level: botLevel });
   }
 
   static async getPlayerProgress(playerId: string): Promise<PlayerProgressReport> {

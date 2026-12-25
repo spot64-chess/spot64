@@ -4,13 +4,12 @@ import { ApiClient } from '../api/client';
 import type * as ClientModule from '../api/client';
 import type { HabitSummaryRead, PatternsReport, PuzzleDailyRead, PuzzleRunRead, WeeklyReport } from '../api/types';
 import { TodayScreen } from './TodayScreen';
-import { onboardingFixture } from './strength.test-fixtures';
 
 vi.mock('../api/client', async importOriginal => {
   const actual = await importOriginal<typeof ClientModule>();
   return { ...actual, getActivePlayerId: () => 'player-1', ensurePlayerAuthorization: async () => 'player-1',
     ApiClient: { ...actual.ApiClient, getPlayerGames: vi.fn(), getWeeklyReport: vi.fn(), getPlayerPatterns: vi.fn(),
-      getActivePuzzleRun: vi.fn(), getPlayerOnboarding: vi.fn(), updatePlayerOnboarding: vi.fn(),
+      getActivePuzzleRun: vi.fn(),
       getPlayerHabit: vi.fn(), getPuzzleModes: vi.fn(), startPuzzleRun: vi.fn() } };
 });
 
@@ -47,7 +46,6 @@ beforeEach(() => {
   vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({ items: [], next_cursor: null });
   vi.mocked(ApiClient.getWeeklyReport).mockResolvedValue(weekly);
   vi.mocked(ApiClient.getPlayerPatterns).mockResolvedValue(patterns);
-  vi.mocked(ApiClient.getPlayerOnboarding).mockResolvedValue(onboardingFixture);
   vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ status: 'empty', run: null, daily, streak, message: '' });
   vi.mocked(ApiClient.getPlayerHabit).mockResolvedValue(habit);
   vi.mocked(ApiClient.getPuzzleModes).mockResolvedValue({ themes: [], streak });
@@ -65,10 +63,9 @@ async function showToday() {
 }
 
 describe('Today', () => {
-  it('puts the new player’s assessment first, offers one next step and hides empty progress', async () => {
+  it('offers one next step and hides empty progress', async () => {
     const navigate = await showToday();
-    expect(panelHeadings()).toEqual(['Your starting point', 'Your next step']);
-    expect(screen.getByRole('radio', { name: 'Not sure' })).toBeChecked();
+    expect(panelHeadings()).toEqual(['Your next step']);
     const next = within(screen.getByRole('region', { name: 'Your next step' }));
     expect(next.getAllByRole('button')).toHaveLength(1);
     fireEvent.click(next.getByRole('button', { name: /^Play/ }));
@@ -78,8 +75,7 @@ describe('Today', () => {
     expect(ApiClient.startPuzzleRun).not.toHaveBeenCalled();
   });
 
-  it.each(['completed', 'skipped'] as const)('puts the next step before games and progress for a %s introduction', async status => {
-    vi.mocked(ApiClient.getPlayerOnboarding).mockResolvedValue({ ...onboardingFixture, status });
+  it('puts the next step before games and progress', async () => {
     vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({ items: [game], next_cursor: null });
     vi.mocked(ApiClient.getWeeklyReport).mockResolvedValue({ ...weekly, games_played: 1, active_concepts_observed: 1,
       active_mastery: [{ concept_code: 'tactics.pin', name: 'Pin', mastery: 0.3 }] });
@@ -130,7 +126,7 @@ describe('Today', () => {
   ] as const)('suggests the next step for a pending player whose latest game has %s lessons', async (diagnosis_count, label, path) => {
     vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({ items: [{ ...game, diagnosis_count }], next_cursor: null });
     const navigate = await showToday();
-    expect(panelHeadings()).toEqual(['Your starting point', 'Your next step', 'Your latest game']);
+    expect(panelHeadings()).toEqual(['Your next step', 'Your latest game']);
     expect(screen.queryByText('Play your first game against Spot64')).not.toBeInTheDocument();
     fireEvent.click(within(screen.getByRole('region', { name: 'Your next step' })).getByRole('button', { name: label }));
     expect(navigate).toHaveBeenCalledWith(path);
@@ -147,25 +143,11 @@ describe('Today', () => {
       expect(navigate).toHaveBeenLastCalledWith(path);
     }
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('heading', { name: 'Your starting point' })).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  });
-
-  it('shows games and progress despite an unavailable introduction and can retry the introduction', async () => {
-    vi.mocked(ApiClient.getPlayerOnboarding).mockRejectedValueOnce(new Error('Unavailable'));
-    vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({ items: [game], next_cursor: null });
-    vi.mocked(ApiClient.getWeeklyReport).mockResolvedValue({ ...weekly, games_played: 1 });
-    await showToday();
-    expect(panelHeadings()).toEqual(['Your next step', 'Your latest game']);
-    expect(screen.getByLabelText('Today in figures')).toHaveTextContent('Games in the last seven days1');
-    expect(screen.getByRole('alert')).toHaveTextContent("Introduction could not load: Couldn't load your introduction.");
-    fireEvent.click(screen.getByRole('button', { name: 'Retry introduction' }));
-    expect(await screen.findByRole('heading', { name: 'Your starting point' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Your next step' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('suggests continuing only a real active puzzle and keeps unrelated panels hidden', async () => {
-    vi.mocked(ApiClient.getPlayerOnboarding).mockResolvedValue({ ...onboardingFixture, status: 'not_offered' });
     const run: PuzzleRunRead = { run_id: 'run-1', puzzle_id: 'puzzle-1', fen: '', setup: '', played_moves: [],
       cursor: 0, revision: 0, wrong_attempts: 0, maximum_wrong_attempts: 3, state: 'active', hint_step: 0, hints: [],
       selection_reason: null, widening: null, rated: false, daily, mode: 'theme', theme: 'pin', streak };
@@ -179,12 +161,4 @@ describe('Today', () => {
     expect(ApiClient.startPuzzleRun).not.toHaveBeenCalled();
   });
 
-  it('removes the self-assessment immediately after a server-confirmed skip and focuses the next step', async () => {
-    vi.mocked(ApiClient.updatePlayerOnboarding).mockResolvedValue({ ...onboardingFixture, status: 'skipped' });
-    await showToday();
-    fireEvent.click(screen.getByRole('button', { name: 'Skip introduction' }));
-    expect(await screen.findByText('Introduction skipped. Your identity and progress are kept.')).toBeInTheDocument();
-    expect(panelHeadings()).toEqual(['Your next step']);
-    expect(screen.getByRole('button', { name: /^Play/ })).toHaveFocus();
-  });
 });

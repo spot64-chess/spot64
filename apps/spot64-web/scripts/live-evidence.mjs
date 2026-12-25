@@ -44,8 +44,8 @@ try {
         return faces.length > 0 && faces.every(face => face.status === 'loaded');
       })));
       expect(state.bundledFontsLoaded).toEqual([true, true]);
-      await page.getByLabel('Display name', { exact: true }).fill(`Live evidence ${width} ${appearance}`);
-      await page.getByRole('button', { name: 'Start learning', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'Start game' })).toBeEnabled();
+      await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Today', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Your puzzle practice', exact: true })).toBeVisible();
       state.playerCreated = true;

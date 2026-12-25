@@ -5,7 +5,6 @@ import { TodayScreen } from './TodayScreen';
 import { ProfileScreen } from './ProfileScreen';
 import { insightsFixture } from './profile.test-fixtures';
 
-vi.mock('./OnboardingCard', () => ({ OnboardingCard: () => null }));
 vi.mock('./StrengthSummary', () => ({ StrengthSummary: () => null }));
 vi.mock('./HabitPanel', () => ({
   HabitPanel: ({ playerId, patterns, onNavigate }: {

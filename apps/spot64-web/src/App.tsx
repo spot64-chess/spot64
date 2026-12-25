@@ -5,17 +5,15 @@ import { UpdatesProvider, UpdatesFoot } from './components/Updates';
 import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import './App.css';
 import type { PlaySessionRead } from './api/types';
-import { createActivePlayer, getStoredPlayerId } from './api/client';
+import { ensureActivePlayer, forgetUnavailablePlayer, getStoredPlayerId } from './api/client';
 import { BrandMark } from './components/BrandMark';
 import './components/Study.css';
-import { BoardPicture } from './components/BoardPicture';
-import { Button, EmptyState, Field, LoadingLine } from './components/Primitives';
+import { Button, EmptyState, LoadingLine, StatusLine } from './components/Primitives';
 import { isDesktop } from './platform';
 import { BoardChromeContext, type BoardChrome } from './boardChrome';
 import './components/WorkingScreens.css';
 import { initializeAppearance } from './appearance';
 import { loadAhead, screen as screenOf } from './screen';
-import { DEFAULT_BOARD_APPEARANCE } from './boardAppearance';
 import { FOUNDATIONS_ROUTE } from './foundationsRoute';
 import { FOUNDATIONS_DESCRIPTION, FOUNDATIONS_TITLE } from './labels';
 
@@ -95,20 +93,51 @@ function sidebarViewport(): SidebarViewport {
 function App() {
   useState(initializeAppearance);
   const [puzzleLibraryRevision, setPuzzleLibraryRevision] = useState(0);
-  const [pathname, setPathname] = useState(() => window.location.pathname);
+  const [startingPlayer] = useState(getStoredPlayerId);
+  const [pathname, setPathname] = useState(() =>
+    startingPlayer === null && window.location.pathname === '/' && window.location.search === ''
+      ? '/play' : window.location.pathname);
   const [search, setSearch] = useState(() => window.location.search);
   const [activePlaySession, setActivePlaySession] = useState<{session: PlaySessionRead, fen: string} | null>(null);
   const [activeAnalysisGameId, setActiveAnalysisGameId] = useState<string | undefined>();
-  const [hasIdentity, setHasIdentity] = useState(() => getStoredPlayerId() !== null);
-  const [displayName, setDisplayName] = useState('');
-  const [creatingPlayer, setCreatingPlayer] = useState(false);
+  const [hasIdentity, setHasIdentity] = useState(startingPlayer !== null);
+  const [identityRequest, setIdentityRequest] = useState(0);
   const [identityError, setIdentityError] = useState<ReactNode>(null);
-  const trimmedDisplayName = displayName.trim();
-  const nameTooLong = Array.from(trimmedDisplayName).length > 128;
-  const nameError = nameTooLong ? 'Enter at most 128 characters.'
-    : displayName !== '' && trimmedDisplayName === '' ? 'Enter a name.' : undefined;
   const mainRef = useRef<HTMLElement>(null);
-  const previousScreen = useRef({ pathname, hasIdentity });
+  const previousPath = useRef(pathname);
+  const savedPlayerCheck = useRef<Promise<boolean>>(undefined);
+  useLayoutEffect(() => {
+    if (pathname === '/play' && startingPlayer === null && window.location.pathname === '/') {
+      window.history.replaceState({}, '', '/play');
+    }
+  }, [pathname, startingPlayer]);
+  useEffect(() => {
+    if (startingPlayer === null) return;
+    let current = true;
+    savedPlayerCheck.current ??= forgetUnavailablePlayer(startingPlayer);
+    void savedPlayerCheck.current.then(unavailable => {
+      if (!current || !unavailable) return;
+      window.history.replaceState({}, '', '/play');
+      setPathname('/play');
+      setSearch('');
+      setHasIdentity(false);
+    });
+    return () => { current = false; };
+  }, [startingPlayer]);
+  useEffect(() => {
+    if (hasIdentity) return;
+    let current = true;
+    void ensureActivePlayer().then(() => {
+      if (current) setHasIdentity(true);
+    }).catch((error: unknown) => {
+      if (current) setIdentityError(errorNotice(error, 'set up your player'));
+    });
+    return () => { current = false; };
+  }, [hasIdentity, identityRequest]);
+  function retryIdentity() {
+    setIdentityError(null);
+    setIdentityRequest(request => request + 1);
+  }
   const [viewport, setViewport] = useState(sidebarViewport);
   const [wideExpanded, setWideExpanded] = useState(() => localStorage.getItem(sidebarPreferenceKey) !== 'false');
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -237,12 +266,10 @@ function App() {
       '/famous': 'Famous games', '/explorer': 'Opening Explorer', '/repertoires': 'Your repertoires', '/settings': 'Settings',
       '/style-guide': 'Style guide', [FOUNDATIONS_ROUTE]: FOUNDATIONS_TITLE,
     };
-    document.title = `${!hasIdentity && pathname !== '/settings' ? 'Welcome' : titles[pathname] ?? (pathname.startsWith('/games/') ? 'Game review' : 'Page not found')} · Spot64`;
-    if (previousScreen.current.pathname !== pathname || previousScreen.current.hasIdentity !== hasIdentity) {
-      mainRef.current?.focus();
-    }
-    previousScreen.current = { pathname, hasIdentity };
-  }, [pathname, hasIdentity]);
+    document.title = `${titles[pathname] ?? (pathname.startsWith('/games/') ? 'Game review' : 'Page not found')} · Spot64`;
+    if (previousPath.current !== pathname) mainRef.current?.focus();
+    previousPath.current = pathname;
+  }, [pathname]);
   const focusRequestedSettingsPanel = useCallback(() => {
     if (focusSettingsPanel.current && pathname === '/settings' && !drawerVisible) {
       const panel = mainRef.current?.querySelector<HTMLElement>(`#${focusSettingsPanel.current}`);
@@ -336,6 +363,10 @@ function App() {
           key={activePlaySession ? activePlaySession.session.id : 'new'}
           initialSession={activePlaySession?.session}
           initialFen={activePlaySession?.fen}
+          awaitingPlayer={!hasIdentity}
+          playerError={!hasIdentity && identityError ? <StatusLine kind="error">
+            {identityError} <Button onClick={retryIdentity}>Try again</Button>
+          </StatusLine> : undefined}
           onNavigate={navigate}
         />
       );
@@ -442,7 +473,6 @@ function App() {
         title={label}
         data-starts-group={startsGroup || undefined}
         className={path === '/settings' ? 'settings-link' : undefined}
-        disabled={!hasIdentity && isKnownPath && path !== '/' && path !== '/settings'}
         onClick={() => {
           if (moreVisible) {
             setMoreOpen(false);
@@ -505,37 +535,9 @@ function App() {
       </div>
       <main id="main-content" ref={mainRef} tabIndex={-1} aria-label="Study content" inert={drawerVisible}>
         <div className="app-canvas">
-        {!hasIdentity && isKnownPath && pathname !== '/settings' ? (
-          <section className="identity-screen" aria-labelledby="welcome-title">
-            <div className="welcome-intro">
-            <h1 id="welcome-title">Welcome to Spot64</h1>
-            <p>What should we call you?</p>
-            <form onSubmit={(event) => {
-              event.preventDefault();
-              if (getStoredPlayerId() !== null) {
-                setHasIdentity(true);
-                return;
-              }
-              if (creatingPlayer || !trimmedDisplayName || nameTooLong) return;
-              setCreatingPlayer(true);
-              setIdentityError(null);
-              void createActivePlayer(displayName)
-                .then(() => setHasIdentity(true))
-                .catch((error: unknown) => setIdentityError(errorNotice(error, 'create your player profile')))
-                .finally(() => setCreatingPlayer(false));
-            }}>
-              <Field id="display-name" label="Display name" autoComplete="nickname" required
-                hint="Choose a name of 1–128 characters." error={nameError}
-                value={displayName} onChange={(event) => { setDisplayName(event.target.value); setIdentityError(null); }} />
-              <Button variant="primary" type="submit" disabled={creatingPlayer || !trimmedDisplayName || nameTooLong}>
-                {creatingPlayer ? 'Creating player…' : 'Start learning'}
-              </Button>
-              {identityError ? <p role="alert">{identityError}. Please try again.</p> : null}
-            </form>
-            <p className="meta">No email needed.</p>
-            </div>
-            <BoardPicture appearance={DEFAULT_BOARD_APPEARANCE} ranks="1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5" />
-          </section>
+        {!hasIdentity && isKnownPath && pathname !== '/play' ? (
+          identityError ? <StatusLine kind="error">{identityError} <Button onClick={retryIdentity}>Try again</Button></StatusLine>
+            : <LoadingLine>Opening the screen…</LoadingLine>
         ) : (
           <>
             {['/games', '/analysis', '/import'].includes(pathname) || gameAnalysisId !== null ? (

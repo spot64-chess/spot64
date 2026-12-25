@@ -81,11 +81,12 @@ const toTop = locator => locator.evaluate(element => {
 });
 
 async function capture() {
-  // A new local player; skip the level introduction so Today is not in the way.
   await page.goto(args.base);
+  await page.getByRole('button', { name: 'Start game' }).waitFor();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('textbox', { name: 'Display name' }).fill('Demo player');
-  await page.getByRole('button', { name: 'Start learning' }).click();
-  await page.getByRole('button', { name: 'Skip introduction' }).click();
+  await page.getByRole('region', { name: 'Display name' }).getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByText('Display name saved.').waitFor();
 
   // Scene 1: focus on the PGN form, not the unrelated online service names.
   // The narrower viewport puts the two import forms on separate rows.

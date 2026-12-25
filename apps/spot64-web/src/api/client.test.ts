@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { ApiClient, ApiRequestError, BotPlayUnavailableError, BOT_PLAY_UNAVAILABLE_MESSAGE, LessonAttemptLimitError, createActivePlayer, getPlayerAuthorizationHeader, getStoredPlayerId } from './client';
+import { ApiClient, ApiRequestError, BotPlayUnavailableError, BOT_PLAY_UNAVAILABLE_MESSAGE, LessonAttemptLimitError, getPlayerAuthorizationHeader, getStoredPlayerId } from './client';
 import { NetworkError } from './networkError';
 import { onboardingFixture, strengthFixture } from '../components/strength.test-fixtures';
 
@@ -77,25 +77,19 @@ describe('ApiClient', () => {
     expect(mockFetch).toHaveBeenNthCalledWith(2, '/v1/players/player-1/strength', { headers: { Authorization: 'Bearer token-1' } });
   });
 
-  it('writes declarations and explicit manual choices only through owned endpoints', async () => {
+  it('writes explicit manual bot choices through the owned endpoint', async () => {
     localStorage.setItem('spot64_player_token:player-1', 'token-1');
     mockFetch.mockResolvedValue({ ok: true, json: async () => onboardingFixture });
-    await ApiClient.updatePlayerOnboarding('player-1', { action: 'declare', declared_level: 'club' });
     await ApiClient.setPlayerBotChoice('player-1', 8);
-    expect(mockFetch).toHaveBeenNthCalledWith(1, '/v1/players/player-1/onboarding', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-1' },
-      body: JSON.stringify({ action: 'declare', declared_level: 'club' }),
-    });
-    expect(mockFetch).toHaveBeenNthCalledWith(2, '/v1/players/player-1/bot-choice', {
+    expect(mockFetch).toHaveBeenCalledWith('/v1/players/player-1/bot-choice', {
       method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-1' },
       body: JSON.stringify({ bot_level: 8 }),
     });
   });
 
-  it('preserves shared not-found errors for rejected onboarding writes', async () => {
+  it('preserves shared not-found errors for refused bot choices', async () => {
     localStorage.setItem('spot64_player_token:player-1', 'token-1');
     mockFetch.mockResolvedValue({ ok: false, status: 404, statusText: 'Not Found' });
-    await expect(ApiClient.updatePlayerOnboarding('player-1', { action: 'skip' })).rejects.toMatchObject({ status: 404 });
     await expect(ApiClient.setPlayerBotChoice('player-1', 2)).rejects.toMatchObject({ status: 404 });
     expect(localStorage.getItem('spot64_player_token:player-1')).toBe('token-1');
   });
@@ -134,37 +128,6 @@ describe('ApiClient', () => {
     expect(localStorage.getItem('spot64_player_id')).toBeNull();
     localStorage.setItem('spot64_player_id', 'stored-player');
     expect(getStoredPlayerId()).toBe('stored-player');
-    expect(mockFetch).not.toHaveBeenCalled();
-  });
-
-  it('creates a named active identity and stores its authorization only after success', async () => {
-    const id = '00000000-0000-0000-0000-000000000001';
-    vi.spyOn(crypto, 'randomUUID').mockReturnValue(id);
-    mockFetch.mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ id, preferences: {}, access_token: 'named-token' }),
-    });
-    await expect(createActivePlayer('  Ada  ')).resolves.toBe(id);
-    expect(mockFetch).toHaveBeenCalledWith('/v1/players', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, display_name: 'Ada' }),
-    });
-    expect(localStorage.getItem('spot64_player_id')).toBe(id);
-    expect(getPlayerAuthorizationHeader(id)).toEqual({ Authorization: 'Bearer named-token' });
-  });
-
-  it('does not store an active identity for failed or conflicting registration', async () => {
-    mockFetch.mockResolvedValueOnce({ ok: false, status: 409 });
-    await expect(createActivePlayer('Ada')).rejects.toThrow('Could not create a new player identity');
-    expect(localStorage.getItem('spot64_player_id')).toBeNull();
-    mockFetch.mockResolvedValueOnce({ ok: false, status: 503, statusText: 'Unavailable' });
-    await expect(createActivePlayer('Ada')).rejects.toThrow('Failed to create player');
-    expect(localStorage.getItem('spot64_player_id')).toBeNull();
-  });
-
-  it('does not register a blank display name', async () => {
-    await expect(createActivePlayer('   ')).rejects.toThrow('Enter a display name');
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
@@ -542,7 +505,7 @@ describe('ApiClient', () => {
     expect(mockFetch).toHaveBeenNthCalledWith(1, '/v1/players', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: 'player-1', display_name: 'Anonymous' }),
+      body: JSON.stringify({ id: 'player-1', display_name: null }),
     });
     expect(mockFetch).toHaveBeenNthCalledWith(2, '/v1/learning/session?player_id=player-1&mode=review', {
       headers: { Authorization: 'Bearer token-1' },
@@ -570,7 +533,7 @@ describe('ApiClient', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         id: '00000000-0000-0000-0000-000000000002',
-        display_name: 'Anonymous',
+        display_name: null,
       }),
     });
     expect(localStorage.getItem('spot64_player_id')).toBe(

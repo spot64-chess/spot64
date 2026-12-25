@@ -3,9 +3,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Resvg } from '@resvg/resvg-js';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { createElement } from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
-import App from './App';
 import { PIECE_SET_OPTIONS, initializeBoardAppearance } from './boardAppearance';
 
 const roles = ['king', 'queen', 'bishop', 'knight', 'rook', 'pawn'];
@@ -71,7 +68,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  cleanup();
   document.head.querySelector('style')?.remove();
   document.body.replaceChildren();
   delete document.documentElement.dataset.pieceSet;
@@ -120,29 +116,3 @@ it.each(['stored', 'initialised', 'CSS fallback'])('keeps piece/square contrast 
   }), source !== 'stored');
 });
 
-it.each([null, 'brown', 'walnut-maple'] as const)('shows the high-contrast default pair on Start learning (saved palette: %s)', saved => {
-  const defaults = initializeBoardAppearance();
-  const defaultStyle = getComputedStyle(document.documentElement);
-  const defaultSquares = ['light', 'dark'].map(square => defaultStyle.getPropertyValue(`--board-${square}`).trim());
-  if (saved) {
-    localStorage.setItem('spot64-piece-set', 'wood');
-    localStorage.setItem('spot64-board-theme', saved);
-    initializeBoardAppearance();
-    // The saved palette still applies to all playing boards, not the welcome picture.
-    const savedStyle = getComputedStyle(document.documentElement);
-    expect(savedStyle.getPropertyValue('--board-dark').trim()).toBe(saved === 'brown' ? '#9e7150' : '#6a4a32');
-  }
-  const { container } = render(createElement(App));
-  expect(screen.getByRole('button', { name: 'Start learning' })).toBeInTheDocument();
-  const board = container.querySelector<HTMLElement>('.identity-screen .board-picture__squares')!;
-  expect(board).toBeInTheDocument();
-  const style = getComputedStyle(board);
-  expect(style.getPropertyValue('--board-texture').trim()).toContain('/boards/walnut-maple.');
-  expect(style.getPropertyValue('--board-checkerboard')).toContain('conic-gradient');
-  expect(style.backgroundImage).toContain('var(--board-checkerboard)');
-  expect(style.backgroundImage).toContain('var(--board-texture');
-  expect(['light', 'dark'].map(square => style.getPropertyValue(`--board-${square}`).trim())).toEqual(defaultSquares);
-  const paths = [...new Set([...board.querySelectorAll('img')].map(image => image.getAttribute('src')!))];
-  expect(paths.every(path => path.startsWith(`/pieces/${defaults.pieceSet}/`))).toBe(true);
-  expectContrast(style, colour => paths.filter(path => path.split('/').at(-1)?.startsWith(colour[0])), true);
-});

@@ -76,17 +76,17 @@ test('chessboard swatches show their palettes and work with the keyboard', async
   await expect(classic).toBeChecked();
 });
 
-test('Welcome keeps its layout without painting a flat board while the default wood loads', async ({ page }) => {
+test('First launch reserves Play’s board while the default wood loads', async ({ page }) => {
   const { promise: textureHeld, resolve: releaseTexture } = Promise.withResolvers<void>();
   await page.route('**/boards/walnut-maple.avif', async route => {
     await textureHeld;
     await route.continue();
   });
 
-  const drawing = page.locator('.identity-screen .board-picture__squares');
+  const drawing = page.locator('.play-setup cg-board');
   try {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('button', { name: 'Start learning' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Play a bot' })).toBeVisible();
     await expect(drawing).toBeAttached();
     expect(await drawing.evaluate(board => board.getBoundingClientRect().width)).toBeGreaterThan(0);
     await expect(drawing).toBeHidden();

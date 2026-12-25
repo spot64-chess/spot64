@@ -1,21 +1,26 @@
 from __future__ import annotations
 
+import re
 from datetime import datetime
+from hashlib import sha256
+from hmac import compare_digest
 from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
-from spot64.api.auth import require_authenticated_player, require_player_token
+from spot64.api.auth import require_authenticated_player, require_bearer_token, require_player_token
 from spot64.api.models import (
     Player,
     PlayerCredential,
     PlayerOnboarding,
     PlayerProfile,
     issue_player_token,
+    player_token_hash,
 )
 from spot64.api.pagination import PaginatedResponse, decode_timestamp_uuid_cursor, encode_cursor
 from spot64.chess.analysis.models import PersistedLessonOpportunity
@@ -62,18 +67,41 @@ class PlayerProfileRead(BaseModel):
 class PlayerProfileUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    display_name: DisplayName
+    display_name: DisplayName | None
+
+
+def _repeat_registration(
+    player: Player, token: str | None, session: Session
+) -> PlayerCreateResponse:
+    credential = session.get(PlayerCredential, player.id) if token is not None else None
+    if token is None or credential is None or not compare_digest(
+        credential.token_hash, player_token_hash(token)
+    ):
+        raise HTTPException(status_code=409, detail="Player already exists")
+    return PlayerCreateResponse(id=player.id, preferences=player.preferences, access_token=token)
 
 
 @router.post("/v1/players", response_model=PlayerCreateResponse)
 def create_player(
-    player_in: PlayerCreate, session: Session = Depends(get_session)
+    player_in: PlayerCreate, request: Request, session: Session = Depends(get_session)
 ) -> PlayerCreateResponse:
+    # A first-launch browser retains this one-time key until it receives the answer.
+    # Bind the issued credential to the player so reusing a key cannot share credentials.
+    registration_token = None
+    if "authorization" in request.headers:
+        key = require_bearer_token(request)
+        if not re.fullmatch(r"[0-9a-f]{64}", key):
+            raise HTTPException(status_code=400, detail="Invalid registration key")
+        registration_token = sha256(f"spot64-registration:{key}:{player_in.id}".encode()).hexdigest()
+
     existing = session.get(Player, player_in.id)
     if existing:
-        raise HTTPException(status_code=409, detail="Player already exists")
+        return _repeat_registration(existing, registration_token, session)
 
-    access_token, token_hash = issue_player_token()
+    if registration_token is None:
+        access_token, token_hash = issue_player_token()
+    else:
+        access_token, token_hash = registration_token, player_token_hash(registration_token)
     player = Player(id=player_in.id, preferences=player_in.preferences)
     profile = PlayerProfile(player_id=player.id, display_name=player_in.display_name)
     credential = PlayerCredential(player_id=player.id, token_hash=token_hash)
@@ -82,7 +110,14 @@ def create_player(
     session.add(credential)
     session.add(PlayerOnboarding(player_id=player.id))
     session.add(HabitPolicy(player_id=player.id))
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        existing = session.get(Player, player_in.id)
+        if existing is None:
+            raise
+        return _repeat_registration(existing, registration_token, session)
 
     return PlayerCreateResponse(
         id=player.id,

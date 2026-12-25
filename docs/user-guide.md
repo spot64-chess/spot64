@@ -103,36 +103,16 @@ The development-only `scripts/run.sh` instead uses the API on port 8001 and Vite
 
 The one-port source command is `uv run spot64-cli serve` after building the web client. It serves the UI, API and API reference at `http://127.0.0.1:8001`; use `--port PORT` to choose another port and `--no-browser` to suppress browser launch. Docker serves the same application on container port 8001 and keeps its database in `/data/spot64.db`; retain the `/data` volume. Source operation defaults to `database.db` in the working directory unless `SPOT64_DATABASE_URL` is set. Browser identity is tied to the exact browser origin, so changing hostname or port does not carry the stored token across.
 
-On your first visit, enter a display name and select **Start learning**. Spot64 creates a player identity once; its bearer token stays in that browser's local storage. Use a separate browser profile for a separate player. Returning visits keep the stored identity. To change your name, open **Settings → Display name**, enter the new name and select **Save**. Your existing games and progress stay with the same player.
+Spot64 opens on **Play** the first time. Select **Start game** to play the level 1 bot, or change **Bot level**. Spot64 keeps the last level you chose. To add or clear your name, use **Settings → Display name**.
 
-**Today** puts **Your starting point** first while your introduction is pending or in progress, followed by **Your next step**. Returning players who have completed or skipped the introduction see their next useful action first, then their latest game and progress when available. Puzzle practice, skills, recurring patterns and daily goals appear only when there is something to show. **Skills to practise** names your three most frequent mistakes and in how many of your last analysed games each was found. The navigation groups game history and **Import games** under **Review**, daily lessons under **Train**, and Opening Explorer and Famous Games under **Library**, which also links to Import games. **Profile** counts the mistakes found in your last games and links to the moves; **Coach** opens the existing linked-student dashboard. The shell follows your system's light or dark colour scheme.
+Returning visits open **Today**, unless you open a link to another screen. **Your next step** links to useful play or practice. Recent games and progress appear when available.
 
 Screen code loads when you first visit that screen. A loading status keeps navigation available, and a failed screen download offers **Reload screen**. Browser installs cache visited screen code for offline reuse rather than downloading every screen at startup; an uncached screen needs a connection. Cached code does not make live server operations available offline.
 
-## Choose a starting point
-
-New players see **Your starting point** in Today. Existing players are not enrolled automatically: on Profile, select **Set your level** (or **Change**) next to **Your level**, choose a level and select **Save level**; **Your starting point** then appears in Today.
-
-Choose Beginner, Developing, Club, Advanced or Not sure and select **Save level**. Spot64 then offers bot level 2, 3, 5, 6 or 1. You can choose another level at any time.
-
-**Skip introduction** and **Continue later** keep your identity and any recorded
-progress. Returning or reloading uses the same stored browser identity and server
-record; no second registration is needed. A later declaration does not reset the
-introduction's original start time or erase a manual bot choice. After **Skip
-introduction**, changing your level on Profile changes only your level and suggested
-bot level; the introduction stays skipped.
-
-After choosing a level, **Play daily puzzles** opens Puzzles. You can also **Play now**.
-
-Play preselects your saved last manual bot choice, otherwise your declared-level
-suggestion, otherwise level 1. Only explicitly changing **Bot level** saves a manual
-choice. Suggestions never overwrite it and results never adjust the level
-automatically. Analysis board and Famous games keep their level-1 defaults.
-
 ## Read your strength record
 
-Profile's **Your ratings** shows your level, a bot level to try, your puzzle rating
-and your results against the bot. **Each rated puzzle** shows what changed in your rating.
+Profile's **Your ratings** shows your puzzle rating and your results against the bot.
+**Each rated puzzle** shows what changed in your rating.
 Bot results count finished games from the normal starting position, without coach mode or hints.
 Coach shows ratings for students who share their progress.
 

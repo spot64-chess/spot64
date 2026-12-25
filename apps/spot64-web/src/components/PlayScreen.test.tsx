@@ -2325,9 +2325,9 @@ describe('PlayScreen', () => {
       opponent_config: {},
     }));
 
+    localStorage.setItem('spot64_player_id', 'test-player');
     render(<PlayScreen />);
     await screen.findByTestId('start-btn');
-    fireEvent.change(screen.getByTestId('player-id-input'), { target: { value: 'test-player' } });
     await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
     fireEvent.click(screen.getByTestId('start-btn'));
 
@@ -3233,8 +3233,9 @@ describe('PlayScreen', () => {
       }),
     }));
 
+    localStorage.setItem('spot64_player_id', 'test-player');
     render(<PlayScreen />);
-    await screen.findByTestId('start-btn');
+    await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
     fireEvent.click(screen.getByTestId('coach-mode-toggle'));
     fireEvent.click(screen.getByTestId('start-btn'));
     await screen.findByTestId('session-info');
@@ -3290,8 +3291,9 @@ describe('PlayScreen', () => {
       critical_interruption: null,
     }));
 
+    localStorage.setItem('spot64_player_id', 'test-player');
     render(<PlayScreen />);
-    await screen.findByTestId('start-btn');
+    await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
     fireEvent.click(screen.getByTestId('coach-mode-toggle'));
     fireEvent.click(screen.getByTestId('start-btn'));
     await waitFor(() => expect(chessgroundMock.after).toBeDefined());
@@ -3321,8 +3323,9 @@ describe('PlayScreen', () => {
       }),
     }));
 
+    localStorage.setItem('spot64_player_id', 'test-player');
     render(<PlayScreen />);
-    await screen.findByTestId('start-btn');
+    await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
     fireEvent.click(screen.getByTestId('start-btn'));
     await screen.findByTestId('session-info');
     await waitFor(() => expect(chessgroundMock.after).toBeDefined());
@@ -3355,9 +3358,9 @@ describe('PlayScreen', () => {
   it('shows error message if API fails', async () => {
     vi.mocked(ensurePlayerAuthorization).mockRejectedValueOnce(new Error('Network Error'));
 
+    localStorage.setItem('spot64_player_id', 'test-player');
     render(<PlayScreen />);
     await screen.findByTestId('start-btn');
-    fireEvent.change(screen.getByTestId('player-id-input'), { target: { value: 'test-player' } });
     await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
     fireEvent.click(screen.getByTestId('start-btn'));
 
@@ -3369,9 +3372,9 @@ describe('PlayScreen', () => {
     vi.mocked(ApiClient.createPlaySession).mockResolvedValue(playSessionFixture({ id: 'black-start', player_id: 'test-player',
       opponent_config: { player_color: 'black' }, player_color: 'black', opponent_move: 'e2e4',
       status: 'active', coach_mode: false, assistance_modes: [] }));
+    localStorage.setItem('spot64_player_id', 'test-player');
     render(<PlayScreen />);
     await screen.findByRole('option', { name: '8. Server expert' });
-    fireEvent.change(screen.getByTestId('player-id-input'), { target: { value: 'test-player' } });
     await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
     fireEvent.change(screen.getByTestId('bot-level-select'), { target: { value: '8' } });
     await waitFor(() => expect(screen.getByTestId('bot-level-select')).toHaveValue('8'));
@@ -3390,9 +3393,9 @@ describe('PlayScreen', () => {
   it('offers random color without guessing the server chosen color', async () => {
     vi.mocked(ApiClient.createPlaySession).mockResolvedValue(playSessionFixture({ id: 'random-start', player_id: 'test-player',
       opponent_config: {}, player_color: 'black', opponent_move: 'd2d4', status: 'active', coach_mode: false, assistance_modes: [] }));
+    localStorage.setItem('spot64_player_id', 'test-player');
     render(<PlayScreen />);
     await screen.findByTestId('start-btn');
-    fireEvent.change(screen.getByTestId('player-id-input'), { target: { value: 'test-player' } });
     fireEvent.change(screen.getByTestId('player-color-select'), { target: { value: 'random' } });
     await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
     fireEvent.click(screen.getByTestId('start-btn'));

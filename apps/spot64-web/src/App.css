@@ -40,7 +40,7 @@
 .app-shell main { min-width: 0; padding: var(--page-padding); overflow-wrap: anywhere; }
 .app-shell main:focus-visible { outline: none; }
 .app-canvas { width: 100%; max-width: var(--canvas-max); margin-inline: auto; }
-.app-canvas > :is(.working-screen, .identity-screen, .ui-panel) { margin-inline: auto; }
+.app-canvas > :is(.working-screen, .ui-panel) { margin-inline: auto; }
 /* A page that shows a board (a board workspace, or Play's table before a game) takes the board canvas,
    so the board and its panel use a wide window. Text pages keep --canvas-max. A board kept in the page
    but hidden, such as a closed mistake retry on Puzzles, does not count. */
@@ -68,13 +68,6 @@
   .section-nav button:hover { transform: none; }
   .section-nav button:hover:not([aria-current]) { background: var(--line); }
 }
-.identity-screen { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); align-items: center; gap: var(--space-8) var(--space-8); max-width: 1120px; padding-block: var(--space-8); }
-.identity-screen form { display: grid; gap: var(--space-3); max-width: 460px; margin: var(--space-6) 0 var(--space-4); }
-.identity-screen label { color: var(--ink); font-weight: 600; }
-.welcome-intro > h1 { font-size: var(--type-title); line-height: 1.08; }
-.welcome-intro > h1 + p { font-size: var(--type-body); }
-/* Today's cards are a CardRow; the onboarding card and an unpaired figures plate take the whole row. */
-.today-panels > .onboarding-card,
 .today-panels[data-paired-progress='false'] > .stats-strip { grid-column: 1 / -1; }
 .today-panels[data-paired-progress='true'] > .stats-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .today-panels[data-paired-progress='true'] > .stats-strip > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
@@ -124,10 +117,6 @@
 .app-shell[data-viewport='phone'][data-board] .section-nav { display: none; }
 .app-shell[data-viewport='phone'][data-board] main { padding-top: 0; }
 
-@media (max-width: 959px) {
-  .identity-screen { grid-template-columns: minmax(0, 1fr); padding-block: var(--space-4); }
-  .identity-screen > .board-picture { width: 100%; max-width: 460px; margin-inline: auto; }
-}
 @media (max-width: 767px) {
   .today-next > .study-card { padding: var(--space-4); }
 }

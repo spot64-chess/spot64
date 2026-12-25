@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
+import { prepareToday } from './today';
 
 for (const width of [1440, 1024, 768, 390]) {
   for (const appearance of ['light', 'dark'] as const) {
     test(`identity shell at ${width} in ${appearance}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
+      await prepareToday(page);
       await page.addInitScript(value => {
-        localStorage.clear();
         localStorage.setItem('spot64-appearance', value);
       }, appearance);
       const externalRequests: string[] = [];
@@ -36,7 +37,7 @@ for (const width of [1440, 1024, 768, 390]) {
       await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
       expect(externalRequests).toEqual([]);
       await page.getByRole('button', { name: 'Today', exact: true }).click();
-      await expect(page.getByRole('heading', { name: 'Welcome to Spot64', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
     });
   }
 }
@@ -44,7 +45,7 @@ for (const width of [1440, 1024, 768, 390]) {
 for (const viewport of [{ width: 844, height: 390 }, { width: 1280, height: 480 }, { width: 390, height: 640 }]) {
   test(`navigation remains reachable at ${viewport.width} × ${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.addInitScript(() => localStorage.clear());
+    await prepareToday(page);
     await page.goto('/');
     const headerBounds = await page.locator('.app-header').boundingBox();
     const today = page.getByRole('button', { name: 'Today', exact: true });
@@ -70,7 +71,7 @@ for (const viewport of [{ width: 844, height: 390 }, { width: 1280, height: 480 
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Today', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Welcome to Spot64', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
   });
 }
 

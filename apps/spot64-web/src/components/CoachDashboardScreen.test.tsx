@@ -135,7 +135,6 @@ describe('CoachDashboardScreen', () => {
     expect(skills).not.toHaveTextContent(/%|needs work|improving|solid|weakest|give or take/i);
     expect(screen.getByRole('region', { name: 'Recurring pattern' })).toHaveTextContent('Found in 3 games (4 moves).');
     expect(screen.queryByRole('button', { name: 'Practise this pattern' })).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Ratings in figures')).toHaveTextContent('Bot level to try3');
     const comparison = await screen.findByRole('region', { name: 'Before and after practice' });
     expect(within(comparison).getByText('35 → 5 times per 100 moves')).toBeVisible();
     fireEvent.click(within(comparison).getByText('See the games counted'));

@@ -207,7 +207,6 @@
   .play-moves:empty::before { padding: var(--space-2) var(--space-3); }
   .working-screen > .play-setup { grid-template-columns: minmax(0, 1fr); }
   .play-setup > .board-workspace__side { grid-column: 1; }
-  .play-setup__board { display: none; }
 }
 /* Phone: the same toolbar at the foot of the window, with icons. */
 .app-shell[data-viewport='phone'] .play-game .play-dock { position: fixed; inset: auto 0 0; z-index: 5; max-width: none; flex-wrap: nowrap; min-height: 56px; margin: 0; padding: 0 var(--space-2) env(safe-area-inset-bottom); border: 0; border-top: 1px solid var(--accent); border-radius: 0; }
