@@ -38,6 +38,7 @@ const PAGES: { name: string; path: (data: Seed) => string; shown: string }[] = [
   { name: 'train', path: () => '/training', shown: 'cg-board' },
   { name: 'puzzles', path: () => '/puzzles', shown: '.puzzles-rules' },
   { name: 'opened game', path: seeded => `/games/${seeded.games[0]}/analysis`, shown: 'cg-board' },
+  { name: 'missing game', path: () => '/games/00000000-0000-4000-8000-000000000000/analysis', shown: '[role="alert"]' },
   { name: 'opening explorer', path: () => '/explorer', shown: '.family-list button' },
 ];
 
