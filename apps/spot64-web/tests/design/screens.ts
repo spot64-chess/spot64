@@ -516,7 +516,7 @@ test.describe('desktop app', () => {
     await asDesktopApp(page);
     await page.goto('/analysis');
     await page.getByLabel('FEN', { exact: true }).fill('8/8/3k4/8/3P4/4Q3/3K1r2/8 w - - 0 1');
-    await page.getByRole('button', { name: 'Load FEN' }).click();
+    await page.getByRole('button', { name: 'Load FEN' }).press('Enter');
     await expect(page.getByRole('region', { name: 'Engine evaluation' }).getByRole('button', { name: 'Not now' })).toBeVisible();
     await photograph(page, info, 'desktop-endgame-offer');
   });
