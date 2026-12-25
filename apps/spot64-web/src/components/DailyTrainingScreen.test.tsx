@@ -148,32 +148,30 @@ describe('DailyTrainingScreen', () => {
     });
     render(<DailyTrainingScreen onNavigate={vi.fn()} />);
     const board = await screen.findByTestId('submit-daily-move');
-    expect(screen.queryByRole('button', { name: 'Show on the board' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'See why' })).not.toBeInTheDocument();
     fireEvent.click(board);
     expect(await screen.findByText('Written by your local model')).toBeVisible();
-    fireEvent.click(screen.getByText('More about this move'));
-    const show = within(screen.getByText('More about this move').closest('details')!).getByRole('button', { name: 'Show on the board' });
-    const answer = board.getAttribute('data-fen');
-    expect(board).toHaveAttribute('data-last-move', 'e2e4');
+    const seeWhy = screen.getByRole('button', { name: 'See why' });
+    expect(board).toHaveAttribute('data-fen', mockLesson.source.fen);
 
-    show.focus();
+    fireEvent.click(seeWhy);
+    const proof = screen.getByRole('dialog', { name: 'Why this move?' });
+    const show = within(proof).getByRole('button', { name: 'Show on the board' });
+    expect(show).toHaveAccessibleDescription(text);
     fireEvent.click(show);
-    expect(show).toHaveFocus();
     expect(board).toHaveAttribute('data-fen', mockLesson.source.fen);
     fireEvent.click(screen.getByRole('button', { name: 'Next move' }));
     expect(board).toHaveAttribute('data-last-move', 'd2d4');
     expect(board).toBeDisabled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Return to lesson' }));
-    expect(show).toHaveFocus();
-    expect(board).toHaveAttribute('data-fen', answer);
-    expect(board).toHaveAttribute('data-last-move', 'e2e4');
+    fireEvent.click(screen.getByRole('button', { name: 'Return to position' }));
+    expect(board).toHaveAttribute('data-fen', mockLesson.source.fen);
     expect(screen.getByTestId('lesson-feedback')).toHaveTextContent('Correct.');
     expect(ApiClient.recordLessonAttempt).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(show);
+    fireEvent.click(screen.getByRole('button', { name: 'Play the line' }));
     fireEvent.click(screen.getByTestId('next-lesson-button'));
-    expect(screen.queryByRole('group', { name: 'Example: Lesson line' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Play the line' })).not.toBeInTheDocument();
     expect(screen.getByTestId('submit-daily-move')).toHaveAttribute('data-fen', mockLesson.source.fen);
   });
 
@@ -389,7 +387,6 @@ describe('DailyTrainingScreen', () => {
       submitted_move: 'e2e4',
     }));
     expect(submitMove).toBeDisabled();
-    expect(screen.queryByText(/Better move/)).not.toBeInTheDocument();
   });
 
   it.each([true, false])('draws all three hints and the final explanation (last success: %s)', async (success) => {
@@ -436,10 +433,8 @@ describe('DailyTrainingScreen', () => {
     await screen.findByTestId('lesson-explanation');
     expect(ApiClient.recordLessonAttempt).toHaveBeenLastCalledWith(expect.objectContaining({ hints_used: 3 }));
     expect(submit).toBeDisabled();
-    expect(screen.getByTestId('lesson-explanation')).toHaveTextContent('Final explanation');
-    expect(JSON.parse(submit.getAttribute('data-visualizations')!)).toEqual([]);
-    fireEvent.click(screen.getByRole('button', { name: 'Show on the board' }));
-    expect(JSON.parse(submit.getAttribute('data-visualizations')!)).toEqual(visualizations[2]);
+    expect(screen.getByTestId('mistake')).toHaveTextContent('Final explanation');
+    expect(screen.queryByTestId('lesson-hint')).not.toBeInTheDocument();
   });
 
   it('shows each lesson\'s trust label and its hints by level', async () => {
@@ -583,8 +578,8 @@ describe('DailyTrainingScreen', () => {
       expect(submit).toBeEnabled();
       fireEvent.click(submit);
 
-      expect(await screen.findByTestId('lesson-explanation')).toHaveTextContent('The central pawn move is sound.');
-      expect(screen.getByRole('button', { name: 'Show on the board' })).toBeEnabled();
+      expect(await screen.findByTestId('mistake')).toHaveTextContent('The central pawn move is sound.');
+      expect(screen.getByRole('button', { name: 'Show your try' })).toBeEnabled();
       expect(screen.getByTestId('lesson-feedback')).toHaveTextContent(
         mode === 'review' ? 'is not one of the good moves here.' : 'd4 is the move from your game.',
       );
@@ -598,7 +593,7 @@ describe('DailyTrainingScreen', () => {
       });
       fireEvent.click(screen.getByRole('radio', { name: mode === 'review' ? 'Safe or blunder' : 'Your lessons' }));
       await screen.findByText(mode === 'review' ? 'One of these is the move you played. Choose the good one.' : 'Find the winning tactic.');
-      expect(screen.getByTestId('lesson-explanation')).toHaveTextContent('The central pawn move is sound.');
+      expect(screen.getByTestId('mistake')).toHaveTextContent('The central pawn move is sound.');
       expect(screen.queryByTestId('lesson-feedback')).not.toBeInTheDocument();
       expect(screen.getByTestId('submit-daily-move')).toBeDisabled();
       if (mode === 'review') {
@@ -630,7 +625,7 @@ describe('DailyTrainingScreen', () => {
 
     expect(screen.getByTestId('lesson-instruction')).toHaveTextContent('Review the already-used lesson.');
     expect(screen.getByTestId('submit-daily-move')).toBeDisabled();
-    expect(screen.getByTestId('lesson-explanation')).toHaveTextContent('This lesson already used its three attempts.');
+    expect(screen.getByTestId('mistake')).toHaveTextContent('This lesson already used its three attempts.');
     expect(ApiClient.recordLessonAttempt).not.toHaveBeenCalled();
   });
 
@@ -681,7 +676,7 @@ describe('DailyTrainingScreen', () => {
         : screen.getByRole('button', { name: 'd4' });
       fireEvent.click(submit);
 
-      expect(await screen.findByTestId('lesson-explanation')).toHaveTextContent('The server has exhausted this lesson.');
+      expect(await screen.findByTestId('mistake')).toHaveTextContent('The server has exhausted this lesson.');
       expect(screen.getByTestId('lesson-feedback')).toHaveTextContent(
         'Read the explanation before you go on.',
       );
@@ -827,12 +822,13 @@ describe('DailyTrainingScreen', () => {
     const board = await screen.findByTestId('submit-daily-move');
     fireEvent.click(board);
     expect(await screen.findByTestId('lesson-feedback')).toHaveTextContent('Correct.');
+    expect(board).toHaveAttribute('data-fen', mockLesson.source.fen);
+    fireEvent.click(screen.getByRole('button', { name: 'Show your try' }));
     expect(board).toHaveAttribute('data-fen', 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2');
     expect(board).toHaveAttribute('data-last-move', 'e7e5');
     expect(board).toHaveAttribute('data-status', 'You played e4. The best reply is e5.');
-    fireEvent.click(screen.getByRole('button', { name: 'Show on the board' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show the lesson' }));
     expect(board).toHaveAttribute('data-fen', mockLesson.source.fen);
-    expect(screen.getByRole('button', { name: 'Show your move' })).toBeInTheDocument();
   });
 
   it('keeps the last wrong move one click away after the explanation opens', async () => {
@@ -847,13 +843,11 @@ describe('DailyTrainingScreen', () => {
     const board = await screen.findByTestId('submit-daily-move');
     fireEvent.click(board);
     expect(await screen.findByTestId('lesson-feedback')).toHaveTextContent('e4 is not one of the good moves here');
-    const attempted = board.getAttribute('data-fen');
-    fireEvent.click(screen.getByRole('button', { name: 'Show on the board' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Show your move' }));
-    expect(board).toHaveAttribute('data-fen', attempted);
+    expect(board).toHaveAttribute('data-fen', mockLesson.source.fen);
+    fireEvent.click(screen.getByRole('button', { name: 'Show your try' }));
     expect(board).toHaveAttribute('data-last-move', 'e2e4');
     expect(board).toHaveAttribute('data-status', 'Your move e4 is shown.');
-    expect(screen.getByRole('button', { name: 'Show on the board' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show the lesson' })).toBeInTheDocument();
   });
 
   it('does not count a lesson that arrived with no tries left as missed', async () => {

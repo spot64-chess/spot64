@@ -178,6 +178,21 @@ for (const [size, viewport] of [...stillViewports, ['small phone', { width: 320,
 }
 
 for (const [size, viewport] of stillViewports) {
+  test(`the retry answer keeps the board still on a ${size}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await signIn(page, data.player);
+    await page.goto(`/games/${data.games[0]}/analysis?ply=25`);
+    const board = page.getByTestId('review-board');
+    const comparison = page.getByRole('region', { name: 'Your mistakes' }).getByTestId('mistake');
+    await expect(comparison).toBeVisible();
+    const before = await board.boundingBox();
+    await page.getByRole('button', { name: 'Retry', exact: true }).press('Enter');
+    await expect(comparison).toHaveCount(0);
+    expect(await board.boundingBox()).toEqual(before);
+    await page.getByRole('button', { name: 'Show answer', exact: true }).press('Enter');
+    await expect(page.getByTestId('critical-moment-review').getByTestId('mistake')).toBeVisible();
+    expect(await board.boundingBox()).toEqual(before);
+  });
   test(`review verdicts stay still on a ${size}`, async ({ browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, viewport, hasTouch: size === 'phone', serviceWorkers: 'block', reducedMotion: 'reduce' });
     try {

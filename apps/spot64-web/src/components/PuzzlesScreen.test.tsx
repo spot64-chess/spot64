@@ -630,6 +630,9 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     expect(ApiClient.startPuzzleMistake).toHaveBeenCalledExactlyOnceWith(reviewLesson.lesson_id);
     const panel = screen.getByRole('region', { name: 'Retry move 2' });
     await waitFor(() => expect(panel).toHaveFocus());
+    expect(screen.queryByText('You played')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show answer' }));
+    expect(screen.getByTestId('explanation')).toHaveTextContent('You played 1. d4');
     fireEvent.keyDown(panel, { key: 'Escape' });
     expect(screen.getByRole('button', { name: 'Retry move 2' })).toHaveFocus();
     expect(panel).not.toBeVisible();

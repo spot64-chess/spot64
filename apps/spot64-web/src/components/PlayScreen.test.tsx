@@ -1072,14 +1072,15 @@ describe('PlayScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open saved position' }));
     expect(screen.queryByTestId('coach-question-fixture')).not.toBeInTheDocument();
     await act(async () => { retry.resolve(after); });
-    expect(screen.getByTestId('chessground-board-san-move-list')).toHaveTextContent(canonicalVersion === 6 ? 'e5' : 'Nc6');
     if (canonicalVersion === 6) {
       expect(screen.getByTestId('coach-question-fixture')).toHaveAttribute('data-opportunity-id', 'timed-opportunity');
-      expect(screen.getByTestId('chessground-board')).toHaveAttribute('aria-busy', 'true');
+      expect(screen.queryByTestId('chessground-board')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('complete-critical-review'));
     } else {
       expect(screen.queryByTestId('coach-question-fixture')).not.toBeInTheDocument();
       expect(screen.getByTestId('chessground-board')).toHaveAttribute('aria-busy', 'false');
     }
+    expect(screen.getByTestId('chessground-board-san-move-list')).toHaveTextContent(canonicalVersion === 6 ? 'e5' : 'Nc6');
     expect(ApiClient.makePlaySessionMove).toHaveBeenCalledExactlyOnceWith(timedSession.id, {
       move: 'e2e4', expected_clock_version: 4, ...(protectedMove ? { expected_generation: 7 } : {}),
     });
@@ -1166,14 +1167,15 @@ describe('PlayScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open saved position' }));
     expect(screen.queryByTestId('coach-question-fixture')).not.toBeInTheDocument();
     await act(async () => { canonical.resolve(after); });
-    expect(screen.getByTestId('chessground-board-san-move-list')).toHaveTextContent(canonicalVersion === 6 ? 'e5' : 'Nc6');
     if (canonicalVersion === 6) {
       expect(screen.getByTestId('coach-question-fixture')).toHaveAttribute('data-opportunity-id', 'post-owner-fenced');
-      expect(screen.getByTestId('chessground-board')).toHaveAttribute('aria-busy', 'true');
+      expect(screen.queryByTestId('chessground-board')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('complete-critical-review'));
     } else {
       expect(screen.queryByTestId('coach-question-fixture')).not.toBeInTheDocument();
       expect(screen.getByTestId('chessground-board')).toHaveAttribute('aria-busy', 'false');
     }
+    expect(screen.getByTestId('chessground-board-san-move-list')).toHaveTextContent(canonicalVersion === 6 ? 'e5' : 'Nc6');
     expect(ApiClient.getPlaySession).toHaveBeenCalledTimes(2);
     expect(ApiClient.makePlaySessionMove).toHaveBeenCalledExactlyOnceWith(timedSession.id, {
       move: 'e2e4', expected_clock_version: 4, ...(protectedMove ? { expected_generation: 7 } : {}),
@@ -3071,14 +3073,8 @@ describe('PlayScreen', () => {
 
     render(<PlayScreen />);
 
-    await waitFor(() => {
-      expect(screen.getByTestId('coach-question-fixture')).toBeInTheDocument();
-      expect(chessgroundMock.set).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          movable: expect.objectContaining({ color: undefined, dests: undefined }),
-        }),
-      );
-    });
+    expect(await screen.findByTestId('coach-question-fixture')).toBeVisible();
+    expect(screen.queryByTestId('chessground-board')).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('complete-critical-review'));
     expect(chessgroundMock.set).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -3287,11 +3283,7 @@ describe('PlayScreen', () => {
       'data-study-session-id',
       'study-123',
     );
-    expect(chessgroundMock.set).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        movable: expect.objectContaining({ color: undefined, dests: undefined }),
-      }),
-    );
+    expect(screen.queryByTestId('chessground-board')).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('complete-critical-review'));
     expect(chessgroundMock.set).toHaveBeenLastCalledWith(
       expect.objectContaining({

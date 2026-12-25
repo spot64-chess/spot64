@@ -147,11 +147,14 @@ for (const [name, path] of SCREENS) {
 
 test('review retry', async ({ page, data }) => {
   await signIn(page, data.player);
-  await page.goto('/games/' + data.games[0] + '/analysis');
+  await page.goto(`/games/${data.games[0]}/analysis?ply=25`);
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(page.locator('main cg-board')).toHaveCount(1);
   const problems = [...await motion(page), ...await lowContrast(page), ...await keyboard(page)];
   expect(problems).toEqual([]);
+  await page.getByRole('button', { name: 'Show answer', exact: true }).press('Enter');
+  await expect(page.getByTestId('mistake')).toBeVisible();
+  expect([...await motion(page), ...await lowContrast(page), ...await keyboard(page)]).toEqual([]);
 });
 
 test('settings board choices return keyboard focus', async ({ page, data }) => {

@@ -199,6 +199,9 @@ test.describe('play', () => {
     await movePiece(page, page.getByTestId('chessground-board'), 'e2', 'e4');
     await expect(page.getByTestId('critical-moment-review')).toBeVisible();
     await photograph(page, info, 'play-coach-review');
+    await button(page, 'Show answer').click();
+    await expect(page.getByTestId('explanation')).toBeVisible();
+    await photograph(page, info, 'play-coach-answer');
   });
 });
 
@@ -233,6 +236,9 @@ test.describe('review and analysis', () => {
     await retry.click();
     await expect(page.getByRole('region', { name: /^Retry \d/ })).toBeVisible();
     await photograph(page, info, 'review-retry');
+    await button(page, 'Show answer').click();
+    await expect(page.getByTestId('mistake')).toBeVisible();
+    await photograph(page, info, 'review-retry-answer');
   });
 
   test('review-only-move', async ({ page, data }, info) => {
@@ -294,6 +300,9 @@ test.describe('review and analysis', () => {
     await page.getByTestId('lessons-list').getByRole('button', { name: 'Review' }).first().click();
     await expect(page.getByRole('region', { name: 'Imported game lesson' })).toBeVisible();
     await photograph(page, info, 'import-lesson');
+    await button(page, 'Show answer').click();
+    await expect(page.getByTestId('explanation')).toBeVisible();
+    await photograph(page, info, 'import-lesson-answer');
   });
 });
 
@@ -347,6 +356,10 @@ test.describe('training and puzzles', () => {
     await page.getByRole('radio', { name: 'Your mistakes' }).check();
     await expect(page.getByRole('region', { name: 'Your mistakes' }).or(page.getByRole('heading', { name: 'Your mistakes' })).first()).toBeVisible();
     await photograph(page, info, 'puzzles-mistakes');
+    await page.getByRole('button', { name: /^Retry move / }).first().click();
+    await button(page, 'Show answer').click();
+    await expect(page.getByTestId('explanation')).toBeVisible();
+    await photograph(page, info, 'puzzles-mistake-answer');
   });
 });
 
