@@ -189,6 +189,6 @@ for (const viewport of [{ width: 740, height: 360 }, { width: 900, height: 600 }
     expect(bounds.height).toBeLessThanOrEqual(viewport.height - clearance - 32);
     expect(Math.abs(bounds.width - bounds.height)).toBeLessThanOrEqual(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    if (viewport.width < 768) await expect(page.locator('.app-header .board-title')).toHaveText('Puzzles');
+    if (viewport.width < 768) await expect(page.getByRole('heading', { name: 'Puzzles', level: 1 })).toBeVisible();
   });
 }
