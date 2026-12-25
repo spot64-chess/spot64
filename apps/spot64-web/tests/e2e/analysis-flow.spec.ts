@@ -571,3 +571,22 @@ for (const retry of ['open', 'closed'] as const) {
     expect(covered).toEqual({ name: expect.any(String), covered: false });
   });
 }
+
+test('a mistake’s dot and the current move keep their colours under the pointer', async ({ page }) => {
+  const gameId = '00000000-0000-0000-0000-000000000001';
+  const review = makeGameReview({ game_id: gameId });
+  review.moves[4].band = 'mistake';
+  await page.route(`**/v1/games/${gameId}/review`, route => route.fulfill({ json: review }));
+  await page.route(`**/v1/games/${gameId}/analysis-status`, route => route.fulfill({ json: { status: 'completed' } }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/games/${gameId}/analysis?ply=3`);
+  const colour = (id: string) => page.getByTestId(id).evaluate(element => getComputedStyle(element).backgroundColor);
+  await page.mouse.move(0, 0);
+  for (const id of ['review-graph-ply-5', 'review-move-3']) {
+    await expect(page.getByTestId(id)).toBeVisible();
+    const before = await colour(id);
+    await page.getByTestId(id).hover();
+    await page.waitForTimeout(300); // Longer than any transition.
+    expect(await colour(id)).toBe(before);
+  }
+});
