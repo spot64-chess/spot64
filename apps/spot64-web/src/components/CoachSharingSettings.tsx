@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ApiClient, getActivePlayerId } from '../api/client';
 import type { SharedCoachRead } from '../api/types';
 import { isDesktop, saveCoachPacket } from '../platform';
-import { Button, Field, ListRow, Panel, StatusLine } from './Primitives';
+import { Button, Field, ListRow, LoadingLine, Panel, StatusLine } from './Primitives';
 
 function readPlayer(): string | null {
   try { return getActivePlayerId(); } catch { return null; }
@@ -84,7 +84,7 @@ function CoachPacketDownload({ playerId }: { playerId: string }) {
     <Button onClick={() => void downloadPacket()} disabled={downloading}>
       {downloading ? 'Preparing…' : 'Download for your coach'}
     </Button>
-    {downloading ? <StatusLine>Preparing your download…</StatusLine> : null}
+    {downloading ? <LoadingLine>Preparing your download…</LoadingLine> : null}
     {downloadError ? <StatusLine kind="error">Coach packet unavailable: {downloadError}</StatusLine> : null}
   </>;
 }
@@ -183,7 +183,7 @@ function PlayerCoachSharing({ playerId }: { playerId: string }) {
       <Button type="submit" variant="primary" disabled={busy}>Share</Button>
     </form>
     <h3 id={listHeadingId} ref={listHeading} tabIndex={-1}>Coaches you share with</h3>
-    {loading ? <StatusLine>Loading coaches…</StatusLine> : null}
+    {loading ? <LoadingLine>Loading coaches…</LoadingLine> : null}
     {loadError ? <>
       <StatusLine kind="error">{loadError}</StatusLine>
       <Button disabled={pending} onClick={() => refresh()}>Try again</Button>

@@ -20,7 +20,7 @@ import { NotationFrame, NotationPane } from './NotationPane';
 import { evaluationLabel, evaluationVerdict, finishedProbability, lineProbability } from './evaluation';
 import { evaluationError, useEngine, type Evaluation } from './useEngine';
 import { useLineKeys } from './useLineKeys';
-import { Button, Field, Panel } from './Primitives';
+import { Button, Field, LoadingLine, Panel } from './Primitives';
 import './WorkingScreens.css';
 import './AnalysisScreen.css';
 
@@ -300,7 +300,8 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
           <p id="analysis-fen-note" className="analysis-fen__note">Loading a position starts a new analysis and replaces these moves.</p>
         </section>
         {error && <p role="alert">{error}</p>}
-        <p role="status" className="analysis-status">{loading ? 'Loading...' : status}</p>
+        <p role="status" className="analysis-status">{status}</p>
+        {loading && <LoadingLine>Loading position…</LoadingLine>}
       </>} />
   </div>;
 }

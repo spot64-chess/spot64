@@ -25,7 +25,7 @@ import { exactResultWords, exactReviewDisagreement, skillLabel } from '../labels
 import { gamePlayers } from './gameLabel';
 import { GameDeletionDialog } from './GameDeletionDialog';
 import './OwnedGameReview.css';
-import { Panel } from './Primitives';
+import { LoadingLine, Panel } from './Primitives';
 import { mistakeName, ProvisionalNote } from './provisional';
 import './WorkingScreens.css';
 import './AnalysisScreen.css';
@@ -323,14 +323,15 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
       </div>
       {!deleted && busy !== 'load' && <button type="button" onClick={refresh} disabled={busy !== null}>Refresh review</button>}
       {!deleted && (review || status) && <button type="button" disabled={busy !== null} onClick={() => void requestDeletion()}>
-        {busy === 'delete-title' ? 'Loading game…' : 'Delete game…'}
+        Delete game…
       </button>}
+      {busy === 'delete-title' && <LoadingLine>Loading game…</LoadingLine>}
     </header>
     {deleted ? <p role="status">Game deleted.</p> : null}
     {deleteTitle ? <GameDeletionDialog title="Delete game?" description={deleteTitle} onClose={() => setDeleteTitle(null)}
       onDelete={() => ApiClient.deleteGame(gameId)} onDeleted={result => finishDeletion(result.deleted_game_ids)} /> : null}
     {error && <p role="alert">{error}</p>}
-    {busy === 'load' && <p role="status">Loading...</p>}
+    {busy === 'load' && <LoadingLine>Loading…</LoadingLine>}
     {status?.status === 'not_analysed' && <>
       <p data-testid="analysis-not-analysed">This game has not been analysed yet.</p>
       {(review === null || review.owner_color !== null) && <button className="btn btn--primary" type="button" data-testid="start-analysis" onClick={startAnalysis} disabled={busy !== null}>Analyse game</button>}

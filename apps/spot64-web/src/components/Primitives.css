@@ -327,31 +327,47 @@ p.ui-status[role='alert'] {
   filter: drop-shadow(0 4px 5px var(--wood-edge));
 }
 
-/* Loading: a light goes from square to square. */
+/* Waiting: nothing for a second, then a thin bar. The same bar runs under the bot's name while it thinks. */
 .ui-loading {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  min-height: 64px;
+  --wait-shown-after: 1s;
+  width: 100%;
+  max-width: 240px;
   margin: 0;
-  color: var(--muted);
+  padding-block: var(--space-3);
 }
 
-.ui-loading::before {
+/* A wait inside something already on screen moves nothing. */
+:is(.analysis-header, .player-setup) { position: relative; }
+:is(.analysis-header, .player-setup) > .ui-loading { position: absolute; inset-block-end: 2px; padding: 0; }
+
+.ui-loading::before,
+.play-strip[data-thinking]::after {
   content: '';
-  flex: none;
-  width: 80px;
-  height: 20px;
+  display: block;
+  height: 3px;
   border-radius: 2px;
   background:
-    linear-gradient(var(--brass-2), var(--brass-2)) 0 0 / 20px 100% no-repeat,
-    repeating-linear-gradient(90deg, var(--maple) 0 20px, var(--walnut) 20px 40px);
-  box-shadow: 0 0 0 3px var(--walnut-2), 0 0 0 4px var(--brass), var(--shadow);
-  animation: ui-loading-step 1.6s steps(4) infinite;
+    linear-gradient(var(--brass), var(--brass)) -70% 0 / 40% 100% no-repeat,
+    var(--line);
+  opacity: 0;
+  animation: ui-wait-show 0s var(--wait-shown-after) forwards, ui-wait-run 1.2s linear infinite;
 }
 
-@keyframes ui-loading-step {
-  to { background-position: 80px 0, 0 0; }
+@keyframes ui-wait-show {
+  to { opacity: 1; }
+}
+
+@keyframes ui-wait-run {
+  from { background-position: -70% 0; }
+  to { background-position: 170% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-loading::before,
+  .play-strip[data-thinking]::after {
+    background: var(--brass);
+    animation: ui-wait-show 0s var(--wait-shown-after) forwards !important;
+  }
 }
 
 /* An error: a mahogany edge and a mark. A whole panel that is an alert keeps its own look. */

@@ -7,7 +7,7 @@ import { AppLink } from './AppLink';
 import { PatternCard } from './PatternCard';
 import { utcText } from './dateText';
 import { movePath } from './moveLabel';
-import { Panel, ProgressBar } from './Primitives';
+import { LoadingLine, Panel, ProgressBar } from './Primitives';
 import { Rules } from './Study';
 import './HabitPanel.css';
 
@@ -169,7 +169,7 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
         {(error || streakError) ? <button disabled={pending} onClick={() => setRequest(value => value + 1)}>Retry daily goal and progress</button> : null}
       </div> : null}
       {message ? <p role="status" tabIndex={-1} ref={messageRef}>{message}</p> : null}
-      {!summary && !error ? <p role="status">Loading daily goal…</p> : null}
+      {!summary && !error ? <LoadingLine>Loading daily goal…</LoadingLine> : null}
       {summary ? <>
         {today ? <>
           <ProgressBar label="Today's solves" value={summary.qualifying_solves} max={summary.goal} valueText={`${summary.qualifying_solves} of ${summary.goal}`} />
@@ -219,7 +219,7 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
       {today ? <>
         <h3>Puzzle solve streak (separate)</h3>
         {streak ? <p>{streak.current} in a row (best {streak.best}).{streak.reset_reason ? ` Reset reason: ${streak.reset_reason}.` : ''}</p>
-          : !streakError ? <p role="status">Loading puzzle solve streak…</p> : null}
+          : !streakError ? <LoadingLine>Loading puzzle solve streak…</LoadingLine> : null}
         <p>This counts consecutive puzzles solved, not days of practice.</p>
       </> : null}
     </Panel> : null;

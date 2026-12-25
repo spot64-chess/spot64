@@ -5,7 +5,7 @@ import { apiBase, apiFetch, choosePuzzleFile, isDesktop } from '../platform';
 import { ApiClient, requestFailure } from '../api/client';
 import type { PuzzleImportStart, PuzzleImportState } from '../api/types';
 import { readProgress } from '../api/progress';
-import { Button, Panel, ProgressBar, StatusLine } from './Primitives';
+import { Button, LoadingLine, Panel, ProgressBar, StatusLine } from './Primitives';
 import { Rules } from './Study';
 
 const idle: PuzzleImportState = { revision: 0, status: 'idle', phase: null, done: 0, total: null, unit: 'puzzles', bytes_per_second: null, error: null, summary: null };
@@ -142,7 +142,7 @@ function BrowserPuzzleLibrary() {
     return () => { current = false; };
   }, [attempt]);
   return <>
-    {count === 'loading' ? <StatusLine>Checking the puzzle library…</StatusLine>
+    {count === 'loading' ? <LoadingLine>Checking the puzzle library…</LoadingLine>
       : count === 'error' ? <>
         <p role="alert">Could not check the puzzle library.</p>
         <Button onClick={() => { setCount('loading'); setAttempt(value => value + 1); }}>Try again</Button>

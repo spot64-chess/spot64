@@ -324,6 +324,7 @@ describe('PlayScreen', () => {
     vi.mocked(ApiClient.getPlaySession).mockResolvedValue(timedSession);
     vi.mocked(ApiClient.getGame).mockResolvedValue(timedGame);
     render(<PlayScreen />);
+    await screen.findByTestId('start-btn');
     expect(screen.getByRole('combobox', { name: 'Time control' })).toHaveValue('0');
     expect(Array.from(screen.getByRole('combobox', { name: 'Time control' }).children).map(option => option.textContent))
       .toEqual(['Untimed', '1+0', '3+2', '5+0', '10+5']);
@@ -410,6 +411,7 @@ describe('PlayScreen', () => {
     }
     vi.mocked(ApiClient.resumePlaySessionOpponentMove).mockReturnValue(opponent.promise);
     render(<PlayScreen />);
+    await screen.findByTestId('start-btn');
     fireEvent.change(screen.getByTestId('player-color-select'), { target: { value: 'black' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Time control' }), { target: { value: '2' } });
     await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
@@ -2014,6 +2016,28 @@ describe('PlayScreen', () => {
     expect(ApiClient.setPlayerBotChoice).toHaveBeenCalledTimes(1);
   });
 
+  it('says that it waits while the bot choice loads and while it is saved', async () => {
+    localStorage.setItem('spot64_player_id', 'test-player');
+    let load!: () => void;
+    vi.mocked(ApiClient.getPlayerOnboarding).mockReturnValueOnce(new Promise(resolve => { load = () => resolve(onboardingFixture); }));
+    render(<PlayScreen />);
+    await act(async () => {});
+    expect(screen.getByText('Loading your opponent…').closest('[role="status"]')).toBeInTheDocument();
+    expect(screen.queryByTestId('start-btn')).not.toBeInTheDocument();
+    await act(async () => load());
+    expect(screen.getByTestId('start-btn')).toBeEnabled();
+    expect(screen.queryByText('Loading your opponent…')).not.toBeInTheDocument();
+
+    let save!: () => void;
+    vi.mocked(ApiClient.setPlayerBotChoice).mockReturnValueOnce(new Promise(resolve => {
+      save = () => resolve({ ...onboardingFixture, manual_bot_level: 8, preferred_bot_level: 8 });
+    }));
+    fireEvent.change(screen.getByTestId('bot-level-select'), { target: { value: '8' } });
+    expect(screen.getByText('Saving your bot choice…').closest('[role="status"]')).toBeInTheDocument();
+    await act(async () => save());
+    expect(screen.queryByText('Saving your bot choice…')).not.toBeInTheDocument();
+  });
+
   it('does not start with a guessed default when the saved bot choice cannot load', async () => {
     localStorage.setItem('spot64_player_id', 'test-player');
     vi.mocked(ApiClient.getPlayerOnboarding).mockRejectedValueOnce(new Error('Offline'));
@@ -2365,6 +2389,7 @@ describe('PlayScreen', () => {
     }));
 
     render(<PlayScreen />);
+    await screen.findByTestId('start-btn');
     fireEvent.change(screen.getByTestId('player-id-input'), { target: { value: 'test-player' } });
     await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
     fireEvent.click(screen.getByTestId('start-btn'));
@@ -3272,6 +3297,7 @@ describe('PlayScreen', () => {
     }));
 
     render(<PlayScreen />);
+    await screen.findByTestId('start-btn');
     fireEvent.click(screen.getByTestId('coach-mode-toggle'));
     fireEvent.click(screen.getByTestId('start-btn'));
     await screen.findByTestId('session-info');
@@ -3328,6 +3354,7 @@ describe('PlayScreen', () => {
     }));
 
     render(<PlayScreen />);
+    await screen.findByTestId('start-btn');
     fireEvent.click(screen.getByTestId('coach-mode-toggle'));
     fireEvent.click(screen.getByTestId('start-btn'));
     await waitFor(() => expect(chessgroundMock.after).toBeDefined());
@@ -3358,6 +3385,7 @@ describe('PlayScreen', () => {
     }));
 
     render(<PlayScreen />);
+    await screen.findByTestId('start-btn');
     fireEvent.click(screen.getByTestId('start-btn'));
     await screen.findByTestId('session-info');
     await waitFor(() => expect(chessgroundMock.after).toBeDefined());
@@ -3391,6 +3419,7 @@ describe('PlayScreen', () => {
     vi.mocked(ensurePlayerAuthorization).mockRejectedValueOnce(new Error('Network Error'));
 
     render(<PlayScreen />);
+    await screen.findByTestId('start-btn');
     fireEvent.change(screen.getByTestId('player-id-input'), { target: { value: 'test-player' } });
     await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
     fireEvent.click(screen.getByTestId('start-btn'));
@@ -3425,6 +3454,7 @@ describe('PlayScreen', () => {
     vi.mocked(ApiClient.createPlaySession).mockResolvedValue(playSessionFixture({ id: 'random-start', player_id: 'test-player',
       opponent_config: {}, player_color: 'black', opponent_move: 'd2d4', status: 'active', coach_mode: false, assistance_modes: [] }));
     render(<PlayScreen />);
+    await screen.findByTestId('start-btn');
     fireEvent.change(screen.getByTestId('player-id-input'), { target: { value: 'test-player' } });
     fireEvent.change(screen.getByTestId('player-color-select'), { target: { value: 'random' } });
     await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());

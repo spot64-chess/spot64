@@ -175,7 +175,7 @@ export function GamesListScreen({ onOpenGame, onImportGames, onGamesDeleted }: G
   return (
     <section className="working-screen games-screen" data-testid="games-list-screen">
       <header><h1>Your games</h1></header>
-      {loading && games.length === 0 && <LoadingLine>Loading games...</LoadingLine>}
+      {loading && games.length === 0 && <LoadingLine>Loading games…</LoadingLine>}
       {error && <div className="error" role="alert"><p>{error}</p>{games.length > 0 && nextCursor ? <Button onClick={() => void loadGames(nextCursor)}>Retry</Button> : null}</div>}
       {!loading && !error && games.length === 0 && (
         <EmptyState title="No games yet" action={<Button variant="primary" onClick={onImportGames}>Import games by username</Button>}>
@@ -205,7 +205,7 @@ export function GamesListScreen({ onOpenGame, onImportGames, onGamesDeleted }: G
             {variants.map(variant => <option key={variant} value={variant}>{variantLabel(variant)}</option>)}
           </select></label> : null}
           {needsAll ? <Button onClick={() => { setSelected(new Set()); setFilter(NO_FILTER); setOrder(DEFAULT_ORDER); setLimit(CHUNK); }}>Clear</Button> : null}
-          <p role="status" className="games-tools__count">{count}{loading ? ' · loading…' : ''}</p>
+          <p role="status" className="games-tools__count">{count}</p>
         </div>
         <div className="games-selection">
           <Button disabled={selectable.length === 0 || (filtered && (loading || nextCursor !== null))} onClick={selectAll}>
@@ -230,6 +230,7 @@ export function GamesListScreen({ onOpenGame, onImportGames, onGamesDeleted }: G
         </div>
         {shown.length > limit ? <Button onClick={() => setLimit(value => value + CHUNK)}>Show {Math.min(CHUNK, shown.length - limit)} more of {shown.length}</Button>
           : nextCursor && !needsAll ? <Button disabled={loading} onClick={() => { setLimit(value => value + CHUNK); void loadGames(nextCursor); }}>Load more games</Button> : null}
+        {loading && <LoadingLine>Loading more games…</LoadingLine>}
       </>}
       {deletedCount > 0 ? <p role="status">{deletedCount} {deletedCount === 1 ? 'game' : 'games'} deleted.</p> : null}
       {deleting ? <GameDeletionDialog

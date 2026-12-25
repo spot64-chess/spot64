@@ -6,7 +6,7 @@ import { ApiClient, getActivePlayerId } from '../api/client';
 import { DECLARED_LEVEL_LABELS } from './OnboardingCard';
 import { StrengthSummary } from './StrengthSummary';
 import { HabitPanel } from './HabitPanel';
-import { Panel } from './Primitives';
+import { LoadingLine, Panel } from './Primitives';
 import { MeterTable, Rules } from './Study';
 import { PatternRecurrencePanel, usePatternRecurrence, type RecurrenceSource } from './PatternRecurrencePanel';
 import { OtherSkills } from './MistakeCounts';
@@ -31,10 +31,10 @@ function SkillsPanel({ progress, error, onRetry, source, onNavigate }: {
   const rates = source.report?.mistake_rates;
   return <Panel title="Your skills" className="profile-skills">
     {source.error ? <div role="alert"><p>Mistakes unavailable: {source.error}</p><button onClick={source.refresh}>Try again</button></div>
-      : !rates ? <p className="ui-loading" role="status">Loading your mistakes…</p>
+      : !rates ? <LoadingLine>Loading your mistakes…</LoadingLine>
         : <MistakeRates report={rates} onNavigate={onNavigate} />}
     {error ? <div role="alert" data-testid="profile-error"><p>Skills unavailable: {error}</p><button onClick={onRetry}>Try again</button></div>
-      : !progress ? <p className="ui-loading" role="status">Loading your skills…</p>
+      : !progress ? <LoadingLine>Loading your skills…</LoadingLine>
         : rates ? <OtherSkills skills={progress.skills} counted={rates.rates.filter(rate => rate.occurrences > 0).map(rate => rate.code)} /> : null}
   </Panel>;
 }
@@ -59,7 +59,7 @@ function AccuracyTable({ title, column, figures }: { title: string; column: stri
 function InsightsPanel({ insights, error, onRetry }: { insights: ProfileInsightsRead | null; error: ReactNode | null; onRetry: () => void }) {
   return <Panel title="Accuracy in your games">
     {error ? <div role="alert"><p>Accuracy unavailable: {error}</p><button onClick={onRetry}>Try again</button></div>
-      : !insights ? <p role="status">Loading accuracy…</p>
+      : !insights ? <LoadingLine>Loading accuracy…</LoadingLine>
         : insights.overall.eligible_moves === 0 ? <p>No analysed moves yet. Analyse a game to see your accuracy.</p>
           : <>
             <p className="profile-headline">{insights.overall.accuracy === null ? 'Not enough analysed moves yet for an overall figure.'
@@ -204,13 +204,13 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (path: string) => v
         {patternsError ? <Panel id="recurring-pattern" title="Recurring pattern"><div role="alert"><p>Patterns unavailable: {patternsError}</p>
           <button onClick={() => setPatternsRequest(value => value + 1)}>Try again</button></div></Panel>
           : patterns ? <HabitPanel playerId={playerId} patterns={patterns} onNavigate={onNavigate} />
-            : <Panel id="recurring-pattern" title="Recurring pattern"><p role="status">Loading patterns…</p></Panel>}
+            : <Panel id="recurring-pattern" title="Recurring pattern"><LoadingLine>Loading patterns…</LoadingLine></Panel>}
         <Panel title="Your ratings">
           {strengthError ? <div role="alert"><p>Ratings unavailable: {strengthError}</p><button onClick={refreshStrength}>Try again</button></div>
             : strength ? <>
               <LevelLine strength={strength} onChange={refreshStrength} />
               <StrengthSummary strength={strength} />
-            </> : <p role="status">Loading ratings…</p>}
+            </> : <LoadingLine>Loading ratings…</LoadingLine>}
         </Panel>
         <InsightsPanel insights={insights} error={insightsError} onRetry={() => setInsightsRequest(value => value + 1)} />
       </section>

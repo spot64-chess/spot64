@@ -9,7 +9,7 @@ import { OnboardingCard } from './OnboardingCard';
 import { latestGameLabel, resultText } from './gameLabel';
 import { PieceMark } from './PieceMark';
 import { CardRow, Column } from './Layout';
-import { Button, Panel } from './Primitives';
+import { Button, LoadingLine, Panel } from './Primitives';
 import { mistakeName, ProvisionalNote } from './provisional';
 import { FeltPlate, Rules, type Figure } from './Study';
 import { seenIn, tooFewGames } from './recentMistakes';
@@ -107,7 +107,7 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
             <button onClick={() => { setError(null); setRequest(value => value + 1); }}>Try again</button>
           </div>
         </>
-      ) : !data ? <p className="ui-loading" role="status">Loading your study table…</p> : (
+      ) : !data ? <LoadingLine>Loading your study table…</LoadingLine> : (
         <CardRow className="today-panels" data-paired-progress={pairedProgress}>
           {data.onboarding && (data.onboarding.status === 'pending' || data.onboarding.status === 'in_progress')
             ? <OnboardingCard initialRecord={data.onboarding} onNavigate={onNavigate} onChange={updateOnboarding} /> : null}

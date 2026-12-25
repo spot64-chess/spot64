@@ -5,7 +5,7 @@ import { ApiClient, DuplicateGameError, ensurePlayerAuthorization, getOrCreatePl
 import type { GameLearningSessionRead, LessonSpec, OnlineGameImportResponse, OnlineGameSource } from '../api/types';
 import { CriticalMomentReview } from './CriticalMomentReview';
 import { skillLabel } from '../labels';
-import { Button, Panel } from './Primitives';
+import { Button, LoadingLine, Panel } from './Primitives';
 import { mistakeName, ProvisionalNote } from './provisional';
 import './PgnImportScreen.css';
 import { variantLabel } from '../variants';
@@ -217,7 +217,7 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
             <Button variant="primary" type="submit" disabled={onlinePending}>{onlinePending ? 'Importing online games…' : 'Import online games'}</Button>
           </fieldset>
         </form>
-        {onlinePending && <p role="status">Fetching public games and queuing analysis…</p>}
+        {onlinePending && <LoadingLine>Fetching public games and queuing analysis…</LoadingLine>}
         {onlineError && <p className="error" role="alert">{onlineError}</p>}
         {onlineResult && (
           <>

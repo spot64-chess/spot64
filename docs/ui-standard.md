@@ -69,7 +69,8 @@ A new page or a page you rework uses these instead of its own grid. Review asks 
 
 ## Empty and loading states
 
-- **Loading** is one line that names what is loading: `LoadingLine` from `src/components/Primitives.tsx` ("Loading lesson packs…").
+- **Loading** says nothing for a second, then shows a thin bar where the content will appear: `LoadingLine` from `src/components/Primitives.tsx`. Its words ("Loading lesson packs…") are for screen readers only. A job the player started, such as a download, shows how far it is (`ProgressBar`).
+- **Opening a screen** shows the screen, not a wait: `src/App.tsx` fetches every screen's code after the first one has drawn. A new screen joins its `SCREENS` list.
 - **Nothing yet** is one line that says what will appear and how to get there, with the link or button that does it. It is not a set of empty panels, empty tables or several blocks that each say "nothing yet". [#81](https://github.com/spot64-chess/spot64/issues/81) brings Profile's **Before and after practice** to this: "Practise a recurring pattern to see whether it shows up less in your games.", with a link to practise.
 - **Not enough data yet** is one line per item with its progress, such as #81's "Before: 3 of 3 games · After: 1 of 3 games".
 - A screen with nothing to show at all (no games yet) uses `EmptyState` with one action.

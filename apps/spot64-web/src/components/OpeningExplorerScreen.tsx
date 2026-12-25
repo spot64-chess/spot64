@@ -5,7 +5,7 @@ import type { OpeningFamilyRead } from '../api/types';
 import { CoachBoard } from './CoachBoard';
 import { BoardWithPanel } from './Layout';
 import { resolveMove } from './moveEntry';
-import { Button } from './Primitives';
+import { Button, LoadingLine } from './Primitives';
 import './Study.css';
 import './WorkingScreens.css';
 
@@ -136,7 +136,7 @@ export function OpeningExplorerScreen() {
       }>
         <section className="working-controls__section">
           <h2>Families</h2>
-          {families === null && error === null && <p role="status">Loading openings…</p>}
+          {families === null && error === null && <LoadingLine>Loading openings…</LoadingLine>}
           {offline && <p role="status">Not connected: these are the openings from your last visit. Missions are checked when you are connected again.</p>}
           {error && <p role="alert">{error}</p>}
           {(offline || families === null && error !== null) && <Button onClick={() => void retryLoad()}>Try again</Button>}
@@ -162,7 +162,7 @@ export function OpeningExplorerScreen() {
                   {missionResults[mission.id] === false ? <p role="status">Not yet: {mission.description}</p> : <>
                     <p>{mission.description}</p>
                     {missionResults[mission.id] === true && <p role="status">Mission met.</p>}
-                    {missionResults[mission.id] === undefined && error === null && <p role="status">Checking mission…</p>}
+                    {missionResults[mission.id] === undefined && error === null && <LoadingLine>Checking mission…</LoadingLine>}
                   </>}
                 </li>
               ))}

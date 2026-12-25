@@ -14,7 +14,7 @@ import { openBoardAnchor } from './useBoardFit';
 import './PuzzlesScreen.css';
 import { skillLabel } from '../labels';
 import { Column } from './Layout';
-import { Button, Panel } from './Primitives';
+import { Button, LoadingLine, Panel } from './Primitives';
 import { mistakeName, ProvisionalNote } from './provisional';
 import { FeltPlate } from './Study';
 import { themeGroups, themeLabel } from './puzzleThemes';
@@ -52,7 +52,7 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
   const [catalog, setCatalog] = useState<PuzzleStartRead | null>(null);
   const [pending, setPending] = useState(true);
   const [error, setError] = useState<{ content: ReactNode; retry: () => Promise<void> } | null>(null);
-  const [notice, setNotice] = useState<string | PuzzleConflictError>('Loading puzzle…');
+  const [notice, setNotice] = useState<string | PuzzleConflictError>('');
   const [needsRefresh, setNeedsRefresh] = useState(false);
   const [mode, setMode] = useState<PuzzleMode | 'mistakes'>('daily');
   const [theme, setTheme] = useState('');
@@ -260,7 +260,6 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
   const exhaustedMode = !run && catalog?.status === 'exhausted';
   const noticeText = typeof notice === 'string' ? notice : `${errorWords(notice, 'update the puzzle')} Latest puzzle state loaded; your action was not replayed.`;
   const progressMessages = [
-    pending ? 'Loading puzzle state…' : '',
     noticeText,
     showRun && active ? remaining(Math.max(0, run.maximum_wrong_attempts - run.wrong_attempts), 'wrong attempt') : '',
     showRun && run.state === 'abandoned' ? `You gave up this puzzle.${run.rated ? ' It counts as a loss for your puzzle rating.' : run.mode === 'streak' ? ' Your streak starts again.' : ''}` : '',
@@ -281,8 +280,14 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
     <summary>Solve streak rules</summary>
     <p>Each Solve streak puzzle you solve without a hint adds one. A hint, three wrong moves or giving up ends the streak; a wrong move before the third does not. Daily and Theme puzzles do not change it.</p>
   </details> : null;
-  return <Column className="puzzles-screen" aria-labelledby="puzzles-title" aria-busy={pending}>
+  // Until the first answer, nothing says which of the panels below belongs on the page.
+  const heading = <header className="puzzles-heading">
     <h1 id="puzzles-title">Puzzles</h1>
+    {pending ? <LoadingLine>Loading puzzles…</LoadingLine> : null}
+  </header>;
+  if (pending && !catalog && !error) return <Column className="puzzles-screen" aria-labelledby="puzzles-title" aria-busy="true">{heading}</Column>;
+  return <Column className="puzzles-screen" aria-labelledby="puzzles-title" aria-busy={pending}>
+    {heading}
     <div className="visually-hidden" role="status" aria-label="Puzzle progress" aria-live="polite">{progressMessages.length ? `Puzzle progress: ${progressMessages.join(' ')}` : ''}</div>
     {showRun || libraryShown ? null : <p>Find the best move in positions from real games. Your opponent’s last move is marked on the board.</p>}
     <Panel className={`puzzles-setup working-controls${showRun || (mode === 'mistakes' && !pending && !error) ? ' puzzles-setup--running' : ''}`} aria-label="Puzzle controls">

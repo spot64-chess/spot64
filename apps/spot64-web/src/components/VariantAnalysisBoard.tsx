@@ -8,7 +8,7 @@ import { ApiClient, EngineUnavailableError, ensurePlayerAuthorization, getOrCrea
 import type { PositionAnalysisLine, VariantName, VariantPositionRead } from '../api/types';
 import { VARIANT_NAMES } from '../variants';
 import { codeWords } from '../labels';
-import { Button, Field, Panel } from './Primitives';
+import { Button, Field, LoadingLine, Panel } from './Primitives';
 import 'chessground/assets/chessground.base.css';
 import './Board.css';
 import { useBoardFit } from './useBoardFit';
@@ -244,8 +244,9 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
           <Button disabled={selected >= moves.length} onClick={() => goTo(selected + 1)} title="Next" data-step="Next"><BoardIcon name="Next" /><span className="visually-hidden">Next</span></Button>
           <Button disabled={selected >= moves.length} onClick={() => goTo(moves.length)} title="Last" data-step="Last"><BoardIcon name="Last" /><span className="visually-hidden">Last</span></Button>
         </div>
+        {read === null && position.state !== 'error' && <LoadingLine>Loading position…</LoadingLine>}
         <p role="status" data-testid="variant-position-status">
-          {position.state === 'error' ? '' : read === null ? 'Loading position…'
+          {position.state === 'error' || read === null ? ''
             : read.outcome ? outcomeText(read)
               : `${read.turn === 'white' ? 'White' : 'Black'} to move.${read.check ? ' Check.' : ''}`}
         </p>

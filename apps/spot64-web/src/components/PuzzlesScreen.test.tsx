@@ -124,11 +124,24 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     expect(screen.queryByRole('link', { name: 'Get the desktop app' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Check for puzzles' })).not.toBeInTheDocument();
   });
-  it('clears loading speech when initial puzzle loading fails', async () => {
+  it('shows only the title and the bar until the first answer, and the bar again while a puzzle starts', async () => {
+    const first = deferred<PuzzleStartRead>();
+    vi.mocked(ApiClient.getActivePuzzleRun).mockReturnValueOnce(first.promise);
+    vi.mocked(ApiClient.startPuzzleRun).mockReturnValueOnce(new Promise(() => {}));
+    render(<PuzzlesScreen onNavigate={vi.fn()} />);
+    const page = screen.getByRole('heading', { level: 1, name: 'Puzzles' }).closest('section')!;
+    expect(page).toHaveTextContent(/^PuzzlesLoading puzzles…$/);
+    expect(within(page).getByRole('status')).toHaveClass('ui-loading');
+    await act(async () => { first.resolve({ status: 'ready', run: null, message: '', daily, streak }); });
+    expect(screen.queryByText('Loading puzzles…')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Start daily' }));
+    expect(screen.getByText('Loading puzzles…')).toBeInTheDocument();
+  });
+  it('shows the error and a retry when the first puzzle fails to load', async () => {
     vi.mocked(ApiClient.getActivePuzzleRun).mockRejectedValue(new Error('Puzzle service unavailable'));
     render(<PuzzlesScreen onNavigate={vi.fn()} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Puzzle service unavailable');
-    expect(screen.getByRole('status', { name: 'Puzzle progress' })).not.toHaveTextContent('Loading');
+    expect(screen.getByRole('status', { name: 'Puzzle progress' })).toBeEmptyDOMElement();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
   });
   it('still shows the solve streak from the practice modes when the daily set fails to load', async () => {

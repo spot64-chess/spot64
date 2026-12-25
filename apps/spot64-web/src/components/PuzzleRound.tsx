@@ -6,7 +6,7 @@ import { ApiClient, PuzzleConflictError } from '../api/client';
 import type { PuzzleMoveExplanationRead, PuzzleReviewRead, PuzzleRunRead, Visualization } from '../api/types';
 import { CoachBoard } from './CoachBoard';
 import { BoardWithPanel } from './Layout';
-import { Button } from './Primitives';
+import { Button, LoadingLine } from './Primitives';
 import './PuzzleRound.css';
 
 interface Attempt {
@@ -247,7 +247,7 @@ export function PuzzleRound({ run, baseline, pending, needsRefresh, next, onMove
       <Button disabled={blocked} onClick={() => void openReview(true)}>Practise again</Button>
       {solutionOpen ? null : <Button disabled={blocked} onClick={() => void openReview(false)}>Review solution</Button>}</> : null}
     </div> : null}
-    {loading ? <p role="status">Loading…</p> : null}
+    {loading ? <LoadingLine>Loading…</LoadingLine> : null}
     {error ? <p role="alert">{error}</p> : null}
     {message ? <p role="status">{message}</p> : null}
     {children}

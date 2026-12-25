@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiClient, getStoredPlayerId } from '../api/client';
-import { Button, Field, Panel, StatusLine } from './Primitives';
+import { Button, Field, LoadingLine, Panel, StatusLine } from './Primitives';
 
 function readOwner(): string | null {
   try { return getStoredPlayerId(); } catch { return null; }
@@ -76,7 +76,7 @@ function OwnerNameSettings({ playerId }: { playerId: string }) {
     <StatusLine kind="error">Could not load your display name. Check your connection and try again.</StatusLine>
     <Button onClick={() => { setLoadError(false); setLoadRequest(value => value + 1); }}>Retry</Button>
   </>;
-  if (savedName === null) return <StatusLine>Loading display name…</StatusLine>;
+  if (savedName === null) return <LoadingLine>Loading display name…</LoadingLine>;
 
   return <form className="settings-stack" onSubmit={event => { event.preventDefault(); void save(); }}>
     <Field label="Display name" type="text" autoComplete="nickname" required value={name} disabled={saving}

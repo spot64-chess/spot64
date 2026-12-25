@@ -1,7 +1,7 @@
 import { errorNotice } from './components/ErrorNotice';
 import { PuzzleImportProvider, PuzzleImportFoot } from './components/PuzzleImport';
 import { UpdatesProvider, UpdatesFoot } from './components/Updates';
-import { Component, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import './App.css';
 import type { PlaySessionRead } from './api/types';
 import { createActivePlayer, getStoredPlayerId } from './api/client';
@@ -16,26 +16,33 @@ import { BoardChromeContext, type BoardChrome } from './boardChrome';
 import { BoardIcon } from './components/BoardIcon';
 import './components/WorkingScreens.css';
 import { initializeAppearance } from './appearance';
+import { loadAhead, screen as screenOf } from './screen';
 import { DEFAULT_BOARD_APPEARANCE } from './boardAppearance';
 import { FOUNDATIONS_ROUTE } from './foundationsRoute';
 import { FOUNDATIONS_DESCRIPTION, FOUNDATIONS_TITLE } from './labels';
 
-const PlayScreen = lazy(() => import('./components/PlayScreen').then(module => ({ default: module.PlayScreen })));
-const PgnImportScreen = lazy(() => import('./components/PgnImportScreen').then(module => ({ default: module.PgnImportScreen })));
-const AnalysisScreen = lazy(() => import('./components/AnalysisScreen').then(module => ({ default: module.AnalysisScreen })));
-const FamousGameStudyScreen = lazy(() => import('./components/FamousGameStudyScreen').then(module => ({ default: module.FamousGameStudyScreen })));
-const OpeningExplorerScreen = lazy(() => import('./components/OpeningExplorerScreen').then(module => ({ default: module.OpeningExplorerScreen })));
-const RepertoireStudy = lazy(() => import('./components/RepertoireStudy').then(module => ({ default: module.RepertoireStudy })));
-const DailyTrainingScreen = lazy(() => import('./components/DailyTrainingScreen').then(module => ({ default: module.DailyTrainingScreen })));
-const ProfileScreen = lazy(() => import('./components/ProfileScreen').then(module => ({ default: module.ProfileScreen })));
-const CoachDashboardScreen = lazy(() => import('./components/CoachDashboardScreen').then(module => ({ default: module.CoachDashboardScreen })));
-const GamesListScreen = lazy(() => import('./components/GamesListScreen').then(module => ({ default: module.GamesListScreen })));
-const TodayScreen = lazy(() => import('./components/TodayScreen').then(module => ({ default: module.TodayScreen })));
-const PuzzlesScreen = lazy(() => import('./components/PuzzlesScreen').then(module => ({ default: module.PuzzlesScreen })));
-const SettingsScreen = lazy(() => import('./components/SettingsScreen').then(module => ({ default: module.SettingsScreen })));
-const StyleGuideScreen = lazy(() => import('./components/StyleGuideScreen').then(module => ({ default: module.StyleGuideScreen })));
-const LessonPacksPanel = lazy(() => import('./components/LessonPacksPanel').then(module => ({ default: module.LessonPacksPanel })));
-const FoundationsScreen = lazy(() => import('./components/FoundationsScreen').then(module => ({ default: module.FoundationsScreen })));
+const PlayScreen = screenOf(() => import('./components/PlayScreen').then(module => module.PlayScreen));
+const PgnImportScreen = screenOf(() => import('./components/PgnImportScreen').then(module => module.PgnImportScreen));
+const AnalysisScreen = screenOf(() => import('./components/AnalysisScreen').then(module => module.AnalysisScreen));
+const FamousGameStudyScreen = screenOf(() => import('./components/FamousGameStudyScreen').then(module => module.FamousGameStudyScreen));
+const OpeningExplorerScreen = screenOf(() => import('./components/OpeningExplorerScreen').then(module => module.OpeningExplorerScreen));
+const RepertoireStudy = screenOf(() => import('./components/RepertoireStudy').then(module => module.RepertoireStudy));
+const DailyTrainingScreen = screenOf(() => import('./components/DailyTrainingScreen').then(module => module.DailyTrainingScreen));
+const ProfileScreen = screenOf(() => import('./components/ProfileScreen').then(module => module.ProfileScreen));
+const CoachDashboardScreen = screenOf(() => import('./components/CoachDashboardScreen').then(module => module.CoachDashboardScreen));
+const GamesListScreen = screenOf(() => import('./components/GamesListScreen').then(module => module.GamesListScreen));
+const TodayScreen = screenOf(() => import('./components/TodayScreen').then(module => module.TodayScreen));
+const PuzzlesScreen = screenOf(() => import('./components/PuzzlesScreen').then(module => module.PuzzlesScreen));
+const SettingsScreen = screenOf(() => import('./components/SettingsScreen').then(module => module.SettingsScreen));
+const StyleGuideScreen = screenOf(() => import('./components/StyleGuideScreen').then(module => module.StyleGuideScreen));
+const LessonPacksPanel = screenOf(() => import('./components/LessonPacksPanel').then(module => module.LessonPacksPanel));
+const FoundationsScreen = screenOf(() => import('./components/FoundationsScreen').then(module => module.FoundationsScreen));
+
+/** In the order a player is likely to open them. The style guide is for contributors and waits. */
+const SCREENS = [
+  TodayScreen, PlayScreen, GamesListScreen, AnalysisScreen, DailyTrainingScreen, PuzzlesScreen, ProfileScreen, LessonPacksPanel,
+  SettingsScreen, CoachDashboardScreen, FoundationsScreen, OpeningExplorerScreen, FamousGameStudyScreen, RepertoireStudy, PgnImportScreen,
+];
 
 class RouteErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   override state = { error: null as Error | null };
@@ -244,6 +251,16 @@ function App() {
     }
   }, [pathname, drawerVisible]);
   useEffect(focusRequestedSettingsPanel, [focusRequestedSettingsPanel]);
+  // The screen the player opened comes first; the others follow once it has drawn.
+  const stopLoadingAhead = useRef<() => void>(undefined);
+  const screenReady = useCallback(() => {
+    focusRequestedSettingsPanel();
+    stopLoadingAhead.current ??= loadAhead(SCREENS);
+  }, [focusRequestedSettingsPanel]);
+  useEffect(() => () => {
+    stopLoadingAhead.current?.();
+    stopLoadingAhead.current = undefined;
+  }, []);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -539,8 +556,8 @@ function App() {
               </nav>
             ) : null}
             <RouteErrorBoundary key={pathname}>
-              <Suspense fallback={<LoadingLine>Loading screen…</LoadingLine>}>
-                <RouteReady onReady={focusRequestedSettingsPanel}>{screen}</RouteReady>
+              <Suspense fallback={<LoadingLine>Opening the screen…</LoadingLine>}>
+                <RouteReady onReady={screenReady}>{screen}</RouteReady>
               </Suspense>
             </RouteErrorBoundary>
           </>

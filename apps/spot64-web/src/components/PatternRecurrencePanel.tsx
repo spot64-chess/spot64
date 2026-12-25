@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { ApiClient } from '../api/client';
 import type { PatternRecurrenceReport, PlayerRecurrenceReport, RecurrencePeriod } from '../api/types';
 import { codeLabel } from '../labels';
-import { Panel } from './Primitives';
+import { LoadingLine, Panel } from './Primitives';
 import { mistakeName, ProvisionalNote } from './provisional';
 import { Rules } from './Study';
 
@@ -70,7 +70,7 @@ export function PatternRecurrencePanel({ source: { report, error, refresh }, pra
   return <Panel className="pattern-progress" title="Before and after practice" aria-label="Before and after practice">
     {error ? <div role="alert"><p>Pattern comparison unavailable: {error}</p>
       <button onClick={refresh}>Try again</button></div> : null}
-    {!report && !error ? <p role="status">Loading pattern comparison…</p> : null}
+    {!report && !error ? <LoadingLine>Loading pattern comparison…</LoadingLine> : null}
     {report ? <RecurrenceReportBody report={report} practice={practice} onRefresh={refresh} /> : null}
   </Panel>;
 }
@@ -84,7 +84,7 @@ export function RecurrenceReportBody({ report, forCoach = false, practice = 'non
   if (practised.length === 0) return forCoach ? <p>No recurring pattern practised yet.</p>
     : practice === 'pattern' ? <p><a href="#recurring-pattern">Practise a recurring pattern</a> to see whether it shows up less in your games.</p>
       : practice === 'none' ? <p>Once a mistake repeats in your games, practise it to see whether it shows up less.</p>
-        : practice === 'loading' ? <p role="status">Loading pattern comparison…</p>
+        : practice === 'loading' ? <LoadingLine>Loading pattern comparison…</LoadingLine>
           : <p>Practise a recurring pattern to see whether it shows up less in your games.</p>;
 
   const minimum = report.minimum_games_per_period;
