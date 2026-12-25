@@ -146,6 +146,9 @@ const SCREENS: Screen[] = [
   { name: 'famous', path: () => '/famous' },
   { name: 'famous game', path: () => '/famous', board: true, open: openFamousGame },
   { name: 'settings', path: () => '/settings' },
+  { name: 'settings piece choices', path: () => '/settings#settings-chessboard', open: async page => {
+    await expect(page.getByRole('dialog', { name: 'Piece set' })).toBeVisible();
+  } },
   { name: 'settings endgame tables confirmation', path: () => '/settings', open: async page => {
     await asDesktopApp(page);
     await page.reload();
@@ -272,6 +275,10 @@ for (const screen of SCREENS) {
         await settle(page);
         await screen.open?.(page);
         const problems: Problem[] = await page.evaluate(inspect, { emptyBlock: EMPTY_BLOCK, measure: MEASURE, properNames: [...PROPER_NAMES] });
+        if (size.width === 1440 && (screen.name === 'settings' || screen.name === 'settings endgame tables confirmation')) {
+          const height = await page.evaluate(() => document.documentElement.scrollHeight);
+          if (height > 1800) problems.push({ check: 'board fit', detail: `settings extends to ${height}px (limit 1800px)` });
+        }
         if (size.width >= WIDE_WINDOW) {
           const canvas = await page.locator('.app-canvas').first().evaluate(element => element.getBoundingClientRect().width);
           if (screen.board && canvas < WIDE_CANVAS) problems.push({ check: 'wide window', detail: `board page canvas ${Math.round(canvas)}px of ${size.width}px` });

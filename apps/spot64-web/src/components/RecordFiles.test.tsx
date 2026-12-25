@@ -10,9 +10,12 @@ const imported = { added: { schedule_review_observations: 3, review_schedules: 1
 const sent = vi.fn<typeof fetch>();
 const reply = (body: unknown, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers });
 const refuse = (detail: string, status: number) => sent.mockResolvedValueOnce(reply({ detail }, status));
-const area = (name: string) => within(screen.getByRole('region', { name }));
+const area = () => within(screen.getByRole('dialog'));
+
+function openSave() { fireEvent.click(screen.getByRole('button', { name: 'Save a copy…' })); }
 
 async function choose(label: string, file: File) {
+  if (!screen.queryByRole('dialog')) fireEvent.click(screen.getByRole('button', { name: 'Restore a copy…' }));
   await act(async () => { fireEvent.change(screen.getByLabelText(label, { selector: 'input' }), { target: { files: [file] } }); });
 }
 
@@ -27,6 +30,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); sent.mockReset(); v
 describe('saving', () => {
   it('saves both files as the server wrote them, under dated names', async () => {
     render(<RecordFiles />);
+    openSave();
     sent.mockResolvedValueOnce(reply({ archive: 1 }));
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save player archive' })); });
     sent.mockResolvedValueOnce(reply({ record: 1 }));
@@ -37,23 +41,25 @@ describe('saving', () => {
     expect(sent.mock.calls.map(([url, init]) => [url, init?.method, new Headers(init?.headers).get('Authorization')])).toEqual([
       ['/v1/exports', 'POST', 'Bearer anna-key'], ['/v1/players/anna/training-record', undefined, 'Bearer anna-key'],
     ]);
-    expect(area('Player archive').getByRole('status')).toHaveTextContent('Saved spot64-player-archive-2026-12-05.json to your downloads.');
-    expect(area('Training record').getByRole('status')).toHaveTextContent('Saved spot64-training-record-2026-12-05.json to your downloads.');
+    expect(area().getByText('Saved spot64-player-archive-2026-12-05.json to your downloads.')).toBeVisible();
+    expect(area().getByText('Saved spot64-training-record-2026-12-05.json to your downloads.')).toBeVisible();
   });
 
   it('shows the notice of an archive too large to restore, after saving it', async () => {
     render(<RecordFiles />);
+    openSave();
     sent.mockResolvedValueOnce(reply({}, 200, { 'Spot64-Archive-Notice': 'This archive is 300 MiB; import accepts at most 256 MiB.' }));
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save player archive' })); });
     expect(saveFile).toHaveBeenCalledOnce();
-    expect(area('Player archive').getByRole('status')).toHaveTextContent('This archive is 300 MiB');
+    expect(area().getByRole('status')).toHaveTextContent('This archive is 300 MiB');
   });
 
   it('says when a file could not be saved and lets the player try again', async () => {
     render(<RecordFiles />);
+    openSave();
     refuse('Player bearer token does not match', 403);
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save training record' })); });
-    expect(area('Training record').getByRole('alert')).toHaveTextContent('Couldn\'t save the training record.');
+    expect(area().getByRole('alert')).toHaveTextContent('Couldn\'t save the training record.');
     expect(saveFile).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Save training record' })).toBeEnabled();
   });
@@ -100,7 +106,7 @@ describe('restoring a player archive', () => {
     await choose('Restore a player archive…', archiveOf('ben'));
     refuse('Player already exists', 409);
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Restore and switch player' })); });
-    expect(area('Player archive').getByRole('status')).toHaveTextContent('already in Spot64, so the archive changed nothing');
+    expect(area().getByRole('status')).toHaveTextContent('already in Spot64, so the archive changed nothing');
     expect(localStorage.getItem('spot64_player_id')).toBe('ben');
   });
 
@@ -110,7 +116,7 @@ describe('restoring a player archive', () => {
     await choose('Restore a player archive…', archiveOf('ben'));
     refuse('Player bearer token does not match', 403);
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Restore and switch player' })); });
-    expect(area('Player archive').getByRole('alert')).toHaveTextContent('Restore it in the app or browser that saved it.');
+    expect(area().getByRole('alert')).toHaveTextContent('Restore it in the app or browser that saved it.');
     expect(localStorage.getItem('spot64_player_id')).toBe('anna');
   });
 
@@ -123,7 +129,7 @@ describe('restoring a player archive', () => {
     render(<RecordFiles />);
     refuse(detail, status);
     await choose('Restore a player archive…', archiveOf('anna'));
-    const alert = area('Player archive').getByRole('alert');
+    const alert = area().getByRole('alert');
     expect(alert).toHaveTextContent(`Couldn't restore the player archive.`);
     expect(alert).toHaveTextContent(words);
     expect(alert).toHaveTextContent(detail);
@@ -136,7 +142,7 @@ describe('restoring a player archive', () => {
   ])('refuses %s without sending it', async (_, file, words) => {
     render(<RecordFiles />);
     await choose('Restore a player archive…', file);
-    expect(area('Player archive').getByRole('alert')).toHaveTextContent(words);
+    expect(area().getByRole('alert')).toHaveTextContent(words);
     expect(sent).not.toHaveBeenCalled();
   });
 
@@ -147,7 +153,7 @@ describe('restoring a player archive', () => {
     if (open === null) localStorage.clear();
     render(<RecordFiles />);
     await choose('Restore a player archive…', archiveOf('ben'));
-    expect(area('Player archive').getByRole('alert')).toHaveTextContent('Restore it in the app or browser that saved it.');
+    expect(area().getByRole('alert')).toHaveTextContent('Restore it in the app or browser that saved it.');
     expect(screen.queryByRole('button', { name: 'Restore and switch player' })).not.toBeInTheDocument();
     expect(localStorage.getItem('spot64_player_id')).toBe(open);
     expect(sent).not.toHaveBeenCalled();
@@ -159,7 +165,7 @@ describe('restoring a player archive', () => {
     const read = vi.spyOn(file, 'text');
     render(<RecordFiles />);
     await choose('Restore a player archive…', file);
-    expect(area('Player archive').getByRole('alert')).toHaveTextContent('larger than 256 MiB');
+    expect(area().getByRole('alert')).toHaveTextContent('larger than 256 MiB');
     expect(read).not.toHaveBeenCalled();
   });
 });
@@ -169,10 +175,10 @@ describe('restoring a training record', () => {
     render(<RecordFiles />);
     sent.mockResolvedValueOnce(reply(imported));
     await choose('Restore a training record…', new File(['{}'], 'record.json'));
-    expect(area('Training record').getByRole('status')).toHaveTextContent('Training record restored. New records: 4. Updated: 3. Already here: 5.');
+    expect(area().getByRole('status')).toHaveTextContent('Training record restored. New records: 4. Updated: 3. Already here: 5.');
     sent.mockResolvedValueOnce(reply({ added: { puzzle_runs: 0 }, already_present: { puzzle_runs: 9 }, finished: {}, brought_forward: {} }));
     await choose('Restore a training record…', new File(['{}'], 'record.json'));
-    expect(area('Training record').getByRole('status')).toHaveTextContent('Nothing to add');
+    expect(area().getByRole('status')).toHaveTextContent('Nothing to add');
   });
 
   it.each([
@@ -184,7 +190,7 @@ describe('restoring a training record', () => {
     render(<RecordFiles />);
     refuse(detail, status);
     await choose('Restore a training record…', new File(['{}'], 'record.json'));
-    const alert = area('Training record').getByRole('alert');
+    const alert = area().getByRole('alert');
     expect(alert).toHaveTextContent(`Couldn't restore the training record.`);
     expect(alert).toHaveTextContent(words);
     expect(alert).toHaveTextContent(detail);

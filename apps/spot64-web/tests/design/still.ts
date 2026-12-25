@@ -137,6 +137,7 @@ const PAGES: { name: string; path: (data: Seed) => string; shown: string; empty?
   { name: 'opened game', path: seeded => `/games/${seeded.games[0]}/analysis`, shown: '.review-mistakes input:checked' },
   { name: 'missing game', path: () => '/games/00000000-0000-4000-8000-000000000000/analysis', shown: '[role="alert"]' },
   { name: 'opening explorer', path: () => '/explorer', shown: '.family-list button' },
+  { name: 'settings', path: () => '/settings', shown: '#puzzle-library [role="status"]' },
 ];
 
 const stillViewports = [['desktop', { width: 1200, height: 792 }], ['phone', { width: 390, height: 844 }]] as const;
@@ -218,8 +219,10 @@ for (const [size, viewport] of stillViewports) {
         const page: Page = await context.newPage();
         await signIn(page, target.empty ? data.fresh : data.player);
         // Settings asks for nothing that the next page could reuse, and its code is there once it shows.
-        await page.goto('/settings');
-        await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+        // Use the Style guide instead when testing Settings itself.
+        const start = target.name === 'settings' ? ['/style-guide', 'Style guide'] : ['/settings', 'Settings'];
+        await page.goto(start[0]);
+        await expect(page.getByRole('heading', { level: 1, name: start[1] })).toBeVisible();
         await page.waitForLoadState('networkidle');
         let turn = 0;
         let waiting = 0;

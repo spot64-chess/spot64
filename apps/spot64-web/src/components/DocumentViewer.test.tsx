@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as platform from '../platform';
+import { useState } from 'react';
+import { DocumentLink, DocumentViewer, type BundledDocument } from './DocumentViewer';
 import { SettingsScreen } from './SettingsScreen';
 
 vi.mock('../platform', async (original) => ({ ...await original<typeof platform>(), isDesktop: vi.fn(() => false) }));
@@ -42,13 +44,22 @@ afterEach(() => {
   }
 });
 
+const pageTitle = 'Read licences and board standards';
 const interLink = () => screen.getByRole('link', { name: 'Inter licence' });
+function FontLink() {
+  const [file, setFile] = useState<BundledDocument | null>(null);
+  return <>
+    <DocumentLink path="/fonts/inter-OFL.txt" onOpen={setFile}>Inter licence</DocumentLink>
+    {file ? <DocumentViewer document={file} onClose={() => setFile(null)} /> : null}
+  </>;
+}
 
 describe('licence links in the browser', () => {
   it.each([['no', {}], ...MODIFIED] as const)('leave a click with %s key held to the browser', (_name, init) => {
     render(<SettingsScreen />);
-    expect(interLink()).toHaveAttribute('href', '/fonts/inter-OFL.txt');
-    expect(fireEvent.click(interLink(), init)).toBe(true);
+    const link = screen.getByRole('link', { name: pageTitle });
+    expect(link).toHaveAttribute('href', '/licenses.html');
+    expect(fireEvent.click(link, init)).toBe(true);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
@@ -57,7 +68,7 @@ describe('licence links in the desktop app', () => {
   beforeEach(() => vi.mocked(platform.isDesktop).mockReturnValue(true));
 
   it.each([['no', {}], ...MODIFIED] as const)('open the file in the reader for a click with %s key held, without leaving the app', async (_name, init) => {
-    render(<SettingsScreen />);
+    render(<FontLink />);
     expect(fireEvent.click(interLink(), init)).toBe(false);
     expect(screen.getByRole('dialog', { name: 'Inter licence' })).toBeInTheDocument();
     expect(await screen.findByText(/SIL OPEN FONT LICENSE/)).toBeInTheDocument();
@@ -65,7 +76,7 @@ describe('licence links in the desktop app', () => {
   });
 
   it('opens the reader for a middle click and leaves a right click alone', () => {
-    render(<SettingsScreen />);
+    render(<FontLink />);
     expect(fireEvent(interLink(), new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 2 }))).toBe(true);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(fireEvent(interLink(), new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }))).toBe(false);
@@ -82,7 +93,7 @@ describe('licence links in the desktop app', () => {
       fireEvent.click(dialog, { clientX: 20, clientY: 20 });
     }],
   ])('closes with %s and puts focus back on the link', async (_way, close) => {
-    render(<SettingsScreen />);
+    render(<FontLink />);
     fireEvent.click(interLink());
     const dialog = screen.getByRole('dialog', { name: 'Inter licence' });
     await screen.findByText(/SIL OPEN FONT LICENSE/);
@@ -92,7 +103,7 @@ describe('licence links in the desktop app', () => {
   });
 
   it('stays open for a click inside the reader', async () => {
-    render(<SettingsScreen />);
+    render(<FontLink />);
     fireEvent.click(interLink());
     const dialog = screen.getByRole('dialog', { name: 'Inter licence' });
     dialog.getBoundingClientRect = () => DOMRect.fromRect({ x: 100, y: 100, width: 400, height: 300 });
@@ -102,7 +113,7 @@ describe('licence links in the desktop app', () => {
   });
 
   it('stays open when a text selection is dragged out past its edge', async () => {
-    render(<SettingsScreen />);
+    render(<FontLink />);
     fireEvent.click(interLink());
     const dialog = screen.getByRole('dialog', { name: 'Inter licence' });
     dialog.getBoundingClientRect = () => DOMRect.fromRect({ x: 100, y: 100, width: 400, height: 300 });
@@ -114,7 +125,7 @@ describe('licence links in the desktop app', () => {
 
   it('explains a file that cannot be read, with details, and still closes', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })));
-    render(<SettingsScreen />);
+    render(<FontLink />);
     fireEvent.click(interLink());
     const dialog = screen.getByRole('dialog', { name: 'Inter licence' });
     const alert = await within(dialog).findByRole('alert');
@@ -127,11 +138,11 @@ describe('licence links in the desktop app', () => {
 
   it.each([
     ['a text file', 'Inter licence', '/fonts/inter-OFL.txt', 'answered with a web page instead of the file'],
-    ['the licences page', 'Read software and artwork licences', '/licenses.html', 'answered with the app instead of the page'],
+    ['the licences page', pageTitle, '/licenses.html', 'answered with the app instead of the page'],
   ])('explains %s answered by the app page a server falls back to', async (_kind, name, path, detail) => {
     const appPage = '<!doctype html><html><body><div id="root"></div></body></html>';
     vi.stubGlobal('fetch', vi.fn(async () => new Response(appPage, { headers: { 'content-type': 'text/html; charset=utf-8' } })));
-    render(<SettingsScreen />);
+    render(name === pageTitle ? <SettingsScreen /> : <FontLink />);
     fireEvent.click(screen.getByRole('link', { name }));
     const alert = await within(screen.getByRole('dialog', { name })).findByRole('alert');
     expect(alert).toHaveTextContent("Couldn't open this file.");
@@ -141,8 +152,8 @@ describe('licence links in the desktop app', () => {
 
   const openPage = async () => {
     render(<SettingsScreen />);
-    fireEvent.click(screen.getByRole('link', { name: 'Read software and artwork licences' }));
-    const dialog = screen.getByRole('dialog', { name: 'Read software and artwork licences' });
+    fireEvent.click(screen.getByRole('link', { name: pageTitle }));
+    const dialog = screen.getByRole('dialog', { name: pageTitle });
     await within(dialog).findByRole('heading', { name: 'Spot64 licences', level: 3 });
     return dialog;
   };
@@ -184,13 +195,13 @@ describe('licence links in the desktop app', () => {
     const dialog = await openPage();
     expect(fireEvent.click(within(dialog).getByRole('link', { name: 'CC0 1.0' }))).toBe(false);
     expect(within(dialog).getByRole('status')).toHaveTextContent('Open this link separately: https://creativecommons.org/publicdomain/zero/1.0/');
-    expect(screen.getByRole('dialog', { name: 'Read software and artwork licences' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: pageTitle })).toBeInTheDocument();
   });
 
   it("closes from the page's own way back to the app", async () => {
     const dialog = await openPage();
     fireEvent.click(within(dialog).getByRole('link', { name: 'Return to Spot64' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Read software and artwork licences' })).toHaveFocus();
+    expect(screen.getByRole('link', { name: pageTitle })).toHaveFocus();
   });
 });

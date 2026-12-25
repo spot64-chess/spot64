@@ -8,8 +8,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.route('**/v1/players/*/progress/reset', route => route.fulfill({ json: {
       player_id: 'player-1', reset_at: '2026-11-30T12:00:00Z', cleared: {},
     } }));
-    await page.goto('/settings');
-    const panel = page.locator('#settings-reset');
+    await page.goto('/settings#settings-reset');
+    const panel = page.getByRole('dialog', { name: 'Start over' });
     const opener = panel.getByRole('button', { name: 'Reset learning progress…' });
     const danger = await opener.evaluate(element => getComputedStyle(element).color);
 

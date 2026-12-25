@@ -202,6 +202,11 @@ async function capture() {
   await page.getByRole('button', { name: /^Show line for / }).first().waitFor();
   await top();
   await page.screenshot({ path: `${args.out}/screenshot-play.png` });
+
+  await page.goto(`${args.base}/settings`);
+  await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
+  await page.getByRole('region', { name: 'Puzzle library' }).getByText(/installed|add puzzles/).waitFor();
+  await page.screenshot({ path: `${args.out}/screenshot-settings.png`, fullPage: true });
 }
 
 try {

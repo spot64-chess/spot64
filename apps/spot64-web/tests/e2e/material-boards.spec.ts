@@ -46,18 +46,23 @@ test('chessboard swatches show their palettes and work with the keyboard', async
   await prepareToday(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/settings');
-  const settings = page.getByRole('region', { name: 'Chessboard' });
-  const pieces = settings.getByRole('group', { name: 'Piece set' });
-  const boards = settings.getByRole('group', { name: 'Board palette' });
+  const piecesTrigger = page.getByRole('button', { name: /change piece set/ });
+  const boardTrigger = page.getByRole('button', { name: /change board palette/ });
+  const pieces = page.getByRole('dialog', { name: 'Piece set' });
+  const boards = page.getByRole('dialog', { name: 'Board palette' });
   const classic = pieces.getByRole('radio', { name: 'Classic Staunton' });
   const walnut = boards.getByRole('radio', { name: 'Walnut and maple' });
   const brown = boards.getByRole('radio', { name: 'Brown and cream' });
-  const preview = settings.locator('.board-picture__squares');
+  const preview = boards.locator('.board-picture__squares');
 
+  await piecesTrigger.click();
   await expect(classic).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(piecesTrigger).toBeFocused();
+  await boardTrigger.click();
   await expect(walnut).toBeChecked();
   for (const [radio, background] of [[walnut, /board-walnut-maple.webp/], [brown, /conic-gradient/]] as const) {
-    const swatch = radio.locator('~ .board-swatch');
+    const swatch = radio.locator('~ .settings-board-swatch');
     await expect(swatch).toHaveCSS('background-image', background);
     const target = await radio.boundingBox();
     const picture = await swatch.boundingBox();
@@ -72,7 +77,11 @@ test('chessboard swatches show their palettes and work with the keyboard', async
   await expect(brown.locator('..')).toHaveCSS('outline-style', 'solid');
   await expect(preview).toHaveAttribute('data-board-theme', 'brown');
   await page.reload();
+  await expect(boardTrigger).toHaveAccessibleName('Brown and cream — change board palette');
+  await boardTrigger.click();
   await expect(brown).toBeChecked();
+  await page.keyboard.press('Escape');
+  await piecesTrigger.click();
   await expect(classic).toBeChecked();
 });
 

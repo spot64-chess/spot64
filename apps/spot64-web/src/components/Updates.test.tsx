@@ -1,8 +1,8 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as platform from '../platform';
 import type { UpdateStatus } from '../platform';
-import { UpdatesPanel, UpdatesProvider, useUpdateAvailable } from './Updates';
+import { UpdateAbout, UpdatesPanel, UpdatesProvider, useUpdateAvailable } from './Updates';
 
 vi.mock('../platform', async (original) => ({
   ...await original<typeof platform>(),
@@ -38,7 +38,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers(); });
 function renderUpdates() {
-  return render(<UpdatesProvider><UpdatesPanel /></UpdatesProvider>);
+  return render(<UpdatesProvider><UpdatesPanel /><UpdateAbout /></UpdatesProvider>);
 }
 
 describe('Updates', () => {
@@ -47,14 +47,16 @@ describe('Updates', () => {
     ['upToDate', 'Spot64 is up to date.'], ['available', 'Version 0.6.2 is available.'],
     ['downloading', 'Downloading 0.6.2 · 42%'],
     ['ready', 'Version 0.6.2 is ready. Restart when you are ready to update.'],
-    ['installing', 'Installing update and restarting…'], ['failed', 'Update failed.'],
-    ['unavailable', 'In-app updates are unavailable.'],
+    ['installing', 'Installing update and restarting…'], ['failed', 'Could not update. Try again.'],
+    ['unavailable', 'Download a new copy to update.'],
   ] as const)('renders %s state', async (state, text) => {
     initialStatus = { ...base, state, percent: 42 };
     renderUpdates();
-    expect((await screen.findAllByText(text)).length).toBeGreaterThan(0);
-    expect(screen.getByText(`Version ${base.installedVersion}`, { exact: true })).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Release notes' })).toHaveAttribute('href', base.releaseNotesUrl);
+    const row = within(screen.getByRole('region', { name: 'Updates' }));
+    expect(await row.findByText(text, { exact: false })).toBeVisible();
+    expect(row.queryAllByRole('button').length).toBeLessThanOrEqual(1);
+    expect(within(screen.getByRole('region', { name: 'Version' })).getByRole('status')).toHaveTextContent(base.installedVersion);
+    expect(screen.getByRole('link', { name: 'Read release notes' })).toHaveAttribute('href', base.releaseNotesUrl);
   });
   it('marks an update that waits for the player, until the app is up to date', async () => {
     const Mark = () => <p>{useUpdateAvailable() ? 'Update waits' : 'Nothing waits'}</p>;
@@ -92,7 +94,7 @@ describe('Updates', () => {
       reason: "You'll stay on 0.6.1-preview.20261203.1 until a Stable release passes it.",
     };
     renderUpdates();
-    expect(await screen.findByRole('status')).toHaveTextContent(initialStatus.reason!);
+    expect(await within(screen.getByRole('region', { name: 'Updates' })).findByRole('status')).toHaveTextContent(initialStatus.reason!);
     expect(screen.queryByText('Spot64 is up to date.')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Restart to update' })).not.toBeInTheDocument();
   });
@@ -118,12 +120,12 @@ describe('Updates', () => {
     renderUpdates();
     expect(await screen.findByText(reason)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Download Spot64' })).toHaveAttribute('href', base.downloadUrl);
-    expect(screen.getByRole('button', { name: 'Check for updates' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Check for updates' })).not.toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Automatically check for updates' })).toBeDisabled();
     expect(screen.getByRole('checkbox', { name: 'Get Preview builds' })).toBeDisabled();
   });
   it.each([
-    ['Release notes', base.releaseNotesUrl], ['Download Spot64', base.downloadUrl],
+    ['Read release notes', base.releaseNotesUrl], ['Download Spot64', base.downloadUrl],
   ])('routes the desktop %s anchor through the shell only on activation', async (name, url) => {
     initialStatus = { ...base, state: 'unavailable' };
     renderUpdates();
@@ -139,7 +141,7 @@ describe('Updates', () => {
     ['middle click', 'auxclick', 1, 1, false],
   ] as const)('routes desktop %s activation without WebView navigation', async (_name, type, button, detail, ctrlKey) => {
     renderUpdates();
-    const link = await screen.findByRole('link', { name: 'Release notes' });
+    const link = await screen.findByRole('link', { name: 'Read release notes' });
     const event = new MouseEvent(type, { bubbles: true, cancelable: true, button, detail, ctrlKey });
     expect(fireEvent(link, event)).toBe(false);
     await waitFor(() => expect(platform.openReleaseUrl).toHaveBeenCalledExactlyOnceWith(base.releaseNotesUrl));
@@ -148,7 +150,7 @@ describe('Updates', () => {
     const { promise, resolve } = Promise.withResolvers<UpdateStatus>();
     vi.mocked(platform.checkUpdates).mockReturnValueOnce(promise);
     renderUpdates();
-    const link = await screen.findByRole('link', { name: 'Release notes' });
+    const link = await screen.findByRole('link', { name: 'Read release notes' });
     const check = screen.getByRole('button', { name: 'Check for updates' });
     fireEvent.click(check);
     expect(check).toBeDisabled();
@@ -159,12 +161,12 @@ describe('Updates', () => {
   it('shows a release opener failure without losing the link', async () => {
     vi.mocked(platform.openReleaseUrl).mockRejectedValueOnce(new Error('Cannot open release link'));
     renderUpdates();
-    const link = await screen.findByRole('link', { name: 'Release notes' });
+    const link = await screen.findByRole('link', { name: 'Read release notes' });
     fireEvent.click(link);
     expect(await screen.findByRole('alert')).toHaveTextContent('Cannot open release link');
     expect(link).toHaveAttribute('href', base.releaseNotesUrl);
   });
-  it.each(['Release notes', 'Download Spot64'])('keeps normal browser %s navigation without invoking the shell', (name) => {
+  it.each(['Read release notes', 'Download Spot64'])('keeps normal browser %s navigation without invoking the shell', (name) => {
     vi.mocked(platform.isDesktop).mockReturnValue(false);
     renderUpdates();
     const link = screen.getByRole('link', { name });
@@ -183,7 +185,7 @@ describe('Updates', () => {
   it('shows release links in browsers, with no native controls', () => {
     vi.mocked(platform.isDesktop).mockReturnValue(false);
     renderUpdates();
-    expect(screen.getByRole('link', { name: 'Release notes' })).toHaveAttribute('href', platform.browserUpdateStatus.releaseNotesUrl);
+    expect(screen.getByRole('link', { name: 'Read release notes' })).toHaveAttribute('href', platform.browserUpdateStatus.releaseNotesUrl);
     expect(screen.getByRole('link', { name: 'Download Spot64' })).toHaveAttribute('href', platform.browserUpdateStatus.downloadUrl);
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
@@ -260,7 +262,7 @@ describe('Updates', () => {
     expect(screen.getByText('Spot64 is up to date.')).toBeInTheDocument();
     expect(screen.queryByText('Stale failure')).not.toBeInTheDocument();
     await act(async () => { pushStatus({ ...base, revision: 4, state: 'failed', reason: 'Download failed' }); });
-    expect(screen.getByText('Download failed')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Download failed');
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
     expect(platform.updateStatus).not.toHaveBeenCalled();
   });
