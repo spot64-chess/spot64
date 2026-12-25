@@ -94,7 +94,7 @@ describe('PgnImportScreen', () => {
     expect(ApiClient.importOnlineGames).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Importing online games…' })).toBeDisabled();
     await act(async () => { authorization.resolve('recovered-player-2'); });
-    await screen.findByText('0 of 0 games added');
+    await screen.findByText('No games found.');
     expect(ApiClient.importOnlineGames).toHaveBeenCalledExactlyOnceWith({ source, username: 'Alice_1', max_games: Number(count) });
     expect(ApiClient.createAnalysisJob).not.toHaveBeenCalled();
   });
@@ -134,7 +134,7 @@ describe('PgnImportScreen', () => {
           { id: 'online-2', white: 'Carol', black: 'Alice_1', result: '0-1', owner_color: 'black', analysis_job_id: 'job-2' },
         ] });
     });
-    expect(screen.getByText('2 of 6 games added')).toBeInTheDocument();
+    expect(screen.getByText('2 games added. 3 already in Your Games. 1 skipped: not standard chess.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Review Alice_1 vs Bob' }));
     fireEvent.click(screen.getByRole('button', { name: 'Review Carol vs Alice_1' }));
     expect(onOpenGame.mock.calls).toEqual([['online-1'], ['online-2']]);
@@ -142,7 +142,7 @@ describe('PgnImportScreen', () => {
     expect(ApiClient.createGame).not.toHaveBeenCalled();
     vi.mocked(ApiClient.importOnlineGames).mockResolvedValue({ ...emptyImport, duplicate_count: 2, message: 'All games already imported.' });
     fireEvent.click(screen.getByRole('button', { name: 'Import online games' }));
-    await screen.findByText('0 of 2 games added');
+    await screen.findByText('0 games added. 2 already in Your Games.');
     expect(screen.queryByRole('button', { name: /^Review / })).not.toBeInTheDocument();
   });
 
@@ -154,7 +154,7 @@ describe('PgnImportScreen', () => {
     render(<PgnImportScreen onOpenGame={vi.fn()} />);
     fillOnline();
     fireEvent.click(screen.getByRole('button', { name: 'Import online games' }));
-    expect(await screen.findByText(`0 of ${skipped_count} games added`)).toBeInTheDocument();
+    expect(await screen.findByText(skipped_count ? '0 games added. 3 skipped: not standard chess.' : 'No games found.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Review / })).not.toBeInTheDocument();
   });
 
@@ -166,7 +166,7 @@ describe('PgnImportScreen', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't import games from Chess.com.");
     fireEvent.click(screen.getByRole('button', { name: 'Details' }));
     fireEvent.click(screen.getByRole('button', { name: 'Import online games' }));
-    await screen.findByText('0 of 0 games added');
+    await screen.findByText('No games found.');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(ApiClient.importOnlineGames).toHaveBeenCalledTimes(2);
   });
@@ -236,7 +236,7 @@ describe('PgnImportScreen', () => {
     fireEvent.change(screen.getByTestId('pgn-textarea'), { target: { value: '[Variant "Crazyhouse"] 1. e4 d5 *' } });
     fireEvent.click(screen.getByTestId('import-btn'));
     expect(await screen.findByTestId('import-notice')).toHaveTextContent(
-      '1 of 1 games added. You can replay the Crazyhouse game in Your games.');
+      '1 game added. Spot64 doesn’t analyse Crazyhouse, but you can replay the game in Your Games.');
     expect(ApiClient.createAnalysisJob).not.toHaveBeenCalled();
     expect(screen.queryByRole('alert')).toBeNull();
   });
@@ -299,7 +299,7 @@ describe('PgnImportScreen', () => {
     expect(ApiClient.getLearningOpportunities).not.toHaveBeenCalled();
     expect(screen.getByTestId('import-btn')).toBeDisabled();
     await act(async () => { events.push('running'); });
-    expect(screen.getByRole('status')).toHaveTextContent('1 of 1 games added');
+    expect(screen.getByRole('status')).toHaveTextContent('1 game added.');
     await act(async () => { events.push('completed'); });
     await waitFor(() => {
       expect(ensurePlayerAuthorization).toHaveBeenCalledWith('player-1');
@@ -323,7 +323,7 @@ describe('PgnImportScreen', () => {
     await waitFor(() => expect(ApiClient.watchAnalysisJob).toHaveBeenCalledOnce());
     expect(ApiClient.getLearningOpportunities).not.toHaveBeenCalled();
     await act(async () => { events.push('running'); });
-    expect(screen.getByRole('status')).toHaveTextContent('1 of 1 games added');
+    expect(screen.getByRole('status')).toHaveTextContent('1 game added.');
     expect(screen.getByTestId('import-btn')).toBeDisabled();
     await act(async () => { events.push('completed'); });
     await waitFor(() => expect(screen.getByTestId('import-btn')).toBeEnabled());

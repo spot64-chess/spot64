@@ -18,6 +18,13 @@ interface PgnImportScreenProps {
 /** Explanation wording before a session loads. */
 const NO_WORDING = { explanation_outcomes: {}, explanation_sentences: {} };
 
+/** What an online import did, and why some games were not added. */
+function importSummary({ imported_count: added, duplicate_count: known, skipped_count: skipped }: OnlineGameImportResponse): string {
+  if (added + known + skipped === 0) return 'No games found.';
+  return [`${added} ${added === 1 ? 'game' : 'games'} added.`, known ? `${known} already in Your Games.` : '',
+    skipped ? `${skipped} skipped: not standard chess.` : ''].filter(Boolean).join(' ');
+}
+
 export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScreenProps) {
   const [source, setSource] = useState<OnlineGameSource>('lichess');
   const [username, setUsername] = useState('');
@@ -126,8 +133,8 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
       playerId = await ensurePlayerAuthorization(playerId);
       const game = await ApiClient.createGame({ pgn, player_id: playerId, owner_color: ownerColor });
       if (signal.aborted) return;
-      setNotice(game.variant === 'chess' ? '1 of 1 games added'
-        : `1 of 1 games added. You can replay the ${variantLabel(game.variant)} game in Your games.`);
+      setNotice(game.variant === 'chess' ? '1 game added.'
+        : `1 game added. Spot64 doesn’t analyse ${variantLabel(game.variant)}, but you can replay the game in Your Games.`);
       if (game.variant !== 'chess') return;
 
       const job = await ApiClient.createAnalysisJob(game.id);
@@ -210,7 +217,7 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
         {onlineResult && (
           <>
             <div role="status">
-              <p>{onlineResult.imported_count} of {onlineResult.imported_count + onlineResult.duplicate_count + onlineResult.skipped_count} games added</p>
+              <p>{importSummary(onlineResult)}</p>
             </div>
             <ul>
               {onlineResult.games.map(game => (
