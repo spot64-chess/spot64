@@ -1,30 +1,23 @@
-/**
- * `staunton` marks sets drawn in the Staunton pattern that FIDE Handbook C.02 requires for
- * tournament pieces. Settings groups sets by this flag; stored values never change.
- */
 export const PIECE_SET_OPTIONS = [
-  { value: 'satin-wood', label: 'Satin Wood Staunton', staunton: true },
-  { value: 'staunton-ivory', label: 'Ivory and Charcoal Staunton', staunton: true },
-  { value: 'porcelain-and-navy', label: 'Porcelain and Navy Staunton', staunton: true },
-  { value: 'maple-and-mahogany', label: 'Maple and Mahogany Staunton', staunton: true },
-  { value: 'wood', label: 'Wooden Staunton', staunton: true },
-  { value: 'cburnett', label: 'Classic black and white', staunton: true },
-  { value: 'merida', label: 'Merida', staunton: true },
-  { value: 'chessnut', label: 'Chessnut', staunton: true },
-  { value: 'spatial', label: 'Spatial', staunton: false },
-  { value: 'firi', label: 'Firi', staunton: false },
-  { value: 'mpchess', label: 'mpchess', staunton: true },
-  { value: 'sophia', label: 'Sophia (GNOME Chess)', staunton: true },
-  { value: 'deep-sea', label: 'Deep Sea', staunton: false },
-  { value: 'arcade-robots', label: 'Arcade Robots', staunton: false },
+  { value: 'cburnett', label: 'Classic Staunton' },
+  { value: 'satin-wood', label: 'Satin Wood Staunton' },
+  { value: 'staunton-ivory', label: 'Ivory and Charcoal Staunton' },
+  { value: 'porcelain-and-navy', label: 'Porcelain and Navy Staunton' },
+  { value: 'maple-and-mahogany', label: 'Maple and Mahogany Staunton' },
+  { value: 'wood', label: 'Wooden Staunton' },
+  { value: 'merida', label: 'Merida' },
+  { value: 'chessnut', label: 'Chessnut' },
+  { value: 'spatial', label: 'Spatial' },
+  { value: 'firi', label: 'Firi' },
+  { value: 'mpchess', label: 'mpchess' },
+  { value: 'sophia', label: 'Sophia (GNOME Chess)' },
+  { value: 'deep-sea', label: 'Deep Sea' },
+  { value: 'arcade-robots', label: 'Arcade Robots' },
 ] as const;
 
-/**
- * `material` groups boards in Settings. Wood and stone boards draw a matte, albedo-only texture
- * built by scripts/build-board-textures.py; their ids, labels and groups match
- * boardMaterials.generated.json, and stored values never change.
- */
+// The wood and stone options match the generated texture manifest. Stored values never change.
 export const BOARD_THEME_OPTIONS = [
+  { value: 'walnut-maple', label: 'Walnut and maple', material: 'wood' },
   { value: 'brown', label: 'Brown and cream', material: 'flat' },
   { value: 'green', label: 'Green and buff', material: 'flat' },
   { value: 'brown-classic', label: 'Classic brown', material: 'flat' },
@@ -36,7 +29,6 @@ export const BOARD_THEME_OPTIONS = [
   { value: 'graphite', label: 'Graphite', material: 'flat' },
   { value: 'tidewater', label: 'Tidewater and slate', material: 'flat' },
   { value: 'lavender-plum', label: 'Lavender and plum', material: 'flat' },
-  { value: 'walnut-maple', label: 'Walnut and maple', material: 'wood' },
   { value: 'rosewood-boxwood', label: 'Rosewood and boxwood', material: 'wood' },
   { value: 'mahogany-maple', label: 'Mahogany and maple', material: 'wood' },
   { value: 'ebony-boxwood', label: 'Ebony and boxwood', material: 'wood' },
@@ -46,10 +38,15 @@ export const BOARD_THEME_OPTIONS = [
 
 export type PieceSet = typeof PIECE_SET_OPTIONS[number]['value'];
 export type BoardTheme = typeof BOARD_THEME_OPTIONS[number]['value'];
-export type BoardMaterial = typeof BOARD_THEME_OPTIONS[number]['material'];
 export interface BoardAppearance { pieceSet: PieceSet; boardTheme: BoardTheme }
 
-export const DEFAULT_BOARD_APPEARANCE = { pieceSet: 'satin-wood', boardTheme: 'green' } as const satisfies BoardAppearance;
+export const DEFAULT_BOARD_APPEARANCE = { pieceSet: 'cburnett', boardTheme: 'walnut-maple' } as const satisfies BoardAppearance;
+
+/** `code` is a FEN letter: capital for White. */
+export function pieceImage(set: PieceSet, code: string): string {
+  const upper = code.toUpperCase();
+  return `/pieces/${set}/${code === upper ? 'w' : 'b'}${upper}.svg`;
+}
 const LEGACY_BOARD_APPEARANCE = { pieceSet: 'wood', boardTheme: 'walnut-maple' } as const satisfies BoardAppearance;
 /** Sets that earlier versions offered. A saved one shows the default set and counts as a choice, so the board stays. */
 const REMOVED_PIECE_SETS = [{ value: 'california' }, { value: 'maestro' }, { value: 'staunty' }];

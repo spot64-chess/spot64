@@ -231,6 +231,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 - **Usage**: Board piece graphics in the web client, selected under **Settings → Chessboard**. Original Spot64 artwork uses GPL-3.0-or-later. Third-party artwork retains its original licences.
 - **Full attribution and licence texts**: `apps/spot64-web/public/pieces/NOTICE.txt`, served locally and linked from `licenses.html`.
 - **Changes (2026-12-01)**: Spot64 translated the viewBox origins of board piece SVGs where needed to centre them in their squares without rescaling or changing the drawing. Each changed file carries a dated notice and retains its set's original licence.
+- **Changes (2026-12-25)**: Spot64 added a light silhouette rim to the six black Classic Staunton (`cburnett`) SVGs.
 
 ### Wooden Staunton and the notation figurines
 - The five board diagrams in `benchmarks/narrator/voice/results/vlm/` (`P1-greedy-knight.svg`, `P2-boxed-king.svg`, `P3-back-rank.svg`, `P4-fork.svg` and `P5-shut-bishop.svg`) also embed Burnett’s piece drawings under GPL-2.0-or-later.

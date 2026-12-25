@@ -1,4 +1,4 @@
-/* Artwork licences: /pieces/NOTICE.txt. Satin Wood Staunton is the default. */
+/* Artwork licences: /pieces/NOTICE.txt. Classic Staunton is the default. */
 :root[data-piece-set='wood'] .cg-wrap piece.king.white { background-image: url('/pieces/wood/wK.svg'); }
 :root[data-piece-set='wood'] .cg-wrap piece.queen.white { background-image: url('/pieces/wood/wQ.svg'); }
 :root[data-piece-set='wood'] .cg-wrap piece.bishop.white { background-image: url('/pieces/wood/wB.svg'); }
@@ -11,18 +11,18 @@
 :root[data-piece-set='wood'] .cg-wrap piece.knight.black { background-image: url('/pieces/wood/bN.svg'); }
 :root[data-piece-set='wood'] .cg-wrap piece.rook.black { background-image: url('/pieces/wood/bR.svg'); }
 :root[data-piece-set='wood'] .cg-wrap piece.pawn.black { background-image: url('/pieces/wood/bP.svg'); }
-:root[data-piece-set='cburnett'] .cg-wrap piece.king.white { background-image: url('/pieces/cburnett/wK.svg'); }
-:root[data-piece-set='cburnett'] .cg-wrap piece.queen.white { background-image: url('/pieces/cburnett/wQ.svg'); }
-:root[data-piece-set='cburnett'] .cg-wrap piece.bishop.white { background-image: url('/pieces/cburnett/wB.svg'); }
-:root[data-piece-set='cburnett'] .cg-wrap piece.knight.white { background-image: url('/pieces/cburnett/wN.svg'); }
-:root[data-piece-set='cburnett'] .cg-wrap piece.rook.white { background-image: url('/pieces/cburnett/wR.svg'); }
-:root[data-piece-set='cburnett'] .cg-wrap piece.pawn.white { background-image: url('/pieces/cburnett/wP.svg'); }
-:root[data-piece-set='cburnett'] .cg-wrap piece.king.black { background-image: url('/pieces/cburnett/bK.svg'); }
-:root[data-piece-set='cburnett'] .cg-wrap piece.queen.black { background-image: url('/pieces/cburnett/bQ.svg'); }
-:root[data-piece-set='cburnett'] .cg-wrap piece.bishop.black { background-image: url('/pieces/cburnett/bB.svg'); }
-:root[data-piece-set='cburnett'] .cg-wrap piece.knight.black { background-image: url('/pieces/cburnett/bN.svg'); }
-:root[data-piece-set='cburnett'] .cg-wrap piece.rook.black { background-image: url('/pieces/cburnett/bR.svg'); }
-:root[data-piece-set='cburnett'] .cg-wrap piece.pawn.black { background-image: url('/pieces/cburnett/bP.svg'); }
+:root:not([data-piece-set]) .cg-wrap piece.king.white, :root[data-piece-set='cburnett'] .cg-wrap piece.king.white { background-image: url('/pieces/cburnett/wK.svg'); }
+:root:not([data-piece-set]) .cg-wrap piece.queen.white, :root[data-piece-set='cburnett'] .cg-wrap piece.queen.white { background-image: url('/pieces/cburnett/wQ.svg'); }
+:root:not([data-piece-set]) .cg-wrap piece.bishop.white, :root[data-piece-set='cburnett'] .cg-wrap piece.bishop.white { background-image: url('/pieces/cburnett/wB.svg'); }
+:root:not([data-piece-set]) .cg-wrap piece.knight.white, :root[data-piece-set='cburnett'] .cg-wrap piece.knight.white { background-image: url('/pieces/cburnett/wN.svg'); }
+:root:not([data-piece-set]) .cg-wrap piece.rook.white, :root[data-piece-set='cburnett'] .cg-wrap piece.rook.white { background-image: url('/pieces/cburnett/wR.svg'); }
+:root:not([data-piece-set]) .cg-wrap piece.pawn.white, :root[data-piece-set='cburnett'] .cg-wrap piece.pawn.white { background-image: url('/pieces/cburnett/wP.svg'); }
+:root:not([data-piece-set]) .cg-wrap piece.king.black, :root[data-piece-set='cburnett'] .cg-wrap piece.king.black { background-image: url('/pieces/cburnett/bK.svg'); }
+:root:not([data-piece-set]) .cg-wrap piece.queen.black, :root[data-piece-set='cburnett'] .cg-wrap piece.queen.black { background-image: url('/pieces/cburnett/bQ.svg'); }
+:root:not([data-piece-set]) .cg-wrap piece.bishop.black, :root[data-piece-set='cburnett'] .cg-wrap piece.bishop.black { background-image: url('/pieces/cburnett/bB.svg'); }
+:root:not([data-piece-set]) .cg-wrap piece.knight.black, :root[data-piece-set='cburnett'] .cg-wrap piece.knight.black { background-image: url('/pieces/cburnett/bN.svg'); }
+:root:not([data-piece-set]) .cg-wrap piece.rook.black, :root[data-piece-set='cburnett'] .cg-wrap piece.rook.black { background-image: url('/pieces/cburnett/bR.svg'); }
+:root:not([data-piece-set]) .cg-wrap piece.pawn.black, :root[data-piece-set='cburnett'] .cg-wrap piece.pawn.black { background-image: url('/pieces/cburnett/bP.svg'); }
 :root[data-piece-set='merida'] .cg-wrap piece.king.white { background-image: url('/pieces/merida/wK.svg'); }
 :root[data-piece-set='merida'] .cg-wrap piece.queen.white { background-image: url('/pieces/merida/wQ.svg'); }
 :root[data-piece-set='merida'] .cg-wrap piece.bishop.white { background-image: url('/pieces/merida/wB.svg'); }
@@ -95,29 +95,17 @@
 :root[data-piece-set='sophia'] .cg-wrap piece.knight.black { background-image: url('/pieces/sophia/bN.svg'); }
 :root[data-piece-set='sophia'] .cg-wrap piece.rook.black { background-image: url('/pieces/sophia/bR.svg'); }
 :root[data-piece-set='sophia'] .cg-wrap piece.pawn.black { background-image: url('/pieces/sophia/bP.svg'); }
-:root:not([data-piece-set]) .cg-wrap piece.king.white,
 :root[data-piece-set='satin-wood'] .cg-wrap piece.king.white { background-image: url('/pieces/satin-wood/wK.svg'); }
-:root:not([data-piece-set]) .cg-wrap piece.queen.white,
 :root[data-piece-set='satin-wood'] .cg-wrap piece.queen.white { background-image: url('/pieces/satin-wood/wQ.svg'); }
-:root:not([data-piece-set]) .cg-wrap piece.bishop.white,
 :root[data-piece-set='satin-wood'] .cg-wrap piece.bishop.white { background-image: url('/pieces/satin-wood/wB.svg'); }
-:root:not([data-piece-set]) .cg-wrap piece.knight.white,
 :root[data-piece-set='satin-wood'] .cg-wrap piece.knight.white { background-image: url('/pieces/satin-wood/wN.svg'); }
-:root:not([data-piece-set]) .cg-wrap piece.rook.white,
 :root[data-piece-set='satin-wood'] .cg-wrap piece.rook.white { background-image: url('/pieces/satin-wood/wR.svg'); }
-:root:not([data-piece-set]) .cg-wrap piece.pawn.white,
 :root[data-piece-set='satin-wood'] .cg-wrap piece.pawn.white { background-image: url('/pieces/satin-wood/wP.svg'); }
-:root:not([data-piece-set]) .cg-wrap piece.king.black,
 :root[data-piece-set='satin-wood'] .cg-wrap piece.king.black { background-image: url('/pieces/satin-wood/bK.svg'); }
-:root:not([data-piece-set]) .cg-wrap piece.queen.black,
 :root[data-piece-set='satin-wood'] .cg-wrap piece.queen.black { background-image: url('/pieces/satin-wood/bQ.svg'); }
-:root:not([data-piece-set]) .cg-wrap piece.bishop.black,
 :root[data-piece-set='satin-wood'] .cg-wrap piece.bishop.black { background-image: url('/pieces/satin-wood/bB.svg'); }
-:root:not([data-piece-set]) .cg-wrap piece.knight.black,
 :root[data-piece-set='satin-wood'] .cg-wrap piece.knight.black { background-image: url('/pieces/satin-wood/bN.svg'); }
-:root:not([data-piece-set]) .cg-wrap piece.rook.black,
 :root[data-piece-set='satin-wood'] .cg-wrap piece.rook.black { background-image: url('/pieces/satin-wood/bR.svg'); }
-:root:not([data-piece-set]) .cg-wrap piece.pawn.black,
 :root[data-piece-set='satin-wood'] .cg-wrap piece.pawn.black { background-image: url('/pieces/satin-wood/bP.svg'); }
 :root[data-piece-set='staunton-ivory'] .cg-wrap piece.king.white { background-image: url('/pieces/staunton-ivory/wK.svg'); }
 :root[data-piece-set='staunton-ivory'] .cg-wrap piece.queen.white { background-image: url('/pieces/staunton-ivory/wQ.svg'); }
@@ -179,8 +167,10 @@
 :root[data-piece-set='arcade-robots'] .cg-wrap piece.knight.black { background-image: url('/pieces/arcade-robots/bN.svg'); }
 :root[data-piece-set='arcade-robots'] .cg-wrap piece.rook.black { background-image: url('/pieces/arcade-robots/bR.svg'); }
 :root[data-piece-set='arcade-robots'] .cg-wrap piece.pawn.black { background-image: url('/pieces/arcade-robots/bP.svg'); }
-/* Every set stands on the board. The wooden set carries its shadow in the artwork; the others get a soft one. */
-:root:not([data-piece-set='wood']) .cg-wrap piece:not(.dragging, .ghost) { filter: drop-shadow(0 2px 2px var(--piece-lift)); }
-/* Wood pieces carry their felt shadow in the artwork. A lifted piece gets one filter, so 32 pieces do not cost 32. */
+/* Wood pieces have their own shadow; Classic black pieces use a rim instead. */
+:root[data-piece-set]:not([data-piece-set='wood'], [data-piece-set='cburnett']) .cg-wrap piece:not(.dragging, .ghost),
+:root:is([data-piece-set='cburnett'], :not([data-piece-set])) .cg-wrap piece.white:not(.dragging, .ghost) {
+  filter: drop-shadow(0 2px 2px var(--piece-lift));
+}
 .cg-wrap piece.dragging { filter: drop-shadow(0 5px 4px var(--piece-lift)); }
 .cg-wrap piece.ghost { opacity: .28; }

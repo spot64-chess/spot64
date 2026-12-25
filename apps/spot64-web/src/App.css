@@ -142,7 +142,5 @@
 @media (max-width: 767px) {
   .today-next > .study-card { padding: var(--space-4); }
 }
-/* The Welcome picture always shows the default flat palette, even if a previous player chose a texture. */
-.identity-screen .board-picture__squares { --board-texture: none; }
 /* Text under a button does not touch it. */
 main .ui-panel button + p:not(.visually-hidden) { margin-top: var(--space-2); }

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
-import { pieceImage } from './BoardPicture';
-import { readBoardAppearance, readPromotionPicker } from '../boardAppearance';
+import { pieceImage, readBoardAppearance, readPromotionPicker } from '../boardAppearance';
 import './PromotionPicker.css';
 
 /** A promotion piece as a lower-case FEN letter. A king is a promotion in Antichess. */

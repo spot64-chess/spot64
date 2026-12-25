@@ -535,7 +535,7 @@ function App() {
             </form>
             <p className="meta">Your player identity stays in this browser. No account or email needed.</p>
             </div>
-            <BoardPicture pieceSet={DEFAULT_BOARD_APPEARANCE.pieceSet} ranks="1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5" />
+            <BoardPicture appearance={DEFAULT_BOARD_APPEARANCE} ranks="1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5" />
             <ul className="welcome-paths">
               <li><FeltMark piece="wP" /><div><strong>Play</strong><p>Take on a bot at your level, with a coach beside the board.</p></div></li>
               <li><FeltMark piece="wB" /><div><strong>Review</strong><p>Go back through your games and see why each mistake happened.</p></div></li>

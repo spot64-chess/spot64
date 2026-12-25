@@ -40,7 +40,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,txt,md}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,txt,md}', 'boards/walnut-maple.{avif,webp}', 'textures/board-*.webp'],
         // Cache route scripts when visited, not eagerly during worker installation.
         manifestTransforms: [async entries => ({
           manifest: entries.filter(entry => !entry.url.endsWith('.js') || !entry.url.startsWith('assets/') || bootstrapScripts.has(entry.url)),

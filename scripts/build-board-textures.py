@@ -212,7 +212,9 @@ def css_for(entries: list[dict[str, object]]) -> str:
     for entry in entries:
         board_id = entry["id"]
         files = entry["files"]
-        selector = f":root[data-board-theme='{board_id}']"
+        selector = f"[data-board-theme='{board_id}']"
+        if board_id == "walnut-maple":
+            selector = f":root:not([data-board-theme]), {selector}"
         lines.append(
             f"{selector} {{ --board-light: {entry['light_mean']}; "
             f"--board-dark: {entry['dark_mean']}; "

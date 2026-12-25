@@ -1,4 +1,8 @@
 @import './boardMaterials.generated.css';
+
+/* Hold the board drawing, not the space around it, while the default artwork decodes. */
+:root[data-pending-board-pieces][data-piece-set='cburnett'] cg-board,
+:root[data-pending-board-texture][data-board-theme='walnut-maple'] cg-board { visibility: hidden; }
 .board-workspace {
   display: grid;
   grid-template-columns:
