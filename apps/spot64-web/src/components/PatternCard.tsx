@@ -26,7 +26,8 @@ export function PatternCard({ report, owner = true, onNavigate, children, compac
       if (patterns[index].occurrence_count > patterns[first].occurrence_count) first = index;
     }
   }
-  const pattern = report.recurring_diagnoses[first];
+  const pattern = patterns[first];
+  const provisional = pattern ? report.provisional.includes(pattern.diagnosis) : false;
   // A coach's view of a student's pattern has no supporting moves or practice themes.
   const practiceThemes = pattern && 'practice_themes' in pattern ? pattern.practice_themes : [];
   const supportingMoves = pattern && 'supporting_moves' in pattern ? pattern.supporting_moves : [];
@@ -70,7 +71,10 @@ export function PatternCard({ report, owner = true, onNavigate, children, compac
     {dailyFallback ? <AppLink path="/puzzles" onNavigate={onNavigate}>Daily puzzles — may be unrelated</AppLink> : null}</>;
   if (compact) return <Panel id="recurring-pattern" title="Your most frequent mistake">
     {report.status === 'insufficient_data' ? <p>Not enough games yet.</p>
-      : pattern ? <><p>{mistakeName(pattern.name, report.provisional.includes(pattern.diagnosis))}</p>{practiceAction}</>
+      : pattern ? <>
+        <p>{mistakeName(pattern.name, provisional)}</p>
+        {practiceAction}
+      </>
         : <p>No mistake repeats across {report.minimum_occurrences} games yet.</p>}
   </Panel>;
   return <Panel id={owner && !detailsOnly ? 'recurring-pattern' : undefined} aria-label="Recurring pattern">
@@ -79,7 +83,7 @@ export function PatternCard({ report, owner = true, onNavigate, children, compac
       : `Not enough analysed games yet: a pattern needs ${report.minimum_occurrences}.`}</p>
       : !pattern ? <p>No mistake repeats across {report.minimum_occurrences} games yet.</p>
         : <>
-          <h3>{mistakeName(pattern.name, report.provisional.includes(pattern.diagnosis))}</h3>
+          <h3>{mistakeName(pattern.name, provisional)}</h3>
           {studyUnits?.length ? <ul>{studyUnits.map(unit => <li key={unit.id}>
             <AppLink path={foundationsUnitPath(unit.id)} onNavigate={onNavigate}>Study: {unit.title}</AppLink>
           </li>)}</ul> : null}

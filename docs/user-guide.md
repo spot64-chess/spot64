@@ -126,7 +126,7 @@ Screen code loads when you first visit that screen. A loading status keeps navig
 
 ## Choose a bot level
 
-Play starts at level 1 unless you have already chosen a level. Select **Change level** to choose another. Results never change your choice. Analysis board and Famous games keep their level-1 defaults.
+In Play, use **Bot level** to choose your opponent. Play remembers the last level you chose. If you haven't chosen one, it uses any saved suggestion or starts at level 1. Results never change your choice. Analysis board and Famous games keep their level-1 defaults.
 
 ## Read your progress
 

@@ -61,7 +61,7 @@ describe('Today', () => {
     expect(within(lesson).getByRole('link', { name: 'Practise' })).toHaveAttribute('href', '/puzzles?lesson=lesson&game=earlier-game');
     expect(progress).toHaveTextContent('Accuracy: 86%. Puzzle rating: 1512 after 25 puzzles.');
     expect(within(progress).getByRole('link', { name: 'See more' })).toHaveAttribute('href', '/profile');
-    expect(puzzle).toHaveTextContent('2 of 10 done.');
+    expect(puzzle).toHaveTextContent('2 of 10 puzzles done.');
     expect(ApiClient.startPuzzleRun).not.toHaveBeenCalled();
     fireEvent.click(within(puzzle).getByRole('button', { name: 'Solve' }));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith('/puzzles'));

@@ -86,7 +86,7 @@ async function loadToday(): Promise<TodayData> {
   const startPuzzle = Boolean(!run && daily && daily.remaining > 0);
   if (run || startPuzzle) {
     const turn = run ? (run.fen.split(' ')[1] === 'w' ? 'White to move.' : 'Black to move.') : '';
-    const count = daily && daily.total > 0 ? `${daily.completed} of ${daily.total} done.` : '';
+    const count = daily && daily.total > 0 ? `${daily.completed} of ${daily.total} puzzles done.` : '';
     lines.push({ title: 'Today’s puzzle', text: `${turn} ${count}`.trim(), action: 'Solve', path: '/puzzles' });
   }
   const accuracy = insights.status === 'fulfilled' ? insights.value.overall.accuracy : null;
