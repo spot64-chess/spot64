@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { boardAnimation, readReplaySpeed, saveGlide, saveReplaySpeed } from '../boardAppearance';
+import { boardAnimation, readReplaySpeed, saveReplaySpeed } from '../boardAppearance';
 import { readNotationStyle, saveNotationStyle } from '../notationStyle';
 import { commitAnalysisMoves, createAnalysisTree } from './analysisTree';
 import { materialBalance, MaterialLine } from './MaterialLine';
@@ -45,11 +45,11 @@ describe('the material line', () => {
 });
 
 describe('the glide speed', () => {
-  it('follows the setting, and reduced motion turns it off', () => {
-    saveGlide('slow');
-    expect(boardAnimation()).toEqual({ enabled: true, duration: 420 });
+  it('honours a stored opt-out and reduced motion but uses one speed otherwise', () => {
+    localStorage.setItem('spot64-board-glide', 'slow');
+    expect(boardAnimation()).toEqual({ enabled: true, duration: 150 });
     expect(boardAnimation(true).enabled).toBe(false);
-    saveGlide('off');
+    localStorage.setItem('spot64-board-glide', 'off');
     expect(boardAnimation().enabled).toBe(false);
   });
 });

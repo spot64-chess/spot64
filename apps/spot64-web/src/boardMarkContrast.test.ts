@@ -82,9 +82,9 @@ it('only tokens.css sets the ring colours, so no page or board can override them
   expect(setters.map(path => path.slice(__dirname.length + 1))).toEqual(['tokens.css']);
 });
 
-it('the last-move square draws the light ring at its edge and the dark ring inside it', () => {
+it('the last move, selected square and check draw the light ring at its edge and the dark ring inside it', () => {
   const css = readFileSync(join(__dirname, 'components/Board.css'), 'utf8');
-  const rule = /\.coach-board cg-board square\.last-move \{([^}]*)\}/.exec(css)?.[1] ?? '';
+  const rule = /\.coach-board cg-board square\.last-move,\s*\.coach-board cg-board square\.selected,\s*\.coach-board cg-board square\.check \{([^}]*)\}/.exec(css)?.[1] ?? '';
   expect(rule).toMatch(/box-shadow:\s*inset 0 0 0 2px var\(--board-mark-halo\),\s*inset 0 0 0 4px var\(--board-mark-ring\)/);
 });
 

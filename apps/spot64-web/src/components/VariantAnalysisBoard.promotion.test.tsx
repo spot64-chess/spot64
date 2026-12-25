@@ -4,11 +4,10 @@ import type { Key } from 'chessground/types';
 import { ApiClient } from '../api/client';
 import * as client from '../api/client';
 import type { VariantPositionRead } from '../api/types';
-import { savePromotionPicker } from '../boardAppearance';
 import { VariantAnalysisBoard } from './VariantAnalysisBoard';
 
 type BoardConfig = { movable?: { color?: string; dests?: Map<Key, Key[]>; events?: { after?: (from: Key, to: Key) => void } } };
-const ground = vi.hoisted(() => ({ set: vi.fn(), destroy: vi.fn(), redrawAll: vi.fn() }));
+const ground = vi.hoisted(() => ({ set: vi.fn(), destroy: vi.fn(), redrawAll: vi.fn(), state: { drawable: { shapes: [] } } }));
 vi.mock('chessground', () => ({ Chessground: () => ground }));
 
 const PROMOTING: VariantPositionRead = {
@@ -19,7 +18,6 @@ const lastMovable = () => (ground.set.mock.calls as [BoardConfig][]).map(([confi
 
 describe('VariantAnalysisBoard promotion', () => {
   beforeEach(() => {
-    savePromotionPicker('vertical');
     vi.spyOn(client, 'ensurePlayerAuthorization').mockResolvedValue('player-1');
     vi.spyOn(ApiClient, 'variantPosition').mockResolvedValue(PROMOTING);
     vi.spyOn(ApiClient, 'analyzePosition').mockImplementation(async ({ fen }) => ({ fen, variant: 'antichess', lines: [] }));

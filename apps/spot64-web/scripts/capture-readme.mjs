@@ -186,7 +186,7 @@ async function capture() {
   await page.getByTestId('start-btn').click();
   const chessboard = page.getByTestId('chessground-board');
   await chessboard.waitFor();
-  const bounds = await chessboard.boundingBox();
+  const bounds = await chessboard.locator('cg-board').boundingBox();
   const square = bounds.width / 8;
   await page.mouse.click(bounds.x + 4.5 * square, bounds.y + 6.5 * square); // e2
   await page.mouse.click(bounds.x + 4.5 * square, bounds.y + 4.5 * square); // e4

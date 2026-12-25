@@ -54,17 +54,6 @@ describe('Settings', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('This choice lasts until you close Spot64.');
   });
 
-  it('defaults the promotion picker to Vertical and keeps Horizontal when reopened', () => {
-    const view = render(<SettingsScreen />);
-    expect(screen.getByRole('radio', { name: 'Vertical' })).toBeChecked();
-    fireEvent.click(screen.getByRole('radio', { name: 'Horizontal' }));
-    expect(localStorage.getItem('spot64-promotion-picker')).toBe('horizontal');
-    view.unmount();
-    render(<SettingsScreen />);
-    expect(screen.getByRole('radio', { name: 'Horizontal' })).toBeChecked();
-    fireEvent.click(screen.getByRole('radio', { name: 'Vertical' }));
-  });
-
   it('shows four groups and one licence link without a player identity', () => {
     render(<SettingsScreen />);
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();

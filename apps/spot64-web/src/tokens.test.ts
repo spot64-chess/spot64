@@ -93,7 +93,7 @@ it('the number, mark and star inside the selected move have the foreground of th
 const boardStyles = new Set(['pieces.css', 'components/Board.css', 'components/BoardPicture.css', 'components/boardMaterials.generated.css']);
 const boardShadows = new Set([
   '.coach-board > .coach-board__frame', '.coach-board cg-container',
-  '.coach-board cg-board square.last-move', '.coach-board cg-board square.selected',
+  '.coach-board cg-board square.last-move,\n.coach-board cg-board square.selected,\n.coach-board cg-board square.check',
   ".app-shell[data-viewport='phone'] .board-workspace .coach-board__frame",
   ".app-shell[data-viewport='phone'] .board-workspace .cg-wrap cg-container",
   '.board-picture', '.board-picture__squares',
@@ -262,7 +262,7 @@ it.each(stylesheets)('%s uses only shared UI timing', name => {
 });
 
 const scripts = files.filter(name => /\.[cm]?[jt]sx?$/.test(name) && !/\.test\./.test(name));
-// Chessground uses the piece glide setting; lesson playback schedules positions, not UI animations.
+// Chessground uses the shared board glide; lesson playback schedules positions, not UI animations.
 const chessgroundGlide = new Map([
   ['components/CoachBoard.tsx', 'boardAnimation(motion?.matches)'],
   ['components/VariantAnalysisBoard.tsx', 'animation()'],

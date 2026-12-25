@@ -255,7 +255,7 @@ function inspect({ emptyBlock, measure, properNames }: { emptyBlock: number; mea
 async function open(browser: Browser, size: (typeof SIZES)[number], player: Player): Promise<Page> {
   const context = await browser.newContext({
     baseURL: test.info().project.use.baseURL, colorScheme: 'light', serviceWorkers: 'block', reducedMotion: 'reduce',
-    viewport: { width: size.width, height: size.height }, hasTouch: 'touch' in size,
+    viewport: { width: size.width, height: size.height }, hasTouch: 'touch' in size, deviceScaleFactor: 'touch' in size ? 3 : 1,
   });
   const page = await context.newPage();
   await signIn(page, player);
@@ -283,6 +283,15 @@ for (const screen of SCREENS) {
           const canvas = await page.locator('.app-canvas').first().evaluate(element => element.getBoundingClientRect().width);
           if (screen.board && canvas < WIDE_CANVAS) problems.push({ check: 'wide window', detail: `board page canvas ${Math.round(canvas)}px of ${size.width}px` });
           if (!screen.board && canvas > TEXT_CANVAS) problems.push({ check: 'wide window', detail: `text page canvas ${Math.round(canvas)}px of ${size.width}px` });
+        }
+        if (screen.board) {
+          const squareWidth = await page.evaluate(() => {
+            const board = document.querySelector('main cg-container');
+            return board ? board.getBoundingClientRect().width * devicePixelRatio / 8 : null;
+          });
+          if (squareWidth !== null && Math.abs(squareWidth - Math.round(squareWidth)) > 0.01) {
+            problems.push({ check: 'board fit', detail: `a square takes ${squareWidth} device pixels` });
+          }
         }
         if (screen.board && !('touch' in size)) {
           const { missing, above, overflow, unused } = await page.evaluate(({ floor, opened }) => {

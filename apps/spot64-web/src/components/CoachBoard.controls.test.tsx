@@ -4,6 +4,7 @@ import { Chess } from 'chess.js';
 import type { Config } from 'chessground/config';
 import type { Key } from 'chessground/types';
 import { CoachBoard } from './CoachBoard';
+import { playMoveSound } from '../boardSounds';
 
 const ground = vi.hoisted(() => ({
   config: {} as Config,
@@ -35,6 +36,21 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('Board controls', () => {
+  it('keeps an opened or inspected game silent and plays a newly made move', () => {
+    const game = new Chess();
+    game.move('e4');
+    const view = render(<CoachBoard fen={game.fen()} pgn={game.pgn()} />);
+    expect(playMoveSound).not.toHaveBeenCalled();
+
+    game.move('e5');
+    view.rerender(<CoachBoard fen={game.fen()} pgn={game.pgn()} />);
+    expect(playMoveSound).not.toHaveBeenCalled();
+
+    game.move('Nf3');
+    view.rerender(<CoachBoard fen={game.fen()} pgn={game.pgn()} liveMove />);
+    expect(playMoveSound).toHaveBeenCalledExactlyOnceWith('Nf3', 0);
+  });
+
   it('flips coordinates and the readable viewing side without changing pieces or server annotations', () => {
     const fen = new Chess().fen();
     render(<CoachBoard flippable fen={fen} disabled visualizations={[

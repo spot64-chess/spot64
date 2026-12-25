@@ -138,6 +138,7 @@ test.describe('play', () => {
     await start(page);
     await movePiece(page, page.getByTestId('chessground-board'), 'e2', 'e4');
     await expect(page.getByText(/Black played .* White to move/).first()).toBeAttached({ timeout: 30_000 });
+    await expect(page.getByTestId('chessground-board').locator('square.last-move')).toHaveCount(2);
     await photograph(page, info, 'play-game');
     for (let step = 1; step <= 3; step += 1) {
       await button(page, 'Hint').click();
