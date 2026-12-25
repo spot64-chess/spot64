@@ -400,7 +400,7 @@ test.describe('study, progress and settings', () => {
   });
 
   for (const [name, path, text] of [
-    ['today', '/', 'This week'],
+    ['today', '/', 'Your latest game'],
     ['profile', '/profile', 'Your skills'],
     ['explorer', '/explorer', 'Families'],
     ['famous', '/famous', 'Famous games'],
@@ -454,7 +454,7 @@ test('coach', async ({ page, data }, info) => {
   await photograph(page, info, 'coach');
   await page.getByRole('region', { name: 'Your students' }).getByRole('button').first().click();
   await shows(page, 'Back to all students');
-  await shows(page, 'Show all');
+  await shows(page, 'Before and after practice');
   await photograph(page, info, 'coach-student');
 });
 
@@ -466,7 +466,7 @@ test.describe('desktop app', () => {
     await signIn(page, data.player);
     await asDesktopApp(page);
     await page.goto('/');
-    await shows(page, 'This week');
+    await shows(page, 'Your latest game');
     await photograph(page, info, 'desktop-today');
   });
 
