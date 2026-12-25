@@ -5,13 +5,12 @@ from datetime import UTC, datetime
 from os import environ
 from pathlib import Path
 from sqlite3 import Connection as SQLiteConnection
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
-from alembic import command
-from alembic.config import Config
 from sqlalchemy import DateTime, event, inspect
 from sqlalchemy.dialects.sqlite import DATETIME as SQLiteDateTime
 from sqlalchemy.engine import Connection, Dialect, Engine, make_url
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.pool import ConnectionPoolEntry
 from sqlmodel import Session, create_engine
 
@@ -21,7 +20,12 @@ from spot64.learning.diagnosis.taxonomy.migration import (
 )
 from spot64.persistence.models import load_models
 
+if TYPE_CHECKING:
+    from alembic.config import Config
+
 DEFAULT_DATABASE_URL: Final = "sqlite:///database.db"
+# Kept in step with the shipped Alembic graph by test_database_startup.py.
+SQLITE_MIGRATION_HEAD: Final = "20261224_38"
 
 
 def database_url_from_environment() -> str:
@@ -88,6 +92,8 @@ engine = create_database_engine(sqlite_url)
 
 
 def _migration_config(database_engine: Engine) -> Config:
+    from alembic.config import Config
+
     config = Config()
     config.set_main_option("script_location", str(Path(__file__).with_name("migrations")))
     config.set_main_option(
@@ -103,9 +109,24 @@ def _has_user_tables(connection: Connection) -> bool:
     )
 
 
+def _sqlite_has_current_revision(connection: Connection) -> bool:
+    if connection.dialect.name != "sqlite":
+        return False
+    try:
+        revisions = connection.exec_driver_sql("SELECT version_num FROM alembic_version LIMIT 2")
+        return list(revisions.scalars()) == [SQLITE_MIGRATION_HEAD]
+    except OperationalError:
+        # Missing or unreadable version metadata goes through the full migration path.
+        return False
+
+
 def migrate_database(database_engine: Engine) -> None:
     load_models()
     with database_engine.begin() as connection:
+        if _sqlite_has_current_revision(connection):
+            return
+        from alembic import command
+
         config = _migration_config(database_engine)
         config.attributes["connection"] = connection
         if not inspect(connection).has_table("alembic_version") and _has_user_tables(connection):
