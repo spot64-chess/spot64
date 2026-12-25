@@ -142,6 +142,7 @@ test.describe('play', () => {
     for (let step = 1; step <= 3; step += 1) {
       await button(page, 'Hint').click();
       await expect(page.getByRole('region', { name: 'Hint details' })).toBeVisible({ timeout: 60_000 });
+      if (step === 3) await expect(page.getByRole('button', { name: /^Show line for / }).first()).toBeVisible({ timeout: 60_000 });
     }
     await shows(page, 'Explore a line without playing a move.');
     await photograph(page, info, 'play-hint');

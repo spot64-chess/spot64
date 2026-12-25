@@ -199,7 +199,7 @@ async function capture() {
   await tools.click();
   const hint = page.getByRole('button', { name: 'Hint', exact: true });
   for (let step = 1; step <= 3; step += 1) await hint.click();
-  await page.getByRole('button', { name: 'Preview candidate 1' }).waitFor();
+  await page.getByRole('button', { name: /^Show line for / }).first().waitFor();
   await top();
   await page.screenshot({ path: `${args.out}/screenshot-play.png` });
 }

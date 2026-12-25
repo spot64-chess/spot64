@@ -110,7 +110,7 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 640, height: 320 }
       await page.getByTestId('start-btn').click();
       await expect(page.getByTestId('session-info')).toContainText('Status: active');
       await page.getByRole('button', { name: 'Hint', exact: true }).click();
-      await expect(page.getByRole('button', { name: 'Preview candidate 1' })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Show line for / }).first()).toBeVisible();
       await capture(page, info, 'play-candidates');
       await page.goto('/import');
       await page.getByTestId('pgn-textarea').fill('[White "player-1"]\n\n1. e4 *');

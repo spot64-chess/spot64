@@ -14,7 +14,7 @@ export function HintPanel({ playerId, sessionId, fen, disabled = false, onPrevie
   playerId: string; sessionId?: string; fen: string; disabled?: boolean;
   /** The game board the candidate examples drive. */
   board?: RefObject<HTMLElement | null>;
-  /** Put the trigger under the board while keeping the hint beside it. */
+  /** Place the trigger with the game controls while keeping the hint beside the board. */
   buttonContainer?: HTMLElement | null;
   onPreview: (preview: HintPreview | null) => void;
   /** The server has recorded a hint for this session, also when its text is no longer shown. */
@@ -102,7 +102,8 @@ export function HintPanel({ playerId, sessionId, fen, disabled = false, onPrevie
       <ol>{result.candidates.slice(0, 3).map((candidate, index) => <li key={candidate.move}>
         <strong>{index + 1}. {candidate.san}</strong>
         {candidate.reasons.length ? <ul>{candidate.reasons.map((reason, i) => <li key={i}>{reason.description}</li>)}</ul> : null}
-        <Button type="button" aria-expanded={selection?.candidate === index} onClick={() => setSelection({ candidate: index, step: 1 })}>Preview candidate {index + 1}</Button>
+        <Button type="button" aria-label={`Show line for ${candidate.san}`} aria-expanded={selection?.candidate === index}
+          onClick={() => setSelection({ candidate: index, step: 1 })}>Show line</Button>
         {selection?.candidate === index && <LinePlayback key={`${result.fen}-${index}`} fen={result.fen} moves={candidate.line}
           explanation={[candidate.san, ...candidate.reasons.flatMap(reason => [reason.description, ...reason.squares])].join(' ')}
           label={`Candidate ${index + 1}`} board={board} markMove initialStep={1} active onFrame={frame => show(index, frame)}
