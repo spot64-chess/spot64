@@ -109,7 +109,7 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
   const { tree, selected } = study;
   const fen = tree.nodes[selected].fen;
   const replay = useMemo(() => analysisReplay(tree, selected), [tree, selected]);
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState<'loaded' | 'copied' | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<ReactNode>(null);
   const [lineError, setLineError] = useState<ReactNode>(null);
@@ -146,7 +146,7 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
     setFenInput(nextTree.nodes[next].fen);
     setError(null);
     setLineError(null);
-    setStatus('');
+    setStatus(null);
   };
   // Symbols, comments and the order of variations change the sheet, not the position.
   const editTree = (change: (tree: AnalysisTree) => AnalysisTree) => setStudy(current => ({ ...current, tree: change(current.tree) }));
@@ -169,17 +169,17 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
       nextTree = createAnalysisTree(fenInput);
     } catch {
       setError('Invalid FEN');
-      setStatus('');
+      setStatus(null);
       fenField.current?.focus();
       return;
     }
     const candidateFen = nextTree.nodes[0].fen;
     setError(null);
-    setStatus('');
+    setStatus(null);
     const accept = (result: Extract<Evaluation, { state: 'ready' | 'error' }>) => {
       selectPosition(nextTree, 0);
       engine.accept(revision.current, result);
-      setStatus('Position loaded.');
+      setStatus('loaded');
     };
     try {
       const playerId = await ensurePlayerAuthorization(getOrCreatePlayerId());
@@ -196,9 +196,9 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
       } else if (caught instanceof ApiRequestError && caught.status === 503) {
         // A busy engine: load the position and let the board ask the engine again, as after a move.
         selectPosition(nextTree, 0);
-        setStatus('Position loaded.');
+        setStatus('loaded');
       } else {
-        setStatus('');
+        setStatus(null);
         setError(caught instanceof ApiRequestError && caught.status === 422
           ? errorNotice(caught, 'check this FEN', 'Invalid FEN.')
           : errorNotice(caught, 'check this FEN'));
@@ -289,7 +289,7 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
           }}>Download PGN</Button>
           <Button onClick={() => {
             void navigator.clipboard.writeText(fen)
-              .then(() => setStatus('FEN copied.'))
+              .then(() => setStatus('copied'))
               .catch(() => setError('Could not copy FEN.'));
           }}>Copy FEN</Button>
         </section>
@@ -300,7 +300,9 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden }: Pick<AnalysisScreenProps,
           <p id="analysis-fen-note" className="analysis-fen__note">Loading a position replaces these moves.</p>
         </section>
         {error && <p role="alert">{error}</p>}
-        <p role="status" className="analysis-status">{status}</p>
+        <p role="status" className={status === 'copied' ? 'analysis-status' : 'visually-hidden'}>
+          {status === 'loaded' ? `New position. ${fen.split(' ')[1] === 'w' ? 'White' : 'Black'} to move.` : status === 'copied' ? 'FEN copied.' : null}
+        </p>
         {loading && <LoadingLine>Loading position…</LoadingLine>}
       </>} />
   </div>;
