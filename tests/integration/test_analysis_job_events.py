@@ -303,8 +303,15 @@ async def test_registration_race_reads_fresh_terminal_snapshot(
     job_id = create_job(db_session)
 
     class CompletingSubscription(notifications.AnalysisJobSubscription):
-        def __init__(self, engine: Engine, subscribed_id: UUID, player_id: str) -> None:
-            super().__init__(engine, subscribed_id, player_id)
+        def __init__(
+            self,
+            engine: Engine,
+            subscribed_id: UUID,
+            player_id: str,
+            *,
+            receive_progress: bool = False,
+        ) -> None:
+            super().__init__(engine, subscribed_id, player_id, receive_progress=receive_progress)
             with Session(engine) as session:
                 job = session.get(AnalysisJob, subscribed_id)
                 assert job is not None

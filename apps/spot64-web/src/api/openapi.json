@@ -418,6 +418,16 @@
             "title": "Id",
             "type": "string"
           },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -429,6 +439,44 @@
           "status"
         ],
         "title": "AnalysisJobRead",
+        "type": "object"
+      },
+      "AnalysisProgress": {
+        "properties": {
+          "initial_white_probability": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initial White Probability"
+          },
+          "moves": {
+            "items": {
+              "$ref": "#/components/schemas/LiveMoveVerdict"
+            },
+            "title": "Moves",
+            "type": "array"
+          },
+          "moves_total": {
+            "title": "Moves Total",
+            "type": "integer"
+          },
+          "share": {
+            "title": "Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "moves_total",
+          "moves",
+          "initial_white_probability",
+          "share"
+        ],
+        "title": "AnalysisProgress",
         "type": "object"
       },
       "AnimateLineCommand": {
@@ -3485,6 +3533,18 @@
       },
       "GameAnalysisStatusRead": {
         "properties": {
+          "job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -5409,6 +5469,43 @@
           "first_move_threats"
         ],
         "title": "LineOutcome",
+        "type": "object"
+      },
+      "LiveMoveVerdict": {
+        "properties": {
+          "band": {
+            "enum": [
+              "sound",
+              "inaccuracy",
+              "mistake",
+              "blunder",
+              "unscored"
+            ],
+            "title": "Band",
+            "type": "string"
+          },
+          "ply": {
+            "title": "Ply",
+            "type": "integer"
+          },
+          "white_probability": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "White Probability"
+          }
+        },
+        "required": [
+          "ply",
+          "band",
+          "white_probability"
+        ],
+        "title": "LiveMoveVerdict",
         "type": "object"
       },
       "MasteryImpact": {
@@ -13065,6 +13162,16 @@
               "format": "uuid",
               "title": "Job Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_progress",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Progress",
+              "type": "boolean"
             }
           }
         ],

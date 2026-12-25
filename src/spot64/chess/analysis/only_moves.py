@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
 from spot64.chess.analysis.models import EngineAnalysis
@@ -47,7 +47,11 @@ def second_line_fens(initial_fen: str | None, moves: Sequence[str]) -> list[str]
 
 
 async def search_second_lines(
-    adapter: EngineAdapter, fens: Sequence[str], *, concurrency: int = 1
+    adapter: EngineAdapter,
+    fens: Sequence[str],
+    *,
+    concurrency: int = 1,
+    on_checked: Callable[[], None] | None = None,
 ) -> int:
     """Search each FEN at MultiPV 2; return how many searches failed.
 
@@ -65,6 +69,8 @@ async def search_second_lines(
             except SEARCH_FAILURES as error:
                 # The pool has already discarded an engine that exited.
                 failures.append(search_failure_reason(error))
+            if on_checked is not None:
+                on_checked()
 
     await asyncio.gather(*(search(fen) for fen in fens))
     if failures:

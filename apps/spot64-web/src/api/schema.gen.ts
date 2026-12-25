@@ -2107,8 +2107,20 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            progress?: components["schemas"]["AnalysisProgress"] | null;
             /** Status */
             status: string;
+        };
+        /** AnalysisProgress */
+        AnalysisProgress: {
+            /** Initial White Probability */
+            initial_white_probability: number | null;
+            /** Moves */
+            moves: components["schemas"]["LiveMoveVerdict"][];
+            /** Moves Total */
+            moves_total: number;
+            /** Share */
+            share: number;
         };
         /** AnimateLineCommand */
         AnimateLineCommand: {
@@ -3232,6 +3244,8 @@ export interface components {
         };
         /** GameAnalysisStatusRead */
         GameAnalysisStatusRead: {
+            /** Job Id */
+            job_id?: string | null;
             /** Status */
             status: string;
         };
@@ -3816,6 +3830,18 @@ export interface components {
              * @description Pawn units the side to move wins (positive) or loses (negative) over the line: captures and promotions (pawn 1, knight 3, bishop 3, rook 5, queen 9).
              */
             material_change: number;
+        };
+        /** LiveMoveVerdict */
+        LiveMoveVerdict: {
+            /**
+             * Band
+             * @enum {string}
+             */
+            band: "sound" | "inaccuracy" | "mistake" | "blunder" | "unscored";
+            /** Ply */
+            ply: number;
+            /** White Probability */
+            white_probability: number | null;
         };
         /** MasteryImpact */
         MasteryImpact: {
@@ -6535,7 +6561,9 @@ export interface operations {
     };
     analysis_job_events_v1_analysis_jobs__job_id__events_get: {
         parameters: {
-            query?: never;
+            query?: {
+                include_progress?: boolean;
+            };
             header?: never;
             path: {
                 job_id: string;

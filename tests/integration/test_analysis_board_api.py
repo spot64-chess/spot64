@@ -213,12 +213,13 @@ def test_game_analysis_status_is_owner_authorized(client: TestClient, session: S
         "status": "not_analysed"
     }
 
-    session.add(AnalysisJob(game_id=game.id, status="completed"))
+    job = AnalysisJob(game_id=game.id, status="completed")
+    session.add(job)
     session.commit()
 
     response = client.get(f"/v1/games/{game.id}/analysis-status", headers=owner_headers)
     assert response.status_code == 200
-    assert response.json() == {"status": "completed"}
+    assert response.json() == {"status": "completed", "job_id": str(job.id)}
     assert (
         client.get(f"/v1/games/{game.id}/analysis-status", headers=other_headers).status_code == 404
     )
