@@ -204,13 +204,13 @@ Choose **Show line** under a move to see the line without playing it. Use **Play
 
 Live hints are recorded on the server before they are revealed. Any hint step excludes good-move credit for that canonical position, including after reload, takeback or revisiting it with different move counters. Closing the panel does not erase assistance. If the position changes while a hint is being prepared, request a new hint; the stale hint is not disclosed. Standalone FEN study hints remain available without claiming live-game assistance history.
 
-### Health meters during play
+### Position meters during play
 
 **Tools → Position meters** gives a reading without suggesting a move. It shows the same meters as the [position health panel](#position-health), with columns for you and your opponent: king safety, material, threats, piece placement, mobility, pawn structure, passed pawns, space and an overall meter. The meters update after every move, yours and the opponent's, and a ▲ or ▼ marks a meter that rose or fell with the last move. They never show a move, a square to move to or an engine line, and they need no language model or engine search. While you step through earlier positions, the meters keep reading the live position and the panel says so.
 
-![Health meters during play show You and Opponent columns, category readings and the options to show or count them.](../assets/play-health-meters.png)
+![Position meters during play show You and Opponent columns, category readings and the options to show or count them.](../assets/play-health-meters.png)
 
-The meters appear when you open **Tools**. Clear **Show health meters** to hide them; the choice persists. This switch is separate from **Settings → Board → Position health panel**, which controls the Analysis board and game review.
+The meters appear when you open **Tools**. Clear **Show position meters** to hide them; the choice persists. This switch is separate from **Settings → Board → Position health panel**, which controls the Analysis board and game review.
 
 By default, reading the meters does not count as taking a hint: hint statistics and good-move credit are unchanged. Turn on **Count the meters as a hint** to count them. Then, with you to move, the server records the position as the first hint level before the meters show, like the first **Hint** press. This excludes good-move credit for that position. A position is counted once, however long the meters stay on screen. If the meters cannot be read, the position is not counted. If the position cannot be counted, its meters stay hidden and the panel says why; you can still move. If you move while the position is being recorded, it stays counted. Counting a position does not clear an open Candidates or blunder guard result: you can still play it. The API is `POST /v1/play-sessions/{session_id}/health-hint` with `player_id` and `fen`.
 
