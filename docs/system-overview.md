@@ -18,7 +18,7 @@ The first release is `0.1.0`; [Compatibility](about.md#compatibility) states its
 - Reveal a three-step hint ladder: a question and square, an idea and piece, then sound candidate moves. Tactical explanations use engine lines; positional principles describe local board facts.
 - In unrated Play, grade up to three candidate moves or turn on the blunder guard. Assisted results and conversion practice do not count as independent full-game strength results.
 - Import a player-owned PGN with your playing colour or public standard-chess games by Lichess/Chess.com username. Replay every move with accuracy, coverage, a White-perspective probability graph, up to three trusted key moments, separate display-only good moments and shared-budget lesson retries.
-- Choose a piece thumbnail and a board swatch in **Settings → Chessboard**. Classic Staunton on Walnut and maple is the default and appears on the welcome board. Saved choices retain their existing companion defaults. The walnut and maple texture works offline, and older Safari uses WebP instead of AVIF. **Settings → About and licences** links to the board artwork, standards and credits.
+- Choose a piece thumbnail and a board swatch in **Settings → Chessboard**. Classic Staunton on Walnut and maple is the default and appears on the first **Play** board. Saved choices retain their existing companion defaults. The walnut and maple texture works offline, and older Safari uses WebP instead of AVIF. **Settings → About and licences** links to the board artwork, standards and credits.
 - View **Position health** for both sides in game review and on the standard Analysis Board: an overall meter and eight evaluation factors with trends and details, independent of the engine and local wording model.
 - Explore up to three engine lines on the standard Analysis Board and choose **Explain lines** for evidence-based explanations. Use a compatible user-installed engine for seven supported chess variants; variant review, bot play, training and narration are not covered.
 - Study opening-family missions and famous games through Library.
@@ -39,7 +39,7 @@ The first release is `0.1.0`; [Compatibility](about.md#compatibility) states its
 - Run opt-in coach mode: a diagnosed practice move can return a durable interruption only after its lesson opportunity, review schedule, and study session exist.
 - Import a Lichess CC0 puzzle catalog explicitly, then solve resumable multi-move puzzles. Stable daily sets, a separate puzzle rating, theme practice, an untimed solve streak and owned-mistake retries are implemented.
 - Inspect evidence-linked recurring diagnoses, set a next-day qualifying-solve goal, and track UTC calendar streaks and pattern practice targets. Lesson hints remain app-reported; these records do not establish independent solving or measured improvement.
-- Use Today for daily actions and evidence, onboarding for an overridable starting-level suggestion, and Profile for named skills, puzzle-rating history and separate bot-result cohorts.
+- Use Today for daily actions and evidence, and Profile for named skills, puzzle-rating history and separate bot-result cohorts.
 - Read Profile accuracy by phase, colour and opening, plus clock-pressure coverage where clocks exist. Compare trusted-pattern recurrence before and after first verified training in imported games, with game/move counts, intervals and explicit insufficient-data states; the comparison does not establish a training effect.
 - Download a local coach packet from Settings → Share with a coach: a pattern summary and annotated PGN of the same trusted evidence. Spot64 does not upload the packet.
 
@@ -64,7 +64,7 @@ The first release is `0.1.0`; [Compatibility](about.md#compatibility) states its
 
 | Boundary | Responsibility |
 | --- | --- |
-| React web application | Renders Today, onboarding, play, review, training, puzzles, profile, Library and linked-student coach screens. |
+| React web application | Renders Today, Play, Review, Train, Puzzles, Profile, Library and linked-student Coach screens. |
 | FastAPI application | Owns HTTP contracts, identity checks, lifecycle operations, and application orchestration; optionally serves the built web client. |
 | SQLite and migrations | Persist player, game, analysis, lesson, review, puzzle, onboarding, goal, streak and pattern-target records locally. |
 | Chess engines | Supply opponent moves and authoritative analysis through configurable engine profiles: Stockfish in a source run; Stockfish 18 for analysis and Arasan for bot moves on fresh Docker and desktop installs; existing installs keep theirs ([which engines an install uses](engines.md#which-engines-an-install-uses)). |

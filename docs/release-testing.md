@@ -32,7 +32,7 @@ Work in order, and stop at the first step that blocks the rest. A step that need
 
 1. **Download and check.** Download the installer from the release candidate's page and compare its SHA-256 digest with the one shown on that page ([how](getting-started.md#open-an-unsigned-installer-safely)). A tester who received the candidate in the app skips the download but installs the `.deb` by hand on `linux-5090`.
 2. **Install** as the [user guide](user-guide.md#install-on-your-os) describes for your OS. Note every warning the OS shows and whether the guide's steps got you past it.
-3. **First run.** One Spot64 window opens. Create a player. **Settings → Updates** shows version `X.Y.Z`. A second launch focuses the same window.
+3. **First run.** One Spot64 window opens on the **Play** board. Check that **Start game** is available without filling in a form. **Settings → Updates** shows version `X.Y.Z`. A second launch focuses the same window.
 4. **Play.** Play an untimed game against level 3: take back a pair of moves, use all three hint steps, make a premove while the bot thinks, then resign. Start a timed game, check that both clocks run, and resign it.
 5. **Review.** Both games appear under **Review**, and their analysis finishes. Open one: accuracy, the win-probability graph and your mistakes show, and a lesson retry accepts a correct move.
 6. **Import games** (network). Import 10 games by a Lichess username, then 5 by a Chess.com username. New and duplicate counts are reported, and analysis finishes for every game.

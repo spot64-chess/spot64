@@ -6,7 +6,7 @@ Spot64 is a local-first chess practice and learning application. It records game
 
 - [Start the application](#start-the-application)
 - [Updates](#updates)
-- [Choose a starting point](#choose-a-starting-point) and [read your strength record](#read-your-strength-record)
+- [Read your strength record](#read-your-strength-record)
 - [Keyboard, touch and screen readers](#keyboard-touch-and-screen-readers)
 - [Play a game](#play-a-game) and [use hints](#hints-during-play)
 - [Import and analyse a PGN](#import-and-analyse-a-pgn) and [review every move](#move-by-move-game-review)
@@ -34,7 +34,7 @@ Before bypassing any warning, follow [Open an unsigned installer safely](getting
 
 ### Desktop first run and data
 
-The desktop app opens to a Spot64 screen instead of a blank window with a start-up message. Closing the window stops its server and engines; on macOS, Dock Quit or ⌘Q also quits. On Linux, close the window: **Spot64 → Quit Spot64** is greyed out. A second launch focuses the existing window. Games survive relaunch in `spot64.db` under the OS app-data directory:
+The desktop app opens on the **Play** board the first time, without asking for a name. Closing the window stops its server and engines; on macOS, Dock Quit or ⌘Q also quits. On Linux, close the window: **Spot64 → Quit Spot64** is greyed out. A second launch focuses the existing window. Games survive relaunch in `spot64.db` under the OS app-data directory:
 
 - macOS: `~/Library/Application Support/org.spot64.desktop`
 - Windows: `%APPDATA%\org.spot64.desktop`
@@ -127,7 +127,7 @@ Coach shows ratings for students who share their progress.
 - Submit a legal move with Enter or the submit button. Illegal/ambiguous input announces an error without spending a server attempt. Promotion without a UCI piece suffix opens the promotion picker on the board with focus on the queen; the arrow keys move between the pieces, and Escape takes the move back without playing, so you can correct the entry. Input stays unavailable during opponent turns, pending requests, promotion and read-only replay/line previews. Pointer drag and source/destination taps remain available.
 - Hints announce their revealed step. Candidate previews are study-only: return to the game position before moving. **Close hints** or Escape inside the hint panel clears the preview and restores the Hint control. Lesson hints and server feedback are announced separately from graphical annotations; arrows/highlights have coordinate-based text equivalents.
 - In Review, use the move list, replay buttons or graph. Press Enter or Space to select a graph point. **Retry** opens the position before the move. Close it with **Close retry**, **Finish retry** or Escape. Focus returns to **Retry**, or to the review heading if no tries remain. In Import, closing a retry returns focus to its **Review** button. In Famous Games, use the separate prediction field to enter a move.
-- These controls cover Play, Review/owned analysis, free Analysis, Daily Training, Puzzles, Opening Explorer, Your repertoires and Famous games. Today, Library, Import, Profile, Coach and onboarding use the same navigation, labels, focus and responsive shell. At narrow widths/zoom controls and text reflow rather than requiring horizontal scrolling in the document or main area; the two-dimensional board fits its container. Reduced-motion preference disables decorative animation/transitions.
+- These controls cover Play, Review/owned analysis, free Analysis, Daily Training, Puzzles, Opening Explorer, Your repertoires and Famous games. Today, Library, Import, Profile and Coach use the same navigation, labels, focus and responsive shell. At narrow widths/zoom controls and text reflow rather than requiring horizontal scrolling in the document or main area; the two-dimensional board fits its container. Reduced-motion preference disables decorative animation/transitions.
 
 **Acceptance limits:** WCAG 2.2 AA is the target across shipped routes, not a certification. The human macOS Safari/VoiceOver position, move, promotion, hint, review and puzzle pass is **pending owner observation**. Keyboard/role-name and emulated touch/reflow checks do not substitute for that pass or establish support for every screen reader, real iPhone or browser. Record actual OS/Safari/VoiceOver versions and results before treating assistive-technology acceptance as complete; no unavailable AT results are claimed.
 
@@ -864,7 +864,7 @@ The generated API reference at `http://127.0.0.1:8001/docs` documents browser/so
 ## Manual acceptance walkthrough
 
 1. Start Spot64 with a disposable database.
-2. Create a player and play `e2` to `e4`; confirm the opponent reply arrives.
+2. On **Play**, select **Start game** and play `e2` to `e4`; confirm the opponent reply arrives.
 3. Navigate to **Review** and back; confirm the active session resumes.
 4. Resign; confirm the game becomes visible in history and completes analysis.
 5. Import the hanging-queen PGN above, analyse it, and check that **Your mistakes** lists the queen move.
