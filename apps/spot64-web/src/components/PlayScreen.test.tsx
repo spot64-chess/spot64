@@ -324,6 +324,7 @@ describe('PlayScreen', () => {
     vi.mocked(ApiClient.getPlaySession).mockResolvedValue(timedSession);
     vi.mocked(ApiClient.getGame).mockResolvedValue(timedGame);
     render(<PlayScreen />);
+    await screen.findByTestId('start-btn');
     expect(screen.getByRole('combobox', { name: 'Time control' })).toHaveValue('0');
     expect(Array.from(screen.getByRole('combobox', { name: 'Time control' }).children).map(option => option.textContent))
       .toEqual(['Untimed', '1+0', '3+2', '5+0', '10+5']);
@@ -410,6 +411,7 @@ describe('PlayScreen', () => {
     }
     vi.mocked(ApiClient.resumePlaySessionOpponentMove).mockReturnValue(opponent.promise);
     render(<PlayScreen />);
+    await screen.findByTestId('start-btn');
     fireEvent.change(screen.getByTestId('player-color-select'), { target: { value: 'black' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Time control' }), { target: { value: '2' } });
     await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
@@ -2387,6 +2389,7 @@ describe('PlayScreen', () => {
     }));
 
     render(<PlayScreen />);
+    await screen.findByTestId('start-btn');
     fireEvent.change(screen.getByTestId('player-id-input'), { target: { value: 'test-player' } });
     await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
     fireEvent.click(screen.getByTestId('start-btn'));
@@ -3294,6 +3297,7 @@ describe('PlayScreen', () => {
     }));
 
     render(<PlayScreen />);
+    await screen.findByTestId('start-btn');
     fireEvent.click(screen.getByTestId('coach-mode-toggle'));
     fireEvent.click(screen.getByTestId('start-btn'));
     await screen.findByTestId('session-info');
@@ -3350,6 +3354,7 @@ describe('PlayScreen', () => {
     }));
 
     render(<PlayScreen />);
+    await screen.findByTestId('start-btn');
     fireEvent.click(screen.getByTestId('coach-mode-toggle'));
     fireEvent.click(screen.getByTestId('start-btn'));
     await waitFor(() => expect(chessgroundMock.after).toBeDefined());
@@ -3380,6 +3385,7 @@ describe('PlayScreen', () => {
     }));
 
     render(<PlayScreen />);
+    await screen.findByTestId('start-btn');
     fireEvent.click(screen.getByTestId('start-btn'));
     await screen.findByTestId('session-info');
     await waitFor(() => expect(chessgroundMock.after).toBeDefined());
@@ -3413,6 +3419,7 @@ describe('PlayScreen', () => {
     vi.mocked(ensurePlayerAuthorization).mockRejectedValueOnce(new Error('Network Error'));
 
     render(<PlayScreen />);
+    await screen.findByTestId('start-btn');
     fireEvent.change(screen.getByTestId('player-id-input'), { target: { value: 'test-player' } });
     await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
     fireEvent.click(screen.getByTestId('start-btn'));
@@ -3447,6 +3454,7 @@ describe('PlayScreen', () => {
     vi.mocked(ApiClient.createPlaySession).mockResolvedValue(playSessionFixture({ id: 'random-start', player_id: 'test-player',
       opponent_config: {}, player_color: 'black', opponent_move: 'd2d4', status: 'active', coach_mode: false, assistance_modes: [] }));
     render(<PlayScreen />);
+    await screen.findByTestId('start-btn');
     fireEvent.change(screen.getByTestId('player-id-input'), { target: { value: 'test-player' } });
     fireEvent.change(screen.getByTestId('player-color-select'), { target: { value: 'random' } });
     await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
