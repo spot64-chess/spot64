@@ -14,6 +14,7 @@ const board = vi.hoisted(() => ({ props: null as null | {
   pgn?: string; selectedPly?: number; lastMove?: string; statusLabel?: string; positionLabel?: string;
   visualizations?: Visualization[];
   onMove: (move: string) => void | Promise<void>;
+  onSelectedPlyChange?: (ply: number) => void;
 } }));
 vi.mock('./CoachBoard', () => ({ CoachBoard: (props: NonNullable<typeof board.props> & { testId: string }) => {
   board.props = props;
@@ -772,12 +773,11 @@ describe('interactive puzzle review', () => {
     expect(screen.getByRole('list', { name: 'Board annotations' })).toHaveTextContent('Opponent reply');
     const replayBoard = within(screen.getByTestId('puzzle-board'));
     expect(replayBoard.getByRole('status')).toHaveTextContent('1... a6.');
-    fireEvent.click(screen.getByRole('button', { name: 'Next move' }));
+    act(() => board.props!.onSelectedPlyChange!(2));
     expectBoard(afterMove(attempted, 'g1f3'), true);
     expect(replayBoard.getByRole('status')).toHaveTextContent('2. Nf3.');
     expect(screen.queryByRole('list', { name: 'Board annotations' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Previous move' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Previous move' }));
+    act(() => board.props!.onSelectedPlyChange!(0));
     expect(replayBoard.getByRole('status')).toHaveTextContent('Start of the puzzle.');
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expectBoard(SETUP);

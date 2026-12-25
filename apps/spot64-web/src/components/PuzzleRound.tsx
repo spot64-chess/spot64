@@ -253,11 +253,7 @@ export function PuzzleRound({ position, run, baseline, pending, needsRefresh, ne
     {replay ? <section className="puzzle-feedback" aria-label={replay.explanation ? 'Move explanation' : 'Solution'}>
       <h3>{replay.explanation ? ({ mistake: 'This move loses ground', alternative: 'This move also works', uncertain: 'No clear verdict' }[replay.explanation.verdict]) : 'Solution'}</h3>
       {replay.explanation ? <p>{replay.explanation.summary}</p> : null}
-      <div className="puzzles-actions">
-        <Button disabled={replay.ply === 0} onClick={() => setReplay({ ...replay, ply: replay.ply - 1 })}>Previous move</Button>
-        <Button disabled={replay.ply === replay.labels.length - 1} onClick={() => setReplay({ ...replay, ply: replay.ply + 1 })}>Next move</Button>
-        {!attempt ? <Button onClick={() => setReplay(null)}>Close solution</Button> : null}
-      </div>
+      {!attempt ? <div className="puzzles-actions"><Button onClick={() => setReplay(null)}>Close solution</Button></div> : null}
     </section> : null}
     {terminal || next ? <div className="puzzles-actions">{next}{terminal ? <>
       {run?.state !== 'solved' ? <Button disabled={blocked} onClick={() => void openReview(true)}>Practise again</Button> : null}

@@ -45,6 +45,7 @@ interface CoachBoardProps {
   /** A live Play position updated by a move, not by reading a game. */
   liveMove?: boolean;
   selectedPly?: number;
+  /** With `selectedPly` and without `controls`, the board shows its own replay bar. */
   onSelectedPlyChange?: (ply: number) => void;
   /** Free analysis only: controlled replay remains read-only unless explicitly enabled. */
   editableReplay?: boolean;
@@ -111,8 +112,9 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
   const replay = controlled ? line : null;
   const selectPly = onSelectedPlyChange ?? (browseLine ? (ply: number) => setBrowsed(ply === line?.moves.length ? undefined : { pgn, ply }) : undefined);
   // In a line without variations, a move's id is its ply.
-  const lineTree = useMemo(() => browseLine && line
-    ? commitAnalysisMoves(createAnalysisTree(line.initialFen), 0, line.moves.map(move => `${move.from}${move.to}${move.promotion ?? ''}`)).tree : null, [browseLine, line]);
+  const ownRail = browseLine || (hasControlledPly && onSelectedPlyChange !== undefined && controls === undefined);
+  const lineTree = useMemo(() => ownRail && line
+    ? commitAnalysisMoves(createAnalysisTree(line.initialFen), 0, line.moves.map(move => `${move.from}${move.to}${move.promotion ?? ''}`)).tree : null, [ownRail, line]);
   useLineKeys(line?.moves.length ?? null, selectedPly ?? line?.moves.length ?? 0, selectPly,
     !!line && !editableReplay && !preview && animation === null && pendingPromotion === null, frame);
   const selectedPosition = useMemo(() => {
