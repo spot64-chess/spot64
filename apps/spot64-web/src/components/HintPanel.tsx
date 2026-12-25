@@ -5,7 +5,7 @@ import { LinePlayback } from './LinePlayback';
 import type { PlaybackFrame } from './playbackFrames';
 import { ApiClient } from '../api/client';
 import type { InsightStep, PositionInsight, Visualization } from '../api/types';
-import { Panel } from './Primitives';
+import { Button, Panel } from './Primitives';
 
 export interface HintPreview { sourceFen: string; fen: string; visualizations: Visualization[] }
 
@@ -89,7 +89,7 @@ export function HintPanel({ playerId, sessionId, fen, disabled = false, onPrevie
   return <Panel className="hint-panel" aria-label="Position hints" onKeyDown={event => {
     if (event.key === 'Escape' && result) { event.preventDefault(); close(); }
   }}>
-    <button className={disabled ? 'btn btn--secondary' : 'btn btn--primary'} ref={hintButton} type="button" disabled={disabled || busy || result?.step === 3} onClick={() => void request()}>{busy ? 'Finding hints…' : 'Hint'}</button>
+    <Button variant={disabled ? 'secondary' : 'primary'} ref={hintButton} type="button" disabled={disabled || busy || result?.step === 3} onClick={() => void request()}>{busy ? 'Finding hints…' : 'Hint'}</Button>
     {error && <p role="alert">{error}</p>}
     <div role="status" aria-atomic="true">{result && !disabled && result.step !== 3 ? <p>{result.text}</p> : null}</div>
     {result && !disabled && <div ref={hintDetails} tabIndex={-1} role="region" aria-label="Hint details">
@@ -98,15 +98,15 @@ export function HintPanel({ playerId, sessionId, fen, disabled = false, onPrevie
       <ol>{result.candidates.slice(0, 3).map((candidate, index) => <li key={candidate.move}>
         <strong>{index + 1}. {candidate.san}</strong>
         {candidate.reasons.length ? <ul>{candidate.reasons.map((reason, i) => <li key={i}>{reason.description}</li>)}</ul> : null}
-        <button type="button" aria-expanded={selection?.candidate === index} onClick={() => setSelection({ candidate: index, step: 1 })}>Preview candidate {index + 1}</button>
+        <Button type="button" aria-expanded={selection?.candidate === index} onClick={() => setSelection({ candidate: index, step: 1 })}>Preview candidate {index + 1}</Button>
         {selection?.candidate === index && <LinePlayback key={`${result.fen}-${index}`} fen={result.fen} moves={candidate.line}
           explanation={[candidate.san, ...candidate.reasons.flatMap(reason => [reason.description, ...reason.squares])].join(' ')}
           label={`Candidate ${index + 1}`} board={board} markMove initialStep={1} active onFrame={frame => show(index, frame)}
           onStop={() => { setSelection(null); onPreview({ sourceFen: fen, fen, visualizations: arrows(result) }); }} />}
       </li>)}</ol>
-      <button type="button" onClick={() => { setSelection(null); onPreview({ sourceFen: fen, fen, visualizations: arrows(result) }); }}>Return to game position</button>
+      <Button type="button" onClick={() => { setSelection(null); onPreview({ sourceFen: fen, fen, visualizations: arrows(result) }); }}>Return to game position</Button>
       </>}
-      <button type="button" onClick={close}>Close hints</button>
+      <Button type="button" onClick={close}>Close hints</Button>
     </div>}
   </Panel>;
 }

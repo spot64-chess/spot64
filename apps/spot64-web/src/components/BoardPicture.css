@@ -1,8 +1,8 @@
 .board-picture {
   padding: clamp(10px, 4%, 22px);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   background: linear-gradient(var(--wood-edge), var(--wood-edge)), var(--walnut-2) var(--tex-walnut) center / 240% 120% no-repeat;
-  box-shadow: inset 0 1px 0 var(--wood-sheen), inset 0 0 0 1px var(--wood-edge), var(--shadow-lg);
+  box-shadow: inset 0 1px 0 var(--wood-sheen), inset 0 0 0 1px var(--wood-edge);
 }
 .board-picture__squares {
   display: grid;

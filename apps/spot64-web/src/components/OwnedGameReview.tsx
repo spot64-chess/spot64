@@ -27,7 +27,7 @@ import { mistakeName, ProvisionalRule } from './provisional';
 import { gamePlayers } from './gameLabel';
 import { GameDeletionDialog } from './GameDeletionDialog';
 import './OwnedGameReview.css';
-import { LoadingLine, Panel } from './Primitives';
+import { Button, LoadingLine, Panel } from './Primitives';
 import './WorkingScreens.css';
 import './AnalysisScreen.css';
 
@@ -344,9 +344,9 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
         <h2 ref={reviewHeading} tabIndex={-1}>Game review</h2>
             {review?.owner_color && <p className="meta">You played {review.owner_color === 'white' ? 'White' : 'Black'}.</p>}
       </div>
-      {!deleted && (review || status) && <button type="button" disabled={busy !== null} onClick={() => void requestDeletion()}>
+      {!deleted && (review || status) && <Button type="button" disabled={busy !== null} onClick={() => void requestDeletion()}>
         Delete game…
-      </button>}
+      </Button>}
       {busy === 'delete-title' && <LoadingLine>Loading game…</LoadingLine>}
     </header>
     {deleted ? <p role="status">Game deleted.</p> : null}
@@ -356,12 +356,12 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     {connectionError && <p role="status">{connectionError}</p>}
     {busy === 'load' && <LoadingLine>Loading…</LoadingLine>}
     {status?.status === 'not_analysed' && <>
-      {(review === null || review.owner_color !== null) && <button className="btn btn--primary" type="button" data-testid="start-analysis" onClick={startAnalysis} disabled={busy !== null}>Analyse game</button>}
+      {(review === null || review.owner_color !== null) && <Button variant="primary" type="button" data-testid="start-analysis" onClick={startAnalysis} disabled={busy !== null}>Analyse game</Button>}
     </>}
     {!review && progressLine}
     {status?.status === 'failed' && <>
       <p role="alert" data-testid="analysis-failed">{analysisStopped}</p>
-      <button className="btn btn--primary" type="button" data-testid="retry-analysis" onClick={startAnalysis} disabled={busy !== null}>Analyse again</button>
+      <Button variant="primary" type="button" data-testid="retry-analysis" onClick={startAnalysis} disabled={busy !== null}>Analyse again</Button>
     </>}
     {review && <>
       {tree && replay && node && <AnalysisDesk boardLabel="Selected game position" panesLabel="Review controls" title="Game review"
@@ -397,9 +397,9 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
                     {exact && <p className="review-move-note__exact">{exactResultWords(exact)}</p>}
                     {exactDifference && <p>{exactDifference}</p>}
                     {canLookUpOnline && <p className="review-move-note__online">
-                      <button type="button" disabled={lookingUp !== null} onClick={() => void lookUpOnline(selectedMove.ply)}>
+                      <Button type="button" disabled={lookingUp !== null} onClick={() => void lookUpOnline(selectedMove.ply)}>
                         {lookingUp === selectedMove.ply ? 'Looking up…' : 'Send this move’s positions to look up the result online'}
-                      </button>
+                      </Button>
                     </p>}
                     {online && 'error' in online && online.error}
                     <p aria-hidden="true">{selectedMove
@@ -450,14 +450,14 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
           </section>}
       {completed && <>
       {review.backfill_required && <section className="review-notice" aria-label="Missing move review">
-          <button type="button" data-testid="backfill-review" onClick={backfill} disabled={busy !== null}>
+          <Button type="button" data-testid="backfill-review" onClick={backfill} disabled={busy !== null}>
             {busy === 'backfill' ? 'Checking moves…' : 'Check missing moves'}
-        </button>
+        </Button>
       </section>}
         {review.key_moments.length > 0 && <section className="review-key-moments" aria-label="Your mistakes" ref={keyMoments}>
           <h3>Your mistakes</h3>
         {review.key_moments.map(moment => <article className="ui-panel" key={moment.lesson_id} data-testid={`review-key-moment-${moment.ply}`}>
-            <button type="button" aria-current={selectedPly === moment.ply ? 'step' : undefined} onClick={() => select(moment.ply)}>{momentMove(moment.ply)}</button>
+            <Button type="button" aria-current={selectedPly === moment.ply ? 'step' : undefined} onClick={() => select(moment.ply)}>{momentMove(moment.ply)}</Button>
             {moment.lesson.diagnosis && <h4>{mistakeName(skillLabel(moment.lesson.diagnosis.primary, review.skill_names), moment.provisional)}</h4>}
           <LessonExplanationText lesson={moment.lesson} evidence={moment} board={boardFrame}
             selected={lessonExample?.sentence} returnLabel="Return to game"
@@ -467,14 +467,14 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
             }} />
             {moment.attempts_remaining === 0 ? <p>Better moves: {moment.lesson.interaction.accepted_moves.map(move => momentMove(moment.ply, move.san)).join(', ')}</p>
               : review.session_id === null ? null :
-            <button type="button" className="btn btn--secondary" aria-expanded={retryLessonId === moment.lesson_id}
+            <Button type="button" aria-expanded={retryLessonId === moment.lesson_id}
               aria-controls={openedRetries.includes(moment.lesson_id) ? `retry-${moment.lesson_id}` : undefined}
               onClick={event => {
               retryButton.current = event.currentTarget;
               select(moment.ply);
               setRetryLessonId(retryLessonId === moment.lesson_id ? null : moment.lesson_id);
               setOpenedRetries(ids => ids.includes(moment.lesson_id) ? ids : [...ids, moment.lesson_id]);
-              }}>{retryLessonId === moment.lesson_id ? 'Close retry' : 'Retry'}</button>}
+              }}>{retryLessonId === moment.lesson_id ? 'Close retry' : 'Retry'}</Button>}
           {openedRetries.includes(moment.lesson_id) && review.session_id !== null && <div
             id={`retry-${moment.lesson_id}`} ref={retryLessonId === moment.lesson_id ? retryPanel : undefined}
               tabIndex={-1} data-board-anchor role="region" aria-label={`Retry ${momentMove(moment.ply)}`}
@@ -498,8 +498,8 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
         <section className="ui-panel" aria-label="Good moves">
           <h3>Good moves</h3>
         <ul>{review.good_moments.map(moment => <li key={moment.ply}>
-          <button type="button" aria-current={selectedPly === moment.ply ? 'step' : undefined}
-              onClick={() => select(moment.ply)}>{momentMove(moment.ply)}</button>
+          <Button type="button" aria-current={selectedPly === moment.ply ? 'step' : undefined}
+              onClick={() => select(moment.ply)}>{momentMove(moment.ply)}</Button>
           <p>{moment.explanation}</p>
         </li>)}</ul>
       </section>
@@ -523,23 +523,23 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
             : selectedMove ? momentMove(selected)
               : `Variation: ${analysisMoveLabel(tree, selected)}`)}</p>
           <div className="analysis-tools">
-            <button className={status?.status === 'not_analysed' || status?.status === 'failed' || retryLessonId !== null ? 'btn btn--secondary' : 'btn btn--primary'} type="button" data-testid="play-from-here" disabled={busy !== null || !onPlayFromHere} onClick={playFromHere}>{busy === 'play' ? 'Starting...' : 'Play from here'}</button>
-            <button type="button" onClick={() => navigator.clipboard.writeText(replay.fen)}>Copy FEN</button>
-            <button type="button" onClick={() => {
+            <Button variant={status?.status === 'not_analysed' || status?.status === 'failed' || retryLessonId !== null ? 'secondary' : 'primary'} type="button" data-testid="play-from-here" disabled={busy !== null || !onPlayFromHere} onClick={playFromHere}>{busy === 'play' ? 'Starting...' : 'Play from here'}</Button>
+            <Button type="button" onClick={() => navigator.clipboard.writeText(replay.fen)}>Copy FEN</Button>
+            <Button type="button" onClick={() => {
               const url = URL.createObjectURL(new Blob([pgn], { type: 'text/plain' }));
               const link = document.createElement('a');
               link.href = url;
               link.download = 'analysis.pgn';
               link.click();
               URL.revokeObjectURL(url);
-            }}>Download PGN</button>
+            }}>Download PGN</Button>
           </div>
           {(sparringEligible || sparring) && <section aria-label="Convert the win" className="working-controls__section">
             <h3>Convert the win</h3>
             {sparring && <>
               {sparring.result && <p>{sparring.outcome && { win: 'You won', draw: 'You drew', loss: 'You lost' }[sparring.outcome]} · {sparring.result}{sparring.verification_status === 'historical' && ' (not verified)'}</p>}
-              {!sparring.completed_at && sparring.verification_status === 'verified' && <button type="button"
-                disabled={busy !== null || !onPlayFromHere} onClick={() => void convertTheWin(true)}>Resume conversion practice</button>}
+              {!sparring.completed_at && sparring.verification_status === 'verified' && <Button type="button"
+                disabled={busy !== null || !onPlayFromHere} onClick={() => void convertTheWin(true)}>Resume conversion practice</Button>}
             </>}
             {sparringEligible && <>
               <label>Conversion bot level
@@ -548,8 +548,8 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
                   {bots.map(bot => <option key={bot.level} value={String(bot.level)}>{bot.level}. {bot.name}</option>)}
                 </select>
               </label>
-              <button type="button" className="btn btn--primary" disabled={busy !== null || !onPlayFromHere || bots.length === 0}
-                onClick={() => void convertTheWin()}>{busy === 'sparring' ? 'Starting...' : 'Convert the win'}</button>
+              <Button type="button" variant="primary" disabled={busy !== null || !onPlayFromHere || bots.length === 0}
+                onClick={() => void convertTheWin()}>{busy === 'sparring' ? 'Starting...' : 'Convert the win'}</Button>
             </>}
           </section>}
         </>} />}

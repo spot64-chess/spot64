@@ -5,7 +5,7 @@ import { ApiClient } from '../api/client';
 import { foundationsUnitPath } from '../foundationsRoute';
 import type { PatternsReport, PatternsSummaryReport } from '../api/types';
 import { AppLink } from './AppLink';
-import { Panel } from './Primitives';
+import { Button, Panel } from './Primitives';
 import { mistakeName } from './provisional';
 import { LongList, Rules } from './Study';
 import { lossText, moveLabel, movePath } from './moveLabel';
@@ -79,7 +79,7 @@ export function PatternCard({ report, owner = true, onNavigate, children, showSt
                 </li>;
               })}</ul>
             }</LongList>
-            <button className="btn btn--primary" disabled={pending} onClick={() => void practice()}>{pending ? 'Finding practice…' : 'Practise this pattern'}</button>
+            <Button variant="primary" disabled={pending} onClick={() => void practice()}>{pending ? 'Finding practice…' : 'Practise this pattern'}</Button>
             {message ? <p role="status">{message}</p> : null}
             {dailyFallback ? <AppLink path="/puzzles" onNavigate={onNavigate}>Daily puzzles — may be unrelated</AppLink> : null}
             {children}

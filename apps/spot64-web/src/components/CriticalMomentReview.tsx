@@ -10,7 +10,7 @@ import { hintsByLevel } from '../utils/lessonHints';
 import { endgameAttemptFeedback } from '../utils/endgameAttemptFeedback';
 import type { LessonExplanationRead, LessonSpec } from '../api/types';
 import { useLessonEvidence } from './useLessonEvidence';
-import { Panel } from './Primitives';
+import { Button, Panel } from './Primitives';
 import { BoardWithPanel } from './Layout';
 import './CriticalMomentReview.css';
 
@@ -129,12 +129,12 @@ export function CriticalMomentReview({ lesson, opportunityId, sessionId, onCompl
 
       <div className="actions">
         {!finished && <>
-          <button type="button" className="btn btn--secondary" data-testid="request-next-hint" onClick={requestHint}
-            disabled={submitting || hintIndex >= hints.length - 1}>Hint</button>
-          <button type="button" className="btn btn--secondary" onClick={() => setAnswerShown(true)}
-            disabled={submitting}>Show answer</button>
+          <Button type="button" data-testid="request-next-hint" onClick={requestHint}
+            disabled={submitting || hintIndex >= hints.length - 1}>Hint</Button>
+          <Button type="button" onClick={() => setAnswerShown(true)}
+            disabled={submitting}>Show answer</Button>
         </>}
-        {finished && <button type="button" className="btn btn--primary" onClick={onComplete}>Finish retry</button>}
+        {finished && <Button type="button" variant="primary" onClick={onComplete}>Finish retry</Button>}
       </div>
       </BoardWithPanel>
     </Panel>

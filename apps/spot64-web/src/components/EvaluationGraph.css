@@ -1,32 +1,32 @@
 /* White's chances in maple on walnut: the same in light and dark. */
-.evaluation-graph { display: grid; gap: 6px; padding: 8px 12px 14px; color: var(--ink); background: var(--surface) var(--tex-grain); border: 1px solid var(--walnut-3); border-radius: 4px; box-shadow: 0 0 0 1px var(--brass); }
+.evaluation-graph { display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-3) var(--space-3); color: var(--ink); background: var(--surface); border-radius: var(--radius); }
 .evaluation-graph figcaption { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); font-size: var(--type-note); line-height: 1.3; }
 .evaluation-graph__title { flex: none; font-weight: 600; }
 .evaluation-graph__read { min-width: 0; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.evaluation-graph__plot { position: relative; height: 72px; background: var(--walnut-2); border-radius: 2px; box-shadow: 0 0 0 1px var(--brass), inset 0 1px 4px var(--wood-edge); cursor: pointer; touch-action: manipulation; }
+.evaluation-graph__plot { position: relative; height: 72px; background: var(--walnut-2); border-radius: var(--radius); cursor: pointer; touch-action: manipulation; }
 .evaluation-graph__plot > svg { display: block; width: 100%; height: 100%; }
-.evaluation-graph__area { fill: var(--maple); }
+.evaluation-graph__area { fill: var(--graph-light); }
 .evaluation-graph__even { stroke: var(--oak); stroke-width: 1; stroke-dasharray: 2 4; vector-effect: non-scaling-stroke; }
 .evaluation-graph__line { fill: none; stroke: var(--brass); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .evaluation-graph__cursor { position: absolute; inset-block: 0; width: 1px; background: var(--oak); pointer-events: none; }
-.evaluation-graph__cursor[data-selected] { inset-block: -3px; width: 2px; margin-inline-start: -1px; background: var(--felt-3); box-shadow: 0 0 0 1px var(--ivory); }
+.evaluation-graph__cursor[data-selected] { inset-block: -3px; width: 2px; margin-inline-start: -1px; background: var(--graph-cursor); outline: 1px solid var(--ivory); }
 /* A plain move needs no dot: the whole graph takes the click. Marks stand on mistakes, key moments and the open move. */
 .analysis-screen .evaluation-graph__point { --dot: 0px; position: absolute; min-width: 0; min-height: 0; width: var(--dot); height: var(--dot); margin: calc(var(--dot) / -2) 0 0 calc(var(--dot) / -2); padding: 0; background: var(--ivory); border: 0 solid var(--walnut-3); border-radius: var(--radius-round); box-shadow: none; transform: none; filter: none; }
 .analysis-screen .evaluation-graph__point[data-band='inaccuracy'] { --dot: 8px; border-width: 1px; background: var(--brass-2); }
 .analysis-screen .evaluation-graph__point:is([data-band='mistake'], [data-band='blunder']) { --dot: 9px; border-width: 1px; border-color: var(--ivory); background: var(--annotation-threat); }
-.analysis-screen .evaluation-graph__point[data-moment] { box-shadow: 0 0 0 2px var(--walnut-3), 0 0 0 4px var(--brass-2); }
+.analysis-screen .evaluation-graph__point[data-moment] { outline: 2px solid var(--brass-2); outline-offset: 1px; }
 .analysis-screen .evaluation-graph__point[data-unscored] { --dot: 5px; margin-top: 4px; border: 1px solid var(--muted); background: var(--transparent); }
-.analysis-screen .evaluation-graph__point[aria-pressed='true'] { --dot: 11px; border: 2px solid var(--ivory); background: var(--felt-3); }
+.analysis-screen .evaluation-graph__point[aria-pressed='true'] { --dot: 11px; border: 2px solid var(--ivory); background: var(--graph-cursor); }
 .evaluation-graph__point[data-unscored][aria-pressed='true'] { margin-top: -5px; }
 .analysis-screen .evaluation-graph__point:focus-visible { --dot: 11px; outline-offset: 2px; outline-color: var(--brass-2); }
 
-.evaluation-bar { position: absolute; inset: 0 auto auto 0; width: var(--bar); height: var(--desk-height, 100%); overflow: hidden; background: var(--walnut-2); border-radius: 4px; box-shadow: 0 0 0 1px var(--walnut-3), inset 0 0 0 2px var(--oak), var(--shadow-sm); }
-.evaluation-bar__white { position: absolute; inset: auto 2px 2px; height: calc((100% - 4px) * var(--share)); background: var(--maple); border-top: 1px solid var(--brass); transition: height var(--motion-in) var(--ease); }
+.evaluation-bar { position: absolute; inset: 0 auto auto 0; width: var(--bar); height: var(--desk-height, 100%); overflow: hidden; background: var(--walnut-2); border-radius: var(--radius); }
+.evaluation-bar__white { position: absolute; inset: auto 2px 2px; height: calc((100% - 4px) * var(--share)); background: var(--graph-light); border-top: 1px solid var(--brass); transition: height var(--motion-in) var(--ease); }
 .evaluation-bar[data-unknown] > .evaluation-bar__white { opacity: .45; }
-.evaluation-bar::after { content: ''; position: absolute; inset: 50% 0 auto; height: 2px; margin-top: -1px; background: var(--brass); }
+.evaluation-bar::after { content: ''; position: absolute; inset: 50% 0 auto; height: 2px; margin-top: 0; background: var(--brass); }
 .evaluation-bar__score { position: absolute; left: 0; right: 0; z-index: 1; font: 600 var(--type-note)/1 var(--sans); letter-spacing: -.03em; font-variant-numeric: tabular-nums; text-align: center; writing-mode: vertical-rl; transform: rotate(180deg); display: grid; place-items: center; }
-.evaluation-bar__score[data-leads='white'] { bottom: 7px; color: var(--mark-ink); background-color: var(--maple); }
-.evaluation-bar__score[data-leads='black'] { top: 7px; color: var(--wood-ink); background-color: var(--walnut-2); }
+.evaluation-bar__score[data-leads='white'] { bottom: 7px; color: var(--walnut-3); background-color: var(--graph-light); }
+.evaluation-bar__score[data-leads='black'] { top: 7px; color: var(--ivory); background-color: var(--walnut-2); }
 /* A turned board turns the bar with it. */
 .board-workspace__board:has(.orientation-black) > .evaluation-bar > .evaluation-bar__white { inset: 2px 2px auto; border-top: 0; border-bottom: 1px solid var(--brass); }
 .board-workspace__board:has(.orientation-black) > .evaluation-bar > [data-leads='white'] { top: 7px; bottom: auto; }
@@ -34,7 +34,7 @@
 @media (max-width: 959px) {
   .evaluation-bar { position: relative; inset: auto; flex: none; width: 100%; height: 16px; max-width: min(var(--board-max), calc(100svh - var(--shell-clearance, 0px) - var(--space-8))); }
   .board-workspace__board .evaluation-bar > .evaluation-bar__white, .board-workspace__board:has(.orientation-black) > .evaluation-bar > .evaluation-bar__white { inset: 2px auto 2px 2px; width: calc((100% - 4px) * var(--share)); height: auto; border: 0; border-inline-end: 1px solid var(--brass); }
-  .evaluation-bar::after { inset: 0 auto 0 50%; width: 2px; height: auto; margin: 0 0 0 -1px; }
+  .evaluation-bar::after { inset: 0 auto 0 50%; width: 2px; height: auto; margin: 0 0 0 0; }
   .board-workspace__board .evaluation-bar > .evaluation-bar__score, .board-workspace__board:has(.orientation-black) > .evaluation-bar > .evaluation-bar__score { inset: 0 auto 0 8px; writing-mode: horizontal-tb; transform: none; font-size: var(--type-note); }
   .board-workspace__board .evaluation-bar > [data-leads='black'], .board-workspace__board:has(.orientation-black) > .evaluation-bar > [data-leads='black'] { inset: 0 8px 0 auto; }
 }

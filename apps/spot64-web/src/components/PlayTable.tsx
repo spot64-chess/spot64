@@ -1,3 +1,5 @@
+import { Button } from './Primitives';
+import { Icon } from './Icon';
 import { createElement, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Chess, type Color, type Move, type PieceSymbol } from 'chess.js';
 import type { BotRead, PlayClockRead } from '../api/types';
@@ -92,7 +94,7 @@ export function PlayerStrips({ bottom, player, bot, thinking, active, moves, fen
   const strip = (side: Side) => {
     const mine = side === player;
     const toMove = active && turn === (side === 'white' ? 'w' : 'b');
-    return <div className="play-strip on-wood" data-place={side === bottom ? 'bottom' : 'top'} data-to-move={toMove || undefined}
+    return <div className="play-strip" data-place={side === bottom ? 'bottom' : 'top'} data-to-move={toMove || undefined}
       data-thinking={(!mine && thinking) || undefined}>
       <PieceIcon color={side} piece="k" />
       <div className="play-strip__who">
@@ -108,16 +110,6 @@ export function PlayerStrips({ bottom, player, bot, thinking, active, moves, fen
     {strip(bottom === 'white' ? 'black' : 'white')}
     {strip(bottom)}
   </section>;
-}
-
-const ICONS = {
-  first: 'M6 5v14M18 5l-9 7 9 7z', previous: 'M16 5l-9 7 9 7z', next: 'M8 5l9 7-9 7z', last: 'M18 5v14M6 5l9 7-9 7z',
-  flip: 'M7 20V5M3.5 8.5 7 5l3.5 3.5M17 4v15M13.5 15.5 17 19l3.5-3.5',
-  takeback: 'M9 5 4 10l5 5M4 10h10a5.5 5.5 0 0 1 0 11h-3',
-  resign: 'M6 21V4M6 5h12l-3 4 3 4H6',
-};
-export function PlayIcon({ name }: { name: keyof typeof ICONS }) {
-  return <svg className="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} /></svg>;
 }
 
 /** The score sheet: White and Black side by side. It follows the move on the board. */
@@ -153,9 +145,9 @@ export function MoveSheet({ moves, current, onSelect, testId }: {
       const number = `${move.before.split(' ')[5]}${move.color === 'w' ? '.' : '...'}`;
       return <li key={index} data-color={move.color} data-opens={(move.color === 'b' && index === 0) || undefined}>
         <span className="play-moves__number" aria-hidden="true">{number}</span>
-        {' '}<button type="button" className="play-moves__san" aria-label={`${number} ${move.san}`}
+        {' '}<Button type="button" className="play-moves__san" aria-label={`${number} ${move.san}`}
           aria-current={current === index + 1 ? 'step' : undefined}
-          tabIndex={index === Math.max(0, current - 1) ? 0 : -1} onClick={() => onSelect(index + 1)}><San>{move.san}</San></button>
+          tabIndex={index === Math.max(0, current - 1) ? 0 : -1} onClick={() => onSelect(index + 1)}><San>{move.san}</San></Button>
       </li>;
     })}
   </ol>;
@@ -163,13 +155,13 @@ export function MoveSheet({ moves, current, onSelect, testId }: {
 
 /** Step through the game. */
 export function MoveSteps({ count, current, onSelect }: { count: number; current: number; onSelect: (ply: number) => void }) {
-  const step = (icon: 'first' | 'previous' | 'next' | 'last', label: string, ply: number) => <button type="button"
-    aria-label={label} title={label} disabled={ply < 0 || ply > count || ply === current} onClick={() => onSelect(ply)}><PlayIcon name={icon} /></button>;
+  const step = (icon: 'First' | 'Previous' | 'Next' | 'Last', label: string, ply: number) => <Button iconOnly
+    aria-label={label} title={label} disabled={ply < 0 || ply > count || ply === current} onClick={() => onSelect(ply)}><Icon name={icon} /></Button>;
   return <div className="play-steps" role="group" aria-label="Step through the game">
-    {step('first', 'First position', 0)}
-    {step('previous', 'Previous move', current - 1)}
-    {step('next', 'Next move', current + 1)}
-    {step('last', 'Last move', count)}
+    {step('First', 'First position', 0)}
+    {step('Previous', 'Previous move', current - 1)}
+    {step('Next', 'Next move', current + 1)}
+    {step('Last', 'Last move', count)}
     <input type="range" className="replay-rail__slider" aria-label="Move on the board" min={0} max={Math.max(1, count)} value={current} disabled={count === 0}
       style={{ '--share': `${100 * current / Math.max(1, count)}%` } as CSSProperties} onChange={event => onSelect(Number(event.target.value))} />
   </div>;
@@ -222,7 +214,7 @@ export function SetupBoard({ bottom }: { bottom: Side }) {
 
 /** The opponent across the board: the piece, the name and the place on the bot ladder. */
 export function OpponentCard({ bot, total }: { bot: BotRead; total: number }) {
-  return <div className="play-opponent felt on-wood">
+  return <div className="play-opponent">
     <PieceIcon color="white" piece={LADDER[bot.level - 1] ?? 'k'} />
     <div>
       <p className="play-opponent__level">Level {bot.level} of {total}</p>

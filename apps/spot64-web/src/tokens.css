@@ -1,5 +1,5 @@
 /* Spot64's single source of colour, typography, spacing, radius, shadow and motion.
-   The look is a tournament set: walnut and maple, green felt, ivory paper and brass.
+   Only the board uses wood grain. The table uses flat colour roles.
    /style-guide shows every value, and tokens.test.ts checks the contrast of each pair. */
 
 /* Host Grotesk stays for the extended Latin letters in player names. Inter and Playfair have none. */
@@ -44,77 +44,37 @@
 :root {
   color-scheme: light;
 
-  /* Materials: the same in light and dark, for wood and felt parts. */
+  --ground: #f7f3ea;
+  --surface: #fffdf7;
+  --surface-2: #efe8d9;
+  --ink: #1d1710;
+  --muted: #62574a;
+  --line: #ddd2bd;
+  --border: #8c7b62;
+  --accent: #5b3318;
+  --accent-ink: #fff8ea;
+  --accent-soft: #efe0cb;
+  --warning: #96281d;
+  --success: #1f5f45;
+  --scrim: rgb(29 23 16 / 55%);
+  --shadow: 0 10px 30px rgb(29 23 16 / 20%);
+
+  /* The board frame and the win graph keep their own colours. */
   --walnut: #5b3318;
   --walnut-2: #3d1f0c;
   --walnut-3: #2a1407;
-  --mahogany: #6b2e1a;
   --oak: #b07a3d;
-  --maple: #f0d9a5;
-  --maple-2: #e6c785;
   --ivory: #fbf2d8;
-  --felt: #1c4a37;
-  --felt-2: #0e2c20;
-  --felt-3: #265c42;
   --brass: #c8953a;
   --brass-2: #e9c46f;
+  --graph-light: #f0d9a5;
+  --graph-cursor: #265c42;
   --tex-walnut: url('/textures/wood-walnut.svg');
-  --tex-walnut-tall: url('/textures/wood-walnut-tall.svg');
-  --tex-maple: url('/textures/wood-maple.svg');
-  --tex-mahogany: url('/textures/wood-mahogany.svg');
-  --tex-grain: url('/textures/wood-grain.svg');
-  --mark-check: url('/textures/mark-check.svg');
-
-  /* Text and lines on a wood or felt part (see .on-wood in index.css). */
-  --wood-ink: #fbf2d8;
-  --wood-muted: #e3cca0;
-  --wood-line: rgba(247, 232, 184, .20);
-  --wood-button-top: #6d4222;
-  --wood-button-bottom: #4a2813;
-  --wood-edge: rgba(42, 20, 7, .60);
-  --wood-sheen: rgba(255, 235, 190, .20);
-  --mark-ink: #2a1407;
-
-  /* Roles: light. */
-  --ground: #f3e6c8;
-  --ground-2: #e8d6b0;
-  --surface: #fbf2dc;
-  --surface-2: #f2e2bf;
-  --field: #fffaec;
-  --button-top: #fff8e6;
-  --button-bottom: #ecd9ae;
-  --ink: #1d140a;
-  --muted: #5f4d39;
-  --border: #8f6d42;
-  --line: #d3b582;
-  --accent: #c8953a;
-  --variation: #7a2f12;
-  --comment: #1c5740;
-  --primary: #5b3318;
-  --primary-top: #74451f;
-  --primary-bottom: #3d1f0c;
-  --primary-edge: #2a1407;
-  --primary-ink: #fbf2d8;
-  --selected: #1c4a37;
-  --selected-ink: #fbf2d8;
-  --focus: #1c4a37;
-  --success: #1f5f45;
-  --danger: #96281d;
-  --meter-unlit: #cfbe99;
-  --meter-good: #24633f;
-  --meter-fair: #7d5000;
-  --meter-low: #a3301f;
-  --edge-light: rgba(255, 250, 232, .75);
-  --edge-shadow: rgba(91, 51, 24, .16);
-  --scrim: rgba(42, 20, 7, .55);
-  --wood-shade: rgba(20, 8, 0, 0);
-  --page-vignette: radial-gradient(1100px 700px at 10% -10%, rgba(122, 74, 32, .14), transparent 60%), radial-gradient(900px 700px at 108% 10%, rgba(28, 74, 55, .12), transparent 60%);
-  --shadow-sm: 0 1px 2px rgba(61, 31, 12, .18);
-  --shadow: 0 1px 2px rgba(61, 31, 12, .10), 0 8px 20px rgba(61, 31, 12, .10);
-  --shadow-lg: 0 24px 64px rgba(42, 20, 7, .34);
+  --wood-line: rgb(247 232 184 / 20%);
+  --wood-edge: rgb(42 20 7 / 60%);
+  --wood-sheen: rgb(255 235 190 / 20%);
 
   /* Board. */
-  --board-selection: #a1ffcb;
   --board-frame: 34px;
   --frame-light: rgba(255, 226, 170, .03);
   --frame-side: rgba(20, 8, 0, .28);
@@ -147,12 +107,8 @@
   --type-body: 16px;
   --type-note: 13px;
 
-  /* Radius: worked wood has small, crisp edges. */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-panel: 8px;
-  --radius-dialog: 10px;
-  --radius-none: 0;
+  /* Rounded controls, circles and square edges. */
+  --radius: 8px;
   --radius-round: 50%;
 
   /* Spacing and layout. */
@@ -162,8 +118,7 @@
   --space-4: 16px;
   --space-6: 24px;
   --space-8: 32px;
-  --space-12: 48px;
-  --space-16: 64px;
+  --control: 44px;
   --sidebar-expanded: 208px;
   --sidebar-compact: 72px;
   /* Canvas widths: text pages keep a readable column; a page that shows a board widens (App.css). */
@@ -201,84 +156,38 @@
 [data-board-theme='lavender-plum'] { --board-light: #c0b2bf; --board-dark: #745b79; }
 :root[data-appearance='dark'] {
   color-scheme: dark;
-  --ground: #1a0e05;
-  --ground-2: #120802;
-  --surface: #2e1b0c;
-  --surface-2: #382210;
-  --field: #160b03;
-  --button-top: #4d3119;
-  --button-bottom: #372110;
-  --ink: #f5e5c2;
-  --muted: #bea67e;
-  --border: #94714a;
-  --line: #573a20;
-  --accent: #dcab55;
-  --variation: #f0b08a;
-  --comment: #9ad0b2;
-  --primary: #d9b377;
-  --primary-top: #ecd09a;
-  --primary-bottom: #c79b5c;
-  --primary-edge: #f5e0b0;
-  --primary-ink: #2a1407;
-  --selected: #2b6649;
-  --selected-ink: #fbf2d8;
-  --focus: #e9c46f;
-  --success: #7cc9a0;
-  --danger: #f39a86;
-  --meter-unlit: #4c331c;
-  --meter-good: #6fd39a;
-  --meter-fair: #e0b84f;
-  --meter-low: #ff8a7a;
-  --edge-light: rgba(247, 232, 184, .10);
-  --edge-shadow: rgba(0, 0, 0, .40);
-  --scrim: rgba(6, 3, 0, .68);
-  --wood-shade: rgba(14, 6, 0, .45);
-  --tex-grain: url('/textures/wood-grain-dark.svg');
-  --page-vignette: radial-gradient(1100px 800px at 10% -10%, rgba(231, 191, 91, .08), transparent 60%), radial-gradient(900px 700px at 108% 10%, rgba(58, 142, 111, .10), transparent 60%);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .40);
-  --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 10px 26px rgba(0, 0, 0, .32);
-  --shadow-lg: 0 28px 70px rgba(0, 0, 0, .60);
+  --ground: #181512;
+  --surface: #221e19;
+  --surface-2: #2e2922;
+  --ink: #f1e9dc;
+  --muted: #b5a995;
+  --line: #3b342b;
+  --border: #8a7c68;
+  --accent: #e3b76b;
+  --accent-ink: #1d1710;
+  --accent-soft: #3d3123;
+  --warning: #f08a78;
+  --success: #7fc3a0;
+  --scrim: rgb(0 0 0 / 68%);
+  --shadow: 0 10px 30px rgb(0 0 0 / 56%);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-appearance='light']):not([data-appearance='dark']) {
     color-scheme: dark;
-    --ground: #1a0e05;
-    --ground-2: #120802;
-    --surface: #2e1b0c;
-    --surface-2: #382210;
-    --field: #160b03;
-    --button-top: #4d3119;
-    --button-bottom: #372110;
-    --ink: #f5e5c2;
-    --muted: #bea67e;
-    --border: #94714a;
-    --line: #573a20;
-    --accent: #dcab55;
-    --variation: #f0b08a;
-    --comment: #9ad0b2;
-    --primary: #d9b377;
-    --primary-top: #ecd09a;
-    --primary-bottom: #c79b5c;
-    --primary-edge: #f5e0b0;
-    --primary-ink: #2a1407;
-    --selected: #2b6649;
-    --selected-ink: #fbf2d8;
-    --focus: #e9c46f;
-    --success: #7cc9a0;
-    --danger: #f39a86;
-    --meter-unlit: #4c331c;
-    --meter-good: #6fd39a;
-    --meter-fair: #e0b84f;
-    --meter-low: #ff8a7a;
-    --edge-light: rgba(247, 232, 184, .10);
-    --edge-shadow: rgba(0, 0, 0, .40);
-    --scrim: rgba(6, 3, 0, .68);
-  --wood-shade: rgba(14, 6, 0, .45);
-  --tex-grain: url('/textures/wood-grain-dark.svg');
-    --page-vignette: radial-gradient(1100px 800px at 10% -10%, rgba(231, 191, 91, .08), transparent 60%), radial-gradient(900px 700px at 108% 10%, rgba(58, 142, 111, .10), transparent 60%);
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, .40);
-    --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 10px 26px rgba(0, 0, 0, .32);
-    --shadow-lg: 0 28px 70px rgba(0, 0, 0, .60);
+    --ground: #181512;
+    --surface: #221e19;
+    --surface-2: #2e2922;
+    --ink: #f1e9dc;
+    --muted: #b5a995;
+    --line: #3b342b;
+    --border: #8a7c68;
+    --accent: #e3b76b;
+    --accent-ink: #1d1710;
+    --accent-soft: #3d3123;
+    --warning: #f08a78;
+    --success: #7fc3a0;
+    --scrim: rgb(0 0 0 / 68%);
+    --shadow: 0 10px 30px rgb(0 0 0 / 56%);
   }
 }
 @media (prefers-reduced-motion: reduce) {

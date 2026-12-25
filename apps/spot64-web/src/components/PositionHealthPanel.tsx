@@ -1,3 +1,4 @@
+import { Button } from './Primitives';
 import { errorNotice } from './ErrorNotice';
 import type { ReactNode } from 'react';
 import { useEffect, useId, useState } from 'react';
@@ -96,8 +97,8 @@ export function PositionHealthPanel({ fen, previousFen, learner, beforeReveal, s
         </tr>)}
       </tbody>
     </table>
-    <button type="button" className="position-health__details-toggle" aria-expanded={details} aria-controls={detailsId}
-      onClick={() => setDetails(open => !open)}>{details ? 'Hide details' : 'Show details'}</button>
+    <Button type="button" className="position-health__details-toggle" aria-expanded={details} aria-controls={detailsId}
+      onClick={() => setDetails(open => !open)}>{details ? 'Hide details' : 'Show details'}</Button>
     {details && <dl id={detailsId} className="position-health__details">
       {[health.overall, ...health.groups].map(group => <div key={group.key}>
         <dt>{group.name}</dt>
@@ -115,8 +116,8 @@ export function PositionHealthPanel({ fen, previousFen, learner, beforeReveal, s
         {view.state === 'ready' && view.health.outcome !== null &&
           <p className="position-health__note" data-testid="position-health-outcome">{OUTCOME_TEXT[view.health.outcome]}: the game is over.</p>}
         {health && <p data-testid="position-health-summary">{first} {LEVEL_WORDS[health.overall.learner.level]} · {second} {LEVEL_WORDS[health.overall.opponent.level]}</p>}
-        {health && <button type="button" className="position-health__details-toggle" aria-expanded={factorsOpen} aria-controls={factorsId}
-          onClick={() => setFactorsOpen(open => !open)}>{factorsOpen ? 'Hide factors' : 'Show factors'}</button>}
+        {health && <Button type="button" className="position-health__details-toggle" aria-expanded={factorsOpen} aria-controls={factorsId}
+          onClick={() => setFactorsOpen(open => !open)}>{factorsOpen ? 'Hide factors' : 'Show factors'}</Button>}
       </div>
       {health && factorsOpen && <div id={factorsId} className="position-health__factors">
         <p className="position-health__note">▲ and ▼ show what changes after the move.</p>

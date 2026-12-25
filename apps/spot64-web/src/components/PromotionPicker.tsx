@@ -1,3 +1,4 @@
+import { Button } from './Primitives';
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { pieceImage, readBoardAppearance, readPromotionPicker } from '../boardAppearance';
 import './PromotionPicker.css';
@@ -86,10 +87,10 @@ export function PromotionPicker<Piece extends PromotionPiece>({ square, orientat
       style={vertical
         ? { left: `${column * 12.5}%`, height: `${pieces.length * 12.5}%` }
         : { '--count': pieces.length, '--centre': centre } as CSSProperties}>
-      {pieces.map(piece => <button key={piece} type="button" aria-label={`Promote to ${NAMES[piece]}`} title={`Promote to ${NAMES[piece]}`}
+      {pieces.map(piece => <Button iconOnly key={piece} type="button" aria-label={`Promote to ${NAMES[piece]}`} title={`Promote to ${NAMES[piece]}`}
         onClick={() => onChoose(piece)}>
         <img alt="" draggable={false} src={pieceImage(pieceSet, colour === 'white' ? piece.toUpperCase() : piece)} />
-      </button>)}
+      </Button>)}
     </div>
   </div>;
 }

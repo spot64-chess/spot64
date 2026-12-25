@@ -1,33 +1,30 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { applyAppearance, readAppearance, type Appearance } from '../appearance';
+import { Icon } from './Icon';
 import { BoardWithPanel, CardRow, Column } from './Layout';
 import { Button, Dialog, EmptyState, Field, ListRow, LoadingLine, Panel, ProgressBar, SegmentedControl, StatusLine } from './Primitives';
 import './StyleGuideScreen.css';
 
 const COLOURS: [title: string, tokens: string[]][] = [
-  ['Materials', ['--walnut', '--walnut-2', '--walnut-3', '--mahogany', '--oak', '--maple', '--maple-2', '--ivory', '--felt', '--felt-2', '--felt-3', '--brass', '--brass-2']],
-  ['Paper and panels', ['--ground', '--ground-2', '--surface', '--surface-2', '--field', '--button-top', '--button-bottom']],
-  ['Text and lines', ['--ink', '--muted', '--border', '--line', '--focus', '--mark-ink', '--variation', '--comment']],
-  ['Actions and states', ['--primary', '--primary-top', '--primary-bottom', '--primary-edge', '--primary-ink', '--selected', '--selected-ink', '--accent', '--success', '--danger', '--transparent']],
-  ['On wood and felt', ['--wood-ink', '--wood-muted', '--wood-line', '--wood-button-top', '--wood-button-bottom', '--wood-edge', '--wood-sheen']],
-  ['Meters', ['--meter-unlit', '--meter-good', '--meter-fair', '--meter-low']],
-  ['Board', ['--board-light', '--board-dark', '--board-selection', '--board-checkerboard', '--board-frame', '--board-mark', '--board-mark-halo', '--board-mark-ring', '--board-mark-edge', '--board-select', '--frame-light', '--frame-side', '--frame-shade', '--frame-edge', '--board-mark-mistake', '--board-dest', '--board-dest-halo', '--board-check', '--board-premove', '--piece-lift', '--annotation-best', '--annotation-threat', '--annotation-alternative']],
-  ['Light and shade', ['--edge-light', '--edge-shadow', '--wood-shade', '--scrim', '--page-vignette']],
+  ['Surfaces', ['--ground', '--surface', '--surface-2']],
+  ['Text and lines', ['--ink', '--muted', '--line', '--border']],
+  ['Actions and states', ['--accent', '--accent-ink', '--accent-soft', '--warning', '--success', '--scrim', '--transparent']],
+  ['Board and graph', ['--board-light', '--board-dark', '--board-checkerboard', '--board-mark', '--board-mark-halo', '--board-mark-ring', '--board-mark-edge', '--board-select', '--board-mark-mistake', '--board-dest', '--board-dest-halo', '--board-check', '--board-premove', '--frame-light', '--frame-side', '--frame-shade', '--frame-edge', '--piece-lift', '--annotation-best', '--annotation-threat', '--annotation-alternative', '--walnut', '--walnut-2', '--walnut-3', '--oak', '--ivory', '--brass', '--brass-2', '--wood-line', '--wood-edge', '--wood-sheen', '--graph-light', '--graph-cursor']],
 ];
-const TEXTURES = ['--tex-walnut', '--tex-walnut-tall', '--tex-maple', '--tex-mahogany', '--tex-grain', '--mark-check'];
+const TEXTURES = ['--tex-walnut', '--board-texture'];
 const FONTS: [token: string, sample: string][] = [
   ['--heading', 'Every piece has its square'],
   ['--sans', 'Develop your pieces, castle early and watch the open files.'],
   ['--mono', '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6  +0.32'],
 ];
 const TYPE: [token: string, family: string][] = [
-  ['--type-title', '--heading'], ['--type-heading', '--heading'], ['--type-body', '--sans'], ['--type-note', '--sans'],
+  ['--type-title', '--heading'], ['--type-heading', '--sans'], ['--type-body', '--sans'], ['--type-note', '--sans'],
 ];
-const SHADOWS = ['--shadow-sm', '--shadow', '--shadow-lg'];
-const RADII = ['--radius-none', '--radius-sm', '--radius-md', '--radius-panel', '--radius-dialog', '--radius-round'];
-const SPACES = ['--space-1', '--space-2', '--space-3', '--space-4', '--space-6', '--space-8', '--space-12', '--space-16'];
+const SHADOWS = ['--shadow'];
+const RADII = ['--radius', '--radius-round'];
+const SPACES = ['--space-1', '--space-2', '--space-3', '--space-4', '--space-6', '--space-8'];
 const MOTION = ['--motion-in', '--motion-out', '--motion-press', '--ease'];
-const LAYOUT = ['--sidebar-expanded', '--sidebar-compact', '--canvas-max', '--canvas-board', '--reading-max', '--workspace-max', '--board-max', '--controls-min', '--controls-max', '--layout-gap', '--page-padding'];
+const LAYOUT = ['--control', '--board-frame', '--sidebar-expanded', '--sidebar-compact', '--canvas-max', '--canvas-board', '--reading-max', '--workspace-max', '--board-max', '--controls-min', '--controls-max', '--layout-gap', '--page-padding'];
 
 function tokenValue(token: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(token).trim();
@@ -56,7 +53,7 @@ export function StyleGuideScreen() {
     <Column className="style-guide">
       <header>
         <h1>Style guide</h1>
-        <p>The tournament-set design system: every token and shared component. All values come from tokens.css.</p>
+        <p>A rich board on a quiet table.</p>
       </header>
       <Panel title="Theme">
         {/* For this page view only; Settings holds the saved choice. */}
@@ -75,17 +72,10 @@ export function StyleGuideScreen() {
         ))}
       </Panel>
 
-      <Panel title="Wood and felt">
+      <Panel title="Board textures">
         <ul className="style-guide__grid style-guide__grid--wide">
-          {TEXTURES.map(token => <Sample key={token} token={token} className="style-guide__texture" style={{ backgroundImage: `var(${token})`, backgroundSize: token === '--mark-check' ? 'contain' : undefined, backgroundRepeat: 'no-repeat', backgroundColor: token === '--mark-check' ? 'var(--felt)' : undefined }} />)}
+          {TEXTURES.map(token => <Sample key={token} token={token} className="style-guide__texture" style={{ backgroundImage: `var(${token})` }} />)}
         </ul>
-        <h3>Surfaces</h3>
-        <div className="style-guide__surfaces">
-          <div className="wood-walnut on-wood"><strong>Walnut</strong><p>.wood-walnut .on-wood</p><Button>Button on walnut</Button></div>
-          <div className="wood-mahogany on-wood"><strong>Mahogany</strong><p>.wood-mahogany .on-wood</p><Button>Button on mahogany</Button></div>
-          <div className="felt on-wood"><strong>Felt</strong><p>.felt .on-wood</p><Button>Button on felt</Button></div>
-          <div className="wood-maple"><strong>Maple</strong><p>.wood-maple</p></div>
-        </div>
       </Panel>
 
       <Panel title="Type">
@@ -93,9 +83,9 @@ export function StyleGuideScreen() {
           <div key={token} className="style-guide__line"><code>{token}</code><span style={{ fontFamily: `var(${token})`, fontSize: 'var(--type-heading)' }}>{sample}</span></div>
         ))}
         {TYPE.map(([token, family]) => (
-          <div key={token} className="style-guide__line"><code>{token}</code><span style={{ fontFamily: `var(${family})`, fontSize: `var(${token})`, fontWeight: family === '--heading' ? 700 : 400, fontVariantNumeric: 'lining-nums' }}>The knight on f5 rules the board 0123</span></div>
+          <div key={token} className="style-guide__line"><code>{token}</code><span style={{ fontFamily: `var(${family})`, fontSize: `var(${token})`, fontWeight: token === '--type-title' || token === '--type-heading' ? 650 : 400, fontVariantNumeric: 'lining-nums' }}>The knight on f5 rules the board 0123</span></div>
         ))}
-        <p>Body text with a <a href="#main-content">text link</a>, <code>inline code</code> and <span className="meta">quiet metadata</span>.</p>
+        <p>Body text with a <a href="/">text link</a>, <code>inline code</code> and <span className="meta">quiet metadata</span>.</p>
       </Panel>
 
       <Panel title="Spacing, radius, shadow and motion">
@@ -113,14 +103,12 @@ export function StyleGuideScreen() {
         <div className="actions">
           <Button variant="primary">Primary</Button>
           <Button>Secondary</Button>
-          <Button variant="primary" disabled>Primary disabled</Button>
-          <Button disabled>Secondary disabled</Button>
+          <Button iconOnly aria-label="Board help" title="Board help"><Icon name="help" /></Button>
         </div>
       </Panel>
 
       <Panel title="Tabs">
         <SegmentedControl label="Segmented control" value={tab} onChange={setTab} options={[{ value: 'moves', label: 'Moves' }, { value: 'lines', label: 'Engine lines' }, { value: 'notes', label: 'Notes' }]} />
-        <SegmentedControl label="Disabled" value="moves" disabled onChange={() => {}} options={[{ value: 'moves', label: 'Moves' }, { value: 'lines', label: 'Engine lines' }]} />
       </Panel>
 
       <Panel title="Inputs and menus">
@@ -162,7 +150,7 @@ export function StyleGuideScreen() {
       <Panel title="Dialog and toast">
         <Button onClick={() => setDialogOpen(true)}>Open dialog</Button>
         <h3>Toast</h3>
-        <div className="ui-toast on-wood" role="note"><p>Puzzle solved. Rating +8.</p><Button>Next puzzle</Button></div>
+        <div className="ui-toast" role="note"><p>Puzzle solved. Rating +8.</p><Button>Next puzzle</Button></div>
         <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} title="Offer a draw?" description="Your opponent can accept or play on.">
           <Button variant="primary" onClick={() => setDialogOpen(false)}>Offer draw</Button>
         </Dialog>

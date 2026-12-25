@@ -89,14 +89,14 @@ export function EnginePane({ engine, fen, onPlay, onPreview, selectedClaim, pinn
   const depth = lines[0]?.depth;
   const on = evaluation.state !== 'off';
 
-  return <section className="analysis-engine on-wood felt" data-testid="multipv-lines" aria-label="Engine evaluation" aria-busy={evaluation.state === 'loading'}>
+  return <section className="analysis-engine" data-testid="multipv-lines" aria-label="Engine evaluation" aria-busy={evaluation.state === 'loading'}>
     <header className="analysis-engine__header">
       <h3>Engine<span className="visually-hidden"> evaluation</span></h3>
       <p className="meta">{depth ? `Depth ${depth}` : evaluation.state === 'loading' ? 'Thinking…' : ''}</p>
       {lines.length > 0 && <Button onClick={() => { onPreview(null); void engine.explain(); }} disabled={explanation.state === 'loading'}>
         {explanation.state === 'ready' ? 'Explain lines again' : 'Explain lines'}
       </Button>}
-      <button type="button" className="engine-switch" role="switch" aria-checked={on} aria-label="Engine" onClick={() => { onPreview(null); engine.toggle(); }} />
+      <Button type="button" className="engine-switch" role="switch" aria-checked={on} aria-label="Engine" onClick={() => { onPreview(null); engine.toggle(); }} />
     </header>
     <p className="visually-hidden">White perspective: positive favours White; negative favours Black. M means mate.</p>
     <p id={keysHint} className="visually-hidden">The left and right arrow keys move along a line.</p>
@@ -132,7 +132,7 @@ export function EnginePane({ engine, fen, onPlay, onPreview, selectedClaim, pinn
               </span>;
             })}
           </div>
-          <button type="button" className="engine-line__open" aria-expanded={open.includes(index)} aria-label={`Show all of line ${index + 1}`}
+          <Button type="button" className="engine-line__open" aria-expanded={open.includes(index)} aria-label={`Show all of line ${index + 1}`}
             onMouseEnter={restorePreview}
             onClick={() => setOpened({ of: fen, lines: open.includes(index) ? open.filter(item => item !== index) : [...open, index] })} />
         </li>)}
@@ -152,7 +152,7 @@ export function EnginePane({ engine, fen, onPlay, onPreview, selectedClaim, pinn
               const claimPreview = selected === claim && !sentence;
               return <li key={claim.line_id} onMouseEnter={() => setHovered(claim)} onMouseLeave={() => setHovered(null)}>
                 <div className="analysis-line-claim" data-selected={selected === claim ? 'true' : undefined}>
-                  <button type="button" className="analysis-line-claim__line" aria-pressed={claimPreview}
+                  <Button type="button" className="analysis-line-claim__line" aria-pressed={claimPreview}
                     aria-label={`${label}: Preview line`}
                     onFocus={() => setHovered(claim)} onBlur={() => setHovered(null)}
                     onClick={() => {
@@ -162,7 +162,7 @@ export function EnginePane({ engine, fen, onPlay, onPreview, selectedClaim, pinn
                       if (next && claim.moves.length > 1 && !open.includes(row)) {
                         setOpened({ of: fen, lines: [...open, row] });
                       }
-                    }}>{label}</button>
+                    }}>{label}</Button>
                   <ExplanationSentences sentences={claim.sentences} selected={sentence}
                     label={`Evidence for line ${candidate.rank}`} returnLabel="Return to position" board={board}
                     onPreview={(moves, evidence, marks) => {

@@ -3,18 +3,18 @@
 .updates-state::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-inline-end: var(--space-3); border-radius: var(--radius-round); background: var(--border); }
 .updates-state:is([data-state='upToDate'], [data-state='ready'])::before { background: var(--success); }
 .updates-state:is([data-state='available'], [data-state='downloading'], [data-state='installing'], [data-state='checking'])::before { background: var(--accent); }
-.updates-state[data-state='failed']::before { background: var(--danger); }
+.updates-state[data-state='failed']::before { background: var(--warning); }
 #app-updates progress { width: 100%; height: 14px; accent-color: var(--accent); }
 .updates-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.updates-actions > button + button { color: var(--primary-ink); background: linear-gradient(180deg, var(--primary-top), var(--primary) 55%, var(--primary-bottom)); border-color: var(--primary-edge); }
-/* In the sidebar: a brass plate below the places. */
-.updates-foot { margin-top: var(--space-2); padding: var(--space-3); color: var(--ink); background: var(--wood-edge); border: 1px solid var(--brass); border-radius: var(--radius-sm); font-size: var(--type-note); overflow-wrap: anywhere; }
-.updates-foot p { margin-block: 0 .5rem; }
-.app-nav .updates-foot-details > button { justify-content: center; width: 100%; color: var(--mark-ink); background: linear-gradient(180deg, var(--brass-2), var(--brass)); border-color: var(--walnut-3); font-weight: 600; }
+.updates-actions > button + button { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+/* Update status below the sidebar links. */
+.updates-foot { margin-top: var(--space-2); padding: var(--space-3); color: var(--ink); background: var(--surface-2); border: 1px solid var(--accent); border-radius: var(--radius); font-size: var(--type-note); overflow-wrap: anywhere; }
+.updates-foot p { margin-block: 0 var(--space-2); }
+.app-nav .updates-foot-details > button { justify-content: center; width: 100%; color: var(--ink); background: var(--surface-2); border-color: var(--line); font-weight: 600; }
 .app-nav .updates-indicator { display: none; }
 .app-shell[data-sidebar-expanded='false'] .updates-foot { padding: 0; }
 .app-shell[data-sidebar-expanded='false'] .updates-foot-details { display: none; }
-.app-shell[data-sidebar-expanded='false'] .updates-indicator { display: flex; justify-content: center; min-height: 44px; }
+.app-shell[data-sidebar-expanded='false'] .updates-indicator { display: flex; justify-content: center; min-height: var(--control); }
 /* Puzzle import, in Settings and on the Puzzles screen. */
 .puzzle-library-controls { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .puzzle-library-controls > :not(button) { flex: 1 0 100%; max-width: 100%; margin: 0; }

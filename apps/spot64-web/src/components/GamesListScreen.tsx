@@ -30,7 +30,7 @@ function Row({ row, variants, selected, onSelect, onOpen }: { row: GameRow; vari
     <td role="cell" className="games-table__number">{row.number}</td>
     <td role="cell" className="games-table__date">{row.day || <span aria-label="Unknown date">–</span>}</td>
     <td role="cell" className="games-table__white">
-      <button type="button" aria-label={`${row.white} vs ${row.black}`} onClick={onOpen}>{row.white}</button>
+      <Button type="button" aria-label={`${row.white} vs ${row.black}`} onClick={onOpen}>{row.white}</Button>
     </td>
     <td role="cell" className="games-table__result"><span data-outcome={outcome}>
       {game.result === '*' ? '–' : resultText(game.result)}
@@ -167,7 +167,7 @@ export function GamesListScreen({ onOpenGame, onImportGames, onGamesDeleted }: G
 
   const header = (column: GameColumn, label: string) => <th role="columnheader" scope="col" className={`games-table__${column}`}
     aria-sort={order.column === column ? order.descending ? 'descending' : 'ascending' : undefined}>
-    <button type="button" onClick={() => sort(column)}>{label}<span className="games-table__arrow" aria-hidden="true">{order.column !== column ? '' : order.descending ? '▼' : '▲'}</span></button>
+    <Button type="button" onClick={() => sort(column)}>{label}<span className="games-table__arrow" aria-hidden="true">{order.column !== column ? '' : order.descending ? '▼' : '▲'}</span></Button>
   </th>;
   const count = filtered ? `${shown.length} of ${games.length}${nextCursor ? '+' : ''} games`
     : `${games.length}${nextCursor ? '+' : ''} ${games.length === 1 && !nextCursor ? 'game' : 'games'}`;

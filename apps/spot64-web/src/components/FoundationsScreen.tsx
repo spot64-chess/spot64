@@ -176,7 +176,7 @@ function UnitOverview({ unit, packState, onNavigate, onOpenPuzzleLibrary }: {
       {unit.state === 'used_up' ? <p>You have seen every checkpoint position. Practise with the links below.</p>
         : unit.state === 'unavailable' ? <p>This checkpoint can’t start on this computer.</p> : null}
       <RetryDate date={unit.retry_from} />
-      {unit.open_attempt ? <AppLink className="btn btn--primary" path={foundationsAttemptPath(unit.open_attempt)} onNavigate={onNavigate}>Resume checkpoint</AppLink>
+      {unit.open_attempt ? <AppLink className="study-link" path={foundationsAttemptPath(unit.open_attempt)} onNavigate={onNavigate}>Resume checkpoint</AppLink>
         : unit.state === 'ready' ? <Button variant="primary" disabled={starting} onClick={() => void start()}>{starting ? 'Opening checkpoint…' : 'Start checkpoint'}</Button> : null}
       {error !== undefined && <ErrorNotice error={error} action="start the checkpoint" />}
       <Rules>

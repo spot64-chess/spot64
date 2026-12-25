@@ -13,7 +13,6 @@ import { hintsByLevel } from '../utils/lessonHints';
 import { endgameAttemptFeedback } from '../utils/endgameAttemptFeedback';
 import { BoardWithPanel } from './Layout';
 import { Button, EmptyState, LoadingLine, Panel } from './Primitives';
-import { PieceMark } from './PieceMark';
 import { FOUNDATIONS_ROUTE } from '../foundationsRoute';
 import { betterMoveTask, FOUNDATIONS_DESCRIPTION, FOUNDATIONS_TITLE, lessonCondition } from '../labels';
 import './Study.css';
@@ -162,8 +161,8 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
     </div>
     {content}
     {loading ? null : <div className="study-cards">
-      <AppLink className="btn btn--secondary study-card" path={FOUNDATIONS_ROUTE} onNavigate={onNavigate} aria-label={FOUNDATIONS_TITLE} aria-describedby="train-foundations">
-        <PieceMark piece="bishop" /><strong>{FOUNDATIONS_TITLE}</strong><span id="train-foundations">{FOUNDATIONS_DESCRIPTION}</span>
+      <AppLink className="study-card" path={FOUNDATIONS_ROUTE} onNavigate={onNavigate} aria-label={FOUNDATIONS_TITLE} aria-describedby="train-foundations">
+        <strong>{FOUNDATIONS_TITLE}</strong><span id="train-foundations">{FOUNDATIONS_DESCRIPTION}</span>
       </AppLink>
     </div>}
   </div>;

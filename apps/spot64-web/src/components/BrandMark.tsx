@@ -1,4 +1,4 @@
-/** The knight's tour S of the Spot64 logo, inlaid in wood. The colours are set in App.css. */
+/** The knight's tour S of the Spot64 logo. The colours are set in App.css. */
 export function BrandMark() {
   return <svg className="brand-mark" viewBox="0 0 180 180" aria-hidden="true" focusable="false">
     <rect className="brand-mark__tile" x="4" y="4" width="172" height="172" rx="30" />

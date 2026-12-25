@@ -6,7 +6,7 @@ import type { HabitSummaryRead, HabitTargetRead, PatternsReport, PuzzleStreakRea
 import { AppLink } from './AppLink';
 import { PatternCard } from './PatternCard';
 import { movePath } from './moveLabel';
-import { LoadingLine, Panel, ProgressBar } from './Primitives';
+import { Button, LoadingLine, Panel, ProgressBar } from './Primitives';
 import { ProvisionalRule } from './provisional';
 import { Rules } from './Study';
 import './HabitPanel.css';
@@ -46,7 +46,7 @@ function TargetEvidence({ target, pending, onRefresh, onNavigate }: {
       <summary>See the moves counted</summary>
       <p>Moves scored: {target.pattern_snapshot.scored_occurrences} of {target.pattern_snapshot.total_occurrences}.</p>
     </details>
-    <button disabled={pending} onClick={onRefresh}>Refresh progress for {target.pattern_snapshot.name}</button>
+    <Button disabled={pending} onClick={onRefresh}>Refresh progress for {target.pattern_snapshot.name}</Button>
   </div>;
 }
 
@@ -161,7 +161,7 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
         {streakError ? <p>{streakError}</p> : null}
         {goalError ? <p>{goalError}</p> : null}
         {changeError ? <p>{changeError}</p> : null}
-        {(error || streakError) ? <button disabled={pending} onClick={() => setRequest(value => value + 1)}>Retry daily goal and progress</button> : null}
+        {(error || streakError) ? <Button disabled={pending} onClick={() => setRequest(value => value + 1)}>Retry daily goal and progress</Button> : null}
       </div> : null}
       {message ? <p role="status" tabIndex={-1} ref={messageRef}>{message}</p> : null}
       {!summary && !error ? <LoadingLine>Loading daily goal…</LoadingLine> : null}
@@ -173,7 +173,7 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
           <p>Today: {summary.qualifying_solves} of {summary.goal} solved</p>
           <ProgressBar label="Today's solves" value={summary.qualifying_solves} max={summary.goal} valueText={`${summary.qualifying_solves} of ${summary.goal}`} />
           <p>Day streak: {summary.current_streak} (best {summary.best_streak})</p>
-          <button aria-expanded={editingGoal} aria-controls={editingGoal ? goalFormId : undefined} disabled={pending} onClick={() => setEditingGoal(value => !value)}>Edit goal</button>
+          <Button aria-expanded={editingGoal} aria-controls={editingGoal ? goalFormId : undefined} disabled={pending} onClick={() => setEditingGoal(value => !value)}>Edit goal</Button>
         </>}
         {today || editingGoal ? <form id={goalFormId} onSubmit={event => {
           event.preventDefault();
@@ -189,7 +189,7 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
             aria-describedby={helpId} aria-invalid={goalError ? true : undefined}
             onChange={event => { setGoalInput(event.target.value); setGoalError(null); }} />
           <p id={helpId}>A new goal starts tomorrow.</p>
-          <button type="submit" disabled={pending}>{pending ? 'Saving goal…' : 'Save goal'}</button>
+          <Button type="submit" disabled={pending}>{pending ? 'Saving goal…' : 'Save goal'}</Button>
         </form> : null}
         {summary.pending_goal !== null ? <p>Tomorrow: solve {summary.pending_goal} puzzles or lessons.</p> : null}
         {today ? <>
@@ -201,7 +201,7 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
             </li>)}
           </ol> : <p>No recorded days yet.</p>}
         </> : null}
-        {today ? <button disabled={pending} onClick={() => setRequest(value => value + 1)}>Refresh daily goal and progress</button> : null}
+        {today ? <Button disabled={pending} onClick={() => setRequest(value => value + 1)}>Refresh daily goal and progress</Button> : null}
       </> : null}
       {today ? <>
         <h3>Puzzles solved in a row</h3>
@@ -228,9 +228,9 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
         () => ApiClient.refreshHabitTarget(playerId, topTarget.id), 'Progress refreshed. Past goals reached still count.',
       )} />
         : summary && top && patterns.status === 'recurring_diagnosis' ? <div className="habit-target">
-          <button disabled={pending} onClick={() => void act(
+          <Button disabled={pending} onClick={() => void act(
             () => ApiClient.startHabitTarget(playerId, top.diagnosis), 'Now tracking this pattern, even if another pattern becomes more common.',
-          )}>Track my progress on {top.name}</button>
+          )}>Track my progress on {top.name}</Button>
           <p>Solve three lessons from at least two games on your first try, then check your next five games.</p>
         </div> : null}
     </PatternCard> : null}

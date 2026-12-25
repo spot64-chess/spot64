@@ -99,7 +99,7 @@
 
 .analysis-variations button[aria-current='step'] {
   border-color: var(--ink);
-  box-shadow: inset 3px 0 var(--accent);
+  border-inline-start-color: var(--accent);
 }
 
 .analysis-engine-lines > li {
@@ -131,7 +131,7 @@
 .working-list button[aria-pressed='true'] {
   border-color: var(--ink);
   background: var(--surface-2);
-  box-shadow: inset 3px 0 var(--accent);
+  border-inline-start-color: var(--accent);
 }
 
 .profile-records {
@@ -159,7 +159,7 @@
   .profile-records,
   .famous-games-list .working-list {
     grid-template-columns: minmax(0, 1fr);
-  }
+}
 }
 
 @media (max-width: 640px) {

@@ -3,18 +3,18 @@
   gap: var(--space-3);
   padding: var(--space-4);
   border: 2px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius);
 }
 .puzzle-result--solved {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
-  border-color: var(--brass);
-  box-shadow: inset 0 1px 4px var(--wood-edge);
+  border-color: var(--accent);
+
 }
 .puzzle-result h2 { margin: 0; font-size: var(--type-heading); line-height: 1.15; }
 .puzzle-result p { margin: var(--space-2) 0 0; }
-.puzzle-result__mark { color: var(--brass-2); font-size: var(--type-title); line-height: 1; }
+.puzzle-result__mark { color: var(--accent); font-size: var(--type-title); line-height: 1; }
 .puzzle-feedback { display: grid; gap: var(--space-3); min-width: 0; padding-block: var(--space-3); }
 .puzzle-feedback h3, .puzzle-feedback p { margin: 0; }
-.puzzle-feedback--attempt { border-block: 1px solid var(--danger); }
+.puzzle-feedback--attempt { border-block: 1px solid var(--warning); }
 .puzzle-round--attempt .coach-board__frame { --board-mark: var(--board-mark-mistake); outline: 2px solid var(--annotation-threat); outline-offset: 2px; }

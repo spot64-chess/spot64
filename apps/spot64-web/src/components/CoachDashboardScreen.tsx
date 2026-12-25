@@ -6,7 +6,7 @@ import type { CoachDashboard, CoachStudentDetail, CoachStudentSummary, EvidenceI
 import { codeLabel } from '../labels';
 import { PatternCard } from './PatternCard';
 import { RecurrenceReportBody } from './PatternRecurrencePanel';
-import { LoadingLine, Panel } from './Primitives';
+import { Button, LoadingLine, Panel } from './Primitives';
 import { mistakeName, ProvisionalRule } from './provisional';
 import { CountingRules, MistakeCounts, OtherSkills } from './MistakeCounts';
 import { seenIn, tooFewGames } from './recentMistakes';
@@ -43,11 +43,11 @@ function CoachCode({ coachId }: { coachId: string }) {
   return <Panel title="Your coach code" className="coach-code">
     <p>Give your student this code to enter in <strong>Settings → Share with a coach</strong>.</p>
     <p><code>{coachId}</code></p>
-    <button onClick={() => {
+    <Button onClick={() => {
       void navigator.clipboard.writeText(coachId)
         .then(() => setStatus('Coach code copied.'))
         .catch(() => setStatus('Could not copy the code. Select it and copy it instead.'));
-    }}>Copy code</button>
+    }}>Copy code</Button>
     <p role="status">{status}</p>
   </Panel>;
 }
@@ -57,8 +57,8 @@ function StudentList({ students, onOpen }: { students: CoachStudentSummary[]; on
     {students.length === 0 ? <p>Give a student your code to see their progress here.</p>
       : <ul>
         {students.map(student => <li key={student.student_id}>
-          <h3><button className="coach-students__open" data-student={student.student_id} onClick={() => onOpen(student.student_id)}>
-            {studentName(student)}</button></h3>
+          <h3><Button className="coach-students__open" data-student={student.student_id} onClick={() => onOpen(student.student_id)}>
+            {studentName(student)}</Button></h3>
           <dl>
             <div><dt>Most frequent mistake</dt><dd>{frequentText(student)}</dd></div>
             <div><dt>Recurring pattern</dt><dd>{patternText(student)}</dd></div>
@@ -113,9 +113,9 @@ function StudentView({ coachId, student, onBack, onGone, onNavigate }: {
     });
     return () => { cancelled = true; };
   }, [coachId, student.student_id, request, onGone]);
-  const failed = error ? <div role="alert"><p>{error}</p><button onClick={() => setRequest(value => value + 1)}>Try again</button></div> : null;
+  const failed = error ? <div role="alert"><p>{error}</p><Button onClick={() => setRequest(value => value + 1)}>Try again</Button></div> : null;
   return <>
-    <div className="working-actions"><button onClick={onBack}>Back to all students</button></div>
+    <div className="working-actions"><Button onClick={onBack}>Back to all students</Button></div>
     <StudentSkills student={student} />
     <PatternCard report={student.patterns} owner={false} onNavigate={onNavigate} />
     <Panel title="Ratings"><StrengthSummary strength={student.strength} forCoach /></Panel>
@@ -172,7 +172,7 @@ export function CoachDashboardScreen({ studentId, onNavigate }: {
     <header>
       <h1 ref={heading} tabIndex={-1}>{student ? studentName(student) : 'Coach'}</h1>
     </header>
-    {error ? <Panel role="alert" title="Your students"><p>{error}</p><button onClick={() => setRequest(value => value + 1)}>Try again</button></Panel>
+    {error ? <Panel role="alert" title="Your students"><p>{error}</p><Button onClick={() => setRequest(value => value + 1)}>Try again</Button></Panel>
       : !dashboard ? <LoadingLine data-testid="coach-dashboard-loading">Loading your students…</LoadingLine>
         : student ? <StudentView key={student.student_id} coachId={coachId} student={student} onBack={back} onGone={gone} onNavigate={onNavigate} />
           : <>
