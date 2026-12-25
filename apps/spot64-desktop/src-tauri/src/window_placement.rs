@@ -1,10 +1,48 @@
-use tauri::{LogicalSize, Monitor, PhysicalPosition, PhysicalSize, WebviewWindow};
-use tauri_plugin_window_state::{StateFlags, WindowExt};
+use serde::Deserialize;
+use std::{collections::HashMap, fs::File, io::BufReader};
+use tauri::{LogicalSize, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewWindow};
+use tauri_plugin_window_state::{AppHandleExt, StateFlags, WindowExt};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Frame {
     position: PhysicalPosition<i32>,
     size: PhysicalSize<u32>,
+}
+
+#[derive(Deserialize)]
+struct SavedFrame {
+    width: u32,
+    height: u32,
+    x: i32,
+    y: i32,
+    prev_x: i32,
+    prev_y: i32,
+    maximized: bool,
+}
+
+impl SavedFrame {
+    fn load(window: &WebviewWindow) -> tauri::Result<Option<Frame>> {
+        let app = window.app_handle();
+        let path = app.path().app_config_dir()?.join(app.filename());
+        let states = File::open(path).ok().and_then(|file| {
+            serde_json::from_reader::<_, HashMap<String, Self>>(BufReader::new(file)).ok()
+        });
+        Ok(states
+            .and_then(|mut states| states.remove(window.label()))
+            .filter(|state| state.width > 0 && state.height > 0)
+            .map(Self::normal))
+    }
+
+    fn normal(self) -> Frame {
+        Frame {
+            position: if self.maximized {
+                PhysicalPosition::new(self.prev_x, self.prev_y)
+            } else {
+                PhysicalPosition::new(self.x, self.y)
+            },
+            size: PhysicalSize::new(self.width, self.height),
+        }
+    }
 }
 
 impl Frame {
@@ -90,43 +128,77 @@ fn best_screen<'a>(
 }
 
 pub(crate) fn restore(window: &WebviewWindow, minimum: LogicalSize<f64>) -> tauri::Result<()> {
-    // Restore the normal frame before maximising or entering full screen. The
-    // plugin still owns placement, modes, and the saved state file.
-    window.restore_state(StateFlags::POSITION | StateFlags::SIZE | StateFlags::DECORATIONS)?;
-    let saved = Frame {
-        position: window.outer_position()?,
-        size: window.outer_size()?,
-    };
-    let screens = window.available_monitors()?;
-    let primary = window.primary_monitor()?;
-    if let Some(screen) = best_screen(saved, screens.iter(), primary.as_ref().or(screens.first())) {
-        let inner = window.inner_size()?;
-        let width_frame = saved.size.width.saturating_sub(inner.width);
-        let height_frame = saved.size.height.saturating_sub(inner.height);
-        let min = minimum.to_physical::<u32>(screen.scale_factor());
-        let outer_min = PhysicalSize::new(min.width + width_frame, min.height + height_frame);
-        let area = Frame::work_area(screen);
-        let fitted = saved.fit(area, outer_min);
-        if outer_min.width > area.size.width || outer_min.height > area.size.height {
-            window.set_min_size(Some(PhysicalSize::new(
-                min.width.min(area.size.width.saturating_sub(width_frame)),
-                min.height
-                    .min(area.size.height.saturating_sub(height_frame)),
-            )))?;
-        }
-        if fitted.size != saved.size {
-            window.set_size(PhysicalSize::new(
-                fitted.size.width.saturating_sub(width_frame),
-                fitted.size.height.saturating_sub(height_frame),
-            ))?;
-        }
-        if fitted.position != saved.position {
-            window.set_position(fitted.position)?;
+    window.restore_state(StateFlags::DECORATIONS)?;
+    // The plugin persists the normal content size. Read it before asking the OS to
+    // resize: a queued macOS resize has not changed the reported frame yet.
+    if let Some(saved) = SavedFrame::load(window)? {
+        let screens = window.available_monitors()?;
+        let primary = window.primary_monitor()?;
+        if let Some(screen) =
+            best_screen(saved, screens.iter(), primary.as_ref().or(screens.first()))
+        {
+            fit_window(window, saved, screen, minimum)?;
         }
     }
     window.restore_state(StateFlags::MAXIMIZED | StateFlags::FULLSCREEN)?;
     window.show()?;
     window.set_focus()
+}
+
+fn fit_window(
+    window: &WebviewWindow,
+    saved: Frame,
+    screen: &Monitor,
+    minimum: LogicalSize<f64>,
+) -> tauri::Result<()> {
+    let inner = window.inner_size()?;
+    let outer = window.outer_size()?;
+    let scale = screen.scale_factor();
+    let border = PhysicalSize::new(
+        outer.width.saturating_sub(inner.width),
+        outer.height.saturating_sub(inner.height),
+    )
+    .to_logical::<f64>(window.scale_factor()?)
+    .to_physical::<u32>(scale);
+    let outer_size = |inner: PhysicalSize<u32>| {
+        PhysicalSize::new(
+            inner.width.saturating_add(border.width),
+            inner.height.saturating_add(border.height),
+        )
+    };
+    let inner_size = |outer: PhysicalSize<u32>| {
+        PhysicalSize::new(
+            outer.width.saturating_sub(border.width),
+            outer.height.saturating_sub(border.height),
+        )
+    };
+    let outer_min = outer_size(minimum.to_physical(scale));
+    let area = Frame::work_area(screen);
+    let fitted = Frame {
+        size: outer_size(saved.size),
+        ..saved
+    }
+    .fit(area, outer_min);
+    if outer_min.width > area.size.width || outer_min.height > area.size.height {
+        let minimum = inner_size(PhysicalSize::new(
+            outer_min.width.min(area.size.width),
+            outer_min.height.min(area.size.height),
+        ));
+        window.set_min_size(Some(minimum.to_logical::<f64>(scale)))?;
+    }
+    let size = inner_size(fitted.size);
+    #[cfg(target_os = "macos")]
+    {
+        // The setter otherwise converts physical coordinates using the old display's scale.
+        window.set_position(fitted.position.to_logical::<f64>(scale))?;
+        window.set_size(size.to_logical::<f64>(scale))?;
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        window.set_position(fitted.position)?;
+        window.set_size(size)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -138,6 +210,15 @@ mod tests {
             position: PhysicalPosition::new(x, y),
             size: PhysicalSize::new(width, height),
         }
+    }
+
+    #[test]
+    fn restores_the_normal_frame_from_a_maximised_save() {
+        let saved: SavedFrame = serde_json::from_str(
+            r#"{"width":1000,"height":680,"x":0,"y":24,"prev_x":-1100,"prev_y":85,"maximized":true,"fullscreen":false}"#,
+        )
+        .unwrap();
+        assert_eq!(saved.normal(), frame(-1100, 85, 1000, 680));
     }
 
     #[test]
