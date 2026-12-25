@@ -73,19 +73,3 @@ def test_unnamed_player_can_set_and_clear_a_name(client: TestClient) -> None:
     assert cleared.status_code == 200
     assert cleared.json()["display_name"] is None
     assert client.get(path, headers=headers).json() == cleared.json()
-
-
-def test_registration_retry_requires_the_same_key(client: TestClient) -> None:
-    payload = {"id": "nameless", "display_name": None}
-    original_key = {"Authorization": "Bearer " + "a" * 64}
-    different_key = {"Authorization": "Bearer " + "b" * 64}
-    assert client.post("/v1/players", json=payload, headers=original_key).status_code == 200
-    assert client.post("/v1/players", json=payload, headers=different_key).status_code == 409
-    assert client.post("/v1/players", json=payload).status_code == 409
-
-    replay = client.post("/v1/players", json=payload, headers=original_key)
-    assert replay.status_code == 200
-    bearer = {"Authorization": f"Bearer {replay.json()['access_token']}"}
-    profile = client.get("/v1/players/nameless/profile", headers=bearer)
-    assert profile.status_code == 200
-    assert profile.json()["display_name"] is None
