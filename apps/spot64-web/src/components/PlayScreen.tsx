@@ -625,7 +625,7 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
         criticalInterruptionRef.current = null;
         setCriticalInterruption(null);
       }
-      updateBoard();
+      updateBoard(true);
       setSyncRetrySessionId(null);
       setRefreshSessionId(null);
       setError(null);

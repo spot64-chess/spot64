@@ -8,6 +8,7 @@ import { ApiClient, ApiRequestError, ensurePlayerAuthorization, setActivePlayerI
 import type { GameRead, LessonSpec, PlayAssistanceRead, PlayClockRead, PlayMoveResponse, PlaySessionRead } from '../api/types';
 import { Chess } from 'chess.js';
 import { onboardingFixture } from './strength.test-fixtures';
+import { playMoveSound } from '../boardSounds';
 import {
   getQueuedMoves,
   QUEUED_MOVE_SYNC_SUCCEEDED,
@@ -59,6 +60,8 @@ vi.mock('chessground', () => ({
       state: chessgroundMock.state, cancelPremove: chessgroundMock.cancelPremove, setPieces: chessgroundMock.setPieces };
   },
 }));
+
+vi.mock('../boardSounds', () => ({ playMoveSound: vi.fn(), playBoardSound: vi.fn() }));
 
 vi.mock('../api/offlineQueue', () => ({
   getQueuedMoves: vi.fn(),
@@ -447,6 +450,7 @@ describe('PlayScreen', () => {
     expect(chessgroundMock.set).toHaveBeenCalledWith(expect.objectContaining({
       fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
     }));
+    expect(vi.mocked(playMoveSound).mock.calls.map(([san]) => san)).toEqual(['e4']);
     expect(screen.queryByRole('button', { name: 'Let the bot move' })).not.toBeInTheDocument();
     expect(ApiClient.makePlaySessionMove).not.toHaveBeenCalled();
     expect(queueMove).not.toHaveBeenCalled();
@@ -495,6 +499,7 @@ describe('PlayScreen', () => {
     expect(chessgroundMock.set).toHaveBeenCalledWith(expect.objectContaining({
       fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
     }));
+    expect(vi.mocked(playMoveSound).mock.calls.map(([san]) => san)).toEqual(['e4', 'e5']);
   });
 
   it('refreshes a stale rejected move without replaying its version or its optimistic board', async () => {
