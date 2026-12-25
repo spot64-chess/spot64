@@ -7,7 +7,7 @@ import { Chess, type Square } from 'chess.js';
 import { ApiClient, PuzzleConflictError } from '../api/client';
 import type { PuzzleMode, PuzzleModesRead, PuzzleMistakesRead, PuzzleMistakeStartRead, PuzzlePreviewRead, PuzzleRunCreate, PuzzleRunRead, PuzzleStartRead } from '../api/types';
 import { browserUpdateStatus } from '../platform';
-import { PuzzleRound, type RoundBaseline } from './PuzzleRound';
+import { PuzzleRound, puzzleRatingText, type RoundBaseline } from './PuzzleRound';
 import { CriticalMomentReview } from './CriticalMomentReview';
 import { openBoardAnchor } from './useBoardFit';
 import './PuzzlesScreen.css';
@@ -397,9 +397,7 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
       <p>Solve one without a hint to raise your rating or extend your streak.</p>
       <p>A hint, an explanation, three wrong moves or giving up lowers your rating or ends your streak.</p>
       <p>Showing the solution ends the puzzle.</p>
-      {mode === 'daily' && daily ? <p>{daily.rated_count > 0
-        ? `Puzzle rating: ${Math.round(daily.rating)} after ${daily.rated_count} ${daily.rated_count === 1 ? 'puzzle' : 'puzzles'}`
-        : 'No rated puzzles yet.'}</p> : null}
+      {mode === 'daily' && daily ? <p>{daily.rated_count > 0 ? puzzleRatingText(daily) : 'No rated puzzles yet.'}</p> : null}
       {mode === 'streak' && streak?.reset_reason ? <p>{STREAK_RESETS[streak.reset_reason] ?? 'Your last streak has ended.'}</p> : null}
       {mode === 'mistakes' && mistakes?.items.some(item => item.provisional) ? <ProvisionalRule /> : null}
       {playing ? <Button disabled={pending || needsRefresh} onClick={() => void mutate('abandon')}>Give up</Button> : null}

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Chess } from 'chess.js';
 import { ApiClient, PuzzleConflictError } from '../api/client';
-import type { PuzzleMoveExplanationRead, PuzzlePreviewRead, PuzzleReviewRead, PuzzleRunRead, Visualization } from '../api/types';
+import type { PuzzleDailyRead, PuzzleMoveExplanationRead, PuzzlePreviewRead, PuzzleReviewRead, PuzzleRunRead, Visualization } from '../api/types';
 import { CoachBoard } from './CoachBoard';
 import { BoardWithPanel } from './Layout';
 import { Button, LoadingLine } from './Primitives';
@@ -30,16 +30,21 @@ interface Practice { fen: string; cursor: number; complete: boolean; last: strin
 /** The puzzle rating and streak when the round began, to show what the result changed. */
 export interface RoundBaseline { rating: number; streak: number }
 
+export function puzzleRatingText(daily: PuzzleDailyRead): string {
+  const rating = Math.round(daily.rating);
+  return `Puzzle rating: ${rating}${daily.provisional ? ` after ${daily.rated_count} ${daily.rated_count === 1 ? 'puzzle' : 'puzzles'}` : ''}`;
+}
+
 function outcome(run: PuzzleRunRead, baseline: RoundBaseline | null): string | null {
   // Unhinted solves add one, so a solved round that leaves the streak at 0 used a hint.
   if (run.mode === 'streak' && run.state === 'solved' && run.streak.current === 0) return 'You used a hint, so your streak starts again.';
   if (run.mode === 'streak' && run.state === 'solved') return `Solve streak: ${run.streak.current}`;
   if (run.mode === 'streak' && baseline?.streak) return `Your streak ended at ${baseline.streak}.`;
   if (!run.rated) return null;
-  const rating = Math.round(run.daily.rating);
-  if (!baseline) return `Puzzle rating: ${rating}`;
-  const change = rating - Math.round(baseline.rating);
-  return `Puzzle rating: ${rating}, ${change > 0 ? '+' : change < 0 ? '−' : '±'}${Math.abs(change)}`;
+  const label = puzzleRatingText(run.daily);
+  if (!baseline) return label;
+  const change = Math.round(run.daily.rating) - Math.round(baseline.rating);
+  return `${label}, ${change > 0 ? '+' : change < 0 ? '−' : '±'}${Math.abs(change)}`;
 }
 
 function replayLine(fen: string, moves: string[]): Replay {

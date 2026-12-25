@@ -475,20 +475,20 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     await mount();
     vi.mocked(ApiClient.submitPuzzleMove).mockResolvedValue(run({
       state: 'solved', revision: 1,
-      daily: { ...daily, rating: 1216, rated_count: 1, completed: 1, remaining: 9 },
+      daily: { ...daily, rating: 1216, rated_count: 6, completed: 1, remaining: 9 },
     }));
     await move();
-    expect(screen.getByRole('heading', { name: 'Puzzle solved' }).parentElement).toHaveTextContent('Puzzle rating: 1216, +16');
+    expect(screen.getByRole('heading', { name: 'Puzzle solved' }).parentElement).toHaveTextContent('Puzzle rating: 1216 after 6 puzzles, +16');
   });
   it.each([['daily', 'Not solved'], ['streak', 'Streak over']] as const)('moves focus to the result when the last wrong move ends a %s puzzle', async (mode, heading) => {
     await mount(run({ mode, rated: mode === 'daily', wrong_attempts: 2, streak: { current: 3, best: 10, reset_reason: null } }));
     vi.mocked(ApiClient.submitPuzzleMove).mockResolvedValue(run({
-      mode, rated: mode === 'daily', state: 'failed', wrong_attempts: 3, revision: 1, streak: { current: 0, best: 10, reset_reason: null },
+      mode, rated: mode === 'daily', daily: { ...daily, rated_count: 1 }, state: 'failed', wrong_attempts: 3, revision: 1, streak: { current: 0, best: 10, reset_reason: null },
     }));
     await move();
     const result = screen.getByRole('heading', { name: heading }).closest('section');
     expect(result).toHaveFocus();
-    expect(result).toHaveTextContent(mode === 'daily' ? 'Puzzle rating: 1200, ±0' : 'Your streak ended at 3.');
+    expect(result).toHaveTextContent(mode === 'daily' ? 'Puzzle rating: 1200 after 1 puzzle, ±0' : 'Your streak ended at 3.');
   });
   it('says that a hint ended the streak, also when the puzzle is solved', async () => {
     await mount(run({ mode: 'streak', rated: false }));
