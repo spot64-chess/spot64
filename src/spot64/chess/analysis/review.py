@@ -1,6 +1,9 @@
 """Stage immutable per-occurrence fast-pass provenance without holding a write lock."""
 
+from collections.abc import Callable, Sequence
 from uuid import UUID
+
+from pydantic import BaseModel
 
 from spot64.chess.analysis.models import EngineAnalysis, GameMoveReview
 from spot64.chess.boards import board_from
@@ -8,9 +11,63 @@ from spot64.chess.games.ingestion import ingest_fen
 from spot64.chess.games.models import Game
 from spot64.chess.positions.models import Position
 from spot64.chess.variants import variant_of
-from spot64.learning.tolerance import review_probability
+from spot64.learning.tolerance import ReviewBand, review_band, review_loss, review_probability
 
 REVIEW_NODES = 10_000
+
+
+class LiveMoveVerdict(BaseModel, frozen=True):
+    ply: int
+    band: ReviewBand
+    white_probability: float | None
+
+
+def live_move_scorer(
+    initial_fen: str | None,
+    moves: Sequence[str],
+    publish: Callable[[list[LiveMoveVerdict], float | None], None],
+) -> Callable[[int, EngineAnalysis], None]:
+    """Report a verdict as soon as both sides of the move have a score."""
+    board = board_from(initial_fen)
+    starts_white = board.turn
+    cursor = 0
+    scored: dict[int, float | None] = {}
+    initial_white_probability: float | None = None
+
+    def white(index: int) -> float | None:
+        probability = scored[index]
+        if probability is None or (index % 2 == 0) == starts_white:
+            return probability
+        return 1.0 - probability
+
+    def evaluated(index: int, analysis: EngineAnalysis) -> None:
+        nonlocal cursor, initial_white_probability
+        # Scores may return out of order. Keep one board with its full
+        # history so automatic draws match the final review.
+        while cursor > index:
+            board.pop()
+            cursor -= 1
+        while cursor < index:
+            board.push_uci(moves[cursor])
+            cursor += 1
+        scored[index], _ = review_probability(
+            board, analysis.raw_result[0] if analysis.raw_result else {}
+        )
+        if index == 0:
+            initial_white_probability = white(0)
+        verdicts = [
+            LiveMoveVerdict(
+                ply=ply,
+                band=review_band(review_loss(scored[ply - 1], scored[ply])),
+                white_probability=white(ply),
+            )
+            for ply in (index, index + 1)
+            if ply - 1 in scored and ply in scored
+        ]
+        if verdicts:
+            publish(verdicts, initial_white_probability)
+
+    return evaluated
 
 
 def stage_position_analysis(

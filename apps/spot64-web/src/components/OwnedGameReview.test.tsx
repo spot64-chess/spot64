@@ -5,7 +5,7 @@ import { Chess } from 'chess.js';
 import { AnalysisScreen } from './AnalysisScreen';
 import { ApiClient, ApiRequestError } from '../api/client';
 import { makeGameReview, reviewComparison, reviewLesson } from './review.test-fixtures';
-import type { GameReviewRead, PlaySessionRead, SparringAttemptRead } from '../api/types';
+import type { AnalysisJobRead, AnalysisProgress, GameReviewRead, PlaySessionRead, SparringAttemptRead } from '../api/types';
 
 const boards = vi.hoisted(() => new Map<string, { set: Mock; after?: (from: Key, to: Key) => void }>());
 vi.mock('chessground', () => ({ Chessground: (element: Element,
@@ -42,7 +42,25 @@ beforeEach(() => {
   vi.spyOn(ApiClient, 'getGameAnalysisStatus').mockResolvedValue({ status: 'completed' });
   vi.spyOn(ApiClient, 'backfillGameReview').mockResolvedValue(makeGameReview({ key_moments: [], session_id: null }));
 });
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); localStorage.clear(); });
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); localStorage.clear(); });
+
+function liveStream() {
+  let controller!: ReadableStreamDefaultController<Uint8Array>;
+  return {
+    response: new Response(new ReadableStream<Uint8Array>({ start: stream => { controller = stream; } }),
+      { headers: { 'Content-Type': 'application/x-ndjson' } }),
+    push(status: string, progress?: AnalysisJobRead['progress']) {
+      const job: AnalysisJobRead = { id: 'job-1', game_id: 'game-1', status, progress };
+      controller.enqueue(new TextEncoder().encode(`${JSON.stringify(job)}\n`));
+    },
+    close: () => controller.close(),
+  };
+}
+
+const partialReview: AnalysisProgress = {
+  moves_total: 6, moves: [{ ply: 1, band: 'blunder', white_probability: 0.27 }],
+  initial_white_probability: 0.5, share: 0.1,
+};
 
 describe('owned move-by-move review', () => {
   it.each([
@@ -349,7 +367,7 @@ describe('owned move-by-move review', () => {
     expect(onGameDeleted).not.toHaveBeenCalled();
     expect(deletion).toHaveBeenCalledOnce();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    expect(screen.getByRole('button', { name: 'Refresh review' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Delete game…' })).toBeEnabled();
   });
 
   it.each([0, 3])('starts conversion at selected ply %s without supplying FEN or the selected mover colour', async ply => {
@@ -694,17 +712,70 @@ describe('owned move-by-move review', () => {
     expect(ApiClient.createPlaySession).toHaveBeenCalledWith(expect.objectContaining({ game_id: 'new-game', opponent_config: { provider: 'stockfish', bot_level: '1' } }));
   });
 
-  it('distinguishes not-analysed, pending and failed states without hiding the replay', async () => {
-    vi.mocked(ApiClient.getGameAnalysisStatus).mockResolvedValueOnce({ status: 'not_analysed' }).mockResolvedValue({ status: 'failed' });
+  it('shows a zero bar while queued, then clears provisional marks when analysis fails', async () => {
+    vi.useFakeTimers();
+    localStorage.setItem('spot64-health-panel', 'false');
+    const stream = liveStream();
+    const fetch = vi.fn().mockResolvedValue(stream.response);
+    vi.stubGlobal('fetch', fetch);
+    vi.mocked(ApiClient.getGameAnalysisStatus).mockResolvedValue({ status: 'not_analysed' });
     vi.spyOn(ApiClient, 'createAnalysisJob').mockResolvedValue({ id: 'job-1', game_id: 'game-1', status: 'pending' });
-    render(<AnalysisScreen gameId="game-1" />);
-    expect(await screen.findByTestId('analysis-not-analysed')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('start-analysis'));
-    expect(await screen.findByTestId('analysis-in-progress')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh review' }));
-    expect(await screen.findByTestId('analysis-failed')).toBeInTheDocument();
-    expect(screen.getByTestId('retry-analysis')).toBeInTheDocument();
+    await act(async () => { render(<AnalysisScreen gameId="game-1" />); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Analyse game' })); });
+    expect(screen.getByRole('progressbar', { name: 'Analysis progress' })).toHaveValue(0);
+    await act(async () => { await vi.advanceTimersByTimeAsync(999); });
+    expect(screen.queryByText('Waiting for another analysis to finish')).not.toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(screen.getByText('Waiting for another analysis to finish')).toBeVisible();
+
+    await act(async () => { stream.push('running', partialReview); });
+    expect(screen.getByText('1 of 6 moves checked')).toBeVisible();
+    expect(screen.getByTestId('review-move-1')).toHaveAttribute('data-band', 'blunder');
+    expect(screen.getByTestId('review-graph-ply-1')).toHaveAccessibleName(/27\.0% White win probability/);
+    expect(screen.queryByTestId('review-accuracy')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /^Key moments$/ })).not.toBeInTheDocument();
+
+    await act(async () => { stream.push('failed'); });
+    expect(screen.getByRole('alert')).toHaveTextContent('The analysis stopped before it finished.');
+    expect(screen.getByRole('button', { name: 'Analyse again' })).toBeEnabled();
+    expect(screen.queryByRole('progressbar', { name: 'Analysis progress' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('review-move-1')).not.toHaveAttribute('data-band');
+    expect(screen.getByTestId('review-graph-ply-1')).toHaveAccessibleName(/probability unavailable/);
+    expect(screen.queryByTestId('review-accuracy')).not.toBeInTheDocument();
     expect(screen.getByTestId('review-move-list')).toBeInTheDocument();
+  });
+
+  it('keeps replay and progress after EOF and replaces them with the completed scores at the same move', async () => {
+    vi.useFakeTimers();
+    localStorage.setItem('spot64-health-panel', 'false');
+    const stream = liveStream();
+    const resumed = liveStream();
+    const fetch = vi.fn().mockResolvedValueOnce(stream.response)
+      .mockResolvedValueOnce(Response.json({ id: 'job-1', game_id: 'game-1', status: 'running', progress: partialReview }))
+      .mockResolvedValueOnce(resumed.response);
+    vi.stubGlobal('fetch', fetch);
+    vi.mocked(ApiClient.getGameAnalysisStatus).mockResolvedValue({ status: 'running', job_id: 'job-1' });
+    await act(async () => { render(<AnalysisScreen gameId="game-1" />); });
+    await act(async () => { stream.push('running', partialReview); });
+    fireEvent.click(screen.getByTestId('review-move-3'));
+    expect(screen.getByTestId('review-move-3')).toHaveAttribute('aria-current', 'step');
+
+    await act(async () => { stream.close(); });
+    expect(screen.getByText('1 of 6 moves checked')).toBeVisible();
+    expect(screen.queryByTestId('review-accuracy')).not.toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(250); });
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      '/v1/analysis-jobs/job-1/events?include_progress=true', '/v1/analysis-jobs/job-1',
+      '/v1/analysis-jobs/job-1/events?include_progress=true',
+    ]);
+    expect(screen.getByTestId('review-move-3')).toHaveAttribute('aria-current', 'step');
+
+    await act(async () => { resumed.push('completed'); });
+    expect(screen.getByTestId('review-accuracy')).toBeVisible();
+    expect(screen.getByRole('heading', { name: /^Key moments$/ })).toBeVisible();
+    expect(screen.queryByRole('progressbar', { name: 'Analysis progress' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('review-move-3')).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByTestId('review-graph-ply-3')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it.each([
@@ -717,15 +788,20 @@ describe('owned move-by-move review', () => {
     vi.mocked(ApiClient.getGameAnalysisStatus).mockResolvedValue({ status });
     render(<AnalysisScreen gameId="game-1" />);
     expect(await screen.findByTestId(notice)).toBeVisible();
-    expect(screen.getByRole('alert')).toHaveTextContent('Review data is unavailable');
+    expect(screen.getByText(/Couldn't load the game review/)).toBeVisible();
     expect(screen.queryByTestId('review-board')).not.toBeInTheDocument();
     expect(screen.queryByTestId('review-move-list')).not.toBeInTheDocument();
   });
 
   it('reports not-found and ignores stale responses after changing games', async () => {
     const first = Promise.withResolvers<GameReviewRead>();
-    vi.mocked(ApiClient.getGameReview).mockReturnValueOnce(first.promise);
+    const requested = Promise.withResolvers<void>();
+    vi.mocked(ApiClient.getGameReview).mockImplementationOnce(() => {
+      requested.resolve();
+      return first.promise;
+    });
     const view = render(<AnalysisScreen gameId="missing" />);
+    await act(async () => { await requested.promise; });
     view.rerender(<AnalysisScreen gameId="game-1" />);
     await screen.findByTestId('review-move-list');
     await act(async () => { first.reject(new ApiRequestError('Not Found', 404)); });

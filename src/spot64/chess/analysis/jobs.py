@@ -17,6 +17,7 @@ from spot64.chess.analysis.admission import admission_controller
 from spot64.chess.analysis.credit import apply_positive_move_credits
 from spot64.chess.analysis.exact_lesson_moves import exact_lesson_moves
 from spot64.chess.analysis.line_scoring import score_verified_lines
+from spot64.chess.analysis.live_progress import LiveAnalysis
 from spot64.chess.analysis.models import (
     AnalysisJob,
     EngineAnalysis,
@@ -25,7 +26,11 @@ from spot64.chess.analysis.models import (
     StoredSentenceProofs,
     explanation_digest,
 )
-from spot64.chess.analysis.notifications import notify_analysis_job
+from spot64.chess.analysis.notifications import (
+    drop_analysis_progress,
+    notify_analysis_job,
+    start_analysis_progress,
+)
 from spot64.chess.analysis.only_moves import search_second_lines, second_line_fens
 from spot64.chess.analysis.orchestration import (
     FastPassConfig,
@@ -36,6 +41,7 @@ from spot64.chess.analysis.orchestration import (
 from spot64.chess.analysis.reuse import BatchAnalysisAdapter
 from spot64.chess.analysis.review import (
     REVIEW_NODES,
+    live_move_scorer,
     stage_game_review,
     stage_position_analysis,
 )
@@ -104,6 +110,7 @@ async def run_analysis_for_game(
     pool_manager: EnginePoolManager | None = None,
     *,
     owner_generation: int | None = None,
+    progress: LiveAnalysis | None = None,
 ) -> None:
     if game.owner_player_id is None:
         raise ValueError("Cannot analyse a game without an owner")
@@ -144,29 +151,37 @@ async def run_analysis_for_game(
         game,
         session,
     )
+    initial_fen = analyzed_headers.get("FEN")
     orchestrator = FastPassOrchestrator(
         adapter,
         FastPassConfig(
             nodes=REVIEW_NODES,
             swing_threshold_cp=150,
             concurrency=pool_manager.batch_pool.concurrency if pool_manager is not None else 1,
+            on_evaluated=live_move_scorer(initial_fen, analyzed_moves, progress.record_verdicts)
+            if progress
+            else None,
         ),
     )
     detectors = _resolve_pattern_detectors(registry)
     ctx = PlayerContext(player_id=game.owner_player_id)
 
-    initial_fen = game.headers.get("FEN")
-    san_moves = uci_moves_to_san(game.moves, initial_fen)
+    san_moves = uci_moves_to_san(analyzed_moves, initial_fen)
     fast_pass = await orchestrator.run_fast_pass(san_moves, initial_fen)
     candidates = fast_pass.candidates
     # The second line for only-moves, through the batch pool only: the per-call
     # adapter would start one engine process per position. Without it, the
     # review shows only-moves as unavailable.
+    second_fens = second_line_fens(initial_fen, analyzed_moves) if pool_manager is not None else []
+    if progress is not None:
+        # One focused search, diagnosis and potential lesson check per candidate.
+        progress.start_deeper_checks(len(second_fens) + 3 * len(candidates))
     if pool_manager is not None:
         await search_second_lines(
             adapter,
-            second_line_fens(initial_fen, analyzed_moves),
+            second_fens,
             concurrency=pool_manager.batch_pool.concurrency,
+            on_checked=progress.checked if progress else None,
         )
     focused_orchestrator = FocusedPassOrchestrator(
         adapter,
@@ -174,6 +189,7 @@ async def run_analysis_for_game(
             nodes=1_000_000,
             multipv=4,
             concurrency=pool_manager.batch_pool.concurrency if pool_manager is not None else 1,
+            on_evaluated=(lambda _index, _result: progress.checked()) if progress else None,
         ),
     )
     focused_analyses = await focused_orchestrator.run_focused_pass(candidates)
@@ -199,7 +215,8 @@ async def run_analysis_for_game(
     all_evidence: list[Evidence] = []
     observations: list[tuple[UUID, str]] = []
     lesson_candidates: list[_LessonCandidate] = []
-    for candidate, focused_analysis in zip(candidates, focused_analyses, strict=True):
+    pairs = zip(candidates, focused_analyses, strict=True)
+    for candidate, focused_analysis in progress.track_checks(pairs) if progress else pairs:
         fen_before = fens_before[candidate.move_index]
         existing_position = positions_by_fen.get(fen_before)
         if existing_position is not None and existing_position.id in existing_sources:
@@ -306,7 +323,10 @@ async def run_analysis_for_game(
             _LessonCandidate, EngineAnalysis, LessonSpec, ExplanationOutcome, StoredSentenceProofs
         ]
     ] = []
-    while distinct and len(prepared) < remaining_slots:
+    checks = range(len(distinct))
+    for _ in progress.track_checks(checks) if progress else checks:
+        if len(prepared) >= remaining_slots:
+            break
         # Only durable/verified choices consume redundancy. A discarded engine
         # candidate must not demote another teachable mistake of the same skill.
         choice = ranker.rank(
@@ -397,6 +417,9 @@ async def run_analysis_for_game(
         stage_position_analysis(game, fen_before, source_analysis, positions_by_fen, analyses)
         prepared.append((item, source_analysis, lesson, outcome, sentence_proofs))
         chosen_skills[item.diagnosis.skill_id] += 1
+
+    if progress is not None:
+        progress.finish_deeper_checks()
 
     # Include every completed call, even searches discarded by diagnosis,
     # source widening/verification, sound-move filtering or an existing lesson.
@@ -616,11 +639,7 @@ async def _execute_analysis_job_async(
             return
 
         game_id = job.game_id
-        job.status = "running"
-        session.add(job)
-        session.commit()
-        notify_analysis_job(engine, job_id)
-
+        progress: LiveAnalysis | None = None
         try:
             row = session.exec(
                 select(Game, local_explanation_owner_generation(col(Game.owner_player_id))).where(
@@ -630,6 +649,14 @@ async def _execute_analysis_job_async(
             if row is None:
                 raise ValueError("Game not found")
             game, owner_generation = row
+            progress = start_analysis_progress(
+                engine, job_id, game.owner_player_id, len(game.moves)
+            )
+            job.status = "running"
+            session.add(job)
+            session.commit()
+            notify_analysis_job(engine, job_id, running=True)
+
             session.defer_commit = True
             completed = session.exec(
                 select(AnalysisJob.id).where(
@@ -639,7 +666,11 @@ async def _execute_analysis_job_async(
             ).first()
             if completed is None:
                 await run_analysis_for_game(
-                    game, session, pool_manager=pool_manager, owner_generation=owner_generation
+                    game,
+                    session,
+                    pool_manager=pool_manager,
+                    owner_generation=owner_generation,
+                    progress=progress,
                 )
             session.defer_commit = False
             job.status = "completed"
@@ -662,6 +693,10 @@ async def _execute_analysis_job_async(
             session.commit()
             notify_analysis_job(engine, job_id)
             return
+        finally:
+            if progress is not None:
+                progress.close()
+                drop_analysis_progress(engine, job_id)
 
         notify_analysis_job(engine, job_id)
 

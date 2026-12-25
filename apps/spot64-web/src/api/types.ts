@@ -155,6 +155,7 @@ export type PlayerGameRead = Schemas['PlayerGameRead'];
 export type PlayerGamesPage = Schemas['PaginatedResponse_PlayerGameRead_'];
 
 export type AnalysisJobRead = Schemas['AnalysisJobRead'];
+export type AnalysisProgress = Schemas['AnalysisProgress'];
 
 export type PlayerCreate = Schemas['PlayerCreate'];
 

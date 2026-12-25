@@ -42,13 +42,18 @@ from spot64.chess.analysis.jobs import (
     backfill_game_review,
     submit_analysis_job,
 )
+from spot64.chess.analysis.live_progress import AnalysisProgress
 from spot64.chess.analysis.models import (
     AnalysisJob,
     EngineAnalysis,
     PersistedDiagnosis,
     PersistedLessonOpportunity,
 )
-from spot64.chess.analysis.notifications import AnalysisJobSubscription, AnalysisSubscriptionLimit
+from spot64.chess.analysis.notifications import (
+    AnalysisJobSubscription,
+    AnalysisSubscriptionLimit,
+    read_analysis_progress,
+)
 from spot64.chess.boards import board_from
 from spot64.chess.games.models import Game
 from spot64.chess.games.online_import import (
@@ -154,6 +159,16 @@ class AnalysisJobRead(BaseModel):
     id: UUID
     game_id: UUID
     status: str
+    progress: AnalysisProgress | None = None
+
+
+def _analysis_snapshot(job: AnalysisJob, session: Session, *, progress: bool) -> AnalysisJobRead:
+    state = AnalysisJobRead.model_validate(job, from_attributes=True)
+    if progress and job.status == "running":
+        live = read_analysis_progress(session.get_bind().engine, job.id)
+        if live is not None:
+            state.progress = live
+    return state
 
 
 class OnlineImportCreate(BaseModel):
@@ -519,7 +534,11 @@ def list_learning_opportunities(
     return response
 
 
-@router.post("/v1/games/{game_id}/analysis-jobs", response_model=AnalysisJobRead)
+@router.post(
+    "/v1/games/{game_id}/analysis-jobs",
+    response_model=AnalysisJobRead,
+    response_model_exclude_unset=True,
+)
 def create_analysis_job(
     game_id: UUID,
     background_tasks: BackgroundTasks,
@@ -550,11 +569,14 @@ def create_analysis_job(
     return job
 
 
-@router.get("/v1/analysis-jobs/{job_id}", response_model=AnalysisJobRead)
+@router.get(
+    "/v1/analysis-jobs/{job_id}", response_model=AnalysisJobRead, response_model_exclude_unset=True
+)
 def get_analysis_job(
     job_id: UUID, request: Request, session: Session = Depends(get_session)
-) -> AnalysisJob:
-    return _get_owned_analysis_job(job_id, require_authenticated_player(request, session), session)
+) -> AnalysisJobRead:
+    job = _get_owned_analysis_job(job_id, require_authenticated_player(request, session), session)
+    return _analysis_snapshot(job, session, progress=True)
 
 
 def _get_owned_analysis_job(job_id: UUID, player_id: str, session: Session) -> AnalysisJob:
@@ -569,7 +591,10 @@ def _get_owned_analysis_job(job_id: UUID, player_id: str, session: Session) -> A
 
 @router.get("/v1/analysis-jobs/{job_id}/events")
 async def analysis_job_events(
-    job_id: UUID, request: Request, session: Session = Depends(get_session)
+    job_id: UUID,
+    request: Request,
+    session: Session = Depends(get_session),
+    include_progress: bool = False,
 ) -> StreamingResponse:
     # Reject unauthenticated/foreign/missing access before starting the response.
     # Do not retain the dependency's read transaction during the subscription.
@@ -581,14 +606,18 @@ async def analysis_job_events(
         session.close()
 
     try:
-        listener = AnalysisJobSubscription(engine, job_id, player_id)
+        listener = AnalysisJobSubscription(
+            engine, job_id, player_id, receive_progress=include_progress
+        )
     except AnalysisSubscriptionLimit as error:
         raise HTTPException(status_code=429, detail="Too many analysis streams") from error
 
     def snapshot() -> AnalysisJobRead:
         with Session(engine) as current:
-            job = get_analysis_job(job_id, request, current)
-            return AnalysisJobRead.model_validate(job, from_attributes=True)
+            job = _get_owned_analysis_job(
+                job_id, require_authenticated_player(request, current), current
+            )
+            return _analysis_snapshot(job, current, progress=include_progress)
 
     try:
         # Register BEFORE this fresh transaction so a racing commit cannot be
@@ -602,17 +631,25 @@ async def analysis_job_events(
         try:
             state = initial
             while True:
-                yield state.model_dump_json() + "\n"
+                yield state.model_dump_json(exclude_unset=True) + "\n"
                 if state.status in {"completed", "failed"}:
                     return
                 while await listener.wait():
-                    try:
-                        current = snapshot()
-                    except HTTPException as error:
-                        # Deletion may commit just before its close notification.
-                        if error.status_code in {401, 404}:
-                            return
-                        raise
+                    if listener.status_changed:
+                        try:
+                            current = snapshot()
+                        except HTTPException as error:
+                            # Deletion may commit just before its close notification.
+                            if error.status_code in {401, 404}:
+                                return
+                            raise
+                    elif state.status == "running":
+                        live = read_analysis_progress(engine, job_id)
+                        if live is None or live is state.progress:
+                            continue
+                        current = state.model_copy(update={"progress": live})
+                    else:
+                        continue
                     if current != state:
                         state = current
                         break
@@ -645,6 +682,7 @@ class EngineAnalysisRead(BaseModel):
 
 class GameAnalysisStatusRead(BaseModel):
     status: str
+    job_id: UUID | None = None
 
 
 class PositionRead(BaseModel):
@@ -660,7 +698,11 @@ class PositionRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-@router.get("/v1/games/{game_id}/analysis-status", response_model=GameAnalysisStatusRead)
+@router.get(
+    "/v1/games/{game_id}/analysis-status",
+    response_model=GameAnalysisStatusRead,
+    response_model_exclude_unset=True,
+)
 def get_game_analysis_status(
     game_id: UUID, request: Request, session: Session = Depends(get_session)
 ) -> GameAnalysisStatusRead:
@@ -670,9 +712,9 @@ def get_game_analysis_status(
         .where(AnalysisJob.game_id == game_id)
         .order_by(col(AnalysisJob.created_at).desc())
     ).first()
-    return GameAnalysisStatusRead(
-        status=analysis_job.status if analysis_job is not None else "not_analysed"
-    )
+    if analysis_job is None:
+        return GameAnalysisStatusRead(status="not_analysed")
+    return GameAnalysisStatusRead(status=analysis_job.status, job_id=analysis_job.id)
 
 
 @router.get("/v1/games/{game_id}/positions", response_model=list[PositionRead])

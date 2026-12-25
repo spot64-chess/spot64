@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -9,6 +9,8 @@ from spot64.chess.analysis.models import EngineAnalysis
 from spot64.chess.boards import board_from
 from spot64.providers.stockfish.adapter import EngineAdapter
 
+EvaluationCallback = Callable[[int, EngineAnalysis], None]
+
 
 async def _analyze_positions(
     adapter: EngineAdapter,
@@ -17,6 +19,7 @@ async def _analyze_positions(
     nodes: int,
     multipv: int = 1,
     concurrency: int,
+    on_evaluated: EvaluationCallback | None = None,
 ) -> list[EngineAnalysis]:
     if concurrency < 1:
         raise ValueError("Analysis concurrency must be at least 1")
@@ -25,7 +28,10 @@ async def _analyze_positions(
 
     async def worker() -> None:
         for index, fen in pending:
-            results[index] = await adapter.analyze_position(fen, nodes=nodes, multipv=multipv)
+            result = await adapter.analyze_position(fen, nodes=nodes, multipv=multipv)
+            results[index] = result
+            if on_evaluated is not None:
+                on_evaluated(index, result)
 
     workers = [asyncio.create_task(worker()) for _ in range(min(concurrency, len(fens)))]
     try:
@@ -86,6 +92,7 @@ class FastPassConfig:
     nodes: int = 100000
     swing_threshold_cp: int = 150  # 1.5 pawns
     concurrency: int = 1
+    on_evaluated: EvaluationCallback | None = None
 
 
 @dataclass
@@ -124,7 +131,11 @@ class FastPassOrchestrator:
             board.push_san(move_str)
             fens.append(board.fen())
         evaluations = await _analyze_positions(
-            self.adapter, fens, nodes=self.config.nodes, concurrency=self.config.concurrency
+            self.adapter,
+            fens,
+            nodes=self.config.nodes,
+            concurrency=self.config.concurrency,
+            on_evaluated=self.config.on_evaluated,
         )
 
         candidates = []
@@ -182,6 +193,7 @@ class FocusedPassConfig:
     nodes: int = 1000000
     multipv: int = 4
     concurrency: int = 1
+    on_evaluated: EvaluationCallback | None = None
 
 
 class FocusedPassOrchestrator:
@@ -199,4 +211,5 @@ class FocusedPassOrchestrator:
             nodes=self.config.nodes,
             multipv=self.config.multipv,
             concurrency=self.config.concurrency,
+            on_evaluated=self.config.on_evaluated,
         )

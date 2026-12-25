@@ -4,6 +4,7 @@ import { discardDeletedSessionState } from './playSessionStorage';
 import { NetworkError } from './networkError';
 import type {
   AnalysisJobRead,
+  AnalysisProgress,
   HealthHintRead,
   BotRead,
   AttemptCreate,
@@ -104,6 +105,21 @@ export class ApiRequestError extends Error {
     this.action = action;
     this.technicalDetail = technicalDetail;
   }
+}
+
+export const analysisIsActive = (status: string | undefined) => status === 'pending' || status === 'running';
+
+function waitForAnalysisRetry(delay: number, signal: AbortSignal): Promise<void> {
+  signal.throwIfAborted();
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const timer = setTimeout(finish, delay);
+  function finish() {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', finish);
+    resolve();
+  }
+  signal.addEventListener('abort', finish, { once: true });
+  return promise;
 }
 
 /** The pasted game is already in the player's games (409 duplicate_game). */
@@ -632,9 +648,10 @@ export class ApiClient {
     return await response.json() as GameAnalysisStatusRead;
   }
 
-  static async getGameReview(gameId: string): Promise<GameReviewRead> {
+  static async getGameReview(gameId: string, signal?: AbortSignal): Promise<GameReviewRead> {
     const response = await apiFetch(`${apiBase()}/games/${encodeURIComponent(gameId)}/review`, {
       headers: getActivePlayerAuthorizationHeader(),
+      signal,
     });
     if (!response.ok) {
       const body: unknown = await response.json().catch(() => null);
@@ -697,9 +714,10 @@ export class ApiClient {
     return json as unknown as AnalysisJobRead;
   }
 
-  static async getAnalysisJob(jobId: string): Promise<AnalysisJobRead> {
+  static async getAnalysisJob(jobId: string, signal?: AbortSignal): Promise<AnalysisJobRead> {
     const response = await apiFetch(`${apiBase()}/analysis-jobs/${jobId}`, {
       headers: getActivePlayerAuthorizationHeader(),
+      signal,
     });
     if (!response.ok) {
       throw await requestFailure(response, 'load analysis', `Failed to get analysis job: ${response.statusText}`);
@@ -712,8 +730,10 @@ export class ApiClient {
     jobId: string,
     onUpdate: (job: AnalysisJobRead) => void,
     signal: AbortSignal,
+    includeProgress = false,
   ): Promise<AnalysisJobRead> {
-    const response = await apiFetch(`${apiBase()}/analysis-jobs/${jobId}/events`, {
+    const query = includeProgress ? '?include_progress=true' : '';
+    const response = await apiFetch(`${apiBase()}/analysis-jobs/${jobId}/events${query}`, {
       headers: getActivePlayerAuthorizationHeader(),
       signal,
     });
@@ -724,6 +744,70 @@ export class ApiClient {
       if (!['pending', 'running', 'completed', 'failed'].includes(job.status)) throw new Error('Malformed analysis progress.');
       onUpdate(job);
     }, job => job.status === 'completed' || job.status === 'failed');
+  }
+
+  /** Follow an unfinished review without mistaking the end of a connection for the end of the job. */
+  static async followGameAnalysis(
+    gameId: string,
+    initialJobId: string | null | undefined,
+    update: (status: GameAnalysisStatusRead, progress?: AnalysisProgress | null) => void,
+    connectionError: (error: unknown) => void,
+    signal: AbortSignal,
+  ): Promise<{ status: GameAnalysisStatusRead; review: GameReviewRead | null }> {
+    let jobId = initialJobId;
+    let poll = !jobId;
+    let completed: GameAnalysisStatusRead | null = null;
+    let delay = 250;
+    const stateOf = (job: AnalysisJobRead) => ({ status: job.status, job_id: job.id });
+    const publish = (status: GameAnalysisStatusRead, progress?: AnalysisProgress | null) => {
+      signal.throwIfAborted();
+      connectionError(null);
+      if (analysisIsActive(status.status)) update(status, progress);
+    };
+    const pollStatus = async (): Promise<GameAnalysisStatusRead> => {
+      if (jobId) {
+        try {
+          const job = await ApiClient.getAnalysisJob(jobId, signal);
+          const status = stateOf(job);
+          publish(status, job.progress);
+          return status;
+        } catch (error) {
+          if (!(error instanceof ApiRequestError) || error.status !== 404) throw error;
+        }
+      }
+      const status = await ApiClient.getGameAnalysisStatus(gameId, signal);
+      publish(status);
+      return status;
+    };
+    while (true) {
+      signal.throwIfAborted();
+      try {
+        if (!completed) {
+          const status = poll || !jobId ? await pollStatus()
+            : stateOf(await ApiClient.watchAnalysisJob(jobId, job => publish(stateOf(job), job.progress), signal, true));
+          signal.throwIfAborted();
+          if (status.status === 'completed') completed = status;
+          else if (!analysisIsActive(status.status)) return { status, review: null };
+          else {
+            jobId = status.job_id;
+            poll = false;
+            if (jobId) continue;
+          }
+        }
+        if (completed) {
+          const review = await ApiClient.getGameReview(gameId, signal);
+          return { status: completed, review };
+        }
+      } catch (error) {
+        signal.throwIfAborted();
+        if (error instanceof ApiRequestError && ([401, 403].includes(error.status)
+          || (error.status === 404 && (poll || completed)))) throw error;
+        connectionError(error);
+        poll = true;
+      }
+      await waitForAnalysisRetry(delay, signal);
+      delay = Math.min(delay * 2, 4000);
+    }
   }
 
   static async getBots(): Promise<BotRead[]> {

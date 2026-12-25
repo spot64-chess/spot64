@@ -12,9 +12,10 @@ import { useEngine } from './useEngine';
 import { useLineKeys } from './useLineKeys';
 import { PositionHealthPanel } from './PositionHealthPanel';
 import { readHealthPanel } from '../healthPanel';
-import { ApiClient, ApiRequestError, ensurePlayerAuthorization, getActivePlayerId } from '../api/client';
+import { analysisIsActive, ApiClient, ApiRequestError, ensurePlayerAuthorization, getActivePlayerId } from '../api/client';
+import { analysisStopped } from '../errorWords';
 import { DEFAULT_BOT_LEVEL } from '../api/opponent';
-import type { BotRead, GameAnalysisStatusRead, GameReviewRead, PlaySessionRead, PositionExplanationClaim, ReviewBand, ReviewExactRead, SentenceEvidence, Visualization } from '../api/types';
+import type { AnalysisProgress, BotRead, GameAnalysisStatusRead, GameReviewRead, PlaySessionRead, PositionExplanationClaim, ReviewBand, ReviewExactRead, SentenceEvidence, Visualization } from '../api/types';
 import { CoachBoard } from './CoachBoard';
 import { CriticalMomentReview } from './CriticalMomentReview';
 import { openBoardAnchor } from './useBoardFit';
@@ -51,10 +52,11 @@ function onlineTablesHold(fen: string): boolean {
   return castling === '-' && [...placement].filter(char => /[a-z]/i.test(char)).length <= 7;
 }
 
-function moveRole(review: GameReviewRead, move: ReviewMove): string {
-  const only = move.only_move ? ' · Only move' : '';
+function moveRole(review: GameReviewRead, move: ReviewMove, band?: ReviewBand | null, onlyMove?: boolean | null): string {
+  const only = onlyMove ? ' · Only move' : '';
   if (review.owner_color === null) return `${move.mover === 'white' ? 'White' : 'Black'} · owner unknown${only}`;
-  return `${move.is_owner_move ? `Your move · ${BAND_LABELS[move.band ?? 'unscored']}` : 'Opponent move'}${only}`;
+  const label = band ? ` · ${BAND_LABELS[band]}` : '';
+  return `${move.is_owner_move ? `Your move${label}` : 'Opponent move'}${only}`;
 }
 
 /** Your only-moves, or why there is no count: an analysis without a second engine line has no gaps. */
@@ -72,11 +74,6 @@ function creditText(move: ReviewMove): string {
   return move.credit ? 'Skill credit · no in-app hint' : `No skill credit: ${move.credit_exclusion ?? 'credit history unavailable'}`;
 }
 
-/** The game as a tree. A move's id is its ply, so the tree and the review share their numbers. */
-function gameTree(review: Pick<GameReviewRead, 'initial_fen' | 'moves'>): AnalysisTree {
-  return commitAnalysisMoves(createAnalysisTree(review.initial_fen), 0, review.moves.map(move => move.move_uci)).tree;
-}
-
 /** The better moves of a spent key moment are no longer an answer to find, so the sheet shows them. */
 function withBetterMoves(tree: AnalysisTree, review: GameReviewRead): AnalysisTree {
   return review.key_moments.filter(moment => moment.attempts_remaining === 0).reduce((current, moment) =>
@@ -89,9 +86,14 @@ const BAND_LABELS: Record<ReviewBand, string> = {
   sound: 'Sound', inaccuracy: 'Inaccuracy', mistake: 'Mistake', blunder: 'Blunder', unscored: 'Unscored',
 };
 
-async function readReviewState(gameId: string) {
+async function readReviewState(gameId: string, signal: AbortSignal) {
+  // A completed status must not be paired with a replay read before the job committed.
+  const analysisStatus = ApiClient.getGameAnalysisStatus(gameId, signal);
   const [review, status] = await Promise.allSettled([
-    ApiClient.getGameReview(gameId), ApiClient.getGameAnalysisStatus(gameId),
+    analysisStatus.catch(() => null).then(() => {
+      signal.throwIfAborted();
+      return ApiClient.getGameReview(gameId, signal);
+    }), analysisStatus,
   ]);
   let error: ReactNode | null = null;
   for (const result of [review, status]) {
@@ -112,6 +114,9 @@ async function readReviewState(gameId: string) {
 export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGameDeleted, startPlayFromPosition }: Props) {
   const [review, setReview] = useState<GameReviewRead | null>(null);
   const [status, setStatus] = useState<GameAnalysisStatusRead | null>(null);
+  const [progress, setProgress] = useState<AnalysisProgress | null>(null);
+  const [connectionError, setConnectionError] = useState<ReactNode>(null);
+  const [showWaiting, setShowWaiting] = useState(false);
   const [selectedId, setSelectedPly] = useState(0);
   const [explored, setExplored] = useState<{ base: AnalysisTree; tree: AnalysisTree } | null>(null);
   const [preview, setPreview] = useState<{ id: number; from?: number; moves: string[]; claim?: PositionExplanationClaim; marks?: Visualization[]; sentence?: SentenceEvidence } | null>(null);
@@ -121,7 +126,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   const [onlineExact, setOnlineExact] = useState<Record<number, ReviewExactRead | { error: ReactNode }>>({});
   const [lookingUp, setLookingUp] = useState<number | null>(null);
   const [openedRetries, setOpenedRetries] = useState<string[]>([]);
-  const [busy, setBusy] = useState<'load' | 'refresh' | 'analysis' | 'backfill' | 'play' | 'sparring' | 'delete-title' | null>('load');
+  const [busy, setBusy] = useState<'load' | 'analysis' | 'backfill' | 'play' | 'sparring' | 'delete-title' | null>('load');
   const [bots, setBots] = useState<BotRead[]>([]);
   const [botLevel, setBotLevel] = useState(DEFAULT_BOT_LEVEL);
   const [error, setError] = useState<ReactNode>(null);
@@ -138,9 +143,9 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   }, [retryLessonId]);
 
   useEffect(() => {
-    let ignore = false;
-    void readReviewState(gameId).then(data => {
-      if (ignore) return;
+    const controller = new AbortController();
+    void readReviewState(gameId, controller.signal).then(data => {
+      if (controller.signal.aborted) return;
       setPreview(null);
       setReview(data.review);
       setSelectedPly(Number.isSafeInteger(initialPly)
@@ -149,17 +154,51 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
       setError(data.error);
       setBusy(null);
     });
-    return () => { ignore = true; };
+    return () => controller.abort();
   }, [gameId, initialPly]);
 
+  const active = analysisIsActive(status?.status);
+  const queued = status?.status === 'pending';
+  const completed = status?.status === 'completed';
+  const jobId = status?.job_id;
+  useEffect(() => {
+    if (!queued) { setShowWaiting(false); return; }
+    const timer = setTimeout(() => setShowWaiting(true), 1000);
+    return () => clearTimeout(timer);
+  }, [queued]);
+
+  useEffect(() => {
+    if (!active) return;
+    const controller = new AbortController();
+    void ApiClient.followGameAnalysis(gameId, jobId, (next, live) => {
+      setStatus(current => current?.status === next.status ? current : { status: next.status, job_id: jobId });
+      if (live !== undefined) setProgress(live);
+    }, cause => setConnectionError(cause === null ? null : errorNotice(cause, 'check analysis progress')),
+    controller.signal).then(result => {
+      if (controller.signal.aborted) return;
+      if (result.review) { setReview(result.review); setError(null); }
+      setStatus(result.status);
+      setProgress(null);
+      setConnectionError(null);
+    }).catch(cause => {
+      if (!controller.signal.aborted) setConnectionError(errorNotice(cause, 'check analysis progress'));
+    });
+    return () => controller.abort();
+  }, [active, gameId, jobId]);
+
   const initialFen = review?.initial_fen;
-  const moves = review?.moves;
-  const base = useMemo(() => initialFen === undefined || moves === undefined ? null
-    : gameTree({ initial_fen: initialFen, moves }), [initialFen, moves]);
-  const tree = useMemo(() => base && review && withBetterMoves(explored?.base === base ? explored.tree : base, review), [base, explored, review]);
+  const mainLine = useMemo(() => review?.moves.map(move => move.move_uci).join(' '), [review?.moves]);
+  // The game tree keeps its identity when only verdicts or lessons change.
+  const base = useMemo(() => initialFen === undefined || mainLine === undefined ? null
+    : commitAnalysisMoves(createAnalysisTree(initialFen), 0, mainLine ? mainLine.split(' ') : []).tree, [initialFen, mainLine]);
+  const tree = useMemo(() => {
+    const line = explored?.base === base ? explored?.tree ?? null : base;
+    return line && review && completed ? withBetterMoves(line, review) : line;
+  }, [base, completed, explored, review]);
   const lastPly = review?.moves.at(-1)?.ply ?? 0;
-  const turns = useMemo(() => review ? reviewTurningPoints(review) : undefined, [review]);
-  // A reloaded review drops the lines tried on the old one.
+  const turns = useMemo(() => completed && review ? reviewTurningPoints(review) : undefined, [completed, review]);
+  const verdicts = progress?.moves;
+  const liveMoves = useMemo(() => verdicts ? new Map(verdicts.map(move => [move.ply, move])) : null, [verdicts]);
   const selected = tree?.nodes[selectedId] ? selectedId : 0;
   const lessonPlayback = useLessonEvidence(`${gameId}:${selected}:${retryLessonId ?? ''}`);
   const lessonExample = lessonPlayback.preview;
@@ -193,24 +232,12 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   const select = (id: number) => { lessonPlayback.clear(); setPreview(null); setSelectedPly(id); };
   useLineKeys(tree, selected, select, busy !== 'load');
 
-  const refresh = async () => {
-    setBusy('refresh');
-    setError(null);
-    const data = await readReviewState(gameId);
-    lessonPlayback.clear();
-    setPreview(null);
-    setReview(data.review);
-    setStatus(data.status);
-    setError(data.error);
-    setBusy(null);
-  };
-
   const startAnalysis = async () => {
     setBusy('analysis');
     setError(null);
     try {
       const job = await ApiClient.createAnalysisJob(gameId);
-      setStatus({ status: job.status });
+      setStatus({ status: job.status, job_id: job.id });
     } catch (caught) {
       setError(errorNotice(caught, 'start analysis'));
     } finally { setBusy(null); }
@@ -232,7 +259,8 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   const selectedMove = review?.moves.find(move => move.ply === selected);
   const online = selectedMove ? onlineExact[selectedMove.ply] : undefined;
   const exact = selectedMove?.exact ?? (online && 'verdict' in online ? online : undefined);
-  const exactDifference = exact ? exactReviewDisagreement(exact, selectedMove!.band) : null;
+  const selectedBand = completed ? selectedMove?.band : liveMoves?.get(selected)?.band;
+  const exactDifference = exact && selectedBand ? exactReviewDisagreement(exact, selectedBand) : null;
   const canLookUpOnline = !!selectedMove && !exact
     && onlineTablesHold(selectedMove.source_fen) && onlineTablesHold(selectedMove.fen);
   const lookUpOnline = async (ply: number) => {
@@ -252,9 +280,10 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   const engine = useEngine(selectedFen ?? '', selected, false);
   const best = engine.evaluation.state === 'ready' ? engine.evaluation.lines[0] : undefined;
   const probability = best ? lineProbability(best)
-    : selected === 0 ? review?.initial_white_probability ?? null : selectedMove?.white_probability ?? null;
-  const sparringEligible = selected === 0 ? review?.initial_sparring_eligible : selectedMove?.sparring_eligible;
-  const sparring = selected === 0 ? review?.initial_sparring : selectedMove?.sparring;
+    : completed ? (selected === 0 ? review?.initial_white_probability : selectedMove?.white_probability) ?? null
+      : (selected === 0 ? progress?.initial_white_probability : liveMoves?.get(selected)?.white_probability) ?? null;
+  const sparringEligible = completed && (selected === 0 ? review?.initial_sparring_eligible : selectedMove?.sparring_eligible);
+  const sparring = completed && (selected === 0 ? review?.initial_sparring : selectedMove?.sparring);
   useEffect(() => {
     if (!sparringEligible) return;
     let cancelled = false;
@@ -276,7 +305,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
           opponent_config: { provider: 'stockfish', bot_level: botLevel },
           sparring_source: { game_id: gameId, ply: selected },
         });
-      if (!session.sparring) throw new Error('Conversion practice metadata is unavailable. Refresh review before retrying.');
+      if (!session.sparring) throw new Error('Conversion practice metadata is unavailable.');
       onPlayFromHere(session, session.sparring.source_fen);
     } catch (caught) {
       setError(errorNotice(caught, 'start conversion practice'));
@@ -307,6 +336,8 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     setDeleteTitle(null);
     setReview(null);
     setStatus(null);
+    setProgress(null);
+    setConnectionError(null);
     setDeleted(true);
     onGameDeleted?.(ids);
   };
@@ -315,13 +346,19 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     const move = review?.moves.find(item => item.ply === ply);
     return move && `${move.source_fen.split(' ')[5]}${move.mover === 'white' ? '.' : '...'} ${move.san}`;
   };
+  const movesChecked = review || progress ? `${progress?.moves.length ?? 0} of ${progress?.moves_total ?? lastPly} moves checked` : undefined;
+  const progressLine = active && <div className="review-progress" data-testid="analysis-in-progress">
+    <progress aria-label="Analysis progress" aria-valuetext={queued ? undefined : movesChecked} max={1} value={queued ? 0 : progress?.share ?? 0} />
+    {queued ? showWaiting && !connectionError && <p role="status">Waiting for another analysis to finish</p>
+      : movesChecked && <p>{movesChecked}</p>}
+  </div>;
+
   return <div className="analysis-screen owned-game-review working-screen">
     <header className="analysis-header">
       <div className="analysis-header__title">
         <h2 ref={reviewHeading} tabIndex={-1}>Game review</h2>
         {review?.owner_color && <p className="meta">You played {review.owner_color === 'white' ? 'White' : 'Black'}.<span className="visually-hidden"> Bands and accuracy include only your moves.</span></p>}
       </div>
-      {!deleted && busy !== 'load' && <button type="button" onClick={refresh} disabled={busy !== null}>Refresh review</button>}
       {!deleted && (review || status) && <button type="button" disabled={busy !== null} onClick={() => void requestDeletion()}>
         Delete game…
       </button>}
@@ -331,15 +368,16 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     {deleteTitle ? <GameDeletionDialog title="Delete game?" description={deleteTitle} onClose={() => setDeleteTitle(null)}
       onDelete={() => ApiClient.deleteGame(gameId)} onDeleted={result => finishDeletion(result.deleted_game_ids)} /> : null}
     {error && <p role="alert">{error}</p>}
+    {connectionError && <p role="status">{connectionError}</p>}
     {busy === 'load' && <LoadingLine>Loading…</LoadingLine>}
     {status?.status === 'not_analysed' && <>
       <p data-testid="analysis-not-analysed">This game has not been analysed yet.</p>
       {(review === null || review.owner_color !== null) && <button className="btn btn--primary" type="button" data-testid="start-analysis" onClick={startAnalysis} disabled={busy !== null}>Analyse game</button>}
     </>}
-    {(status?.status === 'pending' || status?.status === 'running') && <p data-testid="analysis-in-progress">Analysis is in progress. Refresh review when it completes.</p>}
+    {!review && progressLine}
     {status?.status === 'failed' && <>
-      <p data-testid="analysis-failed">Analysis failed.</p>
-      <button className="btn btn--primary" type="button" data-testid="retry-analysis" onClick={startAnalysis} disabled={busy !== null}>Retry analysis</button>
+      <p role="alert" data-testid="analysis-failed">{analysisStopped}</p>
+      <button className="btn btn--primary" type="button" data-testid="retry-analysis" onClick={startAnalysis} disabled={busy !== null}>Analyse again</button>
     </>}
     {review && <>
       {tree && replay && node && <AnalysisDesk boardLabel="Selected game position" panesLabel="Review controls" title="Game review"
@@ -368,6 +406,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
             }} />
           <section aria-label="Every game move" className="analysis-notation review-moves">
             <h3 className="visually-hidden">Move by move</h3>
+            {progressLine}
             <NotationFrame fen={selectedFen!} showDisplayControls={false}
                   foot={<div className="review-move-note meta">
                     {exact && <p className="review-move-note__exact">{exactResultWords(exact)}</p>}
@@ -380,32 +419,35 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
                     </p>}
                     {online && 'error' in online && online.error}
                     <p aria-hidden="true">{selectedMove
-                      ? `${moveRole(review, selectedMove)}${selectedMove.is_owner_move ? `. ${creditText(selectedMove)}` : ''}`
-                      : onGame ? `?! inaccuracy, ? mistake, ?? blunder, ${ONLY_MOVE_MARK} only move, ★ key moment` : 'A variation. Press ↑ to return to the game.'}</p>
+                      ? `${moveRole(review, selectedMove, selectedBand, completed && selectedMove.only_move)}${completed && selectedMove.is_owner_move ? `. ${creditText(selectedMove)}` : ''}`
+                      : onGame ? `?! inaccuracy, ? mistake, ?? blunder${completed ? `, ${ONLY_MOVE_MARK} only move, ★ key moment` : ''}` : 'A variation. Press ↑ to return to the game.'}</p>
                   </div>}>
             <NotationPane tree={tree} selected={selected} onSelect={select} data-testid="review-move-list" aria-label="Game moves"
               extras={ply => {
                 const move = review.moves[ply - 1];
-                const moment = review.key_moments.find(item => item.ply === ply);
-                const mark = move.is_owner_move && move.band ? BAND_MARKS[move.band] : undefined;
+                const moment = completed && review.key_moments.find(item => item.ply === ply);
+                const band = completed ? move.band : liveMoves?.get(ply)?.band;
+                const only = completed && move.only_move;
+                const mark = move.is_owner_move && band ? BAND_MARKS[band] : undefined;
                 return {
                   item: { 'data-mover': move.mover },
-                  button: { 'data-testid': `review-move-${ply}`, 'data-band': move.is_owner_move ? move.band ?? 'unscored' : undefined },
+                  button: { 'data-testid': `review-move-${ply}`, 'data-band': move.is_owner_move ? band ?? undefined : undefined },
                   mark: <>
                     {mark && <span className="notation-symbol" data-symbol={mark} aria-hidden="true">{mark}</span>}
-                    {move.only_move && <span className="notation-symbol" data-symbol={ONLY_MOVE_MARK} aria-hidden="true">{ONLY_MOVE_MARK}</span>}
-                    {' '}<span className="visually-hidden">{moveRole(review, move)}</span>
+                    {only && <span className="notation-symbol" data-symbol={ONLY_MOVE_MARK} aria-hidden="true">{ONLY_MOVE_MARK}</span>}
+                    {' '}<span className="visually-hidden">{moveRole(review, move, band, only)}</span>
                     {moment && <span className="review-move__star" role="img" aria-label="Key moment">★</span>}
                   </>,
-                  note: move.is_owner_move && <p className="visually-hidden" data-testid={`review-credit-${ply}`}>{creditText(move)}</p>,
+                  note: completed && move.is_owner_move && <p className="visually-hidden" data-testid={`review-credit-${ply}`}>{creditText(move)}</p>,
                 };
               }} />
             </NotationFrame>
           </section>
-          <ReviewProbabilityGraph review={review} selectedPly={selectedPly} onSelectedPlyChange={select} />
+          <ReviewProbabilityGraph review={review} completed={completed} liveMoves={liveMoves} initialLiveProbability={progress?.initial_white_probability}
+            selectedPly={selectedPly} onSelectedPlyChange={select} />
         </>}
         panel={<>
-          {selectedMove?.is_owner_move && selectedMove.before_probability !== null &&
+          {completed && selectedMove?.is_owner_move && selectedMove.before_probability !== null &&
             <ReviewMoveExplanation key={`${gameId}-${selected}`} gameId={gameId} move={selectedMove} board={boardFrame}
               preview={preview?.id === selected && preview.from === selected - 1 ? preview.moves : null}
               pinnedSentence={preview?.from === selected - 1 ? preview.sentence : undefined}
@@ -413,7 +455,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
                 if (moves !== null) lessonPlayback.clear();
                 setPreview(moves && { id: selected, from: selected - 1, moves, marks, sentence });
               }} />}
-          <section className="review-summary" aria-label="Owner move summary">
+          {completed && <section className="review-summary" aria-label="Owner move summary">
         <div><h3>Accuracy</h3><p data-testid="review-accuracy">{review.owner_color === null || review.accuracy === null
           ? 'Unavailable' : `${review.accuracy.toFixed(1)}%`}</p></div>
         <div><h3>Coverage</h3><p data-testid="review-coverage">{review.owner_color === null ? 'Unavailable: your side is unknown'
@@ -424,11 +466,12 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
             <dt>{label}</dt><dd>{review.owner_color === null ? '—' : review.band_counts[band as ReviewBand]}</dd>
           </div>)}
         </dl>
-      </section>
+      </section>}
       {review.owner_color === null && <p className="review-notice" data-testid="review-unknown-owner">
         Your side is unknown for this game. Replay and White-perspective scores remain available; owner bands, accuracy and learning attribution are unavailable. Spot64 does not infer or repair your colour.
       </p>}
-      {review.backfill_required && status?.status === 'completed' && <section className="review-notice" aria-label="Missing move review">
+      {completed && <>
+      {review.backfill_required && <section className="review-notice" aria-label="Missing move review">
         <p>This older analysis is missing per-move scores. Every move can still be replayed.</p>
         <p>Review-only backfill runs one 10,000-node fast pass. It adds review scores and their position/analysis provenance, not lessons, evidence, diagnoses or profile updates.</p>
         <button type="button" data-testid="backfill-review" onClick={backfill} disabled={busy !== null}>
@@ -510,6 +553,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
       <details className="review-rules"><summary>How to read this graph</summary><p>Always White's perspective, including when you played Black. Gaps and hollow points mean unavailable scores, not equal chances. Rings mark trusted key moments.</p></details>
       <details className="review-rules"><summary>How accuracy works</summary><p>Coarse 10,000-node fast-pass estimates, not Elo ratings. Missing scores are unscored, never zero loss. Accuracy excludes opponent moves and unscored owner moves; read it alongside coverage and all five band counts.</p></details>
       <details className="review-rules"><summary>How only moves are found</summary><p>An only move is the engine's best move when the second-best move loses 30 points or more of the chance of winning. The move list marks it {ONLY_MOVE_MARK} for either side, and Auto stops there. Analysis checks the position before every move with a second engine line. When an analysis has no second line, for example a game analysed before this check, only moves are unavailable for this analysis.</p></details>
+      </>}
           {readHealthPanel() && <Panel className="analysis-health">
           <PositionHealthPanel learner={review.owner_color ?? undefined} fen={selectedFen!}
             previousFen={node.parent === null ? null : selectedMove?.source_fen ?? tree.nodes[node.parent].fen} />

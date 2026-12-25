@@ -124,7 +124,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Import online games' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Review Alice vs Bob' }));
     expect(window.location.pathname).toBe(`/games/${gameId}/analysis`);
-    await waitFor(() => expect(ApiClient.getGameReview).toHaveBeenCalledWith(gameId));
+    await waitFor(() => expect(ApiClient.getGameReview).toHaveBeenCalledWith(gameId, expect.any(AbortSignal)));
     expect(screen.getByRole('heading', { name: 'Game review' })).toBeInTheDocument();
     expect(ApiClient.createAnalysisJob).not.toHaveBeenCalled();
     expect(ApiClient.createGame).not.toHaveBeenCalled();
@@ -204,7 +204,7 @@ describe('App', () => {
 
     render(<App />);
 
-    await waitFor(() => expect(ApiClient.getGameReview).toHaveBeenCalledWith('00000000-0000-0000-0000-000000000001'));
+    await waitFor(() => expect(ApiClient.getGameReview).toHaveBeenCalledWith('00000000-0000-0000-0000-000000000001', expect.any(AbortSignal)));
     expect(screen.getByRole('heading', { name: 'Game review' })).toBeInTheDocument();
   });
 
@@ -589,7 +589,7 @@ it('links the latest analysed game and names the most frequent mistakes, not a s
   expect(screen.getByText('Newer player vs Bot')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('link', { name: 'Review this game' }));
   expect(window.location.pathname).toBe(`/games/${gameId}/analysis`);
-  await waitFor(() => expect(ApiClient.getGameReview).toHaveBeenCalledWith(gameId));
+  await waitFor(() => expect(ApiClient.getGameReview).toHaveBeenCalledWith(gameId, expect.any(AbortSignal)));
 });
 
 it('reaches every existing screen through the grouped navigation', async () => {
