@@ -1,21 +1,38 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import App from '../App';
-import { refreshDesktopConnection, restartDesktopServer, showServerLog } from '../platform';
+import { initializeDesktop, refreshDesktopConnection, restartDesktopServer, showServerLog } from '../platform';
 import { startupDetails, startupFailure, startupWords, type StartupFailure } from '../errorWords';
 import { BrandMark } from './BrandMark';
 import { Button, Panel, StatusLine } from './Primitives';
 import { FeedbackPanel } from './FeedbackPanel';
 import { errorNotice } from './ErrorNotice';
 
-export function DesktopHost({ initialError }: { initialError: StartupFailure | null }) {
-  const [error, setError] = useState(initialError);
+export function DesktopHost() {
+  const [error, setError] = useState<StartupFailure | null>(null);
+  const [smokeScreen, setSmokeScreen] = useState(false);
+  const [ready, setReady] = useState(false);
+  const startup = useRef<Promise<void> | null>(null);
   const [restarting, setRestarting] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [notice, setNotice] = useState<ReactNode>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    if (error !== null) return;
+    let stopped = false;
+    startup.current ??= initializeDesktop(smoke => {
+      // Move to the fresh smoke identity before releasing the old screen's requests.
+      if (smoke) flushSync(() => setSmokeScreen(true));
+      setReady(true);
+    });
+    void startup.current.catch(failure => {
+      if (!stopped) setError(startupFailure(failure));
+    });
+    return () => { stopped = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!ready || error !== null) return;
     let stopped = false;
     let timer: number;
     const poll = async () => {
@@ -31,7 +48,7 @@ export function DesktopHost({ initialError }: { initialError: StartupFailure | n
       stopped = true;
       clearTimeout(timer);
     };
-  }, [error]);
+  }, [error, ready]);
 
   useEffect(() => {
     if (reporting) document.getElementById('settings-feedback')?.focus();
@@ -42,6 +59,7 @@ export function DesktopHost({ initialError }: { initialError: StartupFailure | n
     setNotice(null);
     try {
       await restartDesktopServer();
+      setReady(true);
       setError(null);
       setReporting(false);
     } catch (failure) {
@@ -52,7 +70,7 @@ export function DesktopHost({ initialError }: { initialError: StartupFailure | n
     }
   }
 
-  if (error === null) return <App />;
+  if (error === null) return <App key={smokeScreen ? 'smoke' : 'app'} />;
   const words = startupWords[error.kind];
   const technical = startupDetails(error);
   async function perform(action: string, operation: () => Promise<void>) {

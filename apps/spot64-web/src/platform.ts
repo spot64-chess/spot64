@@ -1,6 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import { createActivePlayer } from './api/client';
+import { rememberPlayerAuthorization, setActivePlayerId } from './api/client';
 import { fetchResponse } from './api/networkError';
 import type { PlayerCreate, PlayerCreateResponse, PlaySessionCreate, PlaySessionRead } from './api/types';
 
@@ -12,38 +12,54 @@ interface DesktopConnection {
   smoke_engine?: boolean;
 }
 
-let connection: DesktopConnection | null = null;
+let connection: Promise<DesktopConnection> | undefined;
+let smokeToken: string | undefined;
+let smokeFinished: Promise<void> | undefined;
+let releaseSmokeRequests: (() => void) | undefined;
 
 export function isDesktop(): boolean {
   return isTauri();
 }
 
 export function apiBase(): string {
-  if (!isDesktop()) return '/v1';
-  if (connection === null) throw new Error('The desktop server is not connected');
-  return `http://127.0.0.1:${connection.port}/v1`;
+  return '/v1';
 }
 
-/** Keep player bearer authorization separate from the desktop shell credential. */
-export function apiFetch(url: string, options?: RequestInit): Promise<Response> {
-  if (!isDesktop()) return fetchResponse(url, options, false);
-  const base = apiBase();
-  if (url !== base && !url.startsWith(`${base}/`) && !url.startsWith(`${base}?`)) {
-    throw new Error('Desktop API requests must use the connected loopback server');
+function desktopConnection(): Promise<DesktopConnection> {
+  return connection ??= invoke<DesktopConnection>('desktop_connection');
+}
+
+/** Resolve the desktop origin at send time, never from a caller's URL. */
+export async function apiFetch(path: string, options?: RequestInit): Promise<Response> {
+  if (!isDesktop()) return fetchResponse(path, options, false);
+  const beforeSmokeMount = smokeToken === undefined;
+  const active = await desktopConnection();
+  if (active.smoke) {
+    if (beforeSmokeMount) {
+      // Older WKWebViews do not have Promise.withResolvers.
+      smokeFinished ??= new Promise(resolve => { releaseSmokeRequests = resolve; });
+      await smokeFinished;
+      throw new DOMException('The smoke screen replaced this request', 'AbortError');
+    }
+    const authorization = new Headers(options?.headers).get('Authorization');
+    if (authorization !== null && authorization !== `Bearer ${smokeToken}`) {
+      throw new DOMException('The smoke screen uses a separate player', 'AbortError');
+    }
   }
+  return desktopFetch(path, options, active);
+}
+
+function desktopFetch(path: string, options: RequestInit | undefined, { port, token }: DesktopConnection): Promise<Response> {
+  const invalidUrl = 'Desktop API requests must use the connected loopback server';
+  if (!/^\/v1(?:[/?]|$)/.test(path)) throw new Error(invalidUrl);
+  if (options?.signal?.aborted) throw options.signal.reason ?? new DOMException('The request was cancelled', 'AbortError');
+  const origin = `http://127.0.0.1:${port}`;
+  const url = new URL(path, origin);
+  if (url.origin !== origin || (url.pathname !== '/v1' && !url.pathname.startsWith('/v1/'))) throw new Error(invalidUrl);
   const headers = new Headers(options?.headers);
-  headers.set('X-Spot64-Shell-Token', connection!.token);
-  return fetchResponse(url, { ...options, headers }, true);
-}
-
-async function connect(command: 'desktop_connection' | 'restart_server'): Promise<void> {
-  try {
-    connection = await invoke<DesktopConnection>(command);
-  } catch (error) {
-    connection = null;
-    // The shell's error includes the server log path; preserve it for the failure screen.
-    throw error;
-  }
+  headers.set('X-Spot64-Shell-Token', token);
+  // Never forward a shell credential through a redirect.
+  return fetchResponse(url.href, { ...options, headers, redirect: 'error' }, true);
 }
 
 async function checkDesktopBoard(): Promise<void> {
@@ -51,18 +67,18 @@ async function checkDesktopBoard(): Promise<void> {
   let bounds: DOMRect | undefined;
   do {
     await new Promise(resolve => setTimeout(resolve, 100));
-    bounds = document.querySelector('cg-board')?.getBoundingClientRect();
-    if (bounds && bounds.width >= 8 && Math.abs(bounds.width - bounds.height) <= 1) return;
+    bounds = document.querySelector('[data-testid="free-analysis-board"] cg-board')?.getBoundingClientRect();
+    if (window.location.pathname === '/analysis' && bounds && bounds.width >= 8 && Math.abs(bounds.width - bounds.height) <= 1) return;
   } while (performance.now() < deadline);
   throw new Error(`Expected a square chessboard in the desktop window, got ${bounds?.width ?? 0} × ${bounds?.height ?? 0}`);
 }
 
-/** Mount only after the shell connection and any smoke-test player are ready. */
-export async function initializeDesktop(mount: () => void = () => {}): Promise<void> {
+/** Signal readiness, remounting the screen only to use the isolated smoke player. */
+export async function initializeDesktop(connected: (smoke: boolean) => void = () => {}): Promise<void> {
   if (!isDesktop()) return;
-  await connect('desktop_connection');
-  if (!connection?.smoke) {
-    mount();
+  const startup = await desktopConnection();
+  if (!startup.smoke) {
+    connected(false);
     return;
   }
 
@@ -71,18 +87,19 @@ export async function initializeDesktop(mount: () => void = () => {}): Promise<v
   // Custom-scheme WebViews may report location.origin as "null".
   const origin = `${window.location.protocol}//${window.location.host}`;
   try {
-    const response = await apiFetch(`${apiBase()}/players`, {
+    const response = await desktopFetch(path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: crypto.randomUUID(), display_name: 'Desktop smoke' } satisfies PlayerCreate),
       signal: AbortSignal.timeout(15_000),
-    });
+    }, startup);
     if (!response.ok) throw new Error(`Desktop smoke request failed: HTTP ${response.status}`);
     const player = await response.json() as PlayerCreateResponse;
-    if (connection.smoke_engine) {
+    if (!player.id || !player.access_token) throw new Error('Desktop smoke did not receive a player identity');
+    if (startup.smoke_engine) {
       // Engines are lazy: play a real move before proving that killing the shell
       // tears down its live engine children, rather than checking an empty tree.
-      const session = await apiFetch(`${apiBase()}/play-sessions`, {
+      const session = await desktopFetch(`${apiBase()}/play-sessions`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -93,35 +110,39 @@ export async function initializeDesktop(mount: () => void = () => {}): Promise<v
           opponent_config: { provider: 'stockfish', bot_level: '1' },
         } satisfies PlaySessionCreate),
         signal: AbortSignal.timeout(60_000),
-      });
+      }, startup);
       if (!session.ok) throw new Error(`Desktop engine smoke failed: HTTP ${session.status}`);
       const move = (await session.json() as PlaySessionRead).opponent_move;
       if (typeof move !== 'string' || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(move)) {
         throw new Error('Desktop engine smoke did not receive a legal-shaped bot move');
       }
     }
-    if (connection.smoke_board) {
-      // Exercise the ordinary analysis screen in the installed WebView for CI's screenshot.
-      await createActivePlayer('Desktop board smoke');
-      window.history.replaceState({}, '', '/analysis');
-    }
-    mount();
-    if (connection.smoke_board) await checkDesktopBoard();
+    rememberPlayerAuthorization(player.id, player.access_token);
+    setActivePlayerId(player.id);
+    if (startup.smoke_board) window.history.replaceState({}, '', '/analysis');
+    smokeToken = player.access_token;
+    connected(true);
+    releaseSmokeRequests?.();
+    if (startup.smoke_board) await checkDesktopBoard();
     await invoke('smoke_complete', { origin, path, status: response.status });
   } catch (error) {
-    const reason = String(error).replaceAll(connection.token, '[redacted]');
+    const reason = String(error).replaceAll(startup.token, '[redacted]');
     await invoke('smoke_failed', { origin, reason });
     throw error;
+  } finally {
+    // A late continuation from the old screen must still see a settled barrier.
+    smokeFinished ??= Promise.resolve();
+    releaseSmokeRequests?.();
   }
 }
 
 /** Poll the shell's child-process state, without another HTTP health-check convention. */
 export async function refreshDesktopConnection(): Promise<void> {
-  if (isDesktop()) await connect('desktop_connection');
+  if (isDesktop()) await (connection = invoke<DesktopConnection>('desktop_connection'));
 }
 
 export async function restartDesktopServer(): Promise<void> {
-  if (isDesktop()) await connect('restart_server');
+  if (isDesktop()) await (connection = invoke<DesktopConnection>('restart_server'));
 }
 
 export async function showServerLog(): Promise<void> {

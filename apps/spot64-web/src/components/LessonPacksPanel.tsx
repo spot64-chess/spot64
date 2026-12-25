@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { LessonPacksApi, MAX_PACK_BYTES } from '../api/lessonPacks';
 import { savePackFile } from '../utils/savePackFile';
 import type { LessonRead, PackRead, ProsePageRead } from '../api/types';
-import { Button, Panel } from './Primitives';
+import { Button, LoadingLine, Panel } from './Primitives';
 import { Rules } from './Study';
 import { PackLessonPlayer } from './PackLessonPlayer';
 import type { PackPageLink } from './PackPageDetails';
@@ -51,7 +51,7 @@ function CheckpointCheck({ title, check }: { title: string; check: NonNullable<P
 }
 
 export function LessonPacksPanel() {
-  const [packs, setPacks] = useState<PackRead[]>([]);
+  const [packs, setPacks] = useState<PackRead[] | null>(null);
   const [view, setView] = useState<View | null>(null);
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
@@ -110,7 +110,7 @@ export function LessonPacksPanel() {
   }
   // An open page takes the place of the list, so it appears where the player is looking.
   if (view) {
-    const pack = packs.find(item => item.id === view.read.pack_id);
+    const pack = packs?.find(item => item.id === view.read.pack_id);
     const close = () => { returnFocusTo.current = `${view.read.pack_id}/${view.read.id}`; setError(''); setView(null); };
     const pages = pack ? pack.chapters.flatMap(chapter => chapter.pages) : [];
     const canOpen = (page: PackPage) => pack !== undefined && openable(pack, page);
@@ -136,10 +136,11 @@ export function LessonPacksPanel() {
       if (file.size > MAX_PACK_BYTES) { setError('A lesson pack file must be at most 512 KB.'); return; }
       void act(() => LessonPacksApi.install(file));
     }} /></label>
-    <Button disabled={busy} onClick={() => setRefresh(value => value + 1)}>Refresh the list</Button></div>
+    <Button disabled={busy} onClick={() => { setError(''); setRefresh(value => value + 1); }}>Refresh the list</Button></div>
     {error && <p role="alert">{error}</p>}
-    {packs.length === 0 && <p>You have no lesson packs yet.</p>}
-    <ul className="pack-list" aria-label="Your lesson packs">{packs.map(pack => <li key={pack.id}>
+    {packs === null && !error && <LoadingLine>Loading lesson packs…</LoadingLine>}
+    {packs?.length === 0 && <p>You have no lesson packs yet.</p>}
+    {!!packs?.length && <ul className="pack-list" aria-label="Your lesson packs">{packs.map(pack => <li key={pack.id}>
       <h3>{pack.title}</h3>
       <p className="meta">By {pack.author} · Licence: {pack.licence} · Version {pack.version}</p>
       {pack.description && <p>{pack.description}</p>}
@@ -166,6 +167,6 @@ export function LessonPacksPanel() {
         <Button disabled={busy} onClick={() => { void act(async () => { await LessonPacksApi.uninstall(pack.id); setConfirmId(null); heading.current?.focus(); }); }}>Confirm uninstall {pack.title}</Button>
         <Button ref={cancelButton} disabled={busy} onClick={() => { cancelledUninstall.current = pack.id; setConfirmId(null); }}>Cancel uninstall</Button>
       </div> : <Button ref={button => { if (button) uninstallButtons.current.set(pack.id, button); else uninstallButtons.current.delete(pack.id); }} disabled={busy} onClick={() => setConfirmId(pack.id)}>Uninstall {pack.title}</Button>}
-    </li>)}</ul>
+    </li>)}</ul>}
   </Panel>;
 }
