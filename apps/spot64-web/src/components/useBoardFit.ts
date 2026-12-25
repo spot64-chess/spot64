@@ -68,6 +68,19 @@ export function useBoardFit(element: RefObject<HTMLElement | null>, board: RefOb
     const pageWidth = () => (main ? main.clientWidth + window.innerWidth - document.documentElement.clientWidth : 0);
     let width = pageWidth();
     let redraw = 0;
+    let groundWidth = -1;
+    const updateDrawing = () => {
+      const nextWidth = element.current?.getBoundingClientRect().width;
+      if (nextWidth === undefined || nextWidth === groundWidth) return;
+      groundWidth = nextWidth;
+      cancelAnimationFrame(redraw);
+      redraw = requestAnimationFrame(() => {
+        board.current?.redrawAll();
+        // Chessground rounds its squares to whole device pixels; the overlay follows them.
+        const squares = element.current?.querySelector<HTMLElement>('cg-container')?.style.width;
+        if (squares) frame.style.setProperty('--board-squares', squares);
+      });
+    };
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
       updateAvailableHeight();
       // The shell's sidebar opening or closing changes the page's width as a window resize does.
@@ -76,18 +89,13 @@ export function useBoardFit(element: RefObject<HTMLElement | null>, board: RefOb
         width = current;
         fitColumn();
       }
-      cancelAnimationFrame(redraw);
-      redraw = requestAnimationFrame(() => {
-        board.current?.redrawAll();
-        // Chessground rounds its squares to whole pixels; the arrows and highlights follow them.
-        const squares = element.current?.querySelector<HTMLElement>('cg-container')?.style.width;
-        if (squares) frame.style.setProperty('--board-squares', squares);
-      });
+      updateDrawing();
     });
     observer?.observe(frame);
     if (workspace) observer?.observe(workspace);
     if (main) observer?.observe(main);
     fit();
+    updateDrawing();
     window.addEventListener('resize', fit);
     return () => {
       observer?.disconnect();

@@ -8,8 +8,7 @@
   height: var(--board-squares, round(down, 100% - 2 * var(--board-frame), 8px));
   margin: auto;
 }
-.promotion-layer__shade { position: absolute; inset: 0; }
-.promotion-layer--vertical .promotion-layer__shade { background: var(--line); opacity: .38; }
+.promotion-layer__shade { position: absolute; inset: 0; background: var(--line); opacity: .38; }
 .promotion-picker {
   position: absolute;
   box-sizing: border-box;
@@ -38,27 +37,9 @@
 }
 
 /* Vertical: one square wide on the promotion file, the queen on the promotion square. */
-.promotion-picker--vertical { display: flex; flex-direction: column; width: 12.5%; overflow: hidden; border-radius: var(--radius); }
-.promotion-picker--vertical.promotion-picker--from-top { top: 0; }
-.promotion-picker--vertical.promotion-picker--from-bottom { bottom: 0; flex-direction: column-reverse; }
-.promotion-picker--vertical button { flex: 1 1 0; }
-.promotion-picker--vertical button:first-child { background: var(--accent-soft); }
-.promotion-picker--vertical button:first-child:hover { background: var(--surface-2); }
-
-/* Horizontal: a row next to the promotion square, kept inside the board at the a- and h-files. */
-.promotion-picker--horizontal {
-  --width: calc(var(--count) * 11.25% + (var(--count) - 1) * var(--space-1) + var(--space-4));
-  display: grid;
-  grid-template-columns: repeat(var(--count), minmax(0, 1fr));
-  gap: var(--space-1);
-  width: var(--width);
-  left: clamp(4px, calc(var(--centre) - var(--width) / 2), calc(100% - var(--width) - 4px));
-  padding: var(--space-2);
-  border-radius: var(--radius);
-}
-.promotion-picker--horizontal.promotion-picker--from-top { top: calc(12.5% + 8px); }
-.promotion-picker--horizontal.promotion-picker--from-bottom { bottom: calc(12.5% + 8px); }
-.promotion-picker--horizontal button { aspect-ratio: 1; border-radius: var(--radius); background: var(--accent-soft); }
-.promotion-picker__arrow { position: absolute; z-index: 1; width: 14px; height: 14px; background: var(--surface); transform: rotate(45deg); pointer-events: none; }
-.promotion-picker__arrow--below { top: calc(12.5% + 1px); }
-.promotion-picker__arrow--above { bottom: calc(12.5% + 1px); }
+.promotion-picker { display: flex; flex-direction: column; width: 12.5%; overflow: hidden; border-radius: var(--radius); }
+.promotion-picker--from-top { top: 0; }
+.promotion-picker--from-bottom { bottom: 0; flex-direction: column-reverse; }
+.promotion-picker button { flex: 1 1 0; }
+.promotion-picker button:first-child { background: var(--accent-soft); }
+.promotion-picker button:first-child:hover { background: var(--surface-2); }

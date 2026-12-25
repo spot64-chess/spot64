@@ -223,7 +223,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
     clearExample();
     setSelectedPly(id);
   };
-  useLineKeys(tree, selected, select, busy !== 'load' && retryLessonId === null);
+  useLineKeys(tree, selected, select, busy !== 'load' && retryLessonId === null && lessonExample === null && preview === null, boardFrame);
 
   const startAnalysis = async () => {
     setBusy('analysis');

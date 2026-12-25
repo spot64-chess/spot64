@@ -1,6 +1,6 @@
 import { Button } from './Primitives';
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
-import { pieceImage, readBoardAppearance, readPromotionPicker } from '../boardAppearance';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { pieceImage, readBoardAppearance } from '../boardAppearance';
 import './PromotionPicker.css';
 
 /** A promotion piece as a lower-case FEN letter. A king is a promotion in Antichess. */
@@ -26,13 +26,8 @@ interface PromotionPickerProps<Piece extends PromotionPiece> {
   onCancel: (keyboard: boolean) => void;
 }
 
-/**
- * Chooses the promotion piece on the board, in the Settings layout: a column on the promotion square's
- * file with the queen on the square (Vertical), or a row next to the square (Horizontal). Lies over the
- * board's squares; Escape or a press anywhere outside the pieces takes the move back.
- */
+/** The choices run down or up the file from the promotion square. */
 export function PromotionPicker<Piece extends PromotionPiece>({ square, orientation, colour, pieces, onChoose, onCancel }: PromotionPickerProps<Piece>) {
-  const [layout] = useState(readPromotionPicker);
   const [pieceSet] = useState(() => readBoardAppearance().pieceSet);
   const layer = useRef<HTMLDivElement>(null);
   const group = useRef<HTMLDivElement>(null);
@@ -43,7 +38,6 @@ export function PromotionPicker<Piece extends PromotionPiece>({ square, orientat
   const rank = Number(square[1]);
   const column = orientation === 'white' ? file : 7 - file;
   const top = (orientation === 'white' ? 8 - rank : rank - 1) === 0;
-  const vertical = layout === 'vertical';
 
   useEffect(() => { group.current?.querySelector('button')?.focus(); }, []);
   useEffect(() => {
@@ -67,7 +61,7 @@ export function PromotionPicker<Piece extends PromotionPiece>({ square, orientat
       return;
     }
     // Arrows follow the pieces on the screen; the vertical column runs upwards from a bottom-edge square.
-    const keys = vertical ? (top ? ['ArrowUp', 'ArrowDown'] : ['ArrowDown', 'ArrowUp']) : ['ArrowLeft', 'ArrowRight'];
+    const keys = top ? ['ArrowUp', 'ArrowDown'] : ['ArrowDown', 'ArrowUp'];
     const step = keys.indexOf(event.key);
     if (step < 0) return;
     event.preventDefault();
@@ -77,16 +71,11 @@ export function PromotionPicker<Piece extends PromotionPiece>({ square, orientat
     buttons[Math.max(0, Math.min(buttons.length - 1, index + (step === 0 ? -1 : 1)))]?.focus();
   };
 
-  const centre = `${(column + 0.5) * 12.5}%`;
-  return <div ref={layer} className={`promotion-layer promotion-layer--${layout}`} data-testid="promotion-picker" data-layout={layout}>
+  return <div ref={layer} className="promotion-layer" data-testid="promotion-picker">
     <div className="promotion-layer__shade" />
-    {!vertical && <span aria-hidden="true" className={`promotion-picker__arrow promotion-picker__arrow--${top ? 'below' : 'above'}`}
-      style={{ left: `calc(${centre} - 7px)` }} />}
     <div ref={group} role="group" aria-label="Choose promotion piece" onKeyDown={onKeyDown}
-      className={`promotion-picker promotion-picker--${layout} promotion-picker--${top ? 'from-top' : 'from-bottom'}`}
-      style={vertical
-        ? { left: `${column * 12.5}%`, height: `${pieces.length * 12.5}%` }
-        : { '--count': pieces.length, '--centre': centre } as CSSProperties}>
+      className={`promotion-picker promotion-picker--${top ? 'from-top' : 'from-bottom'}`}
+      style={{ left: `${column * 12.5}%`, height: `${pieces.length * 12.5}%` }}>
       {pieces.map(piece => <Button iconOnly key={piece} type="button" aria-label={`Promote to ${NAMES[piece]}`} title={`Promote to ${NAMES[piece]}`}
         onClick={() => onChoose(piece)}>
         <img alt="" draggable={false} src={pieceImage(pieceSet, colour === 'white' ? piece.toUpperCase() : piece)} />

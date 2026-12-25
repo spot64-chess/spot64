@@ -1,41 +1,83 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
-import { analysisLineEnd, enterVariation, leaveVariation, type AnalysisTree } from './analysisTree';
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import { analysisLineEnd, enterVariation, leaveVariation, type NavigableLine } from './analysisTree';
 
-/** Keys that a control or a dialog needs for itself stay with it. */
-const OWN_KEYS = 'input, textarea, select, [contenteditable="true"], [role="alertdialog"], [role="dialog"], [aria-label="Choose promotion piece"], .critical-moment-review, .app-shell[data-drawer-open="true"]';
+/** Fields and popups keep their own keyboard and wheel behaviour. */
+const OWN_KEYS = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), dialog, [role="alertdialog"], [role="dialog"], [role="menu"], [role="menuitem"], [aria-label="Choose promotion piece"], .app-shell[data-drawer-open="true"]';
+const WHEEL_STEP = 48;
+const WHEEL_PAUSE = 120;
 
-function target(tree: AnalysisTree, selected: number, key: string): number | null {
-  const node = tree.nodes[selected];
+function target(line: NavigableLine | number | null, selected: number, key: string): number | null {
+  if (line === null) return null;
+  if (typeof line === 'number') {
+    switch (key) {
+      case 'ArrowLeft': return selected > 0 ? selected - 1 : null;
+      case 'ArrowRight': return selected < line ? selected + 1 : null;
+      case 'Home': return 0;
+      case 'End': return line;
+      default: return null;
+    }
+  }
+  const node = line.nodes[selected];
   switch (key) {
     case 'ArrowLeft': return node.parent;
     case 'ArrowRight': return node.children[0] ?? null;
     case 'Home': return 0;
-    case 'End': return analysisLineEnd(tree, selected);
-    case 'ArrowDown': return enterVariation(tree, selected);
-    case 'ArrowUp': return leaveVariation(tree, selected);
+    case 'End': return analysisLineEnd(line, selected);
+    case 'ArrowDown': return enterVariation(line, selected);
+    case 'ArrowUp': return leaveVariation(line, selected);
     default: return null;
   }
 }
 
-/** Step through the game from anywhere on the screen: arrows, Home and End, and up and down for variations. */
-export function useLineKeys(tree: AnalysisTree | null, selected: number, onSelect: (id: number) => void, enabled = true): void {
-  const latest = useRef({ tree, selected, onSelect });
-  // Before paint: a key pressed as soon as a move shows starts from that move.
-  useLayoutEffect(() => { latest.current = { tree, selected, onSelect }; });
+/** A number is the last ply of a linear replay. A tree also supports Up and Down for variations. */
+export function useLineKeys(line: NavigableLine | number | null, selected: number, onSelect: ((id: number) => void) | undefined,
+  enabled = true, frame?: RefObject<HTMLElement | null>): void {
+  const latest = useRef({ line, selected, onSelect });
+  const hasLine = line !== null;
+  useLayoutEffect(() => { latest.current = { line, selected, onSelect }; });
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !hasLine) return;
+    const surface = frame?.current;
+    const blocked = (from: EventTarget | null) => {
+      if (!(from instanceof Element)) return false;
+      if (from.closest(OWN_KEYS)) return true;
+      const retry = from.closest('.critical-moment-review');
+      return !!retry && !retry.contains(frame?.current ?? null);
+    };
     const step = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-      if (event.target instanceof Element && event.target.closest(OWN_KEYS)) return;
-      const { tree, selected, onSelect } = latest.current;
-      if (!tree) return;
-      const next = target(tree, selected, event.key);
-      // With nowhere to go up or down, the key scrolls the page as usual.
-      if (next === null) return;
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || blocked(event.target)) return;
+      const { line, selected, onSelect } = latest.current;
+      const next = target(line, selected, event.key);
+      if (next === null || next === selected || !onSelect) return;
       event.preventDefault();
-      if (next !== selected) onSelect(next);
+      onSelect(next);
+    };
+    let distance = 0;
+    let last = -Infinity;
+    let moved = -Infinity;
+    const wheel = (event: WheelEvent) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || !event.cancelable
+        || !(event.target instanceof Element) || !event.target.closest('.coach-board__frame')
+        || blocked(event.target) || blocked(document.activeElement)
+        || !event.deltaY || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+      const { line, selected, onSelect } = latest.current;
+      const next = target(line, selected, event.deltaY > 0 ? 'ArrowRight' : 'ArrowLeft');
+      if (next === null || !onSelect) { distance = 0; return; }
+      event.preventDefault();
+      if (event.timeStamp - last > WHEEL_PAUSE || distance * event.deltaY < 0) distance = 0;
+      last = event.timeStamp;
+      const scale = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? WHEEL_STEP : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? WHEEL_STEP * 2 : 1;
+      distance += event.deltaY * scale;
+      if (Math.abs(distance) < WHEEL_STEP || (event.deltaMode === WheelEvent.DOM_DELTA_PIXEL && event.timeStamp - moved < WHEEL_PAUSE)) return;
+      distance = 0;
+      moved = event.timeStamp;
+      onSelect(next);
     };
     window.addEventListener('keydown', step);
-    return () => window.removeEventListener('keydown', step);
-  }, [enabled]);
+    surface?.addEventListener('wheel', wheel, { passive: false });
+    return () => {
+      window.removeEventListener('keydown', step);
+      surface?.removeEventListener('wheel', wheel);
+    };
+  }, [enabled, frame, hasLine]);
 }

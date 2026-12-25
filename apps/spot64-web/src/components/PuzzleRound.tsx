@@ -1,3 +1,4 @@
+import { hintMarks } from './playbackFrames';
 import { errorNotice } from './ErrorNotice';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
@@ -209,11 +210,14 @@ export function PuzzleRound({ position, run, baseline, pending, needsRefresh, ne
     }
   };
 
+  const shownHint = run?.hints.at(-1);
   const showingAttempt = !!attempt && (!replay || replay.ply === 1);
   const annotations: Visualization[] | undefined = showingAttempt ? [
     { command: 'highlight_square', squares: [attempt.move.slice(0, 2), attempt.move.slice(2, 4)], description: `Your move: ${attempt.san}` },
     ...(replay?.explanation?.visualizations.filter(item => item.command !== 'animate_line') ?? []),
-  ] : replay || practice ? undefined : run?.hints.at(-1)?.visualizations;
+  ] : replay || practice || !shownHint ? undefined : shownHint.visualizations.length ? shownHint.visualizations
+    : shownHint.step === 3 ? shownHint.candidates.map(candidate => ({ command: 'draw_arrow', origin: candidate.move.slice(0, 2), target: candidate.move.slice(2, 4), description: candidate.san }))
+      : hintMarks(position.fen, shownHint.text);
   const solutionOpen = !!replay && !replay.explanation;
 
   const result = run && terminal ? outcome(run, baseline) : null;

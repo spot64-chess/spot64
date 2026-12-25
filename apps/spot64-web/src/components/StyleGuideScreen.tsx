@@ -11,7 +11,7 @@ const COLOURS: [title: string, tokens: string[]][] = [
   ['Surfaces', ['--ground', '--surface', '--surface-2']],
   ['Text and lines', ['--ink', '--muted', '--line', '--border']],
   ['Actions and states', ['--accent', '--accent-ink', '--accent-soft', '--warning', '--success', '--scrim', '--transparent']],
-  ['Board and graph', ['--board-light', '--board-dark', '--board-checkerboard', '--board-mark', '--board-mark-halo', '--board-mark-ring', '--board-mark-edge', '--board-select', '--board-mark-mistake', '--board-dest', '--board-dest-halo', '--board-check', '--board-premove', '--frame-light', '--frame-side', '--frame-shade', '--frame-edge', '--piece-lift', '--annotation-best', '--annotation-threat', '--annotation-alternative', '--walnut', '--walnut-2', '--walnut-3', '--oak', '--ivory', '--brass', '--brass-2', '--wood-line', '--wood-edge', '--wood-sheen', '--graph-light', '--graph-cursor']],
+  ['Board and graph', ['--board-light', '--board-dark', '--board-checkerboard', '--board-mark', '--board-mark-halo', '--board-mark-ring', '--board-select', '--board-mark-mistake', '--board-dest', '--board-dest-halo', '--board-check', '--board-premove', '--frame-light', '--frame-side', '--frame-shade', '--frame-edge', '--piece-lift', '--annotation-best', '--annotation-threat', '--annotation-alternative', '--walnut', '--walnut-2', '--walnut-3', '--oak', '--ivory', '--brass', '--brass-2', '--wood-line', '--wood-edge', '--wood-sheen', '--graph-light', '--graph-cursor']],
 ];
 const TEXTURES = ['--tex-walnut', '--board-texture'];
 const FONTS: [token: string, sample: string][] = [

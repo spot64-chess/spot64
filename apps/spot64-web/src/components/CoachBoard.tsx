@@ -1,3 +1,4 @@
+import { useLineKeys } from './useLineKeys';
 import { Button } from './Primitives';
 import { Icon } from './Icon';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
@@ -16,7 +17,7 @@ import 'chessground/assets/chessground.base.css';
 import './Board.css';
 import { useBoardFit } from './useBoardFit';
 import '../pieces.css';
-import { boardAnimation } from '../boardAppearance';
+import { boardAnimation, boardDrawing } from '../boardAppearance';
 import { PromotionPicker } from './PromotionPicker';
 
 type Promotion = 'q' | 'r' | 'b' | 'n';
@@ -37,6 +38,10 @@ interface CoachBoardProps {
   /** Protected Play intents: leave the position unchanged until the parent commits it. */
   deferMoveToParent?: boolean;
   onMove?: (uci: string) => void | Promise<void>;
+  /** Browse an otherwise editable PGN without changing the current position. */
+  browseLine?: boolean;
+  /** A live Play position updated by a move, not by reading a game. */
+  liveMove?: boolean;
   selectedPly?: number;
   onSelectedPlyChange?: (ply: number) => void;
   /** Free analysis only: controlled replay remains read-only unless explicitly enabled. */
@@ -70,7 +75,7 @@ function position(fen: string, pgn?: string): Chess {
 }
 
 export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, preview = false, previewLabel = 'Line preview.',
-  resetAfterAttempt = false, deferMoveToParent = false, onMove, selectedPly, onSelectedPlyChange, editableReplay = false, flippable = false, premoveColor, gameEnded = false, showMoves = true,
+  resetAfterAttempt = false, deferMoveToParent = false, onMove, browseLine = false, liveMove = false, selectedPly: controlledPly, onSelectedPlyChange, editableReplay = false, flippable = false, premoveColor, gameEnded = false, showMoves = true,
   testId = 'coach-board', visualizations = EMPTY_VISUALIZATIONS, controls, help, flipped: turned, positionLabel, verdict, lastMove, statusLabel, frameRef }: CoachBoardProps) {
   const ownFrame = useRef<HTMLDivElement>(null);
   const frame = frameRef ?? ownFrame;
@@ -89,13 +94,22 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
   const entryId = useId();
   const [moveText, setMoveText] = useState('');
   const [entryError, setEntryError] = useState('');
-  const controlled = selectedPly !== undefined;
-  const replay = useMemo(() => {
-    if (!controlled) return null;
+  const [pendingPromotion, setPendingPromotion] = useState<{ from: Key; to: Key } | null>(null);
+  const [animation, setAnimation] = useState<{ line: number; fen: string; step: number; marks: Visualization[] } | null>(null);
+  const [browsed, setBrowsed] = useState<{ pgn: string | undefined; ply: number }>();
+  const hasControlledPly = controlledPly !== undefined;
+  const line = useMemo(() => {
+    if (!hasControlledPly && !browseLine) return null;
     const game = position(fen, pgn);
     const moves = game.history({ verbose: true });
     return { moves, initialFen: moves[0]?.before ?? game.fen() };
-  }, [fen, pgn, controlled]);
+  }, [fen, pgn, hasControlledPly, browseLine]);
+  const selectedPly = controlledPly ?? (browseLine && browsed && browsed.pgn === pgn && browsed.ply < (line?.moves.length ?? 0) ? browsed.ply : undefined);
+  const controlled = selectedPly !== undefined;
+  const replay = controlled ? line : null;
+  const selectPly = onSelectedPlyChange ?? (browseLine ? (ply: number) => setBrowsed(ply === line?.moves.length ? undefined : { pgn, ply }) : undefined);
+  useLineKeys(line?.moves.length ?? null, selectedPly ?? line?.moves.length ?? 0, selectPly,
+    !!line && !editableReplay && !preview && animation === null && pendingPromotion === null, frame);
   const selectedPosition = useMemo(() => {
     if (!replay) return null;
     const game = new Chess(replay.initialFen);
@@ -110,20 +124,19 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
   latest.current = { fen, pgn, orientation: viewOrientation, disabled, preview, resetAfterAttempt, deferMoveToParent, onMove, selectedPly, replay, editableReplay, premoveColor, lastMove };
   const moving = useRef(false);
   const promotion = useRef<{ from: Key; to: Key } | null>(null);
-  const [pendingPromotion, setPendingPromotion] = useState<{ from: Key; to: Key } | null>(null);
   const [moves, setMoves] = useState<Move[]>(() => chess.current.history({ verbose: true }));
   const committedHistory = useRef(moves);
+  const committedFen = useRef(initialPosition.fen());
   const [announcement, setAnnouncement] = useState('');
   const announcedFen = useRef('');
-  const soundedFen = useRef(initialPosition.fen());
   const ended = useRef(gameEnded);
   const submittedMove = useRef(false);
   const [ready, setReady] = useState(false);
-  const [animation, setAnimation] = useState<{ line: number; fen: string; step: number; marks: Visualization[] } | null>(null);
   const animationFen = animation?.fen;
   const animationRef = useRef<string | undefined>(undefined);
   animationRef.current = animationFen;
 
+  const drawnFen = useRef<string | undefined>(undefined);
   const draw = useCallback(() => {
     const game = chess.current;
     const replay = latest.current.replay;
@@ -145,8 +158,11 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
     const canPremove = !!latest.current.premoveColor && !latest.current.preview && !replay && navigator.onLine
       && promotion.current === null && animationRef.current === undefined;
     const waitingForOpponent = canPremove && color !== latest.current.premoveColor;
+    const renderedFen = animationRef.current ?? game.fen();
+    const shapes = drawnFen.current === renderedFen ? board.current?.state.drawable.shapes : undefined;
+    drawnFen.current = renderedFen;
     board.current?.set({
-      fen: animationRef.current ?? game.fen(), orientation: latest.current.orientation, turnColor: color,
+      fen: renderedFen, orientation: latest.current.orientation, turnColor: color,
       check: animationRef.current === undefined && game.isCheck(),
       // An example line marks its own moves; the game's last move would point at the wrong squares.
       lastMove: animationRef.current !== undefined ? [] : pending ? [pending.from, pending.to] : last ? [last.from as Key, last.to as Key]
@@ -154,7 +170,7 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
       movable: { color: waitingForOpponent ? latest.current.premoveColor : blocked ? undefined : color, dests: blocked ? undefined : dests },
       premovable: { enabled: canPremove },
       // Reconfiguring the same position (e.g. flipping) must not erase local drawings.
-      drawable: { shapes: board.current?.state?.drawable.shapes ?? [] },
+      drawable: { shapes: shapes ?? [] },
     });
     if (!canPremove) board.current?.cancelPremove?.();
     // The pawn waits on the promotion square while its piece is chosen.
@@ -192,7 +208,7 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
     try {
       await latest.current.onMove?.(`${played.from}${played.to}${played.promotion ?? ''}`);
       if (latest.current.replay && latest.current.editableReplay) {
-        playMoveSound(played);
+        playMoveSound(played.san);
         announcedFen.current = played.after;
         setAnnouncement(`${played.color === 'w' ? 'White' : 'Black'} played ${played.san}.`);
       }
@@ -207,7 +223,6 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
 
   useEffect(() => {
     restore();
-    requestAnimationFrame(() => board.current?.redrawAll());
   }, [fen, pgn, selectedPly, lastMove, restore]);
   useEffect(() => {
     if (controlled || moving.current) return;
@@ -217,20 +232,22 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
     const prefixMatches = previous.every((move, index) => history[index]?.after === move.after);
     const committed = prefixMatches ? history.slice(previous.length) : [];
     if (committed.length) {
-      if (submittedMove.current || committed.length === 1) committed.forEach((move, index) => playMoveSound(move, index * 0.18));
-      const announced = submittedMove.current ? committed : committed.slice(-1);
-      setAnnouncement(`${!submittedMove.current && committed.length > 1 ? 'Last move: ' : ''}${announced.map(
+      const played = submittedMove.current || (liveMove && committed.length <= 2);
+      if (played) committed.forEach((move, index) => playMoveSound(move.san, index * 0.18));
+      const announced = played ? committed : committed.slice(-1);
+      setAnnouncement(`${!played && committed.length > 1 ? 'Last move: ' : ''}${announced.map(
         move => `${move.color === 'w' ? 'White' : 'Black'} played ${move.san}.`,
       ).join(' ')}`);
     } else if (previous.length && !prefixMatches) setAnnouncement('Position changed.');
-    if (!committed.length && !pgn && soundedFen.current !== chess.current.fen()) {
-      const transition = new Chess(soundedFen.current).moves({ verbose: true }).find(move => move.after === chess.current.fen());
-      if (transition) playMoveSound(transition);
+    const nextFen = chess.current.fen();
+    if (!committed.length && submittedMove.current && nextFen !== committedFen.current) {
+      const transition = new Chess(committedFen.current).moves({ verbose: true }).find(move => move.after === nextFen);
+      if (transition) playMoveSound(transition.san);
     }
-    soundedFen.current = chess.current.fen();
+    committedFen.current = nextFen;
     submittedMove.current = false;
     committedHistory.current = history;
-  }, [moves, controlled, preview, animationFen, pgn]);
+  }, [moves, controlled, preview, animationFen, liveMove]);
   useEffect(() => {
     if (gameEnded && !ended.current) playBoardSound('end', 0.36);
     ended.current = gameEnded;
@@ -241,7 +258,6 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
   useEffect(() => {
     if (resetAfterAttempt && !disabled && !moving.current) restore();
     else draw();
-    requestAnimationFrame(() => board.current?.redrawAll());
   }, [disabled, viewOrientation, premoveColor, resetAfterAttempt, editableReplay, draw, restore]);
 
   const requestMove = useCallback((from: Key, to: Key, piece?: Promotion) => {
@@ -314,12 +330,7 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
       fen: chess.current.fen(), orientation: latest.current.orientation,
       animation: boardAnimation(motion?.matches),
       disableContextMenu: true,
-      drawable: { enabled: true, visible: true, eraseOnClick: true, defaultSnapToValidMove: false, brushes: {
-        green: { key: 'green', color: '#a873de', opacity: 0.85, lineWidth: 8 },
-        red: { key: 'red', color: '#a873de', opacity: 0.85, lineWidth: 8 },
-        blue: { key: 'blue', color: '#a873de', opacity: 0.85, lineWidth: 8 },
-        yellow: { key: 'yellow', color: '#a873de', opacity: 0.85, lineWidth: 8 },
-      } },
+      drawable: boardDrawing,
       premovable: { enabled: false, events: {
         set: (from, to) => {
           const history = chess.current.history({ verbose: true });
@@ -337,8 +348,8 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
     motion?.addEventListener('change', updateMotion);
     draw();
     setReady(true);
-    requestAnimationFrame(() => board.current?.redrawAll());
     return () => {
+      drawnFen.current = undefined;
       motion?.removeEventListener('change', updateMotion);
       board.current?.destroy(); board.current = null;
     };
@@ -347,12 +358,14 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
   // Parse the game only when a lesson line needs its start: a rerender must not reparse the PGN.
   const hasLine = visualizations.some(visualization => visualization.command === 'animate_line');
   const lineStart = useMemo(() => hasLine ? selectedFen ?? position(fen, pgn).fen() : '', [hasLine, selectedFen, fen, pgn]);
-  const shownVisualizations = useMemo(() => animation?.marks.length ? [...visualizations, ...animation.marks] : visualizations,
-    [animation, visualizations]);
+  const shownVisualizations = useMemo(() => animation?.marks.length ? [...visualizations, ...animation.marks]
+    : browseLine && controlled ? EMPTY_VISUALIZATIONS : visualizations, [animation, browseLine, controlled, visualizations]);
   const displayed = useMemo(() => {
     return animationFen ? new Chess(animationFen) : selectedPosition;
   }, [animationFen, selectedPosition]) ?? chess.current;
   const blocked = disabled || preview || !onMove || (controlled && !editableReplay) || moving.current || pendingPromotion !== null || animationFen !== undefined;
+  const marksFen = shownVisualizations.length ? animationFen ?? selectedFen ?? displayed.fen() : '';
+  const earlier = browseLine && controlled;
   const side = displayed.turn() === 'w' ? 'White' : 'Black';
   const result = displayed.isCheckmate() ? `Checkmate. ${side === 'White' ? 'Black' : 'White'} wins.`
     : displayed.isStalemate() ? 'Draw by stalemate.' : displayed.isDraw() ? 'Draw.' : gameEnded && !preview ? 'Game over.'
@@ -368,7 +381,7 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
         aria-hidden="true"
         aria-busy={!ready || disabled || moving.current || pendingPromotion !== null}
         className="coach-board__ground" />
-      <BoardVisualizations visualizations={shownVisualizations} orientation={viewOrientation} fen={selectedFen ?? chess.current.fen()} />
+      <BoardVisualizations visualizations={shownVisualizations} orientation={viewOrientation} fen={marksFen} />
       {pendingPromotion !== null && <PromotionPicker square={pendingPromotion.to} orientation={viewOrientation}
         colour={chess.current.turn() === 'w' ? 'white' : 'black'} pieces={PROMOTIONS} onChoose={choosePromotion} onCancel={cancelPromotion} />}
     </div>
@@ -376,11 +389,11 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
     {premove && <div role="status">Premove {premove.slice(0, 2)} to {premove.slice(2)} queued.
       <Button type="button" onClick={cancelPremove}>Cancel premove</Button>
     </div>}
-    <VisualizationDescriptions visualizations={shownVisualizations} fen={selectedFen ?? chess.current.fen()} />
+    <VisualizationDescriptions visualizations={shownVisualizations} fen={marksFen} />
     <div className="coach-board__foot">
     <p role="status" aria-atomic="true">{moving.current ? 'Submitting move.' : <>
-      {animationFen || preview ? `${animationFen ? 'Line preview.' : previewLabel} ` : controlled && positionLabel ? `${positionLabel} ` : ''}
-      {(!controlled || (editableReplay && positionLabel === undefined && announcedFen.current === selectedFen)) && !animationFen && !preview && announcement ? `${announcement} ` : ''}{statusLabel ?? result}
+      {animationFen || preview ? `${animationFen ? 'Line preview.' : previewLabel} ` : earlier ? 'Earlier position. ' : controlled && positionLabel ? `${positionLabel} ` : ''}
+      {(!controlled || (editableReplay && positionLabel === undefined && announcedFen.current === selectedFen)) && !animationFen && !preview && announcement ? `${announcement} ` : ''}{earlier ? result : statusLabel ?? result}
       {verdict && !animationFen && !preview ? ` ${verdict}` : ''}
     </>}</p>
       {flippable && turned === undefined && <Button iconOnly className="coach-board__tool" type="button" aria-pressed={flipped} aria-label="Flip board" title="Flip board"
@@ -441,10 +454,10 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
     </div>)}
     {showMoves && <ol aria-label="Moves" data-testid={`${testId}-san-move-list`} className="coach-board__moves">
       {controlled && <li><Button type="button" aria-current={selectedPly === 0 ? 'step' : undefined}
-        disabled={onSelectedPlyChange === undefined} onClick={() => onSelectedPlyChange?.(0)}>Initial position</Button></li>}
+        disabled={selectPly === undefined} onClick={() => selectPly?.(0)}>Initial position</Button></li>}
       {moves.map((move, index) => <li key={index}>
         {controlled ? <Button type="button" aria-current={selectedPly === index + 1 ? 'step' : undefined}
-          disabled={onSelectedPlyChange === undefined} onClick={() => onSelectedPlyChange?.(index + 1)}>
+          disabled={selectPly === undefined} onClick={() => selectPly?.(index + 1)}>
           {move.before.split(' ')[5]}{move.color === 'w' ? '.' : '...'} {move.san}
         </Button> : <>{move.before.split(' ')[5]}{move.color === 'w' ? '.' : '...'} {move.san}</>}
       </li>)}

@@ -29,7 +29,7 @@ import { Chess } from 'chess.js';
 import { Button, LoadingLine } from './Primitives';
 import { BoardWithPanel } from './Layout';
 import { gameMoves, KeyboardHelp, PlayerStrips, SetupBoard } from './PlayTable';
-import { playMoveSound } from '../boardSounds';
+import { useLineKeys } from './useLineKeys';
 import { CoachQuestions, PlaySetup } from './PlaySetup';
 import { PlayBoardLayout, PlayGame, PlayGameControls } from './PlayGame';
 import { PlayResult } from './PlayResult';
@@ -89,9 +89,9 @@ export interface PlayScreenProps {
 }
 
 // previousFen: the position before the last move, for the health meters' rise or fall.
-function readBoardPosition(chess: Chess): { fen: string; pgn: string; previousFen: string | null } {
+function readBoardPosition(chess: Chess, liveMove = false): { fen: string; pgn: string; previousFen: string | null; liveMove: boolean } {
   const history = chess.history({ verbose: true });
-  return { fen: chess.fen(), pgn: chess.pgn(), previousFen: history.length ? history[history.length - 1].before : null };
+  return { liveMove, fen: chess.fen(), pgn: chess.pgn(), previousFen: history.length ? history[history.length - 1].before : null };
 }
 
 export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false, playerError, onNavigate }: PlayScreenProps = {}) {
@@ -298,9 +298,8 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
   const currentPly = view?.ply ?? moves.length;
   const showPly = useCallback((ply: number) => {
     const target = Math.max(0, Math.min(ply, moves.length));
-    if (target === currentPly + 1) playMoveSound(moves[target - 1]);
     setBrowsed(target === moves.length ? null : { ply: target, pgn: boardPosition.pgn });
-  }, [moves, currentPly, boardPosition.pgn]);
+  }, [moves.length, boardPosition.pgn]);
   useEffect(() => {
     if (!currentSessionId || criticalInterruption) return;
     const onKey = (event: KeyboardEvent) => {
@@ -313,12 +312,7 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
       const moveField = field instanceof HTMLInputElement && !!field.closest('form[aria-label="Enter chess move"]') ? field : null;
       if (event.key === 'Escape' && moveField) { moveField.blur(); return; }
       if (field && (!moveField || moveField.value)) return;
-      const steps: Record<string, number> = { ArrowLeft: currentPly - 1, ArrowRight: currentPly + 1, Home: 0, End: moves.length };
-      if (event.key in steps && !event.shiftKey) {
-        if (!moves.length) return;
-        event.preventDefault();
-        showPly(steps[event.key]);
-      } else if (!field && singleKeys && event.key === '/') {
+      if (!field && singleKeys && event.key === '/') {
         const input = document.querySelector<HTMLInputElement>('.play-game form[aria-label="Enter chess move"] input');
         if (!input) return;
         event.preventDefault();
@@ -349,11 +343,11 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
   const [resigned, setResigned] = useState(false);
   const [hintPreview, setHintPreview] = useState<HintPreview | null>(null);
   const currentHint = hintPreview?.sourceFen === boardPosition.fen ? hintPreview : null;
-  const updateBoard = useCallback(() => {
+  const updateBoard = useCallback((liveMove = false) => {
     positionRevision.current += 1;
     clearAssistance();
     setCandidateMoves([]);
-    setBoardPosition(readBoardPosition(chessRef.current));
+    setBoardPosition(readBoardPosition(chessRef.current, liveMove));
   }, [clearAssistance]);
   useEffect(() => {
     clearAssistance();
@@ -366,6 +360,7 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
   }, [clearAssistance]);
   // Assistance belongs to the live position. A move that blunder guard is still checking stays in progress.
   const browsing = view !== null;
+  useLineKeys(moves.length, currentPly, showPly, !!currentSessionId && !criticalInterruption && !currentHint?.example, boardFrame);
   useEffect(() => {
     const current = assistanceRef.current;
     if (browsing && current && !(current.pending && current.mode === 'guard')) clearAssistance();
@@ -548,7 +543,7 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
         })();
       }
     }
-    updateBoard();
+    updateBoard(true);
     setError(null);
     return true;
   }, [updateBoard]);
@@ -873,7 +868,7 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
           return;
         }
         chessRef.current.move({ from: move.slice(0, 2), to: move.slice(2, 4), promotion: move[4] });
-        flushSync(updateBoard);
+        flushSync(() => updateBoard(true));
         applyMoveResponse(response);
       }
     } catch (caught) {
@@ -1015,7 +1010,7 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
     try {
       chessRef.current.move({ from: lan.slice(0, 2), to: lan.slice(2, 4), promotion: lan[4] });
       moveApplied = true;
-      updateBoard();
+      updateBoard(true);
       try {
         const response = await ApiClient.makePlaySessionMove(activeSession.id, {
           move: lan,
@@ -1458,7 +1453,7 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
         flipped={flipped} flip={() => setFlipped(value => !value)} beside={beside} dock={dock}
         hidden={!!criticalInterruption} players={criticalInterruption ? null : players}
         board={<CoachBoard
-        fen={boardPosition.fen} pgn={boardPosition.pgn} frameRef={boardFrame}
+        fen={boardPosition.fen} pgn={boardPosition.pgn} frameRef={boardFrame} liveMove={boardPosition.liveMove && !browsing && !currentHint}
         showMoves={false}
         controls={beside ? undefined : dock}
         help={shortcuts}

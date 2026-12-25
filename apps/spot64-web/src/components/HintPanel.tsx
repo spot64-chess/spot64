@@ -3,12 +3,12 @@ import type { ReactNode, RefObject } from 'react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { LinePlayback } from './LinePlayback';
-import type { PlaybackFrame } from './playbackFrames';
+import { hintMarks, type PlaybackFrame } from './playbackFrames';
 import { ApiClient } from '../api/client';
 import type { InsightStep, PositionInsight, Visualization } from '../api/types';
 import { Button, Panel } from './Primitives';
 
-export interface HintPreview { sourceFen: string; fen: string; visualizations: Visualization[] }
+export interface HintPreview { sourceFen: string; fen: string; visualizations: Visualization[]; example?: boolean }
 
 export function HintPanel({ playerId, sessionId, fen, disabled = false, onPreview, onRecorded, board, buttonContainer }: {
   playerId: string; sessionId?: string; fen: string; disabled?: boolean;
@@ -76,7 +76,7 @@ export function HintPanel({ playerId, sessionId, fen, disabled = false, onPrevie
       if (requestGeneration !== generation.current) return;
       if (insight.step === 3 && insight.fen !== fen) { setError('The game position changed. Request a new hint.'); return; }
       setResult(insight); setSelection(null);
-      onPreview({ sourceFen: fen, fen, visualizations: insight.step === 3 ? arrows(insight) : insight.visualizations });
+      onPreview({ sourceFen: fen, fen, visualizations: insight.step === 3 ? arrows(insight) : insight.visualizations.length ? insight.visualizations : hintMarks(fen, insight.text) });
     } catch (failure) {
       if (requestGeneration === generation.current) setError(errorNotice(failure, 'get a hint'));
     } finally { if (requestGeneration === generation.current) setBusy(false); }
@@ -86,7 +86,7 @@ export function HintPanel({ playerId, sessionId, fen, disabled = false, onPrevie
     if (!result || result.step !== 3) return;
     const item = result.candidates[candidate];
     setSelection({ candidate, step: frame.step });
-    onPreview({ sourceFen: fen, fen: frame.fen, visualizations: frame.step
+    onPreview({ sourceFen: fen, fen: frame.fen, example: true, visualizations: frame.step
       ? [...item.visualizations.filter(v => v.command !== 'draw_arrow'), ...frame.marks] : arrows(result) });
   };
   const button = <Button variant={disabled ? 'secondary' : 'primary'} ref={hintButton} type="button" disabled={disabled || busy || result?.step === 3} onClick={() => void request()}>{busy ? 'Finding hints…' : 'Hint'}</Button>;

@@ -163,7 +163,7 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden, openVariants, title }: Pick
   };
   // Symbols, comments and the order of variations change the sheet, not the position.
   const editTree = (change: (tree: AnalysisTree) => AnalysisTree) => setStudy(current => ({ ...current, tree: change(current.tree) }));
-  useLineKeys(tree, selected, id => selectPosition(tree, id), !hidden && !loading);
+  useLineKeys(tree, selected, id => selectPosition(tree, id), !hidden && !loading && !shownLine, boardFrame);
 
   useEffect(() => () => {
     loadGeneration.current += 1;

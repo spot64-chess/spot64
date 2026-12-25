@@ -154,7 +154,7 @@ export function FamousGameStudyScreen({ onPlayFromHere }: FamousGameStudyScreenP
         <p>{sideToMove(selectedGame.payload.title, currentDecision.fen)}: {currentDecision.prompt}</p>
       </header>
       <BoardWithPanel panelLabel="Famous game controls" board={
-        <CoachBoard key={currentDecision.id} fen={boardPosition.fen} pgn={boardPosition.pgn}
+        <CoachBoard browseLine key={currentDecision.id} fen={boardPosition.fen} pgn={boardPosition.pgn}
           disabled={!!answer || submitting || !playerId}
           deferMoveToParent
           onMove={answer ? undefined : (uci) => submitAnswer({ move: new Chess(currentDecision.fen).move(uci).san })}

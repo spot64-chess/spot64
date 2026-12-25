@@ -1,3 +1,4 @@
+import { useLineKeys } from './useLineKeys';
 import type { ReactNode } from 'react';
 import { errorNotice } from './ErrorNotice';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -164,6 +165,9 @@ export function RepertoireStudy() {
     }
   };
 
+  const boardFrame = useRef<HTMLDivElement>(null);
+  useLineKeys(selected?.tree ?? null, nodeId, id => { if (selected) select(selected.id, id); }, !drilling && !blocked, boardFrame);
+
   const importForm = <details className="study-rules" open={!repertoires.length || undefined}>
     <summary>Add a repertoire</summary>
     <div className="repertoire-import">
@@ -198,12 +202,12 @@ export function RepertoireStudy() {
         <p>{practised(item)}</p>
       </li>)}
     </ul> : null}
-    {selected && node ? <div className="repertoire-study">
+    {selected && node ? <div className="repertoire-study" ref={boardFrame}>
       <BoardWithPanel panelLabel="Repertoire practice" board={
         <CoachBoard key={`${selected.id}:${nodeId}:${drilling}`} fen={node.fen}
         orientation={node.fen.split(' ')[1] === 'w' ? 'white' : 'black'} flippable
         disabled={!drilling || blocked} deferMoveToParent resetAfterAttempt
-        testId="repertoire-board"
+        testId="repertoire-board" lastMove={node.uci ?? undefined}
           onMove={uci => submit({ attempt_id: crypto.randomUUID(), node_id: nodeId, submitted_move: uci })} />
       }>
       <p>{decision ? `${node.fen.split(' ')[1] === 'w' ? 'White' : 'Black'} to move.` : 'End of the line.'}</p>

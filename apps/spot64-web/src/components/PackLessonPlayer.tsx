@@ -1,13 +1,15 @@
 import type { ReactNode } from 'react';
+import { Chess } from 'chess.js';
 import { errorNotice } from './ErrorNotice';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { LessonPacksApi } from '../api/lessonPacks';
-import type { LessonRead, PackCheckCreate, PackCheckRead } from '../api/types';
+import type { LessonRead, PackCheckCreate, PackCheckRead, Visualization } from '../api/types';
 import { BUILTIN_PATH_LABEL } from '../labels';
 import { CoachBoard } from './CoachBoard';
 import { BoardWithPanel } from './Layout';
 import { PackPageDetails, type PackPageLink } from './PackPageDetails';
 import { Button, Panel } from './Primitives';
+import { hintMarks } from './playbackFrames';
 import { openBoardAnchor } from './useBoardFit';
 import './Study.css';
 
@@ -21,6 +23,12 @@ export function PackLessonPlayer({ lesson, onClose, linkTo, previous, next }: {
   const [position, setPosition] = useState<PackCheckRead>({ accepted: false, fen: lesson.fen, ply: 0, reply: null, complete: false, hints: [], explanation: null, answer: null, comment: null, also_accepted: [] });
   // The moves played so far: the server walks the lesson from its start on every check.
   const played = useRef<string[]>([]);
+  const [marks, setMarks] = useState<Visualization[]>();
+  const { pgn } = useMemo(() => {
+    const game = new Chess(lesson.fen);
+    for (const move of played.current) game.move(move);
+    return { pgn: game.pgn() };
+  }, [lesson.fen, position.fen]);
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
   const [message, setMessage] = useState<ReactNode>('');
@@ -45,6 +53,8 @@ export function PackLessonPlayer({ lesson, onClose, linkTo, previous, next }: {
         // A hint request changes only the hints: the position and the last move's comment stay.
         return input.hint ? { ...previous, hints } : { ...result, hints };
       });
+      if (input.hint) setMarks(hintMarks(position.fen, result.hints.at(-1) ?? ''));
+      if (input.move && result.accepted) setMarks(undefined);
       if (input.move) setMessage(result.accepted ? result.complete ? 'Lesson complete.' : 'Correct. Keep going.' : 'That is not one of the lesson’s accepted moves. Try again.');
     } catch (error) { setMessage(errorNotice(error, 'check the move')); }
     finally { locked.current = false; setBusy(false); }
@@ -55,7 +65,7 @@ export function PackLessonPlayer({ lesson, onClose, linkTo, previous, next }: {
     <p className="meta">{lesson.builtin ? BUILTIN_PATH_LABEL : <>{lesson.pack_title} · By {lesson.author}</>}</p>
     <p className="meta">Checked by an engine.</p>
     <BoardWithPanel panelLabel="Study content" board={
-      <CoachBoard fen={position.fen} orientation={lesson.fen.split(' ')[1] === 'b' ? 'black' : 'white'}
+      <CoachBoard browseLine fen={position.fen} pgn={pgn} visualizations={marks} orientation={lesson.fen.split(' ')[1] === 'b' ? 'black' : 'white'}
         deferMoveToParent resetAfterAttempt disabled={busy || position.complete} onMove={move => check({ move })} />
     }>
     <p className="study-task">{lesson.objective}</p>

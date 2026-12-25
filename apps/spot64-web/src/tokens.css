@@ -84,7 +84,6 @@
   /* A mark's two solid rings: the light ring stands out on dark squares, the dark ring on light ones (boardMarkContrast.test.ts). */
   --board-mark-halo: #fbf2d8;
   --board-mark-ring: #2a1407;
-  --board-mark-edge: rgba(150, 66, 10, .42);
   --board-select: rgba(226, 150, 50, .50);
   --board-mark-mistake: rgba(176, 38, 24, .55);
   --board-dest: rgba(28, 74, 55, .62);

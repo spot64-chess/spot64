@@ -1,3 +1,6 @@
+import { BoardVisualizations, VisualizationDescriptions } from './BoardVisualizations';
+import { playMoveSound } from '../boardSounds';
+import { useLineKeys } from './useLineKeys';
 import { numberedMove } from '../labels';
 import { Icon } from './Icon';
 import { errorNotice } from './ErrorNotice';
@@ -7,7 +10,7 @@ import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
 import type { Key } from 'chessground/types';
 import { ApiClient, EngineUnavailableError, ensurePlayerAuthorization, getOrCreatePlayerId } from '../api/client';
-import type { PositionAnalysisLine, VariantName, VariantPositionRead } from '../api/types';
+import type { PositionAnalysisLine, VariantName, VariantPositionRead, Visualization } from '../api/types';
 import { VARIANT_NAMES } from '../variants';
 import { codeWords } from '../labels';
 import { Button, Field, LoadingLine, Panel } from './Primitives';
@@ -16,7 +19,7 @@ import './Board.css';
 import { useBoardFit } from './useBoardFit';
 import { useBoardChrome } from '../boardChrome';
 import { San } from './San';
-import { boardAnimation } from '../boardAppearance';
+import { boardAnimation, boardDrawing } from '../boardAppearance';
 import { PromotionPicker, promotionPieces } from './PromotionPicker';
 import '../pieces.css';
 import './WorkingScreens.css';
@@ -81,6 +84,8 @@ function outcomeText(read: VariantPositionRead): string {
 export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName, 'chess'> }) {
   const element = useRef<HTMLDivElement>(null);
   const board = useRef<Api | null>(null);
+  const drawnFen = useRef<string | undefined>(undefined);
+  const submitted = useRef<string | null>(null);
   const generation = useRef(0);
   const [moves, setMoves] = useState<string[]>([]);
   const [selected, setSelected] = useState(0);
@@ -89,6 +94,7 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
   const [evaluation, setEvaluation] = useState<Evaluation>({ state: 'idle' });
   const [pocketPiece, setPocketPiece] = useState<string | null>(null);
   const [promotions, setPromotions] = useState<string[] | null>(null);
+  const [engineMark, setEngineMark] = useState<{ fen: string; mark: Visualization } | null>(null);
   const [moveInput, setMoveInput] = useState('');
   const [error, setError] = useState<ReactNode>(null);
   const [attempt, setAttempt] = useState(0);
@@ -103,16 +109,21 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
 
   // A pocket selection or a promotion choice belongs to the position it was made in.
   const goTo = useCallback((ply: number) => {
+    submitted.current = null;
+    setEngineMark(null);
     setSelected(ply);
     setPocketPiece(null);
     setPromotions(null);
     setError(null);
   }, []);
 
-  const play = useCallback((uci: string[]) => {
+  useLineKeys(moves.length, selected, goTo, promotions === null, element);
+
+  const play = useCallback((uci: string[], entered = false) => {
     setMoves(current => [...current.slice(0, selected), ...uci]);
     setSans(current => current.slice(0, selected));
     goTo(selected + uci.length);
+    if (entered) submitted.current = uci[0];
   }, [selected, goTo]);
 
   // Position, then engine lines, for the selected ply; a newer request wins.
@@ -133,6 +144,9 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
         setPosition({ state: 'ready', read: next, prefix: requested.join(' ') });
         positioned = true;
         if (requested.length === moves.length) setSans(next.san);
+        const san = next.san.at(-1);
+        if (submitted.current && submitted.current === requested.at(-1) && san) playMoveSound(san);
+        submitted.current = null;
         if (next.outcome) return;
         setEvaluation({ state: 'loading' });
         const result = await ApiClient.analyzePosition({ player_id: playerId, fen: next.fen, variant });
@@ -160,7 +174,8 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
     const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     const animation = () => boardAnimation(motion?.matches);
     const updateMotion = () => board.current?.set({ animation: animation() });
-    board.current = Chessground(element.current, { fen: '8/8/8/8/8/8/8/8', movable: { free: false }, animation: animation() });
+    board.current = Chessground(element.current, { fen: '8/8/8/8/8/8/8/8', movable: { free: false },
+      disableContextMenu: true, drawable: boardDrawing, animation: animation() });
     motion?.addEventListener('change', updateMotion);
     return () => { motion?.removeEventListener('change', updateMotion); board.current?.destroy(); board.current = null; };
   }, []);
@@ -183,11 +198,14 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
       if (!targets.includes(to)) dests.set(from, [...targets, to]);
     }
     const last = moves[selected - 1];
+    const shapes = drawnFen.current === read.fen ? board.current.state.drawable.shapes : [];
+    drawnFen.current = read.fen;
     board.current.set({
       fen: boardFen(read.fen),
       turnColor: read.turn,
       check: read.check,
-      lastMove: last && !last.includes('@') ? [last.slice(0, 2) as Key, last.slice(2, 4) as Key] : undefined,
+      lastMove: last ? last.includes('@') ? [last.slice(2, 4) as Key] : [last.slice(0, 2) as Key, last.slice(2, 4) as Key] : [],
+      drawable: { shapes },
       movable: {
         color: read.outcome ? undefined : read.turn,
         dests,
@@ -196,7 +214,7 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
           after: (from, to) => {
             if (liveRead.current !== read) return;
             const matching = read.legal_moves.filter(uci => uci.startsWith(`${from}${to}`));
-            if (matching.length === 1) play(matching);
+            if (matching.length === 1) play(matching, true);
             else if (matching.length > 1) setPromotions(matching);
           },
         },
@@ -205,7 +223,7 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
         select: key => {
           if (!pocketPiece || liveRead.current !== read) return;
           const drop = `${pocketPiece.toUpperCase()}@${key}`;
-          if (read.legal_moves.includes(drop)) play([drop]);
+          if (read.legal_moves.includes(drop)) play([drop], true);
           else setError(`A ${PIECE_NAMES[pocketPiece]} cannot be dropped on ${key}.`);
         },
       },
@@ -222,23 +240,35 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
       return;
     }
     setMoveInput('');
-    play([normal]);
+    play([normal], true);
   };
 
   useBoardChrome({ title: `${VARIANT_NAMES[variant]} board` });
 
   const pockets = read?.pockets;
+  const shownMark = read && !promotions && engineMark?.fen === read.fen ? [engineMark.mark] : null;
+  const markingFen = shownMark ? `${boardFen(read!.fen)} ${read!.turn === 'white' ? 'w' : 'b'} - - 0 1` : '';
+  const pointAt = (move: { uci: string; san: string } | undefined) => {
+    if (!read || !move) return;
+    const description = `The line starts with ${move.san}.`;
+    const target = move.uci.slice(2, 4);
+    setEngineMark({ fen: read.fen, mark: move.uci.includes('@')
+      ? { command: 'highlight_square', squares: [target], description }
+      : { command: 'draw_arrow', origin: move.uci.slice(0, 2), target, description } });
+  };
   return <div className="board-workspace">
     <div className="board-workspace__board">
       <div className="coach-board">
         <div className="coach-board__frame">
           <div ref={element} data-testid="variant-analysis-board" aria-hidden="true"
             aria-busy={position.state === 'loading'} className="coach-board__ground" />
+          {shownMark && <BoardVisualizations visualizations={shownMark} orientation="white" fen={markingFen} />}
           {promotions && read && <PromotionPicker square={promotions[0].slice(2, 4)} orientation="white" colour={read.turn}
             pieces={promotionPieces(promotions.map(uci => uci[4]))}
-            onChoose={piece => play([`${promotions[0].slice(0, 4)}${piece}`])}
+            onChoose={piece => play([`${promotions[0].slice(0, 4)}${piece}`], true)}
             onCancel={() => setPromotions(null)} />}
         </div>
+        {shownMark && <VisualizationDescriptions visualizations={shownMark} fen={markingFen} />}
         <div className="replay-rail" role="group" aria-label="Replay navigation">
           <Button disabled={selected === 0} onClick={() => goTo(0)} title="First" data-step="First"><Icon name="First" /><span className="visually-hidden">First</span></Button>
           <Button disabled={selected === 0} onClick={() => goTo(selected - 1)} title="Previous" data-step="Previous"><Icon name="Previous" /><span className="visually-hidden">Previous</span></Button>
@@ -308,7 +338,9 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
         {evaluation.state === 'ready' && <ol className="analysis-engine-lines">
           {evaluation.lines.map((line, index) => <li key={index}>
             <strong aria-label={`Line ${index + 1} evaluation ${evaluationLabel(line)}`}>{evaluationLabel(line)}</strong>
-            <div className="working-actions" aria-label={`Engine line ${index + 1}`}>
+            <div className="working-actions" aria-label={`Engine line ${index + 1}`}
+              onPointerEnter={() => pointAt(line.moves[0])} onPointerLeave={event => { if (!event.currentTarget.contains(document.activeElement)) setEngineMark(null); }}
+              onFocus={() => pointAt(line.moves[0])} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget) && !event.currentTarget.matches(':hover')) setEngineMark(null); }}>
               {line.moves.map((move, moveIndex) => <Button key={moveIndex}
                 aria-label={`Play line ${index + 1} to ${numberedMove(evaluation.fen, move.san, moveIndex)}`}
                 onClick={() => {

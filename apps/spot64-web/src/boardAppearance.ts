@@ -1,3 +1,5 @@
+import type { Config } from 'chessground/config';
+
 export const PIECE_SET_OPTIONS = [
   { value: 'cburnett', label: 'Classic Staunton' },
   { value: 'satin-wood', label: 'Satin Wood Staunton' },
@@ -119,50 +121,6 @@ export function saveBoardChoice(key: 'pieceSet' | 'boardTheme', value: PieceSet 
   }
 }
 
-/** How long a piece glides. Normal is long enough to see and short enough for a fast game. */
-export const GLIDE_OPTIONS = [
-  { value: 'off', label: 'Off', ms: 0 },
-  { value: 'quick', label: 'Quick', ms: 120 },
-  { value: 'normal', label: 'Normal', ms: 220 },
-  { value: 'slow', label: 'Slow', ms: 420 },
-] as const;
-export type Glide = typeof GLIDE_OPTIONS[number]['value'];
-const GLIDE_KEY = 'spot64-board-glide';
-let sessionGlide: Glide | undefined;
-
-export function readGlide(): Glide {
-  return readChoice(GLIDE_KEY, GLIDE_OPTIONS, sessionGlide) ?? 'normal';
-}
-
-export function saveGlide(glide: Glide): boolean {
-  sessionGlide = glide;
-  try {
-    localStorage.setItem(GLIDE_KEY, glide);
-    return true;
-  } catch { return false; }
-}
-
-/** Where the pieces for a promotion appear: a column along the promotion file, or a row next to the square. */
-export const PROMOTION_PICKER_OPTIONS = [
-  { value: 'vertical', label: 'Vertical' },
-  { value: 'horizontal', label: 'Horizontal' },
-] as const;
-export type PromotionPickerLayout = typeof PROMOTION_PICKER_OPTIONS[number]['value'];
-const PROMOTION_PICKER_KEY = 'spot64-promotion-picker';
-let sessionPromotionPicker: PromotionPickerLayout | undefined;
-
-export function readPromotionPicker(): PromotionPickerLayout {
-  return readChoice(PROMOTION_PICKER_KEY, PROMOTION_PICKER_OPTIONS, sessionPromotionPicker) ?? 'vertical';
-}
-
-export function savePromotionPicker(layout: PromotionPickerLayout): boolean {
-  sessionPromotionPicker = layout;
-  try {
-    localStorage.setItem(PROMOTION_PICKER_KEY, layout);
-    return true;
-  } catch { return false; }
-}
-
 /** How fast a game plays by itself. Auto needs a review: it hurries through quiet moves and
  * stops at each turning point. */
 export const REPLAY_SPEED_OPTIONS = [
@@ -186,8 +144,22 @@ export function saveReplaySpeed(speed: ReplaySpeed): boolean {
   } catch { return false; }
 }
 
+/** A right-drag arrow or right-click mark is the player's own annotation. */
+export const boardDrawing: Config['drawable'] = {
+  enabled: true, visible: true, eraseOnClick: true, defaultSnapToValidMove: false, brushes: {
+    green: { key: 'green', color: '#a873de', opacity: 0.85, lineWidth: 8 },
+    red: { key: 'red', color: '#a873de', opacity: 0.85, lineWidth: 8 },
+    blue: { key: 'blue', color: '#a873de', opacity: 0.85, lineWidth: 8 },
+    yellow: { key: 'yellow', color: '#a873de', opacity: 0.85, lineWidth: 8 },
+  },
+};
+
 /** Chessground's animation settings. A reduced-motion preference wins over the setting. */
 export function boardAnimation(reduced = false): { enabled: boolean; duration: number } {
-  const duration = GLIDE_OPTIONS.find(option => option.value === readGlide())!.ms;
-  return { enabled: !reduced && duration > 0, duration };
+  if (reduced) return { enabled: false, duration: 0 };
+  try {
+    if (localStorage.getItem('spot64-board-glide') === 'off') return { enabled: false, duration: 0 };
+  } catch { /* Use the default if storage is unavailable. */ }
+  const duration = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-small')) || 150;
+  return { enabled: true, duration };
 }

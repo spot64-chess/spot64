@@ -150,7 +150,7 @@ export function OpeningExplorerScreen() {
       }}>Back to openings</Button> : null}
     </header>
     {selectedFamily ? <BoardWithPanel panelLabel="Opening study controls" board={
-      <CoachBoard fen={position.fen} pgn={position.pgn} orientation={selectedFamily.learner_colour}
+      <CoachBoard browseLine fen={position.fen} pgn={position.pgn} orientation={selectedFamily.learner_colour}
         statusLabel={status} onMove={handleMove} testId="chessground-board" />
     }>
       <section className="working-controls__section family-details" data-testid="family-details">
