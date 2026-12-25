@@ -103,6 +103,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Foundations** shows how many of its positions the engine has checked while it prepares them, and opens faster when you have many analysed games ([user guide](docs/user-guide.md#study-the-foundations)).
 - Play tells you what you can do next, from checking a move to retrying a winning position or opening your review.
 - For contributors, the Python static checks type-check `benchmarks/` with `mypy --strict` as well as `src/`, so a change that breaks a benchmark's call into `spot64` fails before review.
+- Review names mistakes by move, shows the board behind an explanation and tells you when you have one try left.
 - New installs analyse with the bundled Stockfish 18 instead of Caissa, until Caissa passes the diagnosis precision gate on its own. Arasan still plays the bot levels, and an existing install keeps the engines it has ([which engines an install uses](docs/engines.md#which-engines-an-install-uses)).
 - Puzzles, Train, Foundations and Library show less text, so it’s easier to see what to play next.
 - For contributors, the benchmark modules pass `mypy --strict`, so a check can cover their calls into `spot64`; what they measure and print is unchanged.
