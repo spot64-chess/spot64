@@ -23,6 +23,7 @@ import type { BotRead, CriticalInterruptionRead, PlayAssistanceMode, PlaySession
 import { CoachBoard } from './CoachBoard';
 import { HintPanel, type HintPreview } from './HintPanel';
 import { PlayHealth } from './PlayHealth';
+import { useFirstGameReview } from './useFirstGameReview';
 import { Chess } from 'chess.js';
 
 import { Button, LoadingLine } from './Primitives';
@@ -193,6 +194,7 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
     sessionId: string; playerId: string; clockVersion: number; interruption: CriticalInterruptionRead;
   } | null>(null);
   const [error, setError] = useState<ReactNode>(null);
+  useFirstGameReview(session, onNavigate, setError);
   // Survives board refreshes, which clear `error`; a new game clears it.
   const [botPlayNotice, setBotPlayNotice] = useState<ReactNode>(null);
   const [conversionRefreshing, setConversionRefreshing] = useState(false);
