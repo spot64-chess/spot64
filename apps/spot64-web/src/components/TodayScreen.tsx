@@ -10,7 +10,7 @@ import { latestGameLabel, resultText } from './gameLabel';
 import { PieceMark } from './PieceMark';
 import { CardRow, Column } from './Layout';
 import { Button, LoadingLine, Panel } from './Primitives';
-import { mistakeName, ProvisionalNote } from './provisional';
+import { mistakeName } from './provisional';
 import { FeltPlate, type Figure } from './Study';
 import { puzzleRatingText } from './puzzleRating';
 import { seenIn, tooFewGames } from './recentMistakes';
@@ -137,7 +137,6 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
             <Panel className="today-skill-panel" title="Skills to practise" data-span={pairedPractice ? undefined : 'row'}>
               {tooFew ? <p>{tooFew}</p> : <ul className="today-skills">{frequentMistakes.map(mistake => <li key={mistake.concept}>
                 {mistakeName(mistake.name, data.patterns.provisional.includes(mistake.concept))} <span className="meta">{seenIn(mistake, data.patterns, 'your')}</span></li>)}</ul>}
-              {frequentMistakes.some(mistake => data.patterns.provisional.includes(mistake.concept)) ? <ProvisionalNote /> : null}
             </Panel>
           ) : null}
           <HabitPanel playerId={getActivePlayerId()} patterns={data.patterns} onNavigate={onNavigate} today />

@@ -7,6 +7,7 @@ import { AppLink } from './AppLink';
 import { PatternCard } from './PatternCard';
 import { movePath } from './moveLabel';
 import { LoadingLine, Panel, ProgressBar } from './Primitives';
+import { ProvisionalRule } from './provisional';
 import { Rules } from './Study';
 import './HabitPanel.css';
 
@@ -200,11 +201,6 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
             </li>)}
           </ol> : <p>No recorded days yet.</p>}
         </> : null}
-        {today ? <Rules>
-          <p>Solve each puzzle without hints or each lesson on your first try without hints to meet your goal.</p>
-          <p>A position counts once a day.</p>
-          <p>Finish a day without meeting your goal and your day streak ends.</p>
-        </Rules> : null}
         {today ? <button disabled={pending} onClick={() => setRequest(value => value + 1)}>Refresh daily goal and progress</button> : null}
       </> : null}
       {today ? <>
@@ -213,6 +209,18 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
           : !streakError ? <LoadingLine>Loading puzzle streak…</LoadingLine> : null}
       </> : null}
     </Panel> : null;
+
+  const dailyRules = showDaily && summary;
+  const provisional = patterns.provisional.length > 0;
+  // Today's only rules: they also cover the mistakes that the screen lists above this panel.
+  const todayRules = dailyRules || provisional ? <Rules>
+    {dailyRules ? <>
+      <p>Solve each puzzle without hints or each lesson on your first try without hints to meet your goal.</p>
+      <p>A position counts once a day.</p>
+      <p>Finish a day without meeting your goal and your day streak ends.</p>
+    </> : null}
+    {provisional ? <ProvisionalRule /> : null}
+  </Rules> : null;
 
   const patternPanels = <>
     {!today || top ? <PatternCard report={patterns} onNavigate={onNavigate} showStudy={!today}>
@@ -239,6 +247,6 @@ export function HabitPanel({ playerId, patterns, onNavigate, today = false }: {
   </>;
 
   return <div className={`habit-panels${today ? ' today-habits' : ' profile-habits'}`}>
-    {today ? <>{dailyPanel}{patternPanels}</> : <>{patternPanels}{dailyPanel}</>}
+    {today ? <>{dailyPanel}{patternPanels}{todayRules}</> : <>{patternPanels}{dailyPanel}</>}
   </div>;
 }

@@ -100,6 +100,21 @@ describe('Today', () => {
     expect(navigate).toHaveBeenCalledWith('/training');
   });
 
+  it.each([
+    ['a mistake in the list', { recent_mistakes: [{ concept: 'tactics.pin', name: 'Pin', games: 3 }], status: 'no_recurring_diagnosis' as const }],
+    ['only the recurring pattern', { recent_mistakes: [], status: 'recurring_diagnosis' as const, recurring_diagnoses: [pattern] }],
+  ])('explains a provisional mark on %s, in the one place for rules', async (_name, found) => {
+    vi.mocked(ApiClient.getPlayerPatterns).mockResolvedValue({ ...patterns, eligible_game_count: 5, recent_game_count: 5,
+      provisional: ['tactics.pin'], ...found });
+    vi.mocked(ApiClient.getPlayerHabit).mockResolvedValue({ ...habit, qualifying_solves: 1, remaining: 2 });
+    await showToday();
+    expect(screen.getAllByText(/Pin \(provisional\)/)).toHaveLength(1);
+    const [rules, ...others] = screen.getAllByText('How this works');
+    expect(others).toEqual([]);
+    expect(rules.closest('details')).toHaveTextContent('A position counts once a day.');
+    expect(rules.closest('details')).toHaveTextContent('passed Spot64’s accuracy check');
+  });
+
   it('counts no mistakes before three analysed games', async () => {
     vi.mocked(ApiClient.getPlayerPatterns).mockResolvedValue({ ...patterns, eligible_game_count: 2, recent_game_count: 2, provisional: [],
       recent_mistakes: [{ concept: 'tactics.pin', name: 'Pin', games: 1 }] });

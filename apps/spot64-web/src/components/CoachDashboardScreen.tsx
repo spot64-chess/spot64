@@ -7,7 +7,7 @@ import { codeLabel } from '../labels';
 import { PatternCard } from './PatternCard';
 import { RecurrenceReportBody } from './PatternRecurrencePanel';
 import { LoadingLine, Panel } from './Primitives';
-import { mistakeName, ProvisionalNote, ProvisionalRule } from './provisional';
+import { mistakeName, ProvisionalRule } from './provisional';
 import { CountingRules, MistakeCounts, OtherSkills } from './MistakeCounts';
 import { seenIn, tooFewGames } from './recentMistakes';
 import { StrengthSummary } from './StrengthSummary';
@@ -66,7 +66,7 @@ function StudentList({ students, onOpen }: { students: CoachStudentSummary[]; on
           </dl>
         </li>)}
       </ul>}
-    {students.some(student => student.patterns.provisional.length > 0) ? <ProvisionalNote /> : null}
+    {students.some(student => student.patterns.provisional.length > 0) ? <Rules><ProvisionalRule /></Rules> : null}
   </Panel>;
 }
 
