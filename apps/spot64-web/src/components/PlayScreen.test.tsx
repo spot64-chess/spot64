@@ -1989,9 +1989,9 @@ describe('PlayScreen', () => {
 
   it.each([
     { manual: 8, suggestion: 2, expected: '8' },
-    { manual: null, suggestion: 8, expected: '1' },
+    { manual: null, suggestion: 8, expected: '8' },
     { manual: null, suggestion: null, expected: '1' },
-  ])('uses the manual choice $manual or level 1 despite a suggestion of $suggestion', async ({ manual, suggestion, expected }) => {
+  ])('preselects $expected for the choice $manual and the earlier suggestion $suggestion', async ({ manual, suggestion, expected }) => {
     localStorage.setItem('spot64_player_id', 'test-player');
     vi.mocked(ApiClient.getPlayerOnboarding).mockResolvedValue({
       ...onboardingFixture, manual_bot_level: manual, suggested_bot_level: suggestion,
