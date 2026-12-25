@@ -59,13 +59,25 @@ describe('Today', () => {
     expect(gameRow.querySelector('a .board-picture')).not.toBeNull();
     expect(gameRow).toHaveTextContent('You – Bot, 0–1. 3 mistakes to look at.');
     expect(within(lesson).getByRole('link', { name: 'Practise' })).toHaveAttribute('href', '/puzzles?lesson=lesson&game=earlier-game');
-    expect(progress).toHaveTextContent('Accuracy: 86%. Puzzle rating: 1512.');
+    expect(progress).toHaveTextContent('Accuracy: 86%. Puzzle rating: 1512 after 25 puzzles.');
     expect(within(progress).getByRole('link', { name: 'See more' })).toHaveAttribute('href', '/profile');
     expect(puzzle).toHaveTextContent('2 of 10 done.');
     expect(ApiClient.startPuzzleRun).not.toHaveBeenCalled();
     fireEvent.click(within(puzzle).getByRole('button', { name: 'Solve' }));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith('/puzzles'));
     expect(ApiClient.startPuzzleRun).toHaveBeenCalledWith({ mode: 'daily' });
+  });
+
+  it.each([
+    [0, 'Accuracy: 86%.'],
+    [6, 'Accuracy: 86%. Puzzle rating: 1216 after 6 puzzles.'],
+  ])('only shows a puzzle rating with rated results (%d)', async (ratedCount, expected) => {
+    vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ ...catalog,
+      daily: { ...catalog.daily, rated_count: ratedCount, rating: 1216 },
+    });
+    render(<TodayScreen onNavigate={vi.fn()} />);
+    const progress = (await screen.findByRole('heading', { name: 'Your progress' })).closest('li')!;
+    expect(progress.querySelector('p')?.textContent?.trim()).toBe(expected);
   });
 
   it('puts an unfinished game ahead of the latest saved game', async () => {

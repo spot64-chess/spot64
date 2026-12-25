@@ -42,6 +42,14 @@
 .progress-overview .meter-table th:first-child { overflow-wrap: anywhere; }
 .progress-details { padding-block-start: var(--space-3); }
 
+@media (min-width: 960px) {
+  .today-lines { --today-board: 27.5rem; }
+  .today-lines[data-board='true']:has(> li + li) {
+    align-content: stretch;
+    grid-auto-rows: 1fr;
+  }
+}
+
 @media (max-width: 767px) {
   .today-lines { --today-board: 6rem; }
   .today-lines[data-board='true'] { grid-template-columns: minmax(0, 1fr); }

@@ -92,7 +92,7 @@ async function loadToday(): Promise<TodayData> {
   const accuracy = insights.status === 'fulfilled' ? insights.value.overall.accuracy : null;
   lines.push({ title: 'Your progress', text: <>
     {insights.status === 'fulfilled' ? (accuracy === null ? 'Accuracy: Not enough games yet.' : `Accuracy: ${Math.round(accuracy)}%.`) : null}
-    {daily ? ` Puzzle rating: ${puzzleRatingText(daily.rating, daily.rated_count, daily.provisional)}.` : null}
+    {daily?.rated_count ? ` Puzzle rating: ${puzzleRatingText(daily.rating, daily.rated_count, true)}.` : null}
   </>, action: 'See more', path: '/profile' });
   const errors: ReactNode[] = [];
   for (const [result, action] of [[board, 'show the game position'], [lesson, 'find a lesson'], [puzzles, 'load your puzzles'], [insights, 'load your accuracy']] as const) {

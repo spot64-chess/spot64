@@ -25,7 +25,7 @@ test('the first finished game opens on the first mistake', async ({ page }) => {
   await expect(page.getByTestId('review-move-3')).toHaveAttribute('aria-current', 'step');
 });
 
-for (const [width, height] of [[1440, 900], [390, 844], [320, 640]]) {
+for (const [width, height] of [[1440, 900], [960, 800], [390, 844], [320, 640]]) {
   test(`Today fits and offers four actions at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await prepareToday(page);
@@ -43,6 +43,18 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 640]]) {
     await expect(main.getByRole('button', { name: 'Solve' })).toBeVisible();
     await expect(main.getByRole('link', { name: 'See more' })).toHaveAttribute('href', '/profile');
     await expect(main.getByRole('listitem')).toHaveCount(4);
+    for (const name of ['Review', 'Practise', 'See more']) {
+      await expect(main.getByRole('link', { name })).toHaveCSS('text-decoration-line', 'none');
+    }
+    const board = (await main.locator('.today-board').boundingBox())!;
+    if (width >= 960) {
+      expect(board.width).toBeCloseTo(440);
+      const lastLine = (await main.getByRole('listitem').last().boundingBox())!;
+      expect(lastLine.y + lastLine.height).toBeCloseTo(board.y + board.height);
+    } else {
+      expect(board.width).toBeLessThan(100);
+    }
+    await expect(main.getByRole('listitem').last()).not.toContainText('Puzzle rating');
     const sizes = await page.evaluate(() => ({ actual: document.documentElement.scrollHeight, expected: innerHeight,
       horizontal: document.documentElement.scrollWidth - innerWidth }));
     expect(sizes.horizontal).toBeLessThanOrEqual(0);
