@@ -54,8 +54,12 @@ export function ReviewRetry({ retry, move, onClose }: { retry: RetryOnReview; mo
   const { moment, finished, hintIndex, hints, submitting, feedback, playback } = retry;
   const { lesson } = moment;
   const heading = useRef<HTMLHeadingElement>(null);
+  const outcome = useRef<HTMLParagraphElement>(null);
+  const answer = useRef<HTMLDivElement>(null);
   const [dialog, setDialog] = useState<'note' | 'explanation' | null>(null);
-  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, [finished]);
+  useEffect(() => {
+    (finished ? outcome.current ?? answer.current : heading.current)?.focus({ preventScroll: true });
+  }, [finished]);
   return <div role="region" aria-label={`Retry ${move}`} data-testid="critical-moment-review" className="review-retry">
     <div className="review-retry__head">
       <h4 tabIndex={-1} ref={heading}>{betterMoveTask(move, lesson.objective.instruction)}</h4>
@@ -63,7 +67,7 @@ export function ReviewRetry({ retry, move, onClose }: { retry: RetryOnReview; mo
     </div>
     <LessonTrustLabel verification={lesson.verification} />
     {!finished && retry.lastTry && <p>Last try.</p>}
-    {feedback && <p role={typeof feedback === 'string' ? 'status' : 'alert'}>{feedback}</p>}
+    {feedback && <p ref={outcome} tabIndex={finished ? -1 : undefined} role={typeof feedback === 'string' ? 'status' : 'alert'}>{feedback}</p>}
     {!finished && <>
       {hints[hintIndex] && <p role="status" data-testid={`hint-${hintIndex}`}>{hints[hintIndex].text}</p>}
       <div className="review-retry__actions">
@@ -72,7 +76,7 @@ export function ReviewRetry({ retry, move, onClose }: { retry: RetryOnReview; mo
         <Button onClick={() => setDialog('note')}>Note what you planned</Button>
       </div>
     </>}
-    {finished && <div data-testid="explanation" className="review-retry__answer">
+    {finished && <div ref={answer} tabIndex={-1} data-testid="explanation" className="review-retry__answer">
       <p>Better move: <strong>{lesson.interaction.accepted_moves.map(accepted => numberedMove(lesson.source.fen, accepted.san)).join(', ')}</strong></p>
       {lesson.explanation?.text && <Button aria-expanded={dialog === 'explanation'} onClick={() => {
         if (dialog === 'explanation') playback.clear();

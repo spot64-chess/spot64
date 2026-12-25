@@ -666,7 +666,7 @@ describe('owned move-by-move review', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Retry$/ }));
     await act(async () => { boards.get('review-board')!.after!('g1', 'f3'); });
     const recorded = await screen.findByText('Correct.');
-    expect(recorded).toBeVisible();
+    expect(recorded).toHaveFocus();
     const panel = screen.getByTestId('critical-moment-review');
     expect(panel).toBeVisible();
     expect(within(panel).getByText('Correct.')).toBeVisible();
