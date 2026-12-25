@@ -368,7 +368,7 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
       <section className="working-controls__section analysis-fen">
         <h3>Enter a move</h3>
         <p className="meta">Enter the squares, such as e2e4, or drop a piece with N@f3.</p>
-        <Field label="Move (UCI)" id="variant-move" type="text" value={moveInput}
+        <Field label="Squares" id="variant-move" type="text" value={moveInput}
           onChange={event => setMoveInput(event.target.value)}
           onKeyDown={event => { if (event.key === 'Enter') enterMove(); }} />
         <Button onClick={enterMove} disabled={!read || read.outcome !== null}>Play move</Button>

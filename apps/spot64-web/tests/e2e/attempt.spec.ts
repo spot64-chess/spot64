@@ -123,7 +123,7 @@ for (const phone of [false, true]) {
       const before = (await board.boundingBox())!;
       await expect(page.getByTestId('lesson-explanation')).toHaveCount(0);
       await page.getByRole('button', { name: 'Type a move' }).click();
-      await page.getByRole('textbox', { name: 'Move (UCI or SAN)' }).fill('e4');
+      await page.getByRole('textbox', { name: 'Move to play' }).fill('e4');
       await page.getByRole('button', { name: 'Make move' }).click();
 
       const mistake = page.getByRole('region', { name: 'Training controls' }).getByTestId('mistake');

@@ -24,6 +24,22 @@ Motif = Literal[
     "defence",
 ]
 ReasonKind = Motif | PrincipleKind
+# The idea hint for each kind of reason. It names the piece to move, never the move.
+IDEAS: dict[ReasonKind, str] = {
+    "forced_mate": "Look for a checkmate that starts with your {piece}.",
+    "mate_threat": "Look for a way to threaten checkmate with your {piece}.",
+    "check": "Look for a check with your {piece}.",
+    "free_capture": "Look for a free capture with your {piece}.",
+    "fork": "Look for a fork with your {piece}.",
+    "rescue": "Your {piece} is under attack. Look for a safe square.",
+    "defence": "Look for a way to defend with your {piece}.",
+    "development": "Look for a way to develop your {piece}.",
+    "castling": "Look for a safer place for your {piece}.",
+    "centre": "Look for a way to fight for the centre with your {piece}.",
+    "rook_file": "Look for a better file for your {piece}.",
+    "king_escape": "Look for a {piece} move that gives your king a way out.",
+    "passed_pawn": "Look for a {piece} that can run to promote.",
+}
 VALUES = {
     chess.PAWN: 1,
     chess.KNIGHT: 3,
@@ -162,10 +178,14 @@ def insight_step(
     # Project the move class, not the first reason, and omit its tactical targets.
     if board.is_castling(move):
         motif = "king safety"
+        text = "Look for a safer place for your king."
         targets = []
+    elif reason is not None:
+        motif = reason.kind.replace("_", " ")
+        text = IDEAS[reason.kind].format(piece=piece)
     else:
-        motif = reason.kind.replace("_", " ") if reason else "engine preference"
-    text = f"Look for {motif} with your {piece}."
+        motif = "engine preference"
+        text = f"Look for a good move with your {piece}."
     return IdeaInsight(
         text=text,
         motif=motif,

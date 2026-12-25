@@ -48,10 +48,10 @@ test('keyboard-only analysis entry, errors, all promotions and direct board posi
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('main')).toBeFocused();
-  const input = page.getByRole('textbox', { name: 'Move (UCI or SAN)' });
+  const input = page.getByRole('textbox', { name: 'Move to play' });
   await enter(page, input, 'e2e5');
   await expect(input).toBeFocused();
-  await expect(page.getByRole('alert')).toContainText('Enter a legal move');
+  await expect(page.getByRole('alert')).toContainText('That is not a legal move here');
   await enter(page, input, 'e4');
   await expect(page.locator('.coach-board').getByRole('status')).toContainText('Black to move.');
   await tabTo(page, page.getByText('Read board position', { exact: true }));
@@ -119,7 +119,7 @@ test('keyboard review selection is read-only and maintains 320px reflow', async 
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto(`/games/${id}/analysis`);
   await expect(page.getByRole('heading', { name: 'Game review' })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Move (UCI or SAN)' })).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Move to play' })).toHaveCount(0);
   const firstMove = page.getByTestId('review-move-1');
   await tabTo(page, firstMove);
   await page.keyboard.press('Enter');
@@ -158,7 +158,7 @@ test(`Black puzzle local validation, hint and solve at ${size.width}x${size.heig
   });
   await page.setViewportSize(size);
   await page.goto('/puzzles');
-  const input = page.getByRole('textbox', { name: 'Move (UCI or SAN)' });
+  const input = page.getByRole('textbox', { name: 'Move to play' });
   await expect(input).toBeVisible();
   await expect(page.getByTestId('puzzle-board')).toHaveClass(/orientation-black/);
   await enter(page, input, 'e7e4');
@@ -202,7 +202,7 @@ test('keyboard starts a game, receives opponent reply and opens/closes a hint', 
   await tabTo(page, page.getByTestId('start-btn'));
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('session-info')).toContainText('Status: active');
-  const input = page.getByRole('textbox', { name: 'Move (UCI or SAN)' });
+  const input = page.getByRole('textbox', { name: 'Move to play' });
   await enter(page, input, 'e4');
   await expect(page.getByTestId('chessground-board-san-move-list')).toContainText('e5');
   await tabTo(page, page.getByRole('button', { name: 'Hint', exact: true }));
@@ -264,7 +264,7 @@ test('keyboard Famous Game prediction converts UCI to canonical SAN and plays th
   await expect(opera).toBeVisible();
   await tabTo(page, opera);
   await page.keyboard.press('Enter');
-  const prediction = page.getByRole('textbox', { name: 'Move (UCI or SAN)' });
+  const prediction = page.getByRole('textbox', { name: 'Move to play' });
   await enter(page, prediction, 'e2e5');
   await expect(prediction).toBeFocused();
   expect(attempts).toBe(0);
@@ -298,7 +298,7 @@ test('keyboard Opening Explorer shares legal entry and readable current position
   await page.getByRole('button', { name: "Queen's Gambit" }).click();
   await expect(page.locator('.coach-board').getByRole('status')).toContainText("The Queen's Gambit line ends here.");
   await expect(page.getByText('Mission met.', { exact: true })).toBeVisible();
-  const input = page.getByRole('textbox', { name: 'Move (UCI or SAN)' });
+  const input = page.getByRole('textbox', { name: 'Move to play' });
   await enter(page, input, 'd5c4');
   await expect(page.locator('.coach-board').getByRole('status')).toContainText('White to move.');
   await expect(page.getByText('Not yet: Maintain central pawn tension.', { exact: true })).toBeVisible();

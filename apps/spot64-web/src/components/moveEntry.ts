@@ -23,5 +23,5 @@ export function resolveMove(chess: Chess, text: string): MoveResolution {
     const matches = legal.filter(move => move.san === input || (plain(move.san) === plain(input) && !/[+#]$/.test(input)));
     if (matches.length === 1) return { kind: 'move', move: matches[0] };
   }
-  return { kind: 'error', message: 'Enter a legal move in UCI (e2e4, e7e8q) or exact English SAN (Nf3, O-O). Include SAN disambiguation.' };
+  return { kind: 'error', message: 'That is not a legal move here. Type it like e4, Nf3, O-O or e2e4. If two pieces can go there, say which one, as in Nbd2.' };
 }

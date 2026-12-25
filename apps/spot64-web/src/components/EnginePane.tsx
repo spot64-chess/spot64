@@ -146,7 +146,7 @@ export function EnginePane({ engine, title, fen, onPlay, onPreview, selectedClai
         {explanation.state === 'loading' && <LoadingLine>Explaining the engine lines…</LoadingLine>}
         {explanation.state === 'error' && <p role="alert">{explanation.message}</p>}
         {result && <>
-          <ol className="analysis-line-claims" aria-label="Explanation claims">
+          <ol className="analysis-line-claims" aria-label="Reasons">
             {claims.map(claim => {
               const row = result.lines.findIndex(line => line.line_id === claim.line_id);
               if (row < 0) return null;
@@ -168,7 +168,7 @@ export function EnginePane({ engine, title, fen, onPlay, onPreview, selectedClai
                       }
                     }}>{label}</Button>
                   <ExplanationSentences sentences={claim.sentences} selected={sentence}
-                    label={`Evidence for line ${candidate.rank}`} returnLabel="Return to position" board={board}
+                    label={`Example for line ${candidate.rank}`} returnLabel="Return to position" board={board}
                     onPreview={(moves, evidence, marks) => {
                       example.current = null;
                       onPreview(moves, evidence ? claim : undefined, marks, evidence);

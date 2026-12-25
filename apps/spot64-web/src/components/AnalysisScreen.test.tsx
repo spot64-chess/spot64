@@ -54,9 +54,9 @@ describe('AnalysisScreen', () => {
 
   it('opens a variant board only on request and keeps the standard moves for the way back', async () => {
     render(<AnalysisScreen />);
-    fireEvent.change(screen.getByLabelText('Move (UCI or SAN)'), { target: { value: 'e4' } });
+    fireEvent.change(screen.getByLabelText('Move to play'), { target: { value: 'e4' } });
     fireEvent.click(screen.getByRole('button', { name: 'Make move' }));
-    await waitFor(() => expect(screen.getByLabelText('Move (UCI or SAN)')).toHaveValue(''));
+    await waitFor(() => expect(screen.getByLabelText('Move to play')).toHaveValue(''));
     toolAction('Choose variant');
     const picker = screen.getByLabelText('Variant');
     picker.focus();
@@ -82,9 +82,9 @@ describe('AnalysisScreen', () => {
   it('preserves prior branches and exported PGN when the backend rejects a parseable illegal FEN', async () => {
     render(<AnalysisScreen />);
     const enter = async (move: string) => {
-      fireEvent.change(screen.getByLabelText('Move (UCI or SAN)'), { target: { value: move } });
+      fireEvent.change(screen.getByLabelText('Move to play'), { target: { value: move } });
       fireEvent.click(screen.getByRole('button', { name: 'Make move' }));
-      await waitFor(() => expect(screen.getByLabelText('Move (UCI or SAN)')).toHaveValue(''));
+      await waitFor(() => expect(screen.getByLabelText('Move to play')).toHaveValue(''));
     };
     await enter('e4'); await enter('e5');
     fireEvent.click(screen.getByRole('button', { name: 'First' }));
@@ -98,7 +98,7 @@ describe('AnalysisScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Load FEN' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid FEN');
     fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
-    const variations = within(screen.getByRole('list', { name: 'Retained variations' }));
+    const variations = within(screen.getByRole('list', { name: 'Current moves' }));
     expect(variations.getByRole('button', { name: '1... e5' })).toBeInTheDocument();
     expect(variations.getByRole('button', { name: 'Variation: 1. d4' })).toHaveAttribute('aria-current', 'step');
     expect(screen.getByText('d4: White pawn')).toBeInTheDocument();
@@ -131,7 +131,7 @@ describe('AnalysisScreen', () => {
     await waitFor(() => expect(ApiClient.analyzePosition).toHaveBeenLastCalledWith({ player_id: 'player-1', fen: candidate }));
     expect(screen.getByText('e2: White pawn')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Make move' })).toBeEnabled();
-    fireEvent.change(screen.getByLabelText('Move (UCI or SAN)'), { target: { value: 'e4' } });
+    fireEvent.change(screen.getByLabelText('Move to play'), { target: { value: 'e4' } });
     fireEvent.click(screen.getByRole('button', { name: 'Make move' }));
     const position = new Chess(); position.move('e4');
     await screen.findByText('e4: White pawn');
@@ -184,7 +184,7 @@ describe('AnalysisScreen', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(failure.message);
     fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
     expect(screen.getByText('e2: White pawn')).toBeInTheDocument();
-    expect(screen.getByRole('list', { name: 'Retained variations' })).toHaveTextContent('Initial position');
+    expect(screen.getByRole('list', { name: 'Current moves' })).toHaveTextContent('Initial position');
     expect(screen.queryByText('e7: White pawn')).not.toBeInTheDocument();
   });
 
@@ -204,7 +204,7 @@ describe('AnalysisScreen', () => {
     toolAction('Load position');
     expect(screen.getByLabelText('FEN')).toHaveValue(position.fen());
     fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
-    const variations = within(screen.getByRole('list', { name: 'Retained variations' }));
+    const variations = within(screen.getByRole('list', { name: 'Current moves' }));
     expect(variations.getByRole('button', { name: '1. e4' })).toBeInTheDocument();
     expect(variations.getByRole('button', { name: '1... e5' })).toHaveAttribute('aria-current', 'step');
     expect(variations.queryByRole('button', { name: /Nf3/ })).not.toBeInTheDocument();
@@ -213,16 +213,16 @@ describe('AnalysisScreen', () => {
   it('retains and selects sibling lines, reuses a child move and only replaces the tree on valid FEN load', async () => {
     render(<AnalysisScreen />);
     const enter = async (san: string) => {
-      fireEvent.change(screen.getByLabelText('Move (UCI or SAN)'), { target: { value: san } });
+      fireEvent.change(screen.getByLabelText('Move to play'), { target: { value: san } });
       fireEvent.click(screen.getByRole('button', { name: 'Make move' }));
-      await waitFor(() => expect(screen.getByLabelText('Move (UCI or SAN)')).toHaveValue(''));
+      await waitFor(() => expect(screen.getByLabelText('Move to play')).toHaveValue(''));
     };
     await enter('e4');
     await enter('e5');
     fireEvent.click(screen.getByRole('button', { name: 'First' }));
     await enter('d4');
     await enter('d5');
-    const variations = within(screen.getByRole('list', { name: 'Retained variations' }));
+    const variations = within(screen.getByRole('list', { name: 'Current moves' }));
     expect(variations.getByRole('button', { name: '1... e5' })).toBeInTheDocument();
     expect(variations.getByRole('button', { name: 'Variation: 1... d5' })).toHaveAttribute('aria-current', 'step');
     fireEvent.click(variations.getByRole('button', { name: '1. e4' }));
@@ -250,7 +250,7 @@ describe('AnalysisScreen', () => {
       .mockReturnValueOnce(secondA.promise);
     render(<AnalysisScreen />);
     await waitFor(() => expect(ApiClient.analyzePosition).toHaveBeenCalledTimes(1));
-    fireEvent.change(screen.getByLabelText('Move (UCI or SAN)'), { target: { value: 'e4' } });
+    fireEvent.change(screen.getByLabelText('Move to play'), { target: { value: 'e4' } });
     fireEvent.click(screen.getByRole('button', { name: 'Make move' }));
     await waitFor(() => expect(ApiClient.analyzePosition).toHaveBeenCalledTimes(2));
     const blackFen = vi.mocked(ApiClient.analyzePosition).mock.calls[1][0].fen;
@@ -328,7 +328,7 @@ describe('AnalysisScreen', () => {
     vi.mocked(ApiClient.analyzePosition).mockReturnValueOnce(pending.promise);
     render(<AnalysisScreen />);
     await waitFor(() => expect(ApiClient.analyzePosition).toHaveBeenCalledTimes(1));
-    fireEvent.change(screen.getByLabelText('Move (UCI or SAN)'), { target: { value: 'd4' } });
+    fireEvent.change(screen.getByLabelText('Move to play'), { target: { value: 'd4' } });
     fireEvent.click(screen.getByRole('button', { name: 'Make move' }));
     expect(await screen.findByLabelText('Line 1 evaluation +0.20')).toBeInTheDocument();
     await act(async () => pending.reject(new ApiRequestError('Old search busy', 503)));
@@ -375,7 +375,7 @@ describe('AnalysisScreen', () => {
     render(<AnalysisScreen />);
     expect(screen.getByText('Read board position')).toBeInTheDocument();
     expect(screen.getByText('e2: White pawn')).toBeInTheDocument();
-    const entry = screen.getByLabelText('Move (UCI or SAN)');
+    const entry = screen.getByLabelText('Move to play');
     fireEvent.change(entry, { target: { value: ' E2E4 ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Make move' }));
     toolAction('Load position');
@@ -384,7 +384,7 @@ describe('AnalysisScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Type a move' }));
     const submit = screen.getByRole('button', { name: 'Make move' });
     await waitFor(() => expect(submit).toBeEnabled());
-    fireEvent.change(screen.getByLabelText('Move (UCI or SAN)'), { target: { value: 'e5' } });
+    fireEvent.change(screen.getByLabelText('Move to play'), { target: { value: 'e5' } });
     fireEvent.click(submit);
     await waitFor(() => expect(openMove()).toHaveAccessibleName('1... e5'));
     expect(screen.getByText('e4: White pawn')).toBeInTheDocument();
@@ -397,7 +397,7 @@ describe('AnalysisScreen', () => {
     fireEvent.change(screen.getByLabelText('FEN'), { target: { value: '7k/4P3/8/8/8/8/8/K7 w - - 0 1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Load FEN' }));
     await screen.findByText('New position. White to move.');
-    fireEvent.change(screen.getByLabelText('Move (UCI or SAN)'), { target: { value: 'e7e8' } });
+    fireEvent.change(screen.getByLabelText('Move to play'), { target: { value: 'e7e8' } });
     fireEvent.click(screen.getByRole('button', { name: 'Make move' }));
     expect(screen.getByRole('group', { name: 'Choose promotion piece' })).toBeInTheDocument();
     expect(screen.getByText('e7: White pawn')).toBeInTheDocument();
@@ -462,12 +462,12 @@ describe('AnalysisScreen', () => {
 
   const enterMoves = async (...moves: string[]) => {
     for (const move of moves) {
-      fireEvent.change(screen.getByLabelText('Move (UCI or SAN)'), { target: { value: move } });
+      fireEvent.change(screen.getByLabelText('Move to play'), { target: { value: move } });
       fireEvent.click(screen.getByRole('button', { name: 'Make move' }));
-      await waitFor(() => expect(screen.getByLabelText('Move (UCI or SAN)')).toHaveValue(''));
+      await waitFor(() => expect(screen.getByLabelText('Move to play')).toHaveValue(''));
     }
   };
-  const openMove = () => within(screen.getByRole('list', { name: 'Retained variations' })).getAllByRole('button')
+  const openMove = () => within(screen.getByRole('list', { name: 'Current moves' })).getAllByRole('button')
     .find(button => button.getAttribute('aria-current') === 'step')!;
   const press = (key: string, target: Element = document.body) => fireEvent.keyDown(target, { key });
 
@@ -505,7 +505,7 @@ describe('AnalysisScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Good move' }));
     fireEvent.change(screen.getByLabelText('Comment on this move'), { target: { value: 'Takes the centre.' } });
     expect(openMove()).toHaveAccessibleName('1. e4!');
-    expect(screen.getByRole('list', { name: 'Retained variations' })).toHaveTextContent('Takes the centre.');
+    expect(screen.getByRole('list', { name: 'Current moves' })).toHaveTextContent('Takes the centre.');
     await act(() => new Promise(resolve => setTimeout(resolve, 250)));
     expect(ApiClient.analyzePosition).toHaveBeenCalledTimes(searches);
   });
@@ -568,7 +568,7 @@ describe('AnalysisScreen', () => {
     first.unmount();
     const second = render(<AnalysisScreen />);
     expect(openMove()).toHaveAccessibleName('1... e5!');
-    expect(within(screen.getByRole('list', { name: 'Retained variations' })).getByRole('button', { name: '1. e4' })).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Current moves' })).getByRole('button', { name: '1. e4' })).toBeInTheDocument();
     second.unmount();
     clearStoredAnalysis();
     render(<AnalysisScreen />);
@@ -676,7 +676,7 @@ describe('AnalysisScreen', () => {
       vi.mocked(ApiClient.explainPosition).mockResolvedValue(explained);
       render(<AnalysisScreen />);
       fireEvent.click(await screen.findByRole('button', { name: 'Explain lines' }));
-      const claims = within(await screen.findByRole('list', { name: 'Explanation claims' }));
+      const claims = within(await screen.findByRole('list', { name: 'Reasons' }));
       expect(ApiClient.explainPosition).toHaveBeenCalledWith({ player_id: 'player-1', fen: startFen }, expect.any(AbortSignal));
       // The board shows exactly the explained lines.
       expect(screen.getByLabelText('Line 2 evaluation +0.30')).toBeInTheDocument();
@@ -716,7 +716,7 @@ describe('AnalysisScreen', () => {
       });
       render(<AnalysisScreen />);
       fireEvent.click(await screen.findByRole('button', { name: 'Explain lines' }));
-      const claims = await screen.findByRole('list', { name: 'Explanation claims' });
+      const claims = await screen.findByRole('list', { name: 'Reasons' });
       const row = within(claims).getAllByRole('listitem')[1];
       expect([...row.querySelectorAll('.sentence-evidence__text')].map(node => node.textContent).join(' ')).toBe(text);
       expect(within(row).getByText('Two knights on each side.')).toBeVisible();
@@ -730,13 +730,13 @@ describe('AnalysisScreen', () => {
         disclosure.focus();
         fireEvent.click(disclosure);
         act(() => { vi.advanceTimersByTime(PLAYBACK_START_MS + PLAYBACK_STEP_MS); });
-        expect(within(row).getByRole('group', { name: 'Example: Evidence for line 2' }))
+        expect(within(row).getByRole('group', { name: 'Example: Example for line 2' }))
           .toHaveTextContent('Start of the example. Move 0 of 2.');
       } finally { vi.useRealTimers(); }
       expect(disclosure).toHaveFocus();
       expect(disclosure).toHaveAttribute('aria-expanded', 'true');
       expect(document.getElementById(disclosure.getAttribute('aria-controls')!)).toHaveTextContent('d4 Nf6');
-      const clip = within(row).getByRole('group', { name: 'Example: Evidence for line 2' });
+      const clip = within(row).getByRole('group', { name: 'Example: Example for line 2' });
       fireEvent.click(within(clip).getByRole('button', { name: 'Next move' }));
       expect(clip).toHaveTextContent('Move 1 of 2: d4.');
       expect(screen.getByText('d4: White pawn')).toBeInTheDocument();
@@ -752,7 +752,7 @@ describe('AnalysisScreen', () => {
       fireEvent.click(disclosure);
       fireEvent.click(within(row).getByRole('button', { name: 'Play example' }));
       fireEvent.click(screen.getByRole('button', { name: 'Play line 1 to 1. e4' }));
-      expect(screen.queryByRole('group', { name: 'Example: Evidence for line 2' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: 'Example: Example for line 2' })).not.toBeInTheDocument();
       expect(openMove()).toHaveAccessibleName('1. e4');
     });
 
@@ -782,11 +782,11 @@ describe('AnalysisScreen', () => {
       vi.mocked(ApiClient.explainPosition).mockReturnValue(pending.promise);
       render(<AnalysisScreen />);
       fireEvent.click(await screen.findByRole('button', { name: 'Explain lines' }));
-      fireEvent.change(screen.getByLabelText('Move (UCI or SAN)'), { target: { value: 'e4' } });
+      fireEvent.change(screen.getByLabelText('Move to play'), { target: { value: 'e4' } });
       fireEvent.click(screen.getByRole('button', { name: 'Make move' }));
       await act(async () => { pending.resolve(explained); await pending.promise; });
       await screen.findByRole('button', { name: 'Explain lines' });
-      expect(screen.queryByRole('list', { name: 'Explanation claims' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('list', { name: 'Reasons' })).not.toBeInTheDocument();
     });
 
     it('aborts the running explanation when the position changes and shows nothing for it', async () => {
@@ -801,13 +801,13 @@ describe('AnalysisScreen', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Explain lines' }));
       await waitFor(() => expect(signal).toBeDefined());
       expect(signal?.aborted).toBe(false);
-      fireEvent.change(screen.getByLabelText('Move (UCI or SAN)'), { target: { value: 'e4' } });
+      fireEvent.change(screen.getByLabelText('Move to play'), { target: { value: 'e4' } });
       fireEvent.click(screen.getByRole('button', { name: 'Make move' }));
       expect(signal?.aborted).toBe(true);
       await screen.findByRole('button', { name: 'Explain lines' });
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       expect(screen.queryByText('Explaining the engine lines…')).not.toBeInTheDocument();
-      expect(screen.queryByRole('list', { name: 'Explanation claims' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('list', { name: 'Reasons' })).not.toBeInTheDocument();
     });
 
     it('aborts the running explanation when the board unmounts', async () => {

@@ -103,7 +103,7 @@ test('a saved lesson example and an Explain lines example take turns after retry
   const engine = page.getByTestId('multipv-lines');
   await engine.getByRole('switch', { name: 'Engine' }).click();
   await engine.getByRole('button', { name: 'Explain lines' }).click({ timeout: 60_000 });
-  const claim = page.getByRole('list', { name: 'Explanation claims' }).getByRole('button', { name: /^Line \d/ }).first();
+  const claim = page.getByRole('list', { name: 'Reasons' }).getByRole('button', { name: /^Line \d/ }).first();
   await expect(claim).toBeVisible({ timeout: 60_000 });
   const line = page.getByRole('group', { name: /^Example: Line \d/ }).first();
   const lesson = page.getByTestId('mistake');

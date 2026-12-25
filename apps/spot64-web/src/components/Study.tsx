@@ -10,7 +10,7 @@ export interface Figure {
 }
 
 /** The few numbers that matter on a screen, in one row. */
-export function FeltPlate({ figures, label }: { figures: Figure[]; label: string }) {
+export function FigureStrip({ figures, label }: { figures: Figure[]; label: string }) {
   return <dl className="stats-strip" aria-label={label}>
     {figures.map(figure => <div key={figure.label}>
       <dt>{figure.label}</dt>

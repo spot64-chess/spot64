@@ -1,5 +1,5 @@
 import type { BotResultsSample, StrengthRead } from '../api/types';
-import { FeltPlate, LongList, Rules } from './Study';
+import { FigureStrip, LongList, Rules } from './Study';
 import { puzzleRatingText } from './puzzleRating';
 import './Strength.css';
 
@@ -33,7 +33,7 @@ function cohortTitle(cohort: Cohort): string {
 export function StrengthSummary({ strength, forCoach = false }: { strength: StrengthRead; forCoach?: boolean }) {
   const botGames = strength.bot_cohorts.reduce((total, cohort) => total + cohort.sample_size, 0);
   return <div className="strength-summary">
-    <FeltPlate label="Ratings in figures" figures={[
+    <FigureStrip label="Ratings in figures" figures={[
       { label: 'Puzzle rating', value: puzzleRatingText(strength.puzzle_rating, strength.puzzle_rated_count, strength.puzzle_provisional) },
       { label: 'Games against the bot', value: botGames || 'Not enough games yet' },
     ]} />

@@ -4,7 +4,7 @@ import { ErrorNotice } from './ErrorNotice';
 import { Icon, ICON_NAMES } from './Icon';
 import { BoardWithPanel, CardRow, Column } from './Layout';
 import { Button, Dialog, EmptyState, Field, ListRow, LoadingLine, Panel, ProgressBar, SegmentedControl, SettingRow, StatusLine } from './Primitives';
-import { FeltPlate, LongList, MeterTable, Rules } from './Study';
+import { FigureStrip, LongList, MeterTable, Rules } from './Study';
 import './StyleGuideScreen.css';
 
 const COLOURS: [title: string, tokens: string[]][] = [
@@ -118,7 +118,7 @@ export function StyleGuideScreen() {
       </Panel>
 
       <Panel title="Study">
-        <FeltPlate label="Figures" figures={[{ label: 'Accuracy', value: '86%' }, { label: 'Puzzle rating', value: '1,512', note: 'after 25 puzzles' }]} />
+        <FigureStrip label="Figures" figures={[{ label: 'Accuracy', value: '86%' }, { label: 'Puzzle rating', value: '1,512', note: 'after 25 puzzles' }]} />
         <MeterTable caption="Accuracy by phase" columns={['Phase', 'Accuracy', 'Moves']} rows={[
           { label: 'Opening', share: .93, value: '93%', sample: '30 of 40' }, { label: 'Endgame', share: null, value: 'Not enough games yet' }]} />
         <LongList items={['Fork', 'Pin', 'Skewer']} noun="skills" limit={2}>{shown => <ul>{shown.map(skill => <li key={skill}>{skill}</li>)}</ul>}</LongList>

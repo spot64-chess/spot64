@@ -63,7 +63,7 @@ try {
       await page.getByTestId('coach-mode-toggle').uncheck();
       await page.getByTestId('start-btn').click();
       await expect(page.getByTestId('chessground-board')).toBeVisible();
-      const move = page.getByRole('textbox', { name: 'Move (UCI or SAN)', exact: true });
+      const move = page.getByRole('textbox', { name: 'Move to play', exact: true });
       await expect(move).toBeEnabled();
       await move.fill('e2e4');
       await page.getByRole('button', { name: 'Make move', exact: true }).click();
@@ -90,7 +90,7 @@ try {
       await page.getByRole('button', { name: 'Start daily', exact: true }).click();
       await expect(page.getByTestId('puzzle-board')).toBeVisible();
       await capture('puzzles');
-      const puzzleMove = page.getByRole('textbox', { name: 'Move (UCI or SAN)', exact: true });
+      const puzzleMove = page.getByRole('textbox', { name: 'Move to play', exact: true });
       for (const continuation of ['e7e5', 'b8c6']) {
         await expect(puzzleMove).toBeEnabled();
         await puzzleMove.fill(continuation);

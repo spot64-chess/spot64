@@ -51,7 +51,7 @@ export function PlayHealth({ playerId, sessionId, fen, previousFen, learner, lea
     <label><input type="checkbox" checked={shown} data-testid="play-health-setting" onChange={event => {
       setShown(event.target.checked);
       setSaveError(!savePlayHealth(event.target.checked));
-    }} /> Show health meters</label>
+    }} /> Show position meters</label>
     <label><input type="checkbox" checked={counted} data-testid="play-health-counts" onChange={event => {
       setCounted(event.target.checked);
       setSaveError(!savePlayHealthCounts(event.target.checked));

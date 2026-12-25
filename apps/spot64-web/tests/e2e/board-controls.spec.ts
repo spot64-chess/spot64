@@ -65,7 +65,7 @@ for (const outcome of ['legal', 'illegal', 'cancelled'] as const) {
     await expect(board).toHaveClass(/orientation-black/);
     await page.getByRole('button', { name: 'Board help' }).click();
     await page.getByText('Read board position', { exact: true }).click();
-    await expect(page.getByText(/Board viewed from Black/)).toBeVisible();
+    await expect(page.getByText(/Seen from Black’s side/)).toBeVisible();
     await movePiece(page, board, 'e2', 'e4');
     await expect.poll(() => submitted).toEqual(['e2e4']);
     await movePiece(page, board, outcome === 'illegal' ? 'e4' : 'g1', outcome === 'illegal' ? 'd5' : 'f3');
@@ -94,7 +94,7 @@ test('Analysis and Review drawing and flip preserve the readable selected positi
   await page.getByRole('button', { name: 'Board help' }).click();
   await page.getByText('Read board position', { exact: true }).click();
   await expect(page.getByRole('list', { name: 'Pieces by square' })).toContainText('e2: White pawn');
-  await expect(page.getByText(/Board viewed from Black/)).toBeVisible();
+  await expect(page.getByText(/Seen from Black’s side/)).toBeVisible();
   const gameId = '00000000-0000-0000-0000-000000000001';
   await page.route(`**/v1/games/${gameId}/review`, route => route.fulfill({ json: makeGameReview({ game_id: gameId }) }));
   await page.route(`**/v1/games/${gameId}/analysis-status`, route => route.fulfill({ json: { status: 'completed' } }));
@@ -184,7 +184,7 @@ test('Puzzle drawings and flip do not submit attempts or enable premoves', async
   await expect(board).toHaveClass(/orientation-white/);
   await page.getByRole('button', { name: 'Board help' }).click();
   await page.getByText('Read board position', { exact: true }).click();
-  await expect(page.getByText(/Board viewed from White/)).toBeVisible();
+  await expect(page.getByText(/Seen from White’s side/)).toBeVisible();
   await expect(page.getByRole('list', { name: 'Pieces by square' })).toContainText('e4: White pawn');
   expect(attempts).toBe(0);
   await expect(page.getByRole('button', { name: 'Cancel premove' })).toHaveCount(0);

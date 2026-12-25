@@ -15,7 +15,7 @@ export function PlayResult({ session, resigned, conversionRefreshFailed,
   useEffect(() => { result.current?.focus(); }, [session.id]);
   return <div data-testid="game-result" className="play-result">
     <div ref={result} tabIndex={-1} className="play-result__text" role="status">
-    {session.sparring ? <section aria-label="Conversion result">
+    {session.sparring ? <section aria-label="Win practice">
       {conversionRefreshFailed && <Button type="button" onClick={() => void refreshConversionResult(session.id)}>Show result</Button>}
       {!conversionRefreshing && !conversionRefreshFailed && <p>{session.sparring.outcome === 'win' ? 'You win.'
         : session.sparring.outcome === 'draw' ? 'Draw.' : session.sparring.outcome === 'loss' ? 'You lose.' : 'Result unavailable.'}</p>}

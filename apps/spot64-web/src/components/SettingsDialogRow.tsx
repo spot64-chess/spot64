@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, Dialog, SettingRow } from './Primitives';
 
 /** Opens a Settings choice without growing or moving the list of settings. */
-export function SettingsDialogRow({ id, title, note, action, actionLabel, children, className }: {
+export function SettingsDialogRow({ id, title, note, action, actionLabel, children, className, onClose }: {
   id: string;
   title: string;
   note?: ReactNode;
@@ -10,6 +10,7 @@ export function SettingsDialogRow({ id, title, note, action, actionLabel, childr
   actionLabel?: string;
   children: ReactNode;
   className?: string;
+  onClose?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -26,6 +27,6 @@ export function SettingsDialogRow({ id, title, note, action, actionLabel, childr
       setOpen(true);
     }}>{action}</Button>
   }>
-    {open ? <Dialog open title={title} className="settings-dialog" onClose={() => setOpen(false)}>{children}</Dialog> : null}
+    {open ? <Dialog open title={title} className="settings-dialog" onClose={() => { setOpen(false); onClose?.(); }}>{children}</Dialog> : null}
   </SettingRow>;
 }

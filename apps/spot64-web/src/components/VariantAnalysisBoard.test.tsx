@@ -25,7 +25,7 @@ describe('VariantAnalysisBoard', () => {
   afterEach(() => { vi.restoreAllMocks(); });
 
   const enter = (uci: string) => {
-    fireEvent.change(screen.getByLabelText('Move (UCI)'), { target: { value: uci } });
+    fireEvent.change(screen.getByLabelText('Squares'), { target: { value: uci } });
     fireEvent.click(screen.getByRole('button', { name: 'Play move' }));
   };
 

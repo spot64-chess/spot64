@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator } from '@playwright/test';
 import { boardTool, checkFen, reviewBoardStatus } from './game-analysis';
 import { movePiece } from './board';
 import { prepareToday } from './today';
@@ -24,7 +24,7 @@ test('the arrow keys walk the line and its variation, and the panes start with t
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/analysis');
   await movePiece(page, page.locator('.cg-wrap'), 'e2', 'e4');
-  const sheet = page.getByRole('list', { name: 'Retained variations' });
+  const sheet = page.getByRole('list', { name: 'Current moves' });
   const open = sheet.locator('[aria-current="step"]');
   await expect(open).toHaveAccessibleName('1. e4');
   await page.keyboard.press('Home');
@@ -79,16 +79,19 @@ test('twenty moves stay readable beside the board with Annotate and Explain line
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/analysis');
   await page.getByRole('button', { name: 'Type a move' }).click();
-  const entry = page.getByLabel('Move (UCI or SAN)');
+  const entry = page.getByLabel('Move to play');
   for (const move of ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4', 'Nf6', 'O-O', 'Be7', 'Re1', 'b5', 'Bb3', 'd6', 'c3', 'O-O', 'h3', 'Nb8', 'd4', 'Nbd7']) {
     await entry.fill(move);
     await entry.press('Enter');
     await expect(entry).toHaveValue('');
   }
   await page.getByText('Annotate', { exact: true }).click();
-  await page.getByRole('button', { name: /^Explain lines/ }).click();
-  await expect(page.getByRole('list', { name: 'Explanation claims' }).getByRole('listitem')).toHaveCount(4);
-  const sheet = page.getByRole('list', { name: 'Retained variations' });
+  const middle = async (locator: Locator) => { const box = (await locator.boundingBox())!; return box.y + box.height / 2; };
+  const explain = page.getByRole('button', { name: /^Explain lines/ });
+  expect(Math.abs(await middle(page.getByRole('switch', { name: 'Engine' })) - await middle(explain))).toBeLessThanOrEqual(1);
+  await explain.click();
+  await expect(page.getByRole('list', { name: 'Reasons' }).getByRole('listitem')).toHaveCount(4);
+  const sheet = page.getByRole('list', { name: 'Current moves' });
   expect((await sheet.boundingBox())!.height).toBeGreaterThanOrEqual(120);
   for (const name of ['1. e4', '10... Nbd7']) await expect(sheet.getByRole('button', { name, exact: true })).toBeInViewport();
 });
@@ -97,7 +100,7 @@ test('the analysis stays after visiting another page and after a reload', async 
   await page.goto('/analysis');
   await movePiece(page, page.locator('.cg-wrap'), 'e2', 'e4');
   await movePiece(page, page.locator('.cg-wrap'), 'e7', 'e5');
-  const open = page.getByRole('list', { name: 'Retained variations' }).locator('[aria-current="step"]');
+  const open = page.getByRole('list', { name: 'Current moves' }).locator('[aria-current="step"]');
   await expect(open).toHaveAccessibleName('1... e5');
   await page.getByRole('main').getByRole('link', { name: 'Review', exact: true }).click();
   await page.getByRole('link', { name: 'Analyse a position' }).click();
@@ -165,7 +168,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     await page.goto('/analysis');
     await movePiece(page, page.locator('.cg-wrap'), 'e2', 'e4');
-    const open = page.getByRole('list', { name: 'Retained variations' }).locator('[aria-current="step"]');
+    const open = page.getByRole('list', { name: 'Current moves' }).locator('[aria-current="step"]');
     const readable = async (name: string) => {
       await expect(open).toHaveAccessibleName(name);
       await expect.poll(() => open.evaluate(button => {
@@ -342,7 +345,7 @@ test('shows three White-perspective engine lines and commits a clicked PV prefix
   const game = new Chess();
   game.move('Nf3'); game.move('d5'); game.move('g3');
   await checkFen(page, game.fen());
-  await expect(page.getByRole('list', { name: 'Retained variations' }).getByRole('button', { name: '2. g3' })).toHaveAttribute('aria-current', 'step');
+  await expect(page.getByRole('list', { name: 'Current moves' }).getByRole('button', { name: '2. g3' })).toHaveAttribute('aria-current', 'step');
   await expect(engine.getByLabel('Line 1 evaluation +0.25')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
@@ -367,7 +370,7 @@ test('retains sibling lines and downloads setup PGN with black-to-move variation
     'rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 18',
   );
   await movePiece(page, page.locator('.cg-wrap'), 'b1', 'c3');
-  const variations = page.getByRole('list', { name: 'Retained variations' });
+  const variations = page.getByRole('list', { name: 'Current moves' });
   await expect(variations.getByRole('button', { name: '18. Nf3' })).toBeVisible();
   await expect(variations.getByRole('button', { name: 'Variation: 18. Nc3' })).toHaveAttribute('aria-current', 'step');
   await variations.getByRole('button', { name: '17... e5' }).click();
@@ -450,7 +453,7 @@ test('explains the engine lines and highlights the moves a claim cites', async (
   await page.goto('/analysis');
   const engine = page.getByTestId('multipv-lines');
   await engine.getByRole('button', { name: 'Explain lines' }).click();
-  const claims = page.getByRole('list', { name: 'Explanation claims' });
+  const claims = page.getByRole('list', { name: 'Reasons' });
   await expect(claims.getByRole('listitem')).toHaveCount(explanation.claims.length);
   expect(requested).toEqual({ player_id: expect.any(String), fen: new Chess().fen() });
   await expect(engine.getByLabel('Line 2 evaluation +0.35')).toBeVisible();
@@ -496,7 +499,7 @@ for (const viewport of [{ width: 1919, height: 1024 }, { width: 320, height: 640
     const engine = page.getByTestId('multipv-lines');
     await engine.getByRole('switch', { name: 'Engine' }).click();
     await engine.getByRole('button', { name: 'Explain lines' }).click();
-    const rows = page.getByRole('list', { name: 'Explanation claims' }).locator('.analysis-line-claim');
+    const rows = page.getByRole('list', { name: 'Reasons' }).locator('.analysis-line-claim');
     await expect(rows).toHaveCount(explanation.claims.length);
     const placed = await rows.evaluateAll(items => items.map(item => {
       const [label, text] = [...item.children] as HTMLElement[];
@@ -521,18 +524,18 @@ for (const [device, viewport] of [
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/analysis');
     await page.getByRole('button', { name: 'Explain lines' }).click();
-    const first = page.getByRole('list', { name: 'Explanation claims' }).getByRole('listitem').first();
+    const first = page.getByRole('list', { name: 'Reasons' }).getByRole('listitem').first();
     const evidence = first.getByRole('button', { name: 'Show on the board' });
     await evidence.press('Enter');
     const hide = first.getByRole('button', { name: 'Hide on the board' });
     await expect(hide).toBeFocused();
-    const clip = first.getByRole('group', { name: 'Example: Evidence for line 1' });
+    const clip = first.getByRole('group', { name: 'Example: Example for line 1' });
     await expect(clip.getByRole('status')).toHaveText('Start of the example. Move 0 of 1.');
     await expect(clip.getByRole('button', { name: 'Play example' })).toHaveCount(0);
     if (device === 'phone') await expect(clip.locator('.line-playback__bar')).toHaveCSS('position', 'fixed');
     await clip.getByRole('button', { name: 'Next move' }).click();
     await expect(clip.getByRole('status')).toHaveText('Move 1 of 1: e4.');
-    const selected = page.getByRole('list', { name: 'Retained variations' }).locator('[aria-current="step"]');
+    const selected = page.getByRole('list', { name: 'Current moves' }).locator('[aria-current="step"]');
     await expect(selected).toHaveText('Initial position');
     await clip.getByRole('button', { name: 'Return to position' }).click();
     await expect(evidence).toBeFocused();

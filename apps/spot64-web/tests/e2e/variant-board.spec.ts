@@ -45,7 +45,7 @@ test('a pointer move while the next variant position loads is not played', async
   const status = page.getByTestId('variant-position-status');
   await expect(status).toHaveText('White to move.');
 
-  const field = page.getByLabel('Move (UCI)', { exact: true });
+  const field = page.getByLabel('Squares', { exact: true });
   await field.fill('e2e4');
   await field.press('Enter');
   await expect.poll(() => requested).toContainEqual(['e2e4']);

@@ -925,7 +925,7 @@ describe('PlayScreen', () => {
       render(<PlayScreen initialSession={assistanceSession} />);
       openTools();
       await waitFor(() => expect(ApiClient.recordHealthHint).toHaveBeenCalledTimes(1));
-      fireEvent.change(screen.getByRole('combobox', { name: 'Add candidate move' }), { target: { value: 'e2e4' } });
+      fireEvent.change(screen.getByRole('combobox', { name: 'Add a move to check' }), { target: { value: 'e2e4' } });
       fireEvent.click(screen.getByRole('button', { name: 'Check moves' }));
       await screen.findByRole('button', { name: 'Play e4' });
       await act(async () => health.resolve(hint));
@@ -942,7 +942,7 @@ describe('PlayScreen', () => {
       vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue(playMove({ opponent_move: 'e7e5', status: 'active' }));
       render(<PlayScreen initialSession={assistanceSession} />);
       openTools();
-      fireEvent.change(screen.getByRole('combobox', { name: 'Add candidate move' }), { target: { value: 'e2e4' } });
+      fireEvent.change(screen.getByRole('combobox', { name: 'Add a move to check' }), { target: { value: 'e2e4' } });
       fireEvent.click(screen.getByRole('button', { name: 'Check moves' }));
       await screen.findByRole('button', { name: 'Play e4' });
       fireEvent.click(screen.getByTestId('play-health-counts'));
@@ -981,7 +981,7 @@ describe('PlayScreen', () => {
     render(<PlayScreen initialSession={timedSession} />);
     await waitFor(() => expect(screen.getByTestId('chessground-board')).toHaveAttribute('aria-busy', 'false'));
     openTools();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Add candidate move' }), { target: { value: 'e2e4' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Add a move to check' }), { target: { value: 'e2e4' } });
     fireEvent.click(screen.getByRole('button', { name: 'Check moves' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Play e4' }));
     await waitFor(() => expect(ApiClient.makePlaySessionMove).toHaveBeenCalledWith('timed-session', {
@@ -1009,7 +1009,7 @@ describe('PlayScreen', () => {
     render(<PlayScreen initialSession={initial} />);
     await act(async () => {});
     openTools();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Add candidate move' }), { target: { value: 'e2e4' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Add a move to check' }), { target: { value: 'e2e4' } });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Check moves' })); });
     fireEvent.click(screen.getByRole('button', { name: 'Play e4' }));
     expect(ApiClient.makePlaySessionMove).toHaveBeenCalledExactlyOnceWith(timedSession.id, {
@@ -1054,7 +1054,7 @@ describe('PlayScreen', () => {
     await waitFor(() => expect(screen.getByTestId('chessground-board')).toHaveAttribute('aria-busy', 'false'));
     if (protectedMove) {
       openTools();
-      fireEvent.change(screen.getByRole('combobox', { name: 'Add candidate move' }), { target: { value: 'e2e4' } });
+      fireEvent.change(screen.getByRole('combobox', { name: 'Add a move to check' }), { target: { value: 'e2e4' } });
       fireEvent.click(screen.getByRole('button', { name: 'Check moves' }));
       fireEvent.click(await screen.findByRole('button', { name: 'Play e4' }));
     } else await act(async () => { getRegisteredMoveHandler()('e2', 'e4'); });
@@ -1103,7 +1103,7 @@ describe('PlayScreen', () => {
     await waitFor(() => expect(screen.getByTestId('chessground-board')).toHaveAttribute('aria-busy', 'false'));
     if (protectedMove) {
       openTools();
-      fireEvent.change(screen.getByRole('combobox', { name: 'Add candidate move' }), { target: { value: 'e2e4' } });
+      fireEvent.change(screen.getByRole('combobox', { name: 'Add a move to check' }), { target: { value: 'e2e4' } });
       fireEvent.click(screen.getByRole('button', { name: 'Check moves' }));
       fireEvent.click(await screen.findByRole('button', { name: 'Play e4' }));
     } else await act(async () => { getRegisteredMoveHandler()('e2', 'e4'); });
@@ -1146,7 +1146,7 @@ describe('PlayScreen', () => {
     await act(async () => {});
     if (protectedMove) {
       openTools();
-      fireEvent.change(screen.getByRole('combobox', { name: 'Add candidate move' }), { target: { value: 'e2e4' } });
+      fireEvent.change(screen.getByRole('combobox', { name: 'Add a move to check' }), { target: { value: 'e2e4' } });
       fireEvent.click(screen.getByRole('button', { name: 'Check moves' }));
       fireEvent.click(await screen.findByRole('button', { name: 'Play e4' }));
     } else await act(async () => { getRegisteredMoveHandler()('e2', 'e4'); });
@@ -1264,7 +1264,7 @@ describe('PlayScreen', () => {
     expect(ApiClient.getPlaySession).toHaveBeenLastCalledWith('convert-1');
     expect(screen.getByRole('button', { name: 'Retry position' })).toBeDisabled();
     await act(async () => { terminal.resolve(ended); });
-    const result = screen.getByRole('region', { name: 'Conversion result' });
+    const result = screen.getByRole('region', { name: 'Win practice' });
     expect(result).toHaveTextContent('Draw.');
     expect(result).not.toHaveTextContent('Game ended.');
     fireEvent.change(screen.getByRole('combobox', { name: 'Bot level' }), { target: { value: '8' } });
@@ -1281,7 +1281,7 @@ describe('PlayScreen', () => {
     expect(ApiClient.createPlayer).not.toHaveBeenCalled();
     expect(ApiClient.createGame).not.toHaveBeenCalled();
     expect(screen.queryByTestId('start-btn')).not.toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Conversion result' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Win practice' })).not.toBeInTheDocument();
     await waitFor(() => expect(chessgroundMock.set).toHaveBeenLastCalledWith(expect.objectContaining({ orientation: 'black',
       fen: '7k/8/8/8/8/r7/7K/8 b - - 1 1', movable: expect.objectContaining({ color: 'black' }) })));
     expect(localStorage.getItem('spot64_active_play_session_id')).toBe('convert-2');
@@ -1290,7 +1290,7 @@ describe('PlayScreen', () => {
       ...fresh.sparring!, result: '0-1', outcome: 'win', completed_at: '2026-11-19T11:00:00Z', next_review_at: '2026-11-22T11:00:00Z',
     } });
     await act(async () => { await getRegisteredMoveHandler()('a3', 'a1'); });
-    await waitFor(() => expect(screen.getByRole('region', { name: 'Conversion result' })).toHaveTextContent('You win.'));
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Win practice' })).toHaveTextContent('You win.'));
     expect(screen.queryByRole('button', { name: 'Retry position' })).not.toBeInTheDocument();
   });
 
@@ -1314,7 +1314,7 @@ describe('PlayScreen', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Resign' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Resign' }));
     fireEvent.click(screen.getByRole('button', { name: 'Resign game' }));
-    const result = await screen.findByRole('region', { name: 'Conversion result' });
+    const result = await screen.findByRole('region', { name: 'Win practice' });
     await waitFor(() => expect(result).toHaveTextContent('You lose.'));
     expect(within(result).getByRole('button', { name: 'Retry position' })).toBeEnabled();
     expect(result).not.toHaveTextContent('You resign. The bot wins.');
@@ -1379,7 +1379,7 @@ describe('PlayScreen', () => {
         orientation: 'white', fen: '7k/6Q1/5K2/8/8/8/8/8 b - - 1 1',
         movable: expect.objectContaining({ color: undefined }),
       })));
-      const result = screen.getByRole('region', { name: 'Conversion result' });
+      const result = screen.getByRole('region', { name: 'Win practice' });
       await waitFor(() => expect(result).toHaveTextContent('You win.'));
       if (verification === 'historical') {
         expect(result).toHaveTextContent('Win again to count this position in your practice.');
@@ -1457,7 +1457,7 @@ describe('PlayScreen', () => {
     vi.mocked(ApiClient.makePlaySessionMove).mockReturnValueOnce(commit.promise);
     render(<PlayScreen initialSession={assistanceSession} />);
     openTools();
-    const choose = screen.getByRole('combobox', { name: 'Add candidate move' });
+    const choose = screen.getByRole('combobox', { name: 'Add a move to check' });
     for (const move of ['e2e4', 'd2d4', 'g1f3']) fireEvent.change(choose, { target: { value: move } });
     expect(choose).toBeDisabled();
     expect(screen.queryByRole('option', { name: 'e4' })).not.toBeInTheDocument();
@@ -1477,7 +1477,7 @@ describe('PlayScreen', () => {
       player_id: 'test-player', fen: startingFen, mode: 'candidates', moves: ['e2e4', 'd2d4', 'g1f3'],
     });
     expect(screen.getByTestId('chessground-board-san-move-list')).toBeEmptyDOMElement();
-    const grades = screen.getByRole('list', { name: 'Candidate grades' });
+    const grades = screen.getByRole('list', { name: 'Checked moves' });
     expect(grades).toHaveTextContent('1. e4: good move');
     expect(grades).toHaveTextContent('1. d4: inaccuracy');
     expect(grades).toHaveTextContent('1. Nf3: mistake');
@@ -1505,7 +1505,7 @@ describe('PlayScreen', () => {
     }
     expect(screen.getByTestId('chessground-board-san-move-list')).toHaveTextContent('d4');
     expect(screen.getByTestId('chessground-board-san-move-list')).toHaveTextContent('d5');
-    expect(screen.queryByRole('list', { name: 'Candidate grades' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Checked moves' })).not.toBeInTheDocument();
     expect(queueMove).not.toHaveBeenCalled();
   });
 
@@ -1646,7 +1646,7 @@ describe('PlayScreen', () => {
     vi.mocked(ApiClient.makePlaySessionMove).mockResolvedValue(playMove({ opponent_move: 'e7e5', status: 'active' }));
     render(<PlayScreen initialSession={assistanceSession} />);
     openTools();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Add candidate move' }), { target: { value: 'e2e4' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Add a move to check' }), { target: { value: 'e2e4' } });
     fireEvent.click(screen.getByRole('button', { name: 'Check moves' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel check' }));
     await act(async () => getRegisteredMoveHandler()('e2', 'e4'));
@@ -1654,7 +1654,7 @@ describe('PlayScreen', () => {
     await act(async () => grading.resolve({
       ...blunderVerdict, mode: 'candidates', assistance_modes: ['candidates'],
     }));
-    expect(screen.queryByRole('list', { name: 'Candidate grades' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Checked moves' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Play e4' })).not.toBeInTheDocument();
     expect(ApiClient.makePlaySessionMove).toHaveBeenCalledExactlyOnceWith('assisted-game', { move: 'e2e4' });
   });
@@ -1761,7 +1761,7 @@ describe('PlayScreen', () => {
     await act(async () => getRegisteredMoveHandler()('e2', 'e4'));
     await waitFor(showsRepeated);
     openTools();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Add candidate move' }), { target: { value: 'g1f3' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Add a move to check' }), { target: { value: 'g1f3' } });
     fireEvent.click(screen.getByRole('button', { name: 'Check moves' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel check' }));
     fireEvent.click(screen.getByTestId('takeback-btn'));
@@ -2127,7 +2127,7 @@ describe('PlayScreen', () => {
 
     it('steps through the moves with the arrow keys, and the board is read-only there', async () => {
       await open();
-      const field = screen.getByRole('textbox', { name: 'Move (UCI or SAN)' });
+      const field = screen.getByRole('textbox', { name: 'Move to play' });
       expect(current()).toBe('2... Nc6');
       expect(field).not.toHaveAttribute('readonly');
       key('ArrowLeft');
@@ -2185,7 +2185,7 @@ describe('PlayScreen', () => {
     it('turns candidate assistance off and hides the grades on an earlier position', async () => {
       await open();
       openTools();
-      const add = screen.getByRole('combobox', { name: 'Add candidate move' });
+      const add = screen.getByRole('combobox', { name: 'Add a move to check' });
       const grade = screen.getByRole('button', { name: 'Check moves' });
       fireEvent.change(add, { target: { value: 'f1b5' } });
       expect(grade).toBeEnabled();
@@ -2200,9 +2200,9 @@ describe('PlayScreen', () => {
         grades: [{ move: 'f1b5', san: 'Bb5', band: 'sound', win_probability_loss: 0 }],
       }) as never);
       fireEvent.click(grade);
-      expect(await screen.findByRole('list', { name: 'Candidate grades' })).toBeInTheDocument();
+      expect(await screen.findByRole('list', { name: 'Checked moves' })).toBeInTheDocument();
       key('ArrowLeft');
-      expect(screen.queryByRole('list', { name: 'Candidate grades' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('list', { name: 'Checked moves' })).not.toBeInTheDocument();
       key('ArrowRight');
       expect(add).toBeEnabled();
     });
@@ -2214,7 +2214,7 @@ describe('PlayScreen', () => {
       let answer!: (value: never) => void;
       vi.mocked(ApiClient.gradePlayMoves).mockReset();
       vi.mocked(ApiClient.gradePlayMoves).mockReturnValueOnce(new Promise(resolve => { answer = resolve; }));
-      const field = screen.getByRole('textbox', { name: 'Move (UCI or SAN)' });
+      const field = screen.getByRole('textbox', { name: 'Move to play' });
       fireEvent.change(field, { target: { value: 'Bb5' } });
       fireEvent.submit(field.closest('form')!);
       await waitFor(() => expect(ApiClient.gradePlayMoves).toHaveBeenCalled());
@@ -2230,7 +2230,7 @@ describe('PlayScreen', () => {
 
     it('leaves the arrow keys to a field with text, and single keys can be turned off', async () => {
       await open();
-      const field = screen.getByRole('textbox', { name: 'Move (UCI or SAN)' });
+      const field = screen.getByRole('textbox', { name: 'Move to play' });
       key('/');
       expect(field).toHaveFocus();
       key('ArrowLeft', field);

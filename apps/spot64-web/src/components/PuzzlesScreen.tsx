@@ -325,7 +325,7 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
       {recovery}
       {libraryShown ? <div className="puzzles-library">
         <p aria-hidden="true">{noPuzzlesMessage}</p>
-        {puzzleImport?.desktop ? <PuzzleLibraryControls compact />
+        {puzzleImport?.desktop ? <PuzzleLibraryControls />
           : <a className="btn btn--primary" href={browserUpdateStatus.downloadUrl}>Get the desktop app</a>}
       </div> : <>
         {noThemes ? <p>These puzzles have no themes.</p> : mode === 'theme' ? <label className="puzzles-theme">Theme

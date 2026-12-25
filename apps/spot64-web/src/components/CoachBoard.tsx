@@ -137,7 +137,7 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
   const [announcement, setAnnouncement] = useState('');
   const announcedFen = useRef('');
   const ended = useRef(gameEnded);
-  const submittedMove = useRef(false);
+  const submittedMove = useRef<Move | null>(null);
   const [ready, setReady] = useState(false);
   const animationFen = animation?.fen;
   const animationRef = useRef<string | undefined>(undefined);
@@ -210,7 +210,7 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
     moving.current = true;
     setEntryError('');
     setAnnouncement('');
-    submittedMove.current = true;
+    submittedMove.current = played;
     draw();
     try {
       await latest.current.onMove?.(`${played.from}${played.to}${played.promotion ?? ''}`);
@@ -221,7 +221,7 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
       }
       setMoveText('');
     } catch {
-      setEntryError('The move could not be committed. Check the game status and try again.');
+      setEntryError('That move did not go through. Check the board and try again.');
     } finally {
       moving.current = false;
       restore();
@@ -248,11 +248,14 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
     } else if (previous.length && !prefixMatches) setAnnouncement('Position changed.');
     const nextFen = chess.current.fen();
     if (!committed.length && submittedMove.current && nextFen !== committedFen.current) {
-      const transition = new Chess(committedFen.current).moves({ verbose: true }).find(move => move.after === nextFen);
-      if (transition) playMoveSound(transition.san);
+      // Without a PGN the reply arrives in the same position as the move it answers.
+      const sent = submittedMove.current;
+      const reply = sent.after === nextFen ? undefined : new Chess(sent.after).moves({ verbose: true }).find(move => move.after === nextFen);
+      if (sent.after === nextFen || reply) playMoveSound(sent.san);
+      if (reply) playMoveSound(reply.san, 0.18);
     }
     committedFen.current = nextFen;
-    submittedMove.current = false;
+    submittedMove.current = null;
     committedHistory.current = history;
   }, [moves, controlled, preview, animationFen, liveMove]);
   useEffect(() => {
@@ -401,7 +404,7 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
     </div>}
     <VisualizationDescriptions visualizations={shownVisualizations} fen={marksFen} />
     <div className="coach-board__foot">
-    <p role="status" aria-atomic="true">{moving.current ? 'Submitting move.' : <>
+    <p role="status" aria-atomic="true">{moving.current ? 'Playing your move.' : <>
       {animationFen || preview ? `${animationFen ? 'Line preview.' : previewLabel} ` : earlier ? 'Earlier position. ' : controlled && positionLabel ? `${positionLabel} ` : ''}
       {(!controlled || (editableReplay && positionLabel === undefined && announcedFen.current === selectedFen)) && !animationFen && !preview && announcement ? `${announcement} ` : ''}{earlier ? result : statusLabel ?? result}
       {verdict && !animationFen && !preview ? ` ${verdict}` : ''}
@@ -426,7 +429,7 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
       } else if (resolved.kind === 'promotion') requestMove(resolved.from, resolved.to);
       else requestMove(resolved.move.from as Key, resolved.move.to as Key, resolved.move.promotion as Promotion | undefined);
     }}>
-      <label htmlFor={entryId}>Move (UCI or SAN)</label>
+      <label htmlFor={entryId}>Move to play</label>
       <input id={entryId} ref={entry} value={moveText} readOnly={blocked}
         autoComplete="off" autoCapitalize="none" spellCheck={false}
         aria-describedby={`${entryId}-help`} aria-invalid={entryError ? true : undefined}
@@ -439,7 +442,7 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
     {help}
     <details>
       <summary>Read board position</summary>
-      <p>Coordinates identify each occupied square. Board viewed from {viewOrientation === 'white' ? 'White' : 'Black'}.</p>
+      <p>Seen from {viewOrientation === 'white' ? 'White' : 'Black'}’s side.</p>
       <ul aria-label="Pieces by square">
         {displayed.board().flat().filter(piece => piece !== null).map(piece => <li key={piece.square}>
           {piece.square}: {piece.color === 'w' ? 'White' : 'Black'} {names[piece.type]}
@@ -447,8 +450,8 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
       </ul>
     </details>
     <details>
-      <summary>Legal moves and notation help</summary>
-      <p>UCI uses source and destination squares, with q, r, b or n for promotion. English SAN is case-sensitive and includes disambiguation. Check signs are optional. Castling is O-O or O-O-O.</p>
+      <summary>Legal moves</summary>
+      <p>Type a move like e4, Nf3 or e2e4. Castling is O-O or O-O-O. For a promotion, add the piece, as in e8=Q. If two pieces can go there, say which one, as in Nbd2.</p>
       <p>{displayed.moves().join(', ') || 'No legal moves.'}</p>
     </details>
     </div>

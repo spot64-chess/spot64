@@ -5,7 +5,7 @@ import { apiBase, apiFetch, choosePuzzleFile, isDesktop } from '../platform';
 import { ApiClient, requestFailure } from '../api/client';
 import type { PuzzleImportStart, PuzzleImportState } from '../api/types';
 import { readProgress } from '../api/progress';
-import { Button, LoadingLine, ProgressBar, SettingRow, StatusLine } from './Primitives';
+import { Button, ProgressBar, SettingRow, StatusLine } from './Primitives';
 
 const idle: PuzzleImportState = { revision: 0, status: 'idle', phase: null, done: 0, total: null, unit: 'puzzles', bytes_per_second: null, error: null, summary: null };
 const activeJob = (state: PuzzleImportState) => state.status === 'running' || state.status === 'cancelling';
@@ -18,11 +18,10 @@ interface Controller {
   chooseFile: () => void;
   cancel: () => void;
   reconnect: (() => void) | null;
-  startPuzzles: () => void;
 }
 const ImportContext = createContext<Controller | null>(null);
 
-export function PuzzleImportProvider({ children, onStartPuzzles }: { children: ReactNode; onStartPuzzles: () => void }) {
+export function PuzzleImportProvider({ children }: { children: ReactNode }) {
   const desktop = isDesktop();
   const [state, setState] = useState(idle);
   const [pending, setPending] = useState(false);
@@ -103,7 +102,7 @@ export function PuzzleImportProvider({ children, onStartPuzzles }: { children: R
   const reconnect = running && streamError ? () => {
     if (!stream.current) void connect();
   } : null;
-  return <ImportContext.Provider value={{ state, desktop, pending, error: error ?? streamError, download: () => void act('download'), chooseFile: () => void act('file'), cancel: () => void act('cancel'), reconnect, startPuzzles: onStartPuzzles }}>{children}</ImportContext.Provider>;
+  return <ImportContext.Provider value={{ state, desktop, pending, error: error ?? streamError, download: () => void act('download'), chooseFile: () => void act('file'), cancel: () => void act('cancel'), reconnect }}>{children}</ImportContext.Provider>;
 }
 
 export function usePuzzleImport() { return useContext(ImportContext); }
@@ -117,38 +116,10 @@ export function importProgressText(state: PuzzleImportState): string {
   return 'Adding puzzles…';
 }
 
-function PuzzleSource() {
-  return <p><a href="https://database.lichess.org/#puzzles">Lichess puzzles</a> · CC0</p>;
-}
-function BrowserPuzzleLibrary() {
-  const [count, setCount] = useState<number | 'loading' | 'error'>('loading');
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let current = true;
-    void ApiClient.getPuzzleLibrary().then(result => {
-      if (current) setCount(result.puzzles);
-    }).catch(() => {
-      if (current) setCount('error');
-    });
-    return () => { current = false; };
-  }, [attempt]);
-  return <>
-    {count === 'loading' ? <LoadingLine>Checking the puzzle library…</LoadingLine>
-      : count === 'error' ? <>
-        <p role="alert">Could not check the puzzle library.</p>
-        <Button onClick={() => { setCount('loading'); setAttempt(value => value + 1); }}>Try again</Button>
-      </>
-      : <StatusLine>{count === 0 ? 'No puzzles installed yet.'
-        : `${count.toLocaleString()} ${count === 1 ? 'puzzle' : 'puzzles'} installed.`}</StatusLine>}
-    <PuzzleSource />
-  </>;
-}
-
-export function PuzzleLibraryControls({ compact = false }: { compact?: boolean }) {
+export function PuzzleLibraryControls() {
   const controller = usePuzzleImport();
   const controlsRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
-  const startRef = useRef<HTMLButtonElement>(null);
   const statusRef = useRef<HTMLParagraphElement>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
   const previousStatus = useRef(controller?.state.status);
@@ -159,33 +130,29 @@ export function PuzzleLibraryControls({ compact = false }: { compact?: boolean }
     previousStatus.current = status;
     if (document.activeElement !== document.body && !controlsRef.current?.contains(document.activeElement)) return;
     if (status === 'running') cancelRef.current?.focus();
-    else if (!compact && status === 'succeeded' && accepted > 0) startRef.current?.focus();
     else if (status === 'cancelled' || status === 'failed' || status === 'succeeded') statusRef.current?.focus();
-  }, [status, accepted, compact]);
+  }, [status]);
   const requestError = controller?.error;
   useEffect(() => {
     if (requestError && (document.activeElement === document.body || controlsRef.current?.contains(document.activeElement))) errorRef.current?.focus();
   }, [requestError]);
-  if (!controller?.desktop) return <BrowserPuzzleLibrary />;
+  if (!controller?.desktop) return null;
   const { state, pending, error } = controller;
   const active = activeJob(state);
   const ready = state.status === 'succeeded' && accepted > 0;
   return <div ref={controlsRef} className="puzzle-library-controls">
-    {!compact ? <PuzzleSource /> : null}
     {active ? <>
       <ProgressBar label={state.phase === 'download' ? 'Download' : 'Import'} value={state.total !== null ? state.done : undefined} max={state.total ?? undefined} valueText={importProgressText(state)} />
-      <Button ref={cancelRef} aria-disabled={pending || state.status === 'cancelling'} onClick={controller.cancel}>{compact ? 'Cancel' : state.phase === 'download' ? 'Cancel download' : 'Cancel import'}</Button>
+      <Button ref={cancelRef} aria-disabled={pending || state.status === 'cancelling'} onClick={controller.cancel}>Cancel</Button>
     </> : <>
       {state.status === 'succeeded' ? <>
-        <StatusLine ref={statusRef} tabIndex={-1}>{ready ? 'Puzzles ready.' : compact ? 'No puzzles added. Try again.' : 'No puzzles added. Choose another file.'}</StatusLine>
+        <StatusLine ref={statusRef} tabIndex={-1}>{ready ? 'Puzzles ready.' : 'No puzzles added. Try again.'}</StatusLine>
         {state.error ? <StatusLine>{state.error}</StatusLine> : null}
-        {ready && !compact ? <Button ref={startRef} variant="primary" onClick={controller.startPuzzles}>Start puzzles</Button> : null}
       </> : null}
       {state.status === 'cancelled' ? <StatusLine ref={statusRef} tabIndex={-1}>Import cancelled.</StatusLine> : null}
       {state.status === 'failed' ? <StatusLine ref={statusRef} tabIndex={-1} kind="error">{state.error ?? 'Could not import puzzles. Try again.'}</StatusLine> : null}
-      <Button variant={ready ? 'secondary' : 'primary'} aria-disabled={pending} onClick={controller.download}>{compact ? 'Get puzzles' : 'Download puzzles'}</Button>
+      <Button variant={ready ? 'secondary' : 'primary'} aria-disabled={pending} onClick={controller.download}>Get puzzles</Button>
       <span className="meta">About 310 MB</span>
-      {!compact ? <Button aria-disabled={pending} onClick={controller.chooseFile}>Choose a file…</Button> : null}
     </>}
     {error ? <StatusLine ref={errorRef} tabIndex={-1} kind="error">{error}</StatusLine> : null}
     {controller.reconnect ? <Button onClick={() => {

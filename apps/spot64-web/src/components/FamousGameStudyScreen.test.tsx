@@ -186,7 +186,7 @@ describe('FamousGameStudyScreen', () => {
 
   it('uses the shared keyboard form, rejects illegal moves and sends canonical chess notation', async () => {
     await openGame();
-    const input = screen.getByRole('textbox', { name: 'Move (UCI or SAN)' });
+    const input = screen.getByRole('textbox', { name: 'Move to play' });
     fireEvent.change(input, { target: { value: 'g1g4' } });
     fireEvent.submit(screen.getByRole('form', { name: 'Enter chess move' }));
     expect(ApiClient.recordFamousGameAttempt).not.toHaveBeenCalled();

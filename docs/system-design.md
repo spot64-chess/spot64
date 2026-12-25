@@ -71,7 +71,7 @@ flowchart LR
 
 A completed or resigned play session can enqueue analysis automatically. Imported games can be analysed through the owned game path. Analysis persists positions, engine analyses, and evidence for every flagged move. Only learning opportunities, lessons, and profile observations are limited to moves by the owner's side; the read paths do not depend on synthetic ownership.
 
-The analysis board renders every ply with persisted fast-pass scores, owner-move bands, accuracy and coverage, a White-perspective probability graph, and up to three trusted key moments. Review-only backfill is an explicit write for older games; ordinary reads do not search an engine. Retry lessons share their lifetime attempt budget with Daily Training. Analysis keeps at most five lessons at distinct source positions; retained lessons and coarse per-move scores are separate.
+The analysis board renders every ply with persisted fast-pass scores, owner-move bands, accuracy, a graph of White’s chances, and up to three mistakes with a trusted lesson. Review-only backfill is an explicit write for older games; ordinary reads do not search an engine. Retry lessons share their lifetime attempt budget with Daily Training. Analysis keeps at most five lessons at distinct source positions; retained lessons and coarse per-move scores are separate.
 
 ### Lessons, review, and transfer
 

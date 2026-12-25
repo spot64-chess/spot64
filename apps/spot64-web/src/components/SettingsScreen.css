@@ -40,7 +40,6 @@
 .settings-reset__scope > p { margin: 0; }
 .settings-feedback > label:not(:has(input)) { color: var(--muted); font-size: var(--type-note); font-weight: 500; }
 .settings-feedback__preview { width: 100%; padding: var(--space-3); font: var(--type-note)/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-2); border-radius: var(--radius); }
-.settings-feedback__open { display: inline-flex; align-items: center; min-height: var(--control); }
 
 @media (max-width: 600px) {
   .settings-group > .ui-setting-row { grid-template-columns: minmax(0, 1fr) minmax(0, 49%); gap: var(--space-2); padding-block: var(--space-1); }

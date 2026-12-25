@@ -301,7 +301,7 @@ function FreeAnalysisBoard({ onPlayFromHere, hidden, openVariants, title }: Pick
                 onChange={event => { const comment = event.target.value; editTree(current => annotateMove(current, selected, { comment: comment || undefined })); }} />
             </div>
           </details>}>
-            <NotationPane tree={tree} selected={selected} onSelect={id => selectPosition(tree, id)} initial aria-label="Retained variations" />
+            <NotationPane tree={tree} selected={selected} onSelect={id => selectPosition(tree, id)} initial aria-label="Current moves" />
           </NotationFrame>
         </section>
         {showGraph && canGraph && <EvaluationGraph title="White win probability" testId="analysis-graph-ply"

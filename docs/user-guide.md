@@ -138,7 +138,7 @@ From **Today**, select **See more** on **Your progress**. If you have no figures
 
 - Use **Skip to content** to reach the main study area. Tab/Shift+Tab move between native controls; Enter/Space activate buttons. Navigation and browser Back/Forward move focus to the new study area and update the page title. Focus outlines follow the system light/dark theme.
 - Boards have a readable position alternative listing square coordinates, piece colour/type, side to move, check/result and legal choices. It reflects the same position as the graphic, including selected review and preview positions; it does not disclose unrevealed hints, puzzle solutions or engine recommendations.
-- Use the board's labelled move field for strict UCI (`e2e4`, `e1g1`, `e7e8n`) or canonical English SAN (`e4`, `Nf3`, `O-O`). UCI is trimmed and lowercased; SAN is trimmed but case-sensitive and must match the generated legal notation, including disambiguation, capture, check or mate suffixes. Ambiguous `Nd2` is rejected when `Nbd2` is required. Non-English SAN piece letters are not supported.
+- Type a move in the board's move field: `e4`, `Nf3`, `O-O` or the two squares, `e2e4`. For a promotion, add the piece: `e8=Q` or `e7e8q`. Piece letters are the English capitals K, Q, R, B and N. If two pieces can go to the same square, say which one: `Nbd2`, not `Nd2`.
 - Submit a legal move with Enter or the submit button. Illegal/ambiguous input announces an error without spending a server attempt. Promotion without a UCI piece suffix opens the promotion picker on the board with focus on the queen; the arrow keys move between the pieces, and Escape takes the move back without playing, so you can correct the entry. Input stays unavailable during opponent turns, pending requests, promotion and read-only replay/line previews. Pointer drag and source/destination taps remain available.
 - When a board has a line, press Left or Right to step, or **Home** and **End** to go to the start or end. Scroll over the board to step with a mouse or trackpad. Fields, menus and dialogs keep their own keys and scrolling. During a game, a new move brings you back to the current position.
 - Hints announce their revealed step. Candidate previews are study-only: return to the game position before moving. **Close hints** or Escape inside the hint panel clears the preview and restores the Hint control. Lesson hints and server feedback are announced separately from graphical annotations; arrows/highlights have coordinate-based text equivalents.
@@ -204,13 +204,13 @@ Choose **Show line** under a move to see the line without playing it. Use **Play
 
 Live hints are recorded on the server before they are revealed. Any hint step excludes good-move credit for that canonical position, including after reload, takeback or revisiting it with different move counters. Closing the panel does not erase assistance. If the position changes while a hint is being prepared, request a new hint; the stale hint is not disclosed. Standalone FEN study hints remain available without claiming live-game assistance history.
 
-### Health meters during play
+### Position meters during play
 
 **Tools → Position meters** gives a reading without suggesting a move. It shows the same meters as the [position health panel](#position-health), with columns for you and your opponent: king safety, material, threats, piece placement, mobility, pawn structure, passed pawns, space and an overall meter. The meters update after every move, yours and the opponent's, and a ▲ or ▼ marks a meter that rose or fell with the last move. They never show a move, a square to move to or an engine line, and they need no language model or engine search. While you step through earlier positions, the meters keep reading the live position and the panel says so.
 
-![Health meters during play show You and Opponent columns, category readings and the options to show or count them.](../assets/play-health-meters.png)
+![Position meters during play show You and Opponent columns, category readings and the options to show or count them.](../assets/play-health-meters.png)
 
-The meters appear when you open **Tools**. Clear **Show health meters** to hide them; the choice persists. This switch is separate from **Settings → Board → Position health panel**, which controls the Analysis board and game review.
+The meters appear when you open **Tools**. Clear **Show position meters** to hide them; the choice persists. This switch is separate from **Settings → Board → Position health panel**, which controls the Analysis board and game review.
 
 By default, reading the meters does not count as taking a hint: hint statistics and good-move credit are unchanged. Turn on **Count the meters as a hint** to count them. Then, with you to move, the server records the position as the first hint level before the meters show, like the first **Hint** press. This excludes good-move credit for that position. A position is counted once, however long the meters stay on screen. If the meters cannot be read, the position is not counted. If the position cannot be counted, its meters stay hidden and the panel says why; you can still move. If you move while the position is being recorded, it stays counted. Counting a position does not clear an open Candidates or blunder guard result: you can still play it. The API is `POST /v1/play-sessions/{session_id}/health-hint` with `player_id` and `fen`.
 
@@ -672,7 +672,7 @@ Open **Train → Library → Famous games** and choose a game. Play the move you
 
 ### Free analysis and variations
 
-Open **Review → Analyse a position** to study a position freely. Enter moves on the board or with **Move (UCI or SAN)**. The board takes the height of the window, with the engine lines and the moves beside it. The engine evaluates the current selected position and shows up to three legal continuations. Scores are always from White's perspective: positive favours White, negative favours Black, and **M** indicates mate. Select any move in an engine line to play the entire prefix through that move, not just its final move. With the keyboard, each engine line is one Tab stop; the left and right arrow keys, **Home** and **End** move along its moves.
+Open **Review → Analyse a position** to study a position freely. Enter moves on the board or with **Move to play**. The board takes the height of the window, with the engine lines and the moves beside it. The engine evaluates the current selected position and shows up to three legal continuations. Scores are always from White's perspective: positive favours White, negative favours Black, and **M** indicates mate. Select any move in an engine line to play the entire prefix through that move, not just its final move. With the keyboard, each engine line is one Tab stop; the left and right arrow keys, **Home** and **End** move along its moves.
 
 The line under the board says where you are and what the engine thinks, in plain words: for example "After 3. Bb5. Black to move. White is slightly better (+0.35)." Under 0.5 pawns either way the position is about equal; up to 1.5 one side is slightly better, up to 3 better, and beyond that winning. A forced mate reads "White can force mate in 2", and an ended game reads, for example, "Checkmate. White wins."
 
@@ -727,7 +727,7 @@ The API is `POST /v1/analysis/position/explanation` with `player_id`, `fen` and 
 
 ### Chess variants on the Analysis board
 
-Choose **Analysis tools (⋯) → Choose variant** and open its board. Your moves stay on the Standard board. Other boards start again when you reopen them. In Crazyhouse, select a piece under **Pieces in hand**, then choose a square to drop it. Three-check shows how many checks each side still needs. Enter moves on the board or in **Move (UCI)**. **Read board position** lists occupied squares. **Legal moves** lists your choices, including drops.
+Choose **Analysis tools (⋯) → Choose variant** and open its board. Your moves stay on the Standard board. Other boards start again when you reopen them. In Crazyhouse, select a piece under **Pieces in hand**, then choose a square to drop it. Three-check shows how many checks each side still needs. Enter moves on the board or in **Move to play**. **Read board position** lists occupied squares. **Legal moves** lists your choices, including drops.
 
 Engine lines need an engine that plays the variant, such as Fairy-Stockfish. You can still play through the game without engine lines. Imported variant games appear in Your Games.
 
@@ -789,9 +789,9 @@ You can also delete an unfinished game: its active play session and clock end, a
 
 ### Convert the win
 
-Select a winning position, then choose **Review tools (⋯) → Practise this win** and pick a bot level. Eligibility uses that exact position's stored analysis: at least +300 centipawns from your colour's perspective or a winning mate score, with a legal principal-variation move. A good-moment highlight alone does not qualify. Terminal, unscored and foreign positions cannot start conversion practice. Your original game stays unchanged; the new game preserves the selected FEN, side to move and your owner colour.
+Select a winning position, then choose **Review tools (⋯) → Practise this win** and pick a bot level. Eligibility uses that exact position's stored analysis: at least +300 centipawns from your colour's perspective or a winning mate score, with a legal principal-variation move. A good-moment highlight alone does not qualify. Terminal, unscored and foreign positions cannot start win practice. Your original game stays unchanged; the new game preserves the selected FEN, side to move and your owner colour.
 
-Reopen **Practise this win** at the same position to see your latest result. Choose **Resume conversion practice** to finish a game you started there. Restored practice games do not change your review schedule.
+Reopen **Practise this win** at the same position to see your latest result. Choose **Continue win practice** to finish a game you started there. Restored practice games do not change your review schedule.
 
 ### Game insights
 

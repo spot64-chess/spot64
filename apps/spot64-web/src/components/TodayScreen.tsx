@@ -60,8 +60,9 @@ async function nextLesson(): Promise<TodayLine | null> {
     if (!lesson && !page.has_more) return null;
     offset = page.offset + page.limit;
   }
-  const review = await ApiClient.getGameReview(lesson.game_id);
-  const move = review.moves.find(move => move.ply === lesson.ply);
+  // The review only names the move: without it the lesson still opens.
+  const review = await ApiClient.getGameReview(lesson.game_id).catch(() => null);
+  const move = review?.moves.find(move => move.ply === lesson.ply);
   const query = new URLSearchParams({ lesson: lesson.lesson_id, game: lesson.game_id });
   const label = move ? mistakeName(`${Math.ceil(move.ply / 2)}${move.ply % 2 ? '.' : '…'} ${move.san}`, lesson.provisional) : null;
   return { title: 'Today’s lesson', text: label ? `Find a better move than ${label}.` : 'Find a better move.',

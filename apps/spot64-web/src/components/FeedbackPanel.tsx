@@ -91,7 +91,7 @@ export function FeedbackPanel({ initialSummary = '', initialDetails = '' }: { in
           {opening ? 'Opening GitHub…' : 'Open GitHub issue'}
         </Button>
       ) : ready ? (
-        <a className="settings-feedback__open" href={url} target="_blank" rel="noopener noreferrer">Open GitHub issue</a>
+        <a className="btn btn--primary" href={url} target="_blank" rel="noopener noreferrer">Open GitHub issue</a>
       ) : (
         <Button variant="primary" disabled>Open GitHub issue</Button>
       )}

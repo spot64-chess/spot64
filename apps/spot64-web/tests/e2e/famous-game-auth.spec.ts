@@ -33,7 +33,7 @@ test('Famous games records predictions with the studying player bearer token', a
   await page.getByRole('link', { name: 'Famous games', exact: true }).click();
   await page.getByRole('button', { name: 'Opera Game' }).click();
   await page.getByRole('button', { name: 'Type a move' }).click();
-  await page.getByRole('textbox', { name: 'Move (UCI or SAN)' }).fill('e4');
+  await page.getByRole('textbox', { name: 'Move to play' }).fill('e4');
   await page.getByRole('button', { name: 'Make move', exact: true }).click();
   await expect(page.getByText('Correct.', { exact: true })).toBeVisible();
 });

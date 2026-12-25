@@ -91,6 +91,9 @@ it('the number, mark and star inside the selected move have the foreground of th
 
 
 const boardStyles = new Set(['pieces.css', 'components/Board.css', 'components/BoardPicture.css', 'components/boardMaterials.generated.css']);
+/** The board's wood and brass. The win graph shares its colours, not its textures. */
+const boardMaterial = /var\(--(?:walnut|oak|ivory|brass|graph|tex|wood|frame)(?:-|\))/;
+const boardTexture = /var\(--(?:tex|wood|frame)-/;
 const boardShadows = new Set([
   '.coach-board > .coach-board__frame', '.coach-board cg-container',
   '.coach-board cg-board square.last-move,\n.coach-board cg-board square.selected,\n.coach-board cg-board square.check',
@@ -162,6 +165,7 @@ it.each(stylesheets)('%s keeps colour, materials, shadow and spacing in their ro
       const figurine = name === 'components/Figurine.css' && property === '--figurine' && /^url\('\/pieces\/figurines\/[KQRBNP]\.svg'\)$/.test(value);
       const colour = colourLiteral.test(value) || (property !== 'grid-area' && hasNamedColour(value));
       if ((!board && name !== 'tokens.css' && colour)
+        || (!board && name !== 'tokens.css' && (name === 'components/EvaluationGraph.css' ? boardTexture : boardMaterial).test(value))
         || (!board && name !== 'tokens.css' && !figurine && /(?:gradient|url)\(/.test(value))
         || (property === 'box-shadow' && value !== 'none' && value !== 'var(--shadow)' && !(board && boardShadows.has(selector)))
         || (/^(?:margin|padding|(?:row-|column-)?gap)(?:-|$)/.test(property) && !fittedSpacing.has(selector)
@@ -235,7 +239,7 @@ it('the motion scale contains only the two shared durations and has a reduced-mo
 function allowedMotion(property: string, track: string, wait: boolean): boolean {
   if (track === 'none') return true;
   // Showing the bar after a wait is an instantaneous change, even with reduced motion.
-  if (wait && property === 'animation' && track === 'ui-wait-show 0s var(--wait-shown-after) forwards') return true;
+  if (wait && property === 'animation' && ['ui-wait-show 0s var(--wait-shown-after) forwards', 'ui-wait-run var(--wait-pace) var(--ease) infinite alternate'].includes(track)) return true;
   if (property.endsWith('-duration')) return durations.has(track);
   if (property.endsWith('-delay')) return /^(?:0s|0ms)$/.test(track);
   if (property.endsWith('-timing-function')) return track === ease;
@@ -244,7 +248,7 @@ function allowedMotion(property: string, track: string, wait: boolean): boolean 
   const parts = spacingParts(track);
   if (parts.filter(part => durations.has(part)).length !== 1 || !parts.includes(ease)) return false;
   if (parts.some(part => !durations.has(part) && part !== ease && !/^[a-z][\w-]*$/i.test(part))) return false;
-  return !parts.some(part => /^infinite$/i.test(part)) || (wait && property === 'animation' && parts[0] === 'ui-wait-run');
+  return !parts.some(part => /^infinite$/i.test(part));
 }
 
 it.each(stylesheets)('%s uses only shared UI timing', name => {

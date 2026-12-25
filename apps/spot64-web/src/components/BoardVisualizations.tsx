@@ -131,7 +131,7 @@ export function BoardVisualizations({ visualizations, orientation, fen }: { visu
       if (isSquareMark(v)) {
         return <g key={index} aria-label={v.description}>{marked(v).map(square => {
           const p = point(square); if (!p) return null;
-          // A pulse grows the ring and shrinks it back twice, so the piece stands out without relying on colour.
+          // A pulse grows the ring and shrinks it back once, so the piece stands out without relying on colour.
           if (v.command === 'highlight_piece') return <g key={square} data-square={square} data-pulse={('pulse' in v && v.pulse) || undefined}>
             <circle data-ring="halo" cx={p[0]} cy={p[1]} r="5.2" stroke="var(--board-mark-halo)" strokeWidth="1.6" fill="var(--transparent)" />
             <circle data-ring="ring" cx={p[0]} cy={p[1]} r="5.2" stroke="var(--board-mark-ring)" strokeWidth="0.8" fill="var(--transparent)" />

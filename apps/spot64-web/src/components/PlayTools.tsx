@@ -36,8 +36,8 @@ export function PlayMoveChecks({ guardToggle, guardEnabled, setGuardEnabled, mov
     </label>
     {browsing ? <p role="status">Go to the latest move to ask for help.</p> : null}
     <h3 id="play-check-title">Check my moves</h3>
-    <label>Add candidate move
-      <select aria-label="Add candidate move" value="" disabled={assistanceBlocked || assistance?.pending || candidateMoves.length >= 3}
+    <label>Add a move to check
+      <select aria-label="Add a move to check" value="" disabled={assistanceBlocked || assistance?.pending || candidateMoves.length >= 3}
         onChange={event => {
           const move = event.target.value;
           if (!move || candidateMoves.includes(move) || candidateMoves.length >= 3) return;
@@ -49,7 +49,7 @@ export function PlayMoveChecks({ guardToggle, guardEnabled, setGuardEnabled, mov
           <option key={candidate.move} value={candidate.move}>{candidate.san}</option>)}
       </select>
     </label>
-    {candidateMoves.length > 0 ? <ul aria-label="Selected candidates">
+    {candidateMoves.length > 0 ? <ul aria-label="Moves to check">
       {candidateMoves.map(move => <li key={move}>
         {legalCandidates.find(candidate => candidate.move === move)?.san}
         {' '}<Button type="button" disabled={movePending || assistance?.pending}
@@ -68,7 +68,7 @@ export function PlayMoveChecks({ guardToggle, guardEnabled, setGuardEnabled, mov
       Checking your moves…
     </p> : null}
     {assistanceError ? <p role="alert">{assistanceError}</p> : null}
-    {assistance && !assistance.pending && assistance.mode === 'candidates' ? <ul aria-label="Candidate grades">
+    {assistance && !assistance.pending && assistance.mode === 'candidates' ? <ul aria-label="Checked moves">
       {assistance.result.grades.map(grade => <li key={grade.move}>
         <strong>{moveNumber}{grade.san}: {grade.band === 'sound' ? 'good move' : grade.band}</strong>
         {' '}<Button type="button" disabled={assistanceBlocked}
@@ -92,7 +92,8 @@ export function PlayGuardWarning({ assistance, moveNumber, guardCancel, blocked,
   </div>;
 }
 
-const phone = () => !isDesktop() && window.innerWidth < 768;
+/** On a phone the tools are a sheet over the board, so a new game never starts with them open. */
+export const toolsCoverBoard = () => !isDesktop() && window.innerWidth < 768;
 function watchViewport(change: () => void) {
   window.addEventListener('resize', change);
   return () => window.removeEventListener('resize', change);
@@ -101,7 +102,7 @@ function watchViewport(change: () => void) {
 export function PlayTools({ id, open, timed, onClose, children }: {
   id: string; open: boolean; timed: boolean; onClose: () => void; children: ReactNode;
 }) {
-  const sheet = useSyncExternalStore(watchViewport, phone);
+  const sheet = useSyncExternalStore(watchViewport, toolsCoverBoard);
   const contents = <div className="play-tools__body">
     {children}
     <Rules>

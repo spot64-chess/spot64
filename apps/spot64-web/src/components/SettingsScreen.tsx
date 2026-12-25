@@ -189,7 +189,7 @@ export function SettingsScreen({ onNavigate }: { onNavigate?: (path: string) => 
       <Group title="Downloads">
         <PuzzleLibraryPanel />
         <EndgameTablesPanel />
-        <LocalExplanationSettings asRow />
+        <LocalExplanationSettings />
         <UpdatesPanel />
       </Group>
       <Group title="You">

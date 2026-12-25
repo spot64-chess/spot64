@@ -85,6 +85,16 @@ describe('restoring a player archive', () => {
     expect(reload).toHaveBeenCalledOnce();
   });
 
+  it('opens the restored player when its dialog is closed too', async () => {
+    localStorage.removeItem('spot64_player_id');
+    const reload = vi.fn();
+    render(<RecordFiles reload={reload} />);
+    sent.mockResolvedValueOnce(reply({ status: 'ok' }));
+    await choose('Restore a player archive…', archiveOf('anna'));
+    fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
   it('asks before leaving the current player for another one', async () => {
     localStorage.setItem('spot64_player_token:ben', 'ben-key');
     render(<RecordFiles />);

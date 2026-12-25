@@ -33,7 +33,7 @@ import { useLineKeys } from './useLineKeys';
 import { CoachQuestions, PlaySetup } from './PlaySetup';
 import { PlayBoardLayout, PlayGame, PlayGameControls } from './PlayGame';
 import { PlayResult } from './PlayResult';
-import { PlayGuardWarning, PlayMoveChecks, PlayTools, type AssistanceSource, type AssistanceState } from './PlayTools';
+import { PlayGuardWarning, PlayMoveChecks, PlayTools, toolsCoverBoard, type AssistanceSource, type AssistanceState } from './PlayTools';
 
 const TIME_CONTROLS: { label: string; control: TimeControl | null }[] = [
   { label: 'Untimed', control: null },
@@ -248,7 +248,7 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
   const [assistanceError, setAssistanceError] = useState<ReactNode>(null);
   const [candidateMoves, setCandidateMoves] = useState<string[]>([]);
   const [guardEnabled, setGuardEnabled] = useState(() => readChoice(PLAY_GUARD) === 'true');
-  const [toolsOpen, setToolsOpen] = useState(() => readChoice(PLAY_TOOLS_OPEN) === 'true');
+  const [toolsOpen, setToolsOpen] = useState(() => readChoice(PLAY_TOOLS_OPEN) === 'true' && !toolsCoverBoard());
   const [hintTrigger, setHintTrigger] = useState<HTMLDivElement | null>(null);
   const toolsId = useId();
   const toolsToggle = useRef<HTMLButtonElement>(null);
@@ -1424,7 +1424,8 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
           Open saved position
         </Button>
       ) : null}
-      {active && !online && <p className="play-offline" role="status">{session.clock ? 'Reconnect to move. Your clock keeps running.'
+      {/* A failed sync has its own line above, which matters more. */}
+      {active && !online && (session.clock || !syncRetrySessionId) && <p className="play-offline" role="status">{session.clock ? 'Reconnect to move. Your clock keeps running.'
         : guardEnabled ? 'You’re offline. Turn off blunder guard to move.' : 'You’re offline. Your moves play when you reconnect.'}</p>}
       {opponentRetry && !opponentPending && session?.status === 'active' ? <Button type="button"
         disabled={!online || queuedMoveNeedsRefreshRef.current.has(session.id)}

@@ -40,7 +40,7 @@ There are four, as tokens in `src/tokens.css`. The size says what a text is for:
 - Use the six spacing steps: 4, 8, 12, 16, 24 and 32 px. Use an 8 px radius, round corners, or no radius. Action buttons and fields use a 44 px height. What opens or picks something else takes the height of its content: navigation, cards, table rows, the bars around a board, the moves, the engine lines and the symbol keys.
 - Use `Menu` in `src/components/Primitives.tsx` for the ⋯ actions beside a screen heading. Give the button a name. Arrow keys move through actions; Escape closes the menu and returns focus.
 - Use the one floating shadow for menus, the promotion picker, dialogs and drawers. A piece keeps its lift while you drag it.
-- Use `--motion-small` (150 ms) for controls and `--motion-panel` (250 ms) for panels and board effects, with `--ease`. Only a progress bar may repeat while work runs.
+- Use `--motion-small` (150 ms) for controls and `--motion-panel` (250 ms) for panels and board effects, with `--ease`. Only a progress bar may repeat while work runs, at its own calm pace.
 - Reduced motion stops these effects. The last seconds on the clock use steady warning text. Piece glide and example playback keep their own settings.
 
 ## Errors

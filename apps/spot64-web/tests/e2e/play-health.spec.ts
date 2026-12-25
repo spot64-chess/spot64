@@ -94,6 +94,22 @@ test('the meters show during play, update after both moves, name no move and do 
   expect(calls.counted).toEqual([]);
 });
 
+test('a bar runs under the bot’s name while it thinks', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await startGame(page);
+  const reply = Promise.withResolvers<void>();
+  await page.route('**/v1/play-sessions/session-1/moves', async route => {
+    await reply.promise;
+    await route.fulfill({ json: { opponent_move: 'e7e5', status: 'active' } });
+  });
+  await movePiece(page, page.getByTestId('chessground-board'), 'e2', 'e4');
+  const strip = page.locator('.play-strip[data-thinking]');
+  await expect.poll(() => strip.evaluate(element => getComputedStyle(element, '::after').opacity)).toBe('1');
+  expect(await strip.evaluate(element => getComputedStyle(element, '::after').animationName)).toContain('ui-wait-run');
+  reply.resolve();
+  await expect(strip).toHaveCount(0);
+});
+
 test('turned off, the meters are gone and stay gone after a reload', async ({ page }) => {
   const calls = await startGame(page);
   await page.getByTestId('play-health-setting').uncheck();

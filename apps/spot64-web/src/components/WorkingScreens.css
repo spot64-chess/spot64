@@ -24,7 +24,6 @@
 .critical-moment-review { max-width: var(--workspace-max); }
 
 .play-setup { width: 100%; max-width: var(--reading-max); }
-.profile-records,
 .habit-panels { align-items: start; gap: var(--layout-gap); }
 
 .working-screen > h1,
@@ -34,8 +33,7 @@
 }
 
 .working-controls,
-.working-controls__section,
-.predict-controls {
+.working-controls__section {
   display: grid;
   align-content: start;
   gap: var(--space-3);
@@ -84,12 +82,6 @@
   overflow: auto;
 }
 
-.analysis-variation-origin {
-  display: block;
-  font-size: var(--type-note);
-  overflow-wrap: anywhere;
-}
-
 .analysis-variations button {
   max-width: 100%;
   text-align: start;
@@ -134,13 +126,6 @@
   border-inline-start-color: var(--accent);
 }
 
-.profile-records {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--layout-gap);
-  align-items: start;
-}
-
 .famous-games-list .working-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 /* Coach: one row per student, then one student at a time. */
@@ -156,7 +141,6 @@
 .coach-student__evidence li { padding-block: var(--space-3); border-top: 1px solid var(--line); }
 
 @media (max-width: 959px) {
-  .profile-records,
   .famous-games-list .working-list {
     grid-template-columns: minmax(0, 1fr);
 }

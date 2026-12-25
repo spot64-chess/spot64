@@ -92,7 +92,7 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 640, height: 320 }
       await expect(page.getByTestId('lesson-hint')).toBeVisible();
       await capture(page, info, 'training-hint');
       await checkUserDrawing(page, page.getByTestId('lesson-board'));
-      await page.getByRole('textbox', { name: 'Move (UCI or SAN)' }).fill('e4');
+      await page.getByRole('textbox', { name: 'Move to play' }).fill('e4');
       await page.getByRole('button', { name: 'Make move' }).click();
       await expect(page.getByTestId('lesson-explanation')).toBeVisible();
       await capture(page, info, 'training-completed');

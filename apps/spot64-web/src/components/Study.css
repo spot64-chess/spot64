@@ -42,16 +42,6 @@
 .ui-panel > .study-rules:last-child, .working-controls > .study-rules:last-child { margin-bottom: calc(var(--space-3) * -1); }
 .long-list__more { margin-block: var(--space-2) var(--space-4); }
 
-/* A short row of choices, like the review page selector. */
-.mode-rail { display: flex; flex-wrap: wrap; gap: 0; width: fit-content; max-width: 100%; margin: 0; padding: var(--space-1); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
-.mode-rail > :is(button, label) { display: flex; align-items: center; justify-content: center; min-height: var(--control); padding: var(--space-1) var(--space-4); color: var(--ink); background: var(--transparent); border: 0; border-radius: var(--radius); box-shadow: none; line-height: 1.25; cursor: pointer; }
-.mode-rail > button:is(:disabled) { opacity: 1; cursor: default; }
-.mode-rail > :is(button[aria-pressed='true'], label:has(input:checked)) { color: var(--ink); background: var(--accent-soft); font-weight: 600; }
-.mode-rail > button:focus-visible, .mode-rail > label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -3px; }
-.mode-rail input { position: absolute; opacity: 0; }
-.mode-rail:disabled > label { cursor: not-allowed; }
-.mode-rail:disabled > label:not(:has(input:checked)) { color: var(--muted); }
-
 /* Today and Library: cards with a piece. */
 .study-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
 .study-card { align-content: center; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 0 var(--space-4); padding: var(--space-6); text-align: start; }
@@ -82,7 +72,6 @@ a.study-card { border: 1px solid var(--border); border-radius: var(--radius); ba
 .study-hint { padding: var(--space-3) var(--space-4); background: var(--surface); border-inline-start: 3px solid var(--accent); border-radius: var(--radius); }
 .study-feedback { display: grid; justify-items: start; gap: var(--space-3); }
 .study-next { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--line); }
-.study-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); margin-top: var(--space-4); }
 
 /* Profile and Coach. */
 .pattern-progress > p { margin-block: 0 var(--space-3); }
@@ -94,10 +83,10 @@ a.study-card { border: 1px solid var(--border); border-radius: var(--radius); ba
 .concept-evidence { padding-inline-start: var(--space-4); overflow-wrap: anywhere; }
 .concept-evidence h4 { margin: var(--space-3) 0 var(--space-1); }
 .concept-evidence p { margin: 0 0 var(--space-2); }
-.evidence-list, .rating-events { margin: 0; padding: 0; list-style: none; }
-.evidence-list > li, .rating-events > li { display: grid; gap: 0; padding-block: var(--space-2); border-bottom: 1px solid var(--line); }
+.rating-events { margin: 0; padding: 0; list-style: none; }
+.rating-events > li { display: grid; gap: 0; padding-block: var(--space-2); border-bottom: 1px solid var(--line); }
 .rating-events > li { font-variant-numeric: tabular-nums; }
-.evidence-list p, .coach-student__evidence p { margin: 0; }
+.coach-student__evidence p { margin: 0; }
 .coach-student__evidence, .strength-summary ol { padding: 0 !important; gap: 0 !important; }
 .bot-cohorts { display: grid; gap: var(--space-4); margin: 0; padding: 0 !important; list-style: none; }
 .bot-cohorts > li { margin: 0 !important; padding-bottom: var(--space-3); border-bottom: 1px solid var(--line); }
@@ -158,8 +147,6 @@ a.study-card { border: 1px solid var(--border); border-radius: var(--radius); ba
   .stats-strip > div { padding: var(--space-3) var(--space-4); }
   .stats-strip > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .stats-strip dd > strong { font-size: var(--type-heading); }
-  .mode-rail { width: 100%; }
-  .mode-rail > :is(button, label) { flex: 1 1 auto; padding-inline: var(--space-1); font-size: var(--type-body); text-align: center; }
   .meter-table :is(th, td) { padding-inline-end: var(--space-2); }
   .meter-table :is(th, td):first-child { width: 40%; }
   .meter-table :is(th, td):nth-child(3) { width: 24%; }

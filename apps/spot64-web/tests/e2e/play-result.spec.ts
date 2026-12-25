@@ -38,7 +38,7 @@ for (const width of [1440, 390]) {
     await page.getByTestId('start-btn').click();
     await expect(page.getByTestId('session-info')).toContainText('Status: active');
     expect(registrations).toBe(0);
-    const move = page.getByRole('textbox', { name: 'Move (UCI or SAN)' });
+    const move = page.getByRole('textbox', { name: 'Move to play' });
     await move.fill('e4');
     await move.press('Enter');
     await expect(page.getByTestId('chessground-board-san-move-list')).toContainText('e5');

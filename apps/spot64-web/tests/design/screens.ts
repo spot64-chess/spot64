@@ -153,9 +153,9 @@ test.describe('play', () => {
     await signIn(page, data.player);
     await start(page);
     await button(page, 'Tools').click();
-    for (const candidate of ['e2e4', 'd2d4', 'f2f3']) await page.getByLabel('Add candidate move').selectOption(candidate);
+    for (const candidate of ['e2e4', 'd2d4', 'f2f3']) await page.getByLabel('Add a move to check').selectOption(candidate);
     await button(page, 'Check moves').click();
-    await expect(page.getByRole('list', { name: 'Candidate grades' })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('list', { name: 'Checked moves' })).toBeVisible({ timeout: 60_000 });
     await photograph(page, info, 'play-candidates');
     await closeTools(page);
     await button(page, 'Resign').click();

@@ -51,6 +51,15 @@ describe('Board controls', () => {
     expect(playMoveSound).toHaveBeenCalledExactlyOnceWith('Nf3', 0);
   });
 
+  it('plays the move and its reply when a puzzle returns both in one position', async () => {
+    const game = new Chess();
+    const reply = vi.fn(() => { game.move('e4'); game.move('e5'); view.rerender(<CoachBoard fen={game.fen()} onMove={reply} />); });
+    const view = render(<CoachBoard fen={game.fen()} onMove={reply} />);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'e4' } });
+    await act(async () => { fireEvent.submit(screen.getByRole('textbox')); });
+    expect(vi.mocked(playMoveSound).mock.calls).toEqual([['e4'], ['e5', 0.18]]);
+  });
+
   it('steps through the moves of a study with the replay bar and lets the player move again at the end', () => {
     const game = new Chess(); game.move('e4'); game.move('e5');
     render(<CoachBoard browseLine fen={game.fen()} pgn={game.pgn()} onMove={vi.fn()} />);
@@ -72,7 +81,7 @@ describe('Board controls', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Flip board' }));
     expect(ground.set).toHaveBeenLastCalledWith(expect.objectContaining({ orientation: 'black', fen }));
     expect(screen.getByRole('button', { name: 'Flip board' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText(/Board viewed from Black/)).toBeInTheDocument();
+    expect(screen.getByText(/Seen from Black’s side/)).toBeInTheDocument();
     expect(screen.getByText('e2: White pawn')).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Board annotations', hidden: true })).toHaveTextContent('Coach move');
     expect(ground.config.drawable).toMatchObject({ enabled: true, visible: true, eraseOnClick: true });
