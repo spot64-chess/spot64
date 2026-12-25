@@ -114,6 +114,8 @@ export function RecordFiles({ reload = () => window.location.reload() }: { reloa
     {playerId !== null ? <SettingsDialogRow id="settings-save-record" title="Save a copy of your record" action="Save a copy…" note="Your files stay on this computer.">
       <div className="settings-stack">
         <p>Save a player archive with your games and progress, or a training record without your games.</p>
+        <p>Keep these files private.</p>
+        <p>Clearing data in the copy of Spot64 that saved your archive deletes its recovery key.</p>
         <div className="settings-actions">
           <Button disabled={busy} onClick={() => void saveArchive(playerId)}>{job === 'save-archive' ? 'Saving…' : 'Save player archive'}</Button>
           <Button disabled={busy} onClick={() => void saveTraining(playerId)}>{job === 'save-training' ? 'Saving…' : 'Save training record'}</Button>
@@ -129,6 +131,7 @@ export function RecordFiles({ reload = () => window.location.reload() }: { reloa
           <Button ref={reloadButton} variant="primary" onClick={reload}>Continue and reload</Button>
         </> : <>
           <p>Use the copy of Spot64 that saved the archive. Restore training to add only what is missing.</p>
+          <p>If you restore an unfinished game, its clock still counts time away.</p>
           <div className="settings-actions">
             <FileButton label={job === 'restore-archive' ? 'Restoring archive…' : 'Restore a player archive…'} disabled={busy} onFile={file => void restoreArchive(file)} />
             {playerId !== null ? <FileButton label={job === 'restore-training' ? 'Restoring training…' : 'Restore a training record…'} disabled={busy} onFile={file => void restoreTraining(playerId, file)} /> : null}
