@@ -46,10 +46,11 @@ describe('Today', () => {
     expect(ApiClient.getActivePuzzleRun).not.toHaveBeenCalled();
   });
 
-  it('opens the matching game, lesson, puzzle and progress in order', async () => {
-    vi.mocked(ApiClient.getPuzzleMistakes).mockResolvedValueOnce({ ...mistakes, has_more: true })
+  it('opens the matching game, due lesson, puzzle and progress in order', async () => {
+    const solved = { lesson_id: 'solved', game_id: 'game-1', ply: 1, diagnosis: 'tactics.pin', due: false, attempts_remaining: 2, provisional: false };
+    vi.mocked(ApiClient.getPuzzleMistakes).mockResolvedValueOnce({ ...mistakes, items: [solved], has_more: true })
       .mockResolvedValueOnce({ ...mistakes, offset: 20, items: [{ lesson_id: 'lesson', game_id: 'earlier-game', ply: 1,
-        diagnosis: 'tactics.pin', attempts_remaining: 2, provisional: true }] });
+        diagnosis: 'tactics.pin', due: true, attempts_remaining: 2, provisional: true }] });
     vi.mocked(ApiClient.getGameReview).mockResolvedValue({ moves: [{ ply: 1, san: 'e4' }] } as GameReviewRead);
     const navigate = vi.fn();
     render(<TodayScreen onNavigate={navigate} />);

@@ -56,7 +56,7 @@ async function nextLesson(): Promise<TodayLine | null> {
   let lesson: PuzzleMistakesRead['items'][number] | undefined;
   while (!lesson) {
     const page = await ApiClient.getPuzzleMistakes(offset);
-    lesson = page.items.find(item => item.attempts_remaining > 0);
+    lesson = page.items.find(item => item.due && item.attempts_remaining > 0);
     if (!lesson && !page.has_more) return null;
     offset = page.offset + page.limit;
   }

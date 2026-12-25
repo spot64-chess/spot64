@@ -34,7 +34,7 @@ for (const [width, height] of [[1440, 900], [960, 800], [390, 844], [320, 640]])
     await page.route(`**/v1/games/${gameId}`, route => route.fulfill({ json: game }));
     await page.route(`**/v1/games/${gameId}/review`, route => route.fulfill({ json: { moves: [{ ply: 1, san: 'e4' }] } }));
     await page.route('**/v1/puzzles/mistakes?*', route => route.fulfill({ json: {
-      items: [{ game_id: gameId, lesson_id: 'lesson-1', ply: 1, attempts_remaining: 1 }], has_more: false,
+      items: [{ game_id: gameId, lesson_id: 'lesson-1', ply: 1, due: true, attempts_remaining: 1 }], has_more: false,
     } }));
     await page.goto('/');
     const main = page.locator('main');

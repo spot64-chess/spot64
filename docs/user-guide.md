@@ -107,7 +107,7 @@ Spot64 opens on **Play** the first time. Select **Start game** to play the level
 
 If Spot64 says it can’t find your saved player here, choose **Try again** to check again or **Start as a new player** to open Play with a new player.
 
-Returning visits open **Today**, unless you open a link to another screen. **Today** offers your game, a lesson from your games, a puzzle and **Your progress**. Select **Continue** to resume an unfinished game or **Review** to open your latest saved game. The small board opens the same action. With no games, select **Play your first game**. The shell follows your system's light or dark colour scheme.
+Returning visits open **Today**, unless you open a link to another screen. **Today** offers your game, a lesson from your games that is due, a puzzle and **Your progress**. Select **Continue** to resume an unfinished game or **Review** to open your latest saved game. The small board opens the same action. With no games, select **Play your first game**. The shell follows your system's light or dark colour scheme.
 
 ### Where things are
 
