@@ -444,6 +444,14 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     await move();
     expect(screen.getByRole('heading', { name: 'Puzzle solved' }).parentElement).toHaveTextContent('Puzzle rating: 1216, +16');
   });
+  it('says that a hint ended the streak, also when the puzzle is solved', async () => {
+    await mount(run({ mode: 'streak', rated: false }));
+    vi.mocked(ApiClient.submitPuzzleMove).mockResolvedValue(run({
+      mode: 'streak', rated: false, state: 'solved', revision: 1, streak: { current: 0, best: 3, reset_reason: 'hint' },
+    }));
+    await move();
+    expect(screen.getByRole('heading', { name: 'Puzzle solved' }).parentElement).toHaveTextContent('You used a hint, so your streak starts again.');
+  });
   it('resumes the server-bound mode and hides the mode choice until the puzzle ends', async () => {
     await mount(run({ mode: 'theme', theme: 'fork', rated: false }));
     expect(screen.queryByRole('radio', { name: 'Daily' })).not.toBeInTheDocument();
@@ -518,7 +526,7 @@ describe('PuzzlesScreen server-authoritative practice', () => {
   it('paginates sparse owned mistake pages and links game and ply without hidden lessons', async () => {
     const excluded = { no_review_schedule: 1, retired: 2, untrusted: 3, resting: 5, exhausted: 4 };
     vi.mocked(ApiClient.getPuzzleMistakes).mockResolvedValueOnce({ items: [], excluded, offset: 0, limit: 20, has_more: true, skill_names: {} })
-      .mockResolvedValueOnce({ items: [{ lesson_id: 'lesson-1', game_id: 'game-1', ply: 12, provisional: false, attempts_remaining: 2, diagnosis: 'threat_processing.missed_capture' }],
+      .mockResolvedValueOnce({ items: [{ lesson_id: 'lesson-1', game_id: 'game-1', ply: 12, provisional: true, attempts_remaining: 2, diagnosis: 'threat_processing.missed_capture' }],
         excluded, offset: 20, limit: 20, has_more: false, skill_names: { 'threat_processing.missed_capture': 'Missed capture' } });
     await mount(run({ state: 'solved' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Your mistakes' }));
@@ -528,7 +536,8 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     expect(ApiClient.getPuzzleMistakes).toHaveBeenLastCalledWith(20);
     expect(await screen.findByRole('button', { name: 'Retry move 6' })).toBeEnabled();
     // Each mistake is titled with the server's skill name, not words made from its code.
-    expect(screen.getByText('Missed capture', { selector: 'strong' })).toBeInTheDocument();
+    expect(screen.getByText('Missed capture (provisional)', { selector: 'strong' })).toBeInTheDocument();
+    expect(screen.getByText(/passed Spot64’s accuracy check/)).toBeInTheDocument();
     expect(screen.getAllByRole('link').map(link => link.getAttribute('href'))).toContain('/games/game-1/analysis?ply=12');
     expect(screen.getByRole('button', { name: 'More mistakes' })).toBeDisabled();
   });

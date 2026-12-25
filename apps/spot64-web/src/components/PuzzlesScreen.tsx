@@ -12,6 +12,7 @@ import { CriticalMomentReview } from './CriticalMomentReview';
 import { openBoardAnchor } from './useBoardFit';
 import './PuzzlesScreen.css';
 import { skillLabel } from '../labels';
+import { mistakeName, ProvisionalNote } from './provisional';
 import { Column } from './Layout';
 import { Button, LoadingLine, Panel } from './Primitives';
 import { Rules } from './Study';
@@ -240,7 +241,10 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
   const noPuzzlesMessage = mode !== 'mistakes' && (emptyLibrary || exhaustedMode) ? 'No new puzzles here.' : '';
   const progress = typeof notice !== 'string'
     ? <p role="alert">{errorNotice(notice, 'update the puzzle', 'Check the board and try again.')}</p>
-    : active && run.maximum_wrong_attempts - run.wrong_attempts === 1 ? <p>Last try.</p> : null;
+    : <>
+      {active && notice ? <p aria-hidden="true">{notice}</p> : null}
+      {active && run.maximum_wrong_attempts - run.wrong_attempts === 1 ? <p>Last try.</p> : null}
+    </>;
   const recovery = error ? <div role="alert" className="puzzles-recovery">
     <p>{error.content}</p>
     <Button disabled={pending} onClick={() => void error.retry()}>Retry</Button>
@@ -325,13 +329,14 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
       <h2 ref={mistakeHeading} tabIndex={-1}>Your mistakes</h2>
       {mistakes ? <>
         {!mistakes.items.length ? <p>No mistakes to practise yet. <AppLink path="/games" onNavigate={onNavigate}>Review a game</AppLink></p> : <ul className="puzzles-mistake-list">{mistakes.items.map(item => <li key={item.lesson_id}>
-          <strong>{skillLabel(item.diagnosis, mistakes.skill_names)}</strong>
+          <strong>{mistakeName(skillLabel(item.diagnosis, mistakes.skill_names), item.provisional)}</strong>
           <span><AppLink path={`/games/${encodeURIComponent(item.game_id)}/analysis?ply=${item.ply}`} onNavigate={onNavigate}>Review move {Math.ceil(item.ply / 2)}</AppLink></span>
           <Button disabled={pending || item.attempts_remaining === 0}
             aria-expanded={mistake?.moment.lesson_id === item.lesson_id}
             aria-controls={openedMistakes.some(entry => entry.moment.lesson_id === item.lesson_id) ? `mistake-${item.lesson_id}` : undefined}
             onClick={event => { retryButton.current = event.currentTarget; void startMistake(item); }}>Retry move {Math.ceil(item.ply / 2)}</Button>
         </li>)}</ul>}
+        {mistakes.items.some(item => item.provisional) ? <ProvisionalNote /> : null}
         {mistakes.offset > 0 || mistakes.has_more ? <div className="puzzles-actions">
           <Button disabled={pending || mistakes.offset === 0} onClick={() => void loadMistakes(Math.max(0, mistakes.offset - mistakes.limit))}>Previous mistakes</Button>
           <Button disabled={pending || !mistakes.has_more} onClick={() => void loadMistakes(mistakes.offset + mistakes.limit)}>More mistakes</Button>
@@ -357,7 +362,7 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
     {libraryShown ? null : <>
     {daily ? <Panel className="puzzles-summary" aria-label="Daily puzzle practice">
       <h2>Daily puzzle practice</h2>
-        {!showRun ? <p>{daily.rated_count > 0 ? `Puzzle rating: ${Math.round(daily.rating)}` : 'No rated puzzles yet.'}</p> : null}
+        {!showRun ? <p>{daily.rated_count > 0 ? `Puzzle rating: ${Math.round(daily.rating)}${daily.provisional ? ` after ${daily.rated_count} ${daily.rated_count === 1 ? 'puzzle' : 'puzzles'}` : ''}` : 'No rated puzzles yet.'}</p> : null}
         {streakProgress}
       </Panel> : streak ? <Panel className="puzzles-summary" aria-label="Solve streak progress">{streakProgress}</Panel> : null}
     <Rules>

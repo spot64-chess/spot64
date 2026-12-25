@@ -31,6 +31,8 @@ interface Practice { fen: string; cursor: number; complete: boolean; last: strin
 export interface RoundBaseline { rating: number; streak: number }
 
 function outcome(run: PuzzleRunRead, baseline: RoundBaseline | null): string | null {
+  // Unhinted solves add one, so a solved round that leaves the streak at 0 used a hint.
+  if (run.mode === 'streak' && run.state === 'solved' && run.streak.current === 0) return 'You used a hint, so your streak starts again.';
   if (!run.rated) return null;
   const rating = Math.round(run.daily.rating);
   if (!baseline) return `Puzzle rating: ${rating}`;
@@ -202,6 +204,7 @@ export function PuzzleRound({ run, baseline, pending, needsRefresh, next, onMove
   ] : replay || practice ? undefined : run.hints.at(-1)?.visualizations;
   const solutionOpen = !!replay && !replay.explanation;
 
+  const result = outcome(run, baseline);
   return <BoardWithPanel ref={frame} className={`puzzle-round${showingAttempt ? ' puzzle-round--attempt' : ''}`} role="region"
     aria-label="Puzzle workspace" panelLabel="Current puzzle" board={
       <CoachBoard flippable fen={replay?.fen ?? attempt?.after ?? practice?.fen ?? run.fen}
@@ -216,10 +219,10 @@ export function PuzzleRound({ run, baseline, pending, needsRefresh, next, onMove
   }>
     {run.state === 'solved' ? <section ref={attempt ? undefined : feedback} tabIndex={-1} className="puzzle-result puzzle-result--solved felt on-wood" role="status">
       <span className="puzzle-result__mark" aria-hidden="true">✓</span>
-      <div><h2>Puzzle solved</h2>{run.rated ? <p>{outcome(run, baseline)}</p> : null}</div>
+      <div><h2>Puzzle solved</h2>{result ? <p>{result}</p> : null}</div>
     </section> : run.state === 'failed' || run.state === 'abandoned' ? <section ref={attempt ? undefined : feedback} tabIndex={-1} className="puzzle-result" role="status">
       <h2>{run.mode === 'streak' ? 'Streak over' : run.state === 'abandoned' ? 'You gave up' : 'Not solved'}</h2>
-      {run.rated ? <p>{outcome(run, baseline)}</p> : null}
+      {result ? <p>{result}</p> : null}
     </section> : null}
     {practice ? <section className="puzzle-feedback" aria-label="Practice">
       <h3>{practice.complete ? 'Solved in practice' : 'Practice'}</h3>
