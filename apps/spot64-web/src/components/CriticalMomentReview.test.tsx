@@ -49,16 +49,6 @@ afterEach(() => {
 });
 
 describe('CriticalMomentReview', () => {
-  it.each([
-    ['Find a sound move.', 'Find a better move than 2. Bc4'],
-    ['Find a sound move that does not allow mate.', 'Find a better move than 2. Bc4: one that does not allow checkmate'],
-    ['Find a move that keeps the best endgame result.', 'Find a better move than 2. Bc4: one that keeps the best endgame result'],
-  ])('keeps the condition of the lesson “%s” in a retry', (instruction, task) => {
-    render(<CriticalMomentReview lesson={{ ...mockLesson, objective: { ...mockLesson.objective, instruction } }} opportunityId="lesson-1"
-      sessionId="session-1" onComplete={vi.fn()} playedMove="2. Bc4" />);
-    expect(screen.getByRole('heading', { name: task })).toBeInTheDocument();
-  });
-
   it('says when answers are not checked, and opens with the side to move at the bottom', () => {
     const blackToMove: LessonSpec = { ...mockLesson, source: { ...mockLesson.source, kind: 'player_game',
       fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1' },
@@ -116,7 +106,8 @@ describe('CriticalMomentReview', () => {
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Show answer' }));
-    expect(screen.getByText(/Better moves:/)).toBeVisible();
+    expect(screen.getByTestId('explanation')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Play the line' })).not.toBeInTheDocument();
   });
   it('records a rejected game lesson against the supplied study context', async () => {
     const recordAttempt = vi.spyOn(ApiClient, 'recordLessonAttempt').mockResolvedValue({
@@ -151,7 +142,8 @@ describe('CriticalMomentReview', () => {
     expect(screen.getByText(/That is not a better move/)).toHaveTextContent(
       'That is not a better move.',
     );
-    expect(screen.getByTestId('hint-0')).toHaveTextContent(mockLesson.hints[0].text);
+    expect(screen.getByTestId('explanation')).toHaveTextContent('Protect your king.');
+    expect(screen.queryByRole('button', { name: 'Hint' })).not.toBeInTheDocument();
     const submitMove = screen.getByTestId('submit-lesson-move');
     expect(submitMove).toBeDisabled();
     fireEvent.click(submitMove);
@@ -191,8 +183,8 @@ describe('CriticalMomentReview', () => {
     fireEvent.click(submit);
     await waitFor(() => expect(submit).toBeDisabled());
     expect(record).toHaveBeenLastCalledWith(expect.objectContaining({ hints_used: 3 }));
-    if (!success) expect(screen.getByTestId('explanation')).toHaveTextContent('Final explanation');
-    expect(JSON.parse(submit.getAttribute('data-visualizations')!)).toEqual(drawings[2]);
+    expect(await screen.findByTestId('explanation')).toHaveTextContent('Final explanation');
+    expect(screen.queryByRole('button', { name: 'Hint' })).not.toBeInTheDocument();
   });
 
   it('allows hints from the restored position without recording an attempt', () => {

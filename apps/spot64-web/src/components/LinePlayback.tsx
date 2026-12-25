@@ -41,7 +41,7 @@ const BAR_ROOM = 220;
 const PHONE = '(max-width: 959px)';
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
-const prefersReducedMotion = () => window.matchMedia?.(REDUCED_MOTION).matches ?? false;
+export const prefersReducedMotion = () => window.matchMedia?.(REDUCED_MOTION).matches ?? false;
 function subscribeReducedMotion(onChange: () => void) {
   const query = window.matchMedia?.(REDUCED_MOTION);
   query?.addEventListener?.('change', onChange);

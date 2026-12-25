@@ -7,6 +7,7 @@ type Arrow = Extract<Visualization, { command: 'draw_arrow' }>;
 type SquareMark = Extract<Visualization, { command: 'highlight_square' | 'highlight_region' | 'highlight_piece' }>;
 
 function annotationKind(visualization: Arrow, game: Chess | null, arrow: number) {
+  if ('intent' in visualization) return visualization.intent === 'played' ? 'threat' : 'best';
   const origin = visualization.origin;
   const piece = /^[a-h][1-8]$/.test(origin) ? game?.get(origin as Square) : undefined;
   if (piece && piece.color !== game?.turn()) return 'threat';
@@ -41,7 +42,7 @@ function defenders(fen: string, target: string): string[] {
 }
 
 export function VisualizationDescriptions({ visualizations, fen }: { visualizations: Visualization[]; fen: string }) {
-  const hasArrow = visualizations.some(v => v.command === 'draw_arrow');
+  const hasArrow = visualizations.some(v => v.command === 'draw_arrow' && !('intent' in v));
   const game = useMemo(() => hasArrow ? new Chess(fen, { skipValidation: true }) : null, [fen, hasArrow]);
   const graphical = visualizations.filter(v => DRAWN_COMMANDS.includes(v.command))
     // Square marks that say the same thing read as one line naming every square.
@@ -63,7 +64,7 @@ export function VisualizationDescriptions({ visualizations, fen }: { visualizati
       const squares = marked(v);
       const kind = v.command === 'draw_arrow' ? annotationKind(v, game, arrow) : null;
       const prefix = label && !v.description.trimStart().startsWith(`${label}.`) ? `${label}. ` : '';
-      return <li key={index}>{kind ? `${annotationNames[kind]}: ` : ''}{prefix}{v.description}
+      return <li key={index}>{kind && !('intent' in v) ? `${annotationNames[kind]}: ` : ''}{prefix}{v.description}
         {v.command === 'draw_arrow' ? ` (${v.origin} to ${v.target})` : squares.length && !squares.every(square => v.description.includes(square)) ? ` (${squares.join(', ')})` : ''}
         {v.command === 'draw_defence_map' && squares.map(square => {
           const origins = defenders(fen, square);
@@ -76,7 +77,7 @@ export function VisualizationDescriptions({ visualizations, fen }: { visualizati
 
 export function BoardVisualizations({ visualizations, orientation, fen }: { visualizations: Visualization[]; orientation: 'white' | 'black'; fen: string }) {
   const id = useId().replace(/:/g, '');
-  const hasArrow = visualizations.some(v => v.command === 'draw_arrow');
+  const hasArrow = visualizations.some(v => v.command === 'draw_arrow' && !('intent' in v));
   const game = useMemo(() => hasArrow ? new Chess(fen, { skipValidation: true }) : null, [fen, hasArrow]);
   const point = (square?: string) => {
     if (!square || !/^[a-h][1-8]$/.test(square)) return null;
@@ -94,6 +95,21 @@ export function BoardVisualizations({ visualizations, orientation, fen }: { visu
         arrow += 1;
         const from = point(v.origin); const to = point(v.target); const label = String(arrow);
         if (!from || !to) return null;
+        if ('intent' in v) {
+          const other = visualizations.find(item => item.command === 'draw_arrow' && 'intent' in item &&
+            item.intent !== v.intent && item.origin === v.origin);
+          const end = other?.command === 'draw_arrow' ? point(other.target) : null;
+          if (end) {
+            const dx = to[0] - from[0], dy = to[1] - from[1];
+            const ox = end[0] - from[0], oy = end[1] - from[1];
+            // Parallel queen, rook or bishop moves otherwise cover one another on the same ray.
+            if (dx * oy === dy * ox && dx * ox + dy * oy > 0) {
+              const shift = (v.intent === 'played' ? -1.6 : 1.6) / Math.hypot(dx, dy);
+              from[0] -= shift * dy; from[1] += shift * dx;
+              to[0] -= shift * dy; to[1] += shift * dx;
+            }
+          }
+        }
         // Number the arrow near its destination: candidates can share an origin.
         const labelX = from[0] + (to[0] - from[0]) * 0.75;
         const labelY = from[1] + (to[1] - from[1]) * 0.75;

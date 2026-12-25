@@ -71,6 +71,7 @@ class PuzzleMistakesRead(BaseModel):
 class PuzzleMistakeStartRead(BaseModel):
     moment: ReviewKeyMomentRead
     session_id: str
+    played_move: str
 
 
 @dataclass(frozen=True)
@@ -79,6 +80,7 @@ class _EligibleMistake:
     ply: int
     attempts_used: int
     due: bool
+    played_move: str
 
 
 def _eligible_mistake(
@@ -147,7 +149,11 @@ def _eligible_mistake(
     if attempts >= spec.interaction.maximum_attempts:
         return "exhausted"
     return _EligibleMistake(
-        spec=spec, ply=move.ply, attempts_used=attempts, due=schedule.is_due(datetime.now(UTC))
+        spec=spec,
+        ply=move.ply,
+        attempts_used=attempts,
+        due=schedule.is_due(datetime.now(UTC)),
+        played_move=move.move_uci,
     )
 
 
@@ -299,4 +305,5 @@ def start_puzzle_mistake(
             attempts_remaining=max(0, spec.interaction.maximum_attempts - candidate.attempts_used),
         ),
         session_id=study.id,
+        played_move=candidate.played_move,
     )

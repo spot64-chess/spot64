@@ -18,7 +18,7 @@ describe('critical-moment lifetime attempts', () => {
     expect(screen.getByTestId('hint-1')).toHaveTextContent('Consider your knight.');
     fireEvent.click(screen.getByTestId('retry-move'));
     // The board is also disabled while the attempt is in flight, so wait for the recorded result itself.
-    expect(await screen.findByTestId('explanation')).toHaveTextContent('Better moves: 1. Nf3');
+    expect(await screen.findByTestId('explanation')).toHaveTextContent('Better move: 1. Nf3');
     expect(screen.getByTestId('retry-move')).toBeDisabled();
     expect(record).toHaveBeenCalledWith(expect.objectContaining({ hints_used: 2, submitted_move: 'g1f3', source_kind: 'persisted_opportunity' }));
     expect(onRecorded).toHaveBeenCalledWith(3);
@@ -55,7 +55,7 @@ describe('critical-moment lifetime attempts', () => {
       initialAttemptsUsed={3} initialAttemptsRemaining={0} />);
     expect(screen.getByTestId('retry-move')).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Hint' })).not.toBeInTheDocument();
-    expect(screen.getByTestId('explanation')).toHaveTextContent('Better moves: 1. Nf3');
+    expect(screen.getByTestId('explanation')).toHaveTextContent('Better move: 1. Nf3');
     expect(record).not.toHaveBeenCalled();
   });
 });

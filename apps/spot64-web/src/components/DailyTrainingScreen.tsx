@@ -7,9 +7,8 @@ import { ApiClient, getOrCreatePlayerId, LessonAttemptLimitError } from '../api/
 import type { LessonContext, LessonSpec, SafeOrBlunderChoice, TrainingMode, TrainingSessionRead, Visualization } from '../api/types';
 import { AppLink } from './AppLink';
 import { CoachBoard } from './CoachBoard';
-import { LessonExplanationText } from './LessonExplanationText';
 import { LessonTrustLabel } from './LessonTrustLabel';
-import { useLessonEvidence } from './useLessonEvidence';
+import { Mistake, useMistake } from './Mistake';
 import { hintsByLevel } from '../utils/lessonHints';
 import { endgameAttemptFeedback } from '../utils/endgameAttemptFeedback';
 import { BoardWithPanel, Column } from './Layout';
@@ -85,7 +84,7 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
   const [attemptsUsed, setAttemptsUsed] = useState<Record<string, number>>({});
   const [held, setHeld] = useState<HeldMove | null>(null);
   const [ending, setEnding] = useState<Ending | null>(null);
-  const [showIdea, setShowIdea] = useState(false);
+  const [showTry, setShowTry] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
   const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
   const activeAttempt = useRef<{ sessionId: string; lessonId: string } | null>(null);
@@ -93,8 +92,15 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
   const heading = useRef<HTMLHeadingElement>(null);
   const feedbackBlock = useRef<HTMLDivElement>(null);
   const resultBlock = useRef<HTMLElement>(null);
-  const playback = useLessonEvidence(sessionLessons[currentIndex]?.lesson_id ?? null);
-  const example = playback.preview;
+  const lesson = sessionLessons[currentIndex];
+  const context = lesson && contexts[lesson.lesson_id];
+  const attemptCount = lesson && attemptsUsed[lesson.lesson_id];
+  const finished = !!lesson && (ending !== null || attemptCount >= lesson.interaction.maximum_attempts);
+  const evidence = lesson ? {
+    explanation_outcome: wording.explanation_outcomes[lesson.lesson_id],
+    explanation_sentences: wording.explanation_sentences[lesson.lesson_id],
+  } : undefined;
+  const mistake = useMistake(finished ? lesson : undefined, context?.played_san, finished ? evidence : undefined);
   useEffect(() => {
     if (currentIndex > 0) heading.current?.focus();
   }, [currentIndex]);
@@ -148,7 +154,8 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
     setFeedback(null);
     setHeld(null);
     setEnding(null);
-    setShowIdea(false);
+    mistake.stop();
+    setShowTry(false);
     setChosen(null);
   };
   const loadSession = (next: TrainingMode) => {
@@ -190,18 +197,9 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
     <Button variant="primary" onClick={() => loadSession(mode)}>Practise again</Button>
   </div>);
 
-  const lesson = sessionLessons[currentIndex];
-  const context = contexts[lesson.lesson_id];
   const drill = mode === 'safe_or_blunder';
   const hints = hintsByLevel(lesson.hints);
   const hint = hintIndex >= 0 ? hints[hintIndex] : undefined;
-  const attemptCount = attemptsUsed[lesson.lesson_id];
-  const finished = ending !== null || attemptCount >= lesson.interaction.maximum_attempts;
-  const explanation = wording.explanation_sentences[lesson.lesson_id];
-  const reason = finished ? explanation?.find(sentence => sentence.kind !== 'advice')?.text ?? lesson.explanation?.text : undefined;
-  const best = finished ? lesson.interaction.accepted_moves[0] : undefined;
-  const better = finished ? best?.lan ?? best?.san ?? lesson.interaction.solution[0] : undefined;
-  const betterMove = better ? new Chess(lesson.source.fen).move(better) : null;
 
   const submitMove = async (move: string) => {
     if (sessionId === null || submitting || activeAttempt.current !== null || finished || held) return;
@@ -226,7 +224,7 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
       if (result.success) {
         const reply = result.reply_uci ? game.move(result.reply_uci) : null;
         setEnding({ correct: true, fen: game.fen(), lastMove: reply ? reply.lan : played.lan, san: played.san, replySan: reply?.san ?? null });
-        setShowIdea(false);
+        setShowTry(false);
         setOutcomes(values => ({ ...values, [lesson.lesson_id]: 'solved' }));
         setFeedback(`Correct.${exactFeedback}`);
         return;
@@ -235,7 +233,7 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
       if (drill || exhausted) {
         // A drill has two choices, so one wrong answer gives the other away: it ends the drill.
         setEnding({ correct: false, fen: game.fen(), lastMove: played.lan, san: played.san, replySan: null });
-        setShowIdea(false);
+        setShowTry(false);
         setOutcomes(values => ({ ...values, [lesson.lesson_id]: 'missed' }));
         setFeedback((drill ? `${played.san} is the move from your game.` : `${played.san} is not one of the good moves here.`) + exactFeedback);
       } else {
@@ -274,9 +272,6 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
     startedAt.current = performance.now();
   };
 
-  const ideaShown = finished && (ending === null || showIdea);
-  const ideaMarks = lesson.explanation?.visualizations;
-  const ideaMove = ideaShown && !ideaMarks?.length ? betterMove : null;
   const heldMarks: Visualization[] | undefined = held
     ? [{ command: 'highlight_square', squares: [held.move.slice(0, 2), held.move.slice(2, 4)], description: `Your move: ${held.san}` }]
     : undefined;
@@ -286,20 +281,20 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
   const revealGameMove = !drill || finished;
 
   return renderScreen(<BoardWithPanel className="training-workspace" panelLabel="Training controls" board={
-    <CoachBoard key={lesson.lesson_id} fen={example?.fen ?? held?.after ?? (ideaShown ? ideaMove?.after ?? lesson.source.fen : ending?.fen ?? lesson.source.fen)}
+    <CoachBoard key={lesson.lesson_id} fen={held?.after ?? (showTry ? ending?.fen : undefined) ?? lesson.source.fen}
       orientation={lesson.source.fen.split(' ')[1] === 'b' ? 'black' : 'white'}
-      frameRef={playback.board} preview={example !== null}
-      lastMove={example ? example.lastMove : held?.move ?? (ideaShown ? ideaMove?.lan : ending?.lastMove)}
-      statusLabel={example ? undefined : held ? `Your move ${held.san} is shown.` : ideaShown || !ending ? undefined
+      lastMove={held?.move ?? (showTry ? ending?.lastMove : undefined)}
+      statusLabel={held ? `Your move ${held.san} is shown.` : !showTry || !ending ? undefined
         : ending.correct ? `You played ${ending.san}.${ending.replySan ? ` The best reply is ${ending.replySan}.` : ''}`
         : `Your move ${ending.san} is shown.`}
       resetAfterAttempt showMoves={false} testId="lesson-board" disabled={submitting || finished || drill || held !== null}
-      visualizations={example ? example.marks : heldMarks ?? (ideaShown ? ideaMarks : finished ? undefined : revealedHintMarks(lesson.source.fen, hints.slice(0, hintIndex + 1)))}
-      onMove={submitMove} />
+      visualizations={heldMarks ?? (finished ? undefined : revealedHintMarks(lesson.source.fen, hints.slice(0, hintIndex + 1)))}
+      onMove={submitMove} {...(!showTry || mistake.active ? mistake.board : null)} />
   }>
     <h2 className="lesson-instruction study-task" data-testid="lesson-instruction">
       {drill ? 'One of these is the move you played. Choose the good one.' : instruction(lesson, context)}
     </h2>
+    {finished && <Mistake lesson={lesson} view={mistake} />}
     {drill && <div role="group" aria-label="Move choices" className="study-choices">
       {moveChoices[lesson.lesson_id].map(choice => <Button key={choice.uci} aria-pressed={chosen === choice.uci}
         disabled={submitting || finished} onClick={() => void submitMove(choice.uci)}>
@@ -313,14 +308,10 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
     <div role="status" aria-atomic="true">{!finished && hint !== undefined && <p className="study-hint" data-testid="lesson-hint" data-level={hint.level}>{hint.text}</p>}</div>
     {!finished && lesson.interaction.maximum_attempts - attemptCount === 1 ? <p className="meta">Last try.</p> : null}
     {finished ? <section ref={resultBlock} className="training-result" data-testid="lesson-explanation">
-      {reason ? <p>{reason}</p> : null}
-      {reason && wording.explanation_outcomes[lesson.lesson_id]?.kind === 'accepted' ? <p className="meta">Written by your local model</p> : null}
-      {betterMove && !ending?.correct ? <p>Better move: <strong>{betterMove.san}</strong></p> : null}
       <div className="study-button-row">
         <Button variant="primary" data-testid="next-lesson-button" disabled={submitting} onClick={nextLesson}>Next</Button>
-        {ending ? <Button onClick={() => { playback.clear(); setShowIdea(value => !value); }}>
-          {showIdea ? 'Show your move' : 'Show on the board'}</Button> : null}
-        <LessonTrustLabel verification={lesson.verification} />
+        {ending ? <Button onClick={() => { mistake.stop(); setShowTry(value => !value); }}>
+          {showTry ? 'Show the lesson' : 'Show your try'}</Button> : null}
       </div>
     </section> : <div className="study-button-row">
       {!drill ? <Button data-testid="request-hint-button" disabled={submitting || hintIndex >= hints.length - 1}
@@ -328,11 +319,10 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
       <Button data-testid="next-lesson-button" disabled={submitting} onClick={nextLesson}>Skip</Button>
       <LessonTrustLabel verification={lesson.verification} />
     </div>}
-    {context || (finished && explanation?.length) ? <Rules title={finished ? 'More about this move' : 'From your game'}>
-      {context ? <p data-testid="lesson-context">From your game against {context.opponent}, move {Math.ceil(context.ply / 2)}.
-        {revealGameMove ? <> You played {gameMove(context)}.{' '}
-          <AppLink className="study-link" path={`/games/${encodeURIComponent(context.game_id)}/analysis?ply=${context.ply}`} onNavigate={onNavigate}>Open the game</AppLink></> : null}</p> : null}
-      {finished && explanation?.length ? <LessonExplanationText lesson={lesson} evidence={{ explanation_outcome: null, explanation_sentences: explanation }} board={playback.board} selected={example?.sentence} onPreview={playback.onPreview} /> : null}
-    </Rules> : null}
+    {context && <Rules title="From your game">
+      <p data-testid="lesson-context">From your game against {context.opponent}, move {Math.ceil(context.ply / 2)}.
+        {revealGameMove && <> You played {gameMove(context)}.{' '}
+          <AppLink className="study-link" path={`/games/${encodeURIComponent(context.game_id)}/analysis?ply=${context.ply}`} onNavigate={onNavigate}>Open the game</AppLink></>}</p>
+    </Rules>}
   </BoardWithPanel>);
 };

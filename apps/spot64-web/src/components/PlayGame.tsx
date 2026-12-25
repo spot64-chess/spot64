@@ -47,10 +47,10 @@ export function PlayMoveNavigation({ moveCount, currentPly, showPly, flipped, fl
   </div>;
 }
 
-export function PlayBoardLayout({ board, players, beside, panelLabel, hidden, children }: {
-  board: ReactNode; players: ReactNode; beside: boolean; panelLabel: string; hidden?: boolean; children: ReactNode;
+export function PlayBoardLayout({ board, players, beside, panelLabel, children }: {
+  board: ReactNode; players: ReactNode; beside: boolean; panelLabel: string; children: ReactNode;
 }) {
-  return <BoardWithPanel className="play-game" panelLabel={panelLabel} hidden={hidden} board={<>
+  return <BoardWithPanel className="play-game" panelLabel={panelLabel} board={<>
     {!beside && players}
     {board}
   </>}>
@@ -61,13 +61,13 @@ export function PlayBoardLayout({ board, players, beside, panelLabel, hidden, ch
   </BoardWithPanel>;
 }
 
-export function PlayGame({ board, players, dock, beside, hidden, toolbar, beforeMoves, tools, toolsOpen,
+export function PlayGame({ board, players, dock, beside, toolbar, beforeMoves, tools, toolsOpen,
   status, moves, currentPly, showPly, flipped, flip }: {
-  board: ReactNode; players: ReactNode; dock: ReactNode; beside: boolean; hidden?: boolean; toolbar: ReactNode;
+  board: ReactNode; players: ReactNode; dock: ReactNode; beside: boolean; toolbar: ReactNode;
   beforeMoves: ReactNode; tools: ReactNode; toolsOpen: boolean; status: string; moves: Move[];
   currentPly: number; showPly: (ply: number) => void; flipped: boolean; flip: () => void;
 }) {
-  return <PlayBoardLayout board={board} players={players} beside={beside} hidden={hidden} panelLabel="Game and tools">
+  return <PlayBoardLayout board={board} players={players} beside={beside} panelLabel="Game and tools">
       {toolbar}
       <div className="play-center">
         <div className="play-messages">{beforeMoves}</div>

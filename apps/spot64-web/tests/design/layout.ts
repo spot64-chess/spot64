@@ -126,11 +126,21 @@ const SCREENS: Screen[] = [
   { name: 'review online lookup', setup: seedOnlineLookupReview, board: true,
     open: page => expect(page.getByRole('button', { name: 'Send this move’s positions to look up the result online' })).toBeVisible() },
   { name: 'review retry', path: data => '/games/' + data.games[0] + '/analysis', board: true, open: openReviewRetry },
+  { name: 'review mistake answer', path: data => `/games/${data.games[0]}/analysis?ply=25`, board: true, open: async page => {
+    await openReviewRetry(page);
+    await page.getByRole('button', { name: 'Show answer' }).click();
+    await expect(page.getByTestId('mistake').getByRole('button', { name: 'See why' })).toBeVisible();
+  } },
   { name: 'analysis', path: () => '/analysis', board: true },
   { name: 'import', path: () => '/import' },
   { name: 'training', path: () => '/training', board: true },
   { name: 'puzzles', path: () => '/puzzles', board: true },
   { name: 'puzzles retry', path: () => '/puzzles', board: true, opensBoard: true, open: openMistakeRetry },
+  { name: 'puzzles mistake answer', path: () => '/puzzles', board: true, opensBoard: true, open: async page => {
+    await openMistakeRetry(page);
+    await page.getByRole('button', { name: 'Show answer' }).click();
+    await expect(page.getByTestId('explanation')).toBeVisible();
+  } },
   { name: 'puzzles after retry', path: () => '/puzzles', open: closeMistakeRetry },
   { name: 'your-progress', path: () => '/profile', open: page => expect(page.getByRole('radio', { name: 'Phase' })).toBeVisible() },
   { name: 'library', path: () => '/library' },

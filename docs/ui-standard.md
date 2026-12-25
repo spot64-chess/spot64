@@ -83,6 +83,7 @@ Settings uses `SettingRow` from `src/components/Primitives.tsx`: the name on the
 - Show a hint or an example on the board as soon as it is opened. Keep the words for the reason and for screen readers. Right-click a square or right-drag an arrow on a live board; drawings clear on the next position.
 - Each square spans whole device pixels. The board keeps its size when the panel beside it opens, fills or closes.
 - Pieces glide once at `--motion-small` (150 ms), except with reduced motion or **Slide pieces** turned off in Settings. Example playback keeps its reading pace. Promotion choices run along the file from the promotion square.
+- Use `Mistake` beside the board, or below it on a narrow window, to compare a played move with a better move. Number and name the coloured arrows, show one sentence, and keep the positions that support it one click away. Play their moves on the board already on the page, not a second board.
 
 ## Empty and loading states
 

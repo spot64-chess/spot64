@@ -88,6 +88,7 @@ test('phone: after a move the feedback and the next step are on screen together'
   await movePiece(page, board, 'e2', 'e4');
   await expect(page.getByTestId('lesson-feedback')).toHaveText('Correct.');
   await expectReachable(page.getByRole('button', { name: 'Next', exact: true }));
+  await page.getByRole('button', { name: 'Show your try' }).click();
   await expect(page.getByText('You played e4. The best reply is e5.')).toBeAttached();
 });
 
@@ -98,7 +99,7 @@ for (const phone of [false, true]) {
       hasTouch: phone,
     });
 
-    test('sentence evidence returns to the existing answer', async ({ page }) => {
+    test('plays the checked line on the lesson board and leaves historical words alone', async ({ page }) => {
       const text = 'd4 claims the centre.';
       const historical = { ...lesson, lesson_id: '00000000-0000-0000-0000-000000000002' };
       let attempts = 0;
@@ -119,31 +120,41 @@ for (const phone of [false, true]) {
       await page.goto('/training');
       const board = page.getByTestId('lesson-board');
       await expect(board).toBeVisible();
+      const before = (await board.boundingBox())!;
       await expect(page.getByTestId('lesson-explanation')).toHaveCount(0);
       await page.getByRole('button', { name: 'Type a move' }).click();
       await page.getByRole('textbox', { name: 'Move (UCI or SAN)' }).fill('e4');
       await page.getByRole('button', { name: 'Make move' }).click();
 
-      const explanation = page.getByTestId('lesson-explanation');
-      const more = page.getByText('More about this move', { selector: 'summary' });
-      await more.click();
-      const evidence = page.locator('details.study-rules', { has: more });
-      const show = evidence.getByRole('button', { name: 'Show on the board' });
-      if (phone) await show.tap(); else await show.press('Enter');
-      await expect(explanation.getByText('Written by your local model')).toBeVisible();
-      if (!phone) await expect(evidence.getByRole('button', { name: 'Hide on the board' })).toBeFocused();
-      const clip = evidence.getByRole('group', { name: 'Example: Lesson line' });
-      await expect(clip.getByRole('status')).toHaveText('Start of the example. Move 0 of 1.');
-      await expect(clip.getByRole('button', { name: 'Play example' })).toHaveCount(0);
-      const step = clip.getByRole('button', { name: 'Next move' });
-      if (phone) await step.tap(); else await step.press('Enter');
-      await expect(clip.getByRole('status')).toHaveText('Move 1 of 1: d4.');
+      const mistake = page.getByRole('region', { name: 'Training controls' }).getByTestId('mistake');
+      const modelCredit = mistake.getByText('Written by your local model');
+      await expect(modelCredit).toBeVisible();
+      const after = (await board.boundingBox())!;
+      const answer = (await mistake.boundingBox())!;
+      expect(after.width).toBe(before.width);
+      if (!phone) {
+        expect(after).toEqual(before);
+        expect(answer.x).toBeGreaterThan(after.x + after.width);
+        expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(900);
+      } else {
+        expect(answer.y).toBeGreaterThanOrEqual(after.y + after.height);
+      }
+      const seeWhy = mistake.getByRole('button', { name: 'See why' });
+      if (phone) await seeWhy.tap(); else await seeWhy.press('Enter');
+      const evidence = page.getByRole('dialog', { name: 'Why this move?' });
+      await expect(evidence.getByText(text)).toBeVisible();
+      await evidence.getByRole('button', { name: 'Show on the board' }).click();
+      await expect(evidence).toHaveCount(0);
+      const play = mistake.getByRole('button', { name: 'Play the line' });
+      if (phone) await play.tap(); else await play.press('Enter');
+      await expect(mistake.getByRole('status')).toContainText(text);
       const pieces = page.locator('[aria-label="Pieces by square"]');
       await expect(pieces).toContainText('d4: White pawn');
-      await expect(pieces).not.toContainText('e4: White pawn');
-      const back = clip.getByRole('button', { name: 'Return to lesson' });
-      if (phone) await back.tap(); else await back.press('Enter');
-      await expect(show).toBeFocused();
+      await expect(page.locator('main cg-board')).toHaveCount(1);
+      await mistake.getByRole('button', { name: 'Return to position' }).click();
+      await expect(play).toBeFocused();
+      await expect(pieces).toContainText('d2: White pawn');
+      await page.getByRole('button', { name: 'Show your try' }).click();
       await expect(pieces).toContainText('e4: White pawn');
       await expect(pieces).toContainText('e5: Black pawn');
       await expect(page.getByTestId('lesson-feedback')).toHaveText('Correct.');
@@ -151,9 +162,12 @@ for (const phone of [false, true]) {
 
       await page.getByTestId('next-lesson-button').click();
       await movePiece(page, board, 'e2', 'e4');
-      await expect(explanation.getByText(historical.explanation.text)).toBeVisible();
-      await expect(evidence.getByText('Written by your local model')).toHaveCount(0);
-      await expect(show).toHaveCount(0);
+      await expect(mistake.getByRole('status')).toBeVisible();
+      await expect(modelCredit).toHaveCount(0);
+      await expect(play).toHaveCount(0);
+      await seeWhy.click();
+      await expect(evidence.getByText(historical.explanation.text)).toBeVisible();
+      await expect(evidence.getByRole('button', { name: 'Show on the board' })).toHaveCount(0);
     });
   });
 }

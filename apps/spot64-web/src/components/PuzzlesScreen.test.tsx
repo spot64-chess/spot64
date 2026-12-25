@@ -620,7 +620,7 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     vi.mocked(ApiClient.startPuzzleMistake).mockResolvedValue({
       moment: { lesson_id: reviewLesson.lesson_id, lesson: reviewLesson, ply: 3, provisional: false, attempts_used: 1, attempts_remaining: 2,
         explanation_outcome: null, explanation_sentences: [] },
-      session_id: 'owned-study',
+      session_id: 'owned-study', played_move: 'd2d4',
     });
     await mount(run({ state: 'solved' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Your mistakes' }));
@@ -630,6 +630,9 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     expect(ApiClient.startPuzzleMistake).toHaveBeenCalledExactlyOnceWith(reviewLesson.lesson_id);
     const panel = screen.getByRole('region', { name: 'Retry move 2' });
     await waitFor(() => expect(panel).toHaveFocus());
+    expect(screen.queryByText('You played')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show answer' }));
+    expect(screen.getByTestId('explanation')).toHaveTextContent('You played 1. d4');
     fireEvent.keyDown(panel, { key: 'Escape' });
     expect(screen.getByRole('button', { name: 'Retry move 2' })).toHaveFocus();
     expect(panel).not.toBeVisible();
@@ -659,7 +662,7 @@ describe('pattern practice routes', () => {
     vi.mocked(ApiClient.startPuzzleMistake).mockResolvedValue({
       moment: { lesson_id: reviewLesson.lesson_id, lesson: reviewLesson, ply: 3, provisional: false, attempts_used: 0, attempts_remaining: 3,
         explanation_outcome: null, explanation_sentences: [] },
-      session_id: 'owned-study',
+      session_id: 'owned-study', played_move: 'd2d4',
     });
     render(<PuzzlesScreen onNavigate={vi.fn()} />);
     const retry = await screen.findByRole('region', { name: 'Retry move 2' });

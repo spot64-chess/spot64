@@ -30,11 +30,21 @@ async function finishRetry(page: Page, data: Seed) {
   await page.getByRole('region', { name: 'Your mistakes' }).getByRole('button', { name: 'Retry', exact: true }).click();
   const retry = page.getByRole('region', { name: /^Retry \d/ });
   await retry.getByRole('button', { name: 'Show answer' }).click();
-  await retry.getByRole('button', { name: 'Lesson lines' }).click();
-  await retry.getByRole('button', { name: 'Show on the board' }).first().click();
-  const example = retry.getByRole('group', { name: /^Example: / }).first();
-  await next(example);
-  await expectActive(page, example, /^Example: /);
+  const mistake = page.getByTestId('mistake');
+  const board = page.getByTestId('review-board');
+  const arrows = board.locator('..').locator('.board-visualizations line');
+  await expect(arrows).toHaveCount(2);
+  const marks = await arrows.evaluateAll(lines => lines.map(line => ({
+    colour: line.getAttribute('stroke'), start: `${line.getAttribute('x1')},${line.getAttribute('y1')}`,
+  })));
+  expect(new Set(marks.map(mark => mark.colour)).size).toBe(2);
+  expect(new Set(marks.map(mark => mark.start)).size).toBe(2);
+  await mistake.getByRole('button', { name: 'See why' }).press('Enter');
+  const why = page.getByRole('dialog', { name: 'Why this move?' });
+  await expect(why.getByRole('button', { name: 'Show on the board' }).first()).toBeVisible();
+  await why.getByRole('button', { name: 'Show on the board' }).first().press('Enter');
+  await mistake.getByRole('button', { name: 'Play the line' }).press('Enter');
+  await expect(mistake.getByRole('button', { name: 'Return to position' })).toBeVisible();
   await retry.getByRole('button', { name: 'Finish retry' }).click();
   await expect(retry).toHaveCount(0);
   await expect(selected).toHaveAttribute('aria-current', 'step');
@@ -96,23 +106,21 @@ test('a saved lesson example and an Explain lines example take turns after retry
   const claim = page.getByRole('list', { name: 'Explanation claims' }).getByRole('button', { name: /^Line \d/ }).first();
   await expect(claim).toBeVisible({ timeout: 60_000 });
   const line = page.getByRole('group', { name: /^Example: Line \d/ }).first();
-  await boardTool(page, 'Review', 'Lesson lines');
-  const mistakes = page.getByRole('region', { name: 'Your mistakes' });
-  const show = mistakes.getByRole('button', { name: 'Show on the board' }).first();
-  const lesson = mistakes.getByRole('group', { name: /^Example: / }).first();
+  const lesson = page.getByTestId('mistake');
+  const play = lesson.getByRole('button', { name: 'Play the line' });
+  const back = lesson.getByRole('button', { name: 'Return to position' });
 
-  await show.click();
-  await next(lesson);
-  await expectActive(page, lesson, /^Example: /);
+  await play.press('Enter');
+  await expect(back).toBeVisible();
   await claim.press('Enter');
   await next(line);
   await expectActive(page, line, /^Example: Line \d/);
-  await expect(lesson).toHaveCount(0);
+  await expect(back).toHaveCount(0);
 
-  await show.click();
-  await next(lesson);
-  await expectActive(page, lesson, /^Example: /);
+  await play.press('Enter');
+  await expect(back).toBeVisible();
   await expect(line).toHaveCount(0);
-  await lesson.getByRole('button', { name: 'Return to game' }).click();
-  await expectReleased(page);
+  await back.press('Enter');
+  expect(await fixedBars(page)).toEqual([]);
+  expect(await room(page)).toEqual({ room: '', padding: '0px' });
 });

@@ -120,6 +120,7 @@ async function capture() {
   await gameLink.click();
   await page.getByRole('heading', { name: 'Your mistakes' }).waitFor();
   await page.getByTestId(`review-key-moment-${ply}`).getByRole('radio').check();
+  await page.getByTestId('mistake').waitFor();
   await top();
   await turning.frame(3);
   // The probability graph is already visible alongside the board on desktop.

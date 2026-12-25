@@ -1445,13 +1445,13 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
     topAction={beside && active && !criticalInterruption ? toolsButton : undefined} /> : null;
 
   return (
-    <div className="play-screen working-screen" data-testid="play-screen">
+    <div className="play-screen working-screen" data-testid="play-screen" data-coach-mode={session?.coach_mode || undefined}>
       <h1 ref={heading} tabIndex={-1}>{session?.sparring ? 'Convert the win' : 'Play a bot'}</h1>
       <div className="visually-hidden" role="status" aria-label="Game position">{sessionAnnouncement}</div>
       {resuming ? <LoadingLine data-testid="resuming-game">Opening your saved game…</LoadingLine> : null}
-      {session ? <PlayGame status={session.status} currentPly={currentPly} moves={moves} showPly={showPly}
+      {session && !criticalInterruption ? <PlayGame status={session.status} currentPly={currentPly} moves={moves} showPly={showPly}
         flipped={flipped} flip={() => setFlipped(value => !value)} beside={beside} dock={dock}
-        hidden={!!criticalInterruption} players={criticalInterruption ? null : players}
+        players={players}
         board={<CoachBoard
         fen={boardPosition.fen} pgn={boardPosition.pgn} frameRef={boardFrame} liveMove={boardPosition.liveMove && !browsing && !currentHint}
         showMoves={false}
@@ -1465,13 +1465,13 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
         gameEnded={session.status !== 'active'}
         deferMoveToParent={guardEnabled}
         premoveColor={!view && online && session.status === 'active' && !resigning && !takingBack &&
-          criticalInterruption === null && !currentHint && assistance === null && (!!session.clock || !queuedMoveNeedsRefreshRef.current.has(session.id))
+            !currentHint && assistance === null && (!!session.clock || !queuedMoveNeedsRefreshRef.current.has(session.id))
           ? sessionPlayerColor(session) : undefined}
         disabled={session.status !== 'active' || movePending || opponentPending || resigning || takingBack || assistance !== null ||
           (!!session.clock && (!online || session.clock.active_color !== sessionPlayerColor(session))) ||
           (sessionPlayerColor(session) !== undefined && chessRef.current.turn() !==
             (sessionPlayerColor(session) === 'white' ? 'w' : 'b')) ||
-          criticalInterruption !== null || (currentHint !== null && currentHint.fen !== boardPosition.fen) ||
+          (currentHint !== null && currentHint.fen !== boardPosition.fen) ||
           queuedMoveNeedsRefreshRef.current.has(session.id)}
         onMove={session.status === 'active' ? handleMove : undefined}
       />} toolbar={active && !beside ? <div className="play-side__bar">
@@ -1481,17 +1481,17 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
             {toolsButton}
           </div> : null} beforeMoves={<>
           {beside && active && session.sparring ? <p>Win this position.</p> : null}
-          {!criticalInterruption && recovery}
+            {recovery}
           {botTurnPending && !movePending && <div className="play-sheet__wait" role="status">
         <Button type="button" onClick={() => void resumeBotTurn()}
-          disabled={resigning || takingBack || !online || criticalInterruption !== null}>
+            disabled={resigning || takingBack || !online}>
           Let the bot move
         </Button>
       </div>}
           {active ? <>
             <HintPanel buttonContainer={hintTrigger} playerId={session.player_id} sessionId={session.id} board={boardFrame}
         fen={boardPosition.fen} onPreview={handleHintPreview}
-        disabled={browsing || movePending || opponentPending || resigning || takingBack || assistance !== null || criticalInterruption !== null ||
+          disabled={browsing || movePending || opponentPending || resigning || takingBack || assistance !== null ||
           (sessionPlayerColor(session) !== undefined && chessRef.current.turn() !==
             (sessionPlayerColor(session) === 'white' ? 'w' : 'b')) ||
           queuedMoveNeedsRefreshRef.current.has(session.id)} />
@@ -1510,7 +1510,7 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
         onNavigate={onNavigate} canStartNewGame={canStartNewGame} newGame={newGame}
         playAgain={() => void startGame(session)} starting={startingGame} />}
       </>} toolsOpen={active && toolsOpen}
-        tools={active && !criticalInterruption ? <PlayTools id={toolsId} open={toolsOpen} timed={!!session?.clock} onClose={() => { showTools(false); toolsToggle.current?.focus(); }}>
+        tools={active ? <PlayTools id={toolsId} open={toolsOpen} timed={!!session?.clock} onClose={() => { showTools(false); toolsToggle.current?.focus(); }}>
             <PlayMoveChecks guardToggle={guardToggle} guardEnabled={guardEnabled} setGuardEnabled={chooseGuard}
               movePending={movePending} resigning={resigning} takingBack={takingBack} clearAssistance={clearAssistance}
               browsing={browsing} assistanceBlocked={assistanceBlocked} assistance={assistance}
@@ -1522,7 +1522,7 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
           (sessionPlayerColor(session) === 'white' ? 'w' : 'b')}
         browsing={browsing} />
             <CoachQuestions enabled={coachMode} onChange={chooseCoachMode} inGame />
-          </PlayTools> : null} /> : !resuming && !refreshSessionId ?
+          </PlayTools> : null} /> : !session && !resuming && !refreshSessionId ?
         <BoardWithPanel className="play-setup" panelLabel="Game setup" board={<SetupBoard bottom={playerColor === 'black' ? 'black' : 'white'} />}>
           <PlaySetup ready={setupReady}
         startDisabled={awaitingPlayer || !playerId || !botChoiceReady || botChoicePending || startingGame} bots={bots}
@@ -1531,11 +1531,12 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
         chooseBotLevel={chooseBotLevel} retryBotChoice={() => setBotChoiceRequest(value => value + 1)}
         setPlayerColor={setPlayerColor} setTimeControlChoice={setTimeControlChoice} setCoachMode={chooseCoachMode} startGame={() => void startGame()} />
           {recovery}
-        </BoardWithPanel> : recovery}
+        </BoardWithPanel> : criticalInterruption ? null : recovery}
       {criticalInterruption ? (
         <div className="play-review" role="region" aria-label="Coach review">
           <CriticalMomentReview
             lesson={criticalInterruption.lesson}
+            playedMove={moves.findLast(move => move.before === criticalInterruption.lesson.source.fen)?.lan}
             evidence={criticalInterruption}
             opportunityId={criticalInterruption.opportunity_id}
             sessionId={criticalInterruption.study_session_id}
