@@ -68,6 +68,18 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.resetAllMocks(); });
 
 describe('Puzzle import', () => {
+  it('starts the compact download only on request and shows its size, progress and cancellation', async () => {
+    render(<PuzzleImportProvider onStartPuzzles={startPuzzles}><PuzzleLibraryControls compact /></PuzzleImportProvider>);
+    await settle();
+    expect(screen.getByText('About 310 MB')).toBeVisible();
+    expect(vi.mocked(apiFetch).mock.calls.some(([, options]) => options?.method === 'POST')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Get puzzles' }));
+    await settle();
+    expect(screen.getByRole('progressbar', { name: 'Download' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await settle();
+    expect(vi.mocked(apiFetch).mock.calls.filter(([, options]) => options?.method === 'DELETE')).toHaveLength(1);
+  });
   it('requires a click, describes the source and filters, and starts through the platform API', async () => {
     render(<Harness />); await settle();
     expect(apiFetch).toHaveBeenCalledTimes(1);

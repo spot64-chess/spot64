@@ -76,14 +76,6 @@ const openReviewRetry = async (page: Page) => {
   await expect(page.getByRole('region', { name: /^Retry \d/ })).toBeVisible();
   await expect(page.locator('main cg-board')).toHaveCount(1);
 };
-/** Starts a Daily puzzle, or keeps the one an earlier size already started: the round resumes on load. */
-const startPuzzle = async (page: Page) => {
-  const workspace = page.getByRole('region', { name: 'Puzzle workspace' });
-  const start = page.getByRole('button', { name: /^Start / });
-  await expect(workspace.or(start)).toBeVisible({ timeout: 30_000 });
-  if (!await workspace.isVisible()) await start.click();
-  await expect(page.getByRole('region', { name: 'Current puzzle' })).toBeVisible({ timeout: 30_000 });
-};
 /** Opens the first famous game, whose questions sit beside its board. */
 const openFamousGame = async (page: Page) => {
   await page.getByRole('region', { name: 'Famous games' }).getByRole('button').first().click({ timeout: 30_000 });
@@ -137,18 +129,19 @@ const SCREENS: Screen[] = [
   { name: 'analysis', path: () => '/analysis', board: true },
   { name: 'import', path: () => '/import' },
   { name: 'training', path: () => '/training', board: true },
-  // The setup screen shows no board, so it keeps the reading canvas; the round is the board page.
-  { name: 'puzzles', path: () => '/puzzles' },
-  // Before the round below: an active round keeps mistakes from starting.
+  { name: 'puzzles', path: () => '/puzzles', board: true },
   { name: 'puzzles retry', path: () => '/puzzles', board: true, opensBoard: true, open: openMistakeRetry },
   { name: 'puzzles after retry', path: () => '/puzzles', open: closeMistakeRetry },
-  { name: 'puzzle round', path: () => '/puzzles', board: true, open: startPuzzle },
   { name: 'profile', path: () => '/profile' },
   { name: 'library', path: () => '/library' },
   { name: 'library course text page', path: () => '/library', open: openCoursePage(/^Read What checkmate is/) },
-  // The text page keeps the reading canvas; a lesson is a board page that opens below Library's other content.
-  { name: 'library course lesson', path: () => '/library', board: true, opensBoard: true, open: openCoursePage(/^Open Drive the king to the corner/) },
-  { name: 'explorer', path: () => '/explorer', board: true },
+  // The text page keeps the reading canvas; a lesson is a board page.
+  { name: 'library course lesson', path: () => '/library', board: true, open: openCoursePage(/^Open Drive the king to the corner/) },
+  { name: 'explorer', path: () => '/explorer' },
+  { name: 'explorer family', path: () => '/explorer', board: true, open: async page => {
+    await page.getByRole('list', { name: 'Opening families' }).getByRole('button').first().click();
+    await expect(page.getByTestId('family-details')).toBeVisible();
+  } },
   // The catalogue is a list; a game's study is the board page.
   { name: 'famous', path: () => '/famous' },
   { name: 'famous game', path: () => '/famous', board: true, open: openFamousGame },
@@ -313,6 +306,24 @@ for (const screen of SCREENS) {
           if (above > 0) problems.push({ check: 'board fit', detail: `the board's column starts ${above}px above the window` });
           if (overflow > 0) problems.push({ check: 'board fit', detail: `the board's column ends ${overflow}px too low for the window` });
           if (unused > UNUSED) problems.push({ check: 'board fit', detail: `the board stays at the ${BOARD_FLOOR}px floor with ${unused}px of the window unused under its column` });
+        }
+        if (size.name === 'phone' && (screen.name === 'puzzles' || screen.name === 'training')) {
+          const controls = screen.name === 'puzzles'
+            ? ['Black to move|White to move', 'Hint', 'Show solution']
+            : [undefined, 'Hint', 'Skip'];
+          const targets = [
+            controls[0] ? page.getByRole('heading', { name: new RegExp(controls[0]) }) : page.getByTestId('lesson-instruction'),
+            page.getByTestId(screen.name === 'puzzles' ? 'puzzle-board' : 'lesson-board').locator('cg-board'),
+            ...controls.slice(1).map(name => page.getByRole('button', { name, exact: true })),
+          ];
+          for (const target of targets) {
+            const visible = await target.evaluate(element => {
+              const box = element.getBoundingClientRect();
+              const bottom = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBlockEnd);
+              return box.height > 0 && box.y >= 0 && box.bottom <= innerHeight - bottom;
+            }).catch(() => false);
+            if (!visible) problems.push({ check: 'first view', detail: `${target} is not fully visible on opening` });
+          }
         }
         if ('touch' in size) {
           const outside = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.replay-rail > button')]

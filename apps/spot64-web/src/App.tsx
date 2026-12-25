@@ -16,7 +16,7 @@ import './components/WorkingScreens.css';
 import { initializeAppearance } from './appearance';
 import { loadAhead, screen as screenOf } from './screen';
 import { FOUNDATIONS_ROUTE } from './foundationsRoute';
-import { FOUNDATIONS_DESCRIPTION, FOUNDATIONS_TITLE } from './labels';
+import { FOUNDATIONS_TITLE } from './labels';
 
 const PlayScreen = screenOf(() => import('./components/PlayScreen').then(module => module.PlayScreen));
 const PgnImportScreen = screenOf(() => import('./components/PgnImportScreen').then(module => module.PgnImportScreen));
@@ -32,12 +32,12 @@ const TodayScreen = screenOf(() => import('./components/TodayScreen').then(modul
 const PuzzlesScreen = screenOf(() => import('./components/PuzzlesScreen').then(module => module.PuzzlesScreen));
 const SettingsScreen = screenOf(() => import('./components/SettingsScreen').then(module => module.SettingsScreen));
 const StyleGuideScreen = screenOf(() => import('./components/StyleGuideScreen').then(module => module.StyleGuideScreen));
-const LessonPacksPanel = screenOf(() => import('./components/LessonPacksPanel').then(module => module.LessonPacksPanel));
+const LibraryScreen = screenOf(() => import('./components/LibraryScreen').then(module => module.LibraryScreen));
 const FoundationsScreen = screenOf(() => import('./components/FoundationsScreen').then(module => module.FoundationsScreen));
 
 /** In the order a player is likely to open them. The style guide is for contributors and waits. */
 const SCREENS = [
-  TodayScreen, PlayScreen, GamesListScreen, AnalysisScreen, DailyTrainingScreen, PuzzlesScreen, ProfileScreen, LessonPacksPanel,
+  TodayScreen, PlayScreen, GamesListScreen, AnalysisScreen, DailyTrainingScreen, PuzzlesScreen, ProfileScreen, LibraryScreen,
   SettingsScreen, CoachDashboardScreen, FoundationsScreen, OpeningExplorerScreen, FamousGameStudyScreen, RepertoireStudy, PgnImportScreen,
 ];
 
@@ -427,24 +427,7 @@ function App() {
       screen = <SettingsScreen onNavigate={navigate} />;
       break;
     case '/library':
-      screen = (
-        <section className="library-screen working-screen">
-          <header><h1>Library</h1></header>
-          <div className="library-links study-cards" role="group" aria-label="Choose a study path">
-            <Button className="study-card" aria-label="Opening Explorer" aria-describedby="library-explorer" onClick={() => navigate('/explorer')}>
-              <strong>Opening Explorer</strong><span id="library-explorer">Learn the ideas behind the first moves</span></Button>
-            <Button className="study-card" aria-label="Your repertoires" aria-describedby="library-repertoires" onClick={() => navigate('/repertoires')}>
-              <strong>Your repertoires</strong><span id="library-repertoires">Practise the openings you play</span></Button>
-            <Button className="study-card" aria-label="Famous games" aria-describedby="library-famous" onClick={() => navigate('/famous')}>
-              <strong>Famous games</strong><span id="library-famous">Find the moves of the masters</span></Button>
-            <Button className="study-card" aria-label={FOUNDATIONS_TITLE} aria-describedby="library-foundations" onClick={() => navigate(FOUNDATIONS_ROUTE)}>
-              <strong>{FOUNDATIONS_TITLE}</strong><span id="library-foundations">{FOUNDATIONS_DESCRIPTION}</span></Button>
-          </div>
-          <Suspense fallback={<LoadingLine>Loading lesson packs…</LoadingLine>}>
-            <LessonPacksPanel />
-          </Suspense>
-        </section>
-      );
+      screen = <LibraryScreen onNavigate={navigate} />;
       break;
   }
 

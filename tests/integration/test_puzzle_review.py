@@ -438,13 +438,8 @@ def test_terminal_stale_and_abandoned_feedback_do_not_reach_engine(
     analyze = _engine(monkeypatch, [])
     abandoned = _action(client, auth, run, "abandon").json()
     assert _action(client, auth, abandoned, "explanations", move="a7a6").status_code == 409
-    assert (
-        client.get(
-            f"/v1/puzzles/runs/{run['run_id']}/review",
-            headers=auth,
-        ).status_code
-        == 409
-    )
+    review = client.get(f"/v1/puzzles/runs/{run['run_id']}/review", headers=auth)
+    assert review.status_code == 200, "Giving up shows the saved solution"
     other = _auth(client, "terminal-stale-player")
     failed = _fail(client, other, _start(client, other))
     assert (

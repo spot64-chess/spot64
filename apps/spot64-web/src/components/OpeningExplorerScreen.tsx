@@ -3,7 +3,7 @@ import { Chess } from 'chess.js';
 import { ApiClient } from '../api/client';
 import type { OpeningFamilyRead } from '../api/types';
 import { CoachBoard } from './CoachBoard';
-import { BoardWithPanel } from './Layout';
+import { BoardWithPanel, Column } from './Layout';
 import { resolveMove } from './moveEntry';
 import { Button, LoadingLine } from './Primitives';
 import './Study.css';
@@ -50,6 +50,13 @@ export function OpeningExplorerScreen() {
   const chess = chessRef.current;
   const [position, setPosition] = useState(() => ({ fen: chess.fen(), pgn: chess.pgn() }));
   const [status, setStatus] = useState<string>();
+  const familyButtons = useRef(new Map<string, HTMLButtonElement>());
+  const returnFocus = useRef<string>(null);
+  const openHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (selectedFamily) openHeading.current?.focus();
+    else if (returnFocus.current) familyButtons.current.get(returnFocus.current)?.focus();
+  }, [selectedFamily]);
 
   useEffect(() => {
     let active = true;
@@ -127,49 +134,52 @@ export function OpeningExplorerScreen() {
     updateMissions(family);
   };
 
-  return (
-    <div className="opening-explorer working-screen" data-testid="opening-explorer">
-      <header><h1>Opening Explorer</h1></header>
-      <BoardWithPanel panelLabel="Opening study controls" board={
-        <CoachBoard fen={position.fen} pgn={position.pgn} orientation={selectedFamily?.learner_colour}
-          statusLabel={status} onMove={selectedFamily === null ? undefined : handleMove} testId="chessground-board" />
-      }>
-        <section className="working-controls__section">
-          <h2>Families</h2>
-          {families === null && error === null && <LoadingLine>Loading openings…</LoadingLine>}
-          {offline && <p role="status">Connect to check your moves.</p>}
-          {error && <p role="alert">{error}</p>}
-          {(offline || families === null && error !== null) && <Button onClick={() => void retryLoad()}>Try again</Button>}
-          <ul className="family-list">
-            {families?.map(family => (
-              <li key={family.id}>
-                <Button aria-pressed={selectedFamily?.id === family.id} onClick={() => loadFamily(family)}>{family.name}</Button>
-                <p>{family.moves.map((move, index) => index % 2 ? move : `${index / 2 + 1}. ${move}`).join(' ')}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-        {selectedFamily === null ? families && <p>Choose an opening.</p> : (
-          <section className="working-controls__section family-details" data-testid="family-details">
-            <h3>{selectedFamily.name}</h3>
-            <h4>What this opening teaches</h4>
-            <p>{selectedFamily.instructional_purpose}</p>
-            <Button onClick={() => loadFamily(selectedFamily)}>Back to the start of the line</Button>
-            <h4>Missions</h4>
-            <ul className="working-list">
-              {selectedFamily.missions.map(mission => (
-                <li key={mission.id}>
-                  {missionResults[mission.id] === false ? <p role="status">Not yet: {mission.description}</p> : <>
-                    <p>{mission.description}</p>
-                    {missionResults[mission.id] === true && <p role="status">Mission met.</p>}
-                    {missionResults[mission.id] === undefined && error === null && <LoadingLine>Checking mission…</LoadingLine>}
-                  </>}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-      </BoardWithPanel>
-    </div>
-  );
+  const notices = <>
+    {offline ? <p role="status">Connect to check your moves.</p> : null}
+    {error ? <p role="alert">{error}</p> : null}
+    {offline || error ? <Button onClick={() => void retryLoad()}>Try again</Button> : null}
+  </>;
+  return <Column className="opening-explorer" data-testid="opening-explorer">
+    <header className="training-heading">
+      <h1 ref={openHeading} tabIndex={-1}>{selectedFamily?.name ?? 'Opening Explorer'}</h1>
+      {selectedFamily ? <Button onClick={() => {
+        returnFocus.current = selectedFamily.id;
+        latestCheck.version++;
+        setSelectedFamily(null);
+        setError(null);
+      }}>Back to openings</Button> : null}
+    </header>
+    {selectedFamily ? <BoardWithPanel panelLabel="Opening study controls" board={
+      <CoachBoard fen={position.fen} pgn={position.pgn} orientation={selectedFamily.learner_colour}
+        statusLabel={status} onMove={handleMove} testId="chessground-board" />
+    }>
+      <section className="working-controls__section family-details" data-testid="family-details">
+        {notices}
+        <p>{selectedFamily.instructional_purpose}</p>
+        <Button onClick={() => loadFamily(selectedFamily)}>Back to the start of the line</Button>
+        <h2>Missions</h2>
+        <ul className="working-list">
+          {selectedFamily.missions.map(mission => (
+            <li key={mission.id}>
+              {missionResults[mission.id] === false ? <p role="status">Not yet: {mission.description}</p> : <>
+                <p>{mission.description}</p>
+                {missionResults[mission.id] === true ? <p role="status">Mission met.</p> : null}
+                {missionResults[mission.id] === undefined && error === null ? <LoadingLine>Checking mission…</LoadingLine> : null}
+              </>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </BoardWithPanel> : <>
+      {notices}
+      {families === null && error === null ? <LoadingLine>Loading openings…</LoadingLine> : null}
+      {families ? <ul className="study-rows family-list" aria-label="Opening families">
+        {families.map(family => <li key={family.id}>
+          <Button ref={button => { if (button) familyButtons.current.set(family.id, button); else familyButtons.current.delete(family.id); }}
+            onClick={() => loadFamily(family)}>{family.name}</Button>
+          <p>{family.instructional_purpose}</p>
+        </li>)}
+      </ul> : null}
+    </>}
+  </Column>;
 }

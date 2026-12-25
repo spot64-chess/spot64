@@ -131,12 +131,11 @@ export function FamousGameStudyScreen({ onPlayFromHere }: FamousGameStudyScreenP
         {error && <div role="alert">{error}</div>}
         {accessError}
         {!loading && !error && <Panel aria-label="Famous games">
-          <ul className="working-list">
+          <ul className="study-rows">
             {games.map((game) => (
               <li key={game.id} className="famous-games-list__item">
                 <Button onClick={() => selectGame(game)} disabled={!game.payload.decisions.length}>{game.payload.title}</Button>
-                <p>{game.payload.strategic_context}</p>
-                <small>{game.payload.decisions.length} {game.payload.decisions.length === 1 ? 'question' : 'questions'}</small>
+                <p>{game.payload.strategic_context}{game.payload.decisions.length ? '' : ' No questions for this game yet.'}</p>
               </li>
             ))}
           </ul>

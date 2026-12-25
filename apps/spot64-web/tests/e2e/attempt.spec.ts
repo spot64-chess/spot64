@@ -10,7 +10,7 @@ const lesson = {
   source: { kind: 'player_game', fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' },
   diagnosis: { primary: 'tactics.fork', secondary: [], confidence: 1, evidence_refs: [] },
   objective: { type: 'find_best_move', instruction: 'Play e4.' },
-  interaction: { input: 'click', maximum_attempts: 3, accepted_moves: [{ san: 'e4' }] },
+  interaction: { input: 'click', maximum_attempts: 3, accepted_moves: [{ san: 'e4', lan: 'e2e4', reason: null }], solution: ['e2e4'] },
   hints: [{ level: 1, kind: 'prompt', text: 'Control the centre.' }],
   explanation: { text: 'e4 controls the centre.' },
   verification: { status: 'verified', engine: 'stockfish' },
@@ -87,7 +87,7 @@ test('phone: after a move the feedback and the next step are on screen together'
   await page.getByRole('button', { name: 'Try again', exact: true }).click();
   await movePiece(page, board, 'e2', 'e4');
   await expect(page.getByTestId('lesson-feedback')).toHaveText('Correct.');
-  await expectReachable(page.getByRole('button', { name: 'Next lesson', exact: true }));
+  await expectReachable(page.getByRole('button', { name: 'Next', exact: true }));
   await expect(page.getByText('You played e4. The best reply is e5.')).toBeAttached();
 });
 
@@ -125,11 +125,14 @@ for (const phone of [false, true]) {
       await page.getByRole('button', { name: 'Make move' }).click();
 
       const explanation = page.getByTestId('lesson-explanation');
-      const show = explanation.getByRole('button', { name: 'Show on the board' });
+      const more = page.getByText('More about this move', { selector: 'summary' });
+      await more.click();
+      const evidence = page.locator('details.study-rules', { has: more });
+      const show = evidence.getByRole('button', { name: 'Show on the board' });
       if (phone) await show.tap(); else await show.press('Enter');
-      await expect(explanation.getByText('Written by your local model')).toBeAttached();
-      if (!phone) await expect(explanation.getByRole('button', { name: 'Hide on the board' })).toBeFocused();
-      const clip = explanation.getByRole('group', { name: 'Example: Lesson line' });
+      await expect(explanation.getByText('Written by your local model')).toBeVisible();
+      if (!phone) await expect(evidence.getByRole('button', { name: 'Hide on the board' })).toBeFocused();
+      const clip = evidence.getByRole('group', { name: 'Example: Lesson line' });
       await expect(clip.getByRole('status')).toHaveText('Start of the example. Move 0 of 1.');
       await expect(clip.getByRole('button', { name: 'Play example' })).toHaveCount(0);
       const step = clip.getByRole('button', { name: 'Next move' });
@@ -149,7 +152,7 @@ for (const phone of [false, true]) {
       await page.getByTestId('next-lesson-button').click();
       await movePiece(page, board, 'e2', 'e4');
       await expect(explanation.getByText(historical.explanation.text)).toBeVisible();
-      await expect(explanation.getByText('Written by your local model')).toHaveCount(0);
+      await expect(evidence.getByText('Written by your local model')).toHaveCount(0);
       await expect(show).toHaveCount(0);
     });
   });

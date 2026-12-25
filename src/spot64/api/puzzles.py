@@ -83,6 +83,16 @@ class PuzzleStartRead(BaseModel):
     streak: PuzzleStreakRead
 
 
+class PuzzlePreviewRead(BaseModel):
+    puzzle_id: str
+    fen: str
+    setup: str
+
+
+class PuzzleOpeningRead(PuzzleStartRead):
+    preview: PuzzlePreviewRead | None = None
+
+
 class PuzzleModesRead(BaseModel):
     themes: list[str]
     streak: PuzzleStreakRead
@@ -97,6 +107,7 @@ class PuzzleStartCreate(BaseModel):
 
     mode: PracticeMode = "daily"
     theme: str | None = Field(default=None, min_length=1, max_length=128)
+    expected_puzzle_id: str | None = None
 
     @model_validator(mode="after")
     def check_theme(self) -> PuzzleStartCreate:
@@ -160,7 +171,7 @@ def _item_and_lesson(run: PuzzleRun, session: Session) -> tuple[ContentItem, Les
     return item, lesson
 
 
-def _safe_run(run: PuzzleRun, session: Session) -> PuzzleRunRead:
+def _safe_run(run: PuzzleRun, session: Session, *, read_only: bool = False) -> PuzzleRunRead:
     item, lesson = _item_and_lesson(run, session)
     step = run.hint_steps.get(str(run.cursor), 0) if run.state == "active" else 0
     hints = [
@@ -188,7 +199,9 @@ def _safe_run(run: PuzzleRun, session: Session) -> PuzzleRunRead:
         widening=binding.widening if binding else slot.widening if slot else None,
         rated=bool(slot and slot.first_exposure),
         daily=PuzzleDailyRead(
-            **daily_summary(run.player_id, session, read_only=run.state in ("failed", "solved"))
+            **daily_summary(
+                run.player_id, session, read_only=read_only or run.state in ("failed", "solved")
+            )
         ),
         mode=cast(PracticeMode, binding.mode if binding else "daily"),
         theme=binding.theme if binding else None,
@@ -287,6 +300,42 @@ def resume_puzzle_run(request: Request, session: Session = Depends(get_session))
     )
 
 
+@router.get("/opening", response_model=PuzzleOpeningRead)
+def open_puzzles(
+    request: Request, daily: bool = True, session: Session = Depends(get_session)
+) -> PuzzleOpeningRead:
+    player_id = require_authenticated_player(request, session)
+    active = _active_run(player_id, session)
+    if active is not None:
+        run = _safe_run(active, session, read_only=True)
+        return PuzzleOpeningRead(
+            status="ready", run=run, daily=run.daily, streak=run.streak, message=""
+        )
+    summary = PuzzleDailyRead(**daily_summary(player_id, session, read_only=True))
+    streak = streak_for(player_id, session)
+    has_catalog = (
+        session.exec(select(ContentItem.id).where(ContentItem.domain == "puzzles").limit(1)).first()
+        is not None
+    )
+    if not has_catalog or not daily:
+        return PuzzleOpeningRead(
+            status="idle" if has_catalog else "empty", daily=summary, streak=streak, message=""
+        )
+    item = puzzle_practice.preview_daily_item(player_id, session)
+    if item is None:
+        return PuzzleOpeningRead(status="exhausted", daily=summary, streak=streak, message="")
+    lesson = LessonSpec.model_validate(item.payload["lesson"])
+    return PuzzleOpeningRead(
+        status="ready",
+        daily=summary,
+        streak=streak,
+        message="",
+        preview=PuzzlePreviewRead(
+            puzzle_id=item.id, fen=lesson.source.fen, setup=item.payload["setup"]
+        ),
+    )
+
+
 @router.post("/runs", response_model=PuzzleStartRead)
 def start_puzzle_run(
     request: Request,
@@ -317,6 +366,11 @@ def start_puzzle_run(
         candidate = select_mode_item(player_id, day, choice.theme, session)
         if candidate is not None:
             item, widening = candidate
+    if choice.expected_puzzle_id is not None and (
+        item is None or item.id != choice.expected_puzzle_id
+    ):
+        session.rollback()
+        raise HTTPException(status_code=409, detail="The puzzle has changed. Try again.")
     if item is None:
         session.commit()
         daily = PuzzleDailyRead(**daily_summary(player_id, session))
@@ -584,7 +638,7 @@ def read_puzzle_review(
     run_id: str, request: Request, session: Session = Depends(get_session)
 ) -> PuzzleReviewRead:
     run = _owned_run(run_id, request, session)
-    if run.state not in ("failed", "solved"):
+    if run.state == "active":
         raise HTTPException(status_code=409, detail="Finish the scored run before source review.")
     _, lesson = _item_and_lesson(run, session)
     return PuzzleReviewRead(

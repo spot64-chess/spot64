@@ -124,12 +124,13 @@ const openAndWatch = async (path: string) => {
 };
 
 /** `shown`: what is there once the page's data has arrived. */
-const PAGES: { name: string; path: (data: Seed) => string; shown: string }[] = [
+const PAGES: { name: string; path: (data: Seed) => string; shown: string; local?: true }[] = [
   { name: 'play', path: () => '/play', shown: '[data-testid="start-btn"]' },
   { name: 'train', path: () => '/training', shown: 'cg-board' },
-  { name: 'puzzles', path: () => '/puzzles', shown: '[aria-label="Daily puzzle practice"]' },
-  { name: 'opened game', path: seeded => `/games/${seeded.games[0]}/analysis`, shown: '.review-mistakes input:checked' },
+  { name: 'puzzles', path: () => '/puzzles', shown: '[data-testid="puzzle-board"]' },
   { name: 'analysis board', path: () => '/analysis', shown: '[data-testid="free-analysis-board"]' },
+  { name: 'library', path: () => '/library', shown: '[aria-label="Study paths"]', local: true },
+  { name: 'opened game', path: seeded => `/games/${seeded.games[0]}/analysis`, shown: '.review-mistakes input:checked' },
   { name: 'missing game', path: () => '/games/00000000-0000-4000-8000-000000000000/analysis', shown: '[role="alert"]' },
   { name: 'opening explorer', path: () => '/explorer', shown: '.family-list button' },
 ];
@@ -228,7 +229,7 @@ for (const [size, viewport] of stillViewports) {
         await page.evaluate(openAndWatch, target.path(data));
         await expect(page.locator(`main ${target.shown}`).first()).toBeVisible();
         // Every answer has arrived, and none of them made the page ask again.
-        await expect.poll(() => turn > 0 && waiting === 0 && Date.now() - answeredAt > 300).toBe(true);
+        await expect.poll(() => (target.local || turn > 0) && waiting === 0 && Date.now() - answeredAt > 300).toBe(true);
         await expect(page.locator('main .ui-loading')).toHaveCount(0);
         // Two frames: the last answer is drawn, and its shift is reported.
         await page.evaluate(() => new Promise(resolve => { requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 100))); }));

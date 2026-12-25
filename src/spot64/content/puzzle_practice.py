@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import func, update
 from sqlalchemy.exc import IntegrityError
@@ -175,6 +175,34 @@ def _pool(player_id: str, rating: float, now: datetime, session: Session) -> lis
     return pool
 
 
+def _ordered_candidates(
+    player_id: str, rating: float, now: datetime, session: Session
+) -> list[dict[str, Any]]:
+    selected = SessionComposer({"due": 0.4, "mistakes": 0.5, "exploration": 0.1}).compose_session(
+        _pool(player_id, rating, now, session), session_size=DAILY_SIZE
+    )
+    selected.sort(
+        key=lambda candidate: {"due": 0, "mistakes": 1, "exploration": 2}[candidate["type"]]
+    )
+    return selected
+
+
+def preview_daily_item(player_id: str, session: Session) -> ContentItem | None:
+    """Pick the board a Daily start would use, without reserving the day or recording a run."""
+    now = utc_now()
+    day = session.exec(
+        select(PuzzleDailySet).where(
+            PuzzleDailySet.player_id == player_id, PuzzleDailySet.utc_day == now.date().isoformat()
+        )
+    ).one_or_none()
+    if day is not None:
+        slot = next((slot for slot in slots_for(day, session) if slot.closed_at is None), None)
+        return session.get(ContentItem, slot.item_id) if slot else None
+    rating = session.get(PuzzleRating, player_id) or PuzzleRating(player_id=player_id)
+    selected = _ordered_candidates(player_id, rating.rating, now, session)
+    return cast(ContentItem, selected[0]["item"]) if selected else None
+
+
 def lock_puzzle_player(player_id: str, session: Session) -> None:
     """Serialize daily reservation and all starts without changing player data."""
     session.execute(
@@ -219,13 +247,7 @@ def daily_set(
             if commit_new:
                 session.commit()
             return day
-        pool = _pool(player_id, rating.rating, now, session)
-        selected = SessionComposer(
-            {"due": 0.4, "mistakes": 0.5, "exploration": 0.1}
-        ).compose_session(pool, session_size=DAILY_SIZE)
-        selected.sort(
-            key=lambda candidate: {"due": 0, "mistakes": 1, "exploration": 2}[candidate["type"]]
-        )
+        selected = _ordered_candidates(player_id, rating.rating, now, session)
         session.add(day)
         session.flush()
         for position, candidate in enumerate(selected):

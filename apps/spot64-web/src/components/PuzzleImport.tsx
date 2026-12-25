@@ -144,7 +144,7 @@ function BrowserPuzzleLibrary() {
   </>;
 }
 
-export function PuzzleLibraryControls() {
+export function PuzzleLibraryControls({ compact = false }: { compact?: boolean }) {
   const controller = usePuzzleImport();
   const controlsRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -159,9 +159,9 @@ export function PuzzleLibraryControls() {
     previousStatus.current = status;
     if (document.activeElement !== document.body && !controlsRef.current?.contains(document.activeElement)) return;
     if (status === 'running') cancelRef.current?.focus();
-    else if (status === 'succeeded' && accepted > 0) startRef.current?.focus();
+    else if (!compact && status === 'succeeded' && accepted > 0) startRef.current?.focus();
     else if (status === 'cancelled' || status === 'failed' || status === 'succeeded') statusRef.current?.focus();
-  }, [status, accepted]);
+  }, [status, accepted, compact]);
   const requestError = controller?.error;
   useEffect(() => {
     if (requestError && (document.activeElement === document.body || controlsRef.current?.contains(document.activeElement))) errorRef.current?.focus();
@@ -171,20 +171,21 @@ export function PuzzleLibraryControls() {
   const active = activeJob(state);
   const ready = state.status === 'succeeded' && accepted > 0;
   return <div ref={controlsRef} className="puzzle-library-controls">
-    <PuzzleSource />
+    {!compact ? <PuzzleSource /> : null}
     {active ? <>
       <ProgressBar label={state.phase === 'download' ? 'Download' : 'Import'} value={state.total !== null ? state.done : undefined} max={state.total ?? undefined} valueText={importProgressText(state)} />
-      <Button ref={cancelRef} aria-disabled={pending || state.status === 'cancelling'} onClick={controller.cancel}>{state.phase === 'download' ? 'Cancel download' : 'Cancel import'}</Button>
+      <Button ref={cancelRef} aria-disabled={pending || state.status === 'cancelling'} onClick={controller.cancel}>{compact ? 'Cancel' : state.phase === 'download' ? 'Cancel download' : 'Cancel import'}</Button>
     </> : <>
       {state.status === 'succeeded' ? <>
-        <StatusLine ref={statusRef} tabIndex={-1}>{ready ? 'Puzzles ready.' : 'No puzzles added. Choose another file.'}</StatusLine>
+        <StatusLine ref={statusRef} tabIndex={-1}>{ready ? 'Puzzles ready.' : compact ? 'No puzzles added. Try again.' : 'No puzzles added. Choose another file.'}</StatusLine>
         {state.error ? <StatusLine>{state.error}</StatusLine> : null}
-        {ready ? <Button ref={startRef} variant="primary" onClick={controller.startPuzzles}>Start puzzles</Button> : null}
+        {ready && !compact ? <Button ref={startRef} variant="primary" onClick={controller.startPuzzles}>Start puzzles</Button> : null}
       </> : null}
       {state.status === 'cancelled' ? <StatusLine ref={statusRef} tabIndex={-1}>Import cancelled.</StatusLine> : null}
       {state.status === 'failed' ? <StatusLine ref={statusRef} tabIndex={-1} kind="error">{state.error ?? 'Could not import puzzles. Try again.'}</StatusLine> : null}
-      <Button variant={ready ? 'secondary' : 'primary'} aria-disabled={pending} onClick={controller.download}>Download puzzles</Button> <span className="meta">About 310 MB</span>
-      <Button aria-disabled={pending} onClick={controller.chooseFile}>Choose a file…</Button>
+      <Button variant={ready ? 'secondary' : 'primary'} aria-disabled={pending} onClick={controller.download}>{compact ? 'Get puzzles' : 'Download puzzles'}</Button>
+      <span className="meta">About 310 MB</span>
+      {!compact ? <Button aria-disabled={pending} onClick={controller.chooseFile}>Choose a file…</Button> : null}
     </>}
     {error ? <StatusLine ref={errorRef} tabIndex={-1} kind="error">{error}</StatusLine> : null}
     {controller.reconnect ? <Button onClick={() => {

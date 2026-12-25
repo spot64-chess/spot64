@@ -266,19 +266,19 @@ Historical habit credits and pattern awards restore using the bounded history of
 
 ## Train from diagnosed positions
 
-Open **Train** after one or more owned games have generated eligible lessons. **Find a move** shows one diagnosed position at a time. Each lesson says which game it comes from, the opponent and the move you played, with **Open the game** to see that move in Review; the task asks for a better move than yours.
+**Train** opens a lesson from one of your reviewed games. Use **Your lessons** to find a better move, **Safe or blunder** to choose one of two moves, or **Foundations** to study the built-in course. **Library** opens the other study paths. Open **From your game** to see the game and what you played, or to open the move in Review.
 
 - A lesson is served only with durable player-owned opportunity and study-session context.
 - In a small endgame the tables can prove the best result, including when the fifty-move rule lets a player claim a draw. Any move that keeps that result is correct, even if the engine did not suggest it. A move that gives up the result is wrong, even if the engine rated it as good. The feedback says when the endgame tables checked the answer.
 - In other positions, a good move found by the engine is correct. A lesson about allowing checkmate asks you to prevent mate, not just delay it.
 - A verified attempt advances only its matching review schedule and active skill state.
-- A wrong move stays on the board until you choose **Try again**. **Show hint** and **Next hint** reveal a hint without spending a try. When you have one try left, Train shows **Last try.**
-- Choose **Show the better move** to see the idea from the starting position. Choose **Show your move** to go back. Select **Next lesson** to move on, or **Finish** after the last lesson.
-- **Skip this lesson** moves on without spending a try. Choose **Practise again**, **Puzzles** or **Review a game** when you finish.
+- A wrong move stays on the board until you choose **Try again**. **Hint** reveals the next hint without spending a try. When you have one try left, Train shows **Last try.**
+- After you finish a lesson, read the reason and the better move. Choose **Show on the board** to see it, **Show your move** to go back, or **Next** to move on.
+- **Skip** moves on without spending a try. The session result shows how many you solved and offers **Practise again**.
 - Opening Explorer missions are checked on the board and not recorded, so they do not change this profile path.
-- An empty training screen means Spot64 has no eligible owned lesson for the active player; lessons appear once a played or imported game has been reviewed.
+- If there are no lessons yet, choose **Play a game** if you have no saved games, or **Review a game** if you do.
 
-When a saved lesson's explanation is visible, choose **Show on the board** next to a sentence to open the moves that support it. The example starts paused at the checked position. Use **Previous move** and **Next move** to step through it; with reduced motion, these replace automatic play. **Return to lesson** restores your board without changing your answer or spending a try. A checked fact without a line shows its detail beside the sentence, and its **Show on the board** puts the position the fact describes on the board, with no moves to play. A sentence that rests on more than one piece of evidence lists each one under **Show on the board**, for example the mating line and the position before your move; choose one to show its moves or its position on the board. The one that matches the sentence is shown first. A sentence without evidence has no button. Text written by your local model says so.
+Open **More about this move** after a lesson. Choose **Show on the board** beside a sentence to see the position or line it describes. Use **Previous move** and **Next move** to step through a line. **Hide on the board** closes the example. Choose **Return to lesson** to restore your board without changing your answer or spending a try.
 
 Select **Safe or blunder** to choose between the move you actually played and a good move from the same diagnosed position. Answer with one of the two move buttons; the board is read-only. Until you answer, the lesson names the game and move number but not the move you played. One answer ends the drill: with two choices, a wrong answer gives the other away. After the answer the buttons are labelled **Your game move** and **The good move**, and the explanation opens. The three-try limit is shared with other training modes. Spot64 offers the drill only when the endgame tables or saved engine analysis can show that your game move was worse. It does not start a new engine search to find a drill. Already-exhausted, retired, unsupported or ambiguous positions are not offered.
 
@@ -304,7 +304,7 @@ Today shows recurring diagnoses when there is a pattern to practise; Profile alw
 
 Each supporting link opens your owned Review at that move. The pattern supplies its diagnosis template; the moves in **Your mistakes** have an explanation and may offer **Retry**. Other supporting moves remain inspectable without expanding that limit. Linked coaches can see the pattern, observed cost and coverage, but receive no student Review or practice actions.
 
-Pattern practice tries available same-code **Your mistakes** retries, then a mapped **Theme** puzzle run as unrated related practice, not diagnosis or mastery evidence. When related supply is unavailable or exhausted, the plain Daily link says **may be unrelated**. It does not select or reorder today's slots, regenerate the set, or extend retry budgets. Failure observations, practice results and capped positive game-move credit remain distinct.
+Pattern practice opens an available same-code **Your mistakes** retry, or picks a related theme for you. **Start theme** begins unrated practice, not a diagnosis or mastery result. If no related puzzle is available, **Try Daily puzzles** opens the Daily board, which may be unrelated. This does not reorder today's slots, regenerate the set, or extend retry budgets. Failure observations, practice results and capped positive game-move credit remain distinct.
 
 ### Before and after practice
 
@@ -558,13 +558,13 @@ source-verified external lesson, not an engine diagnosis or a theme-mastery upda
 
 ## Practise imported puzzles
 
-Open **Puzzles**. If you see **No new puzzles here.**, choose **Check for puzzles** where available. To add puzzles in the desktop app, choose **Download puzzles** or **Choose a file…**. In a browser, choose **Get the desktop app** or **Practise mistakes from your games**.
+**Puzzles** opens today's board. The first move or request for help starts the attempt; looking at the board does not start the clock or count as seeing the puzzle. If you see **No puzzles yet**, choose **Get puzzles** in the desktop app. Nothing downloads until you ask, and you can cancel. To add a file, go to **Settings → Puzzle library**. In a browser, **Get the desktop app** opens the download page.
 
 The board starts after the opponent's setup move, with your solving side facing you. The board marks the opponent’s last move.
 Play the complete source continuation, including choosing the exact promotion piece; a legal alternative checkmate is also accepted.
 After each correct move, the opponent replies automatically. A wrong move stays marked on the board. Choose **Try again** to return to the puzzle position. **Last try.** appears when you have one try left.
 
-**Show hint** reveals the next of three levels without spending a wrong attempt. Asking for a hint while a wrong move is shown returns the board to the puzzle position, where the hint marks are.
+**Hint** reveals the next of three levels without spending a wrong attempt. Asking for a hint while a wrong move is shown returns the board to the puzzle position, where the hint marks are.
 Previously requested hints remain visible for that turn, including after reload.
 The third hint shows the candidate move and any reasons. Select **Show solution line** to see the remaining moves. Hints reset on the
 next solving turn. These hints come from the imported puzzle, not the live game's
@@ -572,9 +572,10 @@ engine-hint endpoint.
 
 Choose **Explain this move** to see a reply and whether your move also works. In a rated puzzle, this counts as using a hint.
 
-Return to **Puzzles** to resume a puzzle. **Puzzle solved** appears beside the final board. After a rated puzzle, you see the rating and its change, for example “Puzzle rating: 1216, +16”. Choose **Review solution** to step through the line, **Practise again** to retry it, or **Next puzzle** to move on. If you see **Streak over**, choose **Start a new streak**.
-**Give up** ends the run without submitting another move. For Daily it closes
-the slot and loses rating when it is a rated first exposure; other modes are unrated.
+Return to **Puzzles** to resume a puzzle. **Puzzle solved** appears beside the final board. After a rated puzzle, you see the rating and its change, for example “Puzzle rating: 1216 after 6 puzzles, +16”. Choose **Review solution** to step through the line, or **Next puzzle** to move on. If you didn't solve it, **Practise again** lets you retry. If you see **Streak over**, choose **Start a new streak**.
+**Show solution** gives up the puzzle and opens its line. **Give up**, under
+**How this works**, ends the run without opening the line. Either can cost rating
+in Daily or end a streak; the counting rules are in **How this works**.
 
 If another tab changes the run, the screen loads the conflict response's current
 state without replaying your action. Other request failures do not spend attempts
@@ -614,10 +615,10 @@ The `puzzle-elo-v1` practice rating is
 not chess/FIDE strength or evidence of improvement and never changes playing
 strength priors or theme mastery.
 
-### Theme, Your mistakes and Solve streak
+### Themes, Your mistakes and Streak
 
-Opening **Puzzles** resumes a puzzle you started. Otherwise, select **Start daily**. For a themed puzzle, choose **Theme**, pick a theme and select **Start theme**. For a streak, choose **Solve streak** and then **Start solve streak**. Finish a puzzle or choose **Give up** before switching modes.
-Theme and **Solve streak** choose unseen, never-attempted puzzles nearest your current
+Puzzles opens on today's puzzle, or on the one you left unfinished. Choose **Themes** to pick a theme, then **Start theme**. **Streak** shows the current and best streak; choose **Start streak** to play. Finish a puzzle or give up before switching modes.
+Themes and Streak choose unseen, never-attempted puzzles nearest your current
 puzzle rating, widening from ±200 to ±400 and then the catalog, without difficulty
 escalation. The app reports when eligible supply is exhausted. Starting either mode
 first reserves today's Daily set and excludes its unclosed puzzles; it never rerolls
@@ -629,7 +630,7 @@ permanently stops being a rated first exposure or an unseen weakness/exploration
 candidate. This consumes future Daily supply and can cause earlier widening or a
 shorter Daily set. Today's reservations protect only today's unclosed slots.
 
-**Solve streak** is untimed. Only finished runs started in that mode count: an
+A streak is untimed. Only finished runs started in that mode count: an
 unhinted solve adds one, while a hinted solve, failure or abandonment resets it.
 Wrong submissions within the three-attempt run budget are allowed. Daily and Theme
 neither add nor reset. Current/best and the last reset reason are derived from saved
@@ -646,10 +647,9 @@ historical awards under new policy or refreshed catalog ratings.
 
 ## Review games and content
 
-- **Review** opens your saved games. Choose **Analyse a position** or **Import games** beside the title.
-- Open a game to review it. A game may still need analysis, be in progress, or have stopped before all moves were checked. A scored move does not always have a checked explanation.
+- **Review** opens your saved games. Choose **Analyse a position** or **Import games** beside the title. A game may still need analysis, be in progress, or have stopped before all moves were checked.
 - In **Train → Library**, use **Opening Explorer** to study openings, **Your repertoires** to practise your lines, or **Famous games** to guess the moves of historical games.
-- In **Train → Library → Community lesson packs**, choose **Add a lesson pack file**. Choose **Read** followed by a page title, or **Open** followed by a lesson title. Choose **Back to lesson packs** to return to the list. Open **Pack details** and choose **Save pack file** to keep a copy. Player archives do not include these packs. See the [lesson pack guide](lesson-packs.md).
+- In **Train → Library → Community lesson packs**, choose **Add a lesson pack file**. Open a pack's row to see its author, source, licence and contents. Choose **Read** followed by a page title, or **Open** followed by a lesson title. Choose **Back to lesson packs** to return to the list. Use **Save pack file** to keep a copy. Player archives do not include these packs. See the [lesson pack guide](lesson-packs.md).
 - **Settings → Coach** lists the students who share their progress with you, with their most frequent mistake, recurring pattern and puzzle rating. Open a student to read their progress or choose **Read the notes**. **Back to all students** returns to the list. **Your coach code** is what a student enters to share with you.
 
 ### Share with a coach

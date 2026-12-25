@@ -10209,6 +10209,83 @@
         "title": "PuzzleMoveExplanationRead",
         "type": "object"
       },
+      "PuzzleOpeningRead": {
+        "properties": {
+          "daily": {
+            "$ref": "#/components/schemas/PuzzleDailyRead"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PuzzlePreviewRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PuzzleRunRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "idle",
+              "ready",
+              "empty",
+              "exhausted"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "streak": {
+            "$ref": "#/components/schemas/PuzzleStreakRead"
+          }
+        },
+        "required": [
+          "status",
+          "run",
+          "message",
+          "daily",
+          "streak",
+          "preview"
+        ],
+        "title": "PuzzleOpeningRead",
+        "type": "object"
+      },
+      "PuzzlePreviewRead": {
+        "properties": {
+          "fen": {
+            "title": "Fen",
+            "type": "string"
+          },
+          "puzzle_id": {
+            "title": "Puzzle Id",
+            "type": "string"
+          },
+          "setup": {
+            "title": "Setup",
+            "type": "string"
+          }
+        },
+        "required": [
+          "puzzle_id",
+          "fen",
+          "setup"
+        ],
+        "title": "PuzzlePreviewRead",
+        "type": "object"
+      },
       "PuzzleReviewRead": {
         "properties": {
           "initial_fen": {
@@ -10387,6 +10464,17 @@
       "PuzzleStartCreate": {
         "additionalProperties": false,
         "properties": {
+          "expected_puzzle_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Puzzle Id"
+          },
           "mode": {
             "default": "daily",
             "enum": [
@@ -17861,6 +17949,49 @@
           }
         },
         "summary": "Read Puzzle Modes",
+        "tags": [
+          "puzzles"
+        ]
+      }
+    },
+    "/v1/puzzles/opening": {
+      "get": {
+        "operationId": "open_puzzles_v1_puzzles_opening_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "daily",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Daily",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PuzzleOpeningRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Puzzles",
         "tags": [
           "puzzles"
         ]

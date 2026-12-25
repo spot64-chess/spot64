@@ -97,7 +97,7 @@ test.describe('Offline and Phase 2 Exit Criterion', () => {
     for (const view of ['Opening Explorer', 'Famous games']) {
       await navigation.getByRole('button', { name: 'Train', exact: true }).click();
       await page.getByRole('link', { name: 'Library' }).click();
-      await page.getByRole('button', { name: view, exact: true }).click();
+      await page.getByRole('link', { name: view, exact: true }).click();
       await expect(page.getByRole('heading', { name: view, exact: true })).toBeVisible();
     }
     await navigation.getByRole('button', { name: 'Today', exact: true }).click();

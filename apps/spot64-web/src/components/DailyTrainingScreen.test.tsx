@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { vi, describe, beforeEach, afterEach, it, expect } from 'vitest';
 import { DailyTrainingScreen } from './DailyTrainingScreen';
 import { ApiClient, LessonAttemptLimitError } from '../api/client';
@@ -9,6 +9,7 @@ vi.mock('../api/client', async importOriginal => ({
   ...(await importOriginal<typeof ApiModule>()),
   ApiClient: {
     getTrainingSession: vi.fn(),
+    getPlayerGames: vi.fn(),
     recordLessonAttempt: vi.fn(),
   }
 }));
@@ -90,6 +91,7 @@ const mockLesson: LessonSpec = {
 
 describe('DailyTrainingScreen', () => {
   beforeEach(() => {
+    vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({ items: [], next_cursor: null });
     const mockSession = [
       mockLesson,
       {
@@ -138,7 +140,7 @@ describe('DailyTrainingScreen', () => {
       explanation_sentences: { 'lesson-1': [{
         text, kind: 'line', detail: 'd4', origin_fen: mockLesson.source.fen, moves: ['d2d4'], squares: [], premises: [],
       }] },
-      explanation_outcomes: { 'lesson-1': { kind: 'not_attempted', model: null, reason: null } },
+      explanation_outcomes: { 'lesson-1': { kind: 'accepted', model: 'local', reason: null } },
     });
     vi.mocked(ApiClient.recordLessonAttempt).mockResolvedValueOnce({
       id: 'evidence-attempt', success: true, attempts_used: 1,
@@ -148,7 +150,9 @@ describe('DailyTrainingScreen', () => {
     const board = await screen.findByTestId('submit-daily-move');
     expect(screen.queryByRole('button', { name: 'Show on the board' })).not.toBeInTheDocument();
     fireEvent.click(board);
-    const show = await screen.findByRole('button', { name: 'Show on the board' });
+    expect(await screen.findByText('Written by your local model')).toBeVisible();
+    fireEvent.click(screen.getByText('More about this move'));
+    const show = within(screen.getByText('More about this move').closest('details')!).getByRole('button', { name: 'Show on the board' });
     const answer = board.getAttribute('data-fen');
     expect(board).toHaveAttribute('data-last-move', 'e2e4');
 
@@ -215,7 +219,12 @@ describe('DailyTrainingScreen', () => {
     expect(screen.getByTestId('submit-daily-move')).toHaveAttribute('data-orientation', 'white');
   });
 
-  it('shows an explicit no-eligible-lessons state', async () => {
+  it.each([false, true, null])('offers the next step when no lessons are eligible (saved games: %s)', async hasGames => {
+    if (hasGames === null) vi.mocked(ApiClient.getPlayerGames).mockRejectedValueOnce(new Error('Games unavailable'));
+    else vi.mocked(ApiClient.getPlayerGames).mockResolvedValueOnce({
+      items: hasGames ? [{ variant: 'chess', id: 'game-1', white: 'Ada', black: 'Bot', result: '*', date: '', created_at: '', diagnosis_count: 0 }] : [],
+      next_cursor: null,
+    });
     vi.spyOn(ApiClient, 'getTrainingSession').mockResolvedValueOnce({
       ...emptyExplanationEvidence,
       session_id: 'session-empty',
@@ -224,12 +233,11 @@ describe('DailyTrainingScreen', () => {
       lessons: [],
     });
 
-    render(<DailyTrainingScreen onNavigate={vi.fn()} />);
-
-    expect(await screen.findByTestId('no-eligible-lessons')).toHaveTextContent(
-      'No lessons yet'
-    );
-    expect(screen.getByRole('link', { name: 'Open your games' })).toHaveAttribute('href', '/games');
+    const navigate = vi.fn();
+    render(<DailyTrainingScreen onNavigate={navigate} />);
+    expect(await screen.findByTestId('no-eligible-lessons')).toHaveTextContent('No lessons yet');
+    fireEvent.click(screen.getByRole('button', { name: hasGames ? 'Review a game' : 'Play a game' }));
+    expect(navigate).toHaveBeenCalledWith(hasGames ? '/games' : '/play');
   });
 
   it('says an unverified lesson is not checked', async () => {
@@ -381,6 +389,7 @@ describe('DailyTrainingScreen', () => {
       submitted_move: 'e2e4',
     }));
     expect(submitMove).toBeDisabled();
+    expect(screen.queryByText(/Better move/)).not.toBeInTheDocument();
   });
 
   it.each([true, false])('draws all three hints and the final explanation (last success: %s)', async (success) => {
@@ -428,11 +437,8 @@ describe('DailyTrainingScreen', () => {
     expect(ApiClient.recordLessonAttempt).toHaveBeenLastCalledWith(expect.objectContaining({ hints_used: 3 }));
     expect(submit).toBeDisabled();
     expect(screen.getByTestId('lesson-explanation')).toHaveTextContent('Final explanation');
-    if (success) {
-      // A solved lesson shows the move on the board first; the explanation's marks are one click away.
-      expect(JSON.parse(submit.getAttribute('data-visualizations')!)).toEqual([]);
-      fireEvent.click(screen.getByRole('button', { name: 'Show the better move' }));
-    }
+    expect(JSON.parse(submit.getAttribute('data-visualizations')!)).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Show on the board' }));
     expect(JSON.parse(submit.getAttribute('data-visualizations')!)).toEqual(visualizations[2]);
   });
 
@@ -497,7 +503,7 @@ describe('DailyTrainingScreen', () => {
     });
     render(<DailyTrainingScreen onNavigate={vi.fn()} />);
     await screen.findByRole('heading', { name: 'Train' });
-    fireEvent.click(screen.getByRole('button', { name: 'Safe or blunder' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Safe or blunder' }));
     await screen.findByText('One of these is the move you played. Choose the good one.');
     expect(screen.getByTestId('lesson-context')).toHaveTextContent('From your game against Sparring Bot, move 1.');
     expect(screen.getByTestId('lesson-context')).not.toHaveTextContent('d4');
@@ -521,12 +527,12 @@ describe('DailyTrainingScreen', () => {
       .mockReturnValueOnce(first.promise)
       .mockResolvedValueOnce({ ...emptyExplanationEvidence, session_id: 'empty-drill', lessons: [], contexts: {}, move_choices: {}, attempts_used: {} });
     render(<DailyTrainingScreen onNavigate={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Safe or blunder' }));
-    await screen.findByRole('heading', { name: 'No safe-or-blunder drills yet' });
+    fireEvent.click(screen.getByRole('radio', { name: 'Safe or blunder' }));
+    await screen.findByText('No safe-or-blunder drills yet.', { exact: false });
     await act(async () => {
       first.resolve({ ...emptyExplanationEvidence, session_id: 'late-review', lessons: [mockLesson], contexts: {}, move_choices: {}, attempts_used: { 'lesson-1': 0 } });
     });
-    expect(screen.getByRole('heading', { name: 'No safe-or-blunder drills yet' })).toBeInTheDocument();
+    expect(screen.getByText('No safe-or-blunder drills yet.', { exact: false })).toBeVisible();
     expect(screen.queryByTestId('lesson-board')).not.toBeInTheDocument();
   });
 
@@ -568,7 +574,7 @@ describe('DailyTrainingScreen', () => {
       render(<DailyTrainingScreen onNavigate={vi.fn()} />);
       await screen.findByRole('heading', { name: 'Train' });
       if (mode === 'safe_or_blunder') {
-        fireEvent.click(screen.getByRole('button', { name: 'Safe or blunder' }));
+        fireEvent.click(screen.getByRole('radio', { name: 'Safe or blunder' }));
         await screen.findByText('One of these is the move you played. Choose the good one.');
       }
       const submit = mode === 'review'
@@ -578,7 +584,7 @@ describe('DailyTrainingScreen', () => {
       fireEvent.click(submit);
 
       expect(await screen.findByTestId('lesson-explanation')).toHaveTextContent('The central pawn move is sound.');
-      expect(screen.queryByRole('button', { name: 'Show on the board' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Show on the board' })).toBeEnabled();
       expect(screen.getByTestId('lesson-feedback')).toHaveTextContent(
         mode === 'review' ? 'is not one of the good moves here.' : 'd4 is the move from your game.',
       );
@@ -590,7 +596,7 @@ describe('DailyTrainingScreen', () => {
       vi.mocked(ApiClient.getTrainingSession).mockResolvedValue({
         ...session, session_id: 'continued-session', attempts_used: { [lesson.lesson_id]: 3 },
       });
-      fireEvent.click(screen.getByRole('button', { name: mode === 'review' ? 'Safe or blunder' : 'Find a move' }));
+      fireEvent.click(screen.getByRole('radio', { name: mode === 'review' ? 'Safe or blunder' : 'Your lessons' }));
       await screen.findByText(mode === 'review' ? 'One of these is the move you played. Choose the good one.' : 'Find the winning tactic.');
       expect(screen.getByTestId('lesson-explanation')).toHaveTextContent('The central pawn move is sound.');
       expect(screen.queryByTestId('lesson-feedback')).not.toBeInTheDocument();
@@ -667,7 +673,7 @@ describe('DailyTrainingScreen', () => {
       render(<DailyTrainingScreen onNavigate={vi.fn()} />);
       await screen.findByRole('heading', { name: 'Train' });
       if (mode === 'safe_or_blunder') {
-        fireEvent.click(screen.getByRole('button', { name: 'Safe or blunder' }));
+        fireEvent.click(screen.getByRole('radio', { name: 'Safe or blunder' }));
         await screen.findByText('One of these is the move you played. Choose the good one.');
       }
       const submit = mode === 'review'
@@ -723,7 +729,7 @@ describe('DailyTrainingScreen', () => {
       render(<DailyTrainingScreen onNavigate={vi.fn()} />);
       await screen.findByRole('heading', { name: 'Train' });
       if (mode === 'safe_or_blunder') {
-        fireEvent.click(screen.getByRole('button', { name: 'Safe or blunder' }));
+        fireEvent.click(screen.getByRole('radio', { name: 'Safe or blunder' }));
         await screen.findByText('One of these is the move you played. Choose the good one.');
       }
       const submit = mode === 'review'
@@ -752,7 +758,7 @@ describe('DailyTrainingScreen', () => {
       );
       // A finished lesson offers its next step beside the feedback, in place of Skip.
       const after = screen.getByTestId('next-lesson-button');
-      expect(after).toHaveTextContent(outcome === 'error' ? 'Skip this lesson' : 'Next lesson');
+      expect(after).toHaveTextContent(outcome === 'error' ? 'Skip' : 'Next');
       expect(after).toBeEnabled();
       fireEvent.click(after);
 
@@ -824,7 +830,7 @@ describe('DailyTrainingScreen', () => {
     expect(board).toHaveAttribute('data-fen', 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2');
     expect(board).toHaveAttribute('data-last-move', 'e7e5');
     expect(board).toHaveAttribute('data-status', 'You played e4. The best reply is e5.');
-    fireEvent.click(screen.getByRole('button', { name: 'Show the better move' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show on the board' }));
     expect(board).toHaveAttribute('data-fen', mockLesson.source.fen);
     expect(screen.getByRole('button', { name: 'Show your move' })).toBeInTheDocument();
   });
@@ -840,13 +846,14 @@ describe('DailyTrainingScreen', () => {
     render(<DailyTrainingScreen onNavigate={vi.fn()} />);
     const board = await screen.findByTestId('submit-daily-move');
     fireEvent.click(board);
-    expect(await screen.findByTestId('lesson-feedback')).toHaveTextContent('That was your last try');
-    expect(board).toHaveAttribute('data-fen', mockLesson.source.fen);
+    expect(await screen.findByTestId('lesson-feedback')).toHaveTextContent('e4 is not one of the good moves here');
+    const attempted = board.getAttribute('data-fen');
+    fireEvent.click(screen.getByRole('button', { name: 'Show on the board' }));
     fireEvent.click(screen.getByRole('button', { name: 'Show your move' }));
-    expect(board).toHaveAttribute('data-fen', 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1');
+    expect(board).toHaveAttribute('data-fen', attempted);
     expect(board).toHaveAttribute('data-last-move', 'e2e4');
     expect(board).toHaveAttribute('data-status', 'Your move e4 is shown.');
-    expect(screen.getByRole('button', { name: 'Show the better move' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show on the board' })).toBeInTheDocument();
   });
 
   it('does not count a lesson that arrived with no tries left as missed', async () => {
@@ -855,7 +862,7 @@ describe('DailyTrainingScreen', () => {
       session_id: 'spent', lessons: [mockLesson], move_choices: {}, contexts: {}, attempts_used: { 'lesson-1': 3 },
     });
     render(<DailyTrainingScreen onNavigate={vi.fn()} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Finish' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
     expect(screen.getByTestId('session-complete')).toHaveTextContent('1 lesson had no tries left.');
     expect(screen.getByTestId('session-complete')).not.toHaveTextContent('missed');
   });
@@ -882,12 +889,11 @@ describe('DailyTrainingScreen', () => {
       .mockResolvedValueOnce({ id: 'b', attempts_used: 3, success: false, grading_status: 'verified', profile_update_result: 'applied', judged_by: 'engine', reply_uci: null });
     render(<DailyTrainingScreen onNavigate={vi.fn()} />);
     fireEvent.click(await screen.findByTestId('submit-daily-move'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Next lesson' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
     fireEvent.click(screen.getByTestId('submit-daily-move'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Next lesson' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Skip this lesson' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
     expect(screen.getByTestId('session-complete')).toHaveTextContent('You solved 1, missed 1 and skipped 1 of 3 lessons.');
-    expect(screen.getByRole('link', { name: 'Puzzles' })).toHaveAttribute('href', '/puzzles');
     fireEvent.click(screen.getByRole('button', { name: 'Practise again' }));
     expect(await screen.findByTestId('lesson-instruction')).toBeInTheDocument();
     expect(ApiClient.getTrainingSession).toHaveBeenCalledTimes(2);
@@ -905,7 +911,7 @@ describe('DailyTrainingScreen', () => {
     });
     render(<DailyTrainingScreen onNavigate={vi.fn()} />);
     await screen.findByTestId('lesson-instruction');
-    fireEvent.click(screen.getByRole('button', { name: 'Safe or blunder' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Safe or blunder' }));
     fireEvent.click(await screen.findByRole('button', { name: 'e4' }));
     expect(await screen.findByRole('button', { name: /^e4\W+The good move$/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: /^d4\W+Your game move$/ })).toHaveAttribute('aria-pressed', 'false');

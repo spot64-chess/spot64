@@ -41,11 +41,13 @@ afterEach(() => vi.useRealTimers());
 describe('community lesson packs', () => {
   it('shows provenance and rejection reasons as text and opens only verified lessons in place of the list', async () => {
     render(<LessonPacksPanel />);
+    fireEvent.click((await screen.findByText('Sample pack', { selector: 'strong' })).closest('summary')!);
     const opener = await screen.findByRole('button', { name: 'Open Finish' });
-    expect(screen.getByText('Unsound: You can’t play this lesson. Problem at solution move 1: Move is not sound')).toBeInTheDocument();
+    expect(screen.getByText('Unsound: You can’t play this lesson. Problem at solution move 1: Move is not sound')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Open Unsound' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/By <b>Author<\/b> · Licence: CC0-1.0/)).toBeInTheDocument();
+    expect(screen.getByText('By <b>Author</b>')).toBeVisible();
+    expect(screen.getByText(/Licence: CC0-1.0/)).toBeVisible();
     fireEvent.click(opener);
     await screen.findByText(/Find mate/);
     expect(LessonPacksApi.lesson).toHaveBeenCalledWith('sample', 'mate');
@@ -96,6 +98,7 @@ describe('community lesson packs', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Open Finish' })).not.toBeInTheDocument());
     expect(screen.getByRole('heading', { name: 'Community lesson packs' })).toHaveFocus();
     expect(screen.getByText('You have no lesson packs yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Refresh the list' })).not.toBeInTheDocument();
   });
   it('polls pending verification and offers retry for unavailable verification', async () => {
     vi.useFakeTimers();
@@ -104,7 +107,9 @@ describe('community lesson packs', () => {
     await act(async () => { await Promise.resolve(); });
     expect(screen.queryByRole('button', { name: 'Open Finish' })).not.toBeInTheDocument();
     await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
-    expect(screen.getByText('Could not be checked: No engine')).toBeInTheDocument();
+    expect(screen.getByText(/Could not be checked/)).toBeVisible();
+    fireEvent.click(screen.getByText('Sample pack', { selector: 'strong' }).closest('summary')!);
+    expect(screen.getByText('No engine')).toBeVisible();
     expect(screen.queryByRole('list', { name: 'Sample pack lessons' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry Sample pack' }));
     await act(async () => { await Promise.resolve(); });

@@ -16,9 +16,14 @@ from sqlmodel import Session, SQLModel, create_engine, select
 
 import spot64.api.puzzles as puzzles
 from spot64.api.app import app
-from spot64.content.models import ContentAttempt, ContentItem, LessonAttempt
+from spot64.content.models import ContentAttempt, ContentItem, LessonAttempt, StudySession
 from spot64.content.puzzle_import import import_puzzles
-from spot64.content.puzzle_practice_models import PuzzleRatingEvent
+from spot64.content.puzzle_practice_models import (
+    PuzzleDailySet,
+    PuzzleDailySlot,
+    PuzzleRating,
+    PuzzleRatingEvent,
+)
 from spot64.content.puzzle_runs import PuzzleRun
 from spot64.learning.habit_models import HabitCredit
 from spot64.learning.profiling.models import ProfileObservation, SkillState
@@ -144,6 +149,52 @@ def test_empty_exhausted_and_import_order(client: TestClient, db_session: Sessio
     assert _action(client, auth, run, "abandon").json()["state"] == "abandoned"
     exhausted = client.post("/v1/puzzles/runs", headers=auth).json()
     assert exhausted["status"] == "exhausted" and exhausted["run"] is None
+
+
+def test_opening_daily_shows_the_board_without_reserving_or_starting(
+    client: TestClient, db_session: Session
+) -> None:
+    auth = _auth(client)
+    _seed(db_session, puzzle_id="second", sequence=2)
+    _seed(db_session, puzzle_id="first", sequence=1)
+    first = client.get("/v1/puzzles/opening", headers=auth)
+    assert first.status_code == 200
+    preview = first.json()["preview"]
+    assert first.json()["run"] is None and preview["puzzle_id"] == "lichess:first"
+    assert set(preview) == {"puzzle_id", "fen", "setup"}
+    _no_move(preview, "e7e5")
+    assert client.get("/v1/puzzles/opening", headers=auth).json()["preview"] == preview
+
+    for model in (
+        PuzzleDailySet,
+        PuzzleDailySlot,
+        PuzzleRating,
+        PuzzleRatingEvent,
+        PuzzleRun,
+        StudySession,
+        ContentAttempt,
+    ):
+        assert not db_session.exec(select(model)).first()
+
+    stale = client.post(
+        "/v1/puzzles/runs", headers=auth, json={"expected_puzzle_id": "lichess:second"}
+    )
+    assert stale.status_code == 409
+    assert not db_session.exec(select(PuzzleRun)).first()
+
+    started = client.post(
+        "/v1/puzzles/runs", headers=auth, json={"expected_puzzle_id": preview["puzzle_id"]}
+    )
+    assert started.status_code == 200
+    run = started.json()["run"]
+    assert {key: run[key] for key in preview} == preview
+    reopened = client.get("/v1/puzzles/opening", headers=auth).json()
+    assert reopened["preview"] is None and reopened["run"] == run
+
+    review_url = f"/v1/puzzles/runs/{run['run_id']}/review"
+    assert client.get(review_url, headers=auth).status_code == 409
+    assert _action(client, auth, run, "abandon").json()["state"] == "abandoned"
+    assert client.get(review_url, headers=auth).json()["solution"] == ["e7e5", "g1f3", "b8c6"]
 
 
 def test_solve_auto_reply_resume_and_single_terminal_attempt(

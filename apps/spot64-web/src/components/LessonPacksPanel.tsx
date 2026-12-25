@@ -5,7 +5,6 @@ import { LessonPacksApi, MAX_PACK_BYTES } from '../api/lessonPacks';
 import { savePackFile } from '../utils/savePackFile';
 import type { LessonRead, PackRead, ProsePageRead } from '../api/types';
 import { Button, LoadingLine, Panel } from './Primitives';
-import { Rules } from './Study';
 import { PackLessonPlayer } from './PackLessonPlayer';
 import type { PackPageLink } from './PackPageDetails';
 import { PackProsePage } from './PackProsePage';
@@ -39,6 +38,7 @@ function problem(page: PackPage): string {
 export function LessonPacksPanel() {
   const [packs, setPacks] = useState<PackRead[] | null>(null);
   const [view, setView] = useState<View | null>(null);
+  const [expandedPack, setExpandedPack] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
   const [error, setError] = useState<ReactNode>('');
@@ -119,17 +119,20 @@ export function LessonPacksPanel() {
       event.target.value = '';
       if (!file) return;
       if (file.size > MAX_PACK_BYTES) { setError('A lesson pack file must be at most 512 KB.'); return; }
-      void act(() => LessonPacksApi.install(file));
+      void act(async () => { const pack = await LessonPacksApi.install(file); setExpandedPack(pack.id); });
     }} /></label>
-    <Button disabled={busy} onClick={() => { setError(''); setRefresh(value => value + 1); }}>Refresh the list</Button></div>
+    {packs?.length !== 0 && <Button disabled={busy} onClick={() => { setError(''); setRefresh(value => value + 1); }}>Refresh the list</Button>}</div>
     {error && <p role="alert">{error}</p>}
     {packs === null && !error && <LoadingLine>Loading lesson packs…</LoadingLine>}
     {packs?.length === 0 && <p>You have no lesson packs yet.</p>}
-    {!!packs?.length && <ul className="pack-list" aria-label="Your lesson packs">{packs.map(pack => <li key={pack.id}>
-      <h3>{pack.title}</h3>
-      <p className="meta">By {pack.author} · Licence: {pack.licence}</p>
-      {pack.description && <p>{pack.description}</p>}
-      {pack.state !== 'verified' && <p role="status">{stateLabel(pack.state)}{pack.reason ? `: ${pack.reason}` : ''}</p>}
+    {!!packs?.length && <ul className="study-rows pack-list" aria-label="Your lesson packs">{packs.map(pack => <li key={pack.id}>
+      <details className="pack-outline" open={expandedPack === pack.id}>
+        <summary onClick={event => { event.preventDefault(); setExpandedPack(expandedPack === pack.id ? null : pack.id); }}>
+          <strong>{pack.title}</strong> <span>By {pack.author}</span>
+          {pack.description && <p>{pack.description}</p>}
+      {pack.state !== 'verified' ? <span role="status"> · {stateLabel(pack.state)}</span> : null}
+        </summary>
+        {pack.state !== 'verified' && pack.reason ? <p>{pack.reason}</p> : null}
       {pack.state !== 'unavailable' && pack.chapters.map(chapter => <section key={chapter.id ?? ''} className="pack-chapter" aria-label={chapter.title ?? undefined}>
         {chapter.title && <h4>{chapter.title}</h4>}
         <ul aria-label={chapter.title ? `${chapter.title}: pages` : `${pack.title} lessons`}>{chapter.pages.map(item => <li key={item.id}>
@@ -142,20 +145,21 @@ export function LessonPacksPanel() {
           Checkpoint position {item.number}: not usable{item.reason ? `. ${item.reason}` : ''}
         </li>)}</ul> : null}
       </section>)}
-      <Rules title="Pack details">
-        <p>Version {pack.version}</p>
+      <div className="pack-provenance">
+        <p>Licence: {pack.licence} · Version {pack.version}</p>
         {pack.attribution && <p>By {pack.attribution}</p>}
         {pack.source && <p>Source: {pack.source}</p>}
         {pack.file_kept
           ? <Button disabled={busy} aria-label={`Save pack file: ${pack.title}`} onClick={() => { void act(() => savePackFile(pack.id), false); }}>Save pack file</Button>
           : <p>To save this pack, uninstall it and add it again.</p>}
-      </Rules>
+      </div>
       {(pack.state === 'failed' || pack.state === 'unavailable') && <Button disabled={busy} onClick={() => { void act(() => LessonPacksApi.retry(pack.id)); }}>Retry {pack.title}</Button>}
       {confirmId === pack.id ? <div role="group" aria-label={`Confirm uninstall ${pack.title}`}>
         <p>Uninstall {pack.title} and all its lessons?</p>
         <Button disabled={busy} onClick={() => { void act(async () => { await LessonPacksApi.uninstall(pack.id); setConfirmId(null); heading.current?.focus(); }); }}>Confirm uninstall {pack.title}</Button>
         <Button ref={cancelButton} disabled={busy} onClick={() => { cancelledUninstall.current = pack.id; setConfirmId(null); }}>Cancel uninstall</Button>
       </div> : <Button ref={button => { if (button) uninstallButtons.current.set(pack.id, button); else uninstallButtons.current.delete(pack.id); }} disabled={busy} onClick={() => setConfirmId(pack.id)}>Uninstall {pack.title}</Button>}
+      </details>
     </li>)}</ul>}
   </Panel>;
 }
