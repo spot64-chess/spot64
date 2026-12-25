@@ -107,7 +107,7 @@ describe('HintPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show line for e4' }));
     expect(onPreview).toHaveBeenLastCalledWith(expect.objectContaining({ fen: linePosition(fen, ['e2e4'], 1) }));
     fireEvent.click(screen.getByRole('button', { name: 'Next move' }));
-    expect(screen.getByRole('group', { name: 'Example: Candidate 1' })).toHaveTextContent('Move 2 of 2');
+    expect(screen.getByRole('group', { name: 'Example: Idea 1' })).toHaveTextContent('Move 2 of 2');
     fireEvent.click(screen.getByText('Return to game position'));
     expect(onPreview).toHaveBeenLastCalledWith(expect.objectContaining({ fen }));
     expect(submit).not.toHaveBeenCalled();
@@ -165,9 +165,9 @@ describe('HintPanel', () => {
       expect.objectContaining({ command: 'highlight_square', squares: ['d1', 'd4'] }),
       expect.objectContaining({ command: 'highlight_piece', squares: ['d4', 'e5'], description: 'The queen on d4 now defends the knight on e5.' }),
     ]) }));
-    expect(screen.getByRole('group', { name: 'Example: Candidate 1' })).toHaveTextContent('The queen on d4 now defends the knight on e5.');
+    expect(screen.getByRole('group', { name: 'Example: Idea 1' })).toHaveTextContent('The queen on d4 now defends the knight on e5.');
     fireEvent.click(screen.getByRole('button', { name: 'Return to game position' }));
     expect(onPreview).toHaveBeenLastCalledWith(expect.objectContaining({ sourceFen: start, fen: start }));
-    expect(screen.queryByRole('group', { name: 'Example: Candidate 1' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Example: Idea 1' })).toBeNull();
   });
 });

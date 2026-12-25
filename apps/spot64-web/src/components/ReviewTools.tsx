@@ -52,7 +52,7 @@ export function ReviewTools({ gameId, review, position, sparring, canPractise, s
   };
   const practise = (resume = false) => {
     if (!position || !onPlay) return;
-    void run('start conversion practice', async () => {
+    void run('start win practice', async () => {
       const playerId = await ensurePlayerAuthorization(getActivePlayerId());
       const session = resume && sparring ? await ApiClient.getPlaySession(sparring.play_session_id)
         : await ApiClient.createPlaySession({ player_id: playerId,
@@ -87,7 +87,7 @@ export function ReviewTools({ gameId, review, position, sparring, canPractise, s
     {dialog === 'practise' && <Dialog open title="Practise this win" onClose={close} closeDisabled={busy}>
       {sparring?.result && <p>{sparring.outcome && { win: 'You won', draw: 'You drew', loss: 'You lost' }[sparring.outcome]} · {sparring.result}{sparring.verification_status === 'historical' && ' (not verified)'}</p>}
       {sparring && !sparring.completed_at && sparring.verification_status === 'verified' && <Button disabled={busy || !onPlay}
-        onClick={() => practise(true)}>Resume conversion practice</Button>}
+        onClick={() => practise(true)}>Continue win practice</Button>}
       {canPractise && <>
         {bots === null && !error && <LoadingLine>Loading bots…</LoadingLine>}
         {bots && <label>Bot level <select value={botLevel} disabled={busy || !bots.length} onChange={event => setBotLevel(event.target.value)}>

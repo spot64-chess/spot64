@@ -349,7 +349,7 @@ describe('Local explanation settings', () => {
     const details = screen.getByText('Set up local wording').closest('details');
     expect(details).not.toHaveAttribute('open');
     expect(details).toHaveTextContent('spot64-cli narrator install');
-    expect(details).toHaveTextContent('built-in templates');
+    expect(details).toHaveTextContent('built-in wording');
   });
 
   it('keeps operator configuration read-only', async () => {

@@ -63,7 +63,7 @@ test('Progress comparison, local retry and insufficient evidence preserve Profil
   await page.goto('/profile');
   await page.getByText('More progress', { exact: true }).click();
   const progress = page.getByRole('region', { name: 'Before and after practice', exact: true });
-  await expect(progress.getByRole('alert')).toContainText('Pattern comparison unavailable');
+  await expect(progress.getByRole('alert')).toContainText('Comparison unavailable');
   await expect(page.getByRole('heading', { name: 'Your progress', level: 1 })).toBeVisible();
   state = 'comparison';
   await progress.getByRole('button', { name: 'Try again' }).click();
@@ -96,7 +96,7 @@ test('recurrence retries without requesting the Profile evidence list', async ({
   await page.goto('/profile');
   await page.getByText('More progress', { exact: true }).click();
   const progress = page.getByRole('region', { name: 'Before and after practice', exact: true });
-  await expect(progress.getByRole('alert')).toContainText('Pattern comparison unavailable');
+  await expect(progress.getByRole('alert')).toContainText('Comparison unavailable');
   recurrenceFailed = false;
   await progress.getByRole('button', { name: 'Try again' }).click();
   await expect(progress.getByText('35 → 5 times per 100 moves')).toBeVisible();

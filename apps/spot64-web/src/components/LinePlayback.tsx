@@ -16,7 +16,7 @@ interface Props {
   moves: string[];
   /** The words the example illustrates: the squares they name choose what the board points at. */
   explanation?: string;
-  /** What the example is, for its controls, such as "Candidate 1". */
+  /** What the example is, for its controls, such as "Idea 1". */
   label: string;
   /** Mark each move's squares, for a board that shows only a position and no move history. */
   markMove?: boolean;

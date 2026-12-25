@@ -81,7 +81,7 @@ describe('Board controls', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Flip board' }));
     expect(ground.set).toHaveBeenLastCalledWith(expect.objectContaining({ orientation: 'black', fen }));
     expect(screen.getByRole('button', { name: 'Flip board' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText(/Board viewed from Black/)).toBeInTheDocument();
+    expect(screen.getByText(/Seen from Black’s side/)).toBeInTheDocument();
     expect(screen.getByText('e2: White pawn')).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Board annotations', hidden: true })).toHaveTextContent('Coach move');
     expect(ground.config.drawable).toMatchObject({ enabled: true, visible: true, eraseOnClick: true });

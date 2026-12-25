@@ -68,7 +68,7 @@ test('keyboard chooses modes, finishes before switching, resumes binding and exp
   await expect(page.getByRole('button', { name: 'Show solution', exact: true })).toBeEnabled();
   const type = page.getByRole('button', { name: 'Type a move' });
   await type.focus(); await page.keyboard.press('Enter');
-  const move = page.getByRole('textbox', { name: 'Move (UCI or SAN)' });
+  const move = page.getByRole('textbox', { name: 'Move to play' });
   await move.focus(); await page.keyboard.type('e5'); await page.keyboard.press('Enter');
   await expect(page.getByText('Streak: 1 · Best: 1')).toBeVisible();
   const mistakesRadio = page.getByRole('radio', { name: 'Your mistakes', exact: true });

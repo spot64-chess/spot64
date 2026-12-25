@@ -171,7 +171,7 @@ describe('Foundations screens', () => {
     expect(await screen.findByRole('heading', { name: 'Position 1 of 2' })).toBeVisible();
     expect(screen.queryByRole('button', { name: /hint/i })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Type a move' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Move (UCI or SAN)' }), { target: { value: 'd2d4' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Move to play' }), { target: { value: 'd2d4' } });
     fireEvent.click(screen.getByRole('button', { name: 'Make move' }));
     expect(await screen.findByText('Your opponent gets the centre.')).toBeVisible();
     expect(answer).toHaveBeenCalledExactlyOnceWith('attempt', { position: 0, move: 'd2d4' });
@@ -215,7 +215,7 @@ describe('Foundations screens', () => {
     const answer = vi.spyOn(FoundationsApi, 'answer').mockRejectedValue(new ApiRequestError('Engine unavailable', 503));
     render(view('?attempt=attempt'));
     fireEvent.click(await screen.findByRole('button', { name: 'Type a move' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Move (UCI or SAN)' }), { target: { value: 'd2d4' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Move to play' }), { target: { value: 'd2d4' } });
     fireEvent.click(screen.getByRole('button', { name: 'Make move' }));
     expect(await screen.findByText('Not this time. The answer is below.')).toBeVisible();
     expect(screen.getByText('Accepted answer: e4.')).toBeVisible();
@@ -230,7 +230,7 @@ describe('Foundations screens', () => {
     vi.spyOn(FoundationsApi, 'answer').mockRejectedValue(new ApiRequestError('Old attempt', 409));
     render(view('?attempt=attempt'));
     fireEvent.click(await screen.findByRole('button', { name: 'Type a move' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Move (UCI or SAN)' }), { target: { value: 'e2e4' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Move to play' }), { target: { value: 'e2e4' } });
     fireEvent.click(screen.getByRole('button', { name: 'Make move' }));
     expect(await screen.findByRole('heading', { name: 'The path was updated' })).toBeVisible();
     expect(screen.queryByText(/of 2 correct/)).not.toBeInTheDocument();

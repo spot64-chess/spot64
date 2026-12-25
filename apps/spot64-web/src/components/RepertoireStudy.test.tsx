@@ -39,7 +39,7 @@ async function importTree() {
 }
 
 function move(uci: string) {
-  fireEvent.change(screen.getByLabelText('Move (UCI or SAN)'), { target: { value: uci } });
+  fireEvent.change(screen.getByLabelText('Move to play'), { target: { value: uci } });
   fireEvent.click(screen.getByRole('button', { name: 'Make move' }));
 }
 
@@ -182,7 +182,7 @@ describe('owned repertoire study', () => {
     await importTree();
     fireEvent.click(screen.getByRole('button', { name: 'Practise this position' }));
     move('e2e8');
-    expect(await screen.findByRole('alert')).toHaveTextContent('Enter a legal move');
+    expect(await screen.findByRole('alert')).toHaveTextContent('That is not a legal move here');
     expect(RepertoireApi.review).not.toHaveBeenCalled();
     vi.mocked(RepertoireApi.importPgn).mockRejectedValueOnce(new Error('Invalid PGN move: e8'));
     fireEvent.click(screen.getByRole('button', { name: 'Back to repertoires' }));

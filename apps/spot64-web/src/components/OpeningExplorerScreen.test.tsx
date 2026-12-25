@@ -38,7 +38,7 @@ async function chooseItalian() {
 }
 
 function enterMove(move: string) {
-  fireEvent.change(screen.getByLabelText('Move (UCI or SAN)'), { target: { value: move } });
+  fireEvent.change(screen.getByLabelText('Move to play'), { target: { value: move } });
   fireEvent.click(screen.getByRole('button', { name: 'Make move' }));
 }
 
@@ -75,9 +75,9 @@ describe('OpeningExplorerScreen', () => {
   it('announces rejected keyboard moves, retains focus and leaves the position unchanged', async () => {
     render(<OpeningExplorerScreen />);
     await chooseItalian();
-    const entry = screen.getByLabelText('Move (UCI or SAN)');
+    const entry = screen.getByLabelText('Move to play');
     enterMove('e2e8');
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter a legal move');
+    expect(screen.getByRole('alert')).toHaveTextContent('That is not a legal move here');
     expect(entry).toHaveFocus();
     expect(screen.getByText('c4: White bishop')).toBeInTheDocument();
     expect(screen.getByTestId('chessground-board-san-move-list')).toHaveTextContent('3. Bc4');
@@ -104,7 +104,7 @@ describe('OpeningExplorerScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back to openings' }));
     fireEvent.click(screen.getByRole('button', { name: 'Black opening from the server' }));
     await screen.findByText('Not yet: Maintain pawn tension.');
-    expect(screen.getByText('Board viewed from Black.', { exact: false })).toBeInTheDocument();
+    expect(screen.getByText('Seen from Black’s side.', { exact: false })).toBeInTheDocument();
     expect(screen.getByText('c4: White pawn')).toBeInTheDocument();
   });
 

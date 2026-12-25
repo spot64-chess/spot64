@@ -143,7 +143,7 @@ describe('CoachBoard', () => {
   it.each(['e2e4', 'e4'])('submits keyboard notation %s through the same UCI callback', async text => {
     const onMove = vi.fn();
     render(<CoachBoard fen={new Chess().fen()} onMove={onMove} />);
-    const input = screen.getByRole('textbox', { name: 'Move (UCI or SAN)' });
+    const input = screen.getByRole('textbox', { name: 'Move to play' });
     fireEvent.change(input, { target: { value: text } });
     await act(async () => { fireEvent.submit(screen.getByRole('form', { name: 'Enter chess move' })); });
     expect(onMove).toHaveBeenCalledExactlyOnceWith('e2e4');
@@ -152,19 +152,19 @@ describe('CoachBoard', () => {
   it('rejects illegal entry without a callback and retains input focus', () => {
     const onMove = vi.fn();
     render(<CoachBoard fen={new Chess().fen()} onMove={onMove} />);
-    const input = screen.getByRole('textbox', { name: 'Move (UCI or SAN)' });
+    const input = screen.getByRole('textbox', { name: 'Move to play' });
     fireEvent.change(input, { target: { value: 'e2e5' } });
     fireEvent.submit(screen.getByRole('form', { name: 'Enter chess move' }));
     expect(onMove).not.toHaveBeenCalled();
     expect(input).toHaveFocus();
     expect(input).toHaveValue('e2e5');
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter a legal move');
+    expect(screen.getByRole('alert')).toHaveTextContent('That is not a legal move here');
   });
 
   it('focuses the promotion picker and cancels with Escape back to move entry', () => {
     const onMove = vi.fn();
     render(<CoachBoard fen="8/4P3/8/8/8/8/8/k6K w - - 0 1" onMove={onMove} />);
-    const input = screen.getByRole('textbox', { name: 'Move (UCI or SAN)' });
+    const input = screen.getByRole('textbox', { name: 'Move to play' });
     input.focus();
     fireEvent.change(input, { target: { value: 'e7e8' } });
     fireEvent.submit(screen.getByRole('form', { name: 'Enter chess move' }));
@@ -197,7 +197,7 @@ describe('CoachBoard', () => {
     const onMove = vi.fn(() => promise);
     const rendered = render(<CoachBoard fen={new Chess().fen()} onMove={onMove} />);
     const form = screen.getByRole('form', { name: 'Enter chess move' });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Move (UCI or SAN)' }), { target: { value: 'e4' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Move to play' }), { target: { value: 'e4' } });
     fireEvent.submit(form);
     await move('d2', 'd4');
     fireEvent.submit(form);
@@ -214,7 +214,7 @@ describe('CoachBoard', () => {
     expect(screen.getByRole('status')).toHaveTextContent('White to move.');
     expect(screen.getByText('e1: White king')).toBeInTheDocument();
     expect(screen.getByText('e8: Black king')).toBeInTheDocument();
-    expect(screen.getByText(/Board viewed from Black/)).toBeInTheDocument();
+    expect(screen.getByText(/Seen from Black’s side/)).toBeInTheDocument();
     expect(screen.getByTestId('coach-board')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.queryByText(/best move|solution|engine candidate/i)).not.toBeInTheDocument();
   });
@@ -222,7 +222,7 @@ describe('CoachBoard', () => {
   it('keeps controlled replay read-only for both entry and pointer', async () => {
     const onMove = vi.fn();
     render(<CoachBoard fen={new Chess().fen()} pgn="1. e4 e5 *" selectedPly={1} positionLabel="1. e4." onMove={onMove} />);
-    expect(screen.queryByRole('textbox', { name: 'Move (UCI or SAN)' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Move to play' })).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('1. e4. Black to move.');
     await move('e7', 'e5');
     expect(onMove).not.toHaveBeenCalled();
@@ -256,11 +256,11 @@ describe('CoachBoard', () => {
       fen: new Chess('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1').fen(),
       orientation: 'black',
     }));
-    fireEvent.change(screen.getByLabelText('Move (UCI or SAN)'), { target: { value: 'e5' } });
+    fireEvent.change(screen.getByLabelText('Move to play'), { target: { value: 'e5' } });
     fireEvent.submit(screen.getByRole('form', { name: 'Enter chess move' }));
     await waitFor(() => expect(onMove).toHaveBeenLastCalledWith('e7e5'));
     view.rerender(<CoachBoard flippable fen={new Chess().fen()} pgn="1. e4 e5 *" selectedPly={1} onMove={onMove} />);
-    expect(screen.queryByLabelText('Move (UCI or SAN)')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Move to play')).not.toBeInTheDocument();
     await move('c7', 'c5');
     expect(onMove).toHaveBeenCalledTimes(2);
     expect(board.destroy).not.toHaveBeenCalled();
@@ -297,11 +297,11 @@ describe('accessible board announcements and focus', () => {
     const { promise, resolve } = Promise.withResolvers<void>();
     const onMove = vi.fn(() => promise);
     const view = render(<CoachBoard fen={initial} onMove={onMove} />);
-    fireEvent.change(screen.getByRole('textbox', { name: 'Move (UCI or SAN)' }), { target: { value: 'e4' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Move to play' }), { target: { value: 'e4' } });
     fireEvent.submit(screen.getByRole('form', { name: 'Enter chess move' }));
     game.move({ from: 'e2', to: 'e4' });
     view.rerender(<CoachBoard fen={game.fen()} pgn={game.pgn()} onMove={onMove} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Submitting move.');
+    expect(screen.getByRole('status')).toHaveTextContent('Playing your move.');
     game.move({ from: 'e7', to: 'e5' });
     view.rerender(<CoachBoard fen={game.fen()} pgn={game.pgn()} onMove={onMove} />);
     await act(async () => resolve());
@@ -319,7 +319,7 @@ describe('accessible board announcements and focus', () => {
     expect(screen.getByRole('status')).not.toHaveTextContent('played e4');
     view.rerender(<CoachBoard fen={new Chess().fen()} preview onMove={onMove} />);
     expect(screen.getByRole('status')).toHaveTextContent('Line preview.');
-    expect(screen.getByRole('textbox', { name: 'Move (UCI or SAN)' })).toHaveAttribute('readonly');
+    expect(screen.getByRole('textbox', { name: 'Move to play' })).toHaveAttribute('readonly');
     view.rerender(<CoachBoard fen={game.fen()} pgn={game.pgn()} onMove={onMove} />);
     expect(screen.getByRole('status')).not.toHaveTextContent('played');
   });
@@ -327,7 +327,7 @@ describe('accessible board announcements and focus', () => {
   it('restores entry focus when promotion was opened from the submit button', async () => {
     const onMove = vi.fn();
     render(<CoachBoard fen="8/4P3/8/8/8/8/8/k6K w - - 0 1" onMove={onMove} />);
-    const input = screen.getByRole('textbox', { name: 'Move (UCI or SAN)' });
+    const input = screen.getByRole('textbox', { name: 'Move to play' });
     const submit = screen.getByRole('button', { name: 'Make move' });
     fireEvent.change(input, { target: { value: 'e7e8' } });
     submit.focus();

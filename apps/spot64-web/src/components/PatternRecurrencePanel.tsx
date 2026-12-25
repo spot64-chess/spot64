@@ -21,7 +21,7 @@ function RateBar({ name, rate, max }: { name: string; rate: number; max: number 
 function PeriodDetails({ name, period, forCoach }: { name: string; period: RecurrencePeriod; forCoach: boolean }) {
   return <div>
     <p><strong>{name}</strong></p>
-    <p>{period.games} games, {period.owner_moves} of {forCoach ? 'their' : 'your'} moves{period.occurrences === null ? '. Occurrence count unavailable.' : `: ${period.occurrences} times.`}</p>
+    <p>{period.games} games, {period.owner_moves} of {forCoach ? 'their' : 'your'} moves{period.occurrences === null ? '. The count is unavailable.' : `: ${period.occurrences} times.`}</p>
     {period.wilson_95_per_100 ? <p>Likely range: {period.wilson_95_per_100[0].toFixed(2)}–{period.wilson_95_per_100[1].toFixed(2)} per 100 moves</p> : null}
   </div>;
 }
@@ -59,7 +59,7 @@ export function usePatternRecurrence(playerId: string): RecurrenceSource {
 
 export function PatternRecurrencePanel({ source: { report, error, refresh }, practice }: { source: RecurrenceSource; practice: PracticeState }) {
   return <Panel className="pattern-progress" title="Before and after practice" aria-label="Before and after practice">
-    {error ? <div role="alert"><p>Pattern comparison unavailable: {error}</p>
+    {error ? <div role="alert"><p>Comparison unavailable: {error}</p>
       <Button onClick={refresh}>Try again</Button></div> : null}
     {!report && !error ? <LoadingLine>Loading pattern comparison…</LoadingLine> : null}
     {report ? <RecurrenceReportBody report={report} practice={practice} onRefresh={refresh} /> : null}

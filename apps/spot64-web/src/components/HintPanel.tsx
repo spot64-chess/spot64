@@ -112,7 +112,7 @@ export function HintPanel({ playerId, sessionId, fen, disabled = false, onPrevie
           onClick={() => setSelection({ candidate: index, step: 1 })}>Show line</Button>
         {selection?.candidate === index && <LinePlayback key={`${result.fen}-${index}`} fen={result.fen} moves={candidate.line}
           explanation={[candidate.san, ...candidate.reasons.flatMap(reason => [reason.description, ...reason.squares])].join(' ')}
-          label={`Candidate ${index + 1}`} board={board} markMove initialStep={1} active onFrame={frame => show(index, frame)}
+          label={`Idea ${index + 1}`} board={board} markMove initialStep={1} active onFrame={frame => show(index, frame)}
           onStop={() => { setSelection(null); onPreview({ sourceFen: fen, fen, visualizations: arrows(result) }); }} />}
       </li>)}</ol>
       <Button type="button" onClick={() => { setSelection(null); onPreview({ sourceFen: fen, fen, visualizations: arrows(result) }); }}>Return to game position</Button>

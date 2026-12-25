@@ -426,7 +426,7 @@ describe('owned move-by-move review', () => {
     await reviewTool('Practise this win');
     const result = await screen.findByRole('dialog', { name: 'Practise this win' });
     expect(within(result).getByText('You drew · 1/2-1/2 (not verified)')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Resume conversion practice' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Continue win practice' })).not.toBeInTheDocument();
   });
 
   it('resumes the retained active conversion via its session id after reloading review', async () => {
@@ -441,11 +441,11 @@ describe('owned move-by-move review', () => {
     const onPlay = vi.fn();
     const view = render(<AnalysisScreen gameId="game-1" initialPly={3} onPlayFromHere={onPlay} />);
     await reviewTool('Practise this win');
-    expect(await screen.findByRole('button', { name: 'Resume conversion practice' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Continue win practice' })).toBeEnabled();
     view.unmount();
     render(<AnalysisScreen gameId="game-1" initialPly={3} onPlayFromHere={onPlay} />);
     await reviewTool('Practise this win');
-    fireEvent.click(await screen.findByRole('button', { name: 'Resume conversion practice' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue win practice' }));
     await waitFor(() => expect(onPlay).toHaveBeenCalledWith(session, attempt.source_fen));
     expect(ApiClient.getPlaySession).toHaveBeenCalledWith('conversion-1');
     expect(create).not.toHaveBeenCalled();
