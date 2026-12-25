@@ -48,7 +48,7 @@ describe('OpeningExplorerScreen', () => {
     const attempt = vi.spyOn(ApiClient, 'recordLessonAttempt');
     render(<OpeningExplorerScreen />);
     expect(screen.getByRole('heading', { name: 'Opening Explorer' })).toBeInTheDocument();
-    expect(screen.getByText('Choose an opening family to study its moves and try its missions.')).toBeInTheDocument();
+    expect(await screen.findByText('Choose an opening family to study its moves and try its missions.')).toBeInTheDocument();
     expect(screen.getByText('e2: White pawn')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Black opening from the server' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Caro-Kann Defense' })).not.toBeInTheDocument();

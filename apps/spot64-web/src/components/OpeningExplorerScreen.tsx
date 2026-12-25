@@ -149,7 +149,7 @@ export function OpeningExplorerScreen() {
             ))}
           </ul>
         </section>
-        {selectedFamily === null ? <p>Choose an opening family to study its moves and try its missions.</p> : (
+        {selectedFamily === null ? families && <p>Choose an opening family to study its moves and try its missions.</p> : (
           <section className="working-controls__section family-details" data-testid="family-details">
             <h3>{selectedFamily.name}</h3>
             <h4>What this opening teaches</h4>
