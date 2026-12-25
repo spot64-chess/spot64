@@ -142,7 +142,7 @@ for (const width of [1280, 390]) {
         else await expect(more).toHaveAttribute('aria-current', 'true');
       };
       for (const [label, route, heading] of [
-        ['Play', '/play', 'Play against Spot64'],
+        ['Play', '/play', 'Play a bot'],
         ['Review', '/games', 'Your games'],
         ['Train', '/training', 'Train'],
         ['Coach', '/coach', 'Coach'],

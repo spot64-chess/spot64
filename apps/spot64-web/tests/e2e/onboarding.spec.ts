@@ -151,6 +151,6 @@ test('existing opt-in, keyboard skip and continue-later retain identity and mult
   await expect(page.getByRole('status', { name: 'Puzzle progress' })).toHaveText(/No eligible daily puzzles\. Play is still available\./);
   await expect(page.getByRole('region', { name: 'Puzzle controls' }).getByRole('heading', { name: 'Get puzzles' })).toBeVisible();
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Play', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Start Game' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Start game' })).toBeEnabled();
   expect(await page.evaluate(() => localStorage.getItem('spot64_player_id'))).toBe('player-1');
 });

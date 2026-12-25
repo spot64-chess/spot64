@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { prepareToday } from './today';
 
 for (const width of [1440, 390]) {
-  test(`Play uses the stored name and reports review progress at ${width}px`, async ({ page }) => {
+  test(`Play uses the stored name and announces a finished review at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await prepareToday(page);
     const gameId = '00000000-0000-4000-8000-000000000053';
@@ -37,11 +37,11 @@ for (const width of [1440, 390]) {
     await page.getByRole('button', { name: 'Resign game', exact: true }).click();
 
     const result = page.getByTestId('game-result');
-    await expect(result.getByText('Review started — waiting for analysis.')).toBeVisible();
+    await expect(result.getByRole('link', { name: 'Review game' })).toBeVisible();
     status = 'running';
-    await expect(result.getByText('Review running…')).toBeVisible();
+    await expect(result.getByText('Your review is ready.')).toHaveCount(0);
     status = 'completed';
-    await expect(result.getByText('Review ready.')).toBeVisible();
+    await expect(result.getByText('Your review is ready.')).toBeVisible();
     await expect(result.getByRole('link', { name: 'Review game' })).toHaveAttribute('href', `/games/${gameId}/analysis`);
     await expect(result.getByRole('button', { name: 'New game' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

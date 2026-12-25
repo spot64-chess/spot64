@@ -71,7 +71,7 @@ test.describe('Offline and Phase 2 Exit Criterion', () => {
 
     // Check offline indicator or queued message
     const errorMsg = page.locator('.error');
-    await expect(errorMsg).toContainText('Offline. Move queued');
+    await expect(errorMsg).toContainText("You're offline. Your moves are saved and played when you're back.");
 
     // Go back online
     isOffline = false;
@@ -79,7 +79,7 @@ test.describe('Offline and Phase 2 Exit Criterion', () => {
     
     // The first reconnect makes one failed request, retains the queued move, and reports it.
     await expect.poll(() => onlineMoveRequests).toBe(1);
-    await expect(errorMsg).toContainText('Queued move could not be synchronized');
+    await expect(errorMsg).toContainText('Your saved moves could not be played.');
 
     // A later reconnect retries the retained move once and clears the visible failure.
     syncShouldFail = false;

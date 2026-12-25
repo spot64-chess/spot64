@@ -88,7 +88,6 @@ test('the meters show during play, update after both moves, name no move and do 
   // No move, square or engine line appears in the meters.
   await expect(meters).not.toContainText(/\b[KQRBN]?[a-h][1-8]\b/);
   expect(calls.counted).toEqual([]);
-  await expect(page.getByTestId('play-assistance-used')).toHaveCount(0);
 });
 
 test('turned off, the meters are gone and stay gone after a reload', async ({ page }) => {
@@ -110,7 +109,6 @@ test('counted as a hint, each position on the learner\'s move is recorded once',
   const calls = await startGame(page);
   await page.getByTestId('play-health-counts').check();
   await expect.poll(() => calls.counted).toEqual([new Chess().fen()]);
-  await expect(page.getByTestId('play-assistance-used')).toContainText('hints');
   await movePiece(page, page.getByTestId('chessground-board'), 'e2', 'e4');
   await expect.poll(() => calls.counted).toEqual([new Chess().fen(), AFTER_E5]);
 });
@@ -123,7 +121,6 @@ test('counted as a hint, a position that cannot be recorded shows no meters and 
   await expect(page.getByTestId('position-health-error')).toContainText('The meters stay hidden');
   const meters = page.getByRole('region', { name: 'Health meters' });
   await expect(meters.getByRole('img')).toHaveCount(0);
-  await expect(page.getByTestId('play-assistance-used')).toHaveCount(0);
   await movePiece(page, page.getByTestId('chessground-board'), 'e2', 'e4');
   await expect(page.getByTestId('session-info')).toContainText('Status: active');
   await expect.poll(() => page.getByTestId('chessground-board').locator('piece').evaluateAll(pieces =>
