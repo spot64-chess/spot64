@@ -91,6 +91,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- The [player guide](docs/user-guide.md) follows the app from your first game to saving your record; the details move to [How Spot64 works](docs/how-it-works.md).
 - Review, Train, Puzzles, coach questions and imported lessons compare your move with a better one and play the line on the same board.
 - Screens open at once: Spot64 gets them ready after it starts, and nothing says "Loading" any more. A wait longer than a second shows a thin bar, and while the bot thinks, that bar runs under its name.
 - If you haven't chosen your pieces or board, you see classic black and white pieces on walnut and maple; **Settings → Chessboard** lets you choose from pictures.

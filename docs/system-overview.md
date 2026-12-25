@@ -86,7 +86,8 @@ Passing those checks does not prove that Spot64 improves chess performance. The 
 
 ## Read next
 
-- [User guide](user-guide.md)
+- [Player guide](user-guide.md)
+- [How Spot64 works](how-it-works.md)
 - [System design](system-design.md)
 - [Maia operator provisioning](maia.md)
 - [Change Log](../CHANGELOG.md)

@@ -42,9 +42,9 @@ Work in order, and stop at the first step that blocks the rest. A step that need
 10. **Library.** Open a famous game, and import a short repertoire PGN under **Library → Your repertoires** and practise one decision from it.
 11. **Settings.** Change the piece set and the board, turn on move sounds, and choose **Send feedback → Open GitHub issue**: your browser opens the prefilled form. Don't submit it.
 12. **Relaunch.** Quit and reopen Spot64. Games, progress and settings are all still there.
-13. **Logs.** `logs/server.log` in the [data directory](user-guide.md#desktop-first-run-and-data) contains no tracebacks.
+13. **Logs.** `logs/server.log` in the [data directory](how-it-works.md#desktop-first-run-and-data) contains no tracebacks.
 
-On `linux-5090` only, with Ollama running and the [recommended narrator model](user-guide.md#the-recommended-narrator-model) installed: turn on optional local wording in **Settings → Downloads → Local explanations**, analyse a new game, and check that its explanations use the model's wording rather than the built-in template.
+On `linux-5090` only, with Ollama running and the [recommended narrator model](how-it-works.md#the-recommended-narrator-model) installed: turn on optional local wording in **Settings → Downloads → Local explanations**, analyse a new game, and check that its explanations use the model's wording rather than the built-in template.
 
 ## From the second release on
 

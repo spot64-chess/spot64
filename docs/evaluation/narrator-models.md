@@ -265,7 +265,7 @@ The narrator model is chosen by configuration with no code change:
 1. Owner setting (desktop, local Ollama at `http://127.0.0.1:11434`). Settings stores `model` in `OwnerExplanationSettings` (`PUT /v1/players/{player_id}/explanation-settings`). The name must be listed by `/api/tags`.
 2. Operator file. `SPOT64_LLM_CONFIG` names a TOML file read by `LLMProviderConfig.from_toml`. It takes precedence over the owner setting.
 
-For the chosen model, `spot64-cli narrator install` does steps 1 to 3 after checking Ollama and 4 GiB of free GPU memory ([user guide](../user-guide.md#the-recommended-narrator-model)). By hand:
+For the chosen model, `spot64-cli narrator install` does steps 1 to 3 after checking Ollama and 4 GiB of free GPU memory ([installation reference](../how-it-works.md#the-recommended-narrator-model)). By hand:
 
 1. Download `gemma-4-E4B-it-Q3_K_M.gguf` from `unsloth/gemma-4-E4B-it-GGUF` at revision `bfc15c382204943c3a8fff0c750b94ae2364d7a3`. Check its sha256 `0980898d0e7d9c75cea05141bf4010393312101ef6cf5b31f8197e0de18655f4`. `--setup --models gemma4-e4b-q3km` does both steps.
 2. Render `benchmarks/narrator/modelfiles/gemma4-e4b-q3km.Modelfile`: substitute `@GGUF@`, `@NUM_CTX@` (4096) and `@NUM_PREDICT@` (2048).
