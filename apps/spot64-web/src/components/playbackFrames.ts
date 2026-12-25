@@ -40,8 +40,9 @@ export function hintMarks(fen: string, text: string): Visualization[] {
 /** Draw the first solution move when the explanation does not supply its own marks. */
 export function lessonMarks(lesson: LessonSpec): Visualization[] | undefined {
   const marks = lesson.explanation?.visualizations;
-  const move = lesson.interaction.solution[0];
-  return marks?.length ? marks : move ? [{ command: 'draw_arrow', origin: move.slice(0, 2), target: move.slice(2, 4), description: 'Start of the solution.' }] : undefined;
+  if (marks?.length) return marks;
+  const move = lesson.interaction.solution?.[0];
+  return move ? [{ command: 'draw_arrow', origin: move.slice(0, 2), target: move.slice(2, 4), description: 'Start of the solution.' }] : undefined;
 }
 
 /** True when the piece on `origin` can legally take on `target`: a pinned piece cannot. */

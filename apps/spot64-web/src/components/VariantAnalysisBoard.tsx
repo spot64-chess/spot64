@@ -198,7 +198,7 @@ export function VariantAnalysisBoard({ variant }: { variant: Exclude<VariantName
       if (!targets.includes(to)) dests.set(from, [...targets, to]);
     }
     const last = moves[selected - 1];
-    const shapes = drawnFen.current === read.fen ? board.current.state.drawable.shapes : [];
+    const shapes = drawnFen.current === read.fen ? board.current.state?.drawable.shapes ?? [] : [];
     drawnFen.current = read.fen;
     board.current.set({
       fen: boardFen(read.fen),

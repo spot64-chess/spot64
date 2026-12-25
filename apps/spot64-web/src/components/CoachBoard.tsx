@@ -159,7 +159,7 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
       && promotion.current === null && animationRef.current === undefined;
     const waitingForOpponent = canPremove && color !== latest.current.premoveColor;
     const renderedFen = animationRef.current ?? game.fen();
-    const shapes = drawnFen.current === renderedFen ? board.current?.state.drawable.shapes : undefined;
+    const shapes = drawnFen.current === renderedFen ? board.current?.state?.drawable.shapes : undefined;
     drawnFen.current = renderedFen;
     board.current?.set({
       fen: renderedFen, orientation: latest.current.orientation, turnColor: color,
