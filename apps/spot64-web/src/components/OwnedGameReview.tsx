@@ -18,6 +18,7 @@ import type { BotRead, GameAnalysisStatusRead, GameReviewRead, PlaySessionRead, 
 import { CoachBoard } from './CoachBoard';
 import { CriticalMomentReview } from './CriticalMomentReview';
 import { openBoardAnchor } from './useBoardFit';
+import { useBoardChrome } from '../boardChrome';
 import { ReviewProbabilityGraph } from './ReviewProbabilityGraph';
 import { ReviewMoveExplanation } from './ReviewMoveExplanation';
 import { reviewTurningPoints } from './turningPoints';
@@ -131,6 +132,8 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   const retryButton = useRef<HTMLButtonElement | null>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const keyMoments = useRef<HTMLElement>(null);
+  // The sidebar folds before the game arrives, so the board opens where it stays.
+  useBoardChrome(busy === 'load' ? { title: 'Game review', desk: true } : null);
   useEffect(() => {
     setPreview(current => current?.sentence ? null : current);
     if (retryLessonId) openBoardAnchor(retryPanel.current);
