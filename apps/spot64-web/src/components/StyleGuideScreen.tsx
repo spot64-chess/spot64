@@ -1,6 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { applyAppearance, readAppearance, type Appearance } from '../appearance';
-import { Icon } from './Icon';
+import { ErrorNotice } from './ErrorNotice';
+import { Icon, ICON_NAMES } from './Icon';
 import { BoardWithPanel, CardRow, Column } from './Layout';
 import { Button, Dialog, EmptyState, Field, ListRow, LoadingLine, Panel, ProgressBar, SegmentedControl, StatusLine } from './Primitives';
 import './StyleGuideScreen.css';
@@ -107,6 +108,10 @@ export function StyleGuideScreen() {
         </div>
       </Panel>
 
+      <Panel title="Icons">
+        <ul className="style-guide__grid">{ICON_NAMES.map(name => <li key={name}><Icon name={name} /> <code>{name}</code></li>)}</ul>
+      </Panel>
+
       <Panel title="Tabs">
         <SegmentedControl label="Segmented control" value={tab} onChange={setTab} options={[{ value: 'moves', label: 'Moves' }, { value: 'lines', label: 'Engine lines' }, { value: 'notes', label: 'Notes' }]} />
       </Panel>
@@ -143,6 +148,7 @@ export function StyleGuideScreen() {
         <LoadingLine>Loading your games…</LoadingLine>
         <StatusLine>Game saved.</StatusLine>
         <StatusLine kind="error">The engine did not answer. Try again.</StatusLine>
+        <p><ErrorNotice error={new TypeError('Failed to fetch')} action="load your games" /></p>
       </Panel>
 
       <EmptyState title="No games yet" action={<Button variant="primary">Import games</Button>}><p>Import a game, or play one, to start your review.</p></EmptyState>

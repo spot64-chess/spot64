@@ -36,6 +36,7 @@ const paths = {
 };
 
 export type IconName = keyof typeof paths;
+export const ICON_NAMES = Object.keys(paths) as IconName[];
 
 export function Icon({ name }: { name: IconName }) {
   return <svg className="ui-icon" data-icon={name} viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{paths[name].map(path => <path key={path} d={path} />)}</svg>;

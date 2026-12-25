@@ -171,6 +171,11 @@ it.each(stylesheets)('%s keeps colour, materials, shadow and spacing in their ro
   expect(violations).toEqual([]);
 });
 
+it.each(files.filter(name => name.endsWith('.tsx') && !name.includes('.test.')))('%s keeps the spacing scale in its inline styles', name => {
+  const spaced = [...contents(name).matchAll(/\b(?:margin|padding|gap)(?:[A-Z]\w*)?:\s*(['"`]?)([^'"`,}]+)\1/g)].map(([, , value]) => value.trim()).filter(Boolean);
+  expect(spaced.filter(value => !spacingParts(value).every(allowedSpacing))).toEqual([]);
+});
+
 it('every variable a style reads is defined somewhere', () => {
   const sources = files.filter(name => /\.(?:ts|tsx|css)$/.test(name) && !/\.test\./.test(name)).map(contents);
   const defined = new Set(sources.flatMap(source => [...source.matchAll(/(--[\w-]+)['"]?\]?\s*(?::|,)/g)].map(([, name]) => name)));
