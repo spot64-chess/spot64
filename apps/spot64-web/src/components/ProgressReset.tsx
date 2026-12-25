@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { ApiClient } from '../api/client';
 import { clearStoredAnalysis } from './analysisStorage';
-import { Button, Field, Panel, StatusLine } from './Primitives';
+import { Button, Field, LoadingLine, Panel, StatusLine } from './Primitives';
 
 const CONFIRMATION = 'RESET PROGRESS';
 const reloadApplication = () => window.location.reload();
@@ -77,7 +77,7 @@ export function ProgressReset({ reload = reloadApplication }: { reload?: () => v
             setDeleteAllGames(false);
             setError(null);
           }}>Cancel</Button>
-          {pending ? <StatusLine>Reset in progress. Please wait for the server response.</StatusLine> : null}
+          {pending ? <LoadingLine>Resetting learning progress…</LoadingLine> : null}
           {error ? <StatusLine kind="error">Reset request failed: {error} No automatic retry was made. If the response was interrupted, the reset may already have completed; reload to check before trying again.</StatusLine> : null}
         </div>
       )}

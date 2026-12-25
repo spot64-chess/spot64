@@ -325,6 +325,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
       {!deleted && (review || status) && <button type="button" disabled={busy !== null} onClick={() => void requestDeletion()}>
         Delete game…
       </button>}
+      {busy === 'delete-title' && <LoadingLine>Loading game…</LoadingLine>}
     </header>
     {deleted ? <p role="status">Game deleted.</p> : null}
     {deleteTitle ? <GameDeletionDialog title="Delete game?" description={deleteTitle} onClose={() => setDeleteTitle(null)}

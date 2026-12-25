@@ -336,6 +336,10 @@ p.ui-status[role='alert'] {
   padding-block: var(--space-3);
 }
 
+/* A wait inside something already on screen moves nothing. */
+:is(.analysis-header, .player-setup) { position: relative; }
+:is(.analysis-header, .player-setup) > .ui-loading { position: absolute; inset-block-end: 2px; padding: 0; }
+
 .ui-loading::before,
 .play-strip[data-thinking]::after {
   content: '';
