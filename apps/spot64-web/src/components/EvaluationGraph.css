@@ -21,19 +21,19 @@
 .analysis-screen .evaluation-graph__point:focus-visible { --dot: 11px; outline-offset: 2px; outline-color: var(--brass-2); }
 
 .evaluation-bar { position: absolute; inset: 0 auto auto 0; width: var(--bar); height: var(--desk-height, 100%); overflow: hidden; background: var(--walnut-2); border-radius: var(--radius); }
-.evaluation-bar__white { position: absolute; inset: auto 2px 2px; height: calc((100% - 4px) * var(--share)); background: var(--graph-light); border-top: 1px solid var(--brass); transition: height var(--motion-small) var(--ease); }
+.evaluation-bar__white { position: absolute; inset: 2px; background: var(--graph-light); clip-path: inset(calc((1 - var(--share)) * 100%) 0 0); transition: clip-path var(--motion-small) var(--ease); }
 .evaluation-bar[data-unknown] > .evaluation-bar__white { opacity: .45; }
 .evaluation-bar::after { content: ''; position: absolute; inset: 50% 0 auto; height: 2px; margin-top: 0; background: var(--brass); }
 .evaluation-bar__score { position: absolute; left: 0; right: 0; z-index: 1; font: 600 var(--type-note)/1 var(--sans); letter-spacing: -.03em; font-variant-numeric: tabular-nums; text-align: center; writing-mode: vertical-rl; transform: rotate(180deg); display: grid; place-items: center; }
 .evaluation-bar__score[data-leads='white'] { bottom: 7px; color: var(--walnut-3); background-color: var(--graph-light); }
 .evaluation-bar__score[data-leads='black'] { top: 7px; color: var(--ivory); background-color: var(--walnut-2); }
 /* A turned board turns the bar with it. */
-.board-workspace__board:has(.orientation-black) > .evaluation-bar > .evaluation-bar__white { inset: 2px 2px auto; border-top: 0; border-bottom: 1px solid var(--brass); }
+.board-workspace__board:has(.orientation-black) > .evaluation-bar > .evaluation-bar__white { clip-path: inset(0 0 calc((1 - var(--share)) * 100%)); }
 .board-workspace__board:has(.orientation-black) > .evaluation-bar > [data-leads='white'] { top: 7px; bottom: auto; }
 .board-workspace__board:has(.orientation-black) > .evaluation-bar > [data-leads='black'] { top: auto; bottom: 7px; }
 @media (max-width: 959px) {
   .evaluation-bar { position: relative; inset: auto; flex: none; width: 100%; height: 16px; max-width: min(var(--board-max), calc(100svh - var(--shell-clearance, 0px) - var(--space-8))); }
-  .board-workspace__board .evaluation-bar > .evaluation-bar__white, .board-workspace__board:has(.orientation-black) > .evaluation-bar > .evaluation-bar__white { inset: 2px auto 2px 2px; width: calc((100% - 4px) * var(--share)); height: auto; border: 0; border-inline-end: 1px solid var(--brass); }
+  .board-workspace__board .evaluation-bar > .evaluation-bar__white, .board-workspace__board:has(.orientation-black) > .evaluation-bar > .evaluation-bar__white { clip-path: inset(0 calc((1 - var(--share)) * 100%) 0 0); }
   .evaluation-bar::after { inset: 0 auto 0 50%; width: 2px; height: auto; margin: 0 0 0 0; }
   .board-workspace__board .evaluation-bar > .evaluation-bar__score, .board-workspace__board:has(.orientation-black) > .evaluation-bar > .evaluation-bar__score { inset: 0 auto 0 8px; writing-mode: horizontal-tb; transform: none; font-size: var(--type-note); }
   .board-workspace__board .evaluation-bar > [data-leads='black'], .board-workspace__board:has(.orientation-black) > .evaluation-bar > [data-leads='black'] { inset: 0 8px 0 auto; }

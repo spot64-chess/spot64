@@ -30,9 +30,9 @@
   .analysis-screen .analysis-desk > .board-workspace__side.ui-panel { display: contents; }
   .analysis-desk .coach-board__frame { order: 1; margin: 0; align-self: center; max-width: min(var(--board-max), calc(100svh - var(--shell-clearance, 0px) - var(--space-8))); }
   .analysis-desk .evaluation-bar { order: 2; align-self: center; }
-  .analysis-desk .coach-board__foot { order: 3; }
+  .analysis-desk .coach-board__foot { order: 3; align-self: stretch; }
   .analysis-desk .replay-rail { order: 4; }
-  .analysis-desk .analysis-table > * { order: 5; }
+  .analysis-desk .analysis-table > * { order: 5; align-self: stretch; }
   .analysis-desk .analysis-table > .analysis-notation { flex: none; min-height: 0; }
   .analysis-desk .analysis-notation .notation-body { max-height: 220px; }
 }
@@ -46,7 +46,8 @@
 .app-shell[data-viewport='phone'] .analysis-desk .analysis-table > * { max-width: none; margin-inline: calc(-1 * var(--page-padding)); border-inline: 0; border-radius: 0; box-shadow: none; }
 .app-shell[data-viewport='phone'] .analysis-desk .analysis-notation { border-block: 0; background: var(--surface); }
 .app-shell[data-viewport='phone'] .analysis-desk .evaluation-graph { padding-inline: var(--page-padding); border-bottom: 0; }
-.app-shell[data-viewport='phone'] .analysis-desk .coach-board__foot { padding-block: var(--space-1); }
+.app-shell[data-viewport='phone'] .analysis-desk .coach-board__foot { padding-block: var(--space-1); min-height: calc(var(--control) + 2 * var(--space-1)); }
+.app-shell[data-viewport='phone'] [data-testid='standard-analysis'] .analysis-desk .coach-board__foot > [role='status'] { align-self: stretch; padding-block-start: var(--space-1); }
 .app-shell[data-viewport='phone'] .analysis-desk .coach-board__entry:is([data-open], :focus-within) { position: fixed; inset: auto 0 var(--shell-clearance); z-index: 6; border-radius: 0; }
 @media (min-height: 600px) {
   .app-shell[data-viewport='phone'][data-board] .analysis-desk .coach-board__frame { position: sticky; top: 48px; z-index: 2; }

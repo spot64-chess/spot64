@@ -74,7 +74,7 @@ const openReviewRetry = async (page: Page) => {
   await page.getByRole('region', { name: 'Your mistakes' })
     .getByRole('button', { name: 'Retry', exact: true }).first().click({ timeout: 30_000 });
   await expect(page.getByRole('region', { name: /^Retry \d/ })).toBeVisible();
-  await healthRows(page);
+  await expect(page.locator('main cg-board')).toHaveCount(1);
 };
 /** Starts a Daily puzzle, or keeps the one an earlier size already started: the round resumes on load. */
 const startPuzzle = async (page: Page) => {
