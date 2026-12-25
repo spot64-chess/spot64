@@ -1,3 +1,5 @@
+/* The title keeps its place when its line of text or a button arrives. */
+.owned-game-review .analysis-header__title { align-self: start; }
 .owned-game-review .analysis-header > button { flex: none; }
 .review-notice { margin: 0; padding: var(--space-4); background: var(--surface) var(--tex-grain); border: 1px solid var(--line); border-inline-start: 3px solid var(--accent); border-radius: var(--radius-panel); }
 .owned-game-review > button { justify-self: start; }
