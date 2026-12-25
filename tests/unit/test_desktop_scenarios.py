@@ -43,12 +43,13 @@ accept_illegal = os.environ.get("FAKE_ACCEPT_ILLEGAL") == "1"
 no_board = os.environ.get("FAKE_NO_BOARD") == "1"
 lost_page = os.environ.get("FAKE_LOST_PAGE")
 lost_picture = os.environ.get("FAKE_LOST_PICTURE") == "1"
+play_start = '.play-setup:has(cg-board) [data-testid="start-btn"]:enabled'
 titles = {"/": "Today", "/play": "Play", "/games": "Your games", "/analysis": "Analysis",
           "/import": "Import games", "/training": "Train", "/puzzles": "Puzzles",
           "/profile": "Profile"}
 # The real window is titled "Spot64" until the web client has drawn its first screen.
-state = {"path": "/", "title": "Welcome · Spot64", "width": 1200.0, "height": 820.0, "pictures": 0,
-         "loading": 3}
+state = {"path": "/play", "title": "Play · Spot64", "width": 1200.0, "height": 820.0, "pictures": 0,
+         "loading": 3, "registering": True, "play_ready": False}
 server = socket.create_server(("127.0.0.1", 0))
 (data / "control.json").write_text(json.dumps({"port": server.getsockname()[1], "key": "k"}))
 
@@ -64,16 +65,19 @@ def answer(request):
         return {"ok": True, "value": value}
     if do in ("measure", "move") and no_board:
         return {"ok": False, "error": "The page has no board"}
-    if do == "type":
-        return {"ok": True, "value": True}
-    if do == "click" and request["target"] == "Start learning":
-        state["title"] = "Today · Spot64"
-        return {"ok": True, "value": True}
+    if do == "read" and request["target"] == play_start:
+        if state["loading"]:
+            state["loading"] -= 1
+        elif state["registering"]:
+            state["registering"] = False
+        else:
+            state["play_ready"] = True
+            return {"ok": True, "value": "Start game"}
+        return {"ok": False, "error": "Nothing on the page matches the target"}
     if do == "open":
         state["path"] = request["path"]
-        if not state["title"].startswith("Welcome"):
-            name = "Page not found" if request["path"] == lost_page else titles[request["path"]]
-            state["title"] = name + " · Spot64"
+        name = "Page not found" if request["path"] == lost_page else titles[request["path"]]
+        state["title"] = name + " · Spot64"
         return {"ok": True, "value": {"path": request["path"]}}
     if do == "size":
         state["width"], state["height"] = request["width"], request["height"] - 28
@@ -86,6 +90,8 @@ def answer(request):
             return {"ok": True, "value": "White pawn"}
         return {"ok": False, "error": "The board did not confirm the move"}
     if do == "picture":
+        if os.environ.get("FAKE_PID_FILE") and state["path"] == "/play" and not state["play_ready"]:
+            return {"ok": False, "error": "The first Play board is not ready"}
         folder = data / "control-pictures"
         folder.mkdir(exist_ok=True)
         state["pictures"] += 1
@@ -155,8 +161,7 @@ def test_attached_run_records_every_scenario_with_pictures(
     runs = {run["name"]: run for run in manifest["scenarios"]}
     assert list(runs) == ["launch", "screens", "sizes", "move"]
     assert all(run["passed"] for run in runs.values())
-    assert runs["launch"]["observations"]["first_screen"]["title"].startswith("Welcome")
-    assert runs["launch"]["observations"]["after_welcome"]["title"] == "Today · Spot64"
+    assert runs["launch"]["observations"]["first_screen"]["title"] == "Play · Spot64"
     assert manifest["app"] == {"attached": str(app.resolve())}
     assert manifest["build_commit"] == BUILD
     assert len(manifest["runner_checkout"]["sha"]) == 40
@@ -165,7 +170,7 @@ def test_attached_run_records_every_scenario_with_pictures(
     pictures = [
         step["picture"] for run in runs.values() for step in run["steps"] if "picture" in step
     ]
-    assert len(pictures) == 2 + len(scenarios.SCREENS) + len(scenarios.SIZES) + 2
+    assert len(pictures) == 1 + len(scenarios.SCREENS) + len(scenarios.SIZES) + 2
     assert len({(out / picture).read_bytes() for picture in pictures}) == len(pictures)
     assert all((out / picture).read_bytes().startswith(PNG) for picture in pictures)
 
@@ -175,7 +180,7 @@ def test_attached_run_records_every_scenario_with_pictures(
     assert [board["window"] for board in boards] == [list(size) for size in scenarios.SIZES]
     assert all(board["square"] for board in boards)
     report = (out / "report.md").read_text(encoding="utf-8")
-    assert "| launch | passed | 7 | 2 |" in report  # polls for the first screen are not steps
+    assert "| launch | passed | 3 | 1 |" in report  # polls for the first screen are not steps
     assert "| move | passed | 6 | 2 |" in report
     assert f"- App: attached to the debug build using `{app.resolve()}`" in report
     assert f"- Build commit: `{BUILD}`" in report
@@ -385,7 +390,12 @@ def test_app_run_starts_the_app_in_a_new_data_folder_and_stops_it(
         time.sleep(0.05)
     else:
         pytest.fail("the app was still running after the scenarios")
-    app = _manifest(out)["app"]
+    manifest = _manifest(out)
+    first = manifest["scenarios"][0]
+    assert first["observations"]["first_screen"]["path"] == "/play"
+    (picture,) = [step["picture"] for step in first["steps"] if "picture" in step]
+    assert picture.endswith("-first-play-board.png")
+    app = manifest["app"]
     assert app == {
         "path": str(executable),
         "sha256": hashlib.sha256(executable.read_bytes()).hexdigest(),

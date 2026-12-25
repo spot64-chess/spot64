@@ -48,7 +48,6 @@ SCREENS = {
     "/puzzles": "Puzzles",
     "/profile": "Profile",
 }
-PLAYER = "Scenario Player"
 SETTLE = 1.5
 START_LIMIT = 120.0
 
@@ -102,10 +101,7 @@ class Recorder:
         an error that contains expect_error, so a refusal for another reason fails."""
         assert self.current is not None
         fields = fields or {}
-        try:
-            answer = self.send(action, **fields)
-        except (OSError, ValueError, SystemExit) as error:
-            answer = {"ok": False, "error": str(error) or type(error).__name__}
+        answer = self.ask(action, **fields)
         passed = answer.get("ok") is expect_ok and (
             expect_error is None or expect_error in str(answer.get("error", ""))
         )
@@ -178,34 +174,41 @@ class Recorder:
         answer = self.do("status")
         return dict(answer["value"]) if answer.get("ok") else {}
 
-    def peek(self) -> dict[str, Any]:
-        """The page status without a recorded step, for polling."""
+    def ask(self, action: str, **fields: Any) -> dict[str, Any]:
+        """Get an answer without recording a step."""
         try:
-            answer = self.send("status")
-        except (OSError, ValueError, SystemExit):
-            return {}
-        return dict(answer["value"]) if answer.get("ok") else {}
+            return self.send(action, **fields)
+        except (OSError, ValueError, SystemExit) as error:
+            return {"ok": False, "error": str(error) or type(error).__name__}
 
 
-def launch(run: Recorder) -> None:
-    with run.scenario("launch", "Start, the first screen, and a new player from Welcome"):
+def launch(run: Recorder, *, attached: bool) -> None:
+    description = "The attached app’s screen" if attached else "The Play board on first launch"
+    with run.scenario("launch", description):
         if not run.status():
             return  # Control did not answer; that failed step is in the record.
-        # The window shows "Spot64" until the web client sets "<screen> · Spot64".
-        run.wait(lambda: " · " in str(run.peek().get("title", "")), 60, "the first screen")
-        first = run.status()
-        run.observe("first_screen", first)
-        run.picture("first-screen")
-        if str(first.get("title", "")).startswith("Welcome"):
-            run.do("type", {"target": "#display-name", "text": PLAYER})
-            run.do("click", {"target": "Start learning"})
-            run.wait(
-                lambda: not str(run.peek().get("title", "Welcome")).startswith("Welcome"),
-                20,
-                "the player to be created",
+        if attached:
+            # An already open app may be on any screen. Leave it where it is.
+            ready = run.wait(
+                lambda: " · " in str(run.ask("status").get("value", {}).get("title", "")),
+                60,
+                "the attached app to show a screen",
             )
-            run.observe("after_welcome", run.status())
-            run.picture("after-welcome")
+        else:
+            # Start game is disabled until registration and the bot choice are ready.
+            start = '.play-setup:has(cg-board) [data-testid="start-btn"]:enabled'
+            ready = run.wait(
+                lambda: run.ask("read", target=start).get("value") == "Start game",
+                60,
+                "the Play board and enabled Start game",
+            )
+        if not ready:
+            return
+        first = run.status()
+        if not attached:
+            run.check("first screen", "Play · Spot64", first.get("title"))
+        run.observe("first_screen", first)
+        run.picture("attached-screen" if attached else "first-play-board")
 
 
 def screens(run: Recorder) -> None:
@@ -406,7 +409,7 @@ def run_scenarios(
     started = datetime.now(UTC).isoformat(timespec="seconds")
     checkout = _checkout()
     recorder = Recorder(send, out)
-    launch(recorder)
+    launch(recorder, attached="attached" in app)
     for name in names:
         SCENARIOS[name](recorder)
     manifest = {

@@ -8,7 +8,7 @@ Start a debug build with `SPOT64_CONTROL=1`, or choose **Developer → Turn cont
 
 A debug build has its own data folder (`org.spot64.desktop.debug`) and can run beside an installed Spot64. `SPOT64_DATA_DIR` names another folder.
 
-On macOS 14 and later, each debug data folder has its own persistent WebKit store. Reopen the same folder to resume the same player. On older macOS versions each launch uses a private WebKit session and starts at Welcome.
+On macOS 14 and later, each debug data folder has its own persistent WebKit store. Reopen the same folder to resume the same player. On older macOS versions each launch uses a private WebKit session and opens on **Play** with a new player.
 
 ## Use it
 
@@ -46,7 +46,7 @@ python scripts/desktop-scenarios.py --attach DATA_DIR --build-commit SHA --out E
 
 | Scenario | What it does |
 |---|---|
-| `launch` | Always runs first. A picture of the first screen; on Welcome it creates a player and takes another. |
+| `launch` | Always runs first. With `--app`, waits for the **Play** board and for **Start game** to become available, then takes a picture without starting a game. With `--attach`, takes a picture of the screen already open. |
 | `screens` | Opens Today, Play, Your games, Analysis, Import games, Train, Puzzles and Profile, checks that the window title names each one, and takes a picture of each. |
 | `sizes` | Sets the window to 1280×800, 1024×768 and 800×600, measures the Analysis board at each and says whether it is square (#43). |
 | `move` | On the Analysis board, e2–e5 must be refused and e2–e4 must land, with pictures before and after. |
@@ -70,6 +70,6 @@ Browser tests and CI pictures do not prove these: each system has its own web vi
 - It listens on this computer only and answers only with the key.
 - It sees only the page of the Spot64 window, and runs only the actions above.
 - It cannot click or type in Settings, and updates are refused while it is on.
-- To type in a field, use its CSS selector, for example `type target=input text=Alex` on the Welcome screen.
+- To type in a field, use its CSS selector, for example `type target=textarea text="1. e4 e5 *"` on **Import games**.
 - `move` checks that the same piece reached the destination, so a promotion reports that the board did not confirm the move even when it was played.
 - On macOS a window hidden behind others can give a stale picture; keep the Spot64 window in front during a run.
