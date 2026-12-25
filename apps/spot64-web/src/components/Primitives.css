@@ -316,7 +316,7 @@ p.ui-status[role='alert'] {
   background: var(--accent);
   transform-origin: left;
   opacity: 0;
-  animation: ui-wait-show 0s var(--wait-shown-after) forwards, ui-wait-run 1.2s ease-in-out infinite alternate;
+  animation: ui-wait-show 0s var(--wait-shown-after) forwards, ui-wait-run var(--motion-panel) var(--ease) infinite alternate;
 }
 
 @keyframes ui-wait-show {

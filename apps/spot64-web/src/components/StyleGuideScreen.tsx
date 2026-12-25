@@ -25,7 +25,7 @@ const TYPE: [token: string, family: string][] = [
 const SHADOWS = ['--shadow'];
 const RADII = ['--radius', '--radius-round'];
 const SPACES = ['--space-1', '--space-2', '--space-3', '--space-4', '--space-6', '--space-8'];
-const MOTION = ['--motion-in', '--motion-out', '--motion-press', '--ease'];
+const MOTION = ['--motion-small', '--motion-panel', '--ease'];
 const LAYOUT = ['--control', '--board-frame', '--sidebar-expanded', '--sidebar-compact', '--canvas-max', '--canvas-board', '--reading-max', '--workspace-max', '--board-max', '--controls-min', '--controls-max', '--layout-gap', '--page-padding'];
 
 function tokenValue(token: string): string {

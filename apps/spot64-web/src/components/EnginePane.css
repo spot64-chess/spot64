@@ -14,7 +14,7 @@
 
 /* The engine switch uses the same height as the other controls. */
 .engine-switch { position: relative; flex: none; width: calc(var(--control) + var(--space-6)); height: var(--control); padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
-.engine-switch::after { content: ''; position: absolute; inset: var(--space-2) auto var(--space-2) var(--space-2); aspect-ratio: 1; border-radius: var(--radius); background: var(--border); transition: transform var(--motion-in) var(--ease); }
+.engine-switch::after { content: ''; position: absolute; inset: var(--space-2) auto var(--space-2) var(--space-2); aspect-ratio: 1; border-radius: var(--radius); background: var(--border); transition: transform var(--motion-small) var(--ease); }
 .engine-switch[aria-checked='true'] { background: var(--accent-soft); border-color: var(--accent); }
 .engine-switch[aria-checked='true']::after { transform: translateX(var(--space-6)); background: var(--accent); }
 .engine-switch:hover:not(:disabled), .engine-line__open:hover:not(:disabled) { transform: none; }
