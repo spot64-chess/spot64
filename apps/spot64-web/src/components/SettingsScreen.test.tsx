@@ -56,14 +56,13 @@ describe('Settings', () => {
 
   it('defaults the promotion picker to Vertical and keeps Horizontal when reopened', () => {
     const view = render(<SettingsScreen />);
-    const picker = screen.getByRole('group', { name: 'Promotion picker' });
-    expect(within(picker).getByRole('radio', { name: 'Vertical' })).toBeChecked();
-    fireEvent.click(within(picker).getByRole('radio', { name: 'Horizontal' }));
+    expect(screen.getByRole('radio', { name: 'Vertical' })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: 'Horizontal' }));
     expect(localStorage.getItem('spot64-promotion-picker')).toBe('horizontal');
     view.unmount();
     render(<SettingsScreen />);
-    expect(within(screen.getByRole('group', { name: 'Promotion picker' })).getByRole('radio', { name: 'Horizontal' })).toBeChecked();
-    fireEvent.click(within(screen.getByRole('group', { name: 'Promotion picker' })).getByRole('radio', { name: 'Vertical' }));
+    expect(screen.getByRole('radio', { name: 'Horizontal' })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: 'Vertical' }));
   });
 
   it('shows four groups and one licence link without a player identity', () => {
@@ -75,7 +74,7 @@ describe('Settings', () => {
     const about = within(screen.getByRole('region', { name: 'About' }));
     expect(about.getByRole('link', { name: 'Read licences and board standards' })).toHaveAttribute('href', '/licenses.html');
     expect(about.queryByRole('link', { name: 'Inter licence' })).not.toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Colour scheme' })).getByRole('radio', { name: 'System' })).toBeChecked();
+    expect(within(screen.getByRole('region', { name: 'Board' })).getByRole('radio', { name: 'System' })).toBeChecked();
     fireEvent.click(screen.getByRole('button', { name: 'Edit name' }));
     expect(within(screen.getByRole('dialog', { name: 'Your name' })).queryByRole('textbox')).not.toBeInTheDocument();
   });
@@ -185,7 +184,7 @@ describe('Piece sets', () => {
     initializeBoardAppearance();
     render(<SettingsScreen />);
     openChoice('piece set');
-    const pieces = screen.getByRole('group', { name: 'Piece set' });
+    const pieces = within(screen.getByRole('dialog', { name: 'Piece set' })).getByRole('group', { name: 'Piece set' });
     expect(within(pieces).queryByRole('group')).not.toBeInTheDocument();
     expect(within(pieces).getAllByRole('radio')[0]).toBe(within(pieces).getByRole('radio', { name: 'Classic Staunton', checked: true }));
     for (const { label } of PIECE_SET_OPTIONS) {
@@ -201,7 +200,7 @@ describe('Piece sets', () => {
     openChoice('piece set');
     fireEvent.click(screen.getByRole('radio', { name: 'Spatial' }));
     fireEvent.click(screen.getByRole('radio', { name: 'mpchess' }));
-    const pieceSets = screen.getByRole('group', { name: 'Piece set' });
+    const pieceSets = screen.getByRole('dialog', { name: 'Piece set' });
     expect(within(pieceSets).getAllByRole('radio', { checked: true })).toEqual([screen.getByRole('radio', { name: 'mpchess' })]);
     expect(localStorage.getItem('spot64-piece-set')).toBe('mpchess');
   });
@@ -220,7 +219,7 @@ describe('Material boards', () => {
     initializeBoardAppearance();
     render(<SettingsScreen />);
     openChoice('board palette');
-    const boards = screen.getByRole('group', { name: 'Board palette' });
+    const boards = within(screen.getByRole('dialog', { name: 'Board palette' })).getByRole('group', { name: 'Board palette' });
     expect(within(boards).queryByRole('group')).not.toBeInTheDocument();
     expect(within(boards).getAllByRole('radio')[0]).toBe(within(boards).getByRole('radio', { name: 'Walnut and maple', checked: true }));
     for (const { label } of BOARD_THEME_OPTIONS) {
@@ -236,7 +235,7 @@ describe('Material boards', () => {
     for (const [label, value] of [['Ebony and boxwood', 'ebony-boxwood'], ['Sage', 'sage'], ['Grey and blue granite', 'granite']]) {
       const radio = screen.getByRole('radio', { name: label });
       fireEvent.click(radio);
-      expect(within(screen.getByRole('group', { name: 'Board palette' })).getAllByRole('radio', { checked: true })).toEqual([radio]);
+      expect(within(screen.getByRole('dialog', { name: 'Board palette' })).getAllByRole('radio', { checked: true })).toEqual([radio]);
       expect(container.querySelector('.board-picture__squares')).toHaveAttribute('data-board-theme', value);
     }
   });

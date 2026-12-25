@@ -275,7 +275,7 @@ for (const screen of SCREENS) {
         await settle(page);
         await screen.open?.(page);
         const problems: Problem[] = await page.evaluate(inspect, { emptyBlock: EMPTY_BLOCK, measure: MEASURE, properNames: [...PROPER_NAMES] });
-        if (size.width === 1440 && screen.name === 'settings') {
+        if (size.width === 1440 && (screen.name === 'settings' || screen.name === 'settings endgame tables confirmation')) {
           const height = await page.evaluate(() => document.documentElement.scrollHeight);
           if (height > 1800) problems.push({ check: 'board fit', detail: `settings extends to ${height}px (limit 1800px)` });
         }

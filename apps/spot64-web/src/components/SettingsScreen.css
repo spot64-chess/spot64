@@ -1,5 +1,5 @@
 .settings-screen { max-width: var(--reading-max); }
-.settings-rows { display: grid; gap: var(--space-6); }
+.settings-rows { display: grid; gap: var(--space-4); }
 .settings-group > h2 { margin-block: 0 var(--space-1); }
 .settings-group > .ui-setting-row { padding-block: calc(var(--space-1) / 2); scroll-margin-block: var(--page-padding); }
 .settings-group .ui-setting-row__control > a { display: flex; align-items: center; min-height: var(--control); text-align: end; }
@@ -14,7 +14,7 @@
 .settings-download-action progress { inline-size: var(--space-8); flex: 1; min-inline-size: 0; accent-color: var(--accent); }
 .settings-download-action > a { text-align: end; }
 .settings-segmented > legend { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.settings-picture-row .btn { gap: var(--space-2); }
+.settings-picture-row .btn { display: inline-flex; align-items: center; gap: var(--space-2); padding-block: var(--space-1); }
 .settings-piece-swatch, .settings-board-swatch { display: grid; flex: none; width: var(--space-8); height: var(--space-4); overflow: hidden; pointer-events: none; }
 .settings-piece-swatch { grid-template-columns: 1fr 1fr; }
 .settings-piece-swatch img { width: 100%; aspect-ratio: 1; object-fit: contain; }

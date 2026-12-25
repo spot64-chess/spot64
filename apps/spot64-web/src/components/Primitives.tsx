@@ -94,14 +94,14 @@ type SettingRowProps = Omit<HTMLAttributes<HTMLElement>, 'title'> & {
 /** One setting: name and note on the left, its control on the right. */
 export function SettingRow({ title, note, control, children, className = '', ...props }: SettingRowProps) {
   const titleId = useId();
-  return <section tabIndex={-1} {...props} aria-labelledby={titleId} className={`ui-setting-row ${className}`}>
+  return <div tabIndex={-1} {...props} role="group" aria-labelledby={titleId} className={`ui-setting-row ${className}`}>
     <div className="ui-setting-row__name">
       <h3 id={titleId}>{title}</h3>
       {note == null ? null : <div className="ui-setting-row__note">{note}</div>}
     </div>
     {control == null ? null : <div className="ui-setting-row__control">{control}</div>}
     {children}
-  </section>;
+  </div>;
 }
 
 export type FieldProps = ComponentPropsWithRef<'input'> & {

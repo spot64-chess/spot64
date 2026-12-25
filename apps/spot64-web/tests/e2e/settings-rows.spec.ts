@@ -13,6 +13,7 @@ test('Settings fits in two desktop screens with four groups and preserved contro
   await page.goto('/settings');
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { level: 2 })).toHaveText(['Board', 'Downloads', 'You', 'About']);
+  await expect(main.getByRole('region')).toHaveCount(4);
   await expect(main.getByRole('navigation')).toHaveCount(0);
   await expect(main.getByRole('radio', { name: 'Slow' })).toBeChecked();
   await expect(main.getByRole('checkbox', { name: 'Position health panel' })).not.toBeChecked();
@@ -23,7 +24,9 @@ test('Settings fits in two desktop screens with four groups and preserved contro
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(1800);
 
   const about = main.getByRole('region', { name: 'About' });
-  await expect(about.getByRole('region', { name: 'Version' })).toContainText('Browser version');
+  const version = about.getByRole('group', { name: 'Version' });
+  await expect(version).toContainText('Browser version');
+  await expect(version.getByRole('link', { name: 'Read release notes' })).toBeVisible();
   await about.getByRole('link', { name: 'Read licences and board standards' }).click();
   await expect(page.getByRole('heading', { name: 'Spot64 licences' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Tournament standards' })).toBeVisible();
@@ -45,7 +48,11 @@ test('old Settings bookmarks open the row or dialog without triggering the actio
   expect(mutations).toBe(0);
   await page.keyboard.press('Escape');
   await page.evaluate(() => { window.location.hash = '#settings-moves'; });
-  await expect(page.getByRole('region', { name: 'Pieces in notation' })).toBeFocused();
+  await expect(page.getByRole('group', { name: 'Pieces in notation', exact: true })).toBeFocused();
+  await page.evaluate(() => { window.location.hash = '#settings-release-notes'; });
+  await expect(page.getByRole('group', { name: 'Version' })).toBeFocused();
+  await page.evaluate(() => { window.location.hash = '#settings-play-puzzles'; });
+  await expect(page.getByRole('group', { name: 'Puzzle library' })).toBeFocused();
 });
 
 test('coach links preserve the sharing and student actions at their own address', async ({ page }) => {
@@ -53,7 +60,7 @@ test('coach links preserve the sharing and student actions at their own address'
   await page.route('**/v1/players/*/coaches', route => route.fulfill({ json: { coaches: [] } }));
   await page.route('**/v1/coaches/*/dashboard', route => route.fulfill({ json: { coach_id: 'player-1', students: [] } }));
   await page.goto('/settings');
-  const sharing = page.getByRole('region', { name: 'Share with a coach' });
+  const sharing = page.getByRole('group', { name: 'Share with a coach' });
   await expect(sharing).toContainText('cannot open your games');
   await sharing.getByRole('link', { name: 'Open sharing' }).click();
   await expect(page).toHaveURL(/\/coach\?share=1$/);

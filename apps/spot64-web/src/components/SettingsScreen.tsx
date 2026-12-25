@@ -54,6 +54,8 @@ const OLD_ANCHORS: Readonly<Record<string, string>> = {
   'settings-record-files': 'settings-save-record',
   'settings-reset': 'settings-start-over',
   'settings-feedback': 'settings-send-feedback',
+  'settings-play-puzzles': 'puzzle-library',
+  'settings-release-notes': 'settings-version',
 };
 
 function SettingsBoard() {
@@ -181,8 +183,8 @@ export function SettingsScreen({ onNavigate }: { onNavigate?: (path: string) => 
     return () => { cancelAnimationFrame(frame); window.removeEventListener('hashchange', openAnchor); };
   }, []);
 
-  return <Column className="settings-screen" aria-labelledby="settings-title">
-    <header><h1 id="settings-title">Settings</h1></header>
+  return <Column className="settings-screen">
+    <header><h1>Settings</h1></header>
     <div className="settings-rows" ref={screen}>
       <SettingsBoard />
       <Group title="Downloads">

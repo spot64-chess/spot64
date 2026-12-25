@@ -140,8 +140,7 @@ export function UpdateAbout() {
   const updater = useContext(UpdatesContext);
   const installed = updater?.status?.installedVersion;
   return <>
-    <SettingRow title="Version" control={<span role="status">{isDesktop() ? installed ?? '—' : browserUpdateStatus.installedVersion}</span>} />
-    <SettingRow title="Release notes" control={<ReleaseLink updater={updater} />} />
+    <SettingRow id="settings-version" title="Version" note={<span role="status">{isDesktop() ? installed ?? '—' : browserUpdateStatus.installedVersion}</span>} control={<ReleaseLink updater={updater} />} />
     {!isDesktop() ? <SettingRow title="Desktop app" control={<ReleaseLink updater={null} download />} /> : null}
   </>;
 }

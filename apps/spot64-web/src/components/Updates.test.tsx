@@ -52,10 +52,10 @@ describe('Updates', () => {
   ] as const)('renders %s state', async (state, text) => {
     initialStatus = { ...base, state, percent: 42 };
     renderUpdates();
-    const row = within(screen.getByRole('region', { name: 'Updates' }));
+    const row = within(screen.getByRole('group', { name: 'Updates' }));
     expect(await row.findByText(text, { exact: false })).toBeVisible();
     expect(row.queryAllByRole('button').length).toBeLessThanOrEqual(1);
-    expect(within(screen.getByRole('region', { name: 'Version' })).getByRole('status')).toHaveTextContent(base.installedVersion);
+    expect(within(screen.getByRole('group', { name: 'Version' })).getByRole('status')).toHaveTextContent(base.installedVersion);
     expect(screen.getByRole('link', { name: 'Read release notes' })).toHaveAttribute('href', base.releaseNotesUrl);
   });
   it('marks an update that waits for the player, until the app is up to date', async () => {
@@ -94,7 +94,7 @@ describe('Updates', () => {
       reason: "You'll stay on 0.6.1-preview.20261203.1 until a Stable release passes it.",
     };
     renderUpdates();
-    expect(await within(screen.getByRole('region', { name: 'Updates' })).findByRole('status')).toHaveTextContent(initialStatus.reason!);
+    expect(await within(screen.getByRole('group', { name: 'Updates' })).findByRole('status')).toHaveTextContent(initialStatus.reason!);
     expect(screen.queryByText('Spot64 is up to date.')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Restart to update' })).not.toBeInTheDocument();
   });
