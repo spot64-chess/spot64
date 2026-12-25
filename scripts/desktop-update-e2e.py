@@ -434,7 +434,9 @@ def check_metadata_recovery(
         terminal = result["states"][-1]
         assert terminal["state"] == expected, result
         if expected == "failed":
-            assert "retry" in str(terminal.get("reason", "")).lower(), terminal
+            assert (
+                terminal.get("reason") == "Could not check for updates. Check your connection."
+            ), terminal
         else:
             assert terminal["reason"] is None, terminal
         assert digest(binary) == before, "Metadata check changed the installed app"
