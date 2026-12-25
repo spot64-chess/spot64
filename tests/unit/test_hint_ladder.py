@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from typing import get_args
 
 import chess
 import pytest
@@ -8,7 +9,8 @@ from chess_lesson_spec import AnimateLineCommand, Diagnosis, Explanation, check_
 from spot64.chess.analysis.models import EngineAnalysis
 from spot64.learning.exercises.exact_replay import generate_exact_replay_exercise
 from spot64.learning.exercises.hints import fill_lesson_hints
-from spot64.learning.insights import insight_step, position_insight
+from spot64.learning.insights import IDEAS, Motif, insight_step, position_insight
+from spot64.learning.principles import PrincipleKind
 from spot64.learning.verification.verifier import verify_lesson
 
 RECORDING = json.loads(
@@ -79,6 +81,13 @@ def test_capture_pawn_development_and_castling_do_not_leak_move_endpoints(fen, m
         assert move not in serialized
         assert board.san(chess.Move.from_uci(move)) not in serialized
         assert move[2:4] not in serialized
+
+
+def test_every_idea_is_a_sentence_about_a_piece():
+    assert set(IDEAS) == {*get_args(Motif), *get_args(PrincipleKind)}
+    board = chess.Board("7k/8/8/8/8/8/8/K7 w - - 0 1")
+    insight = position_insight(board, EngineAnalysis(raw_result=[{"pv": ["a1b1"], "score_cp": 0}]))
+    assert insight_step(board, insight, 2).text == "Look for a good move with your king."
 
 
 def test_quiet_pawn_nudge_does_not_identify_the_only_candidate_piece():

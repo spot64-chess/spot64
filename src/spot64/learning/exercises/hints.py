@@ -65,7 +65,7 @@ def fill_lesson_hints(spec: LessonSpec, analysis: EngineAnalysis) -> None:
                         f"{reason.description}"
                         for reason in candidate.reasons
                     )
-                    or "engine preference"
+                    or "one of the best moves here"
                 )
                 for candidate in insight.candidates
             )
