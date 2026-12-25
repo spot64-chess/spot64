@@ -79,7 +79,7 @@ function expectBoard(fen: string, disabled = false) {
   expect(board.props?.disabled).toBe(disabled);
 }
 beforeEach(() => {
-  vi.resetAllMocks(); localStorage.removeItem('spot64_puzzle_mode'); board.props = null; puzzleImport.desktop = false;
+  vi.resetAllMocks(); board.props = null; puzzleImport.desktop = false;
   vi.mocked(ApiClient.getPuzzleModes).mockResolvedValue({ themes: ['fork', 'pin'], streak });
 });
 afterEach(cleanup);
@@ -141,7 +141,7 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     expect(ApiClient.submitPuzzleMove).toHaveBeenCalledExactlyOnceWith(initial.run_id, { expected_cursor: 0, expected_revision: 0, move: 'e7e5' });
     expectBoard(REPLY);
   });
-  it('remembers the selected mode without starting a run on reload', async () => {
+  it('opens on today’s puzzle after a visit to another mode, without starting a run', async () => {
     vi.mocked(ApiClient.getPuzzleOpening).mockResolvedValue({ status: 'idle', run: null, preview: null, message: '', daily, streak });
     const first = render(<PuzzlesScreen onNavigate={vi.fn()} />);
     const choose = await screen.findByRole('radio', { name: 'Streak' });
@@ -150,10 +150,20 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     expect(await screen.findByText(`Streak: ${streak.current} · Best: ${streak.best}`)).toBeVisible();
     first.unmount();
     render(<PuzzlesScreen onNavigate={vi.fn()} />);
-    expect(await screen.findByText(`Streak: ${streak.current} · Best: ${streak.best}`)).toBeVisible();
-    expect(screen.getByRole('radio', { name: 'Streak' })).toBeChecked();
-    expect(ApiClient.getPuzzleOpening).toHaveBeenLastCalledWith(false);
+    expect(await screen.findByRole('radio', { name: 'Daily' })).toBeChecked();
+    expect(ApiClient.getPuzzleOpening).toHaveBeenLastCalledWith(true);
     expect(ApiClient.startPuzzleRun).not.toHaveBeenCalled();
+  });
+  it('leads back to today’s puzzle when the library has no themes', async () => {
+    vi.mocked(ApiClient.getPuzzleModes).mockResolvedValue({ themes: [], streak });
+    vi.mocked(ApiClient.getPuzzleOpening).mockResolvedValue({ status: 'idle', run: null, preview: null, message: '', daily, streak });
+    render(<PuzzlesScreen onNavigate={vi.fn()} />);
+    const themes = await screen.findByRole('radio', { name: 'Themes' });
+    await waitFor(() => expect(themes).toBeEnabled());
+    fireEvent.click(themes);
+    expect(await screen.findByText('These puzzles have no themes.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Open today’s puzzle' }));
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Daily' })).toBeChecked());
   });
   it('shows the solution only after giving up the previewed puzzle', async () => {
     const initial = run();

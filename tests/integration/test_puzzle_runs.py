@@ -165,10 +165,6 @@ def test_opening_daily_shows_the_board_without_reserving_or_starting(
     _no_move(preview, "e7e5")
     assert client.get("/v1/puzzles/opening", headers=auth).json()["preview"] == preview
 
-    stale = client.post(
-        "/v1/puzzles/runs", headers=auth, json={"expected_puzzle_id": "lichess:second"}
-    )
-    assert stale.status_code == 409
     for model in (
         PuzzleDailySet,
         PuzzleDailySlot,
@@ -179,6 +175,12 @@ def test_opening_daily_shows_the_board_without_reserving_or_starting(
         ContentAttempt,
     ):
         assert not db_session.exec(select(model)).first()
+
+    stale = client.post(
+        "/v1/puzzles/runs", headers=auth, json={"expected_puzzle_id": "lichess:second"}
+    )
+    assert stale.status_code == 409
+    assert not db_session.exec(select(PuzzleRun)).first()
 
     started = client.post(
         "/v1/puzzles/runs", headers=auth, json={"expected_puzzle_id": preview["puzzle_id"]}

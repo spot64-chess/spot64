@@ -48,7 +48,6 @@ const MODES = [
   { value: 'mistakes', label: 'Your mistakes' },
   { value: 'streak', label: 'Streak' },
 ] as const;
-const MODE_KEY = 'spot64_puzzle_mode';
 
 export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => void }) {
   const puzzleImport = usePuzzleImport();
@@ -62,11 +61,8 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
   const [error, setError] = useState<{ content: ReactNode; retry: () => Promise<void> } | null>(null);
   const [notice, setNotice] = useState<string | PuzzleConflictError>('');
   const [needsRefresh, setNeedsRefresh] = useState(false);
-  const [mode, setMode] = useState<StudyMode>(() => {
-    try { return MODES.find(item => item.value === localStorage.getItem(MODE_KEY))?.value ?? 'daily'; }
-    catch { return 'daily'; }
-  });
-  const initialMode = useRef(mode);
+  // Every visit opens on today's puzzle, unless a run is unfinished.
+  const [mode, setMode] = useState<StudyMode>('daily');
   const [theme, setTheme] = useState('');
   const [modes, setModes] = useState<PuzzleModesRead | null>(null);
   const [modesError, setModesError] = useState<ReactNode>(null);
@@ -80,7 +76,7 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
   const busy = useRef(false);
   const generation = useRef(0);
 
-  const start = useCallback(async (body?: PuzzleRunCreate, related = false, openingMode = initialMode.current): Promise<void> => {
+  const start = useCallback(async (body?: PuzzleRunCreate, related = false, openingMode: StudyMode = 'daily'): Promise<void> => {
     if (busy.current) return;
     busy.current = true;
     const request = ++generation.current;
@@ -248,9 +244,9 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
     else (retryButton.current?.isConnected ? retryButton.current : mistakeHeading.current)?.focus();
   }, [mistake]);
 
+  const noThemes = mode === 'theme' && modes?.themes.length === 0;
   const chooseMode = (next: StudyMode) => {
     if (busy.current || run?.state === 'active') return;
-    try { localStorage.setItem(MODE_KEY, next); } catch { /* The choice lasts for this visit. */ }
     setMode(next); setMistake(null); setError(null); setNotice(''); setNeedsRefresh(false);
     setPatternUnavailable(false);
     if (next === 'mistakes') void loadMistakes();
@@ -263,7 +259,7 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
     const gameId = practiceRequest.get('game');
     const relatedTheme = practiceRequest.get('theme');
     const showMistakes = practiceRequest.get('mode') === 'mistakes';
-    if (!lessonId && !relatedTheme && !showMistakes && initialMode.current !== 'mistakes') return;
+    if (!lessonId && !relatedTheme && !showMistakes) return;
     if (run?.state === 'active') return;
     practiceStarted.current = true;
     if (lessonId && gameId) {
@@ -332,9 +328,8 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
         {puzzleImport?.desktop ? <PuzzleLibraryControls compact />
           : <a className="btn btn--primary" href={browserUpdateStatus.downloadUrl}>Get the desktop app</a>}
       </div> : <>
-        {mode === 'theme' ? <label className="puzzles-theme">Theme
+        {noThemes ? <p>These puzzles have no themes.</p> : mode === 'theme' ? <label className="puzzles-theme">Theme
           <select value={theme} onChange={event => setTheme(event.target.value)} disabled={pending || !modes?.themes.length}>
-            {!modes?.themes.length ? <option value="">No themes available</option> : null}
             {themeGroups(modes?.themes ?? []).map(({ group, themes }) => <optgroup key={group} label={group}>
               {themes.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
             </optgroup>)}
@@ -342,7 +337,8 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
         </label> : null}
         {mode === 'theme' && modesError ? <p role="alert">{modesError}</p> : null}
         {exhaustedMode ? <p aria-hidden="true">{noPuzzlesMessage}</p> : null}
-        {catalog && !error ? <Button variant="primary" disabled={pending || (mode === 'theme' && !theme)}
+        {noThemes ? <Button variant="primary" disabled={pending} onClick={() => chooseMode('daily')}>Open today’s puzzle</Button>
+          : catalog && !error ? <Button variant="primary" disabled={pending || (mode === 'theme' && !theme)}
           onClick={() => void (mode === 'daily' ? start(undefined, false, mode) : startSelected())}>
           {exhaustedMode || mode === 'daily' ? 'Check for puzzles' : mode === 'theme' ? 'Start theme' : 'Start streak'}
         </Button> : null}

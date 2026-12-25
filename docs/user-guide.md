@@ -617,7 +617,7 @@ strength priors or theme mastery.
 
 ### Themes, Your mistakes and Streak
 
-The mode row remembers your choice. **Daily** puts today's board in front of you. Choose **Themes** to pick a theme, then **Start theme**. **Streak** shows the current and best streak; choose **Start streak** to play. Finish a puzzle or give up before switching modes.
+Puzzles opens on today's puzzle, or on the one you left unfinished. Choose **Themes** to pick a theme, then **Start theme**. **Streak** shows the current and best streak; choose **Start streak** to play. Finish a puzzle or give up before switching modes.
 Themes and Streak choose unseen, never-attempted puzzles nearest your current
 puzzle rating, widening from ±200 to ±400 and then the catalog, without difficulty
 escalation. The app reports when eligible supply is exhausted. Starting either mode
