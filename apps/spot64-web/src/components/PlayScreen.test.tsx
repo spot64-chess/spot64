@@ -1309,9 +1309,9 @@ describe('PlayScreen', () => {
       fen: '7k/8/8/8/8/8/5K2/r7 b - - 2 2', movable: expect.objectContaining({ color: 'black' }) })));
   });
 
-  it.each(['initial', 'query', 'storage'] as const)(
-    'restores a completed conversion through %s from its final custom PGN without replaying queued moves',
-    async entry => {
+  it.each([['initial', 'verified'], ['query', 'verified'], ['storage', 'verified'], ['query', 'historical']] as const)(
+    'restores a completed conversion through %s (%s) without replaying queued moves',
+    async (entry, verification) => {
       const sourceFen = '7k/8/5KQ1/8/8/8/8/8 w - - 0 1';
       const completed: PlaySessionRead = playSessionFixture({
         id: 'conversion-terminal', player_id: 'test-player', game_id: 'custom-terminal',
@@ -1321,7 +1321,7 @@ describe('PlayScreen', () => {
           source_review_id: 'review-1', source_position_id: 'position-1', source_analysis_id: 'analysis-1',
           source_ply: 12, source_fen: sourceFen, player_color: 'white', seed: 'terminal-seed',
           completed_at: '2026-11-19T10:00:00Z', result: '1-0', outcome: 'win',
-          verification_status: 'verified', next_review_at: '2026-11-22T10:00:00Z' },
+          verification_status: verification, next_review_at: '2026-11-22T10:00:00Z' },
       });
       if (entry === 'query') {
         window.history.replaceState(null, '', '/play?session=conversion-terminal&mode=study#board');
@@ -1347,6 +1347,12 @@ describe('PlayScreen', () => {
       })));
       const result = screen.getByRole('region', { name: 'Conversion result' });
       await waitFor(() => expect(result).toHaveTextContent('You win.'));
+      if (verification === 'historical') {
+        expect(result).toHaveTextContent('Win again to count this position in your practice.');
+        expect(within(result).getByRole('button', { name: 'Retry position' })).toBeEnabled();
+      } else {
+        expect(within(result).queryByRole('button', { name: 'Retry position' })).not.toBeInTheDocument();
+      }
       expect(screen.getByTestId('session-info')).toHaveTextContent('Status: completed');
       expect(screen.getByRole('link', { name: 'Review game' })).toHaveAttribute('href', '/games/custom-terminal/analysis');
       expect(screen.queryByTestId('start-btn')).not.toBeInTheDocument();

@@ -1542,6 +1542,8 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
           {conversionRefreshFailed && <button type="button" onClick={() => void refreshConversionResult(session.id)}>Show result</button>}
           {!conversionRefreshing && !conversionRefreshFailed && <p>{session.sparring.outcome === 'win' ? 'You win.'
             : session.sparring.outcome === 'draw' ? 'Draw.' : session.sparring.outcome === 'loss' ? 'You lose.' : 'Result unavailable.'}</p>}
+          {session.sparring.outcome === 'win' && session.sparring.verification_status === 'historical' &&
+            !conversionRefreshing && !conversionRefreshFailed && <p>Win again to count this position in your practice.</p>}
           {(session.sparring.outcome !== 'win' || session.sparring.verification_status === 'historical') && <>
             <label>Bot level
               <select value={botLevel} disabled={conversionRetrying || conversionRefreshing || conversionRefreshFailed}
