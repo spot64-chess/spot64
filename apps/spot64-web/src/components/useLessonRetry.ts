@@ -11,6 +11,8 @@ interface Options {
   sessionId: string;
   initialAttemptsUsed?: number;
   initialAttemptsRemaining?: number;
+  /** The player has seen the better move, so every try counts as helped. */
+  explained?: boolean;
   onAttemptRecorded?: (attemptsUsed: number) => void;
 }
 
@@ -75,7 +77,7 @@ export function useLessonRetry(options: Options | null): LessonRetry | null {
       const result = await ApiClient.recordLessonAttempt({
         session_id: sessionId, lesson_id: opportunityId, source_kind: 'persisted_opportunity', submitted_move: move,
         elapsed_ms: Math.round(performance.now() - (started.current.get(key) ?? performance.now())),
-        hints_used: Math.max(attempt.hintIndex + 1, 0),
+        hints_used: Math.max(attempt.hintIndex + 1, options.explained ? 1 : 0),
       });
       const exact = endgameAttemptFeedback(result);
       const count = attempt.count + 1;

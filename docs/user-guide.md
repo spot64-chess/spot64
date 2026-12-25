@@ -770,7 +770,7 @@ When the local tables do not cover a move whose positions have at most seven pie
 
 Choose **Review tools (⋯) → Check missing moves** if an older review has no move scores.
 
-**Your mistakes** opens the first move it can explain. Select another move to see its position, grade, explanation and better move. **Show on the board** previews the line, and **Return to game** restores the selected position. Choose **Retry** to play from before the mistake on the same board. Select **Hint** or **Show answer** if you need help. **Last try.** appears when you have one try left.
+**Your mistakes** opens the first move it can explain. Select another move to see its position, grade, explanation and better move. **Show on the board** previews the line, and **Return to game** restores the selected position. Choose **Retry** to play from before the mistake on the same board. It counts as helped, because you have seen the better move; **Train** asks again without it. Select **Hint** or **Show answer** if you need help. **Last try.** appears when you have one try left.
 
 A plus marks a checked good move in the move list. Select it to read what it did.
 

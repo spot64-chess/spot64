@@ -627,6 +627,27 @@ describe('owned move-by-move review', () => {
     expect(await screen.findByText('Retry')).toBeInTheDocument();
   });
 
+  it('records a retry as helped, because the better move was on the screen', async () => {
+    const review = makeGameReview();
+    vi.mocked(ApiClient.getGameReview).mockResolvedValue(review);
+    const record = vi.spyOn(ApiClient, 'recordLessonAttempt').mockResolvedValue({ id: 'attempt', success: true, grading_status: 'verified', profile_update_result: 'applied', attempts_used: 1, judged_by: 'engine', reply_uci: null });
+    render(<AnalysisScreen gameId="game-1" />);
+    const retry = await screen.findByRole('button', { name: /^Retry$/ });
+    expect(mistakes()).toHaveTextContent('Better move: 2. Nf3');
+    fireEvent.click(retry);
+    await act(async () => { boards.get('review-board')!.after!('g1', 'f3'); });
+    await waitFor(() => expect(record).toHaveBeenCalledWith(expect.objectContaining({ hints_used: 1, submitted_move: 'g1f3' })));
+  });
+
+  it('keeps the retry open when Escape closes the note over it', async () => {
+    vi.mocked(ApiClient.getGameReview).mockResolvedValue(makeGameReview());
+    render(<AnalysisScreen gameId="game-1" />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Retry$/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Note what you planned' }));
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'What did you plan to play?' }), { key: 'Escape' });
+    expect(screen.getByRole('button', { name: 'Close retry' })).toBeInTheDocument();
+  });
+
   it('starts retry at server lifetime counts and cannot reset the final attempt by reopening', async () => {
     const review = makeGameReview();
     review.key_moments[0].attempts_used = 2;

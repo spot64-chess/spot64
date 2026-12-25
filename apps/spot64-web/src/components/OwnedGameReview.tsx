@@ -359,7 +359,8 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
   </div>;
 
   return <div className="analysis-screen owned-game-review working-screen" data-retrying={retry !== null || undefined} onKeyDown={event => {
-    if (event.key === 'Escape' && !event.defaultPrevented && retry) { event.preventDefault(); closeRetry(); }
+    // A dialog over the retry closes itself.
+    if (event.key === 'Escape' && !event.defaultPrevented && retry && !(event.target as Element).closest('dialog')) { event.preventDefault(); closeRetry(); }
   }}>
     <header className="analysis-header">
       <div className="analysis-header__title"><h2 ref={reviewHeading} tabIndex={-1}>Game review</h2></div>
@@ -457,6 +458,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
             <p>The graph shows White’s winning chances and leaves gaps for moves without scores.</p>
             <p>?! marks an inaccuracy, ? a mistake and ?? a blunder.</p>
             <p>{ONLY_MOVE_MARK} marks the only move that holds and ★ marks a move you can retry.</p>
+            <p>A retry here counts as helped, because you have seen the better move. Train asks again without it.</p>
             {completed && review.key_moments.some(moment => moment.provisional) && <ProvisionalRule />}
           </div>
         </details>

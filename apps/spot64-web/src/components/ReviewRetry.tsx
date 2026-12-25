@@ -26,6 +26,7 @@ export function useReviewRetry(moment: Moment | undefined, sessionId: string | n
   const retry = useLessonRetry(moment && sessionId !== null ? {
     lesson: moment.lesson, opportunityId: moment.lesson_id, sessionId,
     initialAttemptsUsed: moment.attempts_used, initialAttemptsRemaining: moment.attempts_remaining,
+    explained: true,
     onAttemptRecorded: count => onAttemptRecorded(moment.lesson_id, count),
   } : null);
   const playback = useLessonEvidence(retry?.finished ? moment?.lesson_id ?? null : null);
