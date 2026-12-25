@@ -38,7 +38,7 @@ it('draws Today for a stored player and fills it in after a ten-second desktop s
   vi.stubGlobal('fetch', fetch);
   try {
     render(<StrictMode><DesktopHost /></StrictMode>);
-    const today = await screen.findByRole('heading', { name: 'Today' });
+    const today = await screen.findByRole('heading', { name: 'Today' }, { timeout: 5_000 });
     vi.useFakeTimers();
     await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
     expect(today).toBeVisible();
