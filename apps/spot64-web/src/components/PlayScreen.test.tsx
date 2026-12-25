@@ -574,7 +574,7 @@ describe('PlayScreen', () => {
     render(<PlayScreen />);
     await waitFor(() => expect(ApiClient.getPlaySession).toHaveBeenLastCalledWith(timedSession.id, 5));
     await act(async () => { boundedWait.resolve(pending); });
-    expect(screen.getByRole('alert')).toHaveTextContent('still pending');
+    expect(screen.getByRole('alert')).toHaveTextContent('Open your saved position to see if the bot has moved.');
     expect(screen.getByRole('button', { name: 'Let the bot move' })).toBeEnabled();
     expect(ApiClient.getPlaySession).toHaveBeenCalledTimes(3);
     fireEvent.click(screen.getByRole('button', { name: 'Open saved position' }));
@@ -3384,7 +3384,7 @@ describe('PlayScreen', () => {
       fen: expect.stringContaining('4P3'), movable: expect.objectContaining({ color: 'black' }) })));
     expect(screen.getByTestId('takeback-btn')).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Resign' })).toBeEnabled();
-    expect(screen.getByRole('status', { name: 'Game position' })).toHaveTextContent('Last move: e4. Black to move.');
+    expect(screen.getByRole('status', { name: 'Game position' })).toHaveTextContent('Last move: 1. e4. Black to move.');
   });
 
   it('offers random color without guessing the server chosen color', async () => {
