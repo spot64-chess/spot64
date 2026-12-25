@@ -439,7 +439,9 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
                   item: { 'data-mover': move.mover },
                   button: { 'data-testid': `review-move-${ply}`, 'data-band': move.is_owner_move ? band ?? undefined : undefined },
                   mark: <>
-                    {mark && <span className="notation-symbol" data-symbol={mark} aria-hidden="true">{mark}</span>}
+                    {/* The room for a mark is there before its verdict, so the moves after it stay in place. */}
+                    {(mark || (active && move.is_owner_move)) && <span className="notation-symbol" data-symbol={mark}
+                      data-checking={active || undefined} aria-hidden="true">{mark}</span>}
                     {only && <span className="notation-symbol" data-symbol={ONLY_MOVE_MARK} aria-hidden="true">{ONLY_MOVE_MARK}</span>}
                     {' '}<span className="visually-hidden">{moveRole(review, move, band, only)}</span>
                     {good && <span className="review-move__good" role="img" aria-label="Good move">+</span>}
