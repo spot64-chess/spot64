@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { AppLink } from './AppLink';
 import { PuzzleLibraryControls, usePuzzleImport } from './PuzzleImport';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Chess } from 'chess.js';
+import { Chess, type Square } from 'chess.js';
 import { ApiClient, PuzzleConflictError } from '../api/client';
 import type { PuzzleMode, PuzzleModesRead, PuzzleMistakesRead, PuzzleMistakeStartRead, PuzzleRunCreate, PuzzleRunRead, PuzzleStartRead } from '../api/types';
 import { browserUpdateStatus } from '../platform';
@@ -18,6 +18,16 @@ import { Button, LoadingLine, Panel } from './Primitives';
 import { Rules } from './Study';
 import { themeGroups } from './puzzleThemes';
 import './WorkingScreens.css';
+
+const PIECES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' } as const;
+
+/** The opponent's move that the board marks, for players who can't see the mark. */
+function lastMoveText(fen: string, uci: string): string {
+  const to = uci.slice(2, 4) as Square;
+  const { color, type } = new Chess(fen).get(to)!;
+  const side = color === 'w' ? 'White' : 'Black';
+  return uci[4] ? `${side} promoted a pawn to a ${PIECES[type]} on ${to}.` : `${side} moved the ${PIECES[type]} from ${uci.slice(0, 2)} to ${to}.`;
+}
 
 function sanLine(fen: string, line: string[]): string {
   const game = new Chess(fen);
@@ -310,6 +320,7 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
       onMove={move => mutate('move', move)}
       onRunChange={updated => setRun(current => current?.run_id === run.run_id ? updated : current)}>
         {active ? <h2 className="study-task">{run.fen.split(' ')[1] === 'b' ? 'Black' : 'White'} to move</h2> : null}
+        {active ? <p className="visually-hidden">{lastMoveText(run.fen, run.played_moves.at(-1) ?? run.setup)}</p> : null}
         {progress}
         {recovery}
         {active || run.hint_step > 0 ? <section className="puzzles-hints working-controls__section" aria-label="Puzzle hints">
@@ -330,7 +341,7 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
       {mistakes ? <>
         {!mistakes.items.length ? <p>No mistakes to practise yet. <AppLink path="/games" onNavigate={onNavigate}>Review a game</AppLink></p> : <ul className="puzzles-mistake-list">{mistakes.items.map(item => <li key={item.lesson_id}>
           <strong id={`mistake-name-${item.lesson_id}`}>{mistakeName(skillLabel(item.diagnosis, mistakes.skill_names), item.provisional)}</strong>
-          <span><AppLink path={`/games/${encodeURIComponent(item.game_id)}/analysis?ply=${item.ply}`} onNavigate={onNavigate}>Review move {Math.ceil(item.ply / 2)}</AppLink></span>
+          <span><AppLink path={`/games/${encodeURIComponent(item.game_id)}/analysis?ply=${item.ply}`} onNavigate={onNavigate}>Review move {Math.ceil(item.ply / 2)}</AppLink>{item.attempts_remaining === 0 ? ' · No tries left' : ''}</span>
           <Button disabled={pending || item.attempts_remaining === 0} aria-describedby={`mistake-name-${item.lesson_id}`}
             aria-expanded={mistake?.moment.lesson_id === item.lesson_id}
             aria-controls={openedMistakes.some(entry => entry.moment.lesson_id === item.lesson_id) ? `mistake-${item.lesson_id}` : undefined}

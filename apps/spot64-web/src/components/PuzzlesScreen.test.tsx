@@ -522,11 +522,12 @@ describe('PuzzlesScreen server-authoritative practice', () => {
   });
 
   it('shows authoritative terminal streak progress and why the last streak ended', async () => {
-    await mount(run({ mode: 'streak', rated: false }));
+    await mount(run({ mode: 'streak', rated: false, streak: { current: 4, best: 4, reset_reason: null } }));
     vi.mocked(ApiClient.abandonPuzzleRun).mockResolvedValueOnce(run({ mode: 'streak', rated: false, state: 'abandoned',
       streak: { current: 0, best: 4, reset_reason: 'abandoned' } }));
     fireEvent.click(screen.getByRole('button', { name: 'Give up' }));
     expect(await screen.findByText('Your last streak ended when you gave up a puzzle.')).toBeInTheDocument();
+    expect(screen.getByText('Your streak ended at 4.')).toBeInTheDocument();
     const practice = screen.getByLabelText('Daily puzzle practice');
     expect(practice).toHaveTextContent('Solve streak: 0 · best 4');
     expect(practice).toHaveTextContent('Your last streak ended when you gave up a puzzle.');
@@ -560,6 +561,7 @@ describe('PuzzlesScreen server-authoritative practice', () => {
     const retry = await screen.findByRole('button', { name: 'Retry move 6' });
     if (count === 0) expect(retry).toBeDisabled();
     else expect(retry).toBeEnabled();
+    expect(screen.queryByText(/No tries left/) !== null).toBe(count === 0);
   });
 
   it('opens an owned retry with its server session and lifetime lesson budget', async () => {
@@ -757,12 +759,14 @@ describe('interactive puzzle review', () => {
     expectBoard(SETUP);
   });
 
-  it('marks the opponent’s last move: the setup move, then each reply', async () => {
+  it('marks and names the opponent’s last move: the setup move, then each reply', async () => {
     await mount();
     expect(board.props?.lastMove).toBe('e2e4');
+    expect(screen.getByText('White moved the pawn from e2 to e4.')).toBeInTheDocument();
     vi.mocked(ApiClient.submitPuzzleMove).mockResolvedValue(run({ fen: REPLY, cursor: 2, revision: 1, played_moves: ['e7e5', 'g1f3'] }));
     await move();
     expect(board.props?.lastMove).toBe('g1f3');
+    expect(screen.getByText('White moved the knight from g1 to f3.')).toBeInTheDocument();
   });
 
   it('brings a wrong move’s feedback into view and describes the board as showing that move', async () => {
@@ -849,6 +853,7 @@ describe('interactive puzzle review', () => {
   it('marks the opponent’s promotion and shows whose move it is', async () => {
     await mount(run({ fen: '4Q3/8/8/8/8/8/8/k6K b - - 0 1', setup: 'e7e8q' }));
     expect(board.props?.lastMove).toBe('e7e8q');
+    expect(screen.getByText('White promoted a pawn to a queen on e8.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Black to move' })).toBeVisible();
   });
 });

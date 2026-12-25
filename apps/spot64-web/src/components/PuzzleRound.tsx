@@ -33,7 +33,8 @@ export interface RoundBaseline { rating: number; streak: number }
 function outcome(run: PuzzleRunRead, baseline: RoundBaseline | null): string | null {
   // Unhinted solves add one, so a solved round that leaves the streak at 0 used a hint.
   if (run.mode === 'streak' && run.state === 'solved' && run.streak.current === 0) return 'You used a hint, so your streak starts again.';
-  if (run.mode === 'streak' && run.state === 'failed' && baseline?.streak) return `Your streak ended at ${baseline.streak}.`;
+  if (run.mode === 'streak' && run.state === 'solved') return `Solve streak: ${run.streak.current}`;
+  if (run.mode === 'streak' && baseline?.streak) return `Your streak ended at ${baseline.streak}.`;
   if (!run.rated) return null;
   const rating = Math.round(run.daily.rating);
   if (!baseline) return `Puzzle rating: ${rating}`;
