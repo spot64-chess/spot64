@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { StrictMode } from 'react';
+import { StrictMode, type ComponentProps } from 'react';
+import type { CriticalMomentReview } from './CriticalMomentReview';
 import { PlayScreen } from './PlayScreen';
 import { savePlayHealth, savePlayHealthCounts } from '../healthPanel';
 import { ApiClient, ApiRequestError, ensurePlayerAuthorization, setActivePlayerId } from '../api/client';
@@ -69,28 +70,13 @@ vi.mock('../api/offlineQueue', () => ({
 }));
 
 vi.mock('./CriticalMomentReview', () => ({
-  CriticalMomentReview: ({
-    lesson,
-    opportunityId,
-    sessionId,
-    onComplete,
-  }: {
-    lesson: LessonSpec;
-    opportunityId: string;
-    sessionId: string;
-    onComplete?: () => void;
-  }) => (
-    <div
-      data-testid="critical-moment-review"
-      data-lesson-id={lesson.lesson_id}
-      data-opportunity-id={opportunityId}
-      data-study-session-id={sessionId}
-    >
-      <button type="button" data-testid="complete-critical-review" onClick={onComplete}>
-        Finish retry
-      </button>
-    </div>
-  ),
+  CriticalMomentReview: ({ lesson, opportunityId, sessionId, onComplete, inGame }: ComponentProps<typeof CriticalMomentReview>) => {
+    const question = <div data-testid="coach-question-fixture" data-lesson-id={lesson.lesson_id}
+      data-opportunity-id={opportunityId} data-study-session-id={sessionId}>
+      <button type="button" data-testid="complete-critical-review" onClick={onComplete}>Finish retry</button>
+    </div>;
+    return inGame ? inGame.renderTable(null, question) : question;
+  },
 }));
 
 const serverLesson: LessonSpec = {
@@ -1074,19 +1060,19 @@ describe('PlayScreen', () => {
       });
     });
     expect(ApiClient.getPlaySession).toHaveBeenCalledTimes(2);
-    expect(screen.queryByTestId('critical-moment-review')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('coach-question-fixture')).not.toBeInTheDocument();
     await act(async () => { refresh.reject(new Error('Canonical refresh unavailable')); });
-    expect(screen.queryByTestId('critical-moment-review')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('coach-question-fixture')).not.toBeInTheDocument();
     expect(screen.getByTestId('chessground-board')).toHaveAttribute('aria-busy', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Open saved position' }));
-    expect(screen.queryByTestId('critical-moment-review')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('coach-question-fixture')).not.toBeInTheDocument();
     await act(async () => { retry.resolve(after); });
     expect(screen.getByTestId('chessground-board-san-move-list')).toHaveTextContent(canonicalVersion === 6 ? 'e5' : 'Nc6');
     if (canonicalVersion === 6) {
-      expect(screen.getByTestId('critical-moment-review')).toHaveAttribute('data-opportunity-id', 'timed-opportunity');
+      expect(screen.getByTestId('coach-question-fixture')).toHaveAttribute('data-opportunity-id', 'timed-opportunity');
       expect(screen.getByTestId('chessground-board')).toHaveAttribute('aria-busy', 'true');
     } else {
-      expect(screen.queryByTestId('critical-moment-review')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('coach-question-fixture')).not.toBeInTheDocument();
       expect(screen.getByTestId('chessground-board')).toHaveAttribute('aria-busy', 'false');
     }
     expect(ApiClient.makePlaySessionMove).toHaveBeenCalledExactlyOnceWith(timedSession.id, {
@@ -1123,11 +1109,11 @@ describe('PlayScreen', () => {
     });
     localStorage.setItem('spot64_player_id', 'other-player');
     await act(async () => { canonical.resolve(after); });
-    expect(screen.queryByTestId('critical-moment-review')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('coach-question-fixture')).not.toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('Switch back to your profile');
     localStorage.setItem('spot64_player_id', 'test-player');
     fireEvent.click(screen.getByRole('button', { name: 'Open saved position' }));
-    expect(await screen.findByTestId('critical-moment-review')).toHaveAttribute('data-opportunity-id', 'owner-fenced');
+    expect(await screen.findByTestId('coach-question-fixture')).toHaveAttribute('data-opportunity-id', 'owner-fenced');
     expect(ApiClient.makePlaySessionMove).toHaveBeenCalledTimes(1);
     expect(queueMove).not.toHaveBeenCalled();
   });
@@ -1166,21 +1152,21 @@ describe('PlayScreen', () => {
       });
     });
     expect(ApiClient.getPlaySession).toHaveBeenCalledTimes(1);
-    expect(screen.queryByTestId('critical-moment-review')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('coach-question-fixture')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Open saved position' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Switch back to your profile');
     expect(ApiClient.getPlaySession).toHaveBeenCalledTimes(1);
-    expect(screen.queryByTestId('critical-moment-review')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('coach-question-fixture')).not.toBeInTheDocument();
     localStorage.setItem('spot64_player_id', 'test-player');
     fireEvent.click(screen.getByRole('button', { name: 'Open saved position' }));
-    expect(screen.queryByTestId('critical-moment-review')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('coach-question-fixture')).not.toBeInTheDocument();
     await act(async () => { canonical.resolve(after); });
     expect(screen.getByTestId('chessground-board-san-move-list')).toHaveTextContent(canonicalVersion === 6 ? 'e5' : 'Nc6');
     if (canonicalVersion === 6) {
-      expect(screen.getByTestId('critical-moment-review')).toHaveAttribute('data-opportunity-id', 'post-owner-fenced');
+      expect(screen.getByTestId('coach-question-fixture')).toHaveAttribute('data-opportunity-id', 'post-owner-fenced');
       expect(screen.getByTestId('chessground-board')).toHaveAttribute('aria-busy', 'true');
     } else {
-      expect(screen.queryByTestId('critical-moment-review')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('coach-question-fixture')).not.toBeInTheDocument();
       expect(screen.getByTestId('chessground-board')).toHaveAttribute('aria-busy', 'false');
     }
     expect(ApiClient.getPlaySession).toHaveBeenCalledTimes(2);
@@ -1205,11 +1191,11 @@ describe('PlayScreen', () => {
     await waitFor(() => expect(screen.getByTestId('chessground-board')).toHaveAttribute('aria-busy', 'false'));
     await act(async () => { getRegisteredMoveHandler()('e2', 'e4'); });
     await act(async () => { canonical.resolve({ ...after, [field]: 'different-owner-or-session' }); });
-    expect(screen.queryByTestId('critical-moment-review')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('coach-question-fixture')).not.toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('does not match its owner and session');
     expect(screen.getByTestId('chessground-board')).toHaveAttribute('aria-busy', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Open saved position' }));
-    expect(await screen.findByTestId('critical-moment-review')).toHaveAttribute('data-opportunity-id', 'matched-snapshot');
+    expect(await screen.findByTestId('coach-question-fixture')).toHaveAttribute('data-opportunity-id', 'matched-snapshot');
     expect(ApiClient.makePlaySessionMove).toHaveBeenCalledTimes(1);
     expect(queueMove).not.toHaveBeenCalled();
   });
@@ -2979,7 +2965,7 @@ describe('PlayScreen', () => {
       );
     });
 
-    expect(screen.getByTestId('critical-moment-review')).toBeInTheDocument();
+    expect(screen.getByTestId('coach-question-fixture')).toBeInTheDocument();
     expect(chessgroundMock.set).toHaveBeenLastCalledWith(
       expect.objectContaining({
         movable: expect.objectContaining({ color: undefined, dests: undefined }),
@@ -3059,7 +3045,7 @@ describe('PlayScreen', () => {
     render(<PlayScreen />);
 
     await waitFor(() => {
-      expect(screen.getByTestId('critical-moment-review')).toBeInTheDocument();
+      expect(screen.getByTestId('coach-question-fixture')).toBeInTheDocument();
       expect(chessgroundMock.set).toHaveBeenLastCalledWith(
         expect.objectContaining({
           movable: expect.objectContaining({ color: undefined, dests: undefined }),
@@ -3106,8 +3092,8 @@ describe('PlayScreen', () => {
       await getRegisteredMoveHandler()('e2', 'e4');
     });
 
-    expect(screen.getByTestId('retry-game-refresh')).toBeInTheDocument();
-    expect(screen.getByTestId('critical-moment-review')).toBeInTheDocument();
+    expect(screen.getByTestId('retry-game-refresh')).toBeVisible();
+    expect(screen.getByTestId('coach-question-fixture')).toBeVisible();
     fireEvent.click(screen.getByTestId('complete-critical-review'));
     expect(chessgroundMock.set).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -3262,15 +3248,15 @@ describe('PlayScreen', () => {
         coach_mode: true,
       }),
     );
-    expect(screen.getByTestId('critical-moment-review')).toHaveAttribute(
+    expect(screen.getByTestId('coach-question-fixture')).toHaveAttribute(
       'data-lesson-id',
       'lesson-123',
     );
-    expect(screen.getByTestId('critical-moment-review')).toHaveAttribute(
+    expect(screen.getByTestId('coach-question-fixture')).toHaveAttribute(
       'data-opportunity-id',
       'opportunity-123',
     );
-    expect(screen.getByTestId('critical-moment-review')).toHaveAttribute(
+    expect(screen.getByTestId('coach-question-fixture')).toHaveAttribute(
       'data-study-session-id',
       'study-123',
     );
@@ -3313,7 +3299,7 @@ describe('PlayScreen', () => {
       await getRegisteredMoveHandler()('e2', 'e4');
     });
 
-    expect(screen.queryByTestId('critical-moment-review')).toBeNull();
+    expect(screen.queryByTestId('coach-question-fixture')).toBeNull();
   });
 
   it('ignores interruption context on a non-coach session', async () => {
@@ -3345,7 +3331,7 @@ describe('PlayScreen', () => {
       await getRegisteredMoveHandler()('e2', 'e4');
     });
 
-    expect(screen.queryByTestId('critical-moment-review')).toBeNull();
+    expect(screen.queryByTestId('coach-question-fixture')).toBeNull();
     expect(chessgroundMock.set).toHaveBeenLastCalledWith(
       expect.objectContaining({
         movable: expect.objectContaining({ color: 'white', dests: expect.any(Map) }),
