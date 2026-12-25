@@ -343,8 +343,6 @@ p.ui-status[role='alert'] {
 /* Waiting: nothing for a second, then a thin bar. The same bar runs under the bot's name while it thinks. */
 .ui-loading {
   --wait-shown-after: 1s;
-  /* A wait has no end to move towards, so its bar goes to and fro at a calm pace, not at the pace of an answer. */
-  --wait-pace: 1.2s;
   width: 100%;
   max-width: 240px;
   margin: 0;
@@ -357,6 +355,8 @@ p.ui-status[role='alert'] {
 
 .ui-loading::before,
 .play-strip[data-thinking]::after {
+  /* A wait has no end to move towards, so its bar goes to and fro at a calm pace, not at the pace of an answer. */
+  --wait-pace: 1.2s;
   content: '';
   display: block;
   height: 3px;
