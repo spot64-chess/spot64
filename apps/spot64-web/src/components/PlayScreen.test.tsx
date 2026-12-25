@@ -1940,6 +1940,29 @@ describe('PlayScreen', () => {
     expect(ApiClient.setPlayerBotChoice).not.toHaveBeenCalled();
   });
 
+  it('keeps a new player’s bot level after their first game', async () => {
+    const game = { ...assistanceSession, game_id: null, sparring: null };
+    vi.mocked(ApiClient.createPlaySession).mockResolvedValue(game);
+    vi.mocked(ApiClient.resignPlaySession).mockResolvedValue({ ...game, status: 'completed' });
+    const view = render(<PlayScreen awaitingPlayer />);
+    localStorage.setItem('spot64_player_id', 'test-player');
+    view.rerender(<PlayScreen awaitingPlayer={false} />);
+    const level = await screen.findByTestId('bot-level-select');
+    expect(level).toHaveValue('1');
+    fireEvent.change(level, { target: { value: '8' } });
+    await waitFor(() => expect(level).toHaveValue('8'));
+    fireEvent.click(screen.getByTestId('start-btn'));
+    await screen.findByTestId('session-info');
+    expect(ApiClient.createPlaySession).toHaveBeenCalledWith(expect.objectContaining({
+      opponent_config: { provider: 'stockfish', bot_level: '8' },
+    }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Resign' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Resign game' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'New game' }));
+    expect(await screen.findByTestId('bot-level-select')).toHaveValue('8');
+  });
+
   it('persists only explicit manual changes and retains them after a later suggestion and reload', async () => {
     localStorage.setItem('spot64_player_id', 'test-player');
     const view = render(<PlayScreen />);
@@ -2325,9 +2348,9 @@ describe('PlayScreen', () => {
       opponent_config: {},
     }));
 
+    localStorage.setItem('spot64_player_id', 'test-player');
     render(<PlayScreen />);
     await screen.findByTestId('start-btn');
-    fireEvent.change(screen.getByTestId('player-id-input'), { target: { value: 'test-player' } });
     await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
     fireEvent.click(screen.getByTestId('start-btn'));
 
@@ -3233,8 +3256,9 @@ describe('PlayScreen', () => {
       }),
     }));
 
+    localStorage.setItem('spot64_player_id', 'test-player');
     render(<PlayScreen />);
-    await screen.findByTestId('start-btn');
+    await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
     fireEvent.click(screen.getByTestId('coach-mode-toggle'));
     fireEvent.click(screen.getByTestId('start-btn'));
     await screen.findByTestId('session-info');
@@ -3290,8 +3314,9 @@ describe('PlayScreen', () => {
       critical_interruption: null,
     }));
 
+    localStorage.setItem('spot64_player_id', 'test-player');
     render(<PlayScreen />);
-    await screen.findByTestId('start-btn');
+    await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
     fireEvent.click(screen.getByTestId('coach-mode-toggle'));
     fireEvent.click(screen.getByTestId('start-btn'));
     await waitFor(() => expect(chessgroundMock.after).toBeDefined());
@@ -3321,8 +3346,9 @@ describe('PlayScreen', () => {
       }),
     }));
 
+    localStorage.setItem('spot64_player_id', 'test-player');
     render(<PlayScreen />);
-    await screen.findByTestId('start-btn');
+    await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
     fireEvent.click(screen.getByTestId('start-btn'));
     await screen.findByTestId('session-info');
     await waitFor(() => expect(chessgroundMock.after).toBeDefined());
@@ -3355,9 +3381,9 @@ describe('PlayScreen', () => {
   it('shows error message if API fails', async () => {
     vi.mocked(ensurePlayerAuthorization).mockRejectedValueOnce(new Error('Network Error'));
 
+    localStorage.setItem('spot64_player_id', 'test-player');
     render(<PlayScreen />);
     await screen.findByTestId('start-btn');
-    fireEvent.change(screen.getByTestId('player-id-input'), { target: { value: 'test-player' } });
     await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
     fireEvent.click(screen.getByTestId('start-btn'));
 
@@ -3369,9 +3395,9 @@ describe('PlayScreen', () => {
     vi.mocked(ApiClient.createPlaySession).mockResolvedValue(playSessionFixture({ id: 'black-start', player_id: 'test-player',
       opponent_config: { player_color: 'black' }, player_color: 'black', opponent_move: 'e2e4',
       status: 'active', coach_mode: false, assistance_modes: [] }));
+    localStorage.setItem('spot64_player_id', 'test-player');
     render(<PlayScreen />);
     await screen.findByRole('option', { name: '8. Server expert' });
-    fireEvent.change(screen.getByTestId('player-id-input'), { target: { value: 'test-player' } });
     await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
     fireEvent.change(screen.getByTestId('bot-level-select'), { target: { value: '8' } });
     await waitFor(() => expect(screen.getByTestId('bot-level-select')).toHaveValue('8'));
@@ -3390,9 +3416,9 @@ describe('PlayScreen', () => {
   it('offers random color without guessing the server chosen color', async () => {
     vi.mocked(ApiClient.createPlaySession).mockResolvedValue(playSessionFixture({ id: 'random-start', player_id: 'test-player',
       opponent_config: {}, player_color: 'black', opponent_move: 'd2d4', status: 'active', coach_mode: false, assistance_modes: [] }));
+    localStorage.setItem('spot64_player_id', 'test-player');
     render(<PlayScreen />);
     await screen.findByTestId('start-btn');
-    fireEvent.change(screen.getByTestId('player-id-input'), { target: { value: 'test-player' } });
     fireEvent.change(screen.getByTestId('player-color-select'), { target: { value: 'random' } });
     await waitFor(() => expect(screen.getByTestId('start-btn')).toBeEnabled());
     fireEvent.click(screen.getByTestId('start-btn'));

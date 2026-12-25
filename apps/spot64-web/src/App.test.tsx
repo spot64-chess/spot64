@@ -24,7 +24,6 @@ vi.mock('./api/client', async (importOriginal) => {
       ...actual.ApiClient,
       getBots: vi.fn().mockResolvedValue([]),
       getPlayerOnboarding: vi.fn(),
-      updatePlayerOnboarding: vi.fn(),
       setPlayerBotChoice: vi.fn(),
       getPlayerStrength: vi.fn(),
       getTrainingSession: vi.fn(),
@@ -110,6 +109,57 @@ afterEach(() => {
 });
 
 describe('App', () => {
+  it('offers to retry first launch when the player registration answer is lost', async () => {
+    localStorage.removeItem('spot64_player_id');
+    const fetch = vi.fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockImplementationOnce(async (_url: string, options: RequestInit) =>
+        Response.json({ id: JSON.parse(String(options.body)).id, preferences: {}, access_token: 'new-token' }));
+    vi.stubGlobal('fetch', fetch);
+    render(<App />);
+
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    expect(retry.closest('[role="alert"]')).toHaveTextContent('set up your player');
+    expect(localStorage.getItem('spot64_player_id')).toBeNull();
+    fireEvent.click(retry);
+    await waitFor(() => expect(localStorage.getItem('spot64_player_id')).not.toBeNull());
+    expect(window.location.pathname).toBe('/play');
+  });
+
+  it.each([
+    [404, 'Profile not found'],
+    [403, 'Player bearer token does not match'],
+  ])('keeps a saved player after %s until you choose to replace it', async (status, detail) => {
+    const newId = '00000000-0000-4000-8000-000000000002';
+    const profile = vi.fn(() => Response.json({ detail }, { status }));
+    const register = vi.fn(() => Response.json({ id: newId, preferences: {}, access_token: 'new-token' }));
+    vi.spyOn(crypto, 'randomUUID').mockReturnValue(newId);
+    vi.stubGlobal('fetch', vi.fn(async (url: string, options?: RequestInit) => {
+      if (url === '/v1/players/player-1/profile') return profile();
+      if (url === '/v1/players' && options?.method === 'POST') return register();
+      throw new Error(`Unexpected request: ${url}`);
+    }));
+    render(<App />);
+
+    const message = 'Spot64 can’t find your saved player here.';
+    expect(await screen.findByText(message)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Train' }));
+    expect(window.location.pathname).toBe('/training');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText(message)).toBeVisible();
+    expect(profile).toHaveBeenCalledTimes(2);
+    expect(window.location.pathname).toBe('/training');
+    expect(localStorage.getItem('spot64_player_id')).toBe('player-1');
+    expect(localStorage.getItem('spot64_player_token:player-1')).toBe('test-token');
+    expect(register).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start as a new player' }));
+    await waitFor(() => expect(localStorage.getItem('spot64_player_id')).toBe(newId));
+    expect(window.location.pathname).toBe('/play');
+    expect(localStorage.getItem('spot64_player_token:player-1')).toBe('test-token');
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+  });
+
   it('opens online imports in owned Review without submitting another analysis job', async () => {
     const gameId = '00000000-0000-4000-8000-000000000088';
     vi.mocked(ApiClient.importOnlineGames).mockResolvedValue({
@@ -179,15 +229,6 @@ describe('App', () => {
     expect(window.location.pathname).toBe('/puzzles');
     expect(await screen.findByRole('heading', { name: 'Puzzles' })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Get puzzles' })).toBeInTheDocument();
-  });
-
-  it('requires identity onboarding on the puzzles deep link instead of treating it as unknown', () => {
-    localStorage.clear();
-    window.history.replaceState({}, '', '/puzzles');
-    render(<App />);
-    expect(screen.queryByTestId('not-found')).not.toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: /display name/i })).toBeInTheDocument();
-    expect(ApiClient.startPuzzleRun).not.toHaveBeenCalled();
   });
 
   it('only resumes active puzzles when a stored identity opens the deep link', async () => {
@@ -479,80 +520,6 @@ it('navigates to profile screen', async () => {
 
 });
 
-it('asks once for a display name before creating the active player', async () => {
-  localStorage.clear();
-  vi.mocked(ApiClient.getPlayerOnboarding).mockResolvedValue(onboardingFixture);
-  const fetchMock = vi.fn().mockImplementation(async (_url: string, init: RequestInit) => {
-    const player = JSON.parse(init.body as string) as { id: string; display_name: string };
-    return { ok: true, json: async () => ({ ...player, preferences: {}, access_token: 'named-token' }) };
-  });
-  vi.stubGlobal('fetch', fetchMock);
-  const view = render(<App />);
-  expect(screen.getByRole('button', { name: 'Start learning' })).toBeDisabled();
-  expect(fetchMock).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByLabelText('Display name'), { target: { value: '  Ada  ' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Start learning' }));
-  await screen.findByRole('heading', { name: 'Today' });
-  expect(await screen.findByRole('group', { name: 'How would you describe your chess experience?' })).toBeInTheDocument();
-  expect(fetchMock).toHaveBeenCalledTimes(1);
-  expect(JSON.parse(fetchMock.mock.calls[0][1].body as string)).toMatchObject({ display_name: 'Ada' });
-  expect(localStorage.getItem('spot64_player_id')).toBeTruthy();
-  view.unmount();
-  render(<App />);
-  expect(screen.queryByLabelText('Display name')).not.toBeInTheDocument();
-  expect(fetchMock).toHaveBeenCalledTimes(1);
-  fireEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('button', { name: 'Play' }));
-  const playerId = localStorage.getItem('spot64_player_id')!;
-  const createdPlayer = JSON.parse(fetchMock.mock.calls[0][1].body as string) as { display_name: string };
-  vi.mocked(ApiClient.getPlayerProfile).mockResolvedValueOnce({
-    player_id: playerId, rating: 1500, display_name: createdPlayer.display_name,
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Library' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Import games' }));
-  fireEvent.change(await screen.findByTestId('pgn-textarea'), { target: { value: '[Black "Ada"]\n\n1. e4 *' } });
-  await waitFor(() => expect(screen.getByLabelText('Your side')).toHaveValue('black'));
-  expect(ApiClient.getPlayerProfile).toHaveBeenCalledWith(playerId);
-});
-
-it.each([['x', 128], ['😀', 100]] as const)('validates welcome names by code point: %s', async (character, validLength) => {
-  localStorage.clear();
-  const fetchMock = vi.fn().mockImplementation(async (_url: string, init: RequestInit) => {
-    const player = JSON.parse(init.body as string) as { id: string; display_name: string };
-    return { ok: true, json: async () => ({ ...player, preferences: {}, access_token: 'named-token' }) };
-  });
-  vi.stubGlobal('fetch', fetchMock);
-  render(<App />);
-  const input = screen.getByRole('textbox', { name: 'Display name' });
-  const button = screen.getByRole('button', { name: 'Start learning' });
-  expect(input).not.toHaveAttribute('maxlength');
-  expect(input).toHaveAccessibleDescription(/Choose a name of 1–128 characters/);
-  fireEvent.change(input, { target: { value: '  ' } });
-  expect(button).toBeDisabled();
-  expect(screen.getByRole('alert')).toHaveTextContent('Enter a name.');
-  fireEvent.change(input, { target: { value: character.repeat(129) } });
-  expect(button).toBeDisabled();
-  expect(screen.getByRole('alert')).toHaveTextContent('Enter at most 128 characters.');
-  fireEvent.submit(input.closest('form')!);
-  expect(fetchMock).not.toHaveBeenCalled();
-  fireEvent.change(input, { target: { value: character.repeat(validLength) } });
-  expect(button).toBeEnabled();
-  fireEvent.click(button);
-  await screen.findByRole('heading', { name: 'Today' });
-  expect(fetchMock).toHaveBeenCalledTimes(1);
-  expect(JSON.parse(fetchMock.mock.calls[0][1].body as string)).toMatchObject({ display_name: character.repeat(validLength) });
-});
-
-it('keeps a failed registration on the name form without storing an identity', async () => {
-  localStorage.clear();
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, statusText: 'Unavailable' }));
-  render(<App />);
-  fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Ada' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Start learning' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't create your player profile.");
-  expect(localStorage.getItem('spot64_player_id')).toBeNull();
-  expect(screen.getByRole('button', { name: 'Start learning' })).toBeEnabled();
-});
-
 it('links the latest analysed game and names the most frequent mistakes, not a skill order, without codes', async () => {
   const gameId = '00000000-0000-0000-0000-000000000001';
   vi.mocked(ApiClient.getPlayerGames).mockResolvedValue({
@@ -628,56 +595,13 @@ it('reaches every existing screen through the grouped navigation', async () => {
   await waitFor(() => expect(ApiClient.getFamousGames).toHaveBeenCalled());
 });
 
-it('shows not-found rather than onboarding for an unknown first-visit path', () => {
+it('keeps navigation available on an unknown first-visit path', () => {
   localStorage.clear();
   window.history.replaceState(null, '', '/unknown');
   render(<App />);
   expect(screen.getByTestId('not-found')).toBeInTheDocument();
-  expect(screen.queryByLabelText('Display name')).not.toBeInTheDocument();
-  const today = within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('button', { name: 'Today' });
-  expect(today).toBeEnabled();
-  fireEvent.click(today);
-  expect(window.location.pathname).toBe('/');
-  expect(screen.getByLabelText('Display name')).toBeInTheDocument();
+  const nav = within(screen.getByRole('navigation', { name: 'Main navigation' }));
+  fireEvent.click(nav.getByRole('button', { name: 'Play' }));
+  expect(window.location.pathname).toBe('/play');
   expect(screen.queryByTestId('not-found')).not.toBeInTheDocument();
-});
-
-it('adopts an identity stored by another tab before name submission', async () => {
-  localStorage.clear();
-  const fetchMock = vi.fn();
-  vi.stubGlobal('fetch', fetchMock);
-  render(<App />);
-  fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Ada' } });
-  localStorage.setItem('spot64_player_id', 'other-tab-player');
-  localStorage.setItem('spot64_player_token:other-tab-player', 'other-tab-token');
-  fireEvent.click(screen.getByRole('button', { name: 'Start learning' }));
-  await screen.findByRole('heading', { name: 'Today' });
-  await waitFor(() => expect(ApiClient.getPlayerGames).toHaveBeenCalledWith('other-tab-player'));
-  expect(localStorage.getItem('spot64_player_id')).toBe('other-tab-player');
-  expect(fetchMock).not.toHaveBeenCalled();
-});
-
-it('adopts another tab’s stored identity on a storage event and removes its listener on unmount', async () => {
-  localStorage.clear();
-  const fetchMock = vi.fn();
-  vi.stubGlobal('fetch', fetchMock);
-  const addListener = vi.spyOn(window, 'addEventListener');
-  const removeListener = vi.spyOn(window, 'removeEventListener');
-  const view = render(<App />);
-  expect(screen.getByLabelText('Display name')).toBeInTheDocument();
-  const storageListener = addListener.mock.calls.find(([type]) => type === 'storage')?.[1];
-  expect(storageListener).toBeTypeOf('function');
-  localStorage.setItem('spot64_player_token:other-tab-player', 'other-tab-token');
-  localStorage.setItem('spot64_player_id', 'other-tab-player');
-  fireEvent(window, new StorageEvent('storage', {
-    key: 'spot64_player_id', newValue: 'other-tab-player', storageArea: localStorage,
-  }));
-  await screen.findByRole('heading', { name: 'Today' });
-  expect(screen.queryByLabelText('Display name')).not.toBeInTheDocument();
-  await waitFor(() => expect(ApiClient.getPlayerGames).toHaveBeenCalledWith('other-tab-player'));
-  expect(fetchMock).not.toHaveBeenCalled();
-  expect(await screen.findByRole('heading', { name: 'Your next step' })).toBeInTheDocument();
-  expect(screen.queryByRole('heading', { name: 'Your latest game' })).not.toBeInTheDocument();
-  view.unmount();
-  expect(removeListener).toHaveBeenCalledWith('storage', storageListener);
 });

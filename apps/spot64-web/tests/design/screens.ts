@@ -36,14 +36,14 @@ function answers(fen: string): { right: string; wrong: string } {
 }
 
 test.describe('without data', () => {
-  test('welcome', async ({ page }, info) => {
+  test('first-launch', async ({ page }, info) => {
     await page.goto('/');
-    await shows(page, 'Welcome to Spot64');
-    await photograph(page, info, 'welcome');
+    await expect(page.getByRole('button', { name: 'Start game' })).toBeEnabled();
+    await photograph(page, info, 'first-launch');
   });
 
   for (const [name, path, text] of [
-    ['today-empty', '/', 'Your starting point'],
+    ['today-empty', '/', 'Your next step'],
     ['games-empty', '/games', 'No games yet'],
     ['training-empty', '/training', 'No lessons yet'],
     ['profile-empty', '/profile', 'Your skills'],

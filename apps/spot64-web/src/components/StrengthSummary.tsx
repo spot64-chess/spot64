@@ -39,7 +39,6 @@ export function StrengthSummary({ strength, forCoach = false }: { strength: Stre
     <FeltPlate label="Ratings in figures" figures={[
       { label: 'Puzzle rating', value: puzzleRatingText(strength.puzzle_rating, strength.puzzle_rated_count, strength.puzzle_provisional) },
       { label: 'Games against the bot', value: botGames || 'Not enough games yet' },
-      { label: 'Bot level to try', value: strength.suggested_bot_level ?? 'No level yet' },
     ]} />
     <section>
       <h3>Puzzle rating</h3>

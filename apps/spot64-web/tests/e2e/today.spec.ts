@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { mockTodayReports, prepareToday } from './today';
-import { onboardingFixture } from '../../src/components/strength.test-fixtures';
+import { prepareToday } from './today';
 
 const gameId = '00000000-0000-0000-0000-000000000001';
 // Hanging piece has the lower mastery in the weekly report below; the order follows the games alone.
@@ -9,37 +8,6 @@ const countedPatterns = {
   recurring_diagnoses: [], study_units: {}, skill_moves: {},
   recent_mistakes: [{ concept: 'tactics.pin', name: 'Pin', games: 6 }, { concept: 'board_awareness.hanging_piece', name: 'Hanging piece', games: 2 }],
 };
-
-test('first visit creates a named player once and opens Today', async ({ page }) => {
-  await mockTodayReports(page);
-  await page.route('**/v1/players/*/onboarding', route => route.fulfill({ json: onboardingFixture }));
-  await page.route('**/v1/puzzles/active', route => route.fulfill({ json: {
-    status: 'empty', run: null, message: 'Import puzzles to begin.',
-    daily: { utc_day: '2026-11-13', rating: 1200, rated_count: 0, provisional: true, overdue_count: 0,
-      total: 0, completed: 0, remaining: 0, actual_mix: { due: 0, weak: 0, exploration: 0 }, message: '' },
-    streak: { current: 0, best: 0, reset_reason: null },
-  } }));
-  const registrations: Array<{ id: string; display_name: string }> = [];
-  await page.route('**/v1/players', async route => {
-    const player = route.request().postDataJSON() as { id: string; display_name: string };
-    registrations.push(player);
-    await route.fulfill({ json: { ...player, preferences: {}, access_token: 'named-token' } });
-  });
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Welcome to Spot64' })).toBeVisible();
-  expect(registrations).toHaveLength(0);
-  await page.getByLabel('Display name').fill('Ada');
-  await page.getByRole('button', { name: 'Start learning' }).click();
-  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
-  await expect(page.locator('main').getByRole('heading', { level: 2 })).toHaveText(['Your starting point', 'Your next step']);
-  await expect(page.getByRole('region', { name: 'Your next step' }).getByRole('button', { name: /^Play/ })).toBeVisible();
-  expect(registrations).toHaveLength(1);
-  expect(registrations[0].display_name).toBe('Ada');
-  await page.reload();
-  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
-  await expect(page.getByLabel('Display name')).toHaveCount(0);
-  expect(registrations).toHaveLength(1);
-});
 
 test('Today links an analysed game and uses skill names rather than codes', async ({ page }) => {
   await prepareToday(page);
@@ -72,7 +40,6 @@ for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await prepareToday(page);
     let isNew = true;
-    await page.route('**/v1/players/*/onboarding', route => route.fulfill({ json: { ...onboardingFixture, status: isNew ? 'pending' : 'completed' } }));
     await page.route('**/v1/puzzles/active', route => route.fulfill({ json: {
       status: isNew ? 'empty' : 'idle', run: null, message: '',
       daily: { utc_day: '2026-11-13', rating: 1200, rated_count: 0, provisional: true, overdue_count: 0,
@@ -88,10 +55,7 @@ for (const width of [1280, 390]) {
     } }));
     await page.route('**/v1/players/*/patterns', route => isNew ? route.fallback() : route.fulfill({ json: countedPatterns }));
     await page.goto('/');
-    await expect(page.locator('main').getByRole('heading', { level: 2 })).toHaveText(['Your starting point', 'Your next step']);
-    const assessment = (await page.getByRole('region', { name: 'Your starting point' }).boundingBox())!;
-    const next = (await page.getByRole('region', { name: 'Your next step' }).boundingBox())!;
-    expect(next.y).toBeGreaterThanOrEqual(assessment.y + assessment.height);
+    await expect(page.locator('main').getByRole('heading', { level: 2 })).toHaveText(['Your next step']);
     isNew = false;
     await page.reload();
     await expect(page.locator('main').getByRole('heading', { level: 2 })).toHaveText(['Your next step', 'Your latest game', 'Your puzzle practice', 'Skills to practise']);

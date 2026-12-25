@@ -6,7 +6,7 @@ Spot64 is a local-first chess practice and learning application. It records game
 
 - [Start the application](#start-the-application)
 - [Updates](#updates)
-- [Choose a starting point](#choose-a-starting-point) and [read your strength record](#read-your-strength-record)
+- [Read your strength record](#read-your-strength-record)
 - [Keyboard, touch and screen readers](#keyboard-touch-and-screen-readers)
 - [Play a game](#play-a-game) and [use hints](#hints-during-play)
 - [Import and analyse a PGN](#import-and-analyse-a-pgn) and [review every move](#move-by-move-game-review)
@@ -34,7 +34,7 @@ Before bypassing any warning, follow [Open an unsigned installer safely](getting
 
 ### Desktop first run and data
 
-The desktop app opens to a Spot64 screen instead of a blank window with a start-up message. Closing the window stops its server and engines; on macOS, Dock Quit or ⌘Q also quits. On Linux, close the window: **Spot64 → Quit Spot64** is greyed out. A second launch focuses the existing window. Games survive relaunch in `spot64.db` under the OS app-data directory:
+The desktop app opens on the **Play** board the first time, without asking for a name. Closing the window stops its server and engines; on macOS, Dock Quit or ⌘Q also quits. On Linux, close the window: **Spot64 → Quit Spot64** is greyed out. A second launch focuses the existing window. Games survive relaunch in `spot64.db` under the OS app-data directory:
 
 - macOS: `~/Library/Application Support/org.spot64.desktop`
 - Windows: `%APPDATA%\org.spot64.desktop`
@@ -103,36 +103,18 @@ The development-only `scripts/run.sh` instead uses the API on port 8001 and Vite
 
 The one-port source command is `uv run spot64-cli serve` after building the web client. It serves the UI, API and API reference at `http://127.0.0.1:8001`; use `--port PORT` to choose another port and `--no-browser` to suppress browser launch. Docker serves the same application on container port 8001 and keeps its database in `/data/spot64.db`; retain the `/data` volume. Source operation defaults to `database.db` in the working directory unless `SPOT64_DATABASE_URL` is set. Browser identity is tied to the exact browser origin, so changing hostname or port does not carry the stored token across.
 
-On your first visit, enter a display name and select **Start learning**. Spot64 creates a player identity once; its bearer token stays in that browser's local storage. Use a separate browser profile for a separate player. Returning visits keep the stored identity. To change your name, open **Settings → Display name**, enter the new name and select **Save**. Your existing games and progress stay with the same player.
+Spot64 opens on **Play** the first time. Select **Start game** to play the level 1 bot, or change **Bot level**. Spot64 keeps the last level you chose; your results never change it. To add, change or clear your name, use **Settings → Display name**. Your games and progress stay with the same player. Spot64 creates that player once and keeps its key in this browser's local storage, so use a separate browser profile for a separate player.
 
-**Today** puts **Your starting point** first while your introduction is pending or in progress, followed by **Your next step**. Returning players who have completed or skipped the introduction see their next useful action first, then their latest game and progress when available. Puzzle practice, skills, recurring patterns and daily goals appear only when there is something to show. **Skills to practise** names your three most frequent mistakes and in how many of your last analysed games each was found. The navigation groups game history and **Import games** under **Review**, daily lessons under **Train**, and Opening Explorer and Famous Games under **Library**, which also links to Import games. **Profile** counts the mistakes found in your last games and links to the moves; **Coach** opens the existing linked-student dashboard. The shell follows your system's light or dark colour scheme.
+If Spot64 says it can’t find your saved player here, choose **Try again** to check again or **Start as a new player** to open Play with a new player.
+
+Returning visits open **Today**, unless you open a link to another screen. **Your next step** links to useful play or practice, followed by your latest game and progress. Puzzle practice, skills, recurring patterns and daily goals appear only when there is something to show. **Skills to practise** names your three most frequent mistakes and in how many of your last analysed games each was found. The navigation groups game history and **Import games** under **Review**, daily lessons under **Train**, and Opening Explorer and Famous Games under **Library**, which also links to Import games. **Profile** counts the mistakes found in your last games and links to the moves; **Coach** opens the existing linked-student dashboard. The shell follows your system's light or dark colour scheme.
 
 Screen code loads when you first visit that screen. A loading status keeps navigation available, and a failed screen download offers **Reload screen**. Browser installs cache visited screen code for offline reuse rather than downloading every screen at startup; an uncached screen needs a connection. Cached code does not make live server operations available offline.
 
-## Choose a starting point
-
-New players see **Your starting point** in Today. Existing players are not enrolled automatically: on Profile, select **Set your level** (or **Change**) next to **Your level**, choose a level and select **Save level**; **Your starting point** then appears in Today.
-
-Choose Beginner, Developing, Club, Advanced or Not sure and select **Save level**. Spot64 then offers bot level 2, 3, 5, 6 or 1. You can choose another level at any time.
-
-**Skip introduction** and **Continue later** keep your identity and any recorded
-progress. Returning or reloading uses the same stored browser identity and server
-record; no second registration is needed. A later declaration does not reset the
-introduction's original start time or erase a manual bot choice. After **Skip
-introduction**, changing your level on Profile changes only your level and suggested
-bot level; the introduction stays skipped.
-
-After choosing a level, **Play daily puzzles** opens Puzzles. You can also **Play now**.
-
-Play preselects your saved last manual bot choice, otherwise your declared-level
-suggestion, otherwise level 1. Only explicitly changing **Bot level** saves a manual
-choice. Suggestions never overwrite it and results never adjust the level
-automatically. Analysis board and Famous games keep their level-1 defaults.
-
 ## Read your strength record
 
-Profile's **Your ratings** shows your level, a bot level to try, your puzzle rating
-and your results against the bot. **Each rated puzzle** shows what changed in your rating.
+Profile's **Your ratings** shows your puzzle rating and your results against the bot.
+**Each rated puzzle** shows what changed in your rating.
 Bot results count finished games from the normal starting position, without coach mode or hints.
 Coach shows ratings for students who share their progress.
 
@@ -145,7 +127,7 @@ Coach shows ratings for students who share their progress.
 - Submit a legal move with Enter or the submit button. Illegal/ambiguous input announces an error without spending a server attempt. Promotion without a UCI piece suffix opens the promotion picker on the board with focus on the queen; the arrow keys move between the pieces, and Escape takes the move back without playing, so you can correct the entry. Input stays unavailable during opponent turns, pending requests, promotion and read-only replay/line previews. Pointer drag and source/destination taps remain available.
 - Hints announce their revealed step. Candidate previews are study-only: return to the game position before moving. **Close hints** or Escape inside the hint panel clears the preview and restores the Hint control. Lesson hints and server feedback are announced separately from graphical annotations; arrows/highlights have coordinate-based text equivalents.
 - In Review, use the move list, replay buttons or graph. Press Enter or Space to select a graph point. **Retry** opens the position before the move. Close it with **Close retry**, **Finish retry** or Escape. Focus returns to **Retry**, or to the review heading if no tries remain. In Import, closing a retry returns focus to its **Review** button. In Famous Games, use the separate prediction field to enter a move.
-- These controls cover Play, Review/owned analysis, free Analysis, Daily Training, Puzzles, Opening Explorer, Your repertoires and Famous games. Today, Library, Import, Profile, Coach and onboarding use the same navigation, labels, focus and responsive shell. At narrow widths/zoom controls and text reflow rather than requiring horizontal scrolling in the document or main area; the two-dimensional board fits its container. Reduced-motion preference disables decorative animation/transitions.
+- These controls cover Play, Review/owned analysis, free Analysis, Daily Training, Puzzles, Opening Explorer, Your repertoires and Famous games. Today, Library, Import, Profile and Coach use the same navigation, labels, focus and responsive shell. At narrow widths/zoom controls and text reflow rather than requiring horizontal scrolling in the document or main area; the two-dimensional board fits its container. Reduced-motion preference disables decorative animation/transitions.
 
 **Acceptance limits:** WCAG 2.2 AA is the target across shipped routes, not a certification. The human macOS Safari/VoiceOver position, move, promotion, hint, review and puzzle pass is **pending owner observation**. Keyboard/role-name and emulated touch/reflow checks do not substitute for that pass or establish support for every screen reader, real iPhone or browser. Record actual OS/Safari/VoiceOver versions and results before treating assistive-technology acceptance as complete; no unavailable AT results are claimed.
 
@@ -153,7 +135,7 @@ Coach shows ratings for students who share their progress.
 ## Play a game
 
 1. Open **Play**.
-2. Your existing player identity is used without asking for your name again.
+2. No name is needed.
 3. Keep the preselected **Bot level**, or explicitly change it to save your manual preference, and choose **Play as** (White, Black or Random). As Black, the opponent makes the opening move before you play.
 4. Select **Coach mode** only for opt-in, post-move interruptions; start the game and use the labelled move field, source/destination taps or drag-and-drop. The SAN move list includes both sides' moves.
 5. If a pawn reaches the last rank, choose the queen, knight, rook or bishop from the pieces shown on the board; that exact promotion is played. Press Escape or click away from the pieces to take the move back. Play, Daily Training and critical-moment lessons share this board.
@@ -882,7 +864,7 @@ The generated API reference at `http://127.0.0.1:8001/docs` documents browser/so
 ## Manual acceptance walkthrough
 
 1. Start Spot64 with a disposable database.
-2. Create a player and play `e2` to `e4`; confirm the opponent reply arrives.
+2. On **Play**, select **Start game** and play `e2` to `e4`; confirm the opponent reply arrives.
 3. Navigate to **Review** and back; confirm the active session resumes.
 4. Resign; confirm the game becomes visible in history and completes analysis.
 5. Import the hanging-queen PGN above, analyse it, and check that **Your mistakes** lists the queen move.

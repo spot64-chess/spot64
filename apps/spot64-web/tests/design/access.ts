@@ -249,8 +249,9 @@ test('library-course-lesson', async ({ page, data }, info) => {
   expect([...await motion(page), ...await lowContrast(page), ...await keyboard(page)]).toEqual([]);
 });
 
-test('welcome', async ({ page }) => {
+test('first launch', async ({ page }) => {
   await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Start game' })).toBeEnabled();
   await settle(page);
   expect([...await motion(page), ...await lowContrast(page), ...await keyboard(page)]).toEqual([]);
 });

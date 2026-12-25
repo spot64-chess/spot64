@@ -8,7 +8,6 @@ describe('StrengthSummary', () => {
     render(<StrengthSummary strength={strengthFixture} />);
     const plate = screen.getByLabelText('Ratings in figures');
     expect(plate).toHaveTextContent('Puzzle rating1216 after 2 puzzles');
-    expect(plate).toHaveTextContent('Bot level to try3');
     expect(screen.getByText('+16 over your last 1 rated puzzle.')).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Rated puzzles' })).toHaveTextContent('Puzzle 1: solved, 1200 to 1216 (+16)');
     expect(screen.getByRole('heading', { name: 'Bot level 3 · No clock' })).toBeInTheDocument();
@@ -56,7 +55,7 @@ describe('StrengthSummary', () => {
   it('shows an unset level and empty history without inventing a rating', () => {
     render(<StrengthSummary strength={{ ...strengthFixture, declared_level: null, suggested_bot_level: null,
       puzzle_rating: 1200, puzzle_rated_count: 0, puzzle_events: [], bot_cohorts: [] }} />);
-    expect(screen.getByLabelText('Ratings in figures')).toHaveTextContent(/Puzzle ratingNot enough puzzles yet.*Bot level to tryNo level yet/);
+    expect(screen.getByLabelText('Ratings in figures')).toHaveTextContent('Puzzle ratingNot enough puzzles yet');
     expect(screen.getByText('Solve a rated puzzle to start your rating.')).toBeInTheDocument();
     expect(screen.getByText('Finish a game against the bot to see your results here.')).toBeInTheDocument();
   });
@@ -66,7 +65,6 @@ describe('StrengthSummary', () => {
     expect(screen.getByText('+16 over the last 1 rated puzzle.')).toBeInTheDocument();
     expect(screen.getByText(/^The last five \(5 games/)).toBeInTheDocument();
     render(<StrengthSummary strength={{ ...strengthFixture, declared_level: null, suggested_bot_level: null, puzzle_events: [], bot_cohorts: [] }} forCoach />);
-    expect(screen.getByText('No level yet')).toBeInTheDocument();
     expect(screen.getByText('No rated puzzles yet.')).toBeInTheDocument();
     expect(screen.getByText('No finished games against the bot yet.')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/\byour\b/i);

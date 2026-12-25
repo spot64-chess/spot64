@@ -3,6 +3,11 @@
 
 import type { GameMoveReviewRead } from './api/types';
 
+/** Earlier versions persisted a placeholder for players who gave no name. */
+export function playerDisplayName(name: string | null | undefined): string | null {
+  return name && name !== 'Anonymous' ? name : null;
+}
+
 type ReviewExact = NonNullable<GameMoveReviewRead['exact']>;
 
 const exactOutcomeWords: Record<ReviewExact['before']['outcome'], string> = {

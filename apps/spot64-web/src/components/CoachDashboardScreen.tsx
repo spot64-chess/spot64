@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiClient, ApiRequestError, getOrCreatePlayerId } from '../api/client';
 import type { CoachDashboard, CoachStudentDetail, CoachStudentSummary, EvidenceItemRead } from '../api/types';
-import { codeLabel } from '../labels';
+import { codeLabel, playerDisplayName } from '../labels';
 import { PatternCard } from './PatternCard';
 import { RecurrenceReportBody } from './PatternRecurrencePanel';
 import { Button, LoadingLine, Panel } from './Primitives';
@@ -15,7 +15,7 @@ import { puzzleRatingText } from './puzzleRating';
 import { LongList, Rules } from './Study';
 
 function studentName(student: CoachStudentSummary): string {
-  return student.profile.display_name ?? 'Unnamed student';
+  return playerDisplayName(student.profile.display_name) ?? 'Unnamed student';
 }
 
 function frequentText({ patterns }: CoachStudentSummary): string {

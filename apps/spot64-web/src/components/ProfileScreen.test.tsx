@@ -5,7 +5,7 @@ import type { PatternsReport, PlayerProgressReport, PlayerRecurrenceReport } fro
 import { mistakeRate, mistakeRates, recurrenceReport } from './mistakeRates.test-fixtures';
 import type * as ClientModule from '../api/client';
 import { ProfileScreen } from './ProfileScreen';
-import { onboardingFixture, strengthFixture } from './strength.test-fixtures';
+import { strengthFixture } from './strength.test-fixtures';
 import { insightsFixture } from './profile.test-fixtures';
 
 vi.mock('../api/client', async (importOriginal) => {
@@ -17,7 +17,6 @@ vi.mock('../api/client', async (importOriginal) => {
       getPlayerProgress: vi.fn(),
       getPlayerOnboarding: vi.fn(),
       getPlayerStrength: vi.fn(),
-      updatePlayerOnboarding: vi.fn(),
       getPlayerPatterns: vi.fn(),
       getPlayerInsights: vi.fn(),
       getPatternRecurrence: vi.fn(),
@@ -77,7 +76,6 @@ const progress: PlayerProgressReport = {
 function mockProfile(patterns: PatternsReport = sparse) {
   vi.mocked(ApiClient.getPatternRecurrence).mockResolvedValue(recurrenceReport());
   vi.mocked(ApiClient.getPlayerConcepts).mockResolvedValue({ player_id: 'profile-player', minimum_results: 5, decay_days: 90, concepts: [] });
-  vi.mocked(ApiClient.getPlayerOnboarding).mockResolvedValue(onboardingFixture);
   vi.mocked(ApiClient.getPlayerStrength).mockResolvedValue(strengthFixture);
   vi.mocked(ApiClient.getPlayerInsights).mockResolvedValue(insightsFixture);
   vi.mocked(ApiClient.getPlayerProgress).mockResolvedValue(progress);
@@ -202,38 +200,6 @@ describe('ProfileScreen', () => {
     vi.mocked(ApiClient.getPlayerInsights).mockResolvedValue(insightsFixture);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText(/Overall 86\.0%/)).toBeInTheDocument();
-  });
-
-  it('shows the level in one line and opens the level choices with Change', async () => {
-    renderProfile();
-    expect(await screen.findByText('Developing')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Your starting point' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Skip introduction' })).not.toBeInTheDocument();
-    vi.mocked(ApiClient.getPlayerStrength).mockResolvedValue({ ...strengthFixture, declared_level: 'beginner', suggested_bot_level: 2 });
-    vi.mocked(ApiClient.updatePlayerOnboarding).mockResolvedValue({
-      ...onboardingFixture, status: 'in_progress', declared_level: 'beginner', suggested_bot_level: 2,
-      intro_started_at: '2026-11-13T10:00:00Z', mapping_version: 'declared-level-v1',
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
-    fireEvent.click(await screen.findByRole('radio', { name: 'Beginner' }));
-    // Only the level form: the introduction's controls stay on Today.
-    expect(screen.queryByRole('button', { name: 'Skip introduction' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Your starting point' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Save level' }));
-    expect(await screen.findByText('Bot level to try: 2.')).toBeInTheDocument();
-    expect(ApiClient.updatePlayerOnboarding).toHaveBeenCalledWith('profile-player', { action: 'declare', declared_level: 'beginner' });
-    expect(screen.queryByRole('radio', { name: 'Beginner' })).not.toBeInTheDocument();
-    expect(await screen.findByText('Beginner', { selector: 'strong' })).toBeInTheDocument();
-    expect(ApiClient.getPlayerStrength).toHaveBeenLastCalledWith('profile-player');
-  });
-
-  it('offers to set an unset level', async () => {
-    mockProfile();
-    vi.mocked(ApiClient.getPlayerStrength).mockResolvedValue({ ...strengthFixture, declared_level: null, suggested_bot_level: null });
-    render(<ProfileScreen />);
-    expect(await screen.findByText('Not set')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Set your level' }));
-    expect(await screen.findByRole('radio', { name: 'Not sure' })).toBeChecked();
   });
 
   it('explains a sparse set of games and no recurrence', async () => {

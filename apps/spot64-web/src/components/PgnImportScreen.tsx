@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 import { ApiClient, DuplicateGameError, ensurePlayerAuthorization, getOrCreatePlayerId, getStoredPlayerId } from '../api/client';
 import type { GameLearningSessionRead, LessonSpec, OnlineGameImportResponse, OnlineGameSource } from '../api/types';
 import { CriticalMomentReview } from './CriticalMomentReview';
-import { skillLabel } from '../labels';
+import { playerDisplayName, skillLabel } from '../labels';
 import { mistakeName, ProvisionalNote } from './provisional';
 import { Button, Panel } from './Primitives';
 import './PgnImportScreen.css';
@@ -67,7 +67,7 @@ export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScre
   useEffect(() => {
     const playerId = getStoredPlayerId();
     if (playerId === null) return;
-    void ApiClient.getPlayerProfile(playerId).then(profile => setDisplayName(profile.display_name)).catch(() => {});
+    void ApiClient.getPlayerProfile(playerId).then(profile => setDisplayName(playerDisplayName(profile.display_name))).catch(() => {});
   }, []);
 
   useEffect(() => {

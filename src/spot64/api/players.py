@@ -62,7 +62,7 @@ class PlayerProfileRead(BaseModel):
 class PlayerProfileUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    display_name: DisplayName
+    display_name: DisplayName | None
 
 
 @router.post("/v1/players", response_model=PlayerCreateResponse)

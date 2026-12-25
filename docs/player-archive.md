@@ -26,7 +26,7 @@ Every section is present in an archive this version writes, even when it is empt
 |---|---|
 | `player` | The player: ID, creation time and preferences |
 | `profile` | Display name and rating, or `null` |
-| `onboarding` | The first-run declaration and its outcome, or `null` |
+| `onboarding` | A declaration and outcome from the older first-run form, or `null` |
 | `play_sessions` | Games played against Spot64 and their settings |
 | `play_clocks` | The clock of each timed play session |
 | `session_hint_reveals` | Hints revealed during play |

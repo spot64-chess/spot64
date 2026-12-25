@@ -5058,7 +5058,7 @@ export interface components {
         /** PlayerProfileUpdate */
         PlayerProfileUpdate: {
             /** Display Name */
-            display_name: string;
+            display_name: string | null;
         };
         /** PlayerRecurrenceReport */
         PlayerRecurrenceReport: {

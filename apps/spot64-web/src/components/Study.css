@@ -82,7 +82,6 @@ a.study-card { border: 1px solid var(--border); border-radius: var(--radius); ba
 .pattern-progress > p { margin-block: 0 var(--space-3); }
 .profile-screen > section { display: grid; gap: var(--space-4); }
 .profile-screen > section > * { min-width: 0; margin-inline: 0; }
-.profile-screen > section > .onboarding-card { max-width: none; }
 .concept-area { margin-block: var(--space-4); }
 .concept-area > h3 { margin: 0 0 var(--space-2); }
 .concept-area > details { border-top: 1px solid var(--line); }

@@ -60,13 +60,16 @@ def test_invalid_names_rejected_at_creation_and_rename(client: TestClient, name:
     assert client.get(path, headers=headers).json()["display_name"] == "Original"
 
 
-def test_legacy_unnamed_player_can_set_a_name(client: TestClient) -> None:
+def test_unnamed_player_can_set_and_clear_a_name(client: TestClient) -> None:
     response = client.post("/v1/players", json={"id": "unnamed"})
     assert response.status_code == 200
     headers = {"Authorization": f"Bearer {response.json()['access_token']}"}
     path = "/v1/players/unnamed/profile"
     assert client.get(path, headers=headers).json()["display_name"] is None
-    assert client.patch(path, json={"display_name": None}, headers=headers).status_code == 422
     renamed = client.patch(path, json={"display_name": "Named"}, headers=headers)
     assert renamed.status_code == 200
     assert renamed.json()["display_name"] == "Named"
+    cleared = client.patch(path, json={"display_name": None}, headers=headers)
+    assert cleared.status_code == 200
+    assert cleared.json()["display_name"] is None
+    assert client.get(path, headers=headers).json() == cleared.json()

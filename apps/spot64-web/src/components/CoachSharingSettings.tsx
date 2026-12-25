@@ -1,4 +1,5 @@
 import { errorNotice } from './ErrorNotice';
+import { playerDisplayName } from '../labels';
 import type { ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ApiClient, getActivePlayerId } from '../api/client';
@@ -31,7 +32,7 @@ export function CoachSharingSettings() {
   return <Panel id="settings-coach-sharing" tabIndex={-1} title="Share with a coach">
     <p>Your coach sees your skills, recurring mistakes, ratings and progress. They cannot open or replay your games.</p>
     {playerId ? <PlayerCoachSharing key={playerId} playerId={playerId} />
-      : <StatusLine>Create your player from Today to share with a coach.</StatusLine>}
+      : <StatusLine>No player is open.</StatusLine>}
   </Panel>;
 }
 
@@ -115,7 +116,7 @@ function PlayerCoachSharing({ playerId }: { playerId: string }) {
         setCoaches(result.coaches);
         if (loadRequest.sharedCode) {
           const coach = result.coaches.find(entry => entry.coach_id === loadRequest.sharedCode);
-          setNotice({ kind: 'status', message: `Now sharing with ${coach?.display_name || 'this coach'}.` });
+          setNotice({ kind: 'status', message: `Now sharing with ${playerDisplayName(coach?.display_name) ?? 'this coach'}.` });
         }
       } catch (cause) {
         if (cancelled) return;
@@ -167,7 +168,7 @@ function PlayerCoachSharing({ playerId }: { playerId: string }) {
       listHeading.current?.focus();
       setCoaches(current => current?.filter(entry => entry.coach_id !== coach.coach_id) ?? null);
       setConfirming(null);
-      setNotice({ kind: 'status', message: `Stopped sharing with ${coach.display_name || 'Unnamed coach'}.` });
+      setNotice({ kind: 'status', message: `Stopped sharing with ${playerDisplayName(coach.display_name) ?? 'Unnamed coach'}.` });
     } catch (cause) {
       setNotice({ kind: 'error', message: errorNotice(cause, 'stop sharing your progress') });
     } finally {
@@ -191,7 +192,7 @@ function PlayerCoachSharing({ playerId }: { playerId: string }) {
     {coaches?.length === 0 ? <p>You do not share with a coach.</p> : null}
     {coaches && coaches.length > 0 ? <ul className="settings-coaches" aria-labelledby={listHeadingId}>
       {coaches.map(coach => {
-        const name = coach.display_name || 'Unnamed coach';
+        const name = playerDisplayName(coach.display_name) ?? 'Unnamed coach';
         const isConfirming = confirming === coach.coach_id;
         return <ListRow key={coach.coach_id} label={name} description={<>Shared <time dateTime={coach.linked_at}>{sharedDateText(coach.linked_at)}</time></>}
           trailing={<div className="settings-stack">

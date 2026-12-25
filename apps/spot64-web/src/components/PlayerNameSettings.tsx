@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiClient, getStoredPlayerId } from '../api/client';
+import { playerDisplayName } from '../labels';
 import { Button, Field, LoadingLine, Panel, StatusLine } from './Primitives';
 
 function readOwner(): string | null {
@@ -19,7 +20,7 @@ export function PlayerNameSettings() {
   }, []);
   return <Panel id="settings-name" tabIndex={-1} title="Display name">
     {playerId ? <OwnerNameSettings key={playerId} playerId={playerId} />
-      : <StatusLine>Create your player from Today to set your display name.</StatusLine>}
+      : <StatusLine>No player is open.</StatusLine>}
   </Panel>;
 }
 
@@ -38,7 +39,7 @@ function OwnerNameSettings({ playerId }: { playerId: string }) {
       try {
         const profile = await ApiClient.getPlayerProfile(playerId);
         if (!cancelled) {
-          const current = profile.display_name ?? '';
+          const current = playerDisplayName(profile.display_name) ?? '';
           setName(current);
           setSavedName(current);
         }
@@ -52,15 +53,15 @@ function OwnerNameSettings({ playerId }: { playerId: string }) {
 
   const trimmed = name.trim();
   const tooLong = Array.from(trimmed).length > 128;
-  const canSave = trimmed !== '' && !tooLong && trimmed !== savedName && !saving;
+  const canSave = !tooLong && trimmed !== savedName && !saving;
   async function save() {
     if (!canSave || savePending.current || readOwner() !== playerId) return;
     savePending.current = true;
     setSaving(true);
     setSaveStatus(null);
     try {
-      const profile = await ApiClient.updatePlayerDisplayName(playerId, trimmed);
-      const current = profile.display_name ?? '';
+      const profile = await ApiClient.updatePlayerDisplayName(playerId, trimmed || null);
+      const current = playerDisplayName(profile.display_name) ?? '';
       setName(current);
       setSavedName(current);
       setSaveStatus('saved');
@@ -79,9 +80,9 @@ function OwnerNameSettings({ playerId }: { playerId: string }) {
   if (savedName === null) return <LoadingLine>Loading display name…</LoadingLine>;
 
   return <form className="settings-stack" onSubmit={event => { event.preventDefault(); void save(); }}>
-    <Field label="Display name" type="text" autoComplete="nickname" required value={name} disabled={saving}
-      hint="Changing your name keeps your games and progress."
-      error={tooLong ? 'Enter at most 128 characters.' : name !== '' && trimmed === '' ? 'Enter a name.' : undefined}
+    <Field label="Display name" type="text" autoComplete="nickname" value={name} disabled={saving}
+      hint="Optional. Leave blank to use no name."
+      error={tooLong ? 'Enter at most 128 characters.' : undefined}
       onChange={event => { setName(event.target.value); setSaveStatus(null); }} />
     <Button type="submit" variant="primary" disabled={!canSave}>{saving ? 'Saving…' : 'Save'}</Button>
     {saveStatus === 'saved' ? <StatusLine>Display name saved.</StatusLine> : null}

@@ -8981,10 +8981,17 @@
         "additionalProperties": false,
         "properties": {
           "display_name": {
-            "maxLength": 128,
-            "minLength": 1,
-            "title": "Display Name",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
           }
         },
         "required": [

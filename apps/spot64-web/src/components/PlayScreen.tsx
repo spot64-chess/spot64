@@ -102,6 +102,8 @@ type AssistanceState = {
 export interface PlayScreenProps {
   initialSession?: PlaySessionRead;
   initialFen?: string;
+  awaitingPlayer?: boolean;
+  playerError?: ReactNode;
   onNavigate?: (path: string) => void;
 }
 
@@ -111,7 +113,7 @@ function readBoardPosition(chess: Chess): { fen: string; pgn: string; previousFe
   return { fen: chess.fen(), pgn: chess.pgn(), previousFen: history.length ? history[history.length - 1].before : null };
 }
 
-export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScreenProps = {}) {
+export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false, playerError, onNavigate }: PlayScreenProps = {}) {
   const [session, setSession] = useState<PlaySessionRead | null>(initialSession || null);
   const sessionRef = useRef<PlaySessionRead | null>(initialSession || null);
   const queuedMoveNeedsRefreshRef = useRef(new Set<string>());
@@ -129,6 +131,12 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
   const [timeControlChoice, setTimeControlChoice] = useState('0');
   const refreshGenerationRef = useRef(0);
   const [playerId, setPlayerId] = useState(() => getStoredPlayerId() ?? '');
+  const freshSetup = useRef(false);
+  useEffect(() => {
+    const stored = getStoredPlayerId();
+    if (awaitingPlayer) freshSetup.current = stored === null;
+    setPlayerId(awaitingPlayer ? '' : stored ?? '');
+  }, [awaitingPlayer]);
   const [coachMode, setCoachMode] = useState(false);
   const [bots, setBots] = useState<BotRead[]>([]);
   const [botsRead, setBotsRead] = useState(false);
@@ -137,22 +145,32 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
   const [botChoicePending, setBotChoicePending] = useState(false);
   const [botChoiceError, setBotChoiceError] = useState<ReactNode>(null);
   const [botChoiceRequest, setBotChoiceRequest] = useState(0);
+  const botChoicePlayer = useRef<string>(undefined);
   const botChoiceBusy = useRef(false);
   const startPendingRef = useRef(false);
   const [startingGame, setStartingGame] = useState(false);
   useEffect(() => {
-    if (!playerId || initialSession || sessionRef.current?.sparring) return;
+    if (awaitingPlayer || !playerId || initialSession || sessionRef.current?.sparring || botChoicePlayer.current === playerId) return;
+    if (freshSetup.current) {
+      freshSetup.current = false;
+      botChoicePlayer.current = playerId;
+      setBotLevel(DEFAULT_BOT_LEVEL);
+      setBotChoiceReady(true);
+      setBotChoiceError(null);
+      return;
+    }
     let cancelled = false;
     setBotChoiceReady(false); setBotChoiceError(null);
     void ApiClient.getPlayerOnboarding(playerId).then(result => {
       if (cancelled) return;
-      setBotLevel(String(result.manual_bot_level ?? result.suggested_bot_level ?? 1));
+      botChoicePlayer.current = playerId;
+      setBotLevel(String(result.manual_bot_level ?? result.suggested_bot_level ?? DEFAULT_BOT_LEVEL));
       setBotChoiceReady(true);
     }).catch(cause => {
       if (!cancelled) setBotChoiceError(errorNotice(cause, 'load your bot choice'));
     });
     return () => { cancelled = true; };
-  }, [playerId, initialSession, botChoiceRequest, session?.sparring]);
+  }, [awaitingPlayer, playerId, initialSession, botChoiceRequest, session?.sparring]);
 
   const chooseBotLevel = async (value: string) => {
     if (botChoiceBusy.current) return;
@@ -441,13 +459,13 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
 
 
   const startGame = async () => {
-    if (!botChoiceReady || botChoicePending || startPendingRef.current) return;
+    if (awaitingPlayer || !playerId || !botChoiceReady || botChoicePending || startPendingRef.current) return;
     startPendingRef.current = true;
     setStartingGame(true);
     try {
       setError(null);
       setBotPlayNotice(null);
-      const pid = await ensurePlayerAuthorization(playerId || crypto.randomUUID());
+      const pid = await ensurePlayerAuthorization(playerId);
       setPlayerId(pid);
       setActivePlayerId(pid);
       
@@ -1420,12 +1438,15 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
       {!session && !resuming && !refreshSessionId && (setupReady ?
         <Panel className="player-setup" title="Your bot">
           {selectedBot ? <OpponentCard bot={selectedBot} total={bots.length} /> : null}
-          <label>Bot level
-            <select data-testid="bot-level-select" value={botLevel} disabled={!playerId || !botChoiceReady || botChoicePending}
-              onChange={event => void chooseBotLevel(event.target.value)}>
-              {bots.map(bot => <option key={bot.level} value={String(bot.level)}>{bot.level}. {bot.name}</option>)}
-            </select>
-          </label>
+          <div className="player-setup__launch">
+            <label>Bot level
+              <select data-testid="bot-level-select" value={botLevel} disabled={!playerId || !botChoiceReady || botChoicePending}
+                onChange={event => void chooseBotLevel(event.target.value)}>
+                {bots.map(bot => <option key={bot.level} value={String(bot.level)}>{bot.level}. {bot.name}</option>)}
+              </select>
+            </label>
+            <Button variant="primary" onClick={startGame} disabled={awaitingPlayer || !playerId || !botChoiceReady || botChoicePending || startingGame} data-testid="start-btn">Start game</Button>
+          </div>
           {botChoiceError ? <div role="alert"><p>{botChoiceError}</p><Button onClick={() => setBotChoiceRequest(value => value + 1)}>Get your bot level</Button></div> : null}
           <div className="player-setup__pair">
           <label>Play as
@@ -1441,15 +1462,6 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
             </select>
           </label>
           </div>
-          {!getStoredPlayerId() && <><label htmlFor="play-player-id">Player profile</label>
-          <input 
-            type="text" 
-            id="play-player-id"
-            value={playerId} 
-            disabled={botChoicePending}
-            onChange={e => setPlayerId(e.target.value)} 
-            data-testid="player-id-input"
-          /></>}
           <label>
             <input 
               type="checkbox" 
@@ -1459,10 +1471,10 @@ export function PlayScreen({ initialSession, initialFen, onNavigate }: PlayScree
             />
             Coach mode
           </label>
-          <Button variant="primary" onClick={startGame} disabled={!botChoiceReady || botChoicePending || startingGame} data-testid="start-btn">Start game</Button>
           {(botChoicePending || (!botChoiceReady && botChoiceError === null)) && <LoadingLine>{botChoicePending ? 'Keeping your bot level…' : 'Getting your bot ready…'}</LoadingLine>}
         </Panel> : <LoadingLine>Getting your bot ready…</LoadingLine>
       )}
+      {playerError}
       {botPlayNotice && <div className="error report-error" role="alert">{botPlayNotice}</div>}
       {error && <div className="error report-error" role="alert">{error}</div>}
       {syncRetrySessionId ? (

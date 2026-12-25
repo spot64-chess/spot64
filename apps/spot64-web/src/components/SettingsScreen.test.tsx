@@ -128,11 +128,10 @@ describe('Settings', () => {
     const panel = within(screen.getByRole('region', { name: 'Display name' }));
     const input = await panel.findByRole('textbox', { name: 'Display name' });
     expect(input).not.toHaveAttribute('maxlength');
-    expect(input).toHaveAccessibleDescription('Changing your name keeps your games and progress.');
+    expect(input).toHaveAccessibleDescription('Optional. Leave blank to use no name.');
     const button = panel.getByRole('button', { name: 'Save' });
     fireEvent.change(input, { target: { value: '  ' } });
-    expect(button).toBeDisabled();
-    expect(panel.getByRole('alert')).toHaveTextContent('Enter a name.');
+    expect(button).toBeEnabled();
     fireEvent.change(input, { target: { value: character.repeat(129) } });
     expect(panel.getByRole('alert')).toHaveTextContent('Enter at most 128 characters.');
     expect(button).toBeDisabled();
