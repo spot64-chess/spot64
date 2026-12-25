@@ -30,9 +30,10 @@ function openable(pack: PackRead, page: PackPage): boolean {
 }
 
 /** Where and why a lesson failed its check. The pack's author needs both; a move is numbered as the player counts it. */
-function problem({ failing_ply: ply, failing_answer: answer, reason }: PackPage): string {
+function problem(page: PackPage): string {
+  const { failing_ply: ply, failing_answer: answer } = page;
   const where = ply === null ? '' : answer !== null ? ` Problem in the answer ${answer} at move ${Math.ceil(ply / 2)}` : ` Problem at solution move ${ply}`;
-  return `${where}${where && reason ? ':' : ''}${reason ? ` ${reason}` : ''}`;
+  return page.reason ? `${where && `${where}:`} ${page.reason}` : where;
 }
 
 export function LessonPacksPanel() {
