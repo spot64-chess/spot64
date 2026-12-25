@@ -98,6 +98,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Desktop and phone have the same six places. In Review, analyse a position or import games; open Library in Train, Your progress in Today, or Coach in Settings.
 - Game review opens on your first mistake and lets you retry it on the same board.
 - The desktop app opens to a Spot64 screen instead of a blank window with a start-up message.
+- Play remembers your game settings. On wide windows the board fills the available height and **Tools** covers only the moves. A coach question keeps the board in place.
 - **Game review** marks moves and fills in the graph as it checks them. The finished review opens by itself.
 - Text comes in four sizes that say what it is for: title, heading, body and note. Explanations of your mistakes and engine lines are larger, help and caveats are smaller, and the small capitals above page titles are gone ([UI standard](docs/ui-standard.md#text-sizes)).
 - The [roadmap](docs/ROADMAP.md) marks the recurring-weakness report as done: **Profile** shows how often each kind of mistake happens per 100 of your moves. Lessons that say why a move fails move up to wave 2.

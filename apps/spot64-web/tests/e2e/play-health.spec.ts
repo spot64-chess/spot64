@@ -64,6 +64,10 @@ async function startGame(page: Page): Promise<Calls> {
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Play', exact: true }).click();
   await page.getByTestId('start-btn').click();
   await expect(page.getByTestId('session-info')).toContainText('Status: active');
+  const tools = page.getByRole('button', { name: 'Tools', exact: true });
+  await expect(tools).toHaveAttribute('aria-expanded', 'false');
+  expect(calls.health).toEqual([]);
+  await tools.click();
   return calls;
 }
 
@@ -74,7 +78,7 @@ test.beforeEach(async ({ page }) => { await prepareToday(page); });
 
 test('the meters show during play, update after both moves, name no move and do not count as a hint', async ({ page }) => {
   const calls = await startGame(page);
-  const meters = page.getByRole('region', { name: 'Health meters' });
+  const meters = page.getByRole('region', { name: 'Position meters' });
   await expect(page.getByTestId('play-health-setting')).toBeChecked();
   await expect(page.getByTestId('play-health-counts')).not.toBeChecked();
   await expect(meters.getByRole('img', { name: 'You king safety: good' })).toBeVisible();
@@ -101,6 +105,8 @@ test('turned off, the meters are gone and stay gone after a reload', async ({ pa
   expect(calls.health.length).toBe(before);
   await page.reload();
   await expect(page.getByTestId('session-info')).toContainText('Status: active');
+  await expect(page.getByRole('button', { name: 'Tools', exact: true })).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByTestId('play-health-setting')).toBeVisible();
   await expect(page.getByTestId('play-health-setting')).not.toBeChecked();
   await expect(page.getByTestId('position-health')).toHaveCount(0);
 });
@@ -119,7 +125,7 @@ test('counted as a hint, a position that cannot be recorded shows no meters and 
     route.fulfill({ status: 409, json: { detail: 'PlaySession position changed' } }));
   await page.getByTestId('play-health-counts').check();
   await expect(page.getByTestId('position-health-error')).toContainText('The meters stay hidden');
-  const meters = page.getByRole('region', { name: 'Health meters' });
+  const meters = page.getByRole('region', { name: 'Position meters' });
   await expect(meters.getByRole('img')).toHaveCount(0);
   await movePiece(page, page.getByTestId('chessground-board'), 'e2', 'e4');
   await expect(page.getByTestId('session-info')).toContainText('Status: active');

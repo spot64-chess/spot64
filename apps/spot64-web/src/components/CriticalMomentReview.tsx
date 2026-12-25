@@ -1,5 +1,5 @@
 import { betterMoveTask, numberedMove } from '../labels';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { CoachBoard } from './CoachBoard';
 import { LessonExplanationText } from './LessonExplanationText';
 import { LessonTrustLabel } from './LessonTrustLabel';
@@ -21,43 +21,49 @@ interface Props {
   evidence?: LessonExplanationRead;
   visible?: boolean;
   playedMove?: string;
+  inGame?: {
+    orientation: 'white' | 'black';
+    promptUnderBoard: boolean;
+    renderTable: (board: ReactNode, question: ReactNode) => ReactNode;
+  };
 }
 
 export function CriticalMomentReview({ lesson, opportunityId, sessionId, onComplete,
   initialAttemptsUsed = 0, initialAttemptsRemaining = lesson.interaction.maximum_attempts - initialAttemptsUsed,
-  onAttemptRecorded, evidence, visible = true, playedMove }: Props) {
+  onAttemptRecorded, evidence, visible = true, playedMove, inGame }: Props) {
   const retry = useLessonRetry({ lesson, opportunityId, sessionId, initialAttemptsUsed, initialAttemptsRemaining, onAttemptRecorded });
-  const { answerShown, finished, hints, hintIndex, feedback, submitting } = retry;
-  const heading = useRef<HTMLHeadingElement>(null);
+  const { finished, hints, hintIndex, feedback, submitting } = retry;
+  const outcome = useRef<HTMLParagraphElement>(null);
+  const answer = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (visible && answerShown) heading.current?.focus();
-  }, [answerShown, visible]);
+    if (visible && finished) (outcome.current ?? answer.current)?.focus();
+  }, [finished, visible]);
 
   const playback = useLessonEvidence(visible && finished ? lesson.lesson_id : null);
   const example = playback.preview;
   const currentHint = hints[hintIndex];
 
-  return (
-    <Panel className="critical-moment-review working-screen" data-testid="critical-moment-review">
-      <h2 ref={heading} tabIndex={-1}>{playedMove ? betterMoveTask(playedMove, lesson.objective.instruction) : lesson.objective.instruction}</h2>
-      <BoardWithPanel panelLabel="Retry controls" board={
-        <CoachBoard
-          key={lesson.lesson_id}
-          fen={example?.fen ?? lesson.source.fen}
-          frameRef={playback.board}
-          preview={example !== null}
-          lastMove={example?.lastMove}
-          orientation={lesson.source.fen.split(' ')[1] === 'b' ? 'black' : 'white'}
-          resetAfterAttempt
-          testId="lesson-board"
-          visualizations={example ? example.marks : finished ? lesson.explanation?.visualizations : currentHint?.visualizations}
-          disabled={submitting || finished}
-          onMove={retry.record}
-        />
-      }>
+  const prompt = playedMove ? betterMoveTask(playedMove, lesson.objective.instruction) : lesson.objective.instruction;
+  const title = <h2>{prompt}</h2>;
+  const board = <CoachBoard
+    key={lesson.lesson_id}
+    fen={example?.fen ?? lesson.source.fen}
+    frameRef={playback.board}
+    preview={example !== null}
+    lastMove={example?.lastMove}
+    orientation={inGame?.orientation ?? (lesson.source.fen.split(' ')[1] === 'b' ? 'black' : 'white')}
+    resetAfterAttempt
+    showMoves={!inGame}
+    statusLabel={inGame?.promptUnderBoard && !finished ? prompt : undefined}
+    testId="lesson-board"
+    visualizations={example ? example.marks : finished ? lesson.explanation?.visualizations : currentHint?.visualizations}
+    disabled={submitting || finished}
+    onMove={retry.record}
+  />;
+  const controls = <>
       <LessonTrustLabel verification={lesson.verification} />
       {!finished && retry.lastTry && <p>Last try.</p>}
-      {feedback && <p role={typeof feedback === 'string' ? 'status' : 'alert'}>{feedback}</p>}
+      {feedback && <p ref={outcome} tabIndex={finished ? -1 : undefined} role={typeof feedback === 'string' ? 'status' : 'alert'}>{feedback}</p>}
       <div className="step-content">
         <details>
           <summary>Note what you planned</summary>
@@ -71,7 +77,7 @@ export function CriticalMomentReview({ lesson, opportunityId, sessionId, onCompl
           ))}
         </div>
 
-        {finished && <div className="explanation" data-testid="explanation">
+        {finished && <div ref={answer} tabIndex={-1} className="explanation" data-testid="explanation">
           <p>Better moves: {lesson.interaction.accepted_moves.map(move => numberedMove(lesson.source.fen, move.san)).join(', ')}</p>
           <LessonExplanationText lesson={lesson} evidence={evidence} board={playback.board}
             selected={example?.sentence} onPreview={playback.onPreview} />
@@ -87,7 +93,12 @@ export function CriticalMomentReview({ lesson, opportunityId, sessionId, onCompl
         </>}
         {finished && <Button type="button" variant="primary" onClick={onComplete}>Finish retry</Button>}
       </div>
-      </BoardWithPanel>
+  </>;
+
+  return inGame ? inGame.renderTable(board, <>{title}{controls}</>) : (
+    <Panel className="critical-moment-review working-screen" data-testid="critical-moment-review">
+      {title}
+      <BoardWithPanel panelLabel="Retry controls" board={board}>{controls}</BoardWithPanel>
     </Panel>
   );
 }

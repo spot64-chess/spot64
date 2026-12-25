@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
-import { attemptMovePiece, movePiece } from './board';
+import { movePiece } from './board';
 import { prepareToday } from './today';
 
 test.beforeEach(async ({ page }) => { await prepareToday(page); });
@@ -116,26 +116,23 @@ test.describe('Coach interruption interaction', () => {
 
     await page.goto('/');
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Play', exact: true }).click();
+    await page.getByText('More options', { exact: true }).click();
     await page.getByTestId('coach-mode-toggle').check();
     await page.getByTestId('start-btn').click();
     const gameBoard = page.getByTestId('chessground-board');
     await expect(gameBoard).toBeVisible();
+    const gameFrame = gameBoard.locator('..');
+    const before = await gameFrame.boundingBox();
 
     await movePiece(page, gameBoard, 'e2', 'e4');
-    await expectBoardPosition(gameBoard, ['e4', 'e5']);
     const lessonBoard = page.getByTestId('lesson-board');
     await expect(lessonBoard).toHaveAttribute('aria-busy', 'false');
+    await expect(gameBoard).not.toBeVisible();
+    await expect.poll(() => lessonBoard.locator('..').boundingBox()).toEqual(before);
     await movePiece(page, lessonBoard, 'e2', 'e4');
 
     await expect(page.getByTestId('critical-moment-review').getByText('Correct.', { exact: true })).toBeVisible();
-    await attemptMovePiece(page, gameBoard, 'g1', 'f3');
-    await expect(gameBoard.locator('square.selected')).toHaveCount(0);
-    await expectBoardPosition(gameBoard, ['e4', 'e5']);
-    await expect.poll(async () =>
-      gameBoard.locator('piece').evaluateAll(
-        pieces => pieces.some(piece => (piece as HTMLElement & { cgKey?: string }).cgKey === 'f3'),
-      ),
-    ).toBe(false);
+    await expect(lessonBoard).toHaveAttribute('aria-busy', 'true');
     expect(createPayload).toEqual(expect.objectContaining({ coach_mode: true }));
     expect(moveRequests).toBe(1);
     expect(recordedAttempt).toEqual(
@@ -151,6 +148,8 @@ test.describe('Coach interruption interaction', () => {
     if (await answer.isVisible()) await answer.click();
     await page.getByRole('button', { name: 'Finish retry' }).click();
     await expect(page.getByTestId('critical-moment-review')).not.toBeVisible();
+    await expectBoardPosition(gameBoard, ['e4', 'e5']);
+    await expect.poll(() => gameFrame.boundingBox()).toEqual(before);
     await movePiece(page, gameBoard, 'g1', 'f3');
     await expectBoardPosition(gameBoard, ['f3', 'c6']);
     expect(moveRequests).toBe(2);
@@ -230,6 +229,7 @@ test.describe('Coach interruption interaction', () => {
 
     await page.goto('/');
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Play', exact: true }).click();
+    await page.getByText('More options', { exact: true }).click();
     await page.getByTestId('coach-mode-toggle').check();
     await page.getByTestId('start-btn').click();
     const gameBoard = page.getByTestId('chessground-board');

@@ -85,10 +85,10 @@ describe('HintPanel', () => {
     expect(request).toHaveBeenLastCalledWith({ player_id: 'p', play_session_id: 's', step: 2 });
     expect(screen.queryByText('1. e4')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Hint' }));
-    await screen.findByRole('button', { name: 'Preview candidate 1' });
+    await screen.findByRole('button', { name: 'Show line for e4' });
     expect(request).toHaveBeenLastCalledWith({ player_id: 'p', play_session_id: 's', step: 3 });
     expect(onPreview).toHaveBeenLastCalledWith(expect.objectContaining({ visualizations: [expect.objectContaining({ origin: 'e2', target: 'e4' })] }));
-    fireEvent.click(screen.getByText('Preview candidate 1'));
+    fireEvent.click(screen.getByRole('button', { name: 'Show line for e4' }));
     expect(onPreview).toHaveBeenLastCalledWith(expect.objectContaining({ fen: linePosition(fen, ['e2e4'], 1) }));
     fireEvent.click(screen.getByRole('button', { name: 'Next move' }));
     expect(screen.getByRole('group', { name: 'Example: Candidate 1' })).toHaveTextContent('Move 2 of 2');
@@ -144,7 +144,7 @@ describe('HintPanel', () => {
     expect(screen.queryByRole('group', { name: /Example/ })).toBeNull();
     expect(screen.queryByText(/Qd4/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Hint' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Preview candidate 1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Show line for Qd4' }));
     expect(onPreview).toHaveBeenLastCalledWith(expect.objectContaining({ sourceFen: start, visualizations: expect.arrayContaining([
       expect.objectContaining({ command: 'highlight_square', squares: ['d1', 'd4'] }),
       expect.objectContaining({ command: 'highlight_piece', squares: ['d4', 'e5'], description: 'The queen on d4 now defends the knight on e5.' }),

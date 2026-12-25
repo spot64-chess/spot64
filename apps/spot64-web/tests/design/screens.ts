@@ -109,7 +109,10 @@ test.describe('errors', () => {
 test.describe('play', () => {
   const start = async (page: Page, coach = false) => {
     await page.goto('/play');
-    if (coach) await page.getByTestId('coach-mode-toggle').check();
+    if (coach) {
+      await page.getByText('More options', { exact: true }).click();
+      await page.getByTestId('coach-mode-toggle').check();
+    }
     await expect(page.getByTestId('start-btn')).toBeEnabled();
     await page.getByTestId('bot-level-select').selectOption('1');
     await expect(page.getByTestId('start-btn')).toBeEnabled();
@@ -117,9 +120,10 @@ test.describe('play', () => {
     await page.getByTestId('start-btn').click();
     await expect(page.getByTestId('session-info')).toBeVisible();
   };
-  const move = async (page: Page, from: string, to: string) => {
-    await movePiece(page, page.getByTestId('chessground-board'), from, to);
-    await expect(page.getByText('The bot is thinking…')).toHaveCount(0, { timeout: 30_000 });
+  const closeTools = async (page: Page) => {
+    const sheet = page.getByRole('dialog', { name: 'Tools' });
+    if (await sheet.isVisible()) await sheet.getByRole('button', { name: 'Close dialog' }).click();
+    else await button(page, 'Tools').click();
   };
 
   test('play-setup', async ({ page, data }, info) => {
@@ -132,12 +136,13 @@ test.describe('play', () => {
   test('play-game and play-hint', async ({ page, data }, info) => {
     await signIn(page, data.player);
     await start(page);
-    await move(page, 'e2', 'e4');
+    await movePiece(page, page.getByTestId('chessground-board'), 'e2', 'e4');
     await expect(page.getByText(/Black played .* White to move/).first()).toBeAttached({ timeout: 30_000 });
     await photograph(page, info, 'play-game');
     for (let step = 1; step <= 3; step += 1) {
       await button(page, 'Hint').click();
       await expect(page.getByRole('region', { name: 'Hint details' })).toBeVisible({ timeout: 60_000 });
+      if (step === 3) await expect(page.getByRole('button', { name: /^Show line for / }).first()).toBeVisible({ timeout: 60_000 });
     }
     await shows(page, 'Explore a line without playing a move.');
     await photograph(page, info, 'play-hint');
@@ -146,10 +151,12 @@ test.describe('play', () => {
   test('play-candidates and play-result', async ({ page, data }, info) => {
     await signIn(page, data.player);
     await start(page);
+    await button(page, 'Tools').click();
     for (const candidate of ['e2e4', 'd2d4', 'f2f3']) await page.getByLabel('Add candidate move').selectOption(candidate);
     await button(page, 'Check moves').click();
     await expect(page.getByRole('list', { name: 'Candidate grades' })).toBeVisible({ timeout: 60_000 });
     await photograph(page, info, 'play-candidates');
+    await closeTools(page);
     await button(page, 'Resign').click();
     await button(page, 'Resign game').click();
     await expect(page.getByTestId('game-result')).toBeVisible();
@@ -165,7 +172,9 @@ test.describe('play', () => {
         grades: [{ move: moves[0], san: 'g4', band: 'blunder', win_probability_loss: 0.31 }] } });
     });
     await start(page);
+    await button(page, 'Tools').click();
     await page.getByRole('checkbox', { name: 'Blunder guard' }).check();
+    await closeTools(page);
     await attemptMovePiece(page, page.getByTestId('chessground-board'), 'g2', 'g4');
     await expect(page.getByRole('alertdialog')).toBeVisible();
     await photograph(page, info, 'play-blunder-guard');

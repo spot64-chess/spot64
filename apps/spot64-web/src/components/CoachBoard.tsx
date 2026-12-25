@@ -47,6 +47,8 @@ interface CoachBoardProps {
   visualizations?: Visualization[];
   /** A bar right under the board, such as the replay controls. */
   controls?: ReactNode;
+  /** Screen-specific controls in the board help. */
+  help?: ReactNode;
   /** Set when the screen's own bar turns the board. */
   flipped?: boolean;
   /** The displayed move in a controlled replay. */
@@ -69,7 +71,7 @@ function position(fen: string, pgn?: string): Chess {
 
 export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, preview = false, previewLabel = 'Line preview.',
   resetAfterAttempt = false, deferMoveToParent = false, onMove, selectedPly, onSelectedPlyChange, editableReplay = false, flippable = false, premoveColor, gameEnded = false, showMoves = true,
-  testId = 'coach-board', visualizations = EMPTY_VISUALIZATIONS, controls, flipped: turned, positionLabel, verdict, lastMove, statusLabel, frameRef }: CoachBoardProps) {
+  testId = 'coach-board', visualizations = EMPTY_VISUALIZATIONS, controls, help, flipped: turned, positionLabel, verdict, lastMove, statusLabel, frameRef }: CoachBoardProps) {
   const ownFrame = useRef<HTMLDivElement>(null);
   const frame = frameRef ?? ownFrame;
   const [ownFlipped, setFlipped] = useState(false);
@@ -411,6 +413,7 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
     </form>}
     </div>
     <div className="coach-board__help" onFocus={() => setHelpOpen(true)} id={`${entryId}-board-help`} data-open={helpOpen || undefined}>
+    {help}
     <details>
       <summary>Read board position</summary>
       <p>Coordinates identify each occupied square. Board viewed from {viewOrientation === 'white' ? 'White' : 'Black'}.</p>

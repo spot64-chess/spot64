@@ -1,6 +1,7 @@
 import { errorNotice } from './ErrorNotice';
 import type { ReactNode, RefObject } from 'react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { LinePlayback } from './LinePlayback';
 import type { PlaybackFrame } from './playbackFrames';
 import { ApiClient } from '../api/client';
@@ -9,10 +10,12 @@ import { Button, Panel } from './Primitives';
 
 export interface HintPreview { sourceFen: string; fen: string; visualizations: Visualization[] }
 
-export function HintPanel({ playerId, sessionId, fen, disabled = false, onPreview, onRecorded, board }: {
+export function HintPanel({ playerId, sessionId, fen, disabled = false, onPreview, onRecorded, board, buttonContainer }: {
   playerId: string; sessionId?: string; fen: string; disabled?: boolean;
   /** The game board the candidate examples drive. */
   board?: RefObject<HTMLElement | null>;
+  /** Place the trigger with the game controls while keeping the hint beside the board. */
+  buttonContainer?: HTMLElement | null;
   onPreview: (preview: HintPreview | null) => void;
   /** The server has recorded a hint for this session, also when its text is no longer shown. */
   onRecorded?: (sessionId: string) => void;
@@ -86,10 +89,11 @@ export function HintPanel({ playerId, sessionId, fen, disabled = false, onPrevie
     onPreview({ sourceFen: fen, fen: frame.fen, visualizations: frame.step
       ? [...item.visualizations.filter(v => v.command !== 'draw_arrow'), ...frame.marks] : arrows(result) });
   };
+  const button = <Button variant={disabled ? 'secondary' : 'primary'} ref={hintButton} type="button" disabled={disabled || busy || result?.step === 3} onClick={() => void request()}>{busy ? 'Finding hints…' : 'Hint'}</Button>;
   return <Panel className="hint-panel" aria-label="Position hints" onKeyDown={event => {
     if (event.key === 'Escape' && result) { event.preventDefault(); close(); }
   }}>
-    <Button variant={disabled ? 'secondary' : 'primary'} ref={hintButton} type="button" disabled={disabled || busy || result?.step === 3} onClick={() => void request()}>{busy ? 'Finding hints…' : 'Hint'}</Button>
+    {buttonContainer === undefined ? button : buttonContainer ? createPortal(button, buttonContainer) : null}
     {error && <p role="alert">{error}</p>}
     <div role="status" aria-atomic="true">{result && !disabled && result.step !== 3 ? <p>{result.text}</p> : null}</div>
     {result && !disabled && <div ref={hintDetails} tabIndex={-1} role="region" aria-label="Hint details">
@@ -98,7 +102,8 @@ export function HintPanel({ playerId, sessionId, fen, disabled = false, onPrevie
       <ol>{result.candidates.slice(0, 3).map((candidate, index) => <li key={candidate.move}>
         <strong>{index + 1}. {candidate.san}</strong>
         {candidate.reasons.length ? <ul>{candidate.reasons.map((reason, i) => <li key={i}>{reason.description}</li>)}</ul> : null}
-        <Button type="button" aria-expanded={selection?.candidate === index} onClick={() => setSelection({ candidate: index, step: 1 })}>Preview candidate {index + 1}</Button>
+        <Button type="button" aria-label={`Show line for ${candidate.san}`} aria-expanded={selection?.candidate === index}
+          onClick={() => setSelection({ candidate: index, step: 1 })}>Show line</Button>
         {selection?.candidate === index && <LinePlayback key={`${result.fen}-${index}`} fen={result.fen} moves={candidate.line}
           explanation={[candidate.san, ...candidate.reasons.flatMap(reason => [reason.description, ...reason.squares])].join(' ')}
           label={`Candidate ${index + 1}`} board={board} markMove initialStep={1} active onFrame={frame => show(index, frame)}

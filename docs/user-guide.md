@@ -147,13 +147,12 @@ Coach shows ratings for students who share their progress.
 
 ## Play a game
 
-1. Open **Play**.
-2. No name is needed.
-3. Keep the preselected **Bot level**, or explicitly change it to save your manual preference, and choose **Play as** (White, Black or Random). As Black, the opponent makes the opening move before you play.
-4. Select **Coach mode** only for opt-in, post-move interruptions; start the game and use the labelled move field, source/destination taps or drag-and-drop. The SAN move list includes both sides' moves.
-5. If a pawn reaches the last rank, choose the queen, knight, rook or bishop from the pieces shown on the board; that exact promotion is played. Press Escape or click away from the pieces to take the move back. Play, Daily Training and critical-moment lessons share this board.
-6. Return to **Play** to resume your game. In an untimed game, moves you make offline play when you reconnect. Choose **Open saved position** if you cannot continue. **Take back** undoes your last move and the bot’s reply. You cannot take back in a timed game or in coach mode.
-7. Select **Resign**, or finish by checkmate, draw or running out of time. Open **Review game** to see your review, start it with **Analyse game**, or select **Analyse again** if it failed. An untimed game you resign before the first move has no review.
+1. Open **Play**. Choose your bot level, colour and time, or keep your last choices, and select **Start game**.
+2. Play by tapping or dragging pieces, or type a move in the move field. Choose a piece when a pawn promotes.
+3. Use **Hint**, **Take back** or **Resign** at the bottom of the game panel on a wide window, or under the board in a narrower one. **Take back** undoes your last move and the bot’s reply. It is unavailable in a timed game or with coach questions on.
+4. Open **Tools** for move checks, blunder guard, position meters and coach questions. On a wide window, Tools covers the moves without moving the clocks or game actions. To turn coach questions on before your first game, open **More options**. Changes to coach questions apply to the next game.
+5. Return to **Play** to resume the game. In an untimed game, moves you make offline play when you reconnect. Choose **Open saved position** if you cannot continue.
+6. When the game ends, select **Review this game** to see the review. Choose **Play again** to keep the same settings, or **Change game settings** to choose again. An untimed game you resign before the first move has no review.
 
 A tracked-pattern link can open a different unfinished game without replacing the
 browser's previously stored game. Return to **Play** without a `session` query to
@@ -180,7 +179,7 @@ Supported archives preserve and validate clock state; importing an active game r
 
 ### Candidates and blunder guard
 
-Choose up to three moves, then select **Check moves**. Choose a checked move to play it.
+Open **Tools → Check my moves**. Choose up to three moves, then select **Check moves**. Choose a checked move to play it.
 
 Turn on **Blunder guard** to check each move before you play it. If the move is a blunder, choose **Cancel** to make another move or **Play anyway** to keep it.
 
@@ -198,17 +197,17 @@ If older unsent moves can’t be played, select **Discard older moves…**. Conf
 
 Select **Hint** beside the board to see a square and a question. Select it again for an idea and a piece to consider. The third hint shows up to three moves, with arrows and any reasons.
 
-Choose **Preview candidate 1**, for example, to see a line without playing it. Use **Play example**, **Pause**, **Continue**, **Previous move**, **Next move** or **Replay** ([Watch an example](#watch-an-example)). Choose **Return to game position** to keep playing, or **Close hints** to clear the arrows. Hints need a connection and apply only to the current position.
+Choose **Show line** under a move to see the line without playing it. Use **Play example**, **Pause**, **Continue**, **Previous move**, **Next move** or **Replay** ([Watch an example](#watch-an-example)). Choose **Return to game position** to keep playing, or **Close hints** to clear the arrows. Hints need a connection and apply only to the current position.
 
 Live hints are recorded on the server before they are revealed. Any hint step excludes good-move credit for that canonical position, including after reload, takeback or revisiting it with different move counters. Closing the panel does not erase assistance. If the position changes while a hint is being prepared, request a new hint; the stale hint is not disclosed. Standalone FEN study hints remain available without claiming live-game assistance history.
 
 ### Health meters during play
 
-Below the hint ladder sits a subtler level of help: the **Health meters** panel beside the game board. It shows the same meters as the [position health panel](#position-health), with columns for you and your opponent: king safety, material, threats, piece placement, mobility, pawn structure, passed pawns, space and an overall meter. The meters update after every move, yours and the opponent's, and a ▲ or ▼ marks a meter that rose or fell with the last move. They never show a move, a square to move to or an engine line, and they need no language model or engine search. While you step through earlier positions, the meters keep reading the live position and the panel says so.
+**Tools → Position meters** gives a reading without suggesting a move. It shows the same meters as the [position health panel](#position-health), with columns for you and your opponent: king safety, material, threats, piece placement, mobility, pawn structure, passed pawns, space and an overall meter. The meters update after every move, yours and the opponent's, and a ▲ or ▼ marks a meter that rose or fell with the last move. They never show a move, a square to move to or an engine line, and they need no language model or engine search. While you step through earlier positions, the meters keep reading the live position and the panel says so.
 
 ![Health meters during play show You and Opponent columns, category readings and the options to show or count them.](../assets/play-health-meters.png)
 
-The meters are on by default. Clear **Show health meters** in the panel to hide them; the choice persists. This switch is separate from **Settings → Sound and position health → Position health panel**, which controls the Analysis board and game review.
+The meters appear when you open **Tools**. Clear **Show health meters** to hide them; the choice persists. This switch is separate from **Settings → Sound and position health → Position health panel**, which controls the Analysis board and game review.
 
 By default, reading the meters does not count as taking a hint: hint statistics and good-move credit are unchanged. Turn on **Count the meters as a hint** to count them. Then, with you to move, the server records the position as the first hint level before the meters show, like the first **Hint** press. This excludes good-move credit for that position. A position is counted once, however long the meters stay on screen. If the meters cannot be read, the position is not counted. If the position cannot be counted, its meters stay hidden and the panel says why; you can still move. If you move while the position is being recorded, it stays counted. Counting a position does not clear an open Candidates or blunder guard result: you can still play it. The API is `POST /v1/play-sessions/{session_id}/health-hint` with `player_id` and `fen`.
 
@@ -455,7 +454,7 @@ export/restore/deletion; shared catalogs are not removed with a player.
 
 Coach mode is an explicit practice option, not an always-on analysis engine.
 
-1. Enable **Coach mode** before starting a game.
+1. Open **More options** and turn on **Coach questions** before starting a game. You can also set this for your next game in **Tools**.
 2. Make a clear tactical error, such as leaving a piece en prise.
 3. When the server completes an eligible diagnosis within interactive capacity, Spot64 returns an interruption with an owned lesson and study session.
 4. Complete the lesson on the board. The resulting attempt is verified and recorded exactly as for Daily Training.

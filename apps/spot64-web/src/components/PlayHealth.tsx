@@ -13,7 +13,7 @@ import { Panel, StatusLine } from './Primitives';
  * server has recorded the position, and a position whose reading fails is
  * not recorded.
  */
-export function PlayHealth({ playerId, sessionId, fen, previousFen, learner, learnerToMove, browsing = false }: {
+export function PlayHealth({ playerId, sessionId, fen, previousFen, learner, learnerToMove, browsing = false, open = true }: {
   playerId: string;
   sessionId: string;
   fen: string;
@@ -22,6 +22,7 @@ export function PlayHealth({ playerId, sessionId, fen, previousFen, learner, lea
   learnerToMove: boolean;
   /** An earlier position is on the board; the meters keep reading the live one. */
   browsing?: boolean;
+  open?: boolean;
 }) {
   const [shown, setShown] = useState(readPlayHealth);
   const [counted, setCounted] = useState(readPlayHealthCounts);
@@ -46,7 +47,7 @@ export function PlayHealth({ playerId, sessionId, fen, previousFen, learner, lea
     return write;
   }, [sessionId, playerId, fen]);
 
-  return <Panel title="Health meters" aria-label="Health meters" className="play-health">
+  return <Panel title="Position meters" aria-label="Position meters" className="play-health">
     <label><input type="checkbox" checked={shown} data-testid="play-health-setting" onChange={event => {
       setShown(event.target.checked);
       setSaveError(!savePlayHealth(event.target.checked));
@@ -56,9 +57,9 @@ export function PlayHealth({ playerId, sessionId, fen, previousFen, learner, lea
       setSaveError(!savePlayHealthCounts(event.target.checked));
     }} /> Count the meters as a hint</label>
     {saveError ? <StatusLine kind="error">Your choice lasts until you leave Play.</StatusLine> : null}
-    {shown && browsing ? <p role="status">The meters show the latest position.</p> : null}
+    {shown && open && browsing ? <p role="status">The meters show the latest position.</p> : null}
     {/* The key drops a reading from before counting was turned on, or from another game. */}
-    {shown && <PositionHealthPanel key={`${sessionId}:${counted}`} fen={fen} previousFen={previousFen} learner={learner}
+    {shown && open && <PositionHealthPanel key={`${sessionId}:${counted}`} fen={fen} previousFen={previousFen} learner={learner}
       beforeReveal={counted && learnerToMove ? countReading : undefined} />}
   </Panel>;
 }

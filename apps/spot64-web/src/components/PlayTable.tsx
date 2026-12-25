@@ -1,6 +1,6 @@
 import { Button } from './Primitives';
 import { Icon } from './Icon';
-import { createElement, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { createElement, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Chess, type Color, type Move, type PieceSymbol } from 'chess.js';
 import type { BotRead, PlayClockRead } from '../api/types';
 import { San } from './San';
@@ -10,9 +10,6 @@ type Side = 'white' | 'black';
 const NAMES: Record<PieceSymbol, string> = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 const VALUES: Record<PieceSymbol, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 const CAPTURE_ORDER: PieceSymbol[] = ['q', 'r', 'b', 'n', 'p'];
-/** The bot ladder climbs from a pawn to the king. */
-const LADDER: PieceSymbol[] = ['p', 'p', 'n', 'b', 'r', 'r', 'q', 'k'];
-
 /** A picture of one piece, in the piece set that the player chose. The board's own rules in pieces.css draw it. */
 function PieceIcon({ color, piece }: { color: Side; piece: PieceSymbol }) {
   return <span className="cg-wrap play-piece" aria-hidden="true">
@@ -87,9 +84,9 @@ function PlayClock({ color, clock, snapshotAt, onDeadline }: {
 }
 
 /** The two players, with their captures and clocks. PlayScreen.css sets them above and below the moves. */
-export function PlayerStrips({ bottom, player, bot, thinking, active, moves, fen, turn, clock, snapshotAt, onDeadline }: {
+export function PlayerStrips({ bottom, player, bot, thinking, active, moves, fen, turn, clock, snapshotAt, onDeadline, topAction }: {
   bottom: Side; player: Side; bot?: BotRead; thinking: boolean; active: boolean; moves: Move[]; fen: string; turn: Color;
-  clock?: PlayClockRead | null; snapshotAt: number; onDeadline: (version: number) => void;
+  clock?: PlayClockRead | null; snapshotAt: number; onDeadline: (version: number) => void; topAction?: ReactNode;
 }) {
   const strip = (side: Side) => {
     const mine = side === player;
@@ -104,11 +101,13 @@ export function PlayerStrips({ bottom, player, bot, thinking, active, moves, fen
       </div>
       {clock ? <PlayClock key={`${clock.version}:${clock.server_now}`} color={side} clock={clock}
         snapshotAt={snapshotAt} onDeadline={onDeadline} /> : null}
+      {side !== bottom && topAction}
     </div>;
   };
   return <section className="play-strips" aria-label={clock ? 'Game clocks' : 'Players'}>
     {strip(bottom === 'white' ? 'black' : 'white')}
     {strip(bottom)}
+    <span className="visually-hidden" role="status">{thinking ? 'The bot is thinking…' : ''}</span>
   </section>;
 }
 
@@ -167,33 +166,20 @@ export function MoveSteps({ count, current, onSelect }: { count: number; current
   </div>;
 }
 
-/** The end of the game: the score between the kings. The king that lost lies down. */
-export function ResultBoard({ score, player }: { score: string; player: Side }) {
-  const winner = score === '1-0' ? 'white' : score === '0-1' ? 'black' : null;
-  const king = (side: Side) => <span data-fallen={(winner !== null && winner !== side) || undefined} className="play-result__king">
-    <PieceIcon color={side} piece="k" /></span>;
-  return <>
-    {score !== '*' ? <p className="play-result__outcome">{winner === null ? 'Draw' : winner === player ? 'You win' : 'You lose'}</p> : null}
-    <div className="play-result__score" aria-hidden="true">
-      {king('white')}<span>{score.replaceAll('1/2', '½').replace('-', '–')}</span>{king('black')}
-    </div>
-  </>;
-}
-
 const SHORTCUTS: [string[], string][] = [
   [['←', '→'], 'Previous and next move'], [['Home', 'End'], 'First and last position'],
 ];
 const LETTER_SHORTCUTS: [string[], string][] = [[['/'], 'Go to the move field'], [['F'], 'Flip the board']];
-export function KeyboardHelp({ letters, onLettersChange }: { letters: boolean; onLettersChange: (on: boolean) => void }) {
-  return <details className="play-keys">
-    <summary>Keyboard</summary>
-    <dl>{[...SHORTCUTS, ...(letters ? LETTER_SHORTCUTS : [])].map(([keys, action]) => <div key={action}>
+export function KeyboardHelp({ letters, onLettersChange, moveEntry }: {
+  letters: boolean; onLettersChange: (on: boolean) => void; moveEntry: boolean;
+}) {
+  return <section className="play-keys" aria-label="Keyboard shortcuts">
+    <dl>{[...SHORTCUTS, ...(letters ? LETTER_SHORTCUTS.filter(([keys]) => moveEntry || keys[0] !== '/') : [])].map(([keys, action]) => <div key={action}>
       <dt>{keys.map(key => <kbd key={key}>{key}</kbd>)}</dt><dd>{action}</dd>
     </div>)}</dl>
     <label><input type="checkbox" checked={letters} onChange={event => onLettersChange(event.target.checked)} />
       Single-key shortcuts</label>
-    <p>Type a move, such as e4, Nf3 or O-O, then press Enter.</p>
-  </details>;
+  </section>;
 }
 
 const BACK_RANK: PieceSymbol[] = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
@@ -209,19 +195,5 @@ export function SetupBoard({ bottom }: { bottom: Side }) {
     <div className="coach-board__frame"><div className="cg-wrap coach-board__ground">{createElement('cg-container', null,
       createElement('cg-board', null, row(top, 0, files), row(top, 1, pawns), row(bottom, 6, pawns), row(bottom, 7, files)))}
     </div></div>
-  </div>;
-}
-
-/** The opponent across the board: the piece, the name and the place on the bot ladder. */
-export function OpponentCard({ bot, total }: { bot: BotRead; total: number }) {
-  return <div className="play-opponent">
-    <PieceIcon color="white" piece={LADDER[bot.level - 1] ?? 'k'} />
-    <div>
-      <p className="play-opponent__level">Level {bot.level} of {total}</p>
-      <p className="play-opponent__name">{bot.name}</p>
-      <div className="play-opponent__ladder" aria-hidden="true">
-        {Array.from({ length: total }, (_, index) => <span key={index} data-on={index < bot.level || undefined} />)}
-      </div>
-    </div>
   </div>;
 }
