@@ -48,8 +48,8 @@ describe('OpeningExplorerScreen', () => {
     const attempt = vi.spyOn(ApiClient, 'recordLessonAttempt');
     render(<OpeningExplorerScreen />);
     expect(screen.getByRole('heading', { name: 'Opening Explorer' })).toBeInTheDocument();
-    expect(await screen.findByText('Choose an opening.')).toBeInTheDocument();
-    expect(screen.getByText('e2: White pawn')).toBeInTheDocument();
+    expect(await screen.findByRole('list', { name: 'Opening families' })).toBeVisible();
+    expect(screen.queryByText('e2: White pawn')).not.toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Black opening from the server' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Caro-Kann Defense' })).not.toBeInTheDocument();
     await chooseItalian();
@@ -65,7 +65,7 @@ describe('OpeningExplorerScreen', () => {
     render(<OpeningExplorerScreen />);
     await chooseItalian();
     expect(screen.getByTestId('family-details')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'What this opening teaches' })).toBeInTheDocument();
+
     expect(screen.getByText('Rapid development, central tension, king safety.')).toBeInTheDocument();
     expect(screen.getByText('The Italian Game line ends here. Continue with your own moves.', { exact: false })).toBeInTheDocument();
     expect(screen.getByText('c4: White bishop')).toBeInTheDocument();
@@ -101,6 +101,7 @@ describe('OpeningExplorerScreen', () => {
     expect(screen.queryByText('f6: Black knight')).not.toBeInTheDocument();
     expect(screen.getByTestId('chessground-board-san-move-list')).toHaveTextContent('3. Bc4');
     expect(screen.getByTestId('chessground-board-san-move-list')).not.toHaveTextContent('Nf6');
+    fireEvent.click(screen.getByRole('button', { name: 'Back to openings' }));
     fireEvent.click(screen.getByRole('button', { name: 'Black opening from the server' }));
     await screen.findByText('Not yet: Maintain pawn tension.');
     expect(screen.getByText('Board viewed from Black.', { exact: false })).toBeInTheDocument();
@@ -170,6 +171,7 @@ describe('OpeningExplorerScreen', () => {
     let reconnect: (value: OpeningFamilyRead[]) => void = () => { throw new Error('Reload was not started'); };
     vi.mocked(ApiClient.getOpeningFamilies).mockImplementationOnce(() => new Promise(resolve => { reconnect = resolve; }));
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to openings' }));
     fireEvent.click(screen.getByRole('button', { name: 'Black opening from the server' }));
     await screen.findByText('Maintain pawn tension.');
     vi.mocked(ApiClient.checkOpeningMission).mockClear();

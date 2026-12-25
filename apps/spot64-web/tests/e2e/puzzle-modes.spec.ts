@@ -16,8 +16,8 @@ test('keyboard chooses modes, finishes before switching, resumes binding and exp
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path.endsWith('/modes')) return route.fulfill({ json: { themes: ['fork'], streak } });
-    if (path.endsWith('/active')) return route.fulfill({ json: {
-      status: run ? 'ready' : 'idle', run, daily, streak, message: 'Choose a practice mode, then Start.',
+    if (path.endsWith('/opening')) return route.fulfill({ json: {
+      status: run?.state === 'active' ? 'ready' : 'idle', run: run?.state === 'active' ? run : null, preview: null, daily, streak, message: '',
     } });
     if (path.endsWith('/mistakes')) return route.fulfill({ json: { items: [{
       lesson_id: 'owned-lesson', game_id: '00000000-0000-0000-0000-000000000001', ply: 7, provisional: false, attempts_remaining: 2, diagnosis: 'threat_processing.missed_capture',
@@ -45,28 +45,32 @@ test('keyboard chooses modes, finishes before switching, resumes binding and exp
     return route.fulfill({ json: run });
   });
   await page.goto('/puzzles');
-  const themeRadio = page.getByRole('radio', { name: 'Theme', exact: true });
+  const themeRadio = page.getByRole('radio', { name: 'Themes', exact: true });
   await expect(themeRadio).toBeEnabled();
   await themeRadio.focus(); await page.keyboard.press('Space');
   await page.keyboard.press('Tab');
   await expect(page.getByRole('combobox', { name: 'Theme', exact: true })).toBeFocused();
   await page.keyboard.press('Tab'); await page.keyboard.press('Enter');
-  await expect(page.getByRole('button', { name: 'Give up', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Show solution', exact: true })).toBeEnabled();
   expect(starts).toEqual([{ mode: 'theme', theme: 'fork' }]);
-  await expect(page.getByRole('radio', { name: 'Solve streak', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: 'Streak', exact: true })).toBeDisabled();
   await page.reload();
   await expect(page.getByTestId('puzzle-board')).toBeVisible();
-  await expect(themeRadio).toHaveCount(0);
+  await expect(themeRadio).toBeDisabled();
+  const rules = page.getByText('How this works', { selector: 'summary', exact: true });
+  await rules.focus(); await page.keyboard.press('Enter');
   await page.getByRole('button', { name: 'Give up', exact: true }).focus(); await page.keyboard.press('Enter');
-  const streakRadio = page.getByRole('radio', { name: 'Solve streak', exact: true });
+  const streakRadio = page.getByRole('radio', { name: 'Streak', exact: true });
   await expect(streakRadio).toBeEnabled();
   await streakRadio.focus(); await page.keyboard.press('Space');
   await expect(streakRadio).toBeChecked();
   await page.keyboard.press('Tab'); await page.keyboard.press('Enter');
-  await expect(page.getByRole('button', { name: 'Give up', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Show solution', exact: true })).toBeEnabled();
+  const type = page.getByRole('button', { name: 'Type a move' });
+  await type.focus(); await page.keyboard.press('Enter');
   const move = page.getByRole('textbox', { name: 'Move (UCI or SAN)' });
   await move.focus(); await page.keyboard.type('e5'); await page.keyboard.press('Enter');
-  await expect(page.getByText('Solve streak: 1 · best 1')).toBeVisible();
+  await expect(page.getByText('Streak: 1 · Best: 1')).toBeVisible();
   const mistakesRadio = page.getByRole('radio', { name: 'Your mistakes', exact: true });
   await mistakesRadio.focus(); await page.keyboard.press('Space');
   await expect(page.getByRole('link', { name: 'Review move 4' })).toHaveAttribute('href', /analysis\?ply=7$/);
@@ -84,7 +88,7 @@ test('Puzzles in the phone navigation leaves themed practice, and Back returns t
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path.endsWith('/modes')) return route.fulfill({ json: { themes: ['fork'], streak } });
-    if (path.endsWith('/active')) return route.fulfill({ json: { status: 'idle', run: null, daily, streak, message: 'Choose a practice mode, then Start.' } });
+    if (path.endsWith('/opening')) return route.fulfill({ json: { status: 'idle', run: null, preview: null, daily, streak, message: '' } });
     if (path.endsWith('/runs') && request.method() === 'POST') {
       starts.push(request.postDataJSON());
       return route.fulfill({ json: { status: 'exhausted', run: null, daily, streak, message: 'No unseen fork puzzles.' } });
@@ -92,8 +96,10 @@ test('Puzzles in the phone navigation leaves themed practice, and Back returns t
     throw new Error(`Unexpected puzzle request ${request.method()} ${path}`);
   });
   await page.goto('/puzzles?theme=fork');
-  await expect(page.getByRole('radio', { name: 'Theme', exact: true })).toBeChecked();
-  expect(starts).toEqual([{ mode: 'theme', theme: 'fork' }]);
+  await expect(page.getByRole('radio', { name: 'Themes', exact: true })).toBeChecked();
+  expect(starts).toEqual([]);
+  await page.getByRole('button', { name: 'Start theme', exact: true }).click();
+  await expect.poll(() => starts).toEqual([{ mode: 'theme', theme: 'fork' }]);
 
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Puzzles', exact: true }).click();
   await expect(page).toHaveURL(/\/puzzles$/);
@@ -102,6 +108,6 @@ test('Puzzles in the phone navigation leaves themed practice, and Back returns t
 
   await page.goBack();
   await expect(page).toHaveURL(/\/puzzles\?theme=fork$/);
-  await expect(page.getByRole('radio', { name: 'Theme', exact: true })).toBeChecked();
-  expect(starts).toEqual([{ mode: 'theme', theme: 'fork' }, { mode: 'theme', theme: 'fork' }]);
+  await expect(page.getByRole('radio', { name: 'Themes', exact: true })).toBeChecked();
+  expect(starts).toEqual([{ mode: 'theme', theme: 'fork' }]);
 });

@@ -71,8 +71,8 @@ async function openPuzzle(page: Page, side: Side): Promise<Locator> {
     daily: { utc_day: '2026-11-13', rating: 1200, rated_count: 0, provisional: true,
       overdue_count: 0, total: 1, completed: 0, remaining: 1,
       actual_mix: { due: 0, weak: 0, exploration: 1 }, message: 'Daily set reserved.' } };
-  await page.route('**/v1/puzzles/{runs,active}**', route => route.fulfill({
-    json: new URL(route.request().url()).pathname === '/v1/puzzles/active' ? { status: 'ready', run, message: '' } : run,
+  await page.route('**/v1/puzzles/{runs,opening}**', route => route.fulfill({
+    json: new URL(route.request().url()).pathname === '/v1/puzzles/opening*' ? { status: 'ready', run, message: '' } : run,
   }));
   await page.goto('/puzzles');
   const board = page.getByTestId('puzzle-board');

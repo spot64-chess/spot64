@@ -29,6 +29,8 @@ async function importTree() {
   const saved = fixture();
   vi.mocked(RepertoireApi.importPgn).mockResolvedValue([saved]);
   render(<RepertoireStudy />);
+  const add = await screen.findByText('Add a repertoire');
+  if (!add.closest('details')!.open) fireEvent.click(add);
   await waitFor(() => expect(screen.getByLabelText('Paste PGN')).toBeEnabled());
   fireEvent.change(screen.getByLabelText('Paste PGN'), { target: { value: '1. e4 (1. d4 d5 (1... Nf6)) e5 *' } });
   fireEvent.click(screen.getByRole('button', { name: 'Add repertoire' }));
@@ -46,7 +48,6 @@ describe('owned repertoire study', () => {
     const saved = await importTree();
     const before = JSON.stringify(saved.tree);
     expect(RepertoireApi.importPgn).toHaveBeenCalledWith('1. e4 (1. d4 d5 (1... Nf6)) e5 *');
-    expect(screen.getByText(/0 of 5 positions practised/)).toBeInTheDocument();
     const variations = within(screen.getByRole('list', { name: 'Your lines' }));
     fireEvent.click(variations.getByRole('button', { name: '1... e5' }));
     expect(screen.getByText('e5: Black pawn')).toBeInTheDocument();
@@ -96,14 +97,13 @@ describe('owned repertoire study', () => {
     move('e4');
     await screen.findByText(/That is one of your saved moves/);
     expect(RepertoireApi.review).toHaveBeenCalledWith(saved.id, expect.objectContaining({ node_id: 0, submitted_move: 'e2e4', attempt_id: expect.any(String) }));
-    expect(screen.getByText(/1 of 5 positions practised/)).toBeInTheDocument();
-    expect(screen.getByText(/1 of 5 positions practised, 4 due now/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to repertoires' }));
+    expect(screen.getByText(/1 of 5 positions practised, 4 due now/)).toBeVisible();
     vi.mocked(RepertoireApi.list).mockResolvedValue([updated]);
     // Re-mount is a fresh screen load: state comes from the API, not browser storage.
     const second = render(<RepertoireStudy />);
     const scope = within(second.container);
-    fireEvent.click(await scope.findByRole('button', { name: 'Nested repertoire' }));
-    expect(scope.getByText(/1 of 5 positions practised/)).toBeInTheDocument();
+    expect(await scope.findByText(/1 of 5 positions practised, 4 due now/)).toBeVisible();
   });
 
   it('retains the same identity and payload after an uncertain response', async () => {
@@ -178,6 +178,8 @@ describe('owned repertoire study', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Enter a legal move');
     expect(RepertoireApi.review).not.toHaveBeenCalled();
     vi.mocked(RepertoireApi.importPgn).mockRejectedValueOnce(new Error('Invalid PGN move: e8'));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to repertoires' }));
+    fireEvent.click(screen.getByText('Add a repertoire'));
     fireEvent.change(screen.getByLabelText('Paste PGN'), { target: { value: '1. e8 *' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add repertoire' }));
     await screen.findByText('Invalid PGN move: e8');

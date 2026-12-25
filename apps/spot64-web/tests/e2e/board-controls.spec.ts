@@ -144,7 +144,7 @@ test('Puzzle drawings and flip do not submit attempts or enable premoves', async
     ] }], mode: 'daily', theme: null, streak, daily, selection_reason: 'exploration', widening: '200', rated: true };
   let attempts = 0;
   await page.route('**/v1/puzzles/modes', route => route.fulfill({ json: { themes: [], streak } }));
-  await page.route('**/v1/puzzles/active*', route => route.fulfill({ json: { status: 'ready', run, daily, streak, message: 'Ready.' } }));
+  await page.route('**/v1/puzzles/opening*', route => route.fulfill({ json: { status: 'ready', run, daily, streak, message: 'Ready.' } }));
   await page.route('**/v1/puzzles/runs/*/moves', route => { attempts++; return route.fulfill({ json: run }); });
   await page.goto('/puzzles');
   const board = page.getByTestId('puzzle-board');

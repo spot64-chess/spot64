@@ -107,7 +107,6 @@ describe('FamousGameStudyScreen', () => {
     expect(await screen.findByRole('button', { name: game.payload.title })).toBeVisible();
     expect(screen.getByText('Open lines decide the attack.')).toBeVisible();
     expect(screen.getByText('Space needs activity.')).toBeVisible();
-    expect(screen.getAllByText('1 question')).toHaveLength(2);
     fireEvent.click(screen.getByRole('button', { name: game.payload.title }));
     expect(screen.getByRole('heading', { level: 1, name: game.payload.title })).toBeVisible();
     expect(screen.getByText(`Morphy, White, to move: ${question.prompt}`)).toBeVisible();

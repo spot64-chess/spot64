@@ -24,7 +24,7 @@ const run: PuzzleRunRead = {
 async function preparePuzzles(page: Page, active: boolean) {
   await prepareToday(page);
   await page.route('**/v1/puzzles/modes', route => route.fulfill({ json: { themes: ['fork'], streak } }));
-  await page.route('**/v1/puzzles/active*', route => route.fulfill({ json: {
+  await page.route('**/v1/puzzles/opening*', route => route.fulfill({ json: {
     status: active ? 'ready' : 'empty', run: active ? run : null,
     daily, streak, message: active ? 'Run resumed.' : 'Import puzzles to begin.',
   } }));
@@ -73,6 +73,7 @@ test('empty puzzle library uses the canvas and shows only the way to get puzzles
   await page.setViewportSize({ width: 960, height: 820 });
   await preparePuzzles(page, false);
   await page.goto('/puzzles');
+  await page.getByText('Get puzzles', { selector: 'summary', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Get the desktop app', exact: true })).toBeVisible();
   const controls = page.getByRole('region', { name: 'Puzzle controls', exact: true });
   const canvas = (await page.locator('.puzzles-screen').boundingBox())!;
@@ -80,7 +81,7 @@ test('empty puzzle library uses the canvas and shows only the way to get puzzles
   expect(Math.abs(setup.x - canvas.x)).toBeLessThanOrEqual(1);
   expect(Math.abs(setup.width - canvas.width)).toBeLessThanOrEqual(1);
   await expect(page.getByRole('region', { name: 'Daily puzzle practice', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('radio', { name: 'Daily', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: 'Daily', exact: true })).toBeChecked();
   await expect(page.getByRole('button', { name: 'Start daily', exact: true })).toHaveCount(0);
 });
 
@@ -91,7 +92,7 @@ test('phone: the opponent’s last move is marked and a wrong move’s feedback 
   await page.goto('/puzzles');
   const board = page.getByTestId('puzzle-board');
   await expect(board.locator('square.last-move')).toHaveCount(2);
-  await expect(page.getByRole('radio', { name: 'Daily', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: 'Daily', exact: true })).toBeChecked();
   await movePiece(page, board, 'a7', 'a6');
   await expect(page.getByRole('heading', { name: 'a6 is not the solution' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Try again', exact: true })).toBeInViewport({ ratio: 1 });

@@ -10,16 +10,13 @@ const EXAMPLE_PACK = resolve(import.meta.dirname, '../../../../docs/lesson-packs
 /** Adds the example pack's first lesson, the sound one, under the example's id plus `suffix`, and waits for the engine
     to check it. Each caller uses its own suffix: a pack id already installed is refused. */
 export async function addExamplePack(page: Page, suffix: string): Promise<void> {
-  const pack = JSON.parse(readFileSync(EXAMPLE_PACK, 'utf8')) as { id: string; lessons: object[] };
+  const pack = JSON.parse(readFileSync(EXAMPLE_PACK, 'utf8')) as { id: string; title: string; lessons: object[] };
   const own = { ...pack, id: `${pack.id}-${suffix}`, lessons: pack.lessons.slice(0, 1) };
   const main = page.getByRole('main');
+  await main.getByRole('button', { name: 'Community lesson packs' }).click();
   await main.getByLabel('Add a lesson pack file').setInputFiles({ name: 'pack.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(own)) });
   // Only a checked (Ready) lesson has an Open button.
-  const open = main.getByRole('button', { name: /^Open Finish with the queen/ }).first();
-  await expect(async () => {
-    await main.getByRole('button', { name: 'Refresh the list', exact: true }).click();
-    await expect(open).toBeVisible({ timeout: 1500 });
-  }).toPass({ timeout: 60_000 });
+  await waitForPack(page, own.title, /^Open Finish with the queen/);
 }
 
 export function designCourse(id: string) {
@@ -55,10 +52,18 @@ export function designCourse(id: string) {
     message and changes nothing, so a later window of the same player reuses the course the first one added. */
 export async function addDesignCourse(page: Page, id: string): Promise<void> {
   const main = page.getByRole('main');
+  await main.getByRole('button', { name: 'Community lesson packs' }).click();
   await main.getByLabel('Add a lesson pack file').setInputFiles({ name: 'course.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(designCourse(id))) });
-  const open = main.getByRole('button', { name: /^Open Drive the king to the corner/ }).first();
+  await waitForPack(page, 'First mates', /^Open Drive the king to the corner/);
+}
+
+async function waitForPack(page: Page, title: string, lesson: RegExp) {
+  const main = page.getByRole('main');
+  const pack = main.locator('details.pack-outline', { has: page.getByText(title, { exact: true }) }).first();
   await expect(async () => {
     await main.getByRole('button', { name: 'Refresh the list', exact: true }).click();
-    await expect(open).toBeVisible({ timeout: 1500 });
+    await expect(pack).toBeVisible({ timeout: 1500 });
+    if (await pack.getAttribute('open') === null) await pack.locator('summary').first().click();
+    await expect(pack.getByRole('button', { name: lesson }).first()).toBeVisible({ timeout: 1500 });
   }).toPass({ timeout: 60_000 });
 }

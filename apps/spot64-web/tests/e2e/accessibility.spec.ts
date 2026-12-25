@@ -145,9 +145,9 @@ test(`Black puzzle local validation, hint and solve at ${size.width}x${size.heig
   run = { ...run, ...{ mode: 'daily', theme: null, streak, daily,
     selection_reason: 'exploration', widening: '200', rated: true } };
   await page.route('**/v1/puzzles/modes', route => route.fulfill({ json: { themes: ['fork'], streak } }));
-  await page.route('**/v1/puzzles/{runs,active}**', async route => {
+  await page.route('**/v1/puzzles/{runs,opening}**', async route => {
     const path = new URL(route.request().url()).pathname;
-    if (path === '/v1/puzzles/active') return route.fulfill({ json: { status: 'ready', run, daily, streak, message: '' } });
+    if (path === '/v1/puzzles/opening') return route.fulfill({ json: { status: 'ready', run, daily, streak, message: '' } });
     if (path.endsWith('/hints')) run = { ...run, hint_step: 1, revision: 1, hints: [{ step: 1, text: 'Inspect the central pawns.', visualizations: [] }] };
     if (path.endsWith('/moves')) {
       calls++;
@@ -164,7 +164,7 @@ test(`Black puzzle local validation, hint and solve at ${size.width}x${size.heig
   await enter(page, input, 'e7e4');
   await expect(input).toBeFocused();
   expect(calls).toBe(0);
-  await tabTo(page, page.getByRole('button', { name: 'Show hint', exact: true }));
+  await tabTo(page, page.getByRole('button', { name: 'Hint', exact: true }));
   await page.keyboard.press('Enter');
   await expect(page.getByText('Inspect the central pawns.', { exact: true })).toBeVisible();
   if (size.width === 320) await enter(page, input, 'e5');

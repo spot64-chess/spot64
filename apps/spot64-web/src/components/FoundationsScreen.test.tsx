@@ -59,10 +59,11 @@ describe('Foundations screens', () => {
     // The screen opens the path once; only a path still being checked is read again.
     expect(FoundationsApi.open).toHaveBeenCalledOnce();
     expect(FoundationsApi.path).not.toHaveBeenCalled();
-    expect(within(list).getAllByRole('heading').map(item => item.textContent)).toEqual([first.title, unit.title]);
+    expect(within(list).getAllByRole('link').map(item => item.textContent)).toEqual([first.title, unit.title]);
+    expect(within(list).getByText(/Suggested for your games/)).toBeVisible();
+    rerender(view('?unit=hanging', navigate));
     expect(screen.getByText(/Recurring in your games: missed capture, 4 games/)).toBeVisible();
     expect(screen.getByRole('link', { name: 'See your recurring patterns' })).toHaveAttribute('href', '/profile#recurring-pattern');
-    rerender(view('?unit=hanging', navigate));
     expect(screen.getByRole('link', { name: first.title })).toHaveAttribute('href', '/foundations?unit=attack');
     fireEvent.click(screen.getByRole('button', { name: 'Start checkpoint' }));
     expect(start).toHaveBeenCalledWith(unit.id);

@@ -70,6 +70,14 @@ vi.mock('./api/client', async (importOriginal) => {
           actual_mix: { due: 0, weak: 0, exploration: 0 }, message: '',
         }, streak: { current: 0, best: 0, reset_reason: null },
       }),
+      getPuzzleOpening: vi.fn().mockResolvedValue({
+        status: 'empty', run: null, preview: null, message: '',
+        daily: {
+          utc_day: '2026-11-13', rating: 1200, rated_count: 0, provisional: true,
+          overdue_count: 0, total: 0, completed: 0, remaining: 0,
+          actual_mix: { due: 0, weak: 0, exploration: 0 }, message: '',
+        }, streak: { current: 0, best: 0, reset_reason: null },
+      }),
       startPuzzleRun: vi.fn().mockResolvedValue({
         status: 'empty', run: null, message: 'Import puzzles to begin.',
         daily: {
@@ -206,7 +214,7 @@ describe('App', () => {
     expect(ApiClient.startPuzzleRun).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('link', { name: 'Start puzzles' }));
     expect(window.location.pathname).toBe('/puzzles');
-    await waitFor(() => expect(ApiClient.getActivePuzzleRun).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(ApiClient.getPuzzleOpening).toHaveBeenCalledWith(true));
     expect(ApiClient.startPuzzleRun).not.toHaveBeenCalled();
   });
 
@@ -235,14 +243,14 @@ describe('App', () => {
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('button', { name: 'Puzzles' }));
     expect(window.location.pathname).toBe('/puzzles');
     expect(await screen.findByRole('heading', { name: 'Puzzles' })).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'Get puzzles' })).toBeInTheDocument();
+    expect(await screen.findByText('Get puzzles', { selector: 'summary' })).toBeInTheDocument();
   });
 
   it('only resumes active puzzles when a stored identity opens the deep link', async () => {
     window.history.replaceState({}, '', '/puzzles');
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'Puzzles' })).toBeInTheDocument();
-    await waitFor(() => expect(ApiClient.getActivePuzzleRun).toHaveBeenCalledWith());
+    await waitFor(() => expect(ApiClient.getPuzzleOpening).toHaveBeenCalledWith(true));
     expect(ApiClient.startPuzzleRun).not.toHaveBeenCalled();
   });
 
@@ -419,12 +427,15 @@ describe('App', () => {
       },
       streak: { current: 0, best: 0, reset_reason: null },
     };
-    vi.mocked(ApiClient.getActivePuzzleRun).mockResolvedValue({ ...catalog, status: 'idle' });
+    vi.mocked(ApiClient.getPuzzleOpening).mockResolvedValue({ ...catalog, status: 'idle', preview: null });
+    vi.mocked(ApiClient.getPuzzleModes).mockResolvedValue({ themes: ['fork'], streak: catalog.streak });
     vi.mocked(ApiClient.startPuzzleRun).mockResolvedValue({ ...catalog, status: 'exhausted', message: 'No unseen fork puzzles.' });
     window.history.replaceState(null, '', '/puzzles?theme=fork');
     render(<App />);
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Themes' })).toBeChecked());
+    expect(ApiClient.startPuzzleRun).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Start theme' }));
     await waitFor(() => expect(ApiClient.startPuzzleRun).toHaveBeenCalledWith({ mode: 'theme', theme: 'fork' }));
-    expect(await screen.findByRole('radio', { name: 'Theme' })).toBeChecked();
 
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('button', { name: 'Puzzles' }));
     expect(window.location.search).toBe('');
@@ -432,10 +443,9 @@ describe('App', () => {
     expect(ApiClient.startPuzzleRun).toHaveBeenCalledTimes(1);
 
     window.history.back();
-    await waitFor(() => expect(ApiClient.startPuzzleRun).toHaveBeenCalledTimes(2));
-    expect(ApiClient.startPuzzleRun).toHaveBeenLastCalledWith({ mode: 'theme', theme: 'fork' });
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Themes' })).toBeChecked());
     expect(window.location.search).toBe('?theme=fork');
-    await waitFor(() => expect(screen.getByRole('radio', { name: 'Theme' })).toBeChecked());
+    expect(ApiClient.startPuzzleRun).toHaveBeenCalledTimes(1);
   });
 
   it('renders an explicit missing-route state', () => {

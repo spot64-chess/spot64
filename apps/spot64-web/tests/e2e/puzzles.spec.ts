@@ -22,14 +22,28 @@ test('navigates to puzzles, rejects a wrong move, resumes hints on reload, plays
     json: { themes: ['fork'], streak: run.streak },
   }));
   const mutations: { path: string; body: Record<string, unknown> }[] = [];
-  let starts = 0;
-  await page.route('**/v1/puzzles/{runs,active}**', async route => {
+  let openings = 0;
+  let started = false;
+  await page.route('**/v1/puzzles/{runs,active,opening}**', async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
-    if (path === '/v1/puzzles/active' && request.method() === 'GET') {
-      starts++;
+    if (path === '/v1/puzzles/active') {
+      await route.fulfill({ json: { status: 'idle', run: null, daily: run.daily, streak: run.streak, message: '' } });
+      return;
+    }
+    if (path === '/v1/puzzles/opening') {
+      openings++;
+      expect(request.method()).toBe('GET');
       expect(request.postData()).toBeNull();
-      await route.fulfill({ json: { status: 'ready', run, message: '' } });
+      const preview = started ? null : { puzzle_id: run.puzzle_id, fen: SETUP, setup: run.setup };
+      await route.fulfill({ json: { status: 'ready', preview, run: started ? run : null, daily: run.daily, streak: run.streak, message: '' } });
+      return;
+    }
+    if (path === '/v1/puzzles/runs' && request.method() === 'POST') {
+      expect(request.postDataJSON()).toEqual({ mode: 'daily', expected_puzzle_id: run.puzzle_id });
+      expect(started).toBe(false);
+      started = true;
+      await route.fulfill({ json: { status: 'ready', run, daily: run.daily, streak: run.streak, message: '' } });
       return;
     }
     if (request.method() === 'GET') {
@@ -70,7 +84,9 @@ test('navigates to puzzles, rejects a wrong move, resumes hints on reload, plays
   await expect(lastTry).toHaveCount(0);
   await expect(board.locator('square.last-move')).toHaveCount(2);
   // The development entrypoint double-mounts effects under React StrictMode.
-  await expect.poll(() => starts).toBe(2);
+  await expect.poll(() => openings).toBeGreaterThan(0);
+  expect(started).toBe(false);
+  expect(mutations).toEqual([]);
 
   await movePiece(page, board, 'a7', 'a6');
   await expect(page.getByRole('region', { name: 'Move feedback' })).toBeVisible();
@@ -88,14 +104,14 @@ test('navigates to puzzles, rejects a wrong move, resumes hints on reload, plays
   await movePiece(page, board, 'a7', 'a6');
   await expect(lastTry).toBeVisible();
   await tryAgain.click();
-  await page.getByRole('button', { name: 'Show hint', exact: true }).click();
+  await page.getByRole('button', { name: 'Hint', exact: true }).click();
   await expect(page.getByText('Inspect the central pawns.', { exact: true })).toBeVisible();
 
   await page.reload();
   await expect(page.getByText('Inspect the central pawns.', { exact: true })).toBeVisible();
   await expect(lastTry).toBeVisible();
   await expect(board).toHaveClass(/orientation-black/);
-  await expect.poll(() => starts).toBe(4);
+  expect(started).toBe(true);
   expect(mutations).toHaveLength(3);
 
   // e7 is still occupied after the rejected move; after acceptance the board must
@@ -103,7 +119,7 @@ test('navigates to puzzles, rejects a wrong move, resumes hints on reload, plays
   await movePiece(page, board, 'e7', 'e5');
   await expect.poll(() => run.cursor).toBe(2);
   await expect(page.getByText('Inspect the central pawns.', { exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Show hint', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Hint', exact: true })).toBeEnabled();
   await expect.poll(() => board.locator('piece.white.knight').evaluateAll(pieces =>
     pieces.some(piece => (piece as HTMLElement & { cgKey?: string }).cgKey === 'f3'),
   )).toBe(true);
@@ -113,7 +129,7 @@ test('navigates to puzzles, rejects a wrong move, resumes hints on reload, plays
   await expect.poll(() => board.locator('piece.white.knight').evaluateAll(pieces =>
     pieces.some(piece => (piece as HTMLElement & { cgKey?: string }).cgKey === 'f3'),
   )).toBe(true);
-  await expect.poll(() => starts).toBe(6);
+  expect(started).toBe(true);
   expect(mutations).toHaveLength(4);
   await movePiece(page, board, 'b8', 'c6');
   await expect(page.getByRole('heading', { name: 'Puzzle solved', exact: true })).toBeVisible();

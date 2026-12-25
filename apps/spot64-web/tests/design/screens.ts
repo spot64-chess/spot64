@@ -61,7 +61,7 @@ test.describe('without data', () => {
   test('puzzles-empty', async ({ page, data }, info) => {
     await signIn(page, data.fresh);
     await page.route('**/v1/puzzles/modes', route => route.fulfill({ json: { themes: [], streak: { current: 0, best: 0, reset_reason: null } } }));
-    await page.route('**/v1/puzzles/active', route => route.fulfill({ json: { status: 'empty', run: null, daily: null, streak: null, message: 'No puzzle catalog is installed.' } }));
+    await page.route('**/v1/puzzles/opening*', route => route.fulfill({ json: { status: 'empty', run: null, preview: null, daily: null, streak: null, message: '' } }));
     await page.goto('/puzzles');
     await shows(page, 'Get puzzles');
     await photograph(page, info, 'puzzles-empty');
@@ -311,33 +311,30 @@ test.describe('training and puzzles', () => {
   test('training-safe-or-blunder', async ({ page }, info) => {
     await page.goto('/training');
     await expect(page.getByTestId('lesson-instruction')).toBeVisible();
-    await page.getByRole('group', { name: 'Training mode' }).getByRole('button', { name: /safe or blunder/i }).click();
+    await page.getByRole('radio', { name: 'Safe or blunder' }).check();
     await shows(page, /Safe or blunder|No safe-or-blunder/);
     await settle(page);
     await photograph(page, info, 'training-safe-or-blunder');
   });
 
-  test('puzzles, puzzle-active, puzzle-wrong, puzzle-hint and puzzle-solved', async ({ page }, info) => {
+  test('puzzles, puzzle-wrong, puzzle-hint and puzzle-solved', async ({ page }, info) => {
     test.slow();
+    const opened = page.waitForResponse(response => new URL(response.url()).pathname === '/v1/puzzles/opening' && response.ok());
     await page.goto('/puzzles');
-    const startButton = button(page, /^Start /);
-    await expect(startButton).toBeEnabled();
+    const { run, preview } = await (await opened).json() as { run: { fen: string } | null; preview: { fen: string } };
+    const { right, wrong } = answers((run ?? preview).fen);
+    await expect(page.getByTestId('puzzle-board')).toBeVisible();
     await photograph(page, info, 'puzzles');
-    const started = page.waitForResponse(response => response.url().endsWith('/v1/puzzles/runs') && response.request().method() === 'POST');
-    await startButton.click();
-    const { run } = await (await started).json() as { run: { fen: string } };
-    const { right, wrong } = answers(run.fen);
-    await expect(button(page, 'Show hint')).toBeEnabled();
-    await photograph(page, info, 'puzzle-active');
+    await button(page, 'Type a move').click();
     const entry = page.getByRole('main').getByRole('textbox', { name: /Move/ }).first();
-    await button(page, 'Show hint').click();
-    await shows(page, 'Hint 1');
-    await photograph(page, info, 'puzzle-hint');
     await entry.fill(wrong);
     await entry.press('Enter');
     await shows(page, 'is not the solution');
     await photograph(page, info, 'puzzle-wrong');
     await button(page, 'Try again').click();
+    await button(page, 'Hint').click();
+    await shows(page, 'Hint 1');
+    await photograph(page, info, 'puzzle-hint');
     await entry.fill(right);
     await entry.press('Enter');
     await shows(page, 'Puzzle solved');
@@ -361,14 +358,14 @@ test('foundations pictures', async ({ page, data }, info) => {
     await photograph(page, info, screen.name);
   }
   await page.goto('/library');
-  await expect(button(page, 'Foundations')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Foundations', exact: true })).toBeVisible();
   await photograph(page, info, 'library-foundations');
   const train = await page.context().newPage();
   try {
     await signIn(train, data.player);
     await train.goto('/training');
     await expect(train.getByTestId('lesson-board')).toBeVisible();
-    await expect(train.getByRole('link', { name: 'Library', exact: true })).toBeVisible();
+    await expect(train.getByRole('radio', { name: 'Foundations', exact: true })).toBeVisible();
     await photograph(train, info, 'train-foundations');
   } finally { await train.close(); }
 });
@@ -413,7 +410,7 @@ test.describe('study, progress and settings', () => {
   for (const [name, path, text] of [
     ['today', '/', 'Your latest game'],
     ['profile', '/profile', 'Your skills'],
-    ['explorer', '/explorer', 'Families'],
+    ['explorer', '/explorer', 'Opening Explorer'],
     ['famous', '/famous', 'Famous games'],
     ['settings', '/settings', 'About and licences'],
   ] as const) {
@@ -421,6 +418,7 @@ test.describe('study, progress and settings', () => {
       await page.goto(path);
       await shows(page, text);
       if (name === 'profile') await shows(page, 'Ideas to practise');
+      if (name === 'explorer') await expect(page.getByRole('list', { name: 'Opening families' })).toBeVisible();
       await photograph(page, info, name);
     });
   }
@@ -443,9 +441,7 @@ test.describe('study, progress and settings', () => {
 
   test('explorer-family', async ({ page }, info) => {
     await page.goto('/explorer');
-    await shows(page, 'Families');
-    await page.getByRole('region', { name: 'Opening study controls' }).or(page.locator('[aria-label="Opening study controls"]')).first()
-      .getByRole('button').first().click();
+    await page.getByRole('list', { name: 'Opening families' }).getByRole('button').first().click();
     await shows(page, 'Missions');
     await photograph(page, info, 'explorer-family');
   });
