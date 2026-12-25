@@ -358,7 +358,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
         : <LoadingLine>Explaining your move…</LoadingLine>)}
   </div>;
 
-  return <div className="analysis-screen owned-game-review working-screen" onKeyDown={event => {
+  return <div className="analysis-screen owned-game-review working-screen" data-retrying={retry !== null || undefined} onKeyDown={event => {
     if (event.key === 'Escape' && !event.defaultPrevented && retry) { event.preventDefault(); closeRetry(); }
   }}>
     <header className="analysis-header">

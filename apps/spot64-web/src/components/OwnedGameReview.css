@@ -1,3 +1,14 @@
+/* The retry panel already names the hint or better move. Keep its square descriptions available to screen readers. */
+.owned-game-review[data-retrying] .board-annotation-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .review-engine { min-width: 0; }
 .analysis-screen .review-engine > .analysis-engine { display: flex; flex-direction: column; padding: 0; border-radius: 0; }
 .review-engine .analysis-engine__header { padding-inline: var(--space-2); flex-wrap: wrap; justify-content: space-between; }

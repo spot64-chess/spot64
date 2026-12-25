@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
+import { Chess } from 'chess.js';
 import type { GameReviewRead, Visualization } from '../api/types';
 import { numberedMove } from '../labels';
 import { betterMoveTask } from '../labels';
 import type { CoachBoard } from './CoachBoard';
 import { LessonExplanationText } from './LessonExplanationText';
 import { LessonTrustLabel } from './LessonTrustLabel';
+import { resolveMove } from './moveEntry';
 import { Button, Dialog } from './Primitives';
 import { useLessonEvidence } from './useLessonEvidence';
 import { useLessonRetry, type LessonRetry } from './useLessonRetry';
@@ -27,13 +29,17 @@ export function useReviewRetry(moment: Moment | undefined, sessionId: string | n
     onAttemptRecorded: count => onAttemptRecorded(moment.lesson_id, count),
   } : null);
   const playback = useLessonEvidence(retry?.finished ? moment?.lesson_id ?? null : null);
-  if (!moment || !retry) return null;
-  const { lesson } = moment;
+  const lesson = moment?.lesson;
+  const answer = retry?.finished ? lesson?.interaction.accepted_moves[0] : undefined;
+  const answerMarks = useMemo((): Visualization[] | undefined => {
+    if (!lesson || !answer) return undefined;
+    const move = resolveMove(new Chess(lesson.source.fen), answer.lan ?? answer.san);
+    return move.kind === 'move' ? [{
+      command: 'draw_arrow', origin: move.move.from, target: move.move.to, description: `Better move: ${answer.san}`,
+    }] : lesson.explanation?.visualizations;
+  }, [lesson, answer]);
+  if (!moment || !retry || !lesson) return null;
   const { preview } = playback;
-  const answer = lesson.interaction.accepted_moves.find(move => move.lan);
-  const answerMarks: Visualization[] | undefined = answer?.lan ? [{
-    command: 'draw_arrow', origin: answer.lan.slice(0, 2), target: answer.lan.slice(2, 4), description: `Better move: ${answer.san}`,
-  }] : lesson.explanation?.visualizations;
   const board: Partial<ComponentProps<typeof CoachBoard>> = {
     fen: preview?.fen ?? lesson.source.fen, frameRef: playback.board,
     pgn: undefined, selectedPly: undefined, positionLabel: undefined, preview: preview !== null,
