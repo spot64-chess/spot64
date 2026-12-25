@@ -245,6 +245,7 @@ describe('HabitPanel', () => {
     expect(screen.getByText(/At the time, the mistake was not found in five games that counted/)).toBeInTheDocument();
     expect(screen.getByText(/\(past result\)/)).toBeInTheDocument();
     expect(screen.getByText('Progress can no longer be checked.')).toBeInTheDocument();
+    expect(screen.getByText('Supporting lesson retired.')).toBeInTheDocument();
     expect(screen.getByText(/New games checked: 5 of 5/)).toBeInTheDocument();
     expect(screen.queryByText(/^Cleared$/)).not.toBeInTheDocument();
     expect(ApiClient.refreshHabitTarget).not.toHaveBeenCalled();

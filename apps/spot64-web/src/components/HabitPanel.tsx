@@ -34,6 +34,7 @@ function TargetEvidence({ target, pending, onRefresh, onNavigate }: {
       <p><strong>Practice goal reached</strong>{target.invalidity_reason ? ' (past result)' : ''}</p>
       <p>{target.invalidity_reason ? 'At the time, the mistake' : 'The mistake'} was not found in five games that counted.</p>
     </> : null}
+    {target.invalidity_reason ? <p>{target.invalidity_reason}.</p> : null}
     <p>Practice: {target.practice_count} of 3 first-try solves; {target.practice_game_count} of 2 games needed.</p>
     <p>New games checked: {target.eligible_window_count} of 5.</p>
     {target.blocking_game ? <p>
