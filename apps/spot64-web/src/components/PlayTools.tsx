@@ -92,7 +92,8 @@ export function PlayGuardWarning({ assistance, moveNumber, guardCancel, blocked,
   </div>;
 }
 
-const phone = () => !isDesktop() && window.innerWidth < 768;
+/** On a phone the tools are a sheet over the board, so a new game never starts with them open. */
+export const toolsCoverBoard = () => !isDesktop() && window.innerWidth < 768;
 function watchViewport(change: () => void) {
   window.addEventListener('resize', change);
   return () => window.removeEventListener('resize', change);
@@ -101,7 +102,7 @@ function watchViewport(change: () => void) {
 export function PlayTools({ id, open, timed, onClose, children }: {
   id: string; open: boolean; timed: boolean; onClose: () => void; children: ReactNode;
 }) {
-  const sheet = useSyncExternalStore(watchViewport, phone);
+  const sheet = useSyncExternalStore(watchViewport, toolsCoverBoard);
   const contents = <div className="play-tools__body">
     {children}
     <Rules>

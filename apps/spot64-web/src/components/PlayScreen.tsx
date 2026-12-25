@@ -33,7 +33,7 @@ import { useLineKeys } from './useLineKeys';
 import { CoachQuestions, PlaySetup } from './PlaySetup';
 import { PlayBoardLayout, PlayGame, PlayGameControls } from './PlayGame';
 import { PlayResult } from './PlayResult';
-import { PlayGuardWarning, PlayMoveChecks, PlayTools, type AssistanceSource, type AssistanceState } from './PlayTools';
+import { PlayGuardWarning, PlayMoveChecks, PlayTools, toolsCoverBoard, type AssistanceSource, type AssistanceState } from './PlayTools';
 
 const TIME_CONTROLS: { label: string; control: TimeControl | null }[] = [
   { label: 'Untimed', control: null },
@@ -248,7 +248,7 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
   const [assistanceError, setAssistanceError] = useState<ReactNode>(null);
   const [candidateMoves, setCandidateMoves] = useState<string[]>([]);
   const [guardEnabled, setGuardEnabled] = useState(() => readChoice(PLAY_GUARD) === 'true');
-  const [toolsOpen, setToolsOpen] = useState(() => readChoice(PLAY_TOOLS_OPEN) === 'true');
+  const [toolsOpen, setToolsOpen] = useState(() => readChoice(PLAY_TOOLS_OPEN) === 'true' && !toolsCoverBoard());
   const [hintTrigger, setHintTrigger] = useState<HTMLDivElement | null>(null);
   const toolsId = useId();
   const toolsToggle = useRef<HTMLButtonElement>(null);
