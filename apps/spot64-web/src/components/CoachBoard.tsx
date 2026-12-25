@@ -48,7 +48,7 @@ interface CoachBoardProps {
   controls?: ReactNode;
   /** Set when the screen's own bar turns the board. */
   flipped?: boolean;
-  /** Where a controlled replay is, in the screen's own words; Review reads "Review position N." without it. */
+  /** The displayed move in a controlled replay. */
   positionLabel?: string;
   /** A sentence after the turn, such as the engine's verdict on the position shown. */
   verdict?: string | null;
@@ -376,7 +376,7 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
     <VisualizationDescriptions visualizations={shownVisualizations} fen={selectedFen ?? chess.current.fen()} />
     <div className="coach-board__foot">
     <p role="status" aria-atomic="true">{moving.current ? 'Submitting move.' : <>
-      {animationFen || preview ? `${animationFen ? 'Line preview.' : previewLabel} ` : controlled ? `${positionLabel ?? `Review position ${selectedPly}.`} ` : ''}
+      {animationFen || preview ? `${animationFen ? 'Line preview.' : previewLabel} ` : controlled && positionLabel ? `${positionLabel} ` : ''}
       {(!controlled || (editableReplay && positionLabel === undefined && announcedFen.current === selectedFen)) && !animationFen && !preview && announcement ? `${announcement} ` : ''}{statusLabel ?? result}
       {verdict && !animationFen && !preview ? ` ${verdict}` : ''}
     </>}</p>

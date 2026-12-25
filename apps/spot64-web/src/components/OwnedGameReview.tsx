@@ -368,6 +368,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
         board={(bar, flipped) => <div className="owned-review-board">
           <CoachBoard controls={bar} flipped={flipped} fen={lessonExample?.fen ?? review.initial_fen}
             pgn={lessonExample ? undefined : replay.pgn} selectedPly={lessonExample ? undefined : replay.selectedPly}
+            positionLabel={selected === 0 ? 'Start of the game.' : `${analysisMoveLabel(tree, selected)}.`}
             preview={lessonExample !== null || preview?.id === selected} lastMove={lessonExample?.lastMove}
             orientation={review.owner_color ?? 'white'} disabled testId="review-board" showMoves={false} frameRef={boardFrame}
             visualizations={lessonExample ? lessonExample.marks : preview?.id === selected ? preview.marks : undefined} />
