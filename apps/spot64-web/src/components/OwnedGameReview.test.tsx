@@ -588,6 +588,17 @@ describe('owned move-by-move review', () => {
     expect(screen.queryByRole('button', { name: /^Retry$/ })).not.toBeInTheDocument();
   });
 
+  it.each([true, false])('shows no empty list of mistakes (analysed: %s)', async analysed => {
+    const review = makeGameReview();
+    vi.mocked(ApiClient.getGameReview).mockResolvedValue({ ...review, key_moments: [], good_moments: [],
+      moves: review.moves.map(move => ({ ...move, band: analysed && move.is_owner_move ? 'sound' : null })) });
+    if (!analysed) vi.mocked(ApiClient.getGameAnalysisStatus).mockResolvedValue({ status: 'not_analysed' });
+    render(<AnalysisScreen gameId="game-1" />);
+    await screen.findByTestId('review-move-list');
+    if (!analysed) expect(await screen.findByRole('button', { name: 'Analyse game' })).toBeVisible();
+    expect(screen.queryByText('Your mistakes', { selector: 'h3' })).not.toBeInTheDocument();
+  });
+
   it('says why an old game without a side offers no analysis', async () => {
     const review = makeGameReview();
     vi.mocked(ApiClient.getGameReview).mockResolvedValue({ ...review, owner_color: null, accuracy: null, scored_moves: 0,

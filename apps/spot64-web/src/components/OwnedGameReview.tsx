@@ -14,13 +14,13 @@ import { analysisIsActive, ApiClient, ApiRequestError } from '../api/client';
 import { analysisStopped } from '../errorWords';
 import type { AnalysisProgress, GameAnalysisStatusRead, GameReviewRead, PlaySessionRead, PositionExplanationClaim, ReviewBand, ReviewExactRead, SentenceEvidence, Visualization } from '../api/types';
 import { CoachBoard } from './CoachBoard';
-import { ReviewMistakes, reviewGrade } from './ReviewMistakes';
+import { ReviewMistakes } from './ReviewMistakes';
 import { ReviewRetry, useReviewRetry } from './ReviewRetry';
 import { ReviewTools } from './ReviewTools';
 import { ReviewProbabilityGraph } from './ReviewProbabilityGraph';
 import { requestMoveExplanation, ReviewMoveExplanation, type MoveExplanation } from './ReviewMoveExplanation';
 import { reviewTurningPoints } from './turningPoints';
-import { exactResultWords, exactReviewDisagreement, numberedMove, skillLabel } from '../labels';
+import { exactResultWords, exactReviewDisagreement, numberedMove, reviewGrade, skillLabel } from '../labels';
 import { ProvisionalRule } from './provisional';
 import './OwnedGameReview.css';
 import { Button, LoadingLine } from './Primitives';
@@ -406,7 +406,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
         {review.owner_color === null ? <section className="review-mistakes" aria-label="About this game">
           <p data-testid="review-unknown-owner">{UNKNOWN_SIDE}</p>
         </section> : <ReviewMistakes entries={mistakes} move={selectedMove} moment={selectedMoment} band={selectedBand} good={selectedGood}
-          pending={active} complete={completed} onSelect={select} action={choice} board={boardFrame} selected={lessonExample?.sentence}
+          pending={active} onSelect={select} action={choice} board={boardFrame} selected={lessonExample?.sentence}
           detail={retry ? <ReviewRetry key={retry.moment.lesson_id} retry={retry} move={momentMove(selectedPly)} onClose={closeRetry} /> : more}
           onPreview={(moves, sentence, marks) => {
             if (moves !== null) setPreview(null);
