@@ -167,7 +167,7 @@ export function MoveSteps({ count, current, onSelect }: { count: number; current
   </div>;
 }
 
-/** The end of the game: the score between the kings. The king that lost lies on the felt. */
+/** The end of the game: the score between the kings. The king that lost lies down. */
 export function ResultBoard({ score, player }: { score: string; player: Side }) {
   const winner = score === '1-0' ? 'white' : score === '0-1' ? 'black' : null;
   const king = (side: Side) => <span data-fallen={(winner !== null && winner !== side) || undefined} className="play-result__king">

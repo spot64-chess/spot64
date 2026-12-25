@@ -9,7 +9,7 @@ export interface Figure {
   note?: ReactNode;
 }
 
-/** A felt plate in a walnut frame. It holds the few numbers that matter on a screen. */
+/** The few numbers that matter on a screen, in one row. */
 export function FeltPlate({ figures, label }: { figures: Figure[]; label: string }) {
   return <dl className="stats-strip" aria-label={label}>
     {figures.map(figure => <div key={figure.label}>
