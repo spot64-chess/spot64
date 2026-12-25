@@ -637,8 +637,11 @@ mod tests {
         control
             .set_read_timeout(Some(Duration::from_secs(6)))
             .unwrap();
-        // The control socket belongs to the child. EOF proves it really exited.
-        assert_eq!(control.read(&mut [0]).unwrap(), 0);
+        // The control socket belongs to the child. Its end proves the child really exited: Windows resets it.
+        match control.read(&mut [0]) {
+            Ok(read) => assert_eq!(read, 0),
+            Err(error) => assert_eq!(error.kind(), std::io::ErrorKind::ConnectionReset),
+        }
         startup.join().unwrap();
         let mut server = state.server.lock().unwrap();
         assert!(server.pid().is_none());
