@@ -75,7 +75,7 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
   const retryPanel = useRef<HTMLDivElement>(null);
   const retryButton = useRef<HTMLButtonElement | null>(null);
   const mistakeHeading = useRef<HTMLHeadingElement>(null);
-  const [baseline, setBaseline] = useState<(RoundBaseline & { runId: string }) | null>(null);
+  const [baseline, setBaseline] = useState<(RoundBaseline & { runId: string; previewed?: true }) | null>(null);
   const busy = useRef(false);
   const generation = useRef(0);
 
@@ -135,9 +135,11 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
         if (!current) return;
         setMode(current.mode);
         if (current.theme) setTheme(current.theme);
-        setBaseline({ runId: current.run_id, rating: current.daily.rating, streak: current.streak.current });
+        const matchesPreview = current.puzzle_id === preview.puzzle_id && current.fen === preview.fen && current.revision === 0;
+        setBaseline({ runId: current.run_id, rating: current.daily.rating, streak: current.streak.current,
+          previewed: matchesPreview ? true : undefined });
         // Another tab may have taken its turn while this page was showing a preview.
-        if (current.puzzle_id !== preview.puzzle_id || current.fen !== preview.fen || current.revision !== 0) {
+        if (!matchesPreview) {
           setNotice('The puzzle changed. Check the board and try again.');
           return;
         }
@@ -335,7 +337,7 @@ export function PuzzlesScreen({ onNavigate }: { onNavigate: (path: string) => vo
         </Button> : null}
       </>}
     </Panel> : null}
-    {showRound ? <PuzzleRound key={position.puzzle_id} position={position} run={run}
+    {showRound ? <PuzzleRound key={run && !(baseline?.runId === run.run_id && baseline.previewed) ? run.run_id : position.puzzle_id} position={position} run={run}
       baseline={run && baseline?.runId === run.run_id ? baseline : null} pending={pending} needsRefresh={needsRefresh}
       next={playing ? null : <Button variant="primary" disabled={pending} onClick={() => void startSelected()}>{run?.mode === 'streak' && run.state !== 'solved' ? 'Start a new streak' : 'Next puzzle'}</Button>}
       onMove={move => mutate('move', move)}

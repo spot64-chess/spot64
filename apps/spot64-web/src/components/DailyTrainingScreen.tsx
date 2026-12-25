@@ -90,6 +90,7 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
   const startedAt = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const feedbackBlock = useRef<HTMLDivElement>(null);
+  const resultBlock = useRef<HTMLElement>(null);
   const playback = useLessonEvidence(sessionLessons[currentIndex]?.lesson_id ?? null);
   const example = playback.preview;
   useEffect(() => {
@@ -97,7 +98,7 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
   }, [currentIndex]);
   // On the phone the panel is under the board: bring a move's feedback and the next step into view.
   useEffect(() => {
-    if (feedback !== null) feedbackBlock.current?.scrollIntoView?.({ block: 'nearest' });
+    if (feedback !== null) (resultBlock.current ?? feedbackBlock.current)?.scrollIntoView?.({ block: 'nearest' });
   }, [feedback]);
 
   useEffect(() => {
@@ -188,8 +189,9 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
   const finished = ending !== null || attemptCount >= lesson.interaction.maximum_attempts;
   const explanation = wording.explanation_sentences[lesson.lesson_id];
   const reason = finished ? explanation?.find(sentence => sentence.kind !== 'advice')?.text ?? lesson.explanation?.text : undefined;
-  const betterUci = lesson.interaction.accepted_moves[0]?.uci ?? lesson.interaction.solution[0];
-  const betterMove = finished && betterUci ? new Chess(lesson.source.fen).move(betterUci) : null;
+  const best = finished ? lesson.interaction.accepted_moves[0] : undefined;
+  const better = finished ? best?.lan ?? best?.san ?? lesson.interaction.solution[0] : undefined;
+  const betterMove = better ? new Chess(lesson.source.fen).move(better) : null;
 
   const submitMove = async (move: string) => {
     if (sessionId === null || submitting || activeAttempt.current !== null || finished || held) return;
@@ -299,9 +301,9 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
       <div role="status" aria-atomic="true">{feedback !== null && <p data-testid="lesson-feedback">{feedback}</p>}</div>
       {held ? <Button variant="primary" onClick={tryAgain}>Try again</Button> : null}
     </div>
-    <div role="status" aria-atomic="true">{hint !== undefined && <p className="study-hint" data-testid="lesson-hint" data-level={hint.level}>{hint.text}</p>}</div>
+    <div role="status" aria-atomic="true">{!finished && hint !== undefined && <p className="study-hint" data-testid="lesson-hint" data-level={hint.level}>{hint.text}</p>}</div>
     {!finished && lesson.interaction.maximum_attempts - attemptCount === 1 ? <p className="meta">Last try.</p> : null}
-    {finished ? <section className="training-result" data-testid="lesson-explanation">
+    {finished ? <section ref={resultBlock} className="training-result" data-testid="lesson-explanation">
       {reason ? <p>{reason}</p> : null}
       {betterMove ? <p>Better move: <strong>{betterMove.san}</strong></p> : null}
       <div className="study-button-row">

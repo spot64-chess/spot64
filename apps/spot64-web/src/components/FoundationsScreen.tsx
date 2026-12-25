@@ -125,7 +125,7 @@ function PathOutline({ path, onNavigate }: { path: PathRead; onNavigate: Navigat
     </header>
     <ol className="study-rows" aria-label="Units">{path.units.map(unit => <li key={unit.id}>
       <AppLink path={foundationsUnitPath(unit.id)} onNavigate={onNavigate}>{unit.title}</AppLink>
-      <p>{foundationsUnitState[unit.state]}</p>
+      <p>{foundationsUnitState[unit.state]}{unit.suggested.length > 0 ? ' · Suggested for your games' : ''}</p>
     </li>)}</ol>
     <section aria-label="Path file">
       <p role="status">{foundationsCheckState(path.state)}</p>

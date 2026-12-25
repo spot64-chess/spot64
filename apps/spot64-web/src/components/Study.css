@@ -66,7 +66,7 @@ a.study-card { border: 1px solid var(--border); border-radius: var(--radius); ba
 .today-skills > li:last-child { border-bottom: 0; }
 
 /* Training and lesson boards. */
-.training-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.working-screen > .training-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .training-heading > h1 { margin: 0; }
 .training-result { display: grid; justify-items: start; gap: var(--space-2); }
 .study-button-row { display: flex; flex-wrap: wrap; gap: var(--space-3); }
@@ -154,7 +154,8 @@ a.study-card { border: 1px solid var(--border); border-radius: var(--radius); ba
 
 @media (max-width: 767px) {
   .study-cards, .insight-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
-  .study-modes .ui-segmented__options label { flex: 1; min-width: 0; padding-inline: var(--space-2); }
+  .study-modes .ui-segmented__options > label { flex: 1 1 auto; min-width: 0; }
+  .study-modes .ui-segmented__options span { padding-inline: var(--space-1); overflow-wrap: normal; }
   .puzzles-screen, .daily-training-screen { gap: var(--space-3); }
   :is(.puzzle-round, .training-workspace) > .board-workspace__side { gap: var(--space-2); }
   .study-card { padding: var(--space-4); }
