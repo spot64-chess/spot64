@@ -463,7 +463,8 @@ describe('owned move-by-move review', () => {
     vi.mocked(ApiClient.getGameReview).mockResolvedValue(review);
     render(<AnalysisScreen gameId="game-1" />);
     const moment = await screen.findByTestId('review-key-moment-3');
-    expect(within(moment).getByRole('heading', { level: 4 })).toHaveTextContent('Hanging piece');
+    expect(within(moment).getByRole('heading', { level: 4 })).toHaveTextContent('Hanging piece (provisional)');
+    expect(moment).toHaveTextContent('passed Spot64’s accuracy check');
     expect(within(moment).getByRole('button', { name: /^Retry$/ })).toBeEnabled();
   });
 
