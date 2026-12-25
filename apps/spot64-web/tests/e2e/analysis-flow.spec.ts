@@ -260,7 +260,7 @@ for (const source of ['lichess', 'chesscom']) {
     await expect(page.getByLabel('PGN game text')).toBeVisible();
     expect(imports).toBe(0);
     await page.getByRole('button', { name: 'Import online games', exact: true }).click();
-    await expect(page.getByText('1 game added. 1 skipped: another player or variant, or unreadable.')).toBeVisible();
+    await expect(page.getByText('1 game added. 1 skipped: not standard chess.')).toBeVisible();
     await page.getByRole('button', { name: 'Review Alice vs Bob' }).click();
     await expect(page).toHaveURL(new RegExp(`/games/${gameId}/analysis$`));
     await expect(page.getByRole('heading', { name: 'Game review' })).toBeVisible();
@@ -270,7 +270,7 @@ for (const source of ['lichess', 'chesscom']) {
     await page.getByLabel('Username', { exact: true }).fill('Alice');
     await page.getByLabel('Number of games').fill('3');
     await page.getByRole('button', { name: 'Import online games', exact: true }).click();
-    await expect(page.getByText('0 games added. 1 already in Your Games. 1 skipped: another player or variant, or unreadable.')).toBeVisible();
+    await expect(page.getByText('0 games added. 1 already in Your Games. 1 skipped: not standard chess.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Review Alice vs Bob' })).toHaveCount(0);
     expect(jobs).toBe(0);
   });

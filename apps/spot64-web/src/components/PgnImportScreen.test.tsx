@@ -134,7 +134,7 @@ describe('PgnImportScreen', () => {
           { id: 'online-2', white: 'Carol', black: 'Alice_1', result: '0-1', owner_color: 'black', analysis_job_id: 'job-2' },
         ] });
     });
-    expect(screen.getByText('2 games added. 3 already in Your Games. 1 skipped: another player or variant, or unreadable.')).toBeInTheDocument();
+    expect(screen.getByText('2 games added. 3 already in Your Games. 1 skipped: not standard chess.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Review Alice_1 vs Bob' }));
     fireEvent.click(screen.getByRole('button', { name: 'Review Carol vs Alice_1' }));
     expect(onOpenGame.mock.calls).toEqual([['online-1'], ['online-2']]);
@@ -154,7 +154,7 @@ describe('PgnImportScreen', () => {
     render(<PgnImportScreen onOpenGame={vi.fn()} />);
     fillOnline();
     fireEvent.click(screen.getByRole('button', { name: 'Import online games' }));
-    expect(await screen.findByText(skipped_count ? '0 games added. 3 skipped: another player or variant, or unreadable.' : 'No games found.')).toBeInTheDocument();
+    expect(await screen.findByText(skipped_count ? '0 games added. 3 skipped: not standard chess.' : 'No games found.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Review / })).not.toBeInTheDocument();
   });
 

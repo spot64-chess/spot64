@@ -22,7 +22,7 @@ const NO_WORDING = { explanation_outcomes: {}, explanation_sentences: {} };
 function importSummary({ imported_count: added, duplicate_count: known, skipped_count: skipped }: OnlineGameImportResponse): string {
   if (added + known + skipped === 0) return 'No games found.';
   return [`${added} ${added === 1 ? 'game' : 'games'} added.`, known ? `${known} already in Your Games.` : '',
-    skipped ? `${skipped} skipped: another player or variant, or unreadable.` : ''].filter(Boolean).join(' ');
+    skipped ? `${skipped} skipped: not standard chess.` : ''].filter(Boolean).join(' ');
 }
 
 export function PgnImportScreen({ onExploreAnalysis, onOpenGame }: PgnImportScreenProps) {
