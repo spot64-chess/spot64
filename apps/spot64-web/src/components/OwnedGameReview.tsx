@@ -389,7 +389,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
       panes={<>
         <div className="review-engine" inert={retry !== null}>
           <EnginePane engine={engine} fen={selectedFen!} selectedClaim={preview?.claim} pinnedSentence={preview?.sentence} board={boardFrame}
-            title={review.owner_color === null ? undefined : <p className="review-accuracy" data-testid="review-accuracy">{completed && review.accuracy !== null
+            title={review.owner_color === null || !completed ? undefined : <p className="review-accuracy" data-testid="review-accuracy">{review.accuracy !== null
               ? <>Accuracy <strong>{review.accuracy.toFixed(1)}%</strong></> : 'Accuracy needs more checked moves'}</p>}
             onPreview={(moves, claim, marks, sentence) => {
               if (moves !== null) lessonPlayback.clear();
@@ -451,8 +451,10 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
               }} />
           </NotationFrame>
         </section>
-        <ReviewProbabilityGraph review={review} completed={completed} liveMoves={liveMoves} initialLiveProbability={progress?.initial_white_probability}
-          selectedPly={selectedPly} onSelectedPlyChange={select} />
+        {/* The graph has its place while scores arrive, and none without any. */}
+        {(active || (completed && review.moves.some(move => move.white_probability !== null)))
+          && <ReviewProbabilityGraph review={review} completed={completed} liveMoves={liveMoves} initialLiveProbability={progress?.initial_white_probability}
+            selectedPly={selectedPly} onSelectedPlyChange={select} />}
         <details className="review-rules"><summary>How this works</summary>
           <div className="review-rules__body">
             <p>Accuracy only counts your checked moves.</p>

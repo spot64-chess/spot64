@@ -588,15 +588,18 @@ describe('owned move-by-move review', () => {
     expect(screen.queryByRole('button', { name: /^Retry$/ })).not.toBeInTheDocument();
   });
 
-  it.each([true, false])('shows no empty list of mistakes (analysed: %s)', async analysed => {
+  it.each([true, false])('shows no empty list of mistakes, and a graph only with scores (analysed: %s)', async analysed => {
     const review = makeGameReview();
     vi.mocked(ApiClient.getGameReview).mockResolvedValue({ ...review, key_moments: [], good_moments: [],
-      moves: review.moves.map(move => ({ ...move, band: analysed && move.is_owner_move ? 'sound' : null })) });
+      moves: review.moves.map(move => ({ ...move, band: analysed && move.is_owner_move ? 'sound' : null,
+        white_probability: analysed ? move.white_probability : null })) });
     if (!analysed) vi.mocked(ApiClient.getGameAnalysisStatus).mockResolvedValue({ status: 'not_analysed' });
     render(<AnalysisScreen gameId="game-1" />);
     await screen.findByTestId('review-move-list');
     if (!analysed) expect(await screen.findByRole('button', { name: 'Analyse game' })).toBeVisible();
     expect(screen.queryByText('Your mistakes', { selector: 'h3' })).not.toBeInTheDocument();
+    expect(screen.queryAllByText('White win probability')).toHaveLength(analysed ? 1 : 0);
+    expect(screen.queryAllByTestId('review-accuracy')).toHaveLength(analysed ? 1 : 0);
   });
 
   it('says why an old game without a side offers no analysis', async () => {
@@ -759,7 +762,7 @@ describe('owned move-by-move review', () => {
     expect(screen.getByText('1 of 6 moves checked')).toBeVisible();
     expect(screen.getByTestId('review-move-1')).toHaveAttribute('data-band', 'blunder');
     expect(screen.getByTestId('review-graph-ply-1')).toHaveAccessibleName(/blunder, 27\.0% White win probability/);
-    expect(screen.getByTestId('review-accuracy')).not.toHaveTextContent('%');
+    expect(screen.queryByTestId('review-accuracy')).not.toBeInTheDocument();
     expect(within(mistakes()).getByRole('radio', { name: /^1[.] e4/ })).toBeInTheDocument();
 
     await act(async () => { stream.push('failed'); });
@@ -767,8 +770,8 @@ describe('owned move-by-move review', () => {
     expect(screen.getByRole('button', { name: 'Analyse again' })).toBeEnabled();
     expect(screen.queryByRole('progressbar', { name: 'Analysis progress' })).not.toBeInTheDocument();
     expect(screen.getByTestId('review-move-1')).not.toHaveAttribute('data-band');
-    expect(screen.getByTestId('review-graph-ply-1')).toHaveAccessibleName(/probability unavailable/);
-    expect(screen.getByTestId('review-accuracy')).not.toHaveTextContent('%');
+    expect(screen.queryByTestId('review-graph-ply-1')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('review-accuracy')).not.toBeInTheDocument();
     expect(screen.getByTestId('review-move-list')).toBeInTheDocument();
   });
 
@@ -789,7 +792,7 @@ describe('owned move-by-move review', () => {
 
     await act(async () => { stream.close(); });
     expect(screen.getByText('1 of 6 moves checked')).toBeVisible();
-    expect(screen.getByTestId('review-accuracy')).not.toHaveTextContent('%');
+    expect(screen.queryByTestId('review-accuracy')).not.toBeInTheDocument();
     await act(async () => { await vi.advanceTimersByTimeAsync(250); });
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([
       '/v1/analysis-jobs/job-1/events?include_progress=true', '/v1/analysis-jobs/job-1',
