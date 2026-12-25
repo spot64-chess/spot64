@@ -78,7 +78,6 @@
   .analysis-desk > .analysis-desk__panel > * { min-width: 0; }
   .analysis-desk:not([data-panel='beside'], :has([data-board-anchor]:not([hidden]))) > .analysis-desk__panel > .analysis-health { order: 0; }
   .app-canvas:has(.analysis-desk) > .section-nav { margin-bottom: calc(-2 * var(--space-6)); position: relative; z-index: 1; }
-  .app-canvas:has(.analysis-desk) > .section-nav button { min-height: 36px; }
   .analysis-screen:has(.analysis-desk) > .analysis-header { min-height: 48px; }
   .analysis-screen:has(.analysis-desk) > .analysis-header > .analysis-header__title { flex: 0 1 auto; }
 }
@@ -126,7 +125,7 @@
   .app-shell[data-viewport='phone'][data-board] .analysis-desk .coach-board__frame { position: sticky; top: 48px; z-index: 2; }
 }
 @media (min-width: 1280px) {
-  .analysis-desk__tools .analysis-tools > button, .analysis-fen > button { min-height: 36px; padding: var(--space-1) var(--space-2); font-size: var(--type-note); }
+  .analysis-desk__tools .analysis-tools > button, .analysis-fen > button { padding-inline: var(--space-2); font-size: var(--type-note); }
   .analysis-desk__panel .review-summary { gap: var(--space-1) var(--space-4); }
   .analysis-desk__panel .review-band-counts { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); }
   .analysis-desk__panel h3 { font-size: var(--type-heading); }

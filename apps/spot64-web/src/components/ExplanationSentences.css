@@ -1,5 +1,5 @@
 .sentence-evidence { min-width: 0; max-width: 72ch; font-size: var(--type-body); line-height: 1.5; }
-.sentence-evidence__button.btn { min-height: 36px; margin-block: 0; }
+.sentence-evidence__button.btn { margin-block: 0; }
 .sentence-evidence__detail:not([hidden]) {
   margin-block: var(--space-1) var(--space-2);
   padding-block: var(--space-1);

@@ -10,7 +10,7 @@
 .analysis-engine__note { margin: 0; padding: var(--space-2) var(--space-3); color: var(--muted); font-size: var(--type-note); }
 .analysis-engine__error { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3); font-size: var(--type-body); line-height: 1.35; }
 .analysis-engine__error > p { margin: 0; font-size: var(--type-body); }
-.analysis-engine__error > .btn { flex: none; min-height: 36px; padding: 0 var(--space-3); }
+.analysis-engine__error > .btn { flex: none; padding: 0 var(--space-3); }
 
 /* The engine switch uses the same height as the other controls. */
 .engine-switch { position: relative; flex: none; width: calc(var(--control) + var(--space-6)); height: var(--control); padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
