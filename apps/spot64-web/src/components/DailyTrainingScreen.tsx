@@ -296,7 +296,6 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
     <h2 className="lesson-instruction study-task" data-testid="lesson-instruction">
       {drill ? 'One of these is the move you played. Choose the good one.' : instruction(lesson, context)}
     </h2>
-    <LessonTrustLabel verification={lesson.verification} />
     {drill && <div role="group" aria-label="Move choices" className="study-choices">
       {moveChoices[lesson.lesson_id].map(choice => <Button key={choice.uci} aria-pressed={chosen === choice.uci}
         disabled={submitting || finished} onClick={() => void submitMove(choice.uci)}>
@@ -316,11 +315,13 @@ export const DailyTrainingScreen: React.FC<{ onNavigate: (path: string) => void 
         <Button variant="primary" data-testid="next-lesson-button" disabled={submitting} onClick={nextLesson}>Next</Button>
         {ending ? <Button onClick={() => { playback.clear(); setShowIdea(value => !value); }}>
           {showIdea ? 'Show your move' : 'Show on the board'}</Button> : null}
+        <LessonTrustLabel verification={lesson.verification} />
       </div>
     </section> : <div className="study-button-row">
       {!drill ? <Button data-testid="request-hint-button" disabled={submitting || hintIndex >= hints.length - 1}
         onClick={() => setHintIndex(value => Math.min(value + 1, hints.length - 1))}>Hint</Button> : null}
       <Button data-testid="next-lesson-button" disabled={submitting} onClick={nextLesson}>Skip</Button>
+      <LessonTrustLabel verification={lesson.verification} />
     </div>}
     {context || (finished && explanation?.length) ? <Rules title={finished ? 'More about this move' : 'From your game'}>
       {context ? <p data-testid="lesson-context">From your game against {context.opponent}, move {Math.ceil(context.ply / 2)}.

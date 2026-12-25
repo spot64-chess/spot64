@@ -71,7 +71,8 @@ a.study-card { border: 1px solid var(--border); border-radius: var(--radius); ba
 .training-result { display: grid; justify-items: start; gap: var(--space-2); }
 .study-empty { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .study-empty > p { margin: 0; }
-.study-button-row { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.study-button-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.study-button-row > .lesson-trust { margin: 0; }
 .training-workspace .study-feedback:has([role='status']:empty):not(:has(button)),
 .training-workspace .board-workspace__side > [role='status']:empty { display: none; }
 .study-modes > legend { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

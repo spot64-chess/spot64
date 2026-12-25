@@ -572,7 +572,7 @@ engine-hint endpoint.
 
 Choose **Explain this move** to see a reply and whether your move also works. In a rated puzzle, this counts as using a hint.
 
-Return to **Puzzles** to resume a puzzle. **Puzzle solved** appears beside the final board. After a rated puzzle, you see the rating and its change, for example “Puzzle rating: 1216, +16”. Choose **Review solution** to step through the line, or **Next puzzle** to move on. If you didn't solve it, **Practise again** lets you retry. If you see **Streak over**, choose **Start a new streak**.
+Return to **Puzzles** to resume a puzzle. **Puzzle solved** appears beside the final board. After a rated puzzle, you see the rating and its change, for example “Puzzle rating: 1216 after 6 puzzles, +16”. Choose **Review solution** to step through the line, or **Next puzzle** to move on. If you didn't solve it, **Practise again** lets you retry. If you see **Streak over**, choose **Start a new streak**.
 **Show solution** gives up the puzzle and opens its line. **Give up**, under
 **How this works**, ends the run without opening the line. Either can cost rating
 in Daily or end a streak; the counting rules are in **How this works**.
