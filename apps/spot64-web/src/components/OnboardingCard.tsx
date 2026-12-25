@@ -89,7 +89,7 @@ export function OnboardingCard({ onNavigate, onChange, initialRecord }: {
             <button type="button" disabled={pending} onClick={() => void save({ action: 'continue_later' })}>Continue later</button>
           </div>
         </form> : <div className="strength-actions">
-          <button disabled={pending} onClick={() => { setEditing(true); setDeferred(false); }}>{deferred ? 'Continue introduction' : record.status === 'not_offered' ? 'Set up my starting point' : record.declared_level ? 'Change declared level' : 'Continue introduction'}</button>
+          <button disabled={pending} onClick={() => { setEditing(true); setDeferred(false); }}>{deferred ? 'Continue introduction' : record.status === 'not_offered' ? 'Set up my starting point' : record.declared_level ? 'Change level' : 'Continue introduction'}</button>
           {record.status === 'in_progress' && !deferred ? <>
             <button disabled={pending} onClick={() => void save({ action: 'skip' })}>Skip introduction</button>
             <button disabled={pending} onClick={() => void save({ action: 'continue_later' })}>Continue later</button>
@@ -97,7 +97,7 @@ export function OnboardingCard({ onNavigate, onChange, initialRecord }: {
         </div>}
         {showProgress ? <div>
           <h3>Five introductory daily puzzles</h3>
-          <ProgressBar label={`${record.intro_closed} of ${record.intro_target} introductory puzzles closed`} value={record.intro_closed} max={record.intro_target} />
+          <ProgressBar label={`${record.intro_closed} of ${record.intro_target} puzzles done`} value={record.intro_closed} max={record.intro_target} />
           <AppLink path="/puzzles" onNavigate={onNavigate}>Play daily puzzles</AppLink>
         </div> : null}
         {!initialRecord || record.status === 'in_progress' ? <AppLink path="/play" onNavigate={onNavigate}>Play now</AppLink> : null}

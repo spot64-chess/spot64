@@ -113,7 +113,6 @@ function LevelLine({ strength, onChange }: { strength: StrengthRead; onChange: (
         </label>)}
       </fieldset>
       <button type="submit" className="btn btn--primary" disabled={pending}>Save level</button>
-      <p className="meta">Spot64 uses it to suggest a bot level. It is not a rating.</p>
     </form> : null}
     {error ? <p role="alert">{error}</p> : null}
   </div>;

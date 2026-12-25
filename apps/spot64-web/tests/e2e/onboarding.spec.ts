@@ -84,11 +84,11 @@ test('new registration, native keyboard declaration, reload and manual-choice pr
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status').filter({ hasText: 'Bot level 2.' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Your starting point' })).toBeFocused();
-  await expect(page.getByRole('progressbar', { name: '0 of 5 introductory puzzles closed' })).toHaveAttribute('value', '0');
+  await expect(page.getByRole('progressbar', { name: '0 of 5 puzzles done' })).toHaveAttribute('value', '0');
   const identity = await page.evaluate(() => localStorage.getItem('spot64_player_id'));
   await expectReflow(page);
   await page.reload();
-  await expect(page.getByText('0 of 5 introductory puzzles closed')).toBeVisible();
+  await expect(page.getByText('0 of 5 puzzles done')).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('spot64_player_id'))).toBe(identity);
   expect(registrations).toBe(1);
   await page.getByRole('link', { name: 'Play now' }).click();
@@ -134,10 +134,10 @@ test('existing opt-in, keyboard skip and continue-later retain identity and mult
   await expect(page.getByRole('heading', { name: 'Your starting point' })).toHaveCount(0);
   state.replace({ ...state.get(), status: 'in_progress', intro_started_at: '2026-11-12T10:00:00Z', intro_started: 2, intro_closed: 2 });
   await page.reload();
-  await expect(page.getByText('2 of 5 introductory puzzles closed')).toBeVisible();
+  await expect(page.getByText('2 of 5 puzzles done')).toBeVisible();
   state.replace({ ...state.get(), intro_started: 4, intro_closed: 3 });
   await page.reload();
-  await expect(page.getByText('3 of 5 introductory puzzles closed')).toBeVisible();
+  await expect(page.getByText('3 of 5 puzzles done')).toBeVisible();
   await expectReflow(page);
   await page.route('**/v1/puzzles/active', route => route.fulfill({ json: {
     status: 'empty', run: null, message: 'No eligible daily puzzles. Play is still available.',

@@ -72,7 +72,7 @@ describe('OnboardingCard', () => {
     vi.mocked(ApiClient.getPlayerOnboarding).mockResolvedValue(record);
     const onNavigate = vi.fn();
     const view = render(<OnboardingCard onNavigate={onNavigate} />);
-    expect(await screen.findByText('2 of 5 introductory puzzles closed')).toBeInTheDocument();
+    expect(await screen.findByText('2 of 5 puzzles done')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('link', { name: 'Play daily puzzles' }));
     expect(onNavigate).toHaveBeenCalledWith('/puzzles');
     expect(ApiClient.updatePlayerOnboarding).not.toHaveBeenCalled();
@@ -80,7 +80,7 @@ describe('OnboardingCard', () => {
     view.unmount();
     vi.mocked(ApiClient.getPlayerOnboarding).mockResolvedValue({ ...record, intro_started: 4, intro_closed: 3 });
     render(<OnboardingCard />);
-    expect(await screen.findByText('3 of 5 introductory puzzles closed')).toBeInTheDocument();
+    expect(await screen.findByText('3 of 5 puzzles done')).toBeInTheDocument();
   });
 
   it('keeps a failed declaration retryable without fabricating a suggestion', async () => {
