@@ -19,6 +19,8 @@ import { useBoardFit } from './useBoardFit';
 import '../pieces.css';
 import { boardAnimation, boardDrawing } from '../boardAppearance';
 import { PromotionPicker } from './PromotionPicker';
+import { commitAnalysisMoves, createAnalysisTree } from './analysisTree';
+import { ReplayRail } from './ReplayRail';
 
 type Promotion = 'q' | 'r' | 'b' | 'n';
 const PROMOTIONS: readonly Promotion[] = ['q', 'n', 'r', 'b'];
@@ -108,6 +110,9 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
   const controlled = selectedPly !== undefined;
   const replay = controlled ? line : null;
   const selectPly = onSelectedPlyChange ?? (browseLine ? (ply: number) => setBrowsed(ply === line?.moves.length ? undefined : { pgn, ply }) : undefined);
+  // In a line without variations, a move's id is its ply.
+  const lineTree = useMemo(() => browseLine && line
+    ? commitAnalysisMoves(createAnalysisTree(line.initialFen), 0, line.moves.map(move => `${move.from}${move.to}${move.promotion ?? ''}`)).tree : null, [browseLine, line]);
   useLineKeys(line?.moves.length ?? null, selectedPly ?? line?.moves.length ?? 0, selectPly,
     !!line && !editableReplay && !preview && animation === null && pendingPromotion === null, frame);
   const selectedPosition = useMemo(() => {
@@ -387,6 +392,8 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
         colour={chess.current.turn() === 'w' ? 'white' : 'black'} pieces={PROMOTIONS} onChoose={choosePromotion} onCancel={cancelPromotion} />}
     </div>
     {controls}
+    {lineTree && line && selectPly && <ReplayRail aria-label="Replay controls" tree={lineTree} selected={selectedPly ?? line.moves.length}
+      onSelect={selectPly} paused={preview || animation !== null || pendingPromotion !== null} />}
     {premove && <div role="status">Premove {premove.slice(0, 2)} to {premove.slice(2)} queued.
       <Button type="button" onClick={cancelPremove}>Cancel premove</Button>
     </div>}
