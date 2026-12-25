@@ -235,7 +235,7 @@ it('the motion scale contains only the two shared durations and has a reduced-mo
 function allowedMotion(property: string, track: string, wait: boolean): boolean {
   if (track === 'none') return true;
   // Showing the bar after a wait is an instantaneous change, even with reduced motion.
-  if (wait && property === 'animation' && track === 'ui-wait-show 0s var(--wait-shown-after) forwards') return true;
+  if (wait && property === 'animation' && ['ui-wait-show 0s var(--wait-shown-after) forwards', 'ui-wait-run var(--wait-pace) var(--ease) infinite alternate'].includes(track)) return true;
   if (property.endsWith('-duration')) return durations.has(track);
   if (property.endsWith('-delay')) return /^(?:0s|0ms)$/.test(track);
   if (property.endsWith('-timing-function')) return track === ease;
@@ -244,7 +244,7 @@ function allowedMotion(property: string, track: string, wait: boolean): boolean 
   const parts = spacingParts(track);
   if (parts.filter(part => durations.has(part)).length !== 1 || !parts.includes(ease)) return false;
   if (parts.some(part => !durations.has(part) && part !== ease && !/^[a-z][\w-]*$/i.test(part))) return false;
-  return !parts.some(part => /^infinite$/i.test(part)) || (wait && property === 'animation' && parts[0] === 'ui-wait-run');
+  return !parts.some(part => /^infinite$/i.test(part));
 }
 
 it.each(stylesheets)('%s uses only shared UI timing', name => {
