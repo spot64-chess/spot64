@@ -58,8 +58,9 @@ try {
       state.appearancePersisted = true;
       await capture('settings');
       await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Play', exact: true }).click();
-      await page.getByTestId('coach-mode-toggle').uncheck();
       await expect(page.getByTestId('start-btn')).toBeEnabled();
+      await page.getByText('More options', { exact: true }).click();
+      await page.getByTestId('coach-mode-toggle').uncheck();
       await page.getByTestId('start-btn').click();
       await expect(page.getByTestId('chessground-board')).toBeVisible();
       const move = page.getByRole('textbox', { name: 'Move (UCI or SAN)', exact: true });
@@ -76,12 +77,13 @@ try {
       await capture('play');
       await page.getByRole('button', { name: 'Close hints', exact: true }).click();
       await page.getByRole('button', { name: 'Resign', exact: true }).click();
+      await page.getByRole('button', { name: 'Resign game', exact: true }).click();
       await expect(page.getByTestId('game-result')).toBeVisible();
-      await page.getByRole('link', { name: 'Review game', exact: true }).click();
+      await page.getByRole('link', { name: 'Review this game', exact: true }).click();
       await expect(page.getByTestId('review-board')).toBeVisible();
       if (await page.getByTestId('start-analysis').isVisible()) await page.getByTestId('start-analysis').click();
-      await expect(page.getByTestId('review-accuracy')).toHaveText(/^\d+(?:\.\d+)?%$/, { timeout: 120000 });
-      await page.getByRole('button', { name: 'Last', exact: true }).click();
+      await expect(page.getByTestId('review-accuracy')).toHaveText(/^Accuracy\s*\d+(?:\.\d+)?%$/, { timeout: 120000 });
+      await page.getByTestId('review-move-2').click();
       state.reviewedGame = true;
       await capture('review');
       await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Puzzles', exact: true }).click();
@@ -95,7 +97,7 @@ try {
         await page.getByRole('button', { name: 'Make move', exact: true }).click();
         await expect(puzzleMove).toHaveValue('');
       }
-      await expect(page.getByRole('status', { name: 'Puzzle progress', exact: true })).toContainText('Puzzle solved');
+      await expect(page.getByRole('heading', { name: 'Puzzle solved', exact: true })).toBeVisible();
       state.puzzleSolved = true;
       await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Today', exact: true }).click();
       await page.getByRole('link', { name: 'Your progress', exact: true }).click();

@@ -1440,12 +1440,12 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
 
   const toolsButton = <Button ref={toolsToggle} className="play-tools-toggle" aria-expanded={toolsOpen}
     aria-controls={toolsId} onClick={() => showTools(!toolsOpen)}>Tools</Button>;
-  const players = session ? <PlayerStrips bottom={playerSide} player={playerSide} active={active}
+  const players = session ? <PlayerStrips bottom={bottomSide} player={playerSide} active={active}
     bot={bots.find(bot => String(bot.level) === session.opponent_config.bot_level)}
     thinking={active && !criticalInterruption && (opponentPending || movePending)}
     moves={moves} fen={boardPosition.fen} turn={chessRef.current.turn()}
     clock={session.clock} snapshotAt={clockSnapshotAt} onDeadline={onClockDeadline}
-    botAction={beside && active && !criticalInterruption ? toolsButton : undefined} /> : null;
+    topAction={beside && active && !criticalInterruption ? toolsButton : undefined} /> : null;
 
   return (
     <div className="play-screen working-screen" data-testid="play-screen">
@@ -1501,7 +1501,8 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
             {assistance?.mode === 'guard' && (assistance.pending ? <p role="status">Checking your move…</p>
               : <PlayGuardWarning assistance={assistance} moveNumber={moveNumber} guardCancel={guardCancel}
                 blocked={assistanceBlocked} onPlay={commitProtectedMove} onCancel={() => {
-                  clearAssistance(); (guardToggle.current ?? toolsToggle.current)?.focus();
+                  clearAssistance();
+                  (toolsOpen ? guardToggle : toolsToggle).current?.focus();
                 }} />)}
             {!toolsOpen && assistance?.mode === 'candidates' ? <p>Open Tools to play a checked move or clear it.</p> : null}
             {!toolsOpen && assistanceError ? <p role="alert">{assistanceError}</p> : null}

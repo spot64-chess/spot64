@@ -1516,6 +1516,7 @@ describe('PlayScreen', () => {
     expect(chessgroundMock.set).toHaveBeenLastCalledWith(expect.objectContaining({ fen: startingFen }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Blunder guard' })).toHaveFocus();
     expect(ApiClient.makePlaySessionMove).not.toHaveBeenCalled();
     await act(async () => getRegisteredMoveHandler()('e2', 'e4'));
     fireEvent.click(screen.getByRole('button', { name: 'Play anyway' }));
@@ -1523,6 +1524,24 @@ describe('PlayScreen', () => {
     expect(ApiClient.makePlaySessionMove).toHaveBeenCalledExactlyOnceWith('assisted-game', {
       move: 'e2e4', expected_generation: 7,
     });
+  });
+
+  it('returns focus to Tools when cancelling a blunder warning with Tools closed', async () => {
+    localStorage.setItem('spot64_player_id', 'test-player');
+    vi.mocked(ApiClient.gradePlayMoves).mockResolvedValue(blunderVerdict);
+    render(<PlayScreen initialSession={assistanceSession} />);
+    openTools();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Blunder guard' }));
+    const tools = screen.getByRole('button', { name: 'Tools' });
+    fireEvent.click(tools);
+
+    await act(async () => getRegisteredMoveHandler()('e2', 'e4'));
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    expect(cancel).toHaveFocus();
+    fireEvent.click(cancel);
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(tools).toHaveFocus();
   });
 
   it('commits a non-blunder guard verdict with its exact generation, without an optimistic board change', async () => {
@@ -2001,7 +2020,7 @@ describe('PlayScreen', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Resign' }));
     fireEvent.click(screen.getByRole('button', { name: 'Resign game' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'New game' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Change game settings' }));
     expect(await screen.findByTestId('bot-level-select')).toHaveValue('8');
   });
 

@@ -84,9 +84,9 @@ function PlayClock({ color, clock, snapshotAt, onDeadline }: {
 }
 
 /** The two players, with their captures and clocks. PlayScreen.css sets them above and below the moves. */
-export function PlayerStrips({ bottom, player, bot, thinking, active, moves, fen, turn, clock, snapshotAt, onDeadline, botAction }: {
+export function PlayerStrips({ bottom, player, bot, thinking, active, moves, fen, turn, clock, snapshotAt, onDeadline, topAction }: {
   bottom: Side; player: Side; bot?: BotRead; thinking: boolean; active: boolean; moves: Move[]; fen: string; turn: Color;
-  clock?: PlayClockRead | null; snapshotAt: number; onDeadline: (version: number) => void; botAction?: ReactNode;
+  clock?: PlayClockRead | null; snapshotAt: number; onDeadline: (version: number) => void; topAction?: ReactNode;
 }) {
   const strip = (side: Side) => {
     const mine = side === player;
@@ -101,7 +101,7 @@ export function PlayerStrips({ bottom, player, bot, thinking, active, moves, fen
       </div>
       {clock ? <PlayClock key={`${clock.version}:${clock.server_now}`} color={side} clock={clock}
         snapshotAt={snapshotAt} onDeadline={onDeadline} /> : null}
-      {!mine && botAction}
+      {side !== bottom && topAction}
     </div>;
   };
   return <section className="play-strips" aria-label={clock ? 'Game clocks' : 'Players'}>
