@@ -447,7 +447,7 @@ export function CoachBoard({ fen, pgn, orientation = 'white', disabled = false, 
       </ul>
     </details>
     <details>
-      <summary>Legal moves and notation help</summary>
+      <summary>Legal moves</summary>
       <p>UCI uses source and destination squares, with q, r, b or n for promotion. English SAN is case-sensitive and includes disambiguation. Check signs are optional. Castling is O-O or O-O-O.</p>
       <p>{displayed.moves().join(', ') || 'No legal moves.'}</p>
     </details>
