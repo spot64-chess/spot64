@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator } from '@playwright/test';
 import { boardTool, checkFen, reviewBoardStatus } from './game-analysis';
 import { movePiece } from './board';
 import { prepareToday } from './today';
@@ -86,7 +86,10 @@ test('twenty moves stay readable beside the board with Annotate and Explain line
     await expect(entry).toHaveValue('');
   }
   await page.getByText('Annotate', { exact: true }).click();
-  await page.getByRole('button', { name: /^Explain lines/ }).click();
+  const middle = async (locator: Locator) => { const box = (await locator.boundingBox())!; return box.y + box.height / 2; };
+  const explain = page.getByRole('button', { name: /^Explain lines/ });
+  expect(Math.abs(await middle(page.getByRole('switch', { name: 'Engine' })) - await middle(explain))).toBeLessThanOrEqual(1);
+  await explain.click();
   await expect(page.getByRole('list', { name: 'Reasons' }).getByRole('listitem')).toHaveCount(4);
   const sheet = page.getByRole('list', { name: 'Current moves' });
   expect((await sheet.boundingBox())!.height).toBeGreaterThanOrEqual(120);
