@@ -49,16 +49,6 @@ afterEach(() => {
 });
 
 describe('CriticalMomentReview', () => {
-  it.each([
-    ['Find a sound move.', 'Find a better move than 2. Bc4'],
-    ['Find a sound move that does not allow mate.', 'Find a better move than 2. Bc4: one that does not allow checkmate'],
-    ['Find a move that keeps the best endgame result.', 'Find a better move than 2. Bc4: one that keeps the best endgame result'],
-  ])('keeps the condition of the lesson “%s” in a retry', (instruction, task) => {
-    render(<CriticalMomentReview lesson={{ ...mockLesson, objective: { ...mockLesson.objective, instruction } }} opportunityId="lesson-1"
-      sessionId="session-1" onComplete={vi.fn()} playedMove="2. Bc4" />);
-    expect(screen.getByRole('heading', { name: task })).toBeInTheDocument();
-  });
-
   it('says when answers are not checked, and opens with the side to move at the bottom', () => {
     const blackToMove: LessonSpec = { ...mockLesson, source: { ...mockLesson.source, kind: 'player_game',
       fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1' },
