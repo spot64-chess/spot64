@@ -4,8 +4,8 @@
   position: absolute;
   inset: 0;
   z-index: 20;
-  width: var(--board-squares, calc(100% - 2 * var(--board-frame)));
-  height: var(--board-squares, calc(100% - 2 * var(--board-frame)));
+  width: var(--board-squares, round(down, 100% - 2 * var(--board-frame), 8px));
+  height: var(--board-squares, round(down, 100% - 2 * var(--board-frame), 8px));
   margin: auto;
 }
 .promotion-layer__shade { position: absolute; inset: 0; }
