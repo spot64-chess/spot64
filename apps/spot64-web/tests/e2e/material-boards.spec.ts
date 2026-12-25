@@ -97,6 +97,20 @@ test('Welcome keeps its layout without painting a flat board while the default w
   await expect(drawing).toHaveCSS('background-image', /walnut-maple.avif/);
 });
 
+test('a player with another board and pieces does not fetch the default ones', async ({ page }) => {
+  await prepareToday(page);
+  await page.addInitScript(() => {
+    localStorage.setItem('spot64-piece-set', 'merida');
+    localStorage.setItem('spot64-board-theme', 'granite');
+  });
+  const fetched: string[] = [];
+  page.on('request', request => { fetched.push(new URL(request.url()).pathname); });
+  await page.goto('/analysis');
+  await expect(page.locator('cg-board').first()).toHaveCSS('background-image', /granite/);
+  await expect.poll(() => fetched.filter(path => path.startsWith('/pieces/merida/')).length).toBe(12);
+  expect(fetched.filter(path => path.startsWith('/pieces/cburnett/') || path.includes('walnut-maple'))).toEqual([]);
+});
+
 for (const board of manifest.boards) {
   test(`${board.label} board renders its matte texture within budget`, async ({ page }, testInfo) => {
     // No route mocks here: Playwright disables the HTTP cache once routing is enabled.
