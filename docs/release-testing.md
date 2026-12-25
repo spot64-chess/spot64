@@ -32,7 +32,7 @@ Work in order, and stop at the first step that blocks the rest. A step that need
 
 1. **Download and check.** Download the installer from the release candidate's page and compare its SHA-256 digest with the one shown on that page ([how](getting-started.md#open-an-unsigned-installer-safely)). A tester who received the candidate in the app skips the download but installs the `.deb` by hand on `linux-5090`.
 2. **Install** as the [user guide](user-guide.md#install-on-your-os) describes for your OS. Note every warning the OS shows and whether the guide's steps got you past it.
-3. **First run.** One Spot64 window opens on the **Play** board. Check that **Start game** is available without filling in a form. **Settings → About → Version** shows version `X.Y.Z`. A second launch focuses the same window.
+3. **First run.** One Spot64 window opens, centred, on the **Play** board. Check that **Start game** is available without filling in a form. **Settings → About → Version** shows version `X.Y.Z`. Minimise the window, then launch again; the same window comes forward.
 4. **Play.** Play an untimed game against level 3: take back a pair of moves, use all three hint steps, make a premove while the bot thinks, then resign. Start a timed game, check that both clocks run, and resign it.
 5. **Review.** Both games appear under **Review**, and their analysis finishes. Open one: accuracy, the win-probability graph and your mistakes show, and a lesson retry accepts a correct move.
 6. **Import games** (network). Import 10 games by a Lichess username, then 5 by a Chess.com username. New and duplicate counts are reported, and analysis finishes for every game.
@@ -41,8 +41,8 @@ Work in order, and stop at the first step that blocks the rest. A step that need
 9. **Analysis Board.** Engine lines appear. **Explain lines** gives an explanation, and the position health panel shows both sides.
 10. **Library.** Open a famous game, and import a short repertoire PGN under **Library → Your repertoires** and practise one decision from it.
 11. **Settings.** Change the piece set and the board, turn on move sounds, and choose **Send feedback → Open GitHub issue**: your browser opens the prefilled form. Don't submit it.
-12. **Relaunch.** Quit and reopen Spot64. Games, progress and settings are all still there.
-13. **Logs.** `logs/server.log` in the [data directory](how-it-works.md#desktop-first-run-and-data) contains no tracebacks.
+12. **Relaunch.** Resize and move the window, then quit from the app menu. Reopen Spot64: the window, games, progress and settings are still there. Repeat maximised and full screen.
+13. **Logs.** **Settings → About → Desktop log** opens the log. Check that it contains no tracebacks.
 
 On `linux-5090` only, with Ollama running and the [recommended narrator model](how-it-works.md#the-recommended-narrator-model) installed: turn on optional local wording in **Settings → Downloads → Local explanations**, analyse a new game, and check that its explanations use the model's wording rather than the built-in template.
 
@@ -54,7 +54,7 @@ Also test the upgrade, on an install that is still on Stable (**Get Preview buil
 - `backups/` in the data directory holds a `spot64-*-before-X.Y.Z-*.db` copy.
 - Earlier games and progress are still there, and the bot answers a move.
 
-After promotion, Tom checks the in-app update from the previous Stable release on his Mac, with **Get Preview builds** cleared: **Settings → Downloads → Updates → Check for updates**, then **Restart to update**.
+After promotion, Tom checks the in-app update from the previous Stable release on his Mac, with **Get Preview builds** cleared: **Settings → Downloads → Check for updates** shows an offer without requesting the installer. Choose **Update**, then **Restart to update**. Only the last action may install the verified package. A cancelled download drops the partial response and returns to the offer.
 
 ## Switching channels
 
