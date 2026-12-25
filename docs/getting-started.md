@@ -110,6 +110,9 @@ SPOT64_DATABASE_URL="sqlite:////absolute/path/to/spot64.db" uv run spot64-cli se
 ## Your first session
 
 1. Spot64 opens on the **Play** board. Change **Bot level** if you like, then select **Start game**. Your name is optional: add it in **Settings → You → Your name**.
+
+   ![Play a bot opens on the starting board with Bot level, Start game, Play as and Time control beside it.](../assets/screenshot-play-setup.png)
+
 2. When the game ends, select **Review this game** to open it in **Review**. You can also use **Review → Import games** for a Lichess/Chess.com username or PGN. Let analysis finish, then choose a mistake and retry it.
 3. Open **Train** for a lesson or **Safe or blunder**, or start **Practise this win** from **Review tools (⋯)** in an eligible review. **Your progress**, on Today, shows your accuracy, ratings and patterns; a figure with too little behind it says **Not enough games yet**.
 4. Explore **Library** for repertoires and community packs. Use **Settings → About → Send feedback** to preview a GitHub issue draft; Spot64 sends nothing itself.

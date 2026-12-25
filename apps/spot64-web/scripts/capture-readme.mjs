@@ -2,13 +2,19 @@
 // Stockfish and an empty database, driven by headless Chromium. Each scene writes
 // numbered PNG frames and a frames.json (file and seconds on screen) that
 // scripts/readme-media/make_gifs.py turns into a GIF.
-// Still screenshots for the README and docs are also written at the root of <frames>.
+// Still screenshots for the README and docs are also written at the root of <frames>; copy them to assets/.
 //
-//   node scripts/capture-readme.mjs --base http://127.0.0.1:8011 \
+// From the repository root, build the web app and serve it with a fresh database:
+//   pnpm --dir apps/spot64-web run build
+//   SPOT64_DATABASE_URL="sqlite:////absolute/path/to/new-capture.db" \
+//     uv run --no-sync spot64-cli serve --no-browser --port 8411
+//
+// From apps/spot64-web (with Playwright Chromium installed):
+//   pnpm exec node scripts/capture-readme.mjs --base http://127.0.0.1:8411 \
 //     --pgn ../../scripts/readme-media/john-janowski.pgn --side black \
 //     --move "16... Rxc6" --out <frames>
 //
-// Run it from apps/spot64-web. john-janowski.pgn is game 31 of Edward Lasker's "Chess
+// john-janowski.pgn is game 31 of Edward Lasker's "Chess
 // Strategy" (second edition, translated by J. du Mont, 1915) as the annotated corpus
 // parsed it: key lasker_chess_strategy-31, source settings in
 // scripts/annotated-corpus.toml. The name "John" is as the parser read it; the event and
@@ -17,7 +23,7 @@
 // The game is a real game given as PGN; --move is the owner's move that the review marks
 // as a key moment, as the review's move list labels it. Nothing is mocked: every screen
 // comes from the server.
-import { chromium } from '@playwright/test';
+import { chromium, expect } from '@playwright/test';
 import { Chess } from 'chess.js';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
@@ -42,28 +48,31 @@ if (!san) throw new Error(`--move ${args.move} is not like "16... Rxc6"`);
 const game = new Chess();
 game.loadPgn(pgn);
 const ply = (Number(number) - 1) * 2 + (dots === '...' ? 2 : 1);
-const history = game.history();
-if (history[ply - 1] !== san) throw new Error(`ply ${ply} of the game is ${history[ply - 1]}, not ${san}`);
+const history = game.history({ verbose: true });
+const mistakeMove = history[ply - 1];
+if (mistakeMove?.san !== san) throw new Error(`ply ${ply} of the game is ${mistakeMove?.san}, not ${san}`);
 const { White: white, Black: black } = game.getHeaders();
-const before = new Chess();
-for (const move of history.slice(0, ply - 1)) before.move(move);
-const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
+const approach = history.slice(Math.max(0, ply - 3), ply - 1);
+const startingFen = (approach[0] ?? mistakeMove).before;
+const desktop = { width: 1280, height: 900 };
 const browser = await chromium.launch();
-const context = await browser.newContext({
-  viewport: { width: 1440, height: 1000 }, colorScheme: 'dark', reducedMotion: 'reduce',
-});
+const context = await browser.newContext({ viewport: desktop, colorScheme: 'dark', reducedMotion: 'reduce' });
 const page = await context.newPage();
 page.setDefaultTimeout(120_000);
 
-function scene(name) {
+async function picture(path, options) {
+  await page.mouse.move(0, 0);
+  await page.locator('html:not([data-pending-board-texture])').waitFor({ state: 'attached' });
+  await page.screenshot({ path: `${args.out}/${path}`, animations: 'disabled', ...options });
+}
+
+async function scene(name, options) {
   const frames = [];
+  await mkdir(`${args.out}/${name}`, { recursive: true });
   return {
     async frame(seconds) {
       const file = `${String(frames.length + 1).padStart(2, '0')}.png`;
-      await mkdir(`${args.out}/${name}`, { recursive: true });
-      await page.waitForTimeout(300);
-      await page.screenshot({ path: `${args.out}/${name}/${file}` });
+      await picture(`${name}/${file}`, options);
       frames.push({ file, seconds });
     },
     async done() {
@@ -72,116 +81,114 @@ function scene(name) {
   };
 }
 
-const main = () => page.locator('main');
+const main = page.getByRole('main');
+const button = (name, area = page) => area.getByRole('button', { name, exact: true });
+const navigate = name => button(name, page.getByRole('navigation', { name: 'Main navigation' })).click();
 const top = () => page.evaluate(() => window.scrollTo(0, 0));
-// Scroll so that the element starts a little below the top of the window.
-const toTop = locator => locator.evaluate(element => {
-  element.scrollIntoView({ block: 'start' });
-  window.scrollBy(0, -24);
-});
+const reveal = locator => locator.evaluate(element => element.scrollIntoView({ block: 'start', inline: 'nearest' }));
 
 async function capture() {
   await page.goto(args.base);
-  await page.getByRole('button', { name: 'Start game' }).waitFor();
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'Edit name' }).click();
-  await page.getByRole('textbox', { name: 'Display name' }).fill('Demo player');
-  await page.getByRole('region', { name: 'Display name' }).getByRole('button', { name: 'Save', exact: true }).click();
-  await page.getByText('Display name saved.').waitFor();
+  await expect(button('Start game')).toBeEnabled({ timeout: 120_000 });
+  await picture('screenshot-play-setup.png');
 
-  // Scene 1: focus on the PGN form, not the unrelated online service names.
-  // The narrower viewport puts the two import forms on separate rows.
-  const importing = scene('import');
-  await page.setViewportSize({ width: 900, height: 640 });
-  await page.goto(`${args.base}/import`);
-  const pgnForm = page.getByRole('region', { name: 'Import your game' });
-  await page.getByLabel('Your side').selectOption({ label: args.side === 'white' ? 'White' : 'Black' });
-  await page.getByLabel('PGN game text').fill(pgn);
-  await toTop(pgnForm);
-  await importing.frame(3);
-  await page.getByRole('button', { name: 'Import PGN', exact: true }).click();
-  await page.waitForFunction(
-    () => /Explore analysis board/.test(document.querySelector('main').innerText)
-      && !/Analyzing game|Importing\.\.\./.test(document.querySelector('main').innerText),
-    null, { timeout: 600_000, polling: 500 },
-  );
-  await toTop(page.getByLabel('PGN game text'));
-  await importing.frame(2);
-  await page.goto(`${args.base}/games`);
-  const gameLink = main().getByRole('button', { name: `${white} vs ${black}`, exact: true });
-  await gameLink.waitFor();
+  // Open Import games from Review. Frame only the PGN form, not the online form.
+  await navigate('Review');
+  await main.getByRole('link', { name: 'Import games', exact: true }).click();
+  const pgnForm = main.getByRole('region', { name: 'Import your game' });
+  await pgnForm.getByLabel('Your side').selectOption(args.side);
+  await pgnForm.getByLabel('PGN game text').fill(pgn);
+  await top();
+  const form = await pgnForm.boundingBox();
+  const importing = await scene('import', {
+    clip: { x: Math.floor(form.x) - 8, y: Math.floor(form.y) - 8, width: Math.ceil(form.width) + 16, height: 736 },
+  });
+  await importing.frame(4);
+  await button('Import PGN', pgnForm).click();
+  await button('Explore analysis board', pgnForm).waitFor({ timeout: 600_000 });
   await importing.frame(3);
   await importing.done();
 
-  // Scene 2: the turning point: the move on the board and the graph, then its key
-  // moment, then a retry of the moment.
-  const turning = scene('turning-point');
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await gameLink.click();
-  await page.getByRole('heading', { name: 'Your mistakes' }).waitFor();
-  await page.getByTestId(`review-key-moment-${ply}`).getByRole('radio').check();
-  await page.getByTestId('mistake').waitFor();
+  // Replay the mistake's example line and then retry from the same board.
+  await navigate('Review');
+  await button(`${white} vs ${black}`, main).click();
+  const mistakes = main.getByRole('region', { name: 'Your mistakes' });
+  await mistakes.getByTestId(`review-key-moment-${ply}`).getByRole('radio').check();
+  const mistake = mistakes.getByTestId('mistake');
+  const playLine = button('Play the line', mistake);
+  await playLine.waitFor();
   await top();
-  await turning.frame(3);
-  // The probability graph is already visible alongside the board on desktop.
-  const mistakes = page.getByRole('region', { name: 'Your mistakes' });
+  const turning = await scene('turning-point');
   await turning.frame(5);
-  await page.screenshot({ path: `${args.out}/screenshot-game-review.png` });
-  await mistakes.getByRole('button', { name: 'Retry', exact: true }).click();
-  const retry = mistakes.getByRole('region', { name: /^Retry \d/ });
-  await retry.waitFor();
-  await page.waitForLoadState('networkidle');
-  await top();
+  await picture('screenshot-game-review.png');
+  await playLine.click();
+  await button('Return to position', mistake).waitFor();
+  const nextMove = button('Next move', mistake);
+  if (await nextMove.isEnabled()) await nextMove.click();
+  await turning.frame(4);
+  await button('Return to position', mistake).click();
+  await button('Retry', mistakes).click();
+  await button('Show answer', mistakes.getByRole('region', { name: /^Retry \d/ })).waitFor();
   await turning.frame(4);
   await turning.done();
 
   // Scene 3: the position before that move on the Analysis board, its engine lines and
   // their explanation; selecting a claim highlights the moves it cites.
-  const board = scene('analysis-board');
-  await page.goto(`${args.base}/analysis`);
+  const board = await scene('analysis-board');
+  await navigate('Review');
+  await main.getByRole('link', { name: 'Analyse a position', exact: true }).click();
   // Let the initial position's search release the engine before validating the FEN.
   const lines = page.getByTestId('multipv-lines');
-  await lines.getByRole('button', { name: 'Explain lines' }).waitFor();
-  await page.getByRole('button', { name: 'Analysis tools', exact: true }).click();
+  const explain = button('Explain lines', lines);
+  await explain.waitFor();
+  await button('Analysis tools').click();
   await page.getByRole('menuitem', { name: 'Load position', exact: true }).click();
-  await page.getByPlaceholder('Paste FEN here').fill(before.fen());
-  await page.getByRole('button', { name: 'Load FEN' }).click();
-  await page.getByText(`New position. ${before.turn() === 'w' ? 'White' : 'Black'} to move.`, { exact: true }).waitFor({ state: 'attached' });
-  await lines.getByRole('button', { name: 'Explain lines' }).waitFor();
+  await page.getByPlaceholder('Paste FEN here').fill(startingFen);
+  await button('Load FEN').click();
+  const sideToMove = startingFen.split(' ')[1] === 'w' ? 'White' : 'Black';
+  await page.getByText(`New position. ${sideToMove} to move.`, { exact: true }).waitFor({ state: 'attached' });
+  const entry = main.getByRole('textbox', { name: /Move/ }).first();
+  for (const move of approach) {
+    await explain.waitFor();
+    await entry.fill(move.san);
+    await entry.press('Enter');
+    const [, side, , , , fullMove] = move.before.split(' ');
+    const label = `${fullMove}${side === 'w' ? '.' : '...'} ${move.san}`;
+    await main.getByText(`After ${label}.`).first().waitFor({ state: 'attached' });
+  }
+  await explain.waitFor();
   await top();
   await board.frame(3);
-  await page.screenshot({ path: `${args.out}/screenshot-analysis-board.png` });
-  // The engine pane is already visible alongside the board on desktop.
-  await lines.getByRole('button', { name: 'Explain lines' }).click();
-  const claims = page.getByRole('list', { name: 'Explanation claims' });
-  await claims.waitFor({ timeout: 300_000 });
-  await claims.scrollIntoViewIfNeeded();
-  await board.frame(4);
-  // Each claim is selected by its line label, "Line N · <first move>: Preview line".
-  const claim = claims.getByRole('button', { name: new RegExp(`^Line \\d+ · ${escape(san)}: Preview line$`) }).first();
+  await picture('screenshot-analysis-board.png');
+  await explain.click();
+  const reasons = lines.getByRole('list', { name: 'Reasons', exact: true });
+  const claim = reasons.getByRole('button', { name: /: Preview line$/ }).first();
+  await claim.waitFor({ timeout: 300_000 });
+  await reveal(reasons);
+  await top();
+  await board.frame(5);
   await claim.click();
-  await claim.scrollIntoViewIfNeeded();
-  await board.frame(4);
-  // Keep the selected claim pinned rather than hover a different claim as the pane scrolls.
   await page.mouse.move(0, 0);
-  await lines.locator('[data-cited="true"]').first().scrollIntoViewIfNeeded();
-  await board.frame(3);
+  await reveal(lines.locator('[data-cited="true"]').first());
+  await top();
+  await board.frame(5);
   await board.done();
-  // The two-column desktop layout has room for all the individual meter segments.
-  await page.setViewportSize({ width: 1200, height: 1000 });
-  await page.getByRole('button', { name: 'Analysis tools', exact: true }).click();
+  await claim.click();
+
+  await button('Analysis tools').click();
   await page.getByRole('menuitem', { name: 'Position health', exact: true }).click();
   const health = page.getByRole('dialog', { name: 'Position health' });
-  await health.getByRole('button', { name: 'Show factors' }).click();
+  await button('Show factors', health).click();
   await health.getByRole('table').waitFor();
-  await health.screenshot({ path: `${args.out}/position-health.png` });
-  await page.setViewportSize({ width: 1440, height: 1000 });
+  await health.screenshot({ path: `${args.out}/position-health.png`, animations: 'disabled' });
+  await button('Close dialog', health).click();
 
-  // Still images of the learner's next moves and an ordinary live game.
-  await page.goto(args.base);
-  await page.getByRole('link', { name: 'See more' }).waitFor();
-  await page.screenshot({ path: `${args.out}/screenshot-today.png` });
-  await page.goto(`${args.base}/play`);
+  // Capture Today before starting a new game so it shows the imported review.
+  await navigate('Today');
+  await main.getByRole('link', { name: 'See more' }).waitFor();
+  await picture('screenshot-today.png', { clip: { x: 0, y: 0, width: desktop.width, height: 580 } });
+  await page.setViewportSize({ width: 1600, height: 940 });
+  await navigate('Play');
   await page.getByTestId('player-color-select').selectOption('white');
   await page.getByTestId('bot-level-select').selectOption('1');
   await page.getByTestId('start-btn').click();
@@ -192,23 +199,23 @@ async function capture() {
   await page.mouse.click(bounds.x + 4.5 * square, bounds.y + 6.5 * square); // e2
   await page.mouse.click(bounds.x + 4.5 * square, bounds.y + 4.5 * square); // e4
   await page.getByText(/Black played .* White to move/).first().waitFor({ state: 'attached' });
-  const tools = page.getByRole('button', { name: 'Tools', exact: true });
+  const tools = button('Tools');
   await tools.click();
-  const playHealth = page.getByRole('region', { name: 'Position meters' });
+  const playHealth = main.getByRole('region', { name: 'Position meters' });
   await playHealth.getByRole('table').waitFor();
-  await toTop(playHealth);
-  await page.screenshot({ path: `${args.out}/play-health-meters.png` });
-  await tools.click();
-  const hint = page.getByRole('button', { name: 'Hint', exact: true });
-  for (let step = 1; step <= 3; step += 1) await hint.click();
-  await page.getByRole('button', { name: /^Show line for / }).first().waitFor();
+  await reveal(playHealth);
   await top();
-  await page.screenshot({ path: `${args.out}/screenshot-play.png` });
+  await picture('play-health-meters.png');
+  await tools.click();
 
-  await page.goto(`${args.base}/settings`);
-  await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
-  await page.getByRole('region', { name: 'Puzzle library' }).getByText(/installed|add puzzles/).waitFor();
-  await page.screenshot({ path: `${args.out}/screenshot-settings.png`, fullPage: true });
+  const hint = button('Hint');
+  await hint.click();
+  await expect(hint).toBeEnabled({ timeout: 60_000 });
+  await hint.click();
+  await button('Close hints').waitFor();
+  await expect(hint).toBeEnabled({ timeout: 60_000 });
+  await top();
+  await picture('screenshot-play.png');
 }
 
 try {

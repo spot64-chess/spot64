@@ -104,9 +104,7 @@ Open **Tools** beside the board. On a wide window it covers the moves without hi
 
 Hints and checks can rule out good-move credit and bot results, even after cancelling or reloading. Move checks need a connection. If the board changes or the check expires, ask again.
 
-The picture shows the meter readings. You now open them from **Tools**.
-
-![Position meters during play show You and Opponent columns, category readings and the options to show or count them.](../assets/play-health-meters.png)
+![Play with Tools open, showing the Position meters and their options beside the board.](../assets/play-health-meters.png)
 
 ### Return to a game or start another
 
@@ -169,9 +167,9 @@ Select a suggested move to see the line up to it. Positive scores favour White. 
 
 Play a different move from an earlier position to add a variation. Under **Annotate**, add symbols or comments. **Promote** makes a variation the main line. **Delete** removes a move and its continuation. **Show win graph** plots scored positions. **Download game (PGN)** saves your variations too. See [when your analysis is cleared](#what-stays-on-your-computer).
 
-Open **Position health** in **Analysis tools** to see where each side stands. You can turn it off for Review and Analysis in [Board settings](#board-appearance).
+Open **Position health** in **Analysis tools**, then choose **Show factors** to compare each side. You can turn it off for Review and Analysis in [Board settings](#board-appearance).
 
-![The Position health panel on the Analysis board compares White and Black with labelled, segmented health meters.](../assets/position-health.png)
+![Position health with factors expanded: White and Black have separate meters for king safety, material and other factors.](../assets/position-health.png)
 
 Choose **Analysis tools → Choose variant** to open a board with different rules. You keep your moves on the **Standard** board. The other boards start again when you reopen them. In Crazyhouse, choose a piece under **Pieces in hand**, then choose where to drop it. In Three-check, look for **Checks to win**. Use **Legal moves** for choices, including drops. Suggested moves need an engine that supports the variant. You can still play through the moves without one. Imported variant games appear in **Your games**.
 
