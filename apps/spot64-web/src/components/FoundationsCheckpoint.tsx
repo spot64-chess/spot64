@@ -135,7 +135,7 @@ function CheckpointBoard({ position, total, busy, error, feedback, onNext, finis
       {position.accepted.some(move => move.move !== played) && <div className="study-next" role="group" aria-label="Moves to show on the board">
         <Button aria-pressed={first === played} onClick={() => setPreview(played)}>Show your move</Button>
         {position.accepted.filter(move => move.move !== played).map(move => <Button key={move.move}
-          aria-pressed={preview === move.move} onClick={() => setPreview(move.move)}>Show {move.san}</Button>)}
+          aria-pressed={preview === move.move || better?.move === move.move} onClick={() => setPreview(move.move)}>Show {move.san}</Button>)}
       </div>}
       <div className="study-next"><Button variant="primary" onClick={onNext}>{finished ? 'See result' : 'Next position'}</Button></div>
     </div>}
