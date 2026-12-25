@@ -243,7 +243,7 @@ describe('App', () => {
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('button', { name: 'Puzzles' }));
     expect(window.location.pathname).toBe('/puzzles');
     expect(await screen.findByRole('heading', { name: 'Puzzles' })).toBeInTheDocument();
-    expect(await screen.findByText('Get puzzles', { selector: 'summary' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Get the desktop app' })).toBeVisible();
   });
 
   it('only resumes active puzzles when a stored identity opens the deep link', async () => {
