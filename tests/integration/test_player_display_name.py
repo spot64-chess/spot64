@@ -60,13 +60,32 @@ def test_invalid_names_rejected_at_creation_and_rename(client: TestClient, name:
     assert client.get(path, headers=headers).json()["display_name"] == "Original"
 
 
-def test_legacy_unnamed_player_can_set_a_name(client: TestClient) -> None:
+def test_unnamed_player_can_set_and_clear_a_name(client: TestClient) -> None:
     response = client.post("/v1/players", json={"id": "unnamed"})
     assert response.status_code == 200
     headers = {"Authorization": f"Bearer {response.json()['access_token']}"}
     path = "/v1/players/unnamed/profile"
     assert client.get(path, headers=headers).json()["display_name"] is None
-    assert client.patch(path, json={"display_name": None}, headers=headers).status_code == 422
     renamed = client.patch(path, json={"display_name": "Named"}, headers=headers)
     assert renamed.status_code == 200
     assert renamed.json()["display_name"] == "Named"
+    cleared = client.patch(path, json={"display_name": None}, headers=headers)
+    assert cleared.status_code == 200
+    assert cleared.json()["display_name"] is None
+    assert client.get(path, headers=headers).json() == cleared.json()
+
+
+def test_registration_retry_requires_the_same_key(client: TestClient) -> None:
+    payload = {"id": "nameless", "display_name": None}
+    original_key = {"Authorization": "Bearer " + "a" * 64}
+    different_key = {"Authorization": "Bearer " + "b" * 64}
+    assert client.post("/v1/players", json=payload, headers=original_key).status_code == 200
+    assert client.post("/v1/players", json=payload, headers=different_key).status_code == 409
+    assert client.post("/v1/players", json=payload).status_code == 409
+
+    replay = client.post("/v1/players", json=payload, headers=original_key)
+    assert replay.status_code == 200
+    bearer = {"Authorization": f"Bearer {replay.json()['access_token']}"}
+    profile = client.get("/v1/players/nameless/profile", headers=bearer)
+    assert profile.status_code == 200
+    assert profile.json()["display_name"] is None

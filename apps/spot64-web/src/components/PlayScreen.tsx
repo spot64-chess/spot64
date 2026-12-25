@@ -1433,12 +1433,15 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
       {!session && !resuming && !refreshSessionId && (setupReady ?
         <Panel className="player-setup" title="Your bot">
           {selectedBot ? <OpponentCard bot={selectedBot} total={bots.length} /> : null}
-          <label>Bot level
-            <select data-testid="bot-level-select" value={botLevel} disabled={!playerId || !botChoiceReady || botChoicePending}
-              onChange={event => void chooseBotLevel(event.target.value)}>
-              {bots.map(bot => <option key={bot.level} value={String(bot.level)}>{bot.level}. {bot.name}</option>)}
-            </select>
-          </label>
+          <div className="player-setup__launch">
+            <label>Bot level
+              <select data-testid="bot-level-select" value={botLevel} disabled={!playerId || !botChoiceReady || botChoicePending}
+                onChange={event => void chooseBotLevel(event.target.value)}>
+                {bots.map(bot => <option key={bot.level} value={String(bot.level)}>{bot.level}. {bot.name}</option>)}
+              </select>
+            </label>
+            <Button variant="primary" onClick={startGame} disabled={awaitingPlayer || !playerId || !botChoiceReady || botChoicePending || startingGame} data-testid="start-btn">Start game</Button>
+          </div>
           {botChoiceError ? <div role="alert"><p>{botChoiceError}</p><Button onClick={() => setBotChoiceRequest(value => value + 1)}>Get your bot level</Button></div> : null}
           <div className="player-setup__pair">
           <label>Play as
@@ -1463,7 +1466,6 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
             />
             Coach mode
           </label>
-          <Button variant="primary" onClick={startGame} disabled={awaitingPlayer || !playerId || !botChoiceReady || botChoicePending || startingGame} data-testid="start-btn">Start game</Button>
           {(botChoicePending || (!botChoiceReady && botChoiceError === null)) && <LoadingLine>{botChoicePending ? 'Keeping your bot level…' : 'Getting your bot ready…'}</LoadingLine>}
         </Panel> : <LoadingLine>Getting your bot ready…</LoadingLine>
       )}

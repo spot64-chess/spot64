@@ -74,8 +74,10 @@ def _repeat_registration(
     player: Player, token: str | None, session: Session
 ) -> PlayerCreateResponse:
     credential = session.get(PlayerCredential, player.id) if token is not None else None
-    if token is None or credential is None or not compare_digest(
-        credential.token_hash, player_token_hash(token)
+    if (
+        token is None
+        or credential is None
+        or not compare_digest(credential.token_hash, player_token_hash(token))
     ):
         raise HTTPException(status_code=409, detail="Player already exists")
     return PlayerCreateResponse(id=player.id, preferences=player.preferences, access_token=token)
@@ -92,7 +94,8 @@ def create_player(
         key = require_bearer_token(request)
         if not re.fullmatch(r"[0-9a-f]{64}", key):
             raise HTTPException(status_code=400, detail="Invalid registration key")
-        registration_token = sha256(f"spot64-registration:{key}:{player_in.id}".encode()).hexdigest()
+        registration_material = f"spot64-registration:{key}:{player_in.id}"
+        registration_token = sha256(registration_material.encode()).hexdigest()
 
     existing = session.get(Player, player_in.id)
     if existing:

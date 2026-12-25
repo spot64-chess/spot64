@@ -29,7 +29,7 @@ test('two first-launch tabs reuse the player even when a registration answer is 
   await context.unroute('**/v1/players');
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('button', { name: 'Start game' })).toBeEnabled();
-  await expect(second.getByRole('heading', { name: 'Analysis Board' })).toBeVisible();
+  await expect(second.getByRole('heading', { name: 'Analysis board' })).toBeVisible();
   expect(ids).toHaveLength(2);
   expect(new Set(ids).size).toBe(1);
   const active = await page.evaluate(() => {
@@ -126,7 +126,8 @@ const PAGES: { name: string; path: (data: Seed) => string; shown: string }[] = [
   { name: 'opening explorer', path: () => '/explorer', shown: '.family-list button' },
 ];
 
-for (const [size, viewport] of [['desktop', { width: 1200, height: 792 }], ['phone', { width: 390, height: 844 }]] as const) {
+const stillViewports = [['desktop', { width: 1200, height: 792 }], ['phone', { width: 390, height: 844 }]] as const;
+for (const [size, viewport] of [...stillViewports, ['small phone', { width: 320, height: 640 }]] as const) {
   test(`first launch stays still on a ${size}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     const registration = Promise.withResolvers<void>();
@@ -142,6 +143,12 @@ for (const [size, viewport] of [['desktop', { width: 1200, height: 792 }], ['pho
       await expect(start).toBeDisabled();
       const boardAtOpen = await board.boundingBox();
       const startAtOpen = await start.boundingBox();
+      if (size !== 'desktop') {
+        const nav = (await page.getByRole('navigation', { name: 'Main navigation' }).boundingBox())!;
+        for (const target of [boardAtOpen, startAtOpen, await page.getByLabel('Bot level').boundingBox()]) {
+          expect(target!.y + target!.height).toBeLessThanOrEqual(nav.y);
+        }
+      }
       registration.resolve();
       await expect(start).toBeEnabled();
       expect(await board.boundingBox()).toEqual(boardAtOpen);
@@ -150,7 +157,9 @@ for (const [size, viewport] of [['desktop', { width: 1200, height: 792 }], ['pho
       registration.resolve();
     }
   });
+}
 
+for (const [size, viewport] of stillViewports) {
   for (const target of PAGES) {
     test(`${target.name} stays still on a ${size}`, async ({ browser, baseURL }) => {
       const context = await browser.newContext({ baseURL, viewport, hasTouch: size === 'phone', serviceWorkers: 'block', reducedMotion: 'reduce' });

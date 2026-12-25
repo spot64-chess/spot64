@@ -76,6 +76,7 @@ for (const viewport of [{ width: 844, height: 390 }, { width: 1280, height: 480 
 }
 
 test('System appearance follows the device until explicitly overridden', async ({ page }) => {
+  await prepareToday(page);
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/settings');
   await expect(page.getByRole('radio', { name: 'System', exact: true })).toBeChecked();

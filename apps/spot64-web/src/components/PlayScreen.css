@@ -159,7 +159,11 @@
 .play-opponent__ladder { display: flex; gap: var(--space-1); margin-top: var(--space-3); }
 .play-opponent__ladder span { flex: 1 1 0; height: 6px; border-radius: var(--radius); background: var(--line); }
 .play-opponent__ladder span[data-on] { background: var(--accent); }
-.play-setup .player-setup > .btn--primary { min-height: var(--control); font-size: var(--type-body); }
+.player-setup__launch { display: grid; gap: var(--space-3); align-items: end; }
+.player-setup__launch > button { min-height: var(--control); font-size: var(--type-body); }
+.app-shell[data-viewport='phone'] .working-screen > .play-setup { gap: var(--space-2); }
+.app-shell[data-viewport='phone'] .player-setup > .play-opponent { display: none; }
+.app-shell[data-viewport='phone'] .player-setup__launch { grid-template-columns: minmax(0, 1fr) auto; }
 
 @media (min-width: 960px) {
   /* The board leaves room for its bar and its line of state (96 px, so the column ends inside the window). The table ends with the bar. */
