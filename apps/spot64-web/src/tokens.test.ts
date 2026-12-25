@@ -91,6 +91,9 @@ it('the number, mark and star inside the selected move have the foreground of th
 
 
 const boardStyles = new Set(['pieces.css', 'components/Board.css', 'components/BoardPicture.css', 'components/boardMaterials.generated.css']);
+/** The board's wood and brass. The win graph shares its colours, not its textures. */
+const boardMaterial = /var\(--(?:walnut|oak|ivory|brass|graph|tex|wood|frame)(?:-|\))/;
+const boardTexture = /var\(--(?:tex|wood|frame)-/;
 const boardShadows = new Set([
   '.coach-board > .coach-board__frame', '.coach-board cg-container',
   '.coach-board cg-board square.last-move,\n.coach-board cg-board square.selected,\n.coach-board cg-board square.check',
@@ -162,6 +165,7 @@ it.each(stylesheets)('%s keeps colour, materials, shadow and spacing in their ro
       const figurine = name === 'components/Figurine.css' && property === '--figurine' && /^url\('\/pieces\/figurines\/[KQRBNP]\.svg'\)$/.test(value);
       const colour = colourLiteral.test(value) || (property !== 'grid-area' && hasNamedColour(value));
       if ((!board && name !== 'tokens.css' && colour)
+        || (!board && name !== 'tokens.css' && (name === 'components/EvaluationGraph.css' ? boardTexture : boardMaterial).test(value))
         || (!board && name !== 'tokens.css' && !figurine && /(?:gradient|url)\(/.test(value))
         || (property === 'box-shadow' && value !== 'none' && value !== 'var(--shadow)' && !(board && boardShadows.has(selector)))
         || (/^(?:margin|padding|(?:row-|column-)?gap)(?:-|$)/.test(property) && !fittedSpacing.has(selector)
