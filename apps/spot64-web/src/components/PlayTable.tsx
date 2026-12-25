@@ -176,13 +176,12 @@ export function MoveSteps({ count, current, onSelect }: { count: number; current
 }
 
 /** The end of the game: the score between the kings. The king that lost lies on the felt. */
-export function ResultBoard({ score, player, moves }: { score: string; player: Side; moves: number }) {
+export function ResultBoard({ score, player }: { score: string; player: Side }) {
   const winner = score === '1-0' ? 'white' : score === '0-1' ? 'black' : null;
   const king = (side: Side) => <span data-fallen={(winner !== null && winner !== side) || undefined} className="play-result__king">
     <PieceIcon color={side} piece="k" /></span>;
   return <>
-    {score !== '*' ? <p className="play-result__outcome">{winner === null ? 'Drawn game' : winner === player ? 'You won' : 'You lost'}
-      {moves > 0 ? ` · ${moves} ${moves === 1 ? 'move' : 'moves'}` : null}</p> : null}
+    {score !== '*' ? <p className="play-result__outcome">{winner === null ? 'Draw' : winner === player ? 'You win' : 'You lose'}</p> : null}
     <div className="play-result__score" aria-hidden="true">
       {king('white')}<span>{score.replaceAll('1/2', '½').replace('-', '–')}</span>{king('black')}
     </div>
@@ -195,14 +194,13 @@ const SHORTCUTS: [string[], string][] = [
 const LETTER_SHORTCUTS: [string[], string][] = [[['/'], 'Go to the move field'], [['F'], 'Flip the board']];
 export function KeyboardHelp({ letters, onLettersChange }: { letters: boolean; onLettersChange: (on: boolean) => void }) {
   return <details className="play-keys">
-    <summary>Keyboard and draws</summary>
+    <summary>Keyboard</summary>
     <dl>{[...SHORTCUTS, ...(letters ? LETTER_SHORTCUTS : [])].map(([keys, action]) => <div key={action}>
       <dt>{keys.map(key => <kbd key={key}>{key}</kbd>)}</dt><dd>{action}</dd>
     </div>)}</dl>
     <label><input type="checkbox" checked={letters} onChange={event => onLettersChange(event.target.checked)} />
       Single-key shortcuts</label>
-    <p>Type a move such as e4, Nf3, O-O or e2e4, then press Enter. Check signs are optional.</p>
-    <p>Spot64 ends a drawn game by itself: stalemate, too few pieces to mate, a fivefold repetition, or 75 moves without a capture or a pawn move. The bot takes no draw offers.</p>
+    <p>Type a move, such as e4, Nf3 or O-O, then press Enter.</p>
   </details>;
 }
 
@@ -229,7 +227,6 @@ export function OpponentCard({ bot, total }: { bot: BotRead; total: number }) {
     <div>
       <p className="play-opponent__level">Level {bot.level} of {total}</p>
       <p className="play-opponent__name">{bot.name}</p>
-      <p>{bot.description}</p>
       <div className="play-opponent__ladder" aria-hidden="true">
         {Array.from({ length: total }, (_, index) => <span key={index} data-on={index < bot.level || undefined} />)}
       </div>
