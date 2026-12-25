@@ -91,6 +91,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- Text comes in four sizes that say what it is for: title, heading, body and note. Explanations of your mistakes and engine lines are larger, help and caveats are smaller, and the small capitals above page titles are gone ([UI standard](docs/ui-standard.md#text-sizes)).
 - The [roadmap](docs/ROADMAP.md) marks the recurring-weakness report as done: **Profile** shows how often each kind of mistake happens per 100 of your moves. Lessons that say why a move fails move up to wave 2.
 - The [roadmap](docs/ROADMAP.md) is now version 4. It adds lessons that say in plain words why a move fails, ahead of the other work in wave 3, and the narrator benchmark will also report how often an explanation helps a player.
 - The [roadmap](docs/ROADMAP.md) is now version 3, revised after an outside review: error rates in your games, the mastery map and blind transfer tests come sooner, and bulk import, external plugins and the stable local API come later. It gains four features: an independent blind review of diagnoses, clearer diagnosis names and coverage, exact endgame mistakes, and a signed Windows installer.

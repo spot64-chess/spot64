@@ -21,8 +21,7 @@ const FONTS: [token: string, sample: string][] = [
   ['--mono', '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6  +0.32'],
 ];
 const TYPE: [token: string, family: string][] = [
-  ['--type-title', '--heading'], ['--type-h2', '--heading'], ['--type-h3', '--heading'], ['--type-h4', '--heading'],
-  ['--type-body', '--sans'], ['--type-small', '--sans'], ['--type-label', '--sans'],
+  ['--type-title', '--heading'], ['--type-heading', '--heading'], ['--type-body', '--sans'], ['--type-note', '--sans'],
 ];
 const SHADOWS = ['--shadow-sm', '--shadow', '--shadow-lg'];
 const RADII = ['--radius-none', '--radius-sm', '--radius-md', '--radius-panel', '--radius-dialog', '--radius-round'];
@@ -91,7 +90,7 @@ export function StyleGuideScreen() {
 
       <Panel title="Type">
         {FONTS.map(([token, sample]) => (
-          <div key={token} className="style-guide__line"><code>{token}</code><span style={{ fontFamily: `var(${token})`, fontSize: 'var(--type-h3)' }}>{sample}</span></div>
+          <div key={token} className="style-guide__line"><code>{token}</code><span style={{ fontFamily: `var(${token})`, fontSize: 'var(--type-heading)' }}>{sample}</span></div>
         ))}
         {TYPE.map(([token, family]) => (
           <div key={token} className="style-guide__line"><code>{token}</code><span style={{ fontFamily: `var(${family})`, fontSize: `var(${token})`, fontWeight: family === '--heading' ? 700 : 400, fontVariantNumeric: 'lining-nums' }}>The knight on f5 rules the board 0123</span></div>

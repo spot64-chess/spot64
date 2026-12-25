@@ -13,7 +13,7 @@
 .habit-target { border-top: 1px solid var(--line); padding-top: var(--space-4); margin-top: var(--space-4); }
 .habit-target details { margin-block: var(--space-4); }
 .habit-target summary { min-height: 44px; padding-block: var(--space-2); cursor: pointer; }
-.habit-target pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--type-small); }
+.habit-target pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--type-body); }
 @media (max-width: 767px) {
   .habit-panels { grid-template-columns: minmax(0, 1fr); }
   .habit-daily form { align-items: stretch; }

@@ -16,6 +16,22 @@ Every screen of the web client follows these rules, and so does the desktop app,
 - Show the few numbers that matter on the screen. Counting rules, samples, intervals, thresholds and limits go behind a closed **How this works** disclosure: `Rules` in `src/components/Study.tsx`. Give it a more specific title when one fits, such as **How this is counted**.
 - Missing data says so ("Not enough games yet"), never shows as zero ([rule 5](../CONTRIBUTING.md#saved-data-and-migrations)).
 
+## Text sizes
+
+There are four, as tokens in `src/tokens.css`. The size says what a text is for:
+
+| Token | Size | For |
+|---|---|---|
+| `--type-title` | 32 px | The page's title, and the one number or clock a screen is about |
+| `--type-heading` | 22 px | A panel's heading, and a lesson's task |
+| `--type-body` | 16 px | What the player reads to play or to understand a move, subheadings, buttons and fields |
+| `--type-note` | 13 px | Help, status lines, caveats, field labels and table headings |
+
+- Nothing a player must read is a note, such as an error or a mistake's explanation. A caveat is never as large as the content it belongs to.
+- Moves follow **Settings → Moves and notation → Notation size**, which starts at body size.
+- Titles, headings and subheadings use `--heading`, other text `--sans`, and FEN, PGN and code `--mono`.
+- No small capitals above a title. If such a line says something, it is a note.
+
 ## Errors
 
 - Show every error with `ErrorNotice` or `errorNotice(error, action)` from `src/components/ErrorNotice.tsx`. Its words come from `errorWords` in `src/errorWords.ts`: what failed and what to do next ("Couldn't load the famous games. Check your connection and try again."), with the raw text under **Details**.
@@ -65,7 +81,8 @@ A new page or a page you rework uses these instead of its own grid. Review asks 
 | `spot64-ui/no-code-words` (oxlint) | A code spelled as words outside `src/labels.ts` | `pnpm lint`; CI's web job |
 | `spot64-ui/no-raw-errors` (oxlint) | Raw error text shown from client code in `src/` | `pnpm lint`; CI's web job |
 | Board mark contrast (`apps/spot64-web/src/boardMarkContrast.test.ts`) | A mark ring below 3:1 against a square of any board, in light or dark, or a mark drawn without both rings | `pnpm test`; CI's web job |
-| UI layout checks (`apps/spot64-web/tests/design/layout.ts`) | A label that starts with a lowercase letter; an item ending more than 160 px above the tallest item in its grid row; in a window 1,920 px or wider, a board page narrower than 1,600 px or a text page wider than 1,360 px; a paragraph wider than 80 characters; on a desktop, a board page whose first board, with what sits under it, ends below the window; on a desktop, a board that opens below other content (a retry) that is not in a focused board anchor, whose column, measured where the page scrolls it, starts above or ends below the window, or that stays at the 400 px floor with more than 48 px of the window unused under its column; on a phone, a replay bar button past the window's edge | CI's **UI layout checks** job for changes to what a screen can show (the web client, the server code and the files the design suites read); locally `scripts/check.sh ui` |
+| Text sizes (`apps/spot64-web/src/tokens.test.ts`) | A fifth size token, or a stylesheet that sets a size other than the [four](#text-sizes) | `pnpm test`; CI's web job |
+| UI layout checks (`apps/spot64-web/tests/design/layout.ts`) | A label that starts with a lowercase letter; a text shown in any other size than the four; an item ending more than 160 px above the tallest item in its grid row; in a window 1,920 px or wider, a board page narrower than 1,600 px or a text page wider than 1,360 px; a paragraph wider than 80 characters; on a desktop, a board page whose first board, with what sits under it, ends below the window; on a desktop, a board that opens below other content (a retry) that is not in a focused board anchor, whose column, measured where the page scrolls it, starts above or ends below the window, or that stays at the 400 px floor with more than 48 px of the window unused under its column; on a phone, a replay bar button past the window's edge | CI's **UI layout checks** job for changes to what a screen can show (the web client, the server code and the files the design suites read); locally `scripts/check.sh ui` |
 | UI access checks (`apps/spot64-web/tests/design/access.ts`) | Text below WCAG AA contrast against the pixels behind it, a visible control that Tab doesn't reach or that shows no focus, and movement while reduced motion is on, in light and dark, on a desktop and a phone | CI's **UI access checks and pictures** jobs, one per project, for the same changes; locally `scripts/check.sh ui-access`, or `UI_PROJECTS=<project> scripts/check.sh ui-access` for one project |
 | Design picture suite (`apps/spot64-web/tests/design/screens.ts`) | A screen or state the suite can no longer reach, such as a wait for text the page no longer shows; it photographs every screen and state in light and dark, on a desktop and a phone | The same jobs, after the access checks; CI keeps each project's pictures as the `ui-pictures-<project>` artifact for 14 days |
 

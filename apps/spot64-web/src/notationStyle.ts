@@ -6,13 +6,13 @@ export const NOTATION_OPTIONS = {
 export interface NotationStyle {
   pieces: typeof NOTATION_OPTIONS.pieces[number];
   layout: typeof NOTATION_OPTIONS.layout[number];
-  /** Pixels. */
+  /** Pixels. Body size until the player changes it. */
   size: number;
 }
-export const NOTATION_SIZES = { min: 13, max: 23, step: 2 };
+export const NOTATION_SIZES = { min: 14, max: 24, step: 2 };
 
 const STORAGE_KEY = 'spot64-notation';
-const DEFAULTS: NotationStyle = { pieces: 'figurines', layout: 'notation', size: 17 };
+const DEFAULTS: NotationStyle = { pieces: 'figurines', layout: 'notation', size: 16 };
 let session: NotationStyle | undefined;
 
 export function readNotationStyle(): NotationStyle {

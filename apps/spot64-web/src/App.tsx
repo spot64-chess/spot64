@@ -391,7 +391,7 @@ function App() {
     case '/library':
       screen = (
         <section className="library-screen working-screen">
-          <header><p className="eyebrow">Study</p><h1>Library</h1>
+          <header><h1>Library</h1>
           <p>Explore an opening, practise your repertoire, study a master game, or bring your own game to review.</p></header>
           <div className="library-links study-cards" role="group" aria-label="Choose a study path">
             <Button className="study-card" variant="primary" aria-label="Opening Explorer" aria-describedby="library-explorer" onClick={() => navigate('/explorer')}>
@@ -492,7 +492,6 @@ function App() {
         {!hasIdentity && isKnownPath && pathname !== '/settings' ? (
           <section className="identity-screen" aria-labelledby="welcome-title">
             <div className="welcome-intro">
-            <p className="eyebrow">Your chess study table</p>
             <h1 id="welcome-title">Welcome to Spot64</h1>
             <p>Play, revisit your games, and practise what matters. What should we call you?</p>
             <form onSubmit={(event) => {
@@ -517,7 +516,7 @@ function App() {
               </Button>
               {identityError ? <p role="alert">{identityError}. Please try again.</p> : null}
             </form>
-            <p className="muted">Your player identity stays in this browser. No account or email needed.</p>
+            <p className="meta">Your player identity stays in this browser. No account or email needed.</p>
             </div>
             <BoardPicture pieceSet={DEFAULT_BOARD_APPEARANCE.pieceSet} ranks="1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5" />
             <ul className="welcome-paths">

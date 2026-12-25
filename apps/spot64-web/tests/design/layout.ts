@@ -157,7 +157,7 @@ const SCREENS: Screen[] = [
   })),
 ];
 
-type Check = 'text case' | 'empty block' | 'wide window' | 'board fit' | 'bar fit';
+type Check = 'text case' | 'text size' | 'empty block' | 'wide window' | 'board fit' | 'bar fit';
 interface Known { screen: string; check: Check; sizes: Size[]; detail: RegExp; issue: string }
 
 /** Failures with an open issue each. Remove an entry with the fix; a stale entry fails the check. */
@@ -167,7 +167,7 @@ interface Problem { check: Check; detail: string }
 
 /** Runs in the page: every check except the canvas width, which depends on the screen. */
 function inspect({ emptyBlock, measure, properNames }: { emptyBlock: number; measure: number; properNames: string[] }) {
-  const problems: { check: 'text case' | 'empty block' | 'wide window'; detail: string }[] = [];
+  const problems: { check: 'text case' | 'text size' | 'empty block' | 'wide window'; detail: string }[] = [];
   const visible = (element: Element) => {
     const box = element.getBoundingClientRect();
     return box.width > 1 && box.height > 1 && element.checkVisibility({ visibilityProperty: true, opacityProperty: true });
@@ -187,6 +187,20 @@ function inspect({ emptyBlock, measure, properNames }: { emptyBlock: number; mea
     if (!/^\p{Ll}/u.test(text) || move.test(text) || properNames.some(name => text.startsWith(name))) continue;
     problems.push({ check: 'text case', detail: `"${text.slice(0, 50)}" (${element.tagName.toLowerCase()})` });
   }
+
+  // Text size. Every text is a title, a heading, body or a note; moves follow the player's notation size.
+  const root = getComputedStyle(document.documentElement);
+  const pixels = (token: string) => parseFloat(root.getPropertyValue(token));
+  const sizes = ['--type-title', '--type-heading', '--type-body', '--type-note'].map(pixels);
+  const wrong = new Set<string>();
+  for (const element of document.querySelectorAll<HTMLElement>('body *')) {
+    if (element.closest('svg, script, style, select') || ![...element.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())) continue;
+    const size = parseFloat(getComputedStyle(element).fontSize);
+    if (sizes.includes(size) || !visible(element)) continue;
+    if (size === pixels('--notation-size') && element.closest('[class*="notation"], .play-moves')) continue;
+    wrong.add(`${size}px in ${kind(element)}`);
+  }
+  for (const detail of wrong) problems.push({ check: 'text size', detail });
 
   // Empty blocks. An item's visible extent is its own box when it paints a background or border,
   // otherwise its children's: a bare column of cards ends where its last card ends.

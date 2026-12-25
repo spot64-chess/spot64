@@ -176,7 +176,6 @@ export function RepertoireStudy() {
 
   return <section className="repertoires-screen working-screen" aria-labelledby="repertoires-title" data-testid="repertoires">
     <header>
-      <p className="eyebrow">Library</p>
       <h1 id="repertoires-title">Your repertoires</h1>
       <p>Save the openings you play, then practise them move by move. Spot64 checks your moves against your saved lines; there are no ratings or engine answers here.</p>
     </header>

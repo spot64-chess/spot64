@@ -11,9 +11,9 @@
   border-color: var(--brass);
   box-shadow: inset 0 1px 4px var(--wood-edge);
 }
-.puzzle-result h2 { margin: 0; font-size: clamp(24px, 2.4vw, 32px); line-height: 1.15; }
+.puzzle-result h2 { margin: 0; font-size: var(--type-heading); line-height: 1.15; }
 .puzzle-result p { margin: var(--space-2) 0 0; }
-.puzzle-result__mark { color: var(--brass-2); font-size: 32px; line-height: 1; }
+.puzzle-result__mark { color: var(--brass-2); font-size: var(--type-title); line-height: 1; }
 .puzzle-feedback { display: grid; gap: var(--space-3); min-width: 0; padding-block: var(--space-3); }
 .puzzle-feedback h3, .puzzle-feedback p { margin: 0; }
 .puzzle-feedback--attempt { border-block: 1px solid var(--danger); }

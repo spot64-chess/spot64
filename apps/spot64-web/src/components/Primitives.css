@@ -22,7 +22,7 @@
 .ui-segmented > legend,
 .ui-progress__label > label {
   font-family: var(--sans);
-  font-size: .8125rem;
+  font-size: var(--type-note);
   font-weight: 500;
   color: var(--muted);
 }
@@ -35,7 +35,11 @@
 .ui-field > p {
   margin: 0;
   color: var(--ink);
-  font-size: 1rem;
+  font-size: var(--type-note);
+}
+
+.ui-field > p[role='alert'] {
+  font-size: var(--type-body);
 }
 
 .ui-field > input[aria-invalid='true'] {
@@ -91,7 +95,7 @@
   padding: var(--space-2) var(--space-4);
   text-align: center;
   font-family: var(--sans);
-  font-size: .9375rem;
+  font-size: var(--type-body);
 }
 
 .ui-segmented__options > label:has(input:checked) {
@@ -141,7 +145,7 @@
 
 .ui-progress__label > span {
   font-family: var(--mono);
-  font-size: 1rem;
+  font-size: var(--type-note);
   color: var(--ink);
 }
 
@@ -175,12 +179,13 @@
 .ui-status {
   margin: var(--space-3) 0 0;
   font-family: var(--sans);
-  font-size: 1rem;
+  font-size: var(--type-note);
   color: var(--ink);
   overflow-wrap: anywhere;
 }
 
 p.ui-status[role='alert'] {
+  font-size: var(--type-body);
   padding-inline-start: var(--space-3);
   border-inline-start: 3px solid var(--danger);
 }
@@ -218,7 +223,7 @@ p.ui-status[role='alert'] {
   box-shadow: var(--shadow-lg);
   color: var(--ink);
   font-family: var(--sans);
-  font-size: 1rem;
+  font-size: var(--type-body);
 }
 
 /* A panel removes its last child's bottom margin; a dialog needs it to stay centred. */
@@ -256,7 +261,7 @@ p.ui-status[role='alert'] {
   list-style: none;
   color: var(--ink);
   font-family: var(--sans);
-  font-size: 1rem;
+  font-size: var(--type-body);
 }
 
 .ui-list-row__content {
@@ -298,7 +303,7 @@ p.ui-status[role='alert'] {
   width: fit-content;
   padding-block: var(--space-2);
   color: var(--muted);
-  font-size: var(--type-label);
+  font-size: var(--type-note);
   cursor: pointer;
 }
 
@@ -369,7 +374,7 @@ main :is(p, div)[role='alert']:not(:empty, .ui-plain-alert, .visually-hidden, .c
 
 /* A command to copy. */
 .command-line,
-.puzzles-library > code { display: block; padding: var(--space-3) var(--space-4); color: var(--wood-ink); background: var(--walnut-3); border: 1px solid var(--oak); border-radius: var(--radius-sm); box-shadow: inset 0 2px 6px var(--wood-edge); font-size: 14px; overflow-wrap: anywhere; }
+.puzzles-library > code { display: block; padding: var(--space-3) var(--space-4); color: var(--wood-ink); background: var(--walnut-3); border: 1px solid var(--oak); border-radius: var(--radius-sm); box-shadow: inset 0 2px 6px var(--wood-edge); font-size: var(--type-note); overflow-wrap: anywhere; }
 .puzzles-library > button { justify-self: start; }
 
 @media (max-width: 479px) {

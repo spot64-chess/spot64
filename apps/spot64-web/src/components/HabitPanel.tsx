@@ -51,7 +51,7 @@ function TargetEvidence({ target, pending, onRefresh, onNavigate }: {
         award: target.award, invalidity_reason: target.invalidity_reason }, null, 2)}</pre>
     </details>
     <button disabled={pending} onClick={onRefresh}>Refresh progress for {target.pattern_snapshot.name}</button>
-    <p className="muted">Refresh records any new problem with the game check. Opening this page does not award or remove progress.</p>
+    <p className="meta">Refresh records any new problem with the game check. Opening this page does not award or remove progress.</p>
   </div>;
 }
 

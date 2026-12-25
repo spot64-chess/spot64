@@ -1,9 +1,5 @@
 /* Training, puzzles, lessons, progress, games and openings. */
 
-/* A brass rule and small capitals above a heading. */
-.eyebrow { display: flex; align-items: center; gap: var(--space-3); margin: 0; color: var(--success); font-size: var(--type-label); font-weight: 700; line-height: 1.4; letter-spacing: .1em; text-transform: uppercase; }
-.eyebrow::before { content: ''; flex: none; width: 22px; height: 1px; background: var(--accent); }
-.on-wood .eyebrow { color: var(--brass-2); }
 .piece-mark { flex: none; display: block; width: 32px; height: 32px; color: var(--success); }
 
 /* A heading takes the focus after an action, but it is not a control. */
@@ -27,10 +23,10 @@
   box-shadow: inset 0 1px 3px var(--wood-edge), 0 0 0 1px var(--walnut-3), var(--shadow);
 }
 .felt-plate > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: var(--space-1); padding: var(--space-4) var(--space-6); box-shadow: -1px 0 var(--wood-line), 0 -1px var(--wood-line); }
-.felt-plate dt { color: var(--wood-muted); font-size: var(--type-label); font-weight: 600; letter-spacing: .04em; }
+.felt-plate dt { color: var(--wood-muted); font-size: var(--type-note); font-weight: 600; letter-spacing: .04em; }
 .felt-plate dd { display: contents; }
-.felt-plate dd > strong { order: 1; font-family: var(--heading); font-size: 32px; font-variant-numeric: lining-nums; line-height: 1.1; letter-spacing: -.01em; }
-.felt-plate dd > span { order: -1; color: var(--wood-muted); font-size: var(--type-label); line-height: 1.4; }
+.felt-plate dd > strong { order: 1; font-family: var(--heading); font-size: var(--type-title); font-variant-numeric: lining-nums; line-height: 1.1; letter-spacing: -.01em; }
+.felt-plate dd > span { order: -1; color: var(--wood-muted); font-size: var(--type-note); line-height: 1.4; }
 
 /* Meter table. */
 .meter-table { margin-block: 0 var(--space-4); }
@@ -51,8 +47,8 @@
 
 /* Rules and long records. */
 .study-rules { margin-block: var(--space-3); border-top: 1px solid var(--line); }
-.study-rules > summary { min-height: 44px; padding-block: var(--space-3); color: var(--muted); font-size: 15px; cursor: pointer; }
-.study-rules > div { padding-bottom: var(--space-2); font-size: 15px; }
+.study-rules > summary { min-height: 44px; padding-block: var(--space-3); color: var(--muted); font-size: var(--type-note); cursor: pointer; }
+.study-rules > div { padding-bottom: var(--space-2); font-size: var(--type-note); }
 .ui-panel > .study-rules:last-child, .working-controls > .study-rules:last-child { margin-bottom: calc(var(--space-3) * -1); }
 .long-list__more { margin-block: var(--space-2) var(--space-4); }
 
@@ -73,7 +69,7 @@
 .library-links.study-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .study-card { align-content: center; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 var(--space-4); padding: var(--space-6); text-align: start; background: var(--tex-grain), linear-gradient(180deg, var(--button-top), var(--button-bottom)); box-shadow: inset 0 0 0 1px var(--edge-light), var(--shadow); }
 .study-card .piece-mark { grid-row: 1 / 3; width: 44px; height: 44px; }
-.study-card strong { margin: 0; color: inherit; font-family: var(--heading); font-size: 23px; line-height: 1.25; font-variant-numeric: lining-nums; }
+.study-card strong { margin: 0; color: inherit; font-family: var(--heading); font-size: var(--type-heading); line-height: 1.25; font-variant-numeric: lining-nums; }
 .study-card span { font-weight: 400; }
 a.study-card { text-decoration: none; }
 .study-card.btn--primary { background: linear-gradient(var(--wood-shade), var(--wood-shade)), var(--walnut-2) var(--tex-walnut) center / 900px 450px; color: var(--wood-ink); border-color: var(--walnut-3); box-shadow: inset 0 1px 0 var(--wood-sheen), var(--shadow); }
@@ -86,10 +82,10 @@ a.study-card { text-decoration: none; }
 
 /* Training and lesson boards. */
 .daily-training-screen > .mode-rail { justify-self: start; }
-.study-task { margin: 0; font-family: var(--heading); font-size: var(--type-h2); font-weight: 700; font-variant-numeric: lining-nums; line-height: 1.3; text-wrap: balance; }
+.study-task { margin: 0; font-family: var(--heading); font-size: var(--type-heading); font-weight: 700; font-variant-numeric: lining-nums; line-height: 1.3; text-wrap: balance; }
 .study-choices { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
-.study-choices > button { min-height: 60px; font-size: 18px; font-weight: 600; }
-.study-choices > button > small { display: block; font-size: 14px; font-weight: 500; }
+.study-choices > button { min-height: 60px; font-size: var(--type-body); font-weight: 600; }
+.study-choices > button > small { display: block; font-size: var(--type-note); font-weight: 500; }
 .study-choices > button[aria-pressed='true'] { outline: 2px solid var(--accent); outline-offset: 2px; }
 .study-hint { padding: var(--space-3) var(--space-4); background: var(--field); border-inline-start: 3px solid var(--accent); border-radius: var(--radius-sm); }
 .study-feedback { display: grid; justify-items: start; gap: var(--space-3); }
@@ -135,7 +131,7 @@ a.study-card { text-decoration: none; }
 .recurrence-bar > meter::-webkit-meter-optimum-value { background: var(--bar-fill); }
 .recurrence-bar > meter::-moz-meter-bar { background: var(--bar-fill); }
 .support-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 0 var(--space-6); margin: 0 0 var(--space-4); padding: 0; list-style: none; }
-.support-list > li { padding-block: var(--space-2); border-bottom: 1px solid var(--line); font-size: 15px; }
+.support-list > li { padding-block: var(--space-2); border-bottom: 1px solid var(--line); font-size: var(--type-body); }
 
 /* Library, lesson packs and openings. */
 .pack-list { display: grid; gap: var(--space-4); margin: var(--space-4) 0 0; padding: 0; list-style: none; }
@@ -154,10 +150,10 @@ a.study-card { text-decoration: none; }
 .pack-tools > label { display: grid; gap: var(--space-2); font-weight: 500; }
 .family-list { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 .family-list > li { display: grid; gap: 2px; padding: var(--space-1); }
-.family-list > li > button { text-align: start; font-family: var(--heading); font-weight: 700; font-size: 17px; }
+.family-list > li > button { text-align: start; font-family: var(--heading); font-weight: 700; font-size: var(--type-body); }
 .family-list > li > button[aria-pressed='true'] { color: var(--mark-ink); background: var(--maple) var(--tex-maple) center / 600px 300px; border-color: var(--walnut); }
 .family-details li { display: grid; gap: var(--space-3); justify-items: start; }
-.family-list > li > p { padding-inline: var(--space-4); color: var(--muted); font-variant-numeric: tabular-nums; font-size: 15px; }
+.family-list > li > p { padding-inline: var(--space-4); color: var(--muted); font-variant-numeric: tabular-nums; font-size: var(--type-note); }
 .repertoire-study { display: grid; gap: var(--space-4); }
 .repertoire-study :is(h2, h3, h4, h5, p) { margin: 0; }
 .repertoire-import { display: grid; gap: var(--space-3); justify-items: start; }
@@ -175,9 +171,9 @@ a.study-card { text-decoration: none; }
   .felt-plate { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .felt-plate > div { padding: var(--space-3) var(--space-4); }
   .felt-plate > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  .felt-plate dd > strong { font-size: 26px; }
+  .felt-plate dd > strong { font-size: var(--type-heading); }
   .mode-rail { width: 100%; }
-  .mode-rail > :is(button, label) { flex: 1 1 auto; padding-inline: var(--space-1); font-size: 15px; text-align: center; }
+  .mode-rail > :is(button, label) { flex: 1 1 auto; padding-inline: var(--space-1); font-size: var(--type-body); text-align: center; }
   .meter-table :is(th, td) { padding-inline-end: var(--space-2); }
   .meter-table :is(th, td):first-child { width: 40%; }
   .meter-table :is(th, td):nth-child(3) { width: 24%; }

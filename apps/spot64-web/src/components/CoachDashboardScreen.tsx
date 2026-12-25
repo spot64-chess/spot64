@@ -170,8 +170,8 @@ export function CoachDashboardScreen({ studentId, onNavigate }: {
 
   return <section className="coach-dashboard working-screen" data-testid="coach-dashboard">
     <header>
-      <p className="eyebrow">{student ? 'Coach · student' : 'Students who share with you'}</p>
       <h1 ref={heading} tabIndex={-1}>{student ? studentName(student) : 'Coach'}</h1>
+      {student ? null : <p>Students who share with you.</p>}
     </header>
     {error ? <Panel role="alert" title="Your students"><p>{error}</p><button onClick={() => setRequest(value => value + 1)}>Try again</button></Panel>
       : !dashboard ? <p role="status" data-testid="coach-dashboard-loading">Loading your students…</p>

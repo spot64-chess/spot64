@@ -129,7 +129,7 @@ export function OpeningExplorerScreen() {
 
   return (
     <div className="opening-explorer working-screen" data-testid="opening-explorer">
-      <header><p className="eyebrow">Library</p><h1>Opening Explorer</h1></header>
+      <header><h1>Opening Explorer</h1></header>
       <BoardWithPanel panelLabel="Opening study controls" board={
         <CoachBoard fen={position.fen} pgn={position.pgn} orientation={selectedFamily?.learner_colour}
           statusLabel={status} onMove={selectedFamily === null ? undefined : handleMove} testId="chessground-board" />

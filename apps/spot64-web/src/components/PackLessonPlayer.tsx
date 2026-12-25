@@ -50,7 +50,7 @@ export function PackLessonPlayer({ lesson, onClose, linkTo, previous, next }: {
     finally { locked.current = false; setBusy(false); }
   }
   return <div ref={anchor} data-board-anchor tabIndex={-1}><Panel aria-labelledby={headingId}>
-    {lesson.chapter_title && <p className="eyebrow">{lesson.chapter_title}</p>}
+    {lesson.chapter_title && <p className="meta">{lesson.chapter_title}</p>}
     <h2 id={headingId} ref={heading} tabIndex={-1}>{lesson.title}</h2>
     <p className="meta">{lesson.builtin ? BUILTIN_PATH_LABEL : <>Community pack: {lesson.pack_title} · Author: {lesson.author}</>}</p>
     <p className="meta">This lesson is not from your games. It is practice only: it does not change your progress or skills.</p>
@@ -58,7 +58,6 @@ export function PackLessonPlayer({ lesson, onClose, linkTo, previous, next }: {
       <CoachBoard fen={position.fen} orientation={lesson.fen.split(' ')[1] === 'b' ? 'black' : 'white'}
         deferMoveToParent resetAfterAttempt disabled={busy || position.complete} onMove={move => check({ move })} />
     }>
-    <p className="eyebrow">Your task</p>
     <p className="study-task">{lesson.objective}</p>
     <p role="status">{message}</p>
     {position.accepted && position.comment && <p className="pack-answer-comment">About your move: {position.comment}</p>}

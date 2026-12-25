@@ -1,17 +1,17 @@
 .style-guide__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-4); margin: 0 0 var(--space-4); padding: 0; list-style: none; }
 .style-guide__grid--wide { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
-.style-guide__grid code { display: inline-block; margin-top: var(--space-2); padding: 0; background: none; font-size: var(--type-label); }
+.style-guide__grid code { display: inline-block; margin-top: var(--space-2); padding: 0; background: none; font-size: var(--type-note); }
 .style-guide__swatch { height: 56px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .style-guide__texture { height: 130px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2) center / cover; }
 .style-guide__box { height: 72px; background: var(--surface-2); border: 1px solid var(--line); }
 .style-guide__surfaces { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--space-4); }
 .style-guide__surfaces > div { padding: var(--space-6); border: 1px solid var(--walnut-3); border-radius: var(--radius-panel); box-shadow: inset 0 0 0 1px var(--wood-line), var(--shadow); }
 .style-guide__line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); padding-block: var(--space-2); }
-.style-guide__line code { flex: 0 0 9rem; font-size: var(--type-label); }
+.style-guide__line code { flex: 0 0 9rem; font-size: var(--type-note); }
 .style-guide__line > span { min-width: 0; overflow-wrap: anywhere; }
 .style-guide__bar { display: inline-block; height: 14px; background: var(--accent); }
 .style-guide__form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--space-4) var(--layout-gap); }
-.style-guide caption { padding-block: var(--space-4) var(--space-2); font-family: var(--heading); font-size: var(--type-h3); font-weight: 700; text-align: start; }
+.style-guide caption { padding-block: var(--space-4) var(--space-2); font-family: var(--heading); font-size: var(--type-heading); font-weight: 700; text-align: start; }
 .style-guide .ui-panel table { overflow-wrap: anywhere; }
 .style-guide .ui-panel table tbody th { font-weight: 400; }
 .style-guide__board { aspect-ratio: 1; background: var(--board-checkerboard) 0 0 / 25% 25%; border: 1px solid var(--border); }

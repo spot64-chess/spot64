@@ -11,7 +11,7 @@
 .updates-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .updates-actions > button + button { color: var(--primary-ink); background: linear-gradient(180deg, var(--primary-top), var(--primary) 55%, var(--primary-bottom)); border-color: var(--primary-edge); }
 /* In the sidebar: a brass plate below the places. */
-.updates-foot { margin-top: var(--space-2); padding: var(--space-3); color: var(--ink); background: var(--wood-edge); border: 1px solid var(--brass); border-radius: var(--radius-sm); font-size: .875rem; overflow-wrap: anywhere; }
+.updates-foot { margin-top: var(--space-2); padding: var(--space-3); color: var(--ink); background: var(--wood-edge); border: 1px solid var(--brass); border-radius: var(--radius-sm); font-size: var(--type-note); overflow-wrap: anywhere; }
 .updates-foot p { margin-block: 0 .5rem; }
 .app-nav .updates-foot-details > button { justify-content: center; width: 100%; color: var(--mark-ink); background: linear-gradient(180deg, var(--brass-2), var(--brass)); border-color: var(--walnut-3); font-weight: 600; }
 .app-nav .updates-indicator { display: none; }

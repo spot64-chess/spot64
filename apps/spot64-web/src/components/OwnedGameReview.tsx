@@ -479,7 +479,7 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
               onComplete={() => setRetryLessonId(null)} />
           </div>}
         </article>)}
-        <details className="review-rules"><summary>How key moments work</summary><p className="muted">Up to three stored, reverified lessons explain one trusted cause each. Retry starts before the selected move and shares Daily Training's lifetime attempt cap and hinted half credit.</p></details>
+        <details className="review-rules"><summary>How key moments work</summary><p>Up to three stored, reverified lessons explain one trusted cause each. Retry starts before the selected move and shares Daily Training's lifetime attempt cap and hinted half credit.</p></details>
       </section>
       <div className="review-good">
       <section className="ui-panel" aria-label="Key good moments">
@@ -507,8 +507,8 @@ export function OwnedGameReview({ gameId, initialPly = 0, onPlayFromHere, onGame
       </section>
       </div>
       <details className="review-rules"><summary>How to read this graph</summary><p>Always White's perspective, including when you played Black. Gaps and hollow points mean unavailable scores, not equal chances. Rings mark trusted key moments.</p></details>
-      <details className="review-rules"><summary>How accuracy works</summary><p className="muted">Coarse 10,000-node fast-pass estimates, not Elo ratings. Missing scores are unscored, never zero loss. Accuracy excludes opponent moves and unscored owner moves; read it alongside coverage and all five band counts.</p></details>
-      <details className="review-rules"><summary>How only moves are found</summary><p className="muted">An only move is the engine's best move when the second-best move loses 30 points or more of the chance of winning. The move list marks it {ONLY_MOVE_MARK} for either side, and Auto stops there. Analysis checks the position before every move with a second engine line. When an analysis has no second line, for example a game analysed before this check, only moves are unavailable for this analysis.</p></details>
+      <details className="review-rules"><summary>How accuracy works</summary><p>Coarse 10,000-node fast-pass estimates, not Elo ratings. Missing scores are unscored, never zero loss. Accuracy excludes opponent moves and unscored owner moves; read it alongside coverage and all five band counts.</p></details>
+      <details className="review-rules"><summary>How only moves are found</summary><p>An only move is the engine's best move when the second-best move loses 30 points or more of the chance of winning. The move list marks it {ONLY_MOVE_MARK} for either side, and Auto stops there. Analysis checks the position before every move with a second engine line. When an analysis has no second line, for example a game analysed before this check, only moves are unavailable for this analysis.</p></details>
           {readHealthPanel() && <Panel className="analysis-health">
           <PositionHealthPanel learner={review.owner_color ?? undefined} fen={selectedFen!}
             previousFen={node.parent === null ? null : selectedMove?.source_fen ?? tree.nodes[node.parent].fen} />

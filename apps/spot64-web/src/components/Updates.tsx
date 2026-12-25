@@ -112,9 +112,9 @@ function UpdatesPanelContent({ updater }: { updater: Updater }) {
       <UpdateActions updater={updater} />
     </div>
     <label className="updates-automatic"><input type="checkbox" checked={status?.checkAutomatically ?? false} disabled={!status || busy || unavailable} aria-describedby="automatic-updates-description" onChange={(event) => { const enabled = event.target.checked; void act(() => setCheckAutomatically(enabled), 'save your update setting'); }} />Automatically check for updates</label>
-    <p className="muted" id="automatic-updates-description">Checks at launch and daily, and downloads updates in the background. Spot64 only restarts when you choose Restart to update.</p>
+    <p className="meta" id="automatic-updates-description">Checks at launch and daily, and downloads updates in the background. Spot64 only restarts when you choose Restart to update.</p>
     <label className="updates-automatic"><input type="checkbox" checked={status?.preview ?? false} disabled={busy || pending || unavailable} aria-describedby="preview-updates-description" onChange={(event) => { const enabled = event.target.checked; void act(() => setPreviewUpdates(enabled), 'save your update setting'); }} />Get Preview builds</label>
-    <p className="muted" id="preview-updates-description">The newest features, usually every day or two. They may have rough edges, and your data is backed up before every update.</p>
+    <p className="meta" id="preview-updates-description">The newest features, usually every day or two. They may have rough edges, and your data is backed up before every update.</p>
     {status ? <p><a href={status.releaseNotesUrl} target="_blank" rel="noreferrer" onClick={openLink} onAuxClick={openLink}>Release notes</a>{unavailable ? <> · <a href={status.downloadUrl} target="_blank" rel="noreferrer" onClick={openLink} onAuxClick={openLink}>Download Spot64</a></> : null}</p> : null}
     {error ? <StatusLine kind="error">{errorNotice(error.failure, error.action)}</StatusLine> : null}
   </Panel>;

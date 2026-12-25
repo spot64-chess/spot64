@@ -7,9 +7,9 @@
 /* While the next position loads, the last reading stays at full contrast; a reply
    slower than 200 ms adds "Updating" (a status, so screen readers hear it) in a
    space the heading always keeps, so nothing moves. */
-.position-health__updating { display: inline-block; min-width: 6em; margin-inline-start: var(--space-2, 0.5rem); font-size: var(--type-label); font-weight: normal; color: var(--muted); }
+.position-health__updating { display: inline-block; min-width: 6em; margin-inline-start: var(--space-2, 0.5rem); font-size: var(--type-note); font-weight: normal; color: var(--muted); }
 .position-health { min-width: 0; }
-.position-health__table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: var(--type-label); }
+.position-health__table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: var(--type-note); }
 .position-health__table col.position-health__name { width: 7.2em; }
 .position-health__table th, .position-health__table td { padding: 3px 0; border: 0; text-align: start; font-weight: normal; }
 .position-health__table thead th { color: var(--muted); }
@@ -29,12 +29,12 @@
 .health-meter--overall .health-meter__word { color: var(--ink); font-weight: 600; }
 .position-health__overall th, .position-health__overall td { padding-bottom: var(--space-2); border-bottom: 1px solid var(--meter-unlit); font-weight: 600; }
 .position-health__overall + tr th, .position-health__overall + tr td { padding-top: var(--space-2); }
-.health-meter__trend { font-size: 9px; color: var(--muted); }
-.position-health__details-toggle { margin-top: var(--space-2); background: none; border: 0; padding: 0; box-shadow: none; color: var(--ink); text-decoration: underline; cursor: pointer; font: inherit; font-size: var(--type-label); }
-.position-health__details { font-size: var(--type-label); margin: var(--space-2) 0 0; }
+.health-meter__trend { font-size: var(--type-note); color: var(--muted); }
+.position-health__details-toggle { margin-top: var(--space-2); background: none; border: 0; padding: 0; box-shadow: none; color: var(--ink); text-decoration: underline; cursor: pointer; font: inherit; font-size: var(--type-note); }
+.position-health__details { font-size: var(--type-note); margin: var(--space-2) 0 0; }
 .position-health__details dt { font-weight: 600; margin-top: var(--space-1); }
 .position-health__details dd { margin: 0; color: var(--muted); }
-.position-health__note { font-size: var(--type-label); color: var(--muted); overflow-wrap: anywhere; }
+.position-health__note { font-size: var(--type-note); color: var(--muted); overflow-wrap: anywhere; }
 /* The one-line reading: heading, both overall words and the factors switch on one row. */
 .position-health__summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); }
 .position-health__summary > :is(h3, p) { margin: 0; }

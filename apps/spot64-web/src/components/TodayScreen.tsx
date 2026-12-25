@@ -92,7 +92,6 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
   return (
     <Column className="today-screen" aria-labelledby="today-title">
       <header className="today-heading">
-        <p className="eyebrow">Your study table</p>
         <h1 id="today-title">Today</h1>
         <p>A game to play. A moment to understand. A skill to practise.</p>
       </header>
@@ -126,7 +125,7 @@ export function TodayScreen({ onNavigate }: { onNavigate: (path: string) => void
             <Panel className="today-recent" title="Your latest game" data-span={pairedProgress ? undefined : 'row'}>
               {recentGames.map(game => <div key={game.id} className="today-game">
                 <p>{latestGameLabel(game, getActivePlayerId())}</p>
-                <p className="muted">{resultText(game.result)}{game.diagnosis_count > 0 ? ` · ${game.diagnosis_count} ${game.diagnosis_count === 1 ? 'lesson' : 'lessons'}` : ''}</p>
+                <p>{resultText(game.result)}{game.diagnosis_count > 0 ? ` · ${game.diagnosis_count} ${game.diagnosis_count === 1 ? 'lesson' : 'lessons'}` : ''}</p>
                 <AppLink className="study-link" path={`/games/${encodeURIComponent(game.id)}/analysis`} onNavigate={onNavigate}>
                   {recentGames.length > 1 && game === latestGame ? 'Review latest game' : 'Review this game'}</AppLink>
               </div>)}

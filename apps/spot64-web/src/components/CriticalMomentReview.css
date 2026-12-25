@@ -1,7 +1,7 @@
 /* The task is the strongest text: a felt plaque. Each hint is a card with a brass edge. */
 .critical-moment-review .objective { padding: var(--space-4); color: var(--wood-ink); background: var(--felt) radial-gradient(120% 140% at 30% 0%, var(--felt-3), var(--felt) 45%, var(--felt-2) 130%); border: 1px solid var(--felt-2); border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--wood-line), var(--shadow-sm); font-weight: 600; }
-.critical-moment-review .objective strong { display: block; color: var(--brass-2); font-size: var(--type-label); font-weight: 600; }
-.critical-moment-review .objective p { margin-top: var(--space-2); color: var(--wood-muted); font-size: var(--type-label); font-weight: 400; }
+.critical-moment-review .objective strong { display: block; color: var(--brass-2); font-size: var(--type-note); font-weight: 600; }
+.critical-moment-review .objective p { margin-top: var(--space-2); color: var(--wood-muted); font-size: var(--type-note); font-weight: 400; }
 .critical-moment-review > h2 { margin: 0; }
 .critical-moment-review .step-content { display: grid; gap: var(--space-3); }
 .critical-moment-review .step-content > div + div { margin-top: 0; }
