@@ -124,7 +124,8 @@ export function RecordFiles({ reload = () => window.location.reload() }: { reloa
         {training ? <StatusLine kind={training.kind}>{training.message}</StatusLine> : null}
       </div>
     </SettingsDialogRow> : null}
-    <SettingsDialogRow id="settings-restore-record" title="Restore a copy of your record" action="Restore a copy…" note="Choose a file on this computer.">
+    <SettingsDialogRow id="settings-restore-record" title="Restore a copy of your record" action="Restore a copy…" note="Choose a file on this computer."
+      onClose={restored ? reload : undefined}>
       <div className="settings-stack">
         {restored ? <>
           <StatusLine>{restored}</StatusLine>
