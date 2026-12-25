@@ -42,7 +42,7 @@ describe('community lesson packs', () => {
   it('shows provenance and rejection reasons as text and opens only verified lessons in place of the list', async () => {
     render(<LessonPacksPanel />);
     const opener = await screen.findByRole('button', { name: 'Open Finish' });
-    expect(screen.getByText('Unsound: You can’t play this lesson. Move is not sound')).toBeInTheDocument();
+    expect(screen.getByText('Unsound: You can’t play this lesson. Problem at solution move 1: Move is not sound')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Open Unsound' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument();
     expect(screen.getByText(/By <b>Author<\/b> · Licence: CC0-1.0/)).toBeInTheDocument();
@@ -151,7 +151,7 @@ describe('community courses', () => {
     render(<LessonPacksPanel />);
     const pages = await screen.findByRole('list', { name: 'Mate with the queen: pages' });
     expect(screen.getByRole('heading', { name: 'Mate with the queen' })).toBeInTheDocument();
-    expect(pages).toHaveTextContent('Stalemate trap: You can’t play this lesson. The engine does not confirm this move as a good move');
+    expect(pages).toHaveTextContent('Stalemate trap: You can’t play this lesson. Problem in the answer qe6 at move 1: The engine does not confirm this move as a good move');
     expect(screen.getByRole('button', { name: 'Read What mate is' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Open Two mates' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Open Stalemate trap' })).not.toBeInTheDocument();
@@ -162,8 +162,17 @@ describe('community courses', () => {
     vi.mocked(LessonPacksApi.list).mockResolvedValue([{ ...course, chapters: [{ ...course.chapters[0], pages: [prose, two,
       { ...stalemate, failing_ply: 3, failing_answer: 'rh8' }, { ...stalemate, id: 'reply', title: 'Bad reply', failing_ply: 4, failing_answer: 'kg2', reason: 'The opponent’s reply is illegal' }] }] }]);
     render(<LessonPacksPanel />);
-    expect(await screen.findByText('Stalemate trap: You can’t play this lesson. The engine does not confirm this move as a good move')).toBeInTheDocument();
-    expect(screen.getByText('Bad reply: You can’t play this lesson. The opponent’s reply is illegal')).toBeInTheDocument();
+    expect(await screen.findByText('Stalemate trap: You can’t play this lesson. Problem in the answer rh8 at move 2: The engine does not confirm this move as a good move')).toBeInTheDocument();
+    expect(screen.getByText('Bad reply: You can’t play this lesson. Problem in the answer kg2 at move 2: The opponent’s reply is illegal')).toBeInTheDocument();
+  });
+  it('names a unit’s unusable checkpoint positions, without showing them', async () => {
+    vi.mocked(LessonPacksApi.list).mockResolvedValue([{ ...course, format_version: 3, chapters: [{ ...course.chapters[0], checkpoint: {
+      positions: 15, confirmed: 14, rejected: [{ id: 'queen-c03', number: 3, reason: 'The engine also rates Qh5 as good' }],
+    } }] }]);
+    render(<LessonPacksPanel />);
+    expect(await screen.findByRole('list', { name: 'Mate with the queen: checkpoint positions not usable' }))
+      .toHaveTextContent('Checkpoint position 3: not usable. The engine also rates Qh5 as good');
+    expect(screen.queryByRole('button', { name: /queen-c03/ })).not.toBeInTheDocument();
   });
   it('shows nothing to open while the course is being checked', async () => {
     vi.mocked(LessonPacksApi.list).mockResolvedValue([{ ...course, state: 'verifying' }]);

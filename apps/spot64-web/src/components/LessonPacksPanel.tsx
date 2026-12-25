@@ -29,6 +29,12 @@ function openable(pack: PackRead, page: PackPage): boolean {
   return pack.state === 'verified' && (page.kind === 'prose' || page.state === 'verified');
 }
 
+/** Where and why a lesson failed its check. The pack's author needs both; a move is numbered as the player counts it. */
+function problem({ failing_ply: ply, failing_answer: answer, reason }: PackPage): string {
+  const where = ply === null ? '' : answer !== null ? ` Problem in the answer ${answer} at move ${Math.ceil(ply / 2)}` : ` Problem at solution move ${ply}`;
+  return `${where}${where && reason ? ':' : ''}${reason ? ` ${reason}` : ''}`;
+}
+
 export function LessonPacksPanel() {
   const [packs, setPacks] = useState<PackRead[] | null>(null);
   const [view, setView] = useState<View | null>(null);
@@ -128,8 +134,12 @@ export function LessonPacksPanel() {
         <ul aria-label={chapter.title ? `${chapter.title}: pages` : `${pack.title} lessons`}>{chapter.pages.map(item => <li key={item.id}>
           {openable(pack, item)
             ? <Button ref={button => { const key = `${pack.id}/${item.id}`; if (button) openButtons.current.set(key, button); else openButtons.current.delete(key); }} disabled={busy} onClick={() => openPage(pack, item.id)}>{item.kind === 'prose' ? 'Read' : 'Open'} {item.title}</Button>
-            : <span>{item.title}: {item.kind === 'lesson' && item.state === 'rejected' ? `You can’t play this lesson.${item.reason ? ` ${item.reason}` : ''}` : pack.state === 'pending' || pack.state === 'verifying' ? 'Not ready yet.' : 'Could not be checked.'}</span>}
+            : <span>{item.title}: {item.kind === 'lesson' && item.state === 'rejected' ? `You can’t play this lesson.${problem(item)}` : pack.state === 'pending' || pack.state === 'verifying' ? 'Not ready yet.' : 'Could not be checked.'}</span>}
         </li>)}</ul>
+        {/* The number and the reason only: a player must not see a checkpoint position early. */}
+        {chapter.checkpoint?.rejected.length ? <ul aria-label={`${chapter.title ?? ''}: checkpoint positions not usable`}>{chapter.checkpoint.rejected.map(item => <li key={item.id}>
+          Checkpoint position {item.number}: not usable{item.reason ? `. ${item.reason}` : ''}
+        </li>)}</ul> : null}
       </section>)}
       <Rules title="Pack details">
         <p>Version {pack.version}</p>

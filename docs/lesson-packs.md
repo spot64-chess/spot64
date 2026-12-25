@@ -145,7 +145,7 @@ This rule is kept on purpose ([#476](https://github.com/spot64-chess/spot64/issu
 
 **Built-in packs.** Spot64's own [foundations path](foundations-path.md) is a format 3 pack that Spot64 installs itself. It is not listed under Community lesson packs and does not count toward the 20-pack limit, and a file with its ID, `spot64-foundations`, cannot be added as a community pack.
 
-**In the app.** A unit's introduction and examples are listed and open like any course page. Checkpoint positions are checked with the rest of the pack but never listed, never opened as lessons and never offered as a page that teaches a prerequisite, so a player has not seen one before a checkpoint shows it. Under each unit, the pack shows how many of its checkpoint positions the engine confirmed and, for each one it rejected, its number in the unit and the reason, but never its board. While any of a unit's positions is still being checked, the line says they are not checked yet instead of giving a count.
+**In the app.** A unit's introduction and examples are listed and open like any course page. Checkpoint positions are checked with the rest of the pack but never listed, never opened as lessons and never offered as a page that teaches a prerequisite, so a player has not seen one before a checkpoint shows it. Under each unit, the pack lists each checkpoint position that can't be used, with its number in the unit and the reason, but never its board.
 
 ### Checking explanations
 

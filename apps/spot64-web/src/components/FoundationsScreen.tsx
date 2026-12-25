@@ -130,6 +130,7 @@ function PathOutline({ path, onNavigate }: { path: PathRead; onNavigate: Navigat
     </li>)}</ol>
     <section aria-label="Path file">
       <p role="status">{foundationsCheckState(path.state)}</p>
+      {path.reason && <p>{path.reason}</p>}
       <Button disabled={saving} onClick={() => void save()}>{saving ? 'Saving the path file…' : 'Save the path file'}</Button>
       {error !== undefined && <ErrorNotice error={error} action="save the path file" />}
       <Rules>
