@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from './App';
 
 const routes = vi.hoisted(() => ({
@@ -14,6 +14,11 @@ vi.mock('./components/TodayScreen', () => routes.today.promise);
 vi.mock('./components/PlayScreen', () => routes.play.promise);
 vi.mock('./components/SettingsScreen', () => routes.settings.promise);
 vi.mock('./components/LessonPacksPanel', () => routes.packs.promise);
+const puzzlesFetched = vi.hoisted(() => vi.fn());
+vi.mock('./components/PuzzlesScreen', () => {
+  puzzlesFetched();
+  return { PuzzlesScreen: () => <h1>Puzzles</h1> };
+});
 vi.mock('./components/GamesListScreen', () => ({
   GamesListScreen: () => <h1>Your games</h1>,
 }));
@@ -52,7 +57,7 @@ function navigate(name: string) {
 describe('lazy route loading', () => {
   it('announces a pending route, permits navigation away, and loads it on return without losing identity', async () => {
     render(<App />);
-    expect(screen.getByRole('status')).toHaveTextContent('Loading screen');
+    expect(screen.getByRole('status')).toHaveTextContent('Opening the screen');
     expect(screen.queryByRole('heading', { name: 'Today' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Display name')).not.toBeInTheDocument();
 
@@ -86,7 +91,7 @@ describe('lazy route loading', () => {
 
     expect(window.location.pathname).toBe('/settings');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Loading screen');
+    expect(screen.getByRole('status')).toHaveTextContent('Opening the screen');
     expect(screen.getByRole('main')).toHaveFocus();
     expect(screen.queryByRole('region', { name: 'Puzzle library' })).not.toBeInTheDocument();
     await act(async () => {
@@ -116,7 +121,7 @@ describe('lazy route loading', () => {
     window.history.replaceState(null, '', '/play');
     vi.spyOn(console, 'error').mockImplementation(() => {});
     render(<App />);
-    expect(screen.getByRole('status')).toHaveTextContent('Loading screen');
+    expect(screen.getByRole('status')).toHaveTextContent('Opening the screen');
 
     await act(async () => {
       routes.play.reject(new Error('Route chunk download failed'));
@@ -134,5 +139,17 @@ describe('lazy route loading', () => {
     expect(screen.queryByRole('button', { name: 'Reload screen' })).not.toBeInTheDocument();
     expect(screen.getByRole('main')).toHaveFocus();
     expect(document.title).toBe('Your games · Spot64');
+  });
+
+  it('opens a screen in the same turn as the click once its code was fetched ahead', async () => {
+    window.history.replaceState(null, '', '/games');
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Your games' })).toBeInTheDocument();
+    await waitFor(() => expect(puzzlesFetched).toHaveBeenCalled());
+    await act(async () => { await import('./components/PuzzlesScreen'); });
+
+    navigate('Puzzles');
+    expect(screen.getByRole('heading', { name: 'Puzzles' })).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });
