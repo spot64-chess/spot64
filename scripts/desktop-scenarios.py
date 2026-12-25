@@ -5,11 +5,11 @@ python scripts/desktop-scenarios.py --attach DATA_DIR --build-commit SHA --out D
 
 --app starts the debug build with control on and a new, empty data folder, and
 stops it at the end. --attach drives a debug build that is already running with
-control on. Every run starts with the launch scenario, which also creates a
-player when the app opens at Welcome. --build-commit is the commit the app was
-built from. DIR receives the pictures, manifest.json (platform, build commit,
-executable digest, every step and answer) and report.md. The exit
-code is 1 when a step did not give the expected answer. See
+control on. Every run starts with the launch scenario: with --app it waits for
+the Play board and Start game, with --attach it takes a picture of the open
+screen. --build-commit is the commit the app was built from. DIR receives the
+pictures, manifest.json (platform, build commit, executable digest, every step
+and answer) and report.md. The exit code is 1 when a step did not give the expected answer. See
 docs/desktop-control.md#scenarios.
 """
 
