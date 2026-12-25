@@ -65,9 +65,9 @@ For the board artwork, standards and credits, open **Read software and artwork l
 
 ### Endgame tables
 
-Endgame tables give the exact result of positions with few pieces. Spot64 includes positions with up to four pieces. In the desktop app, go to **Settings → Endgame tables** to add positions with five pieces. The download is 934 MiB and needs a little extra free space. It only starts when you choose **Download five-piece tables**. When some of the files are already installed, Settings shows how much is left to download.
+Endgame tables give the exact result of positions with few pieces. Spot64 includes positions with up to four pieces. In the desktop app, go to **Settings → Endgame tables** to add positions with five pieces. The download is 934 MiB. It only starts when you choose **Download five-piece tables**. When some of the files are already installed, Settings shows how much is left to download.
 
-You can leave Settings while it downloads. **Cancel** keeps the files that passed the check; choosing **Download five-piece tables** again picks up from there. Use **Remove five-piece tables** and confirm to free the space. This does not remove the included tables, and resetting learning progress or deleting player data does not remove the download. Drills from five-piece endings that the tables graded pause until you download the tables again.
+You can leave Settings while it downloads. After **Cancel**, choose **Download five-piece tables** again to get the rest. Use **Remove five-piece tables** and confirm to free the space. This does not remove the included tables, and resetting learning progress or deleting player data does not remove the download. Drills from five-piece endings that the tables graded pause until you download the tables again.
 
 If you use Spot64 in a browser, whoever runs it can [place the files in the data folder](endgame-tables.md#install-and-remove-the-five-piece-set). Spot64 checks the files before using them.
 
@@ -87,7 +87,7 @@ In the desktop app, open **Settings → Updates** to **Check for updates** or re
 
 **Automatically check for updates** is on by default. The app checks ten seconds after launch and every 24 hours while it stays open, and downloads signed updates in the background. Turn the box off to check only when you choose **Check for updates**, use the application menu or change the update channel; then use **Download** for an available version. You must always explicitly choose **Restart to update**, which stops the local server before installation and relaunch.
 
-**Get Preview builds** is off by default. Stable builds are tested on every platform before release, usually every few weeks. Preview brings the newest features, usually every day or two. They may have rough edges, and your data is backed up before every update. Changing this choice checks the selected channel immediately. When you switch back to Stable, Spot64 stays on your installed Preview version until a newer Stable release is available. Both checkboxes are saved across launches.
+**Get Preview builds** is off by default. Stable builds are tested on every platform before release, usually every few weeks. Preview brings the newest features, usually every day or two. Your data is backed up before every update. Changing this choice checks the selected channel immediately. When you switch back to Stable, Spot64 stays on your installed Preview version until a newer Stable release is available. Both checkboxes are saved across launches.
 
 Update progress is pushed directly from the native updater to the panel and sidebar; changing screens does not stop an update or create another progress poll.
 
@@ -127,7 +127,7 @@ After choosing a level, **Play daily puzzles** opens Puzzles. You can also **Pla
 Play preselects your saved last manual bot choice, otherwise your declared-level
 suggestion, otherwise level 1. Only explicitly changing **Bot level** saves a manual
 choice. Suggestions never overwrite it and results never adjust the level
-automatically. Analysis Board and Famous games keep their level-1 defaults.
+automatically. Analysis board and Famous games keep their level-1 defaults.
 
 ## Read your strength record
 
@@ -165,7 +165,7 @@ browser's previously stored game. Return to **Play** without a `session` query t
 resume that stored game. Ended or missing session links are consumed automatically
 and fall back to the stored game when one exists.
 
-Play offers eight server-defined levels from `GET /v1/bots`; Analysis Board's play-from-here and Famous games' **Play on from here** default to level 1. The API takes `opponent_config: {"bot_level": "1"}` for Stockfish and optional `player_color` (`white`, `black` or `random`). Omitted colour uses the position's side to move. All eight levels use the same session-seeded MultiPV candidate policy with decreasing error budgets. They are calibrated relative to each other, **not Elo-anchored**, and show no Elo figure. This describes the Stockfish ladder; a fresh desktop or Docker install plays the levels with Arasan at a fixed `UCI_Elo` per level ([engines](engines.md#which-engines-an-install-uses)). Stockfish's native reduced-strength move generator has no seed control, so it is not used for these levels. Maia's rating-based `strength` is unchanged. Stored older Stockfish sessions still resume using their original native skill setting.
+Play offers eight server-defined levels from `GET /v1/bots`; Analysis board's play-from-here and Famous games' **Play on from here** default to level 1. The API takes `opponent_config: {"bot_level": "1"}` for Stockfish and optional `player_color` (`white`, `black` or `random`). Omitted colour uses the position's side to move. All eight levels use the same session-seeded MultiPV candidate policy with decreasing error budgets. They are calibrated relative to each other, **not Elo-anchored**, and show no Elo figure. This describes the Stockfish ladder; a fresh desktop or Docker install plays the levels with Arasan at a fixed `UCI_Elo` per level ([engines](engines.md#which-engines-an-install-uses)). Stockfish's native reduced-strength move generator has no seed control, so it is not used for these levels. Maia's rating-based `strength` is unchanged. Stored older Stockfish sessions still resume using their original native skill setting.
 
 A live opponent move and a background analysis use separate engine pools. Analysis beyond the per-player daily admission quota remains queued; it is not silently discarded.
 
@@ -213,7 +213,7 @@ Below the hint ladder sits a subtler level of help: the **Health meters** panel 
 
 ![Health meters during play show You and Opponent columns, category readings and the options to show or count them.](../assets/play-health-meters.png)
 
-The meters are on by default. Clear **Show health meters** in the panel to hide them; the choice persists. This switch is separate from **Settings → Sound and position health → Position health panel**, which controls the Analysis Board and game review.
+The meters are on by default. Clear **Show health meters** in the panel to hide them; the choice persists. This switch is separate from **Settings → Sound and position health → Position health panel**, which controls the Analysis board and game review.
 
 By default, reading the meters does not count as taking a hint: hint statistics and good-move credit are unchanged. Turn on **Count the meters as a hint** to count them. Then, with you to move, the server records the position as the first hint level before the meters show, like the first **Hint** press. This excludes good-move credit for that position. A position is counted once, however long the meters stay on screen. If the meters cannot be read, the position is not counted. If the position cannot be counted, its meters stay hidden and the panel says why; you can still move. If you move while the position is being recorded, it stays counted. Counting a position does not clear an open Candidates or blunder guard result: you can still play it. The API is `POST /v1/play-sessions/{session_id}/health-hint` with `player_id` and `fen`.
 
@@ -507,7 +507,7 @@ Without a source checkout (the desktop app), do the same steps by hand:
 
 Then choose **Look for a language model on this computer** in **Settings → Explanations**. Settings preselects the recommended model when it is installed, unless you already enabled another model; your saved choice stays until you change it. Spot64 turns the model’s thinking mode off (`think: false`) on every request. The model was measured with Ollama 0.40.18. If `ollama create` fails on an older Ollama, update Ollama and try again.
 
-When enabled, Spot64 sends checked lesson sentences and facts for other new explanations to the selected local service. For Analysis Board and Game Review explanations, Spot64 checks the model's claims against the evidence before showing them. Ollama is a separate process and can log or forward what it receives. Enable this setting only if you trust the service. Missing, slow or rejected replies use the built-in wording. Coach mode keeps its short response budget, so a cold or slow model falls back without delaying the move beyond that budget.
+When enabled, Spot64 sends checked lesson sentences and facts for other new explanations to the selected local service. For Analysis board and Game Review explanations, Spot64 checks the model's claims against the evidence before showing them. Ollama is a separate process and can log or forward what it receives. Enable this setting only if you trust the service. Missing, slow or rejected replies use the built-in wording. Coach mode keeps its short response budget, so a cold or slow model falls back without delaying the move beyond that budget.
 
 Before you turn on the language model, you can choose an **Explanation voice**:
 
@@ -517,7 +517,7 @@ Before you turn on the language model, you can choose an **Explanation voice**:
 | Terse | few words, no filler |
 | Playful | light and cheerful |
 
-The voice guides which checked sentences the local model chooses for a lesson and whether it adds an opener. It also sets the tone of local-model wording in Analysis Board and Game Review. The same chess facts and checks apply to every voice. To change the voice, choose **Look for a language model on this computer** again, choose the voice, tick the agreement again and select **Use this language model**. While a model is in use, the agreement and **Use this language model** only switch to a different model or voice. An operator sets the voice with `voice` in the `[llm]` table of the configuration file.
+The voice guides which checked sentences the local model chooses for a lesson and whether it adds an opener. It also sets the tone of local-model wording in Analysis board and Game Review. The same chess facts and checks apply to every voice. To change the voice, choose **Look for a language model on this computer** again, choose the voice, tick the agreement again and select **Use this language model**. While a model is in use, the agreement and **Use this language model** only switch to a different model or voice. An operator sets the voice with `voice` in the `[llm]` table of the configuration file.
 
 **Use built-in wording** turns it off; that prevents new evidence requests from being dispatched; requests already dispatched cannot be recalled, and saved explanations do not change. The choice belongs to the current player on this installation. Resetting learning keeps it, exporting/restoring an account does not transfer it, and deleting the account removes it. In an operator-run installation with explicit explanation configuration, the operator's choice takes precedence.
 
@@ -700,7 +700,7 @@ The line under the board says where you are and what the engine thinks, in plain
 
 Use **First**, **Previous**, **Next**, **Last**, the board move list or **Variations** to revisit positions. Making a different move keeps the old continuation as a sibling variation; making the same move revisits its existing node. The first continuation remains the main line. The annotation symbols, **Promote**, **Delete** and the move comment are under **Annotate** below the moves; the section stays open or closed as you last left it. The **White win probability** graph appears once two positions have a score. **Download PGN** exports the whole tree, including recursive variations and a custom starting FEN when needed. **Copy FEN** and **Play from here** use the selected position.
 
-The analysis stays while the browser tab or app window is open: leaving the Analysis Board, opening it again or reloading the page brings back the moves, variations, symbols, comments and selected move. Closing the tab ends it, and **Settings → Reset learning progress** clears it. It is kept only in this tab and never sent to the server.
+The analysis stays while the browser tab or app window is open: leaving the Analysis board, opening it again or reloading the page brings back the moves, variations, symbols, comments and selected move. Closing the tab ends it, and **Settings → Reset learning progress** clears it. It is kept only in this tab and never sent to the server.
 
 **Load FEN** validates the candidate on the server before replacing the tree; the existing board stays usable in the meantime. A valid position starts a new tree, even if the engine is busy: the board then asks the engine again as it does after a move. The note under the field reminds you that loading replaces the current moves. An invalid FEN, authorization error or network failure leaves the tree intact, and the message shows beside the FEN field. Moving or selecting another position cancels a pending load. Analysis runs in a bounded server search, one position at a time, and the board stays usable while it is evaluating. If the engine is still busy with the previous position, the engine panel says "Waiting for the engine to finish the previous position…" and asks again by itself three times over about four seconds; only then does it say the engine is still busy or unavailable, with the server's reason, and offer **Retry**. An engine that cannot analyse at all is reported at once. Ended positions have no legal continuation; the engine panel says how the game ended. Free analysis does not record live-game hint assistance or award learning progress. Owned-game review and puzzle replay remain read-only.
 
@@ -710,9 +710,9 @@ shows both counts and asks you to choose a profile within the limit. Open
 
 #### Position health
 
-The **Position health** panel shows how the selected position stands on eight evaluation factors, one meter each for both sides, with an overall meter above them. It is on by default; turn it off under **Settings → Sound and position health → Position health panel**, and the choice persists. On the Analysis Board it is one line under the engine and the moves, with the overall reading for White and Black (for example "White good · Black fair"); select **Show factors** to open the meters and a short legend. In game review the columns are You and Opponent, for the side you played (White and Black when your side is unknown).
+The **Position health** panel shows how the selected position stands on eight evaluation factors, one meter each for both sides, with an overall meter above them. It is on by default; turn it off under **Settings → Sound and position health → Position health panel**, and the choice persists. On the Analysis board it is one line under the engine and the moves, with the overall reading for White and Black (for example "White good · Black fair"); select **Show factors** to open the meters and a short legend. In game review the columns are You and Opponent, for the side you played (White and Black when your side is unknown).
 
-![The Position health panel on the Analysis Board compares White and Black with labelled, segmented health meters.](../assets/position-health.png)
+![The Position health panel on the Analysis board compares White and Black with labelled, segmented health meters.](../assets/position-health.png)
 
 Every meter compares the two sides: it reads this side's value of its factor minus the opponent's, so a factor both sides hold equally (for example material after even exchanges) reads the same for both.
 
@@ -747,9 +747,9 @@ Each candidate gets one explanation. Stockfish supplies the line and score, and 
 
 The API is `POST /v1/analysis/position/explanation` with `player_id`, `fen` and optional `multipv` (1 up to the hint MultiPV, default 3), `nodes` (up to the hint node budget) and `depth`; a larger budget is rejected with 422, an ended position with 409. Explanations cover standard chess only: a request with any other `variant` is rejected with 422.
 
-### Chess variants on the Analysis Board
+### Chess variants on the Analysis board
 
-Pick a **Variant** above the Analysis Board (crazyhouse, three-check, atomic, antichess, king of the hill, horde or racing kings) and select **Open … board**. The Standard board keeps its moves while a variant board is open; a variant board starts from the variant's start position each time it is opened. The server applies the variant's rules: the board offers only its legal moves, shows whose move it is, check, and how the game ended. Crazyhouse shows each side's **Pieces in hand**: select a piece, then a square, to drop it, or type the drop as UCI (`N@f3`). Three-check shows how many checks each side still needs. Enter moves on the board or with **Move (UCI)**; a move from an earlier position replaces the moves after it. While the next position loads, the board takes no move. **Read board position** lists every occupied square and **Legal moves and notation help** lists the legal moves in UCI, drops included, so the board can be used without seeing it.
+Pick a **Variant** above the Analysis board (crazyhouse, three-check, atomic, antichess, king of the hill, horde or racing kings) and select **Open … board**. The Standard board keeps its moves while a variant board is open; a variant board starts from the variant's start position each time it is opened. The server applies the variant's rules: the board offers only its legal moves, shows whose move it is, check, and how the game ended. Crazyhouse shows each side's **Pieces in hand**: select a piece, then a square, to drop it, or type the drop as UCI (`N@f3`). Three-check shows how many checks each side still needs. Enter moves on the board or with **Move (UCI)**; a move from an earlier position replaces the moves after it. While the next position loads, the board takes no move. **Read board position** lists every occupied square and **Legal moves and notation help** lists the legal moves in UCI, drops included, so the board can be used without seeing it.
 
 Engine lines need an engine that plays the variant, such as Fairy-Stockfish (see `docs/engines.md`, "Chess variants"). With another engine the board still works, and the engine panel says which engine the variant needs and where to set it up, without a **Retry** that could not help. Explanations, diagnosis, lessons, puzzles and bot play cover standard chess only. An imported variant game is saved to Your Games, labelled with its variant and "not analysed".
 
@@ -757,7 +757,7 @@ Engine lines need an engine that plays the variant, such as Fairy-Stockfish (see
 
 Select one of your scored moves and choose **Explain my move**. Both lines start just before your move. **You played** shows your move and how the engine would continue. **The engine preferred** shows its first choice when that differs. Each branch can show its own coaching idea. In Morphy–Barnes, the shorter saved line shows Black’s pawn reaching e2 with the rook behind it. Review points out that e1 is empty and the pawn is one move from promotion. You can see how far that line goes by replaying it. Open **Show moves on the board** under either explanation and select a move to see it on the board, or choose **Before your move** to compare the starting position. Each explanation also has example controls ([Watch an example](#watch-an-example)); **Return to game** puts the game position back.
 
-On both **Explain my move** and **Analysis Board → Explain lines**, the voice you choose in **Settings → Explanations** can change how a verified idea is worded. In Blackburne–Wilson, Black plays `19...Bxd1`. White can then check on e6. Here is how the same line reads in three voices.
+On both **Explain my move** and **Analysis board → Explain lines**, the voice you choose in **Settings → Explanations** can change how a verified idea is worded. In Blackburne–Wilson, Black plays `19...Bxd1`. White can then check on e6. Here is how the same line reads in three voices.
 
 | Voice | Explanation |
 | --- | --- |
