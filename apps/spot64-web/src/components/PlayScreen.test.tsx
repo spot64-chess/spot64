@@ -2092,6 +2092,8 @@ describe('PlayScreen', () => {
     expect(ApiClient.getGameAnalysisStatus).not.toHaveBeenCalled();
     expect(screen.getByRole('link', { name: 'Review this game' })).toHaveAttribute('href', '/games/game-123/analysis');
     expect(screen.queryByRole('button', { name: 'Resign' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Board help' }));
+    expect(screen.getByRole('checkbox', { name: 'Single-key shortcuts' })).toBeVisible();
     await waitFor(() => expect(localStorage.getItem('spot64_active_play_session_id')).toBeNull());
     expect(fireEvent.click(screen.getByRole('link', { name: 'Review this game' }))).toBe(false);
     expect(onNavigate).toHaveBeenCalledWith('/games/game-123/analysis');
@@ -2227,7 +2229,8 @@ describe('PlayScreen', () => {
       expect(flip).toHaveAttribute('aria-pressed', 'false');
       key('f');
       expect(flip).toHaveAttribute('aria-pressed', 'true');
-      fireEvent.click(screen.getByLabelText('Single-key shortcuts'));
+      fireEvent.click(screen.getByRole('button', { name: 'Board help' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Single-key shortcuts' }));
       key('f');
       expect(flip).toHaveAttribute('aria-pressed', 'true');
       localStorage.removeItem('spot64_play_single_keys');

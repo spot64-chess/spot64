@@ -248,6 +248,7 @@ for (const [size, viewport] of [['desktop', { width: 1440, height: 900 }], ['pho
       const page = await context.newPage();
       await signIn(page, data.player);
       await page.goto('/play');
+      await page.getByLabel('Time control').selectOption({ label: '5+0' });
       await page.getByTestId('start-btn').click();
       const board = page.getByTestId('chessground-board');
       await expect(board).toHaveAttribute('aria-busy', 'false');
@@ -255,10 +256,25 @@ for (const [size, viewport] of [['desktop', { width: 1440, height: 900 }], ['pho
         const { x, y, width, height } = element.getBoundingClientRect();
         return { x, y: y + window.scrollY, width, height };
       });
+      const button = (name: string) => page.getByRole('button', { name, exact: true });
       const before = await geometry();
-      await page.getByRole('button', { name: 'Tools', exact: true }).click();
+      const controls = [page.getByTestId('black-clock'), page.getByTestId('white-clock'),
+        button('Hint'), button('Take back'), button('Resign')];
+      const controlPositions = () => Promise.all(controls.map(control => control.boundingBox()));
+      const positions = size === 'desktop' ? await controlPositions() : [];
+      await button('Tools').click();
       await expect(page.getByRole('checkbox', { name: 'Blunder guard' })).toBeVisible();
       await expect.poll(geometry).toEqual(before);
+      if (size === 'desktop') {
+        await expect(page.getByRole('list', { name: 'Moves' })).toHaveCount(0);
+        for (const control of controls) await expect(control).toBeInViewport({ ratio: 1 });
+        await expect.poll(controlPositions).toEqual(positions);
+        // Ending the game from the uncovered action bar replaces the controls, not the board.
+        await button('Resign').click();
+        await button('Resign game').click();
+        await expect(page.getByTestId('game-result')).toBeVisible();
+        await expect.poll(geometry).toEqual(before);
+      }
     } finally {
       await context.close();
     }

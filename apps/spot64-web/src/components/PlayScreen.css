@@ -61,7 +61,7 @@
 .play-result__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .play-result__actions:empty { display: none; }
 .play-result__actions > a { display: inline-flex; align-items: center; text-decoration: none; }
-.play-settings-link { justify-self: start; border-color: transparent; background: var(--transparent); }
+
 
 /* Hints and tools are beside the board, without a second card around each control. */
 .play-side, .play-tools__body { display: grid; align-content: start; gap: var(--space-3); min-width: 0; }
@@ -89,13 +89,13 @@
 .play-warning strong { color: var(--warning); }
 .play-warning button + button { margin-inline-start: var(--space-2); }
 .play-keys { font-size: var(--type-note); }
-.play-keys > summary, .play-more > summary { padding-block: var(--space-2); color: var(--muted); cursor: pointer; }
+.play-more > summary { padding-block: var(--space-2); color: var(--muted); cursor: pointer; }
 .play-keys dl { display: grid; gap: var(--space-2); margin: 0; }
 .play-keys dl > div { display: flex; gap: var(--space-3); align-items: baseline; }
 .play-keys dt { flex: 0 0 104px; display: flex; gap: var(--space-1); }
 .play-keys dd { margin: 0; }
 .play-keys kbd { min-width: 26px; padding: 0 var(--space-1); color: var(--ink); background: var(--accent-soft); border: 1px solid var(--border); border-radius: var(--radius); text-align: center; }
-.play-keys p { margin: var(--space-2) 0 0; color: var(--muted); }
+.play-keys label { display: block; margin-block-start: var(--space-2); }
 .play-offline { color: var(--muted); font-size: var(--type-note); }
 
 .play-screen:has(> .play-game) > h1 { font-size: var(--type-heading); }
@@ -125,7 +125,32 @@
 .play-moves { max-height: min(15rem, 32vh); }
 
 @media (min-width: 960px) {
-  .play-game > .board-workspace__side { max-block-size: var(--board-available-height, 80vh); overflow: auto; }
+  .play-screen:has(> .play-game) > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* Reserve the single status row. Opening board help or showing a hint doesn't shrink the board. */
+  .app-canvas .board-workspace.play-game {
+    --shell-clearance: 0px;
+    --play-foot-space: calc(var(--control) + var(--space-1));
+    grid-template-columns: minmax(0, min(var(--board-max), max(400px, calc(var(--board-available-height, 80vh) - var(--play-foot-space))))) minmax(var(--controls-min), 1fr);
+  }
+  .play-game > .board-workspace__side {
+    contain: size;
+    grid-template-rows: minmax(0, 1fr);
+    max-block-size: calc(var(--board-available-height, 80vh) - var(--play-foot-space));
+    margin-block-end: var(--play-foot-space);
+  }
+  .play-side { grid-template-rows: auto auto minmax(0, 1fr) auto; align-content: stretch; }
+  .play-side > .play-strip[data-place='top'] { grid-row: 1; }
+  .play-side__bar { grid-row: 2; justify-content: end; }
+  .play-side__bar > [data-play-task] { margin-inline-end: auto; }
+  .play-side__bar > span:not([data-play-task]) { display: none; }
+  .play-center { grid-row: 3; display: flex; flex-direction: column; min-height: 0; }
+  .play-messages { flex: 0 1 auto; max-block-size: 55%; min-height: 0; overflow: auto; scrollbar-width: thin; }
+  .play-messages > :not([hidden], .hint-panel) + :not([hidden], .hint-panel) { margin-block-start: var(--space-2); }
+  .play-score { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  .play-side > .play-strip[data-place='bottom'] { grid-row: 4; }
+  .play-side > .play-dock { grid-row: 5; }
+  .play-score > .play-tools:not([hidden]) { position: absolute; inset: 0; overflow: auto; background: var(--surface); }
+  .play-game .play-moves { max-height: none; }
 }
 @media (max-width: 959px) {
   .play-game .board-workspace__board, .play-setup > .board-workspace__board { align-self: start; }
@@ -144,4 +169,16 @@
   .player-setup { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
   .player-setup > :not(label:has([data-testid='bot-level-select']), .btn--primary) { grid-column: 1 / -1; }
   .player-setup > .btn--primary { grid-column: 2; grid-row: 1; }
+}
+@media (max-width: 959px) {
+  .play-center, .play-messages, .play-score { display: contents; }
+  .play-settings-link { justify-self: start; border-color: transparent; background: var(--transparent); }
+}
+.play-game .board-annotation-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (min-width: 960px) {
+  .play-result { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-block-end: var(--space-3); }
+  .play-result__text, .play-result__actions > .btn--primary { grid-column: 1 / -1; }
+  .play-result__actions { display: contents; }
+  .play-result__actions > .btn, .play-result > .play-settings-link { justify-content: center; text-align: center; }
+  .play-result > .play-settings-link { justify-self: stretch; }
 }

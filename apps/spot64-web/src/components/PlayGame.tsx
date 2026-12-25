@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from 'react';
+import { useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { Button } from './Primitives';
 import { Icon } from './Icon';
 import { MoveSheet, MoveSteps } from './PlayTable';
@@ -47,19 +47,41 @@ export function PlayMoveNavigation({ moveCount, currentPly, showPly, flipped, fl
   </div>;
 }
 
-export function PlayGame({ board, beforeMoves, afterMoves, status, moves, currentPly, showPly, flipped, flip }: {
-  board: ReactNode; beforeMoves: ReactNode; afterMoves: ReactNode; status: string; moves: Move[];
+const wideWindow = () => window.matchMedia?.('(min-width: 960px)');
+function watchWidth(update: () => void) {
+  const media = wideWindow();
+  media?.addEventListener('change', update);
+  return () => media?.removeEventListener('change', update);
+}
+export function usePlaySidePanel() {
+  return useSyncExternalStore(watchWidth, () => wideWindow()?.matches ?? false);
+}
+
+export function PlayGame({ board, players, dock, beside, toolbar, beforeMoves, tools, toolsOpen,
+  status, moves, currentPly, showPly, flipped, flip }: {
+  board: ReactNode; players: ReactNode; dock: ReactNode; beside: boolean; toolbar: ReactNode;
+  beforeMoves: ReactNode; tools: ReactNode; toolsOpen: boolean; status: string; moves: Move[];
   currentPly: number; showPly: (ply: number) => void; flipped: boolean; flip: () => void;
 }) {
-  return <BoardWithPanel className="play-game" panelLabel="Game and tools" board={board}>
+  return <BoardWithPanel className="play-game" panelLabel="Game and tools" board={<>
+    {!beside && players}
+    {board}
+  </>}>
     <div className="play-side">
-      {beforeMoves}
-      <div className="play-sheet">
-        <span className="visually-hidden" aria-hidden="true" data-testid="session-info">Status: {status}</span>
-        <MoveSheet moves={moves} current={currentPly} onSelect={showPly} testId="chessground-board-san-move-list" />
-        <PlayMoveNavigation moveCount={moves.length} currentPly={currentPly} showPly={showPly} flipped={flipped} flip={flip} />
+      {beside && players}
+      {toolbar}
+      <div className="play-center">
+        <div className="play-messages">{beforeMoves}</div>
+        <div className="play-score">
+          <div className="play-sheet" inert={beside && toolsOpen}>
+            <span className="visually-hidden" aria-hidden="true" data-testid="session-info">Status: {status}</span>
+            <MoveSheet moves={moves} current={currentPly} onSelect={showPly} testId="chessground-board-san-move-list" />
+            <PlayMoveNavigation moveCount={moves.length} currentPly={currentPly} showPly={showPly} flipped={flipped} flip={flip} />
+          </div>
+          {tools}
+        </div>
       </div>
-      {afterMoves}
+      {beside && dock}
     </div>
   </BoardWithPanel>;
 }

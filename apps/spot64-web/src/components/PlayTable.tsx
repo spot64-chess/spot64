@@ -169,16 +169,16 @@ const SHORTCUTS: [string[], string][] = [
   [['←', '→'], 'Previous and next move'], [['Home', 'End'], 'First and last position'],
 ];
 const LETTER_SHORTCUTS: [string[], string][] = [[['/'], 'Go to the move field'], [['F'], 'Flip the board']];
-export function KeyboardHelp({ letters, onLettersChange }: { letters: boolean; onLettersChange: (on: boolean) => void }) {
-  return <details className="play-keys">
-    <summary>Keyboard</summary>
-    <dl>{[...SHORTCUTS, ...(letters ? LETTER_SHORTCUTS : [])].map(([keys, action]) => <div key={action}>
+export function KeyboardHelp({ letters, onLettersChange, moveEntry }: {
+  letters: boolean; onLettersChange: (on: boolean) => void; moveEntry: boolean;
+}) {
+  return <section className="play-keys" aria-label="Keyboard shortcuts">
+    <dl>{[...SHORTCUTS, ...(letters ? LETTER_SHORTCUTS.filter(([keys]) => moveEntry || keys[0] !== '/') : [])].map(([keys, action]) => <div key={action}>
       <dt>{keys.map(key => <kbd key={key}>{key}</kbd>)}</dt><dd>{action}</dd>
     </div>)}</dl>
     <label><input type="checkbox" checked={letters} onChange={event => onLettersChange(event.target.checked)} />
       Single-key shortcuts</label>
-    <p>Type a move, such as e4, Nf3 or O-O, then press Enter.</p>
-  </details>;
+  </section>;
 }
 
 const BACK_RANK: PieceSymbol[] = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];

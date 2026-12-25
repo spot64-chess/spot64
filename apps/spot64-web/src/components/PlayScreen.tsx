@@ -30,7 +30,7 @@ import { BoardWithPanel } from './Layout';
 import { gameMoves, KeyboardHelp, PlayerStrips, SetupBoard } from './PlayTable';
 import { playMoveSound } from '../boardSounds';
 import { CoachQuestions, PlaySetup } from './PlaySetup';
-import { PlayGame, PlayGameControls } from './PlayGame';
+import { PlayGame, PlayGameControls, usePlaySidePanel } from './PlayGame';
 import { PlayResult } from './PlayResult';
 import { PlayGuardWarning, PlayMoveChecks, PlayTools, type AssistanceSource, type AssistanceState } from './PlayTools';
 
@@ -1358,6 +1358,7 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
   const actionBlocked = !!(session && (movePending || resigning || takingBack || assistance?.pending ||
     queuedMoveNeedsRefreshRef.current.has(session.id)));
   const active = session?.status === 'active';
+  const beside = usePlaySidePanel();
   const moveNumber = `${chessRef.current.moveNumber()}${chessRef.current.turn() === 'w' ? '. ' : '... '}`;
   const dock = active ? <PlayGameControls coach={session.coach_mode} timed={!!session.clock} hintRef={setHintTrigger}
     confirmingResign={confirmingResign} setConfirmingResign={setConfirmingResign}
@@ -1425,7 +1426,7 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
         disabled={!online || queuedMoveNeedsRefreshRef.current.has(session.id)}
         onClick={() => void resumeOpponent()}>Let the bot move</Button> : null}
   </>;
-  const shortcuts = <KeyboardHelp letters={singleKeys} onLettersChange={on => {
+  const shortcuts = <KeyboardHelp moveEntry={active} letters={singleKeys} onLettersChange={on => {
         setSingleKeys(on);
         try { localStorage.setItem(SINGLE_KEYS_STORAGE_KEY, on ? 'on' : 'off'); } catch { /* The choice lasts for this visit. */ }
       }} />;
@@ -1436,16 +1437,17 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
       <div className="visually-hidden" role="status" aria-label="Game position">{sessionAnnouncement}</div>
       {resuming ? <LoadingLine data-testid="resuming-game">Opening your saved game…</LoadingLine> : null}
       {session ? <PlayGame status={session.status} currentPly={currentPly} moves={moves} showPly={showPly}
-        flipped={flipped} flip={() => setFlipped(value => !value)} board={<>
-        <PlayerStrips bottom={playerSide} player={playerSide} active={session.status === 'active'}
+        flipped={flipped} flip={() => setFlipped(value => !value)} beside={beside} dock={dock}
+        players={<PlayerStrips bottom={playerSide} player={playerSide} active={active}
           bot={bots.find(bot => String(bot.level) === session.opponent_config.bot_level)}
-          thinking={session.status === 'active' && (opponentPending || movePending)}
+          thinking={active && (opponentPending || movePending)}
           moves={moves} fen={boardPosition.fen} turn={chessRef.current.turn()}
-          clock={session.clock} snapshotAt={clockSnapshotAt} onDeadline={onClockDeadline} />
-        <CoachBoard
+          clock={session.clock} snapshotAt={clockSnapshotAt} onDeadline={onClockDeadline} />}
+        board={<CoachBoard
         fen={boardPosition.fen} pgn={boardPosition.pgn} frameRef={boardFrame}
         showMoves={false}
-        controls={dock}
+        controls={beside ? undefined : dock}
+        help={shortcuts}
         {...(currentHint ? { fen: currentHint.fen, pgn: currentHint.fen === boardPosition.fen ? boardPosition.pgn : undefined, visualizations: currentHint.visualizations } : {})}
         testId="chessground-board"
         {...(view ? { fen: view.fen, pgn: view.pgn, previewLabel: view.label, visualizations: [] } : {})}
@@ -1463,14 +1465,12 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
           criticalInterruption !== null || (currentHint !== null && currentHint.fen !== boardPosition.fen) ||
           queuedMoveNeedsRefreshRef.current.has(session.id)}
         onMove={session.status === 'active' ? handleMove : undefined}
-      />
-      </>} beforeMoves={<>
-          {active ? <div className="play-side__bar">
-            <span>{session.sparring ? 'Win this position.' : view ? 'Earlier position'
+      />} toolbar={active ? <div className="play-side__bar">
+            <span data-play-task={!!session.sparring || undefined}>{session.sparring ? 'Win this position.' : view ? 'Earlier position'
               : sessionPlayerColor(session) === undefined ? null
               : chessRef.current.turn() === (playerSide === 'white' ? 'w' : 'b') ? 'Your move' : 'Bot to move'}</span>
             <Button ref={toolsToggle} aria-expanded={toolsOpen} aria-controls={toolsId} onClick={() => showTools(!toolsOpen)}>Tools</Button>
-          </div> : null}
+          </div> : null} beforeMoves={<>
           {recovery}
           {botTurnPending && !movePending && <div className="play-sheet__wait" role="status">
         <Button type="button" onClick={() => void resumeBotTurn()}
@@ -1498,8 +1498,8 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
         retryConversion={retryConversion} serverResult={serverResult} chess={chessRef.current}
         onNavigate={onNavigate} canStartNewGame={canStartNewGame} newGame={newGame}
         playAgain={() => void startGame(session)} starting={startingGame} />}
-      </>} afterMoves={<>
-          {active ? <PlayTools id={toolsId} open={toolsOpen} onClose={() => { showTools(false); toolsToggle.current?.focus(); }}>
+      </>} toolsOpen={active && toolsOpen}
+        tools={active ? <PlayTools id={toolsId} open={toolsOpen} onClose={() => { showTools(false); toolsToggle.current?.focus(); }}>
             <PlayMoveChecks guardToggle={guardToggle} guardEnabled={guardEnabled} setGuardEnabled={chooseGuard}
               movePending={movePending} resigning={resigning} takingBack={takingBack} clearAssistance={clearAssistance}
               browsing={browsing} assistanceBlocked={assistanceBlocked} assistance={assistance}
@@ -1511,9 +1511,7 @@ export function PlayScreen({ initialSession, initialFen, awaitingPlayer = false,
           (sessionPlayerColor(session) === 'white' ? 'w' : 'b')}
         browsing={browsing} />
             <CoachQuestions enabled={coachMode} onChange={chooseCoachMode} inGame />
-            {shortcuts}
-          </PlayTools> : shortcuts}
-      </>} /> : !resuming && !refreshSessionId ?
+          </PlayTools> : null} /> : !resuming && !refreshSessionId ?
         <BoardWithPanel className="play-setup" panelLabel="Game setup" board={<SetupBoard bottom={playerColor === 'black' ? 'black' : 'white'} />}>
           <PlaySetup ready={setupReady}
         startDisabled={awaitingPlayer || !playerId || !botChoiceReady || botChoicePending || startingGame} bots={bots}
