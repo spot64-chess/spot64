@@ -66,3 +66,11 @@ it('downloads only after a click and cancels from the same engine pane', async (
   expect(apiFetch).toHaveBeenCalledWith(url, { method: 'DELETE' });
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
 });
+
+it('says that the download failed and offers it again', async () => {
+  const failed: EndgameTableState = { ...initial, revision: 2, status: 'failed', error: 'connection reset' };
+  vi.mocked(apiFetch).mockImplementation(async () => stream(failed));
+  render(<EndgameOffer fen={position.replace('4Q3', '4R3')} />);
+  expect(await screen.findByText(/^Couldn't download the tables\./)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
+});
