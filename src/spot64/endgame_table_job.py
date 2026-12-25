@@ -114,6 +114,7 @@ class TableDownloadJob:
                 complete=False,
                 materials_covered=0,
                 materials_total=len(self._materials),
+                covered_materials=(),
                 files_on_disk=0,
                 bytes_on_disk=0,
                 rejected_files=(),
@@ -141,11 +142,12 @@ class TableDownloadJob:
             if stat.S_ISREG(info.st_mode):
                 count += 1
                 size += info.st_size
-        covered = len(self._materials & tables.coverage)
+        covered = tuple(sorted(self._materials & tables.coverage))
         return TableInstallation(
-            complete=covered == len(self._materials),
-            materials_covered=covered,
+            complete=len(covered) == len(self._materials),
+            materials_covered=len(covered),
             materials_total=len(self._materials),
+            covered_materials=covered,
             files_on_disk=count,
             bytes_on_disk=size,
             rejected_files=tuple(sorted(tables.rejected)),

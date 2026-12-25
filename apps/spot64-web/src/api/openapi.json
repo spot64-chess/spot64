@@ -12145,6 +12145,13 @@
             "title": "Complete",
             "type": "boolean"
           },
+          "covered_materials": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Covered Materials",
+            "type": "array"
+          },
           "files_on_disk": {
             "title": "Files On Disk",
             "type": "integer"
@@ -12169,6 +12176,7 @@
           "complete",
           "materials_covered",
           "materials_total",
+          "covered_materials",
           "files_on_disk",
           "bytes_on_disk",
           "rejected_files"

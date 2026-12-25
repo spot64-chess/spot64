@@ -6182,6 +6182,8 @@ export interface components {
             bytes_on_disk: number;
             /** Complete */
             complete: boolean;
+            /** Covered Materials */
+            covered_materials: string[];
             /** Files On Disk */
             files_on_disk: number;
             /** Materials Covered */
